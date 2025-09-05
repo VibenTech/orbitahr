@@ -1,5 +1,6 @@
-import { Request, Response } from 'express';
-import { EmployeeService, CreateEmployeeData, UpdateEmployeeData, EmployeeFilters } from '../services/employeeService';
+import type { Request, Response } from 'express';
+import { EmployeeService } from '../services/employeeService';
+import type { CreateEmployeeData, UpdateEmployeeData, EmployeeFilters } from '../services/employeeService';
 import { successResponse, errorResponse } from '../utils/response';
 
 export class EmployeeController {
@@ -21,9 +22,16 @@ export class EmployeeController {
         position,
         phone,
         address,
+        city,
+        country,
         dateOfBirth,
         hireDate,
-        managerId
+        managerId,
+        jobType,
+        workingHours,
+        basicSalary,
+        salary,
+        allowances
       } = req.body;
 
       const companyId = (req as any).user.companyId;
@@ -40,9 +48,16 @@ export class EmployeeController {
         position,
         phone,
         address,
+        city,
+        country,
         dateOfBirth,
         hireDate,
-        managerId
+        managerId,
+        jobType,
+        workingHours,
+        basicSalary,
+        salary,
+        allowances
       };
 
       const result = await this.employeeService.createEmployee(employeeData, createdBy);
@@ -89,7 +104,12 @@ export class EmployeeController {
       const { id } = req.params;
       const companyId = (req as any).user.companyId;
 
-      const result = await this.employeeService.getEmployeeById(id, companyId);
+      if (!id) {
+        res.status(400).json(errorResponse('Employee ID is required'));
+        return;
+      }
+
+      const result = await this.employeeService.getEmployeeById(id, companyId!);
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -107,6 +127,11 @@ export class EmployeeController {
       const { id } = req.params;
       const companyId = (req as any).user.companyId;
 
+      if (!id) {
+        res.status(400).json(errorResponse('Employee ID is required'));
+        return;
+      }
+
       const updateData: UpdateEmployeeData = {
         firstName: req.body.firstName,
         lastName: req.body.lastName,
@@ -115,12 +140,18 @@ export class EmployeeController {
         position: req.body.position,
         phone: req.body.phone,
         address: req.body.address,
+        city: req.body.city,
+        country: req.body.country,
         dateOfBirth: req.body.dateOfBirth,
         managerId: req.body.managerId,
-        isActive: req.body.isActive
+        isActive: req.body.isActive,
+        jobType: req.body.jobType,
+        workingHours: req.body.workingHours,
+        basicSalary: req.body.basicSalary,
+        salary: req.body.salary
       };
 
-      const result = await this.employeeService.updateEmployee(id, updateData, companyId);
+      const result = await this.employeeService.updateEmployee(id, updateData, companyId!);
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -138,7 +169,12 @@ export class EmployeeController {
       const { id } = req.params;
       const companyId = (req as any).user.companyId;
 
-      const result = await this.employeeService.deleteEmployee(id, companyId);
+      if (!id) {
+        res.status(400).json(errorResponse('Employee ID is required'));
+        return;
+      }
+
+      const result = await this.employeeService.deleteEmployee(id, companyId!);
 
       if (result.success) {
         res.status(200).json(successResponse(null, result.message));

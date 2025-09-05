@@ -135,12 +135,47 @@ export default function NewEmployeePage() {
     loadData()
   }, [])
 
+  // Auto-calculate total salary when basic salary or allowances change
+  useEffect(() => {
+    const totalAllowances = formData.allowances.reduce((sum, allowance) => sum + (allowance.amount || 0), 0)
+    const calculatedTotal = (formData.basicSalary || 0) + totalAllowances
+    
+    // Only auto-update if the calculated total is different from current salary
+    // This allows manual editing while still providing auto-calculation
+    if (calculatedTotal !== formData.salary) {
+      setFormData(prev => ({ ...prev, salary: calculatedTotal }))
+    }
+  }, [formData.basicSalary, formData.allowances])
+
   const handleInputChange = (field: keyof FormData, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
     // Clear error when user starts typing
     if (errors[field]) {
       setErrors((prev) => ({ ...prev, [field]: '' }))
     }
+  }
+
+  // Helper function to format number input (remove leading zeros)
+  const handleNumberInput = (value: string, field: keyof FormData) => {
+    // Remove leading zeros and convert to number
+    const numericValue = value.replace(/^0+/, '') || '0'
+    const parsedValue = parseFloat(numericValue) || 0
+    setFormData(prev => ({ ...prev, [field]: parsedValue }))
+    
+    // Clear error when user starts typing
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: '' }))
+    }
+  }
+
+  // Helper function to format allowance amount input
+  const handleAllowanceAmountChange = (index: number, value: string) => {
+    const numericValue = value.replace(/^0+/, '') || '0'
+    const parsedValue = parseFloat(numericValue) || 0
+    
+    const newAllowances = [...formData.allowances]
+    newAllowances[index].amount = parsedValue
+    setFormData(prev => ({ ...prev, allowances: newAllowances }))
   }
 
   const validateTab = (tabId: string): boolean => {
@@ -484,8 +519,15 @@ export default function NewEmployeePage() {
                     type="number"
                     min="1"
                     max="80"
-                    value={formData.workingHours}
-                    onChange={(e) => setFormData(prev => ({ ...prev, workingHours: parseInt(e.target.value) || 0 }))}
+                    value={formData.workingHours || ''}
+                    onChange={(e) => {
+                      const numericValue = e.target.value.replace(/^0+/, '') || '0'
+                      const parsedValue = parseInt(numericValue) || 0
+                      setFormData(prev => ({ ...prev, workingHours: parsedValue }))
+                      if (errors.workingHours) {
+                        setErrors((prev) => ({ ...prev, workingHours: '' }))
+                      }
+                    }}
                     className={`bg-white border-gray-300 text-gray-900 placeholder-gray-500 ${errors.workingHours ? 'border-red-500' : ''}`}
                     placeholder="40"
                   />
@@ -563,8 +605,8 @@ export default function NewEmployeePage() {
                       type="number"
                       min="0"
                       step="0.01"
-                      value={formData.basicSalary}
-                      onChange={(e) => setFormData(prev => ({ ...prev, basicSalary: parseFloat(e.target.value) || 0 }))}
+                      value={formData.basicSalary || ''}
+                      onChange={(e) => handleNumberInput(e.target.value, 'basicSalary')}
                       placeholder="0.00"
                       className={`bg-white border-gray-300 text-gray-900 placeholder-gray-500 ${errors.basicSalary ? 'border-red-500' : ''}`}
                     />
@@ -577,11 +619,14 @@ export default function NewEmployeePage() {
                       type="number"
                       min="0"
                       step="0.01"
-                      value={formData.salary}
-                      onChange={(e) => setFormData(prev => ({ ...prev, salary: parseFloat(e.target.value) || 0 }))}
+                      value={formData.salary || ''}
+                      onChange={(e) => handleNumberInput(e.target.value, 'salary')}
                       placeholder="0.00"
                       className={`bg-white border-gray-300 text-gray-900 placeholder-gray-500 ${errors.salary ? 'border-red-500' : ''}`}
                     />
+                    <div className="text-xs text-muted-foreground">
+                      Auto-calculated: ${(formData.basicSalary || 0).toFixed(2)} + ${formData.allowances.reduce((sum, allowance) => sum + (allowance.amount || 0), 0).toFixed(2)} = ${((formData.basicSalary || 0) + formData.allowances.reduce((sum, allowance) => sum + (allowance.amount || 0), 0)).toFixed(2)}
+                    </div>
                     {errors.salary && <p className="text-sm text-red-500">{errors.salary}</p>}
                   </div>
                 </div>
@@ -627,12 +672,8 @@ export default function NewEmployeePage() {
                           type="number"
                           min="0"
                           step="0.01"
-                          value={allowance.amount}
-                          onChange={(e) => {
-                            const newAllowances = [...formData.allowances]
-                            newAllowances[index].amount = parseFloat(e.target.value) || 0
-                            setFormData(prev => ({ ...prev, allowances: newAllowances }))
-                          }}
+                          value={allowance.amount || ''}
+                          onChange={(e) => handleAllowanceAmountChange(index, e.target.value)}
                           placeholder="0.00"
                           className="bg-white border-gray-300 text-gray-900 placeholder-gray-500"
                         />
