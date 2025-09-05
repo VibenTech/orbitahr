@@ -1,0 +1,941 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import {
+  Calendar,
+  Clock,
+  Users,
+  TrendingUp,
+  Download,
+  Filter,
+  CheckCircle,
+  XCircle,
+  AlertCircle,
+  Plus,
+  Edit,
+  Trash2,
+  RefreshCw,
+  LogIn,
+  LogOut,
+} from "lucide-react"
+import Link from "next/link"
+import { apiClient } from "@/lib/api"
+import { useUser } from "@/lib/stores/auth-store"
+import { toast } from "sonner"
+import { HeaderWithSidebar } from "@/components/layout/header-with-sidebar"
+
+interface AttendanceRecord {
+  id: string
+  userId: string
+  date: string
+  checkIn?: string
+  checkOut?: string
+  status: 'PRESENT' | 'ABSENT' | 'LATE' | 'HALF_DAY' | 'SICK_LEAVE' | 'VACATION'
+  notes?: string
+  isManual: boolean
+  user: {
+    id: string
+    firstName: string
+    lastName: string
+    email: string
+    role: string
+    department?: {
+      id: string
+      name: string
+    }
+  }
+}
+
+interface Employee {
+  id: string
+  firstName: string
+  lastName: string
+  email: string
+  role: string
+  department?: {
+    id: string
+    name: string
+  }
+}
+
+interface AttendanceStats {
+  total: number
+  present: number
+  absent: number
+  late: number
+  halfDay: number
+  sickLeave: number
+  vacation: number
+  attendanceRate: number
+}
+
+export default function AttendancePage() {
+  const user = useUser()
+  const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([])
+  const [employees, setEmployees] = useState<Employee[]>([])
+  const [todayAttendance, setTodayAttendance] = useState<AttendanceRecord | null>(null)
+  const [stats, setStats] = useState<AttendanceStats>({
+    total: 0,
+    present: 0,
+    absent: 0,
+    late: 0,
+    halfDay: 0,
+    sickLeave: 0,
+    vacation: 0,
+    attendanceRate: 0
+  })
+  const [loading, setLoading] = useState(true)
+  const [checkInLoading, setCheckInLoading] = useState(false)
+  const [checkOutLoading, setCheckOutLoading] = useState(false)
+  
+  // Filters
+  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0])
+  const [selectedEmployee, setSelectedEmployee] = useState("all")
+  const [selectedStatus, setSelectedStatus] = useState("all")
+  const [selectedDepartment, setSelectedDepartment] = useState("all")
+  const [currentPage, setCurrentPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
+  const [totalCount, setTotalCount] = useState(0)
+
+  // Modal states
+  const [showAddModal, setShowAddModal] = useState(false)
+  const [showEditModal, setShowEditModal] = useState(false)
+  const [editingRecord, setEditingRecord] = useState<AttendanceRecord | null>(null)
+  const [newRecord, setNewRecord] = useState({
+    userId: "",
+    date: selectedDate,
+    checkIn: "",
+    checkOut: "",
+    status: "PRESENT" as const,
+    notes: "",
+    isManual: true
+  })
+
+  // Load data on component mount
+  useEffect(() => {
+    loadData()
+  }, [selectedDate, selectedEmployee, selectedStatus, selectedDepartment, currentPage])
+
+  const loadData = async () => {
+    try {
+      setLoading(true)
+      await Promise.all([
+        loadAttendanceRecords(),
+        loadEmployees(),
+        loadTodayAttendance(),
+        loadStats()
+      ])
+    } catch (error) {
+      console.error('Error loading data:', error)
+      toast.error('Failed to load attendance data')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const loadAttendanceRecords = async () => {
+    try {
+      const query = {
+        page: currentPage,
+        limit: 10,
+        ...(selectedEmployee !== "all" && { userId: selectedEmployee }),
+        ...(selectedStatus !== "all" && { status: selectedStatus }),
+        ...(selectedDepartment !== "all" && { departmentId: selectedDepartment }),
+        dateFrom: selectedDate,
+        dateTo: selectedDate
+      }
+
+      const response = await apiClient.getAttendance(query)
+      
+      if (response.success) {
+        setAttendanceRecords(response.data || [])
+        if (response.pagination) {
+          setTotalPages(response.pagination.totalPages)
+          setTotalCount(response.pagination.total)
+        }
+      } else {
+        toast.error(response.message || 'Failed to load attendance records')
+      }
+    } catch (error) {
+      console.error('Error loading attendance records:', error)
+      toast.error('Failed to load attendance records')
+    }
+  }
+
+  const loadEmployees = async () => {
+    try {
+      const response = await apiClient.getEmployees({ limit: 100 })
+      if (response.success) {
+        setEmployees(response.data || [])
+      }
+    } catch (error) {
+      console.error('Error loading employees:', error)
+    }
+  }
+
+  const loadTodayAttendance = async () => {
+    try {
+      const response = await apiClient.getTodayAttendance()
+      if (response.success) {
+        setTodayAttendance(response.data)
+      }
+    } catch (error) {
+      console.error('Error loading today attendance:', error)
+    }
+  }
+
+  const loadStats = async () => {
+    try {
+      const response = await apiClient.getAttendanceStats(selectedDate, selectedDate)
+      if (response.success) {
+        setStats(response.data)
+      }
+    } catch (error) {
+      console.error('Error loading stats:', error)
+    }
+  }
+
+  const handleCheckIn = async () => {
+    try {
+      setCheckInLoading(true)
+      const response = await apiClient.checkIn()
+      
+      if (response.success) {
+        toast.success(response.message || 'Checked in successfully!')
+        await loadTodayAttendance()
+        await loadAttendanceRecords()
+        await loadStats()
+      } else {
+        toast.error(response.message || 'Failed to check in')
+      }
+    } catch (error) {
+      console.error('Error checking in:', error)
+      toast.error('Failed to check in')
+    } finally {
+      setCheckInLoading(false)
+    }
+  }
+
+  const handleCheckOut = async () => {
+    try {
+      setCheckOutLoading(true)
+      const response = await apiClient.checkOut()
+      
+      if (response.success) {
+        toast.success(response.message || 'Checked out successfully!')
+        await loadTodayAttendance()
+        await loadAttendanceRecords()
+        await loadStats()
+      } else {
+        toast.error(response.message || 'Failed to check out')
+      }
+    } catch (error) {
+      console.error('Error checking out:', error)
+      toast.error('Failed to check out')
+    } finally {
+      setCheckOutLoading(false)
+    }
+  }
+
+  const handleAddRecord = async (e: React.FormEvent) => {
+    e.preventDefault()
+    try {
+      const response = await apiClient.createAttendance(newRecord)
+      
+      if (response.success) {
+        toast.success('Attendance record created successfully!')
+        setShowAddModal(false)
+        setNewRecord({
+          userId: "",
+          date: selectedDate,
+          checkIn: "",
+          checkOut: "",
+          status: "PRESENT",
+          notes: "",
+          isManual: true
+        })
+        await loadAttendanceRecords()
+        await loadStats()
+      } else {
+        toast.error(response.message || 'Failed to create attendance record')
+      }
+    } catch (error) {
+      console.error('Error creating attendance record:', error)
+      toast.error('Failed to create attendance record')
+    }
+  }
+
+  const handleEditRecord = (record: AttendanceRecord) => {
+    setEditingRecord(record)
+    setShowEditModal(true)
+  }
+
+  const handleUpdateRecord = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingRecord) return
+
+    try {
+      const updates = {
+        checkIn: editingRecord.checkIn,
+        checkOut: editingRecord.checkOut,
+        status: editingRecord.status,
+        notes: editingRecord.notes
+      }
+
+      const response = await apiClient.updateAttendance(editingRecord.id, updates)
+      
+      if (response.success) {
+        toast.success('Attendance record updated successfully!')
+        setShowEditModal(false)
+        setEditingRecord(null)
+        await loadAttendanceRecords()
+        await loadStats()
+      } else {
+        toast.error(response.message || 'Failed to update attendance record')
+      }
+    } catch (error) {
+      console.error('Error updating attendance record:', error)
+      toast.error('Failed to update attendance record')
+    }
+  }
+
+  const handleDeleteRecord = async (recordId: string) => {
+    if (confirm('Are you sure you want to delete this attendance record?')) {
+      try {
+        const response = await apiClient.deleteAttendance(recordId)
+        
+        if (response.success) {
+          toast.success('Attendance record deleted successfully!')
+          await loadAttendanceRecords()
+          await loadStats()
+        } else {
+          toast.error(response.message || 'Failed to delete attendance record')
+        }
+      } catch (error) {
+        console.error('Error deleting attendance record:', error)
+        toast.error('Failed to delete attendance record')
+      }
+    }
+  }
+
+  const getStatusBadge = (status: string) => {
+    const variants = {
+      PRESENT: "bg-green-100 text-green-800 hover:bg-green-200",
+      ABSENT: "bg-red-100 text-red-800 hover:bg-red-200",
+      LATE: "bg-yellow-100 text-yellow-800 hover:bg-yellow-200",
+      HALF_DAY: "bg-blue-100 text-blue-800 hover:bg-blue-200",
+      SICK_LEAVE: "bg-orange-100 text-orange-800 hover:bg-orange-200",
+      VACATION: "bg-purple-100 text-purple-800 hover:bg-purple-200"
+    }
+    return variants[status as keyof typeof variants] || variants.PRESENT
+  }
+
+  const formatTime = (dateString?: string) => {
+    if (!dateString) return 'N/A'
+    return new Date(dateString).toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit'
+    })
+  }
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
+    })
+  }
+
+  const getInitials = (firstName: string, lastName: string) => {
+    return `${firstName[0]}${lastName[0]}`.toUpperCase()
+  }
+
+  const calculateWorkingHours = (checkIn?: string, checkOut?: string) => {
+    if (!checkIn || !checkOut) return 'N/A'
+    
+    const start = new Date(checkIn)
+    const end = new Date(checkOut)
+    const diffMs = end.getTime() - start.getTime()
+    const diffHours = Math.round((diffMs / (1000 * 60 * 60)) * 10) / 10
+    
+    return `${diffHours}h`
+  }
+
+  const canManageAttendance = user?.role === 'ADMIN' || user?.role === 'HR'
+
+  return (
+    <div className="space-y-4 md:space-y-6 p-4 md:p-6">
+      <HeaderWithSidebar 
+        title="Attendance Management"
+        description="Track and manage employee attendance"
+      >
+        <Button variant="outline" onClick={loadData} disabled={loading}>
+          <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          Refresh
+        </Button>
+          {canManageAttendance && (
+            <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
+              <DialogTrigger asChild>
+                <Button>
+                  <Plus className="mr-2 h-4 w-4" />
+                  Add Attendance
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-2xl">
+                <DialogHeader>
+                  <DialogTitle>Add Attendance Record</DialogTitle>
+                  <DialogDescription>Manually add an attendance record for an employee</DialogDescription>
+                </DialogHeader>
+                <form onSubmit={handleAddRecord} className="space-y-4">
+                  <div className="grid md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="employee">Employee *</Label>
+                      <Select
+                        value={newRecord.userId}
+                        onValueChange={(value) => setNewRecord((prev) => ({ ...prev, userId: value }))}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select employee" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {employees.map((emp) => (
+                            <SelectItem key={emp.id} value={emp.id}>
+                              {emp.firstName} {emp.lastName} ({emp.role})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="date">Date *</Label>
+                      <Input
+                        id="date"
+                        type="date"
+                        value={newRecord.date}
+                        onChange={(e) => setNewRecord((prev) => ({ ...prev, date: e.target.value }))}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="checkIn">Check In</Label>
+                      <Input
+                        id="checkIn"
+                        type="datetime-local"
+                        value={newRecord.checkIn}
+                        onChange={(e) => setNewRecord((prev) => ({ ...prev, checkIn: e.target.value }))}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="checkOut">Check Out</Label>
+                      <Input
+                        id="checkOut"
+                        type="datetime-local"
+                        value={newRecord.checkOut}
+                        onChange={(e) => setNewRecord((prev) => ({ ...prev, checkOut: e.target.value }))}
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="status">Status *</Label>
+                    <Select
+                      value={newRecord.status}
+                      onValueChange={(value: any) => setNewRecord((prev) => ({ ...prev, status: value }))}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="PRESENT">Present</SelectItem>
+                        <SelectItem value="ABSENT">Absent</SelectItem>
+                        <SelectItem value="LATE">Late</SelectItem>
+                        <SelectItem value="HALF_DAY">Half Day</SelectItem>
+                        <SelectItem value="SICK_LEAVE">Sick Leave</SelectItem>
+                        <SelectItem value="VACATION">Vacation</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="notes">Notes</Label>
+                    <Textarea
+                      id="notes"
+                      value={newRecord.notes}
+                      onChange={(e) => setNewRecord((prev) => ({ ...prev, notes: e.target.value }))}
+                      placeholder="Optional notes..."
+                    />
+                  </div>
+                  <div className="flex justify-end space-x-2">
+                    <Button type="button" variant="outline" onClick={() => setShowAddModal(false)}>
+                      Cancel
+                    </Button>
+                    <Button type="submit">Add Record</Button>
+                  </div>
+                </form>
+              </DialogContent>
+            </Dialog>
+          )}
+      </HeaderWithSidebar>
+
+      {/* Today's Check In/Out */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Clock className="h-5 w-5" />
+            Today's Attendance
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-4">
+              <div>
+                <p className="text-sm font-medium">Current Status</p>
+                <p className="text-2xl font-bold">
+                  {todayAttendance ? (
+                    <Badge className={getStatusBadge(todayAttendance.status)}>
+                      {todayAttendance.status}
+                    </Badge>
+                  ) : (
+                    <span className="text-muted-foreground">Not checked in</span>
+                  )}
+                </p>
+              </div>
+              {todayAttendance && (
+                <div className="text-sm text-muted-foreground">
+                  <p>Check In: {formatTime(todayAttendance.checkIn)}</p>
+                  {todayAttendance.checkOut && (
+                    <p>Check Out: {formatTime(todayAttendance.checkOut)}</p>
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="flex space-x-2">
+              {!todayAttendance?.checkIn && (
+                <Button onClick={handleCheckIn} disabled={checkInLoading}>
+                  <LogIn className="mr-2 h-4 w-4" />
+                  {checkInLoading ? 'Checking In...' : 'Check In'}
+                </Button>
+              )}
+              {todayAttendance?.checkIn && !todayAttendance?.checkOut && (
+                <Button onClick={handleCheckOut} disabled={checkOutLoading}>
+                  <LogOut className="mr-2 h-4 w-4" />
+                  {checkOutLoading ? 'Checking Out...' : 'Check Out'}
+                </Button>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Records</CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-xl sm:text-2xl font-bold">{stats.total}</div>
+            <p className="text-xs sm:text-sm text-muted-foreground">
+              {formatDate(selectedDate)}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Present</CardTitle>
+            <CheckCircle className="h-4 w-4 text-green-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-xl sm:text-2xl font-bold text-green-600">{stats.present}</div>
+            <p className="text-xs sm:text-sm text-muted-foreground">
+              {stats.total > 0 ? Math.round((stats.present / stats.total) * 100) : 0}% of total
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Late</CardTitle>
+            <AlertCircle className="h-4 w-4 text-yellow-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-xl sm:text-2xl font-bold text-yellow-600">{stats.late}</div>
+            <p className="text-xs sm:text-sm text-muted-foreground">Late arrivals</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Absent</CardTitle>
+            <XCircle className="h-4 w-4 text-red-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-xl sm:text-2xl font-bold text-red-600">{stats.absent}</div>
+            <p className="text-xs sm:text-sm text-muted-foreground">Absent employees</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Filters */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Filter className="h-5 w-5" />
+            Filters
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-col sm:flex-row gap-3 md:gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="date">Date</Label>
+              <Input
+                id="date"
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Employee</Label>
+              <Select value={selectedEmployee} onValueChange={setSelectedEmployee}>
+                <SelectTrigger className="w-full md:w-48">
+                  <SelectValue placeholder="All Employees" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Employees</SelectItem>
+                  {employees.map((emp) => (
+                    <SelectItem key={emp.id} value={emp.id}>
+                      {emp.firstName} {emp.lastName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Status</Label>
+              <Select value={selectedStatus} onValueChange={setSelectedStatus}>
+                <SelectTrigger className="w-full md:w-48">
+                  <SelectValue placeholder="All Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Status</SelectItem>
+                  <SelectItem value="PRESENT">Present</SelectItem>
+                  <SelectItem value="ABSENT">Absent</SelectItem>
+                  <SelectItem value="LATE">Late</SelectItem>
+                  <SelectItem value="HALF_DAY">Half Day</SelectItem>
+                  <SelectItem value="SICK_LEAVE">Sick Leave</SelectItem>
+                  <SelectItem value="VACATION">Vacation</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Attendance Table */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Attendance Records</CardTitle>
+          <CardDescription>
+            {loading ? 'Loading...' : `${attendanceRecords.length} of ${totalCount} records`}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <div className="flex items-center justify-center py-8">
+              <RefreshCw className="h-6 w-6 animate-spin mr-2" />
+              Loading attendance records...
+            </div>
+          ) : (
+            <>
+              {/* Desktop Table View */}
+              <div className="hidden lg:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Employee</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Check In</TableHead>
+                      <TableHead>Check Out</TableHead>
+                      <TableHead>Working Hours</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Notes</TableHead>
+                      {canManageAttendance && <TableHead>Actions</TableHead>}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {attendanceRecords.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={canManageAttendance ? 8 : 7} className="text-center py-8 text-muted-foreground">
+                          No attendance records found
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      attendanceRecords.map((record) => (
+                        <TableRow key={record.id}>
+                          <TableCell>
+                            <div className="flex items-center space-x-3">
+                              <Avatar className="h-8 w-8">
+                                <AvatarImage src={record.user.avatar || "/placeholder.svg"} />
+                                <AvatarFallback>
+                                  {getInitials(record.user.firstName, record.user.lastName)}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div>
+                                <p className="font-medium">
+                                  {record.user.firstName} {record.user.lastName}
+                                </p>
+                                <p className="text-sm text-muted-foreground">{record.user.email}</p>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell>{formatDate(record.date)}</TableCell>
+                          <TableCell>{formatTime(record.checkIn)}</TableCell>
+                          <TableCell>{formatTime(record.checkOut)}</TableCell>
+                          <TableCell>{calculateWorkingHours(record.checkIn, record.checkOut)}</TableCell>
+                          <TableCell>
+                            <Badge className={getStatusBadge(record.status)}>
+                              {record.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <span className="text-sm text-muted-foreground">
+                              {record.notes || 'N/A'}
+                            </span>
+                          </TableCell>
+                          {canManageAttendance && (
+                            <TableCell>
+                              <div className="flex space-x-2">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleEditRecord(record)}
+                                >
+                                  <Edit className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleDeleteRecord(record.id)}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          )}
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* Mobile Card View */}
+              <div className="lg:hidden space-y-4">
+                {attendanceRecords.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    No attendance records found
+                  </div>
+                ) : (
+                  attendanceRecords.map((record) => (
+                    <Card key={record.id} className="p-4">
+                      <div className="flex items-start justify-between mb-3">
+                        <div className="flex items-center space-x-3">
+                          <Avatar className="h-10 w-10">
+                            <AvatarImage src={record.user.avatar || "/placeholder.svg"} />
+                            <AvatarFallback>
+                              {getInitials(record.user.firstName, record.user.lastName)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="font-semibold text-base">
+                              {record.user.firstName} {record.user.lastName}
+                            </p>
+                            <p className="text-sm text-muted-foreground">{record.user.email}</p>
+                          </div>
+                        </div>
+                        <Badge className={getStatusBadge(record.status)}>
+                          {record.status}
+                        </Badge>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-3 text-sm mb-3">
+                        <div>
+                          <span className="text-muted-foreground">Date:</span>
+                          <p className="font-medium">{formatDate(record.date)}</p>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Working Hours:</span>
+                          <p className="font-medium">{calculateWorkingHours(record.checkIn, record.checkOut)}</p>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Check In:</span>
+                          <p className="font-medium">{formatTime(record.checkIn)}</p>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Check Out:</span>
+                          <p className="font-medium">{formatTime(record.checkOut)}</p>
+                        </div>
+                      </div>
+
+                      {record.notes && (
+                        <div className="mb-3">
+                          <span className="text-muted-foreground text-sm">Notes:</span>
+                          <p className="text-sm font-medium">{record.notes}</p>
+                        </div>
+                      )}
+
+                      {canManageAttendance && (
+                        <div className="flex items-center justify-end pt-3 border-t">
+                          <div className="flex space-x-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleEditRecord(record)}
+                            >
+                              <Edit className="h-4 w-4 mr-1" />
+                              Edit
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleDeleteRecord(record.id)}
+                            >
+                              <Trash2 className="h-4 w-4 mr-1" />
+                              Delete
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </Card>
+                  ))
+                )}
+              </div>
+
+              {/* Pagination */}
+              {totalPages > 1 && (
+                <div className="flex flex-col sm:flex-row items-center justify-between mt-4 gap-4">
+                  <p className="text-sm text-muted-foreground text-center sm:text-left">
+                    Page {currentPage} of {totalPages}
+                  </p>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                      disabled={currentPage === 1}
+                    >
+                      <span className="hidden sm:inline">Previous</span>
+                      <span className="sm:hidden">Prev</span>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                      disabled={currentPage === totalPages}
+                    >
+                      <span className="hidden sm:inline">Next</span>
+                      <span className="sm:hidden">Next</span>
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Edit Modal */}
+      <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Edit Attendance Record</DialogTitle>
+            <DialogDescription>Update attendance record details</DialogDescription>
+          </DialogHeader>
+          {editingRecord && (
+            <form onSubmit={handleUpdateRecord} className="space-y-4">
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="editCheckIn">Check In</Label>
+                  <Input
+                    id="editCheckIn"
+                    type="datetime-local"
+                    value={editingRecord.checkIn ? new Date(editingRecord.checkIn).toISOString().slice(0, 16) : ''}
+                    onChange={(e) => setEditingRecord(prev => prev ? {
+                      ...prev,
+                      checkIn: e.target.value ? new Date(e.target.value).toISOString() : undefined
+                    } : null)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="editCheckOut">Check Out</Label>
+                  <Input
+                    id="editCheckOut"
+                    type="datetime-local"
+                    value={editingRecord.checkOut ? new Date(editingRecord.checkOut).toISOString().slice(0, 16) : ''}
+                    onChange={(e) => setEditingRecord(prev => prev ? {
+                      ...prev,
+                      checkOut: e.target.value ? new Date(e.target.value).toISOString() : undefined
+                    } : null)}
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="editStatus">Status</Label>
+                <Select
+                  value={editingRecord.status}
+                  onValueChange={(value: any) => setEditingRecord(prev => prev ? { ...prev, status: value } : null)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="PRESENT">Present</SelectItem>
+                    <SelectItem value="ABSENT">Absent</SelectItem>
+                    <SelectItem value="LATE">Late</SelectItem>
+                    <SelectItem value="HALF_DAY">Half Day</SelectItem>
+                    <SelectItem value="SICK_LEAVE">Sick Leave</SelectItem>
+                    <SelectItem value="VACATION">Vacation</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="editNotes">Notes</Label>
+                <Textarea
+                  id="editNotes"
+                  value={editingRecord.notes || ''}
+                  onChange={(e) => setEditingRecord(prev => prev ? { ...prev, notes: e.target.value } : null)}
+                  placeholder="Optional notes..."
+                />
+              </div>
+              <div className="flex justify-end space-x-2">
+                <Button type="button" variant="outline" onClick={() => setShowEditModal(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit">Update Record</Button>
+              </div>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

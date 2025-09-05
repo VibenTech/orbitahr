@@ -1,0 +1,159 @@
+// Role utilities for consistent role handling across the frontend
+export type UserRole = 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE'
+
+// Role display names
+export const ROLE_DISPLAY_NAMES: Record<UserRole, string> = {
+  ADMIN: 'Admin',
+  MANAGER: 'Manager',
+  HR: 'HR',
+  EMPLOYEE: 'Employee'
+}
+
+// Role badge colors
+export const ROLE_BADGE_COLORS: Record<UserRole, string> = {
+  ADMIN: 'bg-red-100 text-red-800',
+  MANAGER: 'bg-blue-100 text-blue-800',
+  HR: 'bg-green-100 text-green-800',
+  EMPLOYEE: 'bg-gray-100 text-gray-800'
+}
+
+// Role permissions
+export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
+  ADMIN: [
+    'manage_users',
+    'manage_company',
+    'view_all_data',
+    'manage_payroll',
+    'manage_attendance',
+    'manage_projects',
+    'manage_jobs',
+    'view_all_departments'
+  ],
+  MANAGER: [
+    'view_team_data',
+    'manage_team_attendance',
+    'manage_team_projects',
+    'view_team_payroll',
+    'manage_department_projects',
+    'assign_tasks_to_team'
+  ],
+  HR: [
+    'manage_employees',
+    'manage_attendance',
+    'manage_payroll',
+    'manage_jobs',
+    'view_hr_analytics',
+    'view_all_projects',
+    'generate_project_reports'
+  ],
+  EMPLOYEE: [
+    'view_own_data',
+    'manage_own_attendance',
+    'view_own_payroll',
+    'view_assigned_tasks',
+    'update_task_status',
+    'comment_on_tasks'
+  ]
+}
+
+// Helper functions
+export function getRoleDisplayName(role: string): string {
+  return ROLE_DISPLAY_NAMES[role as UserRole] || role
+}
+
+export function getRoleBadgeColor(role: string): string {
+  return ROLE_BADGE_COLORS[role as UserRole] || ROLE_BADGE_COLORS.EMPLOYEE
+}
+
+export function hasPermission(userRole: string, permission: string): boolean {
+  const permissions = ROLE_PERMISSIONS[userRole as UserRole]
+  return permissions ? permissions.includes(permission) : false
+}
+
+export function canAccessRoute(userRole: string, route: string): boolean {
+  // Define all authenticated routes with their allowed roles
+  const routePermissions: Record<string, UserRole[]> = {
+    // Dashboard routes
+    "/dashboard/admin": ["ADMIN"],
+    "/dashboard/manager": ["MANAGER"],
+    "/dashboard/hr": ["HR"],
+    "/dashboard/employee": ["EMPLOYEE"],
+    
+    // Core feature routes
+    "/employees": ["ADMIN", "HR"],
+    "/attendance": ["ADMIN", "HR", "MANAGER"],
+    "/leave": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
+    "/payroll": ["ADMIN", "HR"],
+    "/jobs": ["ADMIN", "HR"],
+    "/settings": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+    
+    // Project management routes (authenticated)
+    "/projects": ["ADMIN", "MANAGER", "EMPLOYEE"],
+
+    // Communication routes (authenticated)
+    "/communication": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  }
+
+  // Check exact route match first
+  const allowedRoles = routePermissions[route]
+  if (allowedRoles) {
+    return allowedRoles.includes(userRole as UserRole)
+  }
+
+  // Check if route starts with any allowed parent route (for dynamic routes)
+  for (const [baseRoute, roles] of Object.entries(routePermissions)) {
+    if (route.startsWith(baseRoute + "/")) {
+      return roles.includes(userRole as UserRole)
+    }
+  }
+
+  // For public routes that don't require authentication
+  const publicRoutes = ["/", "/login", "/signup", "/pricing", "/features", "/about", "/contact"]
+  if (publicRoutes.includes(route)) {
+    return true
+  }
+
+  // All other routes require authentication and proper role
+  return false
+}
+
+// Navigation items for each role
+export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
+  name: string
+  href: string
+  icon?: any
+}> > = {
+  ADMIN: [
+    { name: "Employees", href: "/employees" },
+    { name: "Attendance", href: "/attendance" },
+    { name: "Leave Management", href: "/leave" },
+    { name: "Payroll", href: "/payroll" },
+    { name: "Jobs", href: "/jobs" },
+    { name: "Projects", href: "/projects" },
+    { name: "Communication", href: "/communication" },
+    { name: "Settings", href: "/settings" }
+  ],
+  MANAGER: [
+    { name: "Team", href: "/team" },
+    { name: "Attendance", href: "/attendance" },
+    { name: "Leave Management", href: "/leave" },
+    { name: "Projects", href: "/projects" },
+    { name: "Communication", href: "/communication" },
+    { name: "Reports", href: "/reports" }
+  ],
+  HR: [
+    { name: "Employees", href: "/employees" },
+    { name: "Attendance", href: "/attendance" },
+    { name: "Leave Management", href: "/leave" },
+    { name: "Payroll", href: "/payroll" },
+    { name: "Jobs", href: "/jobs" }
+  ],
+  EMPLOYEE: [
+    { name: "My Attendance", href: "/my-attendance" },
+    { name: "Leave Management", href: "/leave" },
+    { name: "My Payroll", href: "/my-payroll" },
+    { name: "Projects", href: "/projects" },
+    { name: "Communication", href: "/communication" },
+    { name: "Profile", href: "/profile" }
+  ]
+}

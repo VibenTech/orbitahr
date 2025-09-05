@@ -1,0 +1,218 @@
+import { UserRole, AttendanceStatus, LeaveStatus, PayrollStatus, ProjectStatus, TaskStatus, TaskPriority } from '@prisma/client';
+
+// Re-export Prisma enums
+export {
+  UserRole,
+  AttendanceStatus,
+  LeaveStatus,
+  PayrollStatus,
+  ProjectStatus,
+  TaskStatus,
+  TaskPriority,
+};
+
+// Custom types
+export interface JWTPayload {
+  userId: string;
+  email: string;
+  role: UserRole;
+  companyId: string;
+}
+
+export interface AuthRequest extends Request {
+  user?: {
+    id: string;
+    email: string;
+    role: UserRole;
+    companyId: string;
+  };
+}
+
+// API Response types
+export interface ApiResponse<T = any> {
+  success: boolean;
+  message: string;
+  data?: T;
+  error?: string;
+}
+
+export interface PaginatedResponse<T> extends ApiResponse<T[]> {
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+// Auth types
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface RegisterRequest {
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  role: UserRole;
+  companyId: string;
+  departmentId?: string;
+  position?: string;
+}
+
+export interface AuthResponse {
+  user: {
+    id: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    role: UserRole;
+    companyId: string;
+    departmentId?: string;
+    position?: string;
+    avatar?: string;
+  };
+  token: string;
+}
+
+// User types
+export interface CreateUserRequest {
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  role: UserRole;
+  departmentId?: string;
+  managerId?: string;
+  position?: string;
+  salary?: number;
+  phone?: string;
+  address?: string;
+  dateOfBirth?: Date;
+}
+
+export interface UpdateUserRequest {
+  firstName?: string;
+  lastName?: string;
+  role?: UserRole;
+  departmentId?: string;
+  managerId?: string;
+  position?: string;
+  salary?: number;
+  phone?: string;
+  address?: string;
+  dateOfBirth?: Date;
+  isActive?: boolean;
+}
+
+// Attendance types
+export interface CreateAttendanceRequest {
+  date: Date;
+  checkIn?: Date;
+  checkOut?: Date;
+  status: AttendanceStatus;
+  notes?: string;
+}
+
+export interface UpdateAttendanceRequest {
+  checkIn?: Date;
+  checkOut?: Date;
+  status?: AttendanceStatus;
+  notes?: string;
+}
+
+// Leave Request types
+export interface CreateLeaveRequestRequest {
+  startDate: Date;
+  endDate: Date;
+  type: string;
+  reason: string;
+}
+
+export interface UpdateLeaveRequestRequest {
+  status: LeaveStatus;
+}
+
+// Payroll types
+export interface CreatePayrollRequest {
+  month: number;
+  year: number;
+  baseSalary: number;
+  allowances?: number;
+  deductions?: number;
+}
+
+export interface UpdatePayrollRequest {
+  baseSalary?: number;
+  allowances?: number;
+  deductions?: number;
+  status?: PayrollStatus;
+  payDate?: Date;
+}
+
+// Project types
+export interface CreateProjectRequest {
+  name: string;
+  description?: string;
+  startDate?: Date;
+  endDate?: Date;
+  budget?: number;
+  departmentId?: string;
+}
+
+export interface UpdateProjectRequest {
+  name?: string;
+  description?: string;
+  status?: ProjectStatus;
+  startDate?: Date;
+  endDate?: Date;
+  budget?: number;
+  departmentId?: string;
+}
+
+// Task types
+export interface CreateTaskRequest {
+  title: string;
+  description?: string;
+  priority: TaskPriority;
+  dueDate?: Date;
+  projectId: string;
+  assignedUserIds?: string[];
+}
+
+export interface UpdateTaskRequest {
+  title?: string;
+  description?: string;
+  status?: TaskStatus;
+  priority?: TaskPriority;
+  dueDate?: Date;
+  assignedUserIds?: string[];
+}
+
+// Message types
+export interface CreateMessageRequest {
+  content: string;
+  receiverId?: string;
+  groupId?: string;
+}
+
+// Query types
+export interface PaginationQuery {
+  page?: number;
+  limit?: number;
+}
+
+export interface SortQuery {
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+}
+
+export interface FilterQuery {
+  search?: string;
+  status?: string;
+  role?: UserRole;
+  departmentId?: string;
+  companyId?: string;
+}

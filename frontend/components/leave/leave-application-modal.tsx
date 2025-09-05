@@ -1,0 +1,408 @@
+"use client"
+
+import { useState } from "react"
+import { useUser } from "@/lib/stores/auth-store"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Switch } from "@/components/ui/switch"
+import { Badge } from "@/components/ui/badge"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  Clock,
+  AlertCircle,
+  CheckCircle,
+} from "lucide-react"
+import { apiClient } from "@/lib/api"
+import { toast } from "sonner"
+import { format } from "date-fns"
+import { cn } from "@/lib/utils"
+
+interface LeaveFormData {
+  startDate: Date | undefined
+  endDate: Date | undefined
+  type: string
+  reason: string
+  isHalfDay: boolean
+  halfDayType: string
+}
+
+interface LeaveApplicationModalProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onSuccess?: () => void
+}
+
+export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveApplicationModalProps) {
+  const user = useUser()
+  const [loading, setLoading] = useState(false)
+  const [formData, setFormData] = useState<LeaveFormData>({
+    startDate: undefined,
+    endDate: undefined,
+    type: "",
+    reason: "",
+    isHalfDay: false,
+    halfDayType: "first_half"
+  })
+
+  const [errors, setErrors] = useState<Partial<LeaveFormData>>({})
+
+  const leaveTypes = [
+    { value: "SICK_LEAVE", label: "Sick Leave" },
+    { value: "CASUAL_LEAVE", label: "Casual Leave" },
+    { value: "ANNUAL_LEAVE", label: "Annual Leave" },
+    { value: "EMERGENCY_LEAVE", label: "Emergency Leave" },
+    { value: "MATERNITY_LEAVE", label: "Maternity Leave" },
+    { value: "PATERNITY_LEAVE", label: "Paternity Leave" },
+    { value: "COMPENSATORY_LEAVE", label: "Compensatory Leave" }
+  ]
+
+  const halfDayTypes = [
+    { value: "first_half", label: "First Half (Morning)" },
+    { value: "second_half", label: "Second Half (Afternoon)" }
+  ]
+
+  const calculateDays = () => {
+    if (!formData.startDate || !formData.endDate) return 0
+    if (formData.isHalfDay) return 0.5
+    
+    const timeDiff = formData.endDate.getTime() - formData.startDate.getTime()
+    const daysDiff = Math.ceil(timeDiff / (1000 * 3600 * 24)) + 1
+    return daysDiff
+  }
+
+  const validateForm = () => {
+    const newErrors: Partial<LeaveFormData> = {}
+
+    if (!formData.startDate) {
+      newErrors.startDate = "Start date is required"
+    }
+
+    if (!formData.endDate) {
+      newErrors.endDate = "End date is required"
+    }
+
+    if (formData.startDate && formData.endDate && formData.startDate > formData.endDate) {
+      newErrors.endDate = "End date must be after start date"
+    }
+
+    if (!formData.type) {
+      newErrors.type = "Leave type is required"
+    }
+
+    if (!formData.reason.trim()) {
+      newErrors.reason = "Reason is required"
+    }
+
+    if (formData.reason.length > 500) {
+      newErrors.reason = "Reason must be less than 500 characters"
+    }
+
+    setErrors(newErrors)
+    return Object.keys(newErrors).length === 0
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    
+    if (!validateForm()) {
+      toast.error("Please fix the errors in the form")
+      return
+    }
+
+    try {
+      setLoading(true)
+      
+      const response = await apiClient.createLeaveRequest({
+        startDate: formData.startDate?.toISOString().split('T')[0],
+        endDate: formData.endDate?.toISOString().split('T')[0],
+        type: formData.type,
+        reason: formData.reason,
+        isHalfDay: formData.isHalfDay,
+        halfDayType: formData.isHalfDay ? formData.halfDayType : undefined
+      })
+
+      if (response.success) {
+        toast.success("Leave request submitted successfully!")
+        // Reset form
+        setFormData({
+          startDate: undefined,
+          endDate: undefined,
+          type: "",
+          reason: "",
+          isHalfDay: false,
+          halfDayType: "first_half"
+        })
+        setErrors({})
+        onOpenChange(false)
+        onSuccess?.()
+      } else {
+        toast.error(response.message || "Failed to submit leave request")
+      }
+    } catch (error) {
+      console.error('Error submitting leave request:', error)
+      toast.error("Failed to submit leave request")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleDateChange = (field: 'startDate' | 'endDate', date: Date | undefined) => {
+    setFormData(prev => ({ ...prev, [field]: date }))
+    
+    // Clear errors for this field
+    if (errors[field]) {
+      setErrors(prev => ({ ...prev, [field]: undefined }))
+    }
+  }
+
+  const resetForm = () => {
+    setFormData({
+      startDate: undefined,
+      endDate: undefined,
+      type: "",
+      reason: "",
+      isHalfDay: false,
+      halfDayType: "first_half"
+    })
+    setErrors({})
+  }
+
+  if (!user) return null
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <DialogTitle className="text-2xl">Apply for Leave</DialogTitle>
+              <DialogDescription>
+                Submit a new leave request. You can select today's date or any future date.
+              </DialogDescription>
+            </div>
+            <Badge variant="outline" className="capitalize">
+              {user.role}
+            </Badge>
+          </div>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Date Selection */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="startDate">Start Date *</Label>
+              <Input
+                type="date"
+                value={formData.startDate ? formData.startDate.toISOString().split('T')[0] : ''}
+                onChange={(e) => {
+                  const date = e.target.value ? new Date(e.target.value) : undefined
+                  handleDateChange('startDate', date)
+                }}
+                min={new Date().toISOString().split('T')[0]}
+              />
+              {errors.startDate && (
+                <p className="text-sm text-red-500 flex items-center gap-1">
+                  <AlertCircle className="h-3 w-3" />
+                  {errors.startDate}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="endDate">End Date *</Label>
+              <Input
+                type="date"
+                value={formData.endDate ? formData.endDate.toISOString().split('T')[0] : ''}
+                onChange={(e) => {
+                  const date = e.target.value ? new Date(e.target.value) : undefined
+                  handleDateChange('endDate', date)
+                }}
+                min={formData.startDate ? formData.startDate.toISOString().split('T')[0] : new Date().toISOString().split('T')[0]}
+              />
+              {errors.endDate && (
+                <p className="text-sm text-red-500 flex items-center gap-1">
+                  <AlertCircle className="h-3 w-3" />
+                  {errors.endDate}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Half Day Toggle */}
+          <div className="flex items-center space-x-2">
+            <Switch
+              id="isHalfDay"
+              checked={formData.isHalfDay}
+              onCheckedChange={(checked) => setFormData(prev => ({ ...prev, isHalfDay: checked }))}
+            />
+            <Label htmlFor="isHalfDay">Half Day Leave</Label>
+          </div>
+
+          {/* Half Day Type Selection */}
+          {formData.isHalfDay && (
+            <div className="space-y-2">
+              <Label htmlFor="halfDayType">Half Day Type</Label>
+              <Select
+                value={formData.halfDayType}
+                onValueChange={(value) => setFormData(prev => ({ ...prev, halfDayType: value }))}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select half day type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {halfDayTypes.map((type) => (
+                    <SelectItem key={type.value} value={type.value}>
+                      {type.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          {/* Leave Type */}
+          <div className="space-y-2">
+            <Label htmlFor="type">Leave Type *</Label>
+            <Select
+              value={formData.type}
+              onValueChange={(value) => {
+                setFormData(prev => ({ ...prev, type: value }))
+                if (errors.type) {
+                  setErrors(prev => ({ ...prev, type: undefined }))
+                }
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select leave type" />
+              </SelectTrigger>
+              <SelectContent>
+                {leaveTypes.map((type) => (
+                  <SelectItem key={type.value} value={type.value}>
+                    {type.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {errors.type && (
+              <p className="text-sm text-red-500 flex items-center gap-1">
+                <AlertCircle className="h-3 w-3" />
+                {errors.type}
+              </p>
+            )}
+          </div>
+
+          {/* Reason */}
+          <div className="space-y-2">
+            <Label htmlFor="reason">Reason *</Label>
+            <Textarea
+              id="reason"
+              placeholder="Please provide a detailed reason for your leave request..."
+              value={formData.reason}
+              onChange={(e) => {
+                setFormData(prev => ({ ...prev, reason: e.target.value }))
+                if (errors.reason) {
+                  setErrors(prev => ({ ...prev, reason: undefined }))
+                }
+              }}
+              rows={4}
+              maxLength={500}
+            />
+            <div className="flex justify-between items-center">
+              {errors.reason && (
+                <p className="text-sm text-red-500 flex items-center gap-1">
+                  <AlertCircle className="h-3 w-3" />
+                  {errors.reason}
+                </p>
+              )}
+              <p className="text-sm text-muted-foreground ml-auto">
+                {formData.reason.length}/500 characters
+              </p>
+            </div>
+          </div>
+
+          {/* Summary */}
+          <div className="bg-muted/50 p-4 rounded-lg space-y-2">
+            <h4 className="font-medium">Leave Summary</h4>
+            <div className="flex justify-between">
+              <span className="text-sm font-medium">Duration:</span>
+              <span className="text-sm">
+                {calculateDays()} day{calculateDays() !== 1 ? 's' : ''}
+                {formData.isHalfDay && ` (${formData.halfDayType === 'first_half' ? 'First Half' : 'Second Half'})`}
+              </span>
+            </div>
+            {formData.startDate && formData.endDate && (
+              <div className="flex justify-between">
+                <span className="text-sm font-medium">Period:</span>
+                <span className="text-sm">
+                  {format(formData.startDate, "MMM dd")} - {format(formData.endDate, "MMM dd, yyyy")}
+                </span>
+              </div>
+            )}
+            {formData.type && (
+              <div className="flex justify-between">
+                <span className="text-sm font-medium">Type:</span>
+                <span className="text-sm">{leaveTypes.find(t => t.value === formData.type)?.label}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Approval Flow Info */}
+          <div className="bg-blue-50 border border-blue-200 p-4 rounded-lg">
+            <div className="flex items-start gap-3">
+              <Clock className="h-5 w-5 text-blue-600 mt-0.5" />
+              <div>
+                <h4 className="font-medium text-blue-900">Approval Process</h4>
+                <p className="text-sm text-blue-700 mt-1">
+                  Your leave request will go through the following approval hierarchy:
+                </p>
+                <ul className="text-sm text-blue-700 mt-2 space-y-1">
+                  <li>1. Manager Approval</li>
+                  <li>2. HR Approval</li>
+                  <li>3. Admin Final Approval</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="flex gap-4 pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={resetForm}
+              className="flex-1"
+            >
+              Reset Form
+            </Button>
+            <Button
+              type="submit"
+              disabled={loading}
+              className="flex-1"
+            >
+              {loading ? (
+                <>
+                  <Clock className="mr-2 h-4 w-4 animate-spin" />
+                  Submitting...
+                </>
+              ) : (
+                <>
+                  <CheckCircle className="mr-2 h-4 w-4" />
+                  Submit Leave Request
+                </>
+              )}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

@@ -1,0 +1,8 @@
+frontend/node_modules
+frontend/out
+frontend/dist
+frontend/.next/
+backend/node_modules
+backend/dist
+backend/prisma/dev.db
+backend/prisma/dev.db-journal

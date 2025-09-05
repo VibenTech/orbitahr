@@ -1,0 +1,1023 @@
+import { Router } from 'express';
+import { LeaveController } from '../controllers/leaveController';
+import { authenticateToken, requireHR } from '../middleware/auth';
+import { body, param, query } from 'express-validator';
+import { validateRequest } from '../middleware/validation';
+
+const router = Router();
+const leaveController = new LeaveController();
+
+/**
+ * @swagger
+ * tags:
+ *   name: Leave Management
+ *   description: Leave request and public holiday management endpoints
+ */
+
+// Validation middleware
+const validateCreateLeaveRequest = [
+  body('userId').optional().isLength({ min: 1 }).withMessage('Valid user ID is required'),
+  body('startDate').isISO8601().withMessage('Valid start date is required'),
+  body('endDate').isISO8601().withMessage('Valid end date is required'),
+  body('type').isIn(['SICK_LEAVE', 'CASUAL_LEAVE', 'ANNUAL_LEAVE', 'EMERGENCY_LEAVE', 'MATERNITY_LEAVE', 'PATERNITY_LEAVE', 'COMPENSATORY_LEAVE']).withMessage('Valid leave type is required'),
+  body('reason').notEmpty().trim().isLength({ min: 1, max: 500 }).withMessage('Reason is required and must be less than 500 characters'),
+  body('isHalfDay').optional().isBoolean().withMessage('isHalfDay must be a boolean'),
+  body('halfDayType').optional().isIn(['first_half', 'second_half']).withMessage('Half day type must be first_half or second_half'),
+  validateRequest
+];
+
+const validateUpdateLeaveRequest = [
+  body('startDate').optional().isISO8601().withMessage('Valid start date is required'),
+  body('endDate').optional().isISO8601().withMessage('Valid end date is required'),
+  body('type').optional().isIn(['SICK_LEAVE', 'CASUAL_LEAVE', 'ANNUAL_LEAVE', 'EMERGENCY_LEAVE', 'MATERNITY_LEAVE', 'PATERNITY_LEAVE', 'COMPENSATORY_LEAVE']).withMessage('Valid leave type is required'),
+  body('reason').optional().trim().isLength({ min: 1, max: 500 }).withMessage('Reason must be less than 500 characters'),
+  body('isHalfDay').optional().isBoolean().withMessage('isHalfDay must be a boolean'),
+  body('halfDayType').optional().isIn(['first_half', 'second_half']).withMessage('Half day type must be first_half or second_half'),
+  validateRequest
+];
+
+const validateLeaveRequestId = [
+  param('id').isLength({ min: 1 }).withMessage('Valid leave request ID is required'),
+  validateRequest
+];
+
+const validateApprovalData = [
+  body('comments').optional().trim().isLength({ max: 500 }).withMessage('Comments must be less than 500 characters'),
+  validateRequest
+];
+
+const validateRejectionData = [
+  body('rejectionReason').notEmpty().trim().isLength({ min: 1, max: 500 }).withMessage('Rejection reason is required and must be less than 500 characters'),
+  validateRequest
+];
+
+const validateCreateHoliday = [
+  body('name').notEmpty().trim().isLength({ min: 1, max: 100 }).withMessage('Holiday name is required and must be less than 100 characters'),
+  body('date').isISO8601().withMessage('Valid date is required'),
+  body('description').optional().trim().isLength({ max: 500 }).withMessage('Description must be less than 500 characters'),
+  body('isRecurring').optional().isBoolean().withMessage('isRecurring must be a boolean'),
+  validateRequest
+];
+
+const validateUpdateHoliday = [
+  body('name').optional().trim().isLength({ min: 1, max: 100 }).withMessage('Holiday name must be less than 100 characters'),
+  body('date').optional().isISO8601().withMessage('Valid date is required'),
+  body('description').optional().trim().isLength({ max: 500 }).withMessage('Description must be less than 500 characters'),
+  body('isRecurring').optional().isBoolean().withMessage('isRecurring must be a boolean'),
+  validateRequest
+];
+
+const validateHolidayId = [
+  param('id').isLength({ min: 1 }).withMessage('Valid holiday ID is required'),
+  validateRequest
+];
+
+/**
+ * @swagger
+ * /api/leave/requests:
+ *   post:
+ *     summary: Create a new leave request
+ *     tags: [Leave Management]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [startDate, endDate, type, reason]
+ *             properties:
+ *               userId:
+ *                 type: string
+ *                 description: User ID (optional, defaults to current user)
+ *               startDate:
+ *                 type: string
+ *                 format: date
+ *                 example: 2024-01-15
+ *               endDate:
+ *                 type: string
+ *                 format: date
+ *                 example: 2024-01-17
+ *               type:
+ *                 type: string
+ *                 enum: [SICK_LEAVE, CASUAL_LEAVE, ANNUAL_LEAVE, EMERGENCY_LEAVE, MATERNITY_LEAVE, PATERNITY_LEAVE, COMPENSATORY_LEAVE]
+ *                 example: ANNUAL_LEAVE
+ *               reason:
+ *                 type: string
+ *                 example: Family vacation
+ *               isHalfDay:
+ *                 type: boolean
+ *                 example: false
+ *               halfDayType:
+ *                 type: string
+ *                 enum: [first_half, second_half]
+ *                 example: first_half
+ *     responses:
+ *       201:
+ *         description: Leave request created successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Leave request created successfully
+ *                 data:
+ *                   $ref: '#/components/schemas/LeaveRequest'
+ *       400:
+ *         description: Invalid input data
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+router.post('/requests', authenticateToken, validateCreateLeaveRequest, leaveController.createLeaveRequest);
+
+/**
+ * @swagger
+ * /api/leave/requests:
+ *   get:
+ *     summary: Get all leave requests
+ *     tags: [Leave Management]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *         description: Page number
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 100
+ *           default: 10
+ *         description: Number of leave requests per page
+ *       - in: query
+ *         name: userId
+ *         schema:
+ *           type: string
+ *         description: Filter by user ID
+ *       - in: query
+ *         name: type
+ *         schema:
+ *           type: string
+ *           enum: [SICK_LEAVE, CASUAL_LEAVE, ANNUAL_LEAVE, EMERGENCY_LEAVE, MATERNITY_LEAVE, PATERNITY_LEAVE, COMPENSATORY_LEAVE]
+ *         description: Filter by leave type
+ *       - in: query
+ *         name: status
+ *         schema:
+ *           type: string
+ *           enum: [PENDING, MANAGER_APPROVED, HR_APPROVED, ADMIN_APPROVED, REJECTED, CANCELLED]
+ *         description: Filter by status
+ *       - in: query
+ *         name: dateFrom
+ *         schema:
+ *           type: string
+ *           format: date
+ *         description: Filter from date
+ *       - in: query
+ *         name: dateTo
+ *         schema:
+ *           type: string
+ *           format: date
+ *         description: Filter to date
+ *       - in: query
+ *         name: search
+ *         schema:
+ *           type: string
+ *         description: Search in reason or user name
+ *     responses:
+ *       200:
+ *         description: Leave requests retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Leave requests retrieved successfully
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/LeaveRequest'
+ *                 pagination:
+ *                   $ref: '#/components/schemas/PaginatedResponse/properties/pagination'
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+router.get('/requests', authenticateToken, leaveController.getLeaveRequests);
+
+/**
+ * @swagger
+ * /api/leave/requests/{id}:
+ *   get:
+ *     summary: Get leave request by ID
+ *     tags: [Leave Management]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Leave request ID
+ *     responses:
+ *       200:
+ *         description: Leave request retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Leave request retrieved successfully
+ *                 data:
+ *                   $ref: '#/components/schemas/LeaveRequest'
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       404:
+ *         description: Leave request not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+router.get('/requests/:id', authenticateToken, validateLeaveRequestId, leaveController.getLeaveRequestById);
+
+/**
+ * @swagger
+ * /api/leave/requests/{id}:
+ *   put:
+ *     summary: Update leave request
+ *     tags: [Leave Management]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Leave request ID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               startDate:
+ *                 type: string
+ *                 format: date
+ *                 example: 2024-01-15
+ *               endDate:
+ *                 type: string
+ *                 format: date
+ *                 example: 2024-01-17
+ *               type:
+ *                 type: string
+ *                 enum: [SICK_LEAVE, CASUAL_LEAVE, ANNUAL_LEAVE, EMERGENCY_LEAVE, MATERNITY_LEAVE, PATERNITY_LEAVE, COMPENSATORY_LEAVE]
+ *                 example: ANNUAL_LEAVE
+ *               reason:
+ *                 type: string
+ *                 example: Family vacation
+ *               isHalfDay:
+ *                 type: boolean
+ *                 example: false
+ *               halfDayType:
+ *                 type: string
+ *                 enum: [first_half, second_half]
+ *                 example: first_half
+ *     responses:
+ *       200:
+ *         description: Leave request updated successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Leave request updated successfully
+ *                 data:
+ *                   $ref: '#/components/schemas/LeaveRequest'
+ *       400:
+ *         description: Invalid input data
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       404:
+ *         description: Leave request not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+router.put('/requests/:id', authenticateToken, validateLeaveRequestId, validateUpdateLeaveRequest, leaveController.updateLeaveRequest);
+
+/**
+ * @swagger
+ * /api/leave/requests/{id}/cancel:
+ *   post:
+ *     summary: Cancel leave request
+ *     tags: [Leave Management]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Leave request ID
+ *     responses:
+ *       200:
+ *         description: Leave request cancelled successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Leave request cancelled successfully
+ *       400:
+ *         description: Invalid request
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       404:
+ *         description: Leave request not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+router.post('/requests/:id/cancel', authenticateToken, validateLeaveRequestId, leaveController.cancelLeaveRequest);
+
+/**
+ * @swagger
+ * /api/leave/requests/{id}/approve:
+ *   post:
+ *     summary: Approve leave request
+ *     tags: [Leave Management]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Leave request ID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               comments:
+ *                 type: string
+ *                 example: Approved for family vacation
+ *     responses:
+ *       200:
+ *         description: Leave request approved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Leave request manager approved successfully
+ *                 data:
+ *                   $ref: '#/components/schemas/LeaveRequest'
+ *       400:
+ *         description: Invalid request
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       403:
+ *         description: Forbidden - Insufficient permissions
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       404:
+ *         description: Leave request not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+router.post('/requests/:id/approve', authenticateToken, validateLeaveRequestId, validateApprovalData, leaveController.approveLeaveRequest);
+
+/**
+ * @swagger
+ * /api/leave/requests/{id}/reject:
+ *   post:
+ *     summary: Reject leave request
+ *     tags: [Leave Management]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Leave request ID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [rejectionReason]
+ *             properties:
+ *               rejectionReason:
+ *                 type: string
+ *                 example: Insufficient staff coverage
+ *     responses:
+ *       200:
+ *         description: Leave request rejected successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Leave request rejected successfully
+ *                 data:
+ *                   $ref: '#/components/schemas/LeaveRequest'
+ *       400:
+ *         description: Invalid request
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       403:
+ *         description: Forbidden - Insufficient permissions
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       404:
+ *         description: Leave request not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+router.post('/requests/:id/reject', authenticateToken, validateLeaveRequestId, validateRejectionData, leaveController.rejectLeaveRequest);
+
+/**
+ * @swagger
+ * /api/leave/stats:
+ *   get:
+ *     summary: Get leave statistics
+ *     tags: [Leave Management]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: userId
+ *         schema:
+ *           type: string
+ *         description: User ID (optional, defaults to all users for HR/Admin)
+ *     responses:
+ *       200:
+ *         description: Leave statistics retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Leave statistics retrieved successfully
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     totalRequests:
+ *                       type: integer
+ *                       example: 25
+ *                     pendingRequests:
+ *                       type: integer
+ *                       example: 5
+ *                     approvedRequests:
+ *                       type: integer
+ *                       example: 18
+ *                     rejectedRequests:
+ *                       type: integer
+ *                       example: 2
+ *                     leaveTypeStats:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           type:
+ *                             type: string
+ *                             example: ANNUAL_LEAVE
+ *                           totalDays:
+ *                             type: number
+ *                             example: 15
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+router.get('/stats', authenticateToken, leaveController.getLeaveStats);
+
+// Public Holiday Management Routes
+
+/**
+ * @swagger
+ * /api/leave/holidays:
+ *   post:
+ *     summary: Create a new public holiday
+ *     tags: [Leave Management]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name, date]
+ *             properties:
+ *               name:
+ *                 type: string
+ *                 example: New Year's Day
+ *               date:
+ *                 type: string
+ *                 format: date
+ *                 example: 2024-01-01
+ *               description:
+ *                 type: string
+ *                 example: Public holiday for New Year
+ *               isRecurring:
+ *                 type: boolean
+ *                 example: true
+ *     responses:
+ *       201:
+ *         description: Public holiday created successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Public holiday created successfully
+ *                 data:
+ *                   $ref: '#/components/schemas/PublicHoliday'
+ *       400:
+ *         description: Invalid input data
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       403:
+ *         description: Forbidden - HR role required
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+router.post('/holidays', authenticateToken, requireHR, validateCreateHoliday, leaveController.createHoliday);
+
+/**
+ * @swagger
+ * /api/leave/holidays:
+ *   get:
+ *     summary: Get all public holidays
+ *     tags: [Leave Management]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *         description: Page number
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 100
+ *           default: 10
+ *         description: Number of holidays per page
+ *       - in: query
+ *         name: year
+ *         schema:
+ *           type: integer
+ *         description: Filter by year
+ *       - in: query
+ *         name: isRecurring
+ *         schema:
+ *           type: boolean
+ *         description: Filter by recurring status
+ *       - in: query
+ *         name: search
+ *         schema:
+ *           type: string
+ *         description: Search in holiday name or description
+ *     responses:
+ *       200:
+ *         description: Public holidays retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Public holidays retrieved successfully
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/PublicHoliday'
+ *                 pagination:
+ *                   $ref: '#/components/schemas/PaginatedResponse/properties/pagination'
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+router.get('/holidays', authenticateToken, leaveController.getHolidays);
+
+/**
+ * @swagger
+ * /api/leave/holidays/upcoming:
+ *   get:
+ *     summary: Get upcoming public holidays
+ *     tags: [Leave Management]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 20
+ *           default: 5
+ *         description: Number of upcoming holidays to retrieve
+ *     responses:
+ *       200:
+ *         description: Upcoming holidays retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Upcoming holidays retrieved successfully
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/PublicHoliday'
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+router.get('/holidays/upcoming', authenticateToken, leaveController.getUpcomingHolidays);
+
+/**
+ * @swagger
+ * /api/leave/holidays/{id}:
+ *   get:
+ *     summary: Get public holiday by ID
+ *     tags: [Leave Management]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Holiday ID
+ *     responses:
+ *       200:
+ *         description: Public holiday retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Public holiday retrieved successfully
+ *                 data:
+ *                   $ref: '#/components/schemas/PublicHoliday'
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       404:
+ *         description: Public holiday not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+router.get('/holidays/:id', authenticateToken, validateHolidayId, leaveController.getHolidayById);
+
+/**
+ * @swagger
+ * /api/leave/holidays/{id}:
+ *   put:
+ *     summary: Update public holiday
+ *     tags: [Leave Management]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Holiday ID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               name:
+ *                 type: string
+ *                 example: New Year's Day
+ *               date:
+ *                 type: string
+ *                 format: date
+ *                 example: 2024-01-01
+ *               description:
+ *                 type: string
+ *                 example: Public holiday for New Year
+ *               isRecurring:
+ *                 type: boolean
+ *                 example: true
+ *     responses:
+ *       200:
+ *         description: Public holiday updated successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Public holiday updated successfully
+ *                 data:
+ *                   $ref: '#/components/schemas/PublicHoliday'
+ *       400:
+ *         description: Invalid input data
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       403:
+ *         description: Forbidden - HR role required
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       404:
+ *         description: Public holiday not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+router.put('/holidays/:id', authenticateToken, requireHR, validateHolidayId, validateUpdateHoliday, leaveController.updateHoliday);
+
+/**
+ * @swagger
+ * /api/leave/holidays/{id}:
+ *   delete:
+ *     summary: Delete public holiday
+ *     tags: [Leave Management]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Holiday ID
+ *     responses:
+ *       200:
+ *         description: Public holiday deleted successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Public holiday deleted successfully
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       403:
+ *         description: Forbidden - HR role required
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       404:
+ *         description: Public holiday not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+router.delete('/holidays/:id', authenticateToken, requireHR, validateHolidayId, leaveController.deleteHoliday);
+
+/**
+ * @swagger
+ * /api/leave/holidays/recurring:
+ *   post:
+ *     summary: Create recurring holidays for a year
+ *     tags: [Leave Management]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               year:
+ *                 type: integer
+ *                 example: 2024
+ *                 description: Year to create recurring holidays for
+ *     responses:
+ *       200:
+ *         description: Recurring holidays created successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Created 5 recurring holidays for 2024
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/PublicHoliday'
+ *       400:
+ *         description: Invalid input data
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       403:
+ *         description: Forbidden - HR role required
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+router.post('/holidays/recurring', authenticateToken, requireHR, leaveController.createRecurringHolidays);
+
+export default router;
