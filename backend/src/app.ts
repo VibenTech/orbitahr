@@ -52,7 +52,7 @@ app.use(cors({
 }));
 
 // Rate limiting - use development-friendly limiter in dev mode
-app.use(config.isDevelopment ? devLimiter : generalLimiter);
+// app.use(config.isDevelopment ? devLimiter : generalLimiter);
 
 // Logging
 if (config.isDevelopment) {

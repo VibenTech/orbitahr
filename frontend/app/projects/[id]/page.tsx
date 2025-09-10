@@ -426,77 +426,82 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
       <div className="bg-white border-b border-gray-200 shadow-sm">
         <div className="container mx-auto px-6 py-6">
           {/* Breadcrumb Navigation */}
-          <div className="flex items-center gap-2 text-sm text-gray-600 mb-4">
-            <Button asChild variant="ghost" size="sm" className="h-8 px-2 hover:bg-gray-100">
+          <div className="flex items-center gap-2 text-sm text-gray-600 mb-4 min-w-0 overflow-hidden">
+            <Button asChild variant="ghost" size="sm" className="h-8 px-2 hover:bg-gray-100 flex-shrink-0">
               <Link href="/projects">
                 <ArrowLeft className="w-4 h-4 mr-1" />
-                Projects
+                <span className="hidden sm:inline">Projects</span>
+                <span className="sm:hidden">←</span>
               </Link>
             </Button>
-            <span className="text-gray-400">/</span>
-            <div className="flex items-center gap-2 text-blue-600">
-              <FolderOpen className="w-4 h-4" />
-              <span className="font-medium">{project.space}</span>
+            <span className="text-gray-400 flex-shrink-0">/</span>
+            <div className="flex items-center gap-2 text-blue-600 min-w-0">
+              <FolderOpen className="w-4 h-4 flex-shrink-0" />
+              <span className="font-medium truncate">{project.space}</span>
             </div>
-            <span className="text-gray-400">/</span>
-            <span className="font-medium text-gray-900">{project.name}</span>
+            <span className="text-gray-400 flex-shrink-0">/</span>
+            <span className="font-medium text-gray-900 truncate">{project.name}</span>
           </div>
 
           {/* Project Header */}
           <div className="flex flex-col lg:flex-row gap-6 items-start lg:items-center justify-between">
-            <div className="flex-1">
-              <div className="flex items-center gap-3 mb-3">
-                <h1 className="text-4xl font-bold text-gray-900">{project.name}</h1>
-                <Button variant="ghost" size="sm" className="h-8 w-8 p-0 hover:bg-gray-100">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-3 mb-3 min-w-0">
+                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900 break-words">{project.name}</h1>
+                <Button variant="ghost" size="sm" className="h-8 w-8 p-0 hover:bg-gray-100 flex-shrink-0">
                   <Star className="w-4 h-4 text-gray-400 hover:text-yellow-500" />
                 </Button>
               </div>
-              <p className="text-lg text-gray-600 mb-4 max-w-3xl">{project.description}</p>
+              <p className="text-sm sm:text-base lg:text-lg text-gray-600 mb-4 break-words">{project.description}</p>
               
               {/* Project Meta Information */}
-              <div className="flex flex-wrap items-center gap-4">
+              <div className="flex flex-wrap items-center gap-3 sm:gap-4">
                 <div className="flex items-center gap-2">
-                  <Badge className={`${getStatusColor(project.status)} border`}>
+                  <Badge className={`${getStatusColor(project.status)} border text-xs sm:text-sm`}>
                     {project.status}
                   </Badge>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge className={`${getPriorityColor(project.priority)} border`}>
+                  <Badge className={`${getPriorityColor(project.priority)} border text-xs sm:text-sm`}>
                     {project.priority} Priority
                   </Badge>
                 </div>
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <Calendar className="w-4 h-4" />
-                  <span>{project.startDate} - {project.endDate}</span>
+                <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-600">
+                  <Calendar className="w-3 h-3 sm:w-4 sm:h-4 flex-shrink-0" />
+                  <span className="break-words">{project.startDate} - {project.endDate}</span>
                 </div>
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <Users className="w-4 h-4" />
-                  <span>{project.team.length} team members</span>
+                <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-600">
+                  <Users className="w-3 h-3 sm:w-4 sm:h-4 flex-shrink-0" />
+                  <span className="break-words">{project.team.length} team members</span>
                 </div>
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <Target className="w-4 h-4" />
-                  <span>{project.progress}% complete</span>
+                <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-600">
+                  <Target className="w-3 h-3 sm:w-4 sm:h-4 flex-shrink-0" />
+                  <span className="break-words">{project.progress}% complete</span>
                 </div>
               </div>
             </div>
 
             {/* Action Buttons */}
-            <div className="flex flex-col sm:flex-row gap-3">
-              <Button variant="outline" className="border-gray-300 hover:bg-gray-50">
+            <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 w-full sm:w-auto">
+              <Button variant="outline" className="border-gray-300 hover:bg-gray-50 w-full sm:w-auto" size="sm">
                 <Share2 className="w-4 h-4 mr-2" />
-                Share
+                <span className="hidden sm:inline">Share</span>
+                <span className="sm:hidden">Share</span>
               </Button>
-              <Button variant="outline" className="border-gray-300 hover:bg-gray-50">
+              <Button variant="outline" className="border-gray-300 hover:bg-gray-50 w-full sm:w-auto" size="sm">
                 <Download className="w-4 h-4 mr-2" />
-                Export
+                <span className="hidden sm:inline">Export</span>
+                <span className="sm:hidden">Export</span>
               </Button>
-              <Button variant="outline" className="border-gray-300 hover:bg-gray-50">
+              <Button variant="outline" className="border-gray-300 hover:bg-gray-50 w-full sm:w-auto" size="sm">
                 <Edit className="w-4 h-4 mr-2" />
-                Edit Project
+                <span className="hidden sm:inline">Edit Project</span>
+                <span className="sm:hidden">Edit</span>
               </Button>
-              <Button className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 border-0 shadow-lg">
+              <Button className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 border-0 shadow-lg w-full sm:w-auto" size="sm">
                 <Plus className="w-4 h-4 mr-2" />
-                Add Task
+                <span className="hidden sm:inline">Add Task</span>
+                <span className="sm:hidden">Add Task</span>
               </Button>
             </div>
           </div>
@@ -506,20 +511,26 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
       {/* Main Content */}
       <div className="mx-auto py-8">
         <Tabs value={selectedView} onValueChange={setSelectedView} className="space-y-8">
-          <TabsList className="grid w-full grid-cols-4 bg-white shadow-sm border border-gray-200 p-1 rounded-xl">
-            <TabsTrigger value="overview" className="rounded-lg data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:shadow-sm">
-              Overview
+          <div className="overflow-x-auto">
+            <TabsList className="grid w-full grid-cols-4 bg-white shadow-sm border border-gray-200 p-1 rounded-xl min-w-[400px]">
+              <TabsTrigger value="overview" className="rounded-lg data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:shadow-sm text-xs sm:text-sm">
+                <span className="hidden sm:inline">Overview</span>
+                <span className="sm:hidden">Overview</span>
             </TabsTrigger>
-            <TabsTrigger value="kanban" className="rounded-lg data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:shadow-sm">
-              Kanban Board
+              <TabsTrigger value="kanban" className="rounded-lg data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:shadow-sm text-xs sm:text-sm">
+                <span className="hidden sm:inline">Kanban Board</span>
+                <span className="sm:hidden">Kanban</span>
             </TabsTrigger>
-            <TabsTrigger value="list" className="rounded-lg data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:shadow-sm">
-              List View
+              <TabsTrigger value="list" className="rounded-lg data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:shadow-sm text-xs sm:text-sm">
+                <span className="hidden sm:inline">List View</span>
+                <span className="sm:hidden">List</span>
             </TabsTrigger>
-            <TabsTrigger value="calendar" className="rounded-lg data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:shadow-sm">
-              Calendar
+              <TabsTrigger value="calendar" className="rounded-lg data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:shadow-sm text-xs sm:text-sm">
+                <span className="hidden sm:inline">Calendar</span>
+                <span className="sm:hidden">Calendar</span>
             </TabsTrigger>
           </TabsList>
+          </div>
 
           {/* Overview Tab Content */}
           <TabsContent value="overview">

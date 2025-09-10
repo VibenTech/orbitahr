@@ -388,36 +388,104 @@ export default function SettingsPage() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4 lg:grid-cols-6">
-          <TabsTrigger value="profile" className="flex items-center gap-2">
-            <User className="h-4 w-4" />
-            Profile
-          </TabsTrigger>
-          <TabsTrigger value="notifications" className="flex items-center gap-2">
-            <Bell className="h-4 w-4" />
-            Notifications
-          </TabsTrigger>
-          <TabsTrigger value="appearance" className="flex items-center gap-2">
-            <Palette className="h-4 w-4" />
-            Appearance
-          </TabsTrigger>
-          {canManageSettings && (
-            <>
-              <TabsTrigger value="departments" className="flex items-center gap-2">
-                <Building className="h-4 w-4" />
-                Departments
-              </TabsTrigger>
-              <TabsTrigger value="attendance-rules" className="flex items-center gap-2">
-                <Clock className="h-4 w-4" />
-                Attendance Rules
-              </TabsTrigger>
-              <TabsTrigger value="holidays" className="flex items-center gap-2">
-                <CalendarDays className="h-4 w-4" />
-                Holidays
-              </TabsTrigger>
-            </>
-          )}
-        </TabsList>
+        {/* Desktop Tabs */}
+        <div className="hidden lg:block">
+          <TabsList className="grid w-full grid-cols-6">
+            <TabsTrigger value="profile" className="flex items-center gap-2">
+              <User className="h-4 w-4" />
+              Profile
+            </TabsTrigger>
+            <TabsTrigger value="notifications" className="flex items-center gap-2">
+              <Bell className="h-4 w-4" />
+              Notifications
+            </TabsTrigger>
+            <TabsTrigger value="appearance" className="flex items-center gap-2">
+              <Palette className="h-4 w-4" />
+              Appearance
+            </TabsTrigger>
+            {canManageSettings && (
+              <>
+                <TabsTrigger value="departments" className="flex items-center gap-2">
+                  <Building className="h-4 w-4" />
+                  Departments
+                </TabsTrigger>
+                <TabsTrigger value="attendance-rules" className="flex items-center gap-2">
+                  <Clock className="h-4 w-4" />
+                  Attendance Rules
+                </TabsTrigger>
+                <TabsTrigger value="holidays" className="flex items-center gap-2">
+                  <CalendarDays className="h-4 w-4" />
+                  Holidays
+                </TabsTrigger>
+              </>
+            )}
+          </TabsList>
+        </div>
+
+        {/* Mobile Dropdown */}
+        <div className="lg:hidden">
+          <Select value={activeTab} onValueChange={setActiveTab}>
+            <SelectTrigger className="w-full">
+              <SelectValue>
+                <div className="flex items-center gap-2">
+                  {activeTab === "profile" && <User className="h-4 w-4" />}
+                  {activeTab === "notifications" && <Bell className="h-4 w-4" />}
+                  {activeTab === "appearance" && <Palette className="h-4 w-4" />}
+                  {activeTab === "departments" && <Building className="h-4 w-4" />}
+                  {activeTab === "attendance-rules" && <Clock className="h-4 w-4" />}
+                  {activeTab === "holidays" && <CalendarDays className="h-4 w-4" />}
+                  <span className="capitalize">
+                    {activeTab === "attendance-rules" ? "Attendance Rules" : 
+                     activeTab === "calendar-days" ? "Holidays" : 
+                     activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}
+                  </span>
+                </div>
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="profile">
+                <div className="flex items-center gap-2">
+                  <User className="h-4 w-4" />
+                  Profile
+                </div>
+              </SelectItem>
+              <SelectItem value="notifications">
+                <div className="flex items-center gap-2">
+                  <Bell className="h-4 w-4" />
+                  Notifications
+                </div>
+              </SelectItem>
+              <SelectItem value="appearance">
+                <div className="flex items-center gap-2">
+                  <Palette className="h-4 w-4" />
+                  Appearance
+                </div>
+              </SelectItem>
+              {canManageSettings && (
+                <>
+                  <SelectItem value="departments">
+                    <div className="flex items-center gap-2">
+                      <Building className="h-4 w-4" />
+                      Departments
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="attendance-rules">
+                    <div className="flex items-center gap-2">
+                      <Clock className="h-4 w-4" />
+                      Attendance Rules
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="holidays">
+                    <div className="flex items-center gap-2">
+                      <CalendarDays className="h-4 w-4" />
+                      Holidays
+                    </div>
+                  </SelectItem>
+                </>
+              )}
+            </SelectContent>
+          </Select>
+        </div>
 
         {/* Profile Tab */}
         <TabsContent value="profile" className="space-y-6">

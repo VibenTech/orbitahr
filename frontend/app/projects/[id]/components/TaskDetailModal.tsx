@@ -263,8 +263,8 @@ export function TaskDetailModal({ task, isOpen, onClose, onSave, onDelete }: Tas
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-6xl max-h-[95vh] overflow-y-auto overflow-x-hidden" style={{ wordBreak: 'break-word', overflowWrap: 'break-word' }}>
         <DialogHeader className="pb-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
               <div className="flex items-center gap-2">
                 <Badge variant="outline" className="text-xs">Task</Badge>
                 <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
@@ -273,17 +273,19 @@ export function TaskDetailModal({ task, isOpen, onClose, onSave, onDelete }: Tas
               </div>
               <div className="text-sm text-gray-500">#{task.id}</div>
             </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm">
-                <Star className="w-4 h-4 mr-1" />
-                Star
+            <div className="flex items-center gap-1 sm:gap-2 flex-wrap">
+              <Button variant="outline" size="sm" className="text-xs sm:text-sm min-w-0">
+                <Star className="w-3 h-3 sm:w-4 sm:h-4 mr-1" />
+                <span className="hidden sm:inline">Star</span>
+                <span className="sm:hidden">★</span>
               </Button>
-              <Button variant="outline" size="sm">
-                <Share2 className="w-4 h-4 mr-1" />
-                Share
+              <Button variant="outline" size="sm" className="text-xs sm:text-sm min-w-0">
+                <Share2 className="w-3 h-3 sm:w-4 sm:h-4 mr-1" />
+                <span className="hidden sm:inline">Share</span>
+                <span className="sm:hidden">↗</span>
               </Button>
-              <Button variant="outline" size="sm">
-                <MoreHorizontal className="w-4 h-4" />
+              <Button variant="outline" size="sm" className="text-xs sm:text-sm">
+                <MoreHorizontal className="w-3 h-3 sm:w-4 sm:h-4" />
               </Button>
             </div>
           </div>
@@ -623,37 +625,38 @@ export function TaskDetailModal({ task, isOpen, onClose, onSave, onDelete }: Tas
               </div>
               
               {/* Add Comment */}
-              <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-4 border border-gray-200 dark:border-gray-700">
-                <div className="flex items-start gap-3">
-                  <Avatar className="h-10 w-10 ring-2 ring-white dark:ring-gray-800">
+              <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-3 sm:p-4 border border-gray-200 dark:border-gray-700">
+                <div className="flex items-start gap-2 sm:gap-3">
+                  <Avatar className="h-8 w-8 sm:h-10 sm:w-10 ring-2 ring-white dark:ring-gray-800 flex-shrink-0">
                     <AvatarImage src={`/placeholder-user.jpg`} />
-                    <AvatarFallback className="bg-gradient-to-br from-blue-500 to-purple-600 text-white font-semibold">
+                    <AvatarFallback className="bg-gradient-to-br from-blue-500 to-purple-600 text-white font-semibold text-xs sm:text-sm">
                       CU
                     </AvatarFallback>
                   </Avatar>
-                  <div className="flex-1 space-y-3">
+                  <div className="flex-1 space-y-3 min-w-0">
                     <Textarea
                       value={newComment}
                       onChange={(e) => setNewComment(e.target.value)}
                       placeholder="Share your thoughts..."
-                      className="min-h-[100px] resize-none force-break border-0 bg-white dark:bg-gray-900 shadow-sm focus:ring-2 focus:ring-blue-500 rounded-lg"
+                      className="min-h-[80px] sm:min-h-[100px] resize-none force-break border-0 bg-white dark:bg-gray-900 shadow-sm focus:ring-2 focus:ring-blue-500 rounded-lg w-full"
                     />
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                       <div className="flex items-center gap-2">
-                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-gray-400 hover:text-gray-600">
-                          <Paperclip className="h-4 w-4" />
+                        <Button variant="ghost" size="sm" className="h-7 w-7 sm:h-8 sm:w-8 p-0 text-gray-400 hover:text-gray-600">
+                          <Paperclip className="h-3 w-3 sm:h-4 sm:w-4" />
                         </Button>
-                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-gray-400 hover:text-gray-600">
-                          <Smile className="h-4 w-4" />
+                        <Button variant="ghost" size="sm" className="h-7 w-7 sm:h-8 sm:w-8 p-0 text-gray-400 hover:text-gray-600">
+                          <Smile className="h-3 w-3 sm:h-4 sm:w-4" />
                         </Button>
                       </div>
                       <Button 
                         onClick={handleAddComment}
                         disabled={!newComment.trim()}
-                        className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="bg-blue-600 hover:bg-blue-700 text-white px-4 sm:px-6 py-2 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed text-sm w-full sm:w-auto"
                       >
-                        <Send className="h-4 w-4 mr-2" />
-                        Post Comment
+                        <Send className="h-3 w-3 sm:h-4 sm:w-4 mr-2" />
+                        <span className="hidden sm:inline">Post Comment</span>
+                        <span className="sm:hidden">Post</span>
                       </Button>
                     </div>
                   </div>
@@ -669,32 +672,37 @@ export function TaskDetailModal({ task, isOpen, onClose, onSave, onDelete }: Tas
                     <div key={comment.id} className="space-y-4">
                       {/* Main Comment */}
                       <div className="group">
-                        <div className="flex items-start gap-4 p-4 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-                          <Avatar className="h-10 w-10 ring-2 ring-white dark:ring-gray-800">
+                        <div className="flex items-start gap-3 sm:gap-4 p-3 sm:p-4 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                          <Avatar className="h-8 w-8 sm:h-10 sm:w-10 ring-2 ring-white dark:ring-gray-800 flex-shrink-0">
                             <AvatarImage src={`/placeholder-user.jpg`} />
-                            <AvatarFallback className="bg-gradient-to-br from-green-500 to-blue-600 text-white font-semibold">
+                            <AvatarFallback className="bg-gradient-to-br from-green-500 to-blue-600 text-white font-semibold text-xs sm:text-sm">
                               {comment.user.split(' ').map((n: string) => n[0]).join('')}
                             </AvatarFallback>
                           </Avatar>
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-3 mb-2">
-                              <span className="font-semibold text-gray-900 dark:text-gray-100">
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 mb-2 min-w-0">
+                              <span className="font-semibold text-gray-900 dark:text-gray-100 text-sm sm:text-base break-words">
                                 {comment.user}
                               </span>
-                              <span className="text-sm text-gray-500 dark:text-gray-400">
-                                {new Date(comment.timestamp).toLocaleString()}
+                              <span className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 break-words">
+                                {new Date(comment.timestamp).toLocaleDateString('en-US', {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  year: 'numeric',
+                                  hour: 'numeric',
+                                  minute: '2-digit',
+                                  hour12: true
+                                })}
                               </span>
-                              <div className="flex items-center gap-1">
-                                {comment.reactions && comment.reactions.length > 0 && (
-                                  <div className="flex items-center gap-1">
-                                    {comment.reactions.map((reaction, idx) => (
-                                      <Button key={idx} variant="ghost" size="sm" className="h-6 px-2 text-xs bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-full">
-                                        {reaction.type} {reaction.user}
-                                      </Button>
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
+                              {comment.reactions && comment.reactions.length > 0 && (
+                                <div className="flex items-center gap-1 flex-wrap">
+                                  {comment.reactions.map((reaction, idx) => (
+                                    <Button key={idx} variant="ghost" size="sm" className="h-5 px-2 text-xs bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-full flex-shrink-0">
+                                      <span className="truncate max-w-[60px]">{reaction.type} {reaction.user}</span>
+                                    </Button>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                             <div className="prose prose-sm max-w-none">
                               <p className="text-gray-700 dark:text-gray-300 force-break leading-relaxed">
@@ -703,22 +711,24 @@ export function TaskDetailModal({ task, isOpen, onClose, onSave, onDelete }: Tas
                             </div>
                             
                             {/* Comment Actions */}
-                            <div className="flex items-center gap-4 mt-3 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <div className="flex items-center gap-2 sm:gap-4 mt-3 opacity-60 group-hover:opacity-100 transition-opacity flex-wrap">
                               <Button 
                                 variant="ghost" 
                                 size="sm" 
-                                className="h-8 px-3 text-sm text-gray-600 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20"
+                                className="h-7 sm:h-8 px-2 sm:px-3 text-xs sm:text-sm text-gray-600 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20"
                                 onClick={() => startReply(comment.id)}
                               >
-                                <MessageSquare className="h-4 w-4 mr-2" />
-                                Reply
+                                <MessageSquare className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
+                                <span className="hidden sm:inline">Reply</span>
+                                <span className="sm:hidden">Reply</span>
                               </Button>
-                              <Button variant="ghost" size="sm" className="h-8 px-3 text-sm text-gray-600 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20">
-                                <Heart className="h-4 w-4 mr-2" />
-                                Like
+                              <Button variant="ghost" size="sm" className="h-7 sm:h-8 px-2 sm:px-3 text-xs sm:text-sm text-gray-600 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20">
+                                <Heart className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
+                                <span className="hidden sm:inline">Like</span>
+                                <span className="sm:hidden">Like</span>
                               </Button>
-                              <Button variant="ghost" size="sm" className="h-8 px-3 text-sm text-gray-600 hover:text-gray-800">
-                                <MoreHorizontal className="h-4 w-4" />
+                              <Button variant="ghost" size="sm" className="h-7 sm:h-8 px-2 sm:px-3 text-xs sm:text-sm text-gray-600 hover:text-gray-800">
+                                <MoreHorizontal className="h-3 w-3 sm:h-4 sm:w-4" />
                               </Button>
                             </div>
                           </div>
@@ -726,32 +736,39 @@ export function TaskDetailModal({ task, isOpen, onClose, onSave, onDelete }: Tas
 
                         {/* Replies */}
                         {replies.length > 0 && (
-                          <div className="ml-14 space-y-3">
-                            <div className="border-l-2 border-gray-200 dark:border-gray-700 pl-4 space-y-3">
+                          <div className="ml-8 sm:ml-14 space-y-3">
+                            <div className="border-l-2 border-gray-200 dark:border-gray-700 pl-3 sm:pl-4 space-y-3">
                               {replies.map((reply) => (
                                 <div key={reply.id} className="group">
-                                  <div className="flex items-start gap-3 p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-                                    <Avatar className="h-8 w-8 ring-2 ring-white dark:ring-gray-800">
+                                  <div className="flex items-start gap-2 sm:gap-3 p-2 sm:p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                                    <Avatar className="h-6 w-6 sm:h-8 sm:w-8 ring-2 ring-white dark:ring-gray-800 flex-shrink-0">
                                       <AvatarImage src={`/placeholder-user.jpg`} />
                                       <AvatarFallback className="bg-gradient-to-br from-purple-500 to-pink-600 text-white font-semibold text-xs">
                                         {reply.user.split(' ').map((n: string) => n[0]).join('')}
                                       </AvatarFallback>
                                     </Avatar>
                                     <div className="flex-1 min-w-0">
-                                      <div className="flex items-center gap-2 mb-1">
-                                        <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                                      <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 mb-1 min-w-0">
+                                        <span className="text-xs sm:text-sm font-medium text-gray-900 dark:text-gray-100 break-words">
                                           {reply.user}
                                         </span>
-                                        <span className="text-xs text-gray-500 dark:text-gray-400">
-                                          {new Date(reply.timestamp).toLocaleString()}
+                                        <span className="text-xs text-gray-500 dark:text-gray-400 break-words">
+                                          {new Date(reply.timestamp).toLocaleDateString('en-US', {
+                                            month: 'short',
+                                            day: 'numeric',
+                                            year: 'numeric',
+                                            hour: 'numeric',
+                                            minute: '2-digit',
+                                            hour12: true
+                                          })}
                                         </span>
                                       </div>
-                                      <p className="text-sm text-gray-700 dark:text-gray-300 force-break leading-relaxed">
+                                      <p className="text-xs sm:text-sm text-gray-700 dark:text-gray-300 force-break leading-relaxed">
                                         {reply.message}
                                       </p>
                                       
                                       {/* Reply Actions */}
-                                      <div className="flex items-center gap-3 mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                      <div className="flex items-center gap-2 sm:gap-3 mt-2 opacity-60 group-hover:opacity-100 transition-opacity flex-wrap">
                                         <Button 
                                           variant="ghost" 
                                           size="sm" 
@@ -766,10 +783,10 @@ export function TaskDetailModal({ task, isOpen, onClose, onSave, onDelete }: Tas
                                           Like
                                         </Button>
                                         {reply.reactions && reply.reactions.length > 0 && (
-                                          <div className="flex items-center gap-1">
+                                          <div className="flex items-center gap-1 flex-wrap">
                                             {reply.reactions.map((reaction, idx) => (
-                                              <Button key={idx} variant="ghost" size="sm" className="h-5 px-2 text-xs bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-full">
-                                                {reaction.type} {reaction.user}
+                                              <Button key={idx} variant="ghost" size="sm" className="h-5 px-2 text-xs bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-full flex-shrink-0">
+                                                <span className="truncate max-w-[50px]">{reaction.type} {reaction.user}</span>
                                               </Button>
                                             ))}
                                           </div>
@@ -785,28 +802,28 @@ export function TaskDetailModal({ task, isOpen, onClose, onSave, onDelete }: Tas
 
                         {/* Reply Input */}
                         {replyingTo === comment.id && (
-                          <div className="ml-14 mt-3">
+                          <div className="ml-8 sm:ml-14 mt-3">
                             <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-3 border border-gray-200 dark:border-gray-700">
-                              <div className="flex items-start gap-3">
-                                <Avatar className="h-8 w-8 ring-2 ring-white dark:ring-gray-800">
+                              <div className="flex items-start gap-2 sm:gap-3">
+                                <Avatar className="h-6 w-6 sm:h-8 sm:w-8 ring-2 ring-white dark:ring-gray-800 flex-shrink-0">
                                   <AvatarImage src={`/placeholder-user.jpg`} />
                                   <AvatarFallback className="bg-gradient-to-br from-blue-500 to-purple-600 text-white font-semibold text-xs">
                                     CU
                                   </AvatarFallback>
                                 </Avatar>
-                                <div className="flex-1 space-y-2">
+                                <div className="flex-1 space-y-2 min-w-0">
                                   <Textarea
                                     value={replyText}
                                     onChange={(e) => setReplyText(e.target.value)}
                                     placeholder={`Reply to ${comment.user}...`}
-                                    className="min-h-[80px] resize-none force-break border-0 bg-white dark:bg-gray-900 shadow-sm focus:ring-2 focus:ring-blue-500 rounded-lg"
+                                    className="min-h-[60px] sm:min-h-[80px] resize-none force-break border-0 bg-white dark:bg-gray-900 shadow-sm focus:ring-2 focus:ring-blue-500 rounded-lg w-full"
                                   />
-                                  <div className="flex justify-end gap-2">
+                                  <div className="flex flex-col sm:flex-row justify-end gap-2">
                                     <Button 
                                       size="sm" 
                                       variant="outline"
                                       onClick={cancelReply}
-                                      className="text-gray-600 hover:text-gray-800"
+                                      className="text-gray-600 hover:text-gray-800 w-full sm:w-auto min-w-[80px]"
                                     >
                                       Cancel
                                     </Button>
@@ -814,7 +831,7 @@ export function TaskDetailModal({ task, isOpen, onClose, onSave, onDelete }: Tas
                                       size="sm" 
                                       onClick={handleAddReply}
                                       disabled={!replyText.trim()}
-                                      className="bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50"
+                                      className="bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50 w-full sm:w-auto min-w-[80px]"
                                     >
                                       <Send className="h-3 w-3 mr-1" />
                                       Reply
@@ -933,15 +950,16 @@ export function TaskDetailModal({ task, isOpen, onClose, onSave, onDelete }: Tas
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center justify-between pt-6 border-t">
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm">
-              <Edit className="w-4 h-4 mr-1" />
-              Edit
-            </Button>
-            <Button variant="outline" size="sm">
-              <Copy className="w-4 h-4 mr-1" />
-              Duplicate
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-6 border-t">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button 
+              variant="outline" 
+              size="sm"
+              onClick={() => setIsEditing(!isEditing)}
+              className="min-w-[80px]"
+            >
+              <Edit className="w-4 h-4 mr-2" />
+              {isEditing ? 'Cancel Edit' : 'Edit Task'}
             </Button>
             <Button 
               variant="outline" 
@@ -949,27 +967,30 @@ export function TaskDetailModal({ task, isOpen, onClose, onSave, onDelete }: Tas
               className="text-red-600 border-red-600 hover:bg-red-50"
               onClick={handleDelete}
             >
-              <Trash2 className="w-4 h-4 mr-1" />
+              <Trash2 className="w-4 h-4 mr-2" />
               Delete
             </Button>
           </div>
           
-          <div className="flex items-center gap-2">
-            <Button 
-              variant="outline" 
-              onClick={handleCancel}
-              disabled={!hasChanges}
-            >
-              Cancel
-            </Button>
-            <Button 
-              onClick={handleSave}
-              disabled={!hasChanges}
-              className="bg-blue-600 hover:bg-blue-700"
-            >
-              Save Changes
-            </Button>
-          </div>
+          {isEditing && (
+            <div className="flex items-center gap-2">
+              <Button 
+                variant="outline" 
+                onClick={handleCancel}
+                disabled={!hasChanges}
+                className="min-w-[80px]"
+              >
+                Cancel
+              </Button>
+              <Button 
+                onClick={handleSave}
+                disabled={!hasChanges}
+                className="bg-blue-600 hover:bg-blue-700 min-w-[120px]"
+              >
+                Save Changes
+              </Button>
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

@@ -389,14 +389,14 @@ export default function AttendancePage() {
 
   return (
     <div className="space-y-4 md:space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Attendance Management</h1>
-          <p className="text-muted-foreground">Track and manage employee attendance</p>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex-1 min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight break-words">Attendance Management</h1>
+          <p className="text-muted-foreground text-sm sm:text-base break-words">Track and manage employee attendance</p>
         </div>
-        <div className="flex items-center space-x-4">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 lg:gap-6">
           <div className="text-right">
-            <p className="text-sm font-medium text-foreground">
+            <p className="text-sm font-medium text-foreground break-words">
               {currentTime.toLocaleDateString("en-US", {
                 weekday: "long",
                 year: "numeric",
@@ -412,18 +412,23 @@ export default function AttendancePage() {
               })}
             </p>
           </div>
-          <Button variant="outline" onClick={loadData} disabled={loading}>
-            <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
-          {canManageAttendance && (
-            <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
-              <DialogTrigger asChild>
-                <Button>
-                  <Plus className="mr-2 h-4 w-4" />
-                  Add Attendance
-                </Button>
-              </DialogTrigger>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={loadData} disabled={loading} size="sm" className="hidden sm:flex">
+              <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+            <Button variant="outline" onClick={loadData} disabled={loading} size="icon" className="sm:hidden">
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            </Button>
+            {canManageAttendance && (
+              <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
+                <DialogTrigger asChild>
+                  <Button size="sm">
+                    <Plus className="mr-2 h-4 w-4" />
+                    <span className="hidden sm:inline">Add Attendance</span>
+                    <span className="sm:hidden">Add</span>
+                  </Button>
+                </DialogTrigger>
               <DialogContent className="max-w-2xl">
                 <DialogHeader>
                   <DialogTitle>Add Attendance Record</DialogTitle>
@@ -516,51 +521,52 @@ export default function AttendancePage() {
                 </form>
               </DialogContent>
             </Dialog>
-          )}
+            )}
+          </div>
         </div>
       </div>
 
       {/* Today's Check In/Out */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Clock className="h-5 w-5" />
+      <Card className="hover:shadow-md transition-shadow duration-200">
+        <CardHeader className="pb-4">
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <Clock className="h-5 w-5 text-primary" />
             Today's Attendance
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
               <div>
-                <p className="text-sm font-medium">Current Status</p>
-                <p className="text-2xl font-bold">
+                <p className="text-sm font-medium text-muted-foreground">Current Status</p>
+                <div className="mt-1">
                   {todayAttendance ? (
                     <Badge className={getStatusBadge(todayAttendance.status)}>
                       {todayAttendance.status}
                     </Badge>
                   ) : (
-                    <span className="text-muted-foreground">Not checked in</span>
+                    <span className="text-muted-foreground text-sm">Not checked in</span>
                   )}
-                </p>
+                </div>
               </div>
               {todayAttendance && (
-                <div className="text-sm text-muted-foreground">
-                  <p>Check In: {formatTime(todayAttendance.checkIn)}</p>
+                <div className="text-sm text-muted-foreground space-y-1">
+                  <p><span className="font-medium">Check In:</span> {formatTime(todayAttendance.checkIn)}</p>
                   {todayAttendance.checkOut && (
-                    <p>Check Out: {formatTime(todayAttendance.checkOut)}</p>
+                    <p><span className="font-medium">Check Out:</span> {formatTime(todayAttendance.checkOut)}</p>
                   )}
                 </div>
               )}
             </div>
-            <div className="flex space-x-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               {!todayAttendance?.checkIn && (
-                <Button onClick={handleCheckIn} disabled={checkInLoading}>
+                <Button onClick={handleCheckIn} disabled={checkInLoading} className="w-full sm:w-auto">
                   <LogIn className="mr-2 h-4 w-4" />
                   {checkInLoading ? 'Checking In...' : 'Check In'}
                 </Button>
               )}
               {todayAttendance?.checkIn && !todayAttendance?.checkOut && (
-                <Button onClick={handleCheckOut} disabled={checkOutLoading}>
+                <Button onClick={handleCheckOut} disabled={checkOutLoading} className="w-full sm:w-auto">
                   <LogOut className="mr-2 h-4 w-4" />
                   {checkOutLoading ? 'Checking Out...' : 'Check Out'}
                 </Button>
@@ -571,79 +577,80 @@ export default function AttendancePage() {
       </Card>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Records</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 w-full">
+        <Card className="hover:shadow-md transition-shadow duration-200 w-full">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 px-4 pt-4">
+            <CardTitle className="text-sm font-medium text-muted-foreground truncate">Total Records</CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground flex-shrink-0 ml-2" />
           </CardHeader>
-          <CardContent>
-            <div className="text-xl sm:text-2xl font-bold">{stats.total}</div>
-            <p className="text-xs sm:text-sm text-muted-foreground">
+          <CardContent className="px-4 pb-4">
+            <div className="text-2xl font-bold">{stats.total}</div>
+            <p className="text-xs text-muted-foreground mt-1 break-words">
               {formatDate(selectedDate)}
             </p>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Present</CardTitle>
-            <CheckCircle className="h-4 w-4 text-green-600" />
+        <Card className="hover:shadow-md transition-shadow duration-200 w-full">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 px-4 pt-4">
+            <CardTitle className="text-sm font-medium text-muted-foreground truncate">Present</CardTitle>
+            <CheckCircle className="h-4 w-4 text-green-600 flex-shrink-0 ml-2" />
           </CardHeader>
-          <CardContent>
-            <div className="text-xl sm:text-2xl font-bold text-green-600">{stats.present}</div>
-            <p className="text-xs sm:text-sm text-muted-foreground">
+          <CardContent className="px-4 pb-4">
+            <div className="text-2xl font-bold text-green-600">{stats.present}</div>
+            <p className="text-xs text-muted-foreground mt-1 break-words">
               {stats.total > 0 ? Math.round((stats.present / stats.total) * 100) : 0}% of total
             </p>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Late</CardTitle>
-            <AlertCircle className="h-4 w-4 text-yellow-600" />
+        <Card className="hover:shadow-md transition-shadow duration-200 w-full">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 px-4 pt-4">
+            <CardTitle className="text-sm font-medium text-muted-foreground truncate">Late</CardTitle>
+            <AlertCircle className="h-4 w-4 text-yellow-600 flex-shrink-0 ml-2" />
           </CardHeader>
-          <CardContent>
-            <div className="text-xl sm:text-2xl font-bold text-yellow-600">{stats.late}</div>
-            <p className="text-xs sm:text-sm text-muted-foreground">Late arrivals</p>
+          <CardContent className="px-4 pb-4">
+            <div className="text-2xl font-bold text-yellow-600">{stats.late}</div>
+            <p className="text-xs text-muted-foreground mt-1 break-words">Late arrivals</p>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Absent</CardTitle>
-            <XCircle className="h-4 w-4 text-red-600" />
+        <Card className="hover:shadow-md transition-shadow duration-200 w-full">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 px-4 pt-4">
+            <CardTitle className="text-sm font-medium text-muted-foreground truncate">Absent</CardTitle>
+            <XCircle className="h-4 w-4 text-red-600 flex-shrink-0 ml-2" />
           </CardHeader>
-          <CardContent>
-            <div className="text-xl sm:text-2xl font-bold text-red-600">{stats.absent}</div>
-            <p className="text-xs sm:text-sm text-muted-foreground">Absent employees</p>
+          <CardContent className="px-4 pb-4">
+            <div className="text-2xl font-bold text-red-600">{stats.absent}</div>
+            <p className="text-xs text-muted-foreground mt-1 break-words">Absent employees</p>
           </CardContent>
         </Card>
       </div>
 
       {/* Filters */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Filter className="h-5 w-5" />
+      <Card className="hover:shadow-md transition-shadow duration-200">
+        <CardHeader className="pb-4">
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <Filter className="h-5 w-5 text-primary" />
             Filters
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex flex-col sm:flex-row gap-3 md:gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="date">Date</Label>
+              <Label htmlFor="date" className="text-sm font-medium text-gray-700">Date</Label>
               <Input
                 id="date"
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
+                className="w-full"
               />
             </div>
             <div className="space-y-2">
-              <Label>Employee</Label>
+              <Label className="text-sm font-medium text-gray-700">Employee</Label>
               <Select value={selectedEmployee} onValueChange={setSelectedEmployee}>
-                <SelectTrigger className="w-full md:w-48">
+                <SelectTrigger className="w-full">
                   <SelectValue placeholder="All Employees" />
                 </SelectTrigger>
                 <SelectContent>
@@ -657,9 +664,9 @@ export default function AttendancePage() {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Status</Label>
+              <Label className="text-sm font-medium text-gray-700">Status</Label>
               <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-                <SelectTrigger className="w-full md:w-48">
+                <SelectTrigger className="w-full">
                   <SelectValue placeholder="All Status" />
                 </SelectTrigger>
                 <SelectContent>
@@ -678,9 +685,9 @@ export default function AttendancePage() {
       </Card>
 
       {/* Attendance Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Attendance Records</CardTitle>
+      <Card className="hover:shadow-md transition-shadow duration-200">
+        <CardHeader className="pb-4">
+          <CardTitle className="text-lg">Attendance Records</CardTitle>
           <CardDescription>
             {loading ? 'Loading...' : `${attendanceRecords.length} of ${totalCount} records`}
           </CardDescription>
@@ -783,60 +790,63 @@ export default function AttendancePage() {
                   </div>
                 ) : (
                   attendanceRecords.map((record) => (
-                    <Card key={record.id} className="p-4">
-                      <div className="flex items-start justify-between mb-3">
-                        <div className="flex items-center space-x-3">
-                          <Avatar className="h-10 w-10">
+                    <Card key={record.id} className="p-4 hover:shadow-md transition-shadow duration-200 card-content">
+                      <div className="flex items-start justify-between mb-3 min-w-0">
+                        <div className="flex items-center space-x-3 flex-1 min-w-0">
+                          <Avatar className="h-10 w-10 flex-shrink-0">
                             <AvatarImage src={record.user.avatar || "/placeholder.svg"} />
                             <AvatarFallback>
                               {getInitials(record.user.firstName, record.user.lastName)}
                             </AvatarFallback>
                           </Avatar>
-                          <div>
-                            <p className="font-semibold text-base">
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold text-base truncate">
                               {record.user.firstName} {record.user.lastName}
                             </p>
-                            <p className="text-sm text-muted-foreground">{record.user.email}</p>
+                            <p className="text-sm text-muted-foreground truncate">{record.user.email}</p>
                           </div>
                         </div>
-                        <Badge className={getStatusBadge(record.status)}>
-                          {record.status}
-                        </Badge>
+                        <div className="flex-shrink-0 ml-2 badge-container">
+                          <Badge className={`${getStatusBadge(record.status)} badge`}>
+                            {record.status}
+                          </Badge>
+                        </div>
                       </div>
                       
-                      <div className="grid grid-cols-2 gap-3 text-sm mb-3">
-                        <div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm mb-3">
+                        <div className="min-w-0">
                           <span className="text-muted-foreground">Date:</span>
-                          <p className="font-medium">{formatDate(record.date)}</p>
+                          <p className="font-medium break-words">{formatDate(record.date)}</p>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <span className="text-muted-foreground">Working Hours:</span>
-                          <p className="font-medium">{calculateWorkingHours(record.checkIn, record.checkOut)}</p>
+                          <p className="font-medium break-words">{calculateWorkingHours(record.checkIn, record.checkOut)}</p>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <span className="text-muted-foreground">Check In:</span>
-                          <p className="font-medium">{formatTime(record.checkIn)}</p>
+                          <p className="font-medium break-words">{formatTime(record.checkIn)}</p>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <span className="text-muted-foreground">Check Out:</span>
-                          <p className="font-medium">{formatTime(record.checkOut)}</p>
+                          <p className="font-medium break-words">{formatTime(record.checkOut)}</p>
                         </div>
                       </div>
 
                       {record.notes && (
-                        <div className="mb-3">
+                        <div className="mb-3 min-w-0">
                           <span className="text-muted-foreground text-sm">Notes:</span>
-                          <p className="text-sm font-medium">{record.notes}</p>
+                          <p className="text-sm font-medium break-words">{record.notes}</p>
                         </div>
                       )}
 
                       {canManageAttendance && (
                         <div className="flex items-center justify-end pt-3 border-t">
-                          <div className="flex space-x-2">
+                          <div className="flex flex-col sm:flex-row gap-2">
                             <Button
                               variant="outline"
                               size="sm"
                               onClick={() => handleEditRecord(record)}
+                              className="w-full sm:w-auto"
                             >
                               <Edit className="h-4 w-4 mr-1" />
                               Edit
@@ -845,6 +855,7 @@ export default function AttendancePage() {
                               variant="outline"
                               size="sm"
                               onClick={() => handleDeleteRecord(record.id)}
+                              className="w-full sm:w-auto"
                             >
                               <Trash2 className="h-4 w-4 mr-1" />
                               Delete

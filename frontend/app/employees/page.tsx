@@ -194,84 +194,88 @@ export default function EmployeesPage() {
   }
 
   return (
-    <div className="space-y-4 md:space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Employee Management</h1>
-          <p className="text-muted-foreground">Manage employee records and organizational structure</p>
+    <div className="space-y-4 md:space-y-6 page-content">
+      <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 w-full min-w-0">
+        <div className="flex-1 min-w-0 lg:pr-8" style={{minWidth: 0, maxWidth: '100%'}}>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight break-words header-text">Employee Management</h1>
+          <p className="text-muted-foreground text-sm sm:text-base break-words leading-relaxed header-text" style={{wordBreak: 'break-word', overflowWrap: 'break-word', whiteSpace: 'normal', maxWidth: '100%', minWidth: 0}}>Manage employee records and organizational structure</p>
         </div>
-        <div className="flex items-center space-x-2">
-          <Button variant="outline" onClick={handleRefresh} disabled={loading}>
+        <div className="flex items-center space-x-2 flex-shrink-0 lg:min-w-0">
+          <Button variant="outline" onClick={handleRefresh} disabled={loading} size="sm" className="hidden lg:flex">
             <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             Refresh
           </Button>
-          <Button asChild>
+          <Button variant="outline" onClick={handleRefresh} disabled={loading} size="icon" className="lg:hidden">
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          </Button>
+          <Button asChild size="sm">
             <Link href="/employees/new">
               <Plus className="mr-2 h-4 w-4" />
-              Add Employee
+              <span className="hidden lg:inline">Add Employee</span>
+              <span className="lg:hidden">Add</span>
             </Link>
           </Button>
         </div>
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 md:gap-6">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Employees</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 md:gap-6 w-full overflow-hidden">
+        <Card className="hover:shadow-md transition-shadow duration-200 w-full dashboard-card">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 px-4 pt-4">
+            <CardTitle className="text-sm font-medium text-muted-foreground truncate">Total Employees</CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground flex-shrink-0 ml-2" />
           </CardHeader>
-                  <CardContent>
-          <div className="text-xl sm:text-2xl font-bold">{stats.total}</div>
-          <p className="text-xs sm:text-sm text-muted-foreground">
-            <span className="text-green-600">+{stats.newThisMonth}</span> this month
-          </p>
-        </CardContent>
+          <CardContent className="px-4 pb-4">
+            <div className="text-2xl font-bold">{stats.total}</div>
+            <p className="text-xs text-muted-foreground mt-1 break-words">
+              <span className="text-green-600 font-medium">+{stats.newThisMonth}</span> this month
+            </p>
+          </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active Employees</CardTitle>
-            <UserCheck className="h-4 w-4 text-muted-foreground" />
+        <Card className="hover:shadow-md transition-shadow duration-200 w-full dashboard-card">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 px-4 pt-4">
+            <CardTitle className="text-sm font-medium text-muted-foreground truncate">Active Employees</CardTitle>
+            <UserCheck className="h-4 w-4 text-muted-foreground flex-shrink-0 ml-2" />
           </CardHeader>
-          <CardContent>
-            <div className="text-xl sm:text-2xl font-bold">{stats.active}</div>
-            <p className="text-xs sm:text-sm text-muted-foreground">
+          <CardContent className="px-4 pb-4">
+            <div className="text-2xl font-bold">{stats.active}</div>
+            <p className="text-xs text-muted-foreground mt-1 break-words">
               {stats.total > 0 ? Math.round((stats.active / stats.total) * 100) : 0}% of total
             </p>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Departments</CardTitle>
-            <Building className="h-4 w-4 text-muted-foreground" />
+        <Card className="hover:shadow-md transition-shadow duration-200 w-full dashboard-card">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 px-4 pt-4">
+            <CardTitle className="text-sm font-medium text-muted-foreground truncate">Departments</CardTitle>
+            <Building className="h-4 w-4 text-muted-foreground flex-shrink-0 ml-2" />
           </CardHeader>
-          <CardContent>
-            <div className="text-xl sm:text-2xl font-bold">{stats.departments}</div>
-            <p className="text-xs sm:text-sm text-muted-foreground">Active departments</p>
+          <CardContent className="px-4 pb-4">
+            <div className="text-2xl font-bold">{stats.departments}</div>
+            <p className="text-xs text-muted-foreground mt-1 break-words">Active departments</p>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Avg. Tenure</CardTitle>
-            <Calendar className="h-4 w-4 text-muted-foreground" />
+        <Card className="hover:shadow-md transition-shadow duration-200 w-full dashboard-card">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 px-4 pt-4">
+            <CardTitle className="text-sm font-medium text-muted-foreground truncate">Avg. Tenure</CardTitle>
+            <Calendar className="h-4 w-4 text-muted-foreground flex-shrink-0 ml-2" />
           </CardHeader>
-          <CardContent>
-            <div className="text-xl sm:text-2xl font-bold">{stats.averageTenure}</div>
-            <p className="text-xs sm:text-sm text-muted-foreground">years</p>
+          <CardContent className="px-4 pb-4">
+            <div className="text-2xl font-bold">{stats.averageTenure.toFixed(1)}</div>
+            <p className="text-xs text-muted-foreground mt-1 break-words">years</p>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">New Hires</CardTitle>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
+        <Card className="hover:shadow-md transition-shadow duration-200 w-full dashboard-card">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 px-4 pt-4">
+            <CardTitle className="text-sm font-medium text-muted-foreground truncate">New Hires</CardTitle>
+            <TrendingUp className="h-4 w-4 text-muted-foreground flex-shrink-0 ml-2" />
           </CardHeader>
-          <CardContent>
-            <div className="text-xl sm:text-2xl font-bold">{stats.newThisMonth}</div>
-            <p className="text-xs sm:text-sm text-muted-foreground">this month</p>
+          <CardContent className="px-4 pb-4">
+            <div className="text-2xl font-bold">{stats.newThisMonth}</div>
+            <p className="text-xs text-muted-foreground mt-1 break-words">this month</p>
           </CardContent>
         </Card>
       </div>

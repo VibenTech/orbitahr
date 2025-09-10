@@ -153,81 +153,91 @@ export default function ProjectsPage() {
 
   return (
     <div className="space-y-4 md:space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Project Management</h1>
-          <p className="text-muted-foreground">Manage your HRMS departments as project spaces, create projects, and organize tasks</p>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex-1 min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight break-words">Project Management</h1>
+          <p className="text-muted-foreground text-sm sm:text-base break-words">Manage your HRMS departments as project spaces, create projects, and organize tasks</p>
         </div>
         {user && (user.role === "ADMIN" || user.role === "MANAGER") && (
-          <Button onClick={() => setShowCreateProject(true)}>
-            <Plus className="w-4 h-4 mr-2" />
-            New Project
-          </Button>
+          <div className="flex-shrink-0">
+            <Button onClick={() => setShowCreateProject(true)} size="sm">
+              <Plus className="w-4 h-4 mr-2" />
+              New Project
+            </Button>
+          </div>
         )}
       </div>
 
       {/* Search and Filters */}
-      <div className="flex flex-col sm:flex-row gap-4">
-        <div className="relative flex-1">
+      <div className="flex flex-col sm:flex-row gap-4 w-full">
+        <div className="relative flex-1 min-w-0">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
           <Input
             placeholder="Search spaces, projects, or tasks..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
+            className="pl-10 w-full min-w-0"
           />
         </div>
       </div>
 
       {/* Main Content */}
       <Tabs value={selectedView} onValueChange={setSelectedView} className="space-y-6">
-        <TabsList>
-          <TabsTrigger value="departments">Spaces (Departments)</TabsTrigger>
-          <TabsTrigger value="projects">Projects</TabsTrigger>
-          <TabsTrigger value="tasks">Tasks</TabsTrigger>
-        </TabsList>
+        <div className="overflow-x-auto">
+          <TabsList className="w-full min-w-[400px]">
+            <TabsTrigger value="departments" className="flex-1 text-xs sm:text-sm">
+              <span className="hidden sm:inline">Spaces (Departments)</span>
+              <span className="sm:hidden">Spaces</span>
+            </TabsTrigger>
+            <TabsTrigger value="projects" className="flex-1 text-xs sm:text-sm">Projects</TabsTrigger>
+            <TabsTrigger value="tasks" className="flex-1 text-xs sm:text-sm">Tasks</TabsTrigger>
+          </TabsList>
+        </div>
 
         <TabsContent value="departments" className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
             {filteredDepartments.map((dept) => {
               const deptProjects = getProjectsByDepartment(dept.name)
               return (
-                <Card key={dept.id} className="hover:shadow-lg transition-shadow cursor-pointer">
+                <Card key={dept.id} className="hover:shadow-lg transition-shadow cursor-pointer w-full">
                   <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between">
-                      <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                    <div className="flex items-start justify-between min-w-0">
+                      <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
                         <Building2 className="w-5 h-5 text-blue-600" />
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-shrink-0 ml-2">
                         <Button variant="ghost" size="sm">
                           <MoreHorizontal className="w-4 h-4" />
                         </Button>
                       </div>
                     </div>
-                    <CardTitle className="text-lg">{dept.name}</CardTitle>
-                    <CardDescription className="text-sm">{dept.description}</CardDescription>
+                    <div className="min-w-0 mt-3">
+                      <CardTitle className="text-lg break-words">{dept.name}</CardTitle>
+                      <CardDescription className="text-sm break-words">{dept.description}</CardDescription>
+                    </div>
                   </CardHeader>
                   <CardContent className="pt-0">
-                    <div className="flex items-center justify-between text-sm text-gray-600 dark:text-gray-400 mb-4">
-                      <div className="flex items-center gap-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-sm text-gray-600 dark:text-gray-400 mb-4">
+                      <div className="flex items-center gap-4">
                         <span className="flex items-center gap-1">
-                          <FolderOpen className="w-4 h-4" />
-                          {deptProjects.length} projects
+                          <FolderOpen className="w-4 h-4 flex-shrink-0" />
+                          <span className="break-words">{deptProjects.length} projects</span>
                         </span>
                         <span className="flex items-center gap-1">
-                          <Users className="w-4 h-4" />
-                          {dept.employees.length} employees
+                          <Users className="w-4 h-4 flex-shrink-0" />
+                          <span className="break-words">{dept.employees.length} employees</span>
                         </span>
                       </div>
                     </div>
-                    <div className="flex gap-2">
-                      <Button asChild variant="outline" className="flex-1">
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <Button asChild variant="outline" className="flex-1 w-full sm:w-auto">
                         <Link href={`/projects/spaces/${dept.id}`}>
                           <FolderOpen className="w-4 h-4 mr-2" />
-                          View Department
+                          <span className="hidden sm:inline">View Department</span>
+                          <span className="sm:hidden">View</span>
                         </Link>
                       </Button>
-                      <Button variant="outline" size="sm">
+                      <Button variant="outline" size="sm" className="w-full sm:w-auto">
                         <Settings className="w-4 h-4" />
                       </Button>
                     </div>

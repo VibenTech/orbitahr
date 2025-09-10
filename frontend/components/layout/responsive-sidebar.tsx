@@ -192,7 +192,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         </aside>
 
         {/* Main Content */}
-        <main className={`flex-1 transition-all duration-300 ${sidebarCollapsed ? "lg:ml-16" : "lg:ml-64"} p-6 lg:p-8`}>
+        <main className={`flex-1 transition-all duration-300 ${sidebarCollapsed ? "lg:ml-16" : "lg:ml-64"} p-6 lg:p-8 min-w-0 overflow-x-auto`}>
           {children}
         </main>
       </div>
@@ -201,11 +201,11 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
       {mobileMenuOpen && (
         <>
           <div className="fixed inset-0 bg-black bg-opacity-50 z-30 lg:hidden" onClick={() => setMobileMenuOpen(false)} />
-          <div className="fixed left-0 top-0 h-full w-80 max-w-[85vw] bg-background border-r border-border z-40 lg:hidden animate-in slide-in-from-left-4 duration-300">
+          <div className="fixed left-0 top-0 h-full w-80 max-w-[85vw] bg-background border-r border-border z-40 lg:hidden animate-in slide-in-from-left-4 duration-300 flex flex-col">
 
             {/* Mobile Header */}
             <div className="p-4 border-b border-border">
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2">
                   <img 
                     src="/logo.png" 
@@ -221,64 +221,10 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                   <X className="h-5 w-5" />
                 </Button>
               </div>
-              
-              {/* Mobile Search Bar */}
-              <div className="relative mb-3">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-                <input
-                  type="text"
-                  placeholder="Search employees, projects, or documents..."
-                  className="w-full pl-10 pr-4 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary text-sm transition-all duration-200"
-                />
-              </div>
-              
-              {/* Mobile Notifications */}
-              <div className="flex items-center justify-end">
-                <Button variant="ghost" size="icon" className="relative hover:bg-muted/50 transition-colors duration-200">
-                  <Bell className="h-5 w-5" />
-                  <Badge className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-xs bg-primary text-primary-foreground">
-                    3
-                  </Badge>
-                </Button>
-              </div>
-            </div>
-
-            {/* Mobile User Profile Section */}
-            <div className="p-4 border-b border-border">
-              <div className="flex items-center gap-3">
-                <Avatar className="h-9 w-9">
-                  <AvatarImage src={user?.avatar || "/placeholder.svg"} />
-                  <AvatarFallback>
-                    {user?.firstName?.[0]}
-                    {user?.lastName?.[0]}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate">{user?.firstName} {user?.lastName}</p>
-                  <p className="text-xs text-muted-foreground capitalize truncate">{user?.role}</p>
-                </div>
-                <Button
-                  size="sm"
-                  variant="default"
-                  className="bg-primary hover:bg-primary/90 text-primary-foreground"
-                  onClick={() => { setMobileMenuOpen(false); handleLogout() }}
-                >
-                  <LogOut className="h-4 w-4 mr-1" />
-                  Logout
-                </Button>
-              </div>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <Link href="/settings/profile" onClick={() => setMobileMenuOpen(false)} className="text-sm px-3 py-2 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-center transition-colors duration-200 font-medium">
-                  Profile
-                </Link>
-                <Link href="/settings" onClick={() => setMobileMenuOpen(false)} className="text-sm px-3 py-2 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-center transition-colors duration-200 font-medium">
-                  Settings
-                </Link>
-              </div>
             </div>
 
             {/* Mobile Navigation */}
-            <nav className="flex flex-col space-y-2 p-4">
+            <nav className="flex flex-col space-y-2 p-4 flex-1">
               {navigationItems.map((item) => (
                 <Link
                   key={item.href}
@@ -295,6 +241,40 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                 </Link>
               ))}
             </nav>
+
+            {/* Mobile User Profile Section - Moved to bottom */}
+            <div className="p-4 border-t border-border mt-auto">
+              <div className="flex items-center gap-3 mb-3">
+                <Avatar className="h-10 w-10">
+                  <AvatarImage src={user?.avatar || "/placeholder.svg"} />
+                  <AvatarFallback>
+                    {user?.firstName?.[0]}
+                    {user?.lastName?.[0]}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate">{user?.firstName} {user?.lastName}</p>
+                  <p className="text-xs text-muted-foreground capitalize truncate">{user?.role}</p>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2 mb-3">
+                <Link href="/settings/profile" onClick={() => setMobileMenuOpen(false)} className="text-sm px-3 py-2 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-center transition-colors duration-200 font-medium">
+                  Profile
+                </Link>
+                <Link href="/settings" onClick={() => setMobileMenuOpen(false)} className="text-sm px-3 py-2 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-center transition-colors duration-200 font-medium">
+                  Settings
+                </Link>
+              </div>
+              <Button
+                size="sm"
+                variant="default"
+                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
+                onClick={() => { setMobileMenuOpen(false); handleLogout() }}
+              >
+                <LogOut className="h-4 w-4 mr-2" />
+                Logout
+              </Button>
+            </div>
           </div>
         </>
       )}

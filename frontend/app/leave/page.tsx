@@ -168,21 +168,52 @@ export default function LeavePage() {
 
   const getStatusBadge = (status: string) => {
     const statusConfig = {
-      PENDING: { variant: "secondary" as const, icon: Clock, label: "Pending" },
-      MANAGER_APPROVED: { variant: "default" as const, icon: CheckCircle, label: "Manager Approved" },
-      HR_APPROVED: { variant: "default" as const, icon: CheckCircle, label: "HR Approved" },
-      ADMIN_APPROVED: { variant: "default" as const, icon: CheckCircle, label: "Approved" },
-      REJECTED: { variant: "destructive" as const, icon: XCircle, label: "Rejected" },
-      CANCELLED: { variant: "outline" as const, icon: AlertCircle, label: "Cancelled" }
+      PENDING: { 
+        variant: "secondary" as const, 
+        icon: Clock, 
+        label: "Pending",
+        shortLabel: "Pending"
+      },
+      MANAGER_APPROVED: { 
+        variant: "default" as const, 
+        icon: CheckCircle, 
+        label: "Manager Approved",
+        shortLabel: "Mgr"
+      },
+      HR_APPROVED: { 
+        variant: "default" as const, 
+        icon: CheckCircle, 
+        label: "HR Approved",
+        shortLabel: "HR"
+      },
+      ADMIN_APPROVED: { 
+        variant: "default" as const, 
+        icon: CheckCircle, 
+        label: "Approved",
+        shortLabel: "Approved"
+      },
+      REJECTED: { 
+        variant: "destructive" as const, 
+        icon: XCircle, 
+        label: "Rejected",
+        shortLabel: "Rejected"
+      },
+      CANCELLED: { 
+        variant: "outline" as const, 
+        icon: AlertCircle, 
+        label: "Cancelled",
+        shortLabel: "Cancelled"
+      }
     }
     
     const config = statusConfig[status as keyof typeof statusConfig] || statusConfig.PENDING
     const Icon = config.icon
     
     return (
-      <Badge variant={config.variant} className="flex items-center gap-1">
-        <Icon className="h-3 w-3" />
-        {config.label}
+      <Badge variant={config.variant} className="flex items-center gap-1.5 text-sm px-3 py-1.5 whitespace-nowrap">
+        <Icon className="h-4 w-4 flex-shrink-0" />
+        <span className="hidden sm:inline">{config.label}</span>
+        <span className="sm:hidden">{config.shortLabel}</span>
       </Badge>
     )
   }
@@ -230,14 +261,16 @@ export default function LeavePage() {
 
   return (
     <div className="space-y-4 md:space-y-6 p-4 md:p-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Leave Management</h1>
-          <p className="text-muted-foreground">Manage and track all leave requests</p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex-1 min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight break-words">Leave Management</h1>
+          <p className="text-muted-foreground text-sm sm:text-base break-words">Manage and track all leave requests</p>
         </div>
-        <Badge variant="outline" className="capitalize">
-          {user.role}
-        </Badge>
+        <div className="flex-shrink-0">
+          <Badge variant="outline" className="capitalize text-xs sm:text-sm">
+            {user.role}
+          </Badge>
+        </div>
       </div>
 
       {/* Stats Cards */}
@@ -316,18 +349,19 @@ export default function LeavePage() {
             <CardContent>
               {/* Filters */}
               <div className="space-y-4 mb-6">
-                <div className="flex flex-col sm:flex-row gap-4">
-                  <div className="flex-1">
+                <div className="flex flex-col lg:flex-row gap-4">
+                  <div className="flex-1 min-w-0">
                     <Input
                       placeholder="Search by name or reason..."
                       value={filters.search}
                       onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
+                      className="w-full"
                     />
                   </div>
                   <div className="flex flex-col sm:flex-row gap-2 sm:gap-4">
                     <Select value={filters.type} onValueChange={(value) => setFilters(prev => ({ ...prev, type: value }))}>
-                      <SelectTrigger className="w-full sm:w-[180px]">
-                        <SelectValue placeholder="Leave Type" />
+                      <SelectTrigger className="w-full sm:w-[180px] min-w-0">
+                        <SelectValue placeholder="All Types" />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">All Types</SelectItem>
@@ -341,8 +375,8 @@ export default function LeavePage() {
                       </SelectContent>
                     </Select>
                     <Select value={filters.status} onValueChange={(value) => setFilters(prev => ({ ...prev, status: value }))}>
-                      <SelectTrigger className="w-full sm:w-[180px]">
-                        <SelectValue placeholder="Status" />
+                      <SelectTrigger className="w-full sm:w-[180px] min-w-0">
+                        <SelectValue placeholder="All Status" />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">All Status</SelectItem>
@@ -357,7 +391,7 @@ export default function LeavePage() {
                   </div>
                 </div>
                 <div className="flex justify-end">
-                  <Button onClick={loadLeaveRequests} disabled={loading} className="w-full sm:w-auto">
+                  <Button onClick={loadLeaveRequests} disabled={loading} className="w-full sm:w-auto bg-green-600 hover:bg-green-700">
                     <Filter className="h-4 w-4 mr-2" />
                     Apply Filters
                   </Button>
@@ -538,60 +572,91 @@ export default function LeavePage() {
               </div>
 
               {/* Mobile Card View */}
-              <div className="lg:hidden space-y-4">
+              <div className="lg:hidden space-y-6">
                 {leaveRequests.map((request) => (
-                  <Card key={request.id} className="p-4">
-                    <div className="flex items-start justify-between mb-3">
-                      <div>
-                        <p className="font-semibold text-base">
-                          {request.user.firstName} {request.user.lastName}
-                        </p>
-                        <p className="text-sm text-muted-foreground">{request.user.email}</p>
-                        {request.user.department && (
-                          <p className="text-sm text-muted-foreground">{request.user.department.name}</p>
-                        )}
-                      </div>
-                      {getStatusBadge(request.status)}
-                    </div>
-                    
-                    <div className="grid grid-cols-2 gap-3 text-sm mb-3">
-                      <div>
-                        <span className="text-muted-foreground">Leave Type:</span>
-                        <div className="mt-1">
-                          <p className="font-medium">{getLeaveTypeLabel(request.type)}</p>
-                          {request.isHalfDay && (
-                            <Badge variant="outline" className="text-xs">
-                              {request.halfDayType === 'first_half' ? 'First Half' : 'Second Half'}
-                            </Badge>
-                          )}
+                  <Card key={request.id} className="hover:shadow-lg transition-shadow duration-200 overflow-hidden">
+                    {/* Card Header */}
+                    <CardHeader className="p-0">
+                      <div className="space-y-4 p-6">
+                        {/* User Info Row */}
+                        <div className="flex items-center gap-3">
+                          <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
+                            <span className="text-lg font-bold text-primary">
+                              {request.user.firstName[0]}{request.user.lastName[0]}
+                            </span>
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <h3 className="font-bold text-lg break-words mb-1">
+                              {request.user.firstName} {request.user.lastName}
+                            </h3>
+                            <p className="text-base text-muted-foreground break-words mb-1">{request.user.email}</p>
+                            {request.user.department && (
+                              <p className="text-sm text-muted-foreground break-words">{request.user.department.name}</p>
+                            )}
+                          </div>
+                        </div>
+                        
+                        {/* Status Badge Row */}
+                        <div className="flex justify-start">
+                          {getStatusBadge(request.status)}
                         </div>
                       </div>
-                      <div>
-                        <span className="text-muted-foreground">Duration:</span>
-                        <p className="font-medium">{request.daysRequested} day{request.daysRequested !== 1 ? 's' : ''}</p>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">Start Date:</span>
-                        <p className="font-medium">{new Date(request.startDate).toLocaleDateString()}</p>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">End Date:</span>
-                        <p className="font-medium">{new Date(request.endDate).toLocaleDateString()}</p>
-                      </div>
-                    </div>
+                    </CardHeader>
 
-                    <div className="mb-3">
-                      <span className="text-muted-foreground text-sm">Applied Date:</span>
-                      <p className="text-sm font-medium">{new Date(request.createdAt).toLocaleDateString()}</p>
-                    </div>
+                    {/* Card Content */}
+                    <CardContent className="pt-0 px-6">
+                      <div className="space-y-6">
+                        {/* Leave Type & Duration */}
+                        <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
+                          <div className="flex items-center space-x-3">
+                            <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center">
+                              <Calendar className="w-5 h-5 text-primary" />
+                            </div>
+                            <div>
+                              <p className="text-base font-semibold">{getLeaveTypeLabel(request.type)}</p>
+                              {request.isHalfDay && (
+                                <Badge variant="outline" className="text-xs mt-1">
+                                  {request.halfDayType === 'first_half' ? 'First Half' : 'Second Half'}
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-2xl font-bold text-primary">{request.daysRequested}</p>
+                            <p className="text-sm text-muted-foreground">day{request.daysRequested !== 1 ? 's' : ''}</p>
+                          </div>
+                        </div>
 
-                    <div className="flex items-center justify-end pt-3 border-t">
-                      <Dialog>
-                        <DialogTrigger asChild>
-                          <Button variant="outline" size="sm">
-                            View Details
-                          </Button>
-                        </DialogTrigger>
+                        {/* Date Information */}
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="p-3 bg-muted/30 rounded-lg">
+                            <p className="text-xs font-medium text-muted-foreground mb-1">Start Date</p>
+                            <p className="text-sm font-semibold">{new Date(request.startDate).toLocaleDateString()}</p>
+                          </div>
+                          <div className="p-3 bg-muted/30 rounded-lg">
+                            <p className="text-xs font-medium text-muted-foreground mb-1">End Date</p>
+                            <p className="text-sm font-semibold">{new Date(request.endDate).toLocaleDateString()}</p>
+                          </div>
+                        </div>
+
+                        {/* Applied Date */}
+                        <div className="flex items-center justify-between p-3 bg-muted/20 rounded-lg">
+                          <span className="text-sm font-medium text-muted-foreground">Applied Date:</span>
+                          <span className="text-sm font-semibold">{new Date(request.createdAt).toLocaleDateString()}</span>
+                        </div>
+                      </div>
+                    </CardContent>
+
+                    {/* Card Footer */}
+                    <div className="px-6 py-4 border-t">
+                      <div className="flex justify-end">
+                        <Dialog>
+                          <DialogTrigger asChild>
+                            <Button variant="outline" size="sm" className="w-full sm:w-auto">
+                              <FileText className="w-4 h-4 mr-2" />
+                              View Details
+                            </Button>
+                          </DialogTrigger>
                         <DialogContent className="max-w-2xl">
                           <DialogHeader>
                             <DialogTitle>Leave Request Details</DialogTitle>
@@ -701,7 +766,8 @@ export default function LeavePage() {
                         </DialogContent>
                       </Dialog>
                     </div>
-                  </Card>
+                  </div>
+                </Card>
                 ))}
               </div>
             </CardContent>

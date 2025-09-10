@@ -299,97 +299,100 @@ export default function NewEmployeePage() {
   const isLastTab = activeTab === 'review'
 
   return (
-    <div className="space-y-6 bg-gray-50 min-h-screen">
-      <div className="flex items-center justify-between p-6">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Add New Employee</h1>
-          <p className="text-muted-foreground">Create a new employee record</p>
+    <div className="space-y-6 min-h-screen">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex-1 min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight break-words">Add New Employee</h1>
+          <p className="text-muted-foreground text-sm sm:text-base break-words">Create a new employee record</p>
         </div>
-        <Button variant="outline" size="sm" asChild>
-          <Link href="/employees">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back
-          </Link>
-        </Button>
+        <div className="flex-shrink-0">
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/employees">
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Back
+            </Link>
+          </Button>
+        </div>
       </div>
-      
-      <div className="p-6">
 
       <form onSubmit={handleSubmit}>
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-5">
-            {tabs.map((tab) => {
-              const Icon = tab.icon
-              const isValid = isTabValid(tab.id)
-              return (
-                <TabsTrigger 
-                  key={tab.id} 
-                  value={tab.id}
-                  className={`flex items-center gap-2 ${isValid ? 'text-green-600' : ''}`}
-                >
-                  <Icon className="h-4 w-4" />
-                  {tab.label}
-                  {isValid && <span className="text-green-600">✓</span>}
-                </TabsTrigger>
-              )
-            })}
-          </TabsList>
+          <div className="overflow-x-auto">
+            <TabsList className="grid w-full grid-cols-5 min-w-[600px]">
+              {tabs.map((tab) => {
+                const Icon = tab.icon
+                const isValid = isTabValid(tab.id)
+                return (
+                  <TabsTrigger 
+                    key={tab.id} 
+                    value={tab.id}
+                    className={`flex items-center gap-1 sm:gap-2 text-xs sm:text-sm ${isValid ? 'text-green-600' : ''}`}
+                  >
+                    <Icon className="h-3 w-3 sm:h-4 sm:w-4 flex-shrink-0" />
+                    <span className="hidden sm:inline">{tab.label}</span>
+                    <span className="sm:hidden">{tab.label.split(' ')[0]}</span>
+                    {isValid && <span className="text-green-600 text-xs">✓</span>}
+                  </TabsTrigger>
+                )
+              })}
+            </TabsList>
+          </div>
 
           <TabsContent value="basic" className="space-y-6">
-            <Card className="bg-white shadow-lg border border-gray-200">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
+            <Card className="bg-white shadow-sm border border-gray-200">
+              <CardHeader className="pb-4">
+                <CardTitle className="flex items-center gap-2 text-lg">
                   <User className="h-5 w-5 text-primary" />
                   Personal Information
                 </CardTitle>
                 <CardDescription>Basic personal details of the employee</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid md:grid-cols-2 gap-4">
+              <CardContent className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2">
-                    <Label htmlFor="firstName" className="text-gray-700 font-medium">First Name *</Label>
+                    <Label htmlFor="firstName" className="text-sm font-medium text-gray-700">First Name *</Label>
                     <Input
                       id="firstName"
                       value={formData.firstName}
                       onChange={(e) => handleInputChange("firstName", e.target.value)}
-                      className={`bg-white border-gray-300 text-gray-900 placeholder-gray-500 ${errors.firstName ? 'border-red-500' : ''}`}
+                      className={`w-full ${errors.firstName ? 'border-red-500 focus:border-red-500' : 'border-gray-300 focus:border-primary'}`}
                       placeholder="Enter first name"
                     />
                     {errors.firstName && <p className="text-sm text-red-500">{errors.firstName}</p>}
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="lastName">Last Name *</Label>
+                    <Label htmlFor="lastName" className="text-sm font-medium text-gray-700">Last Name *</Label>
                     <Input
                       id="lastName"
                       value={formData.lastName}
                       onChange={(e) => handleInputChange("lastName", e.target.value)}
-                      className={`bg-white border-gray-300 text-gray-900 placeholder-gray-500 ${errors.lastName ? 'border-red-500' : ''}`}
+                      className={`w-full ${errors.lastName ? 'border-red-500 focus:border-red-500' : 'border-gray-300 focus:border-primary'}`}
                       placeholder="Enter last name"
                     />
                     {errors.lastName && <p className="text-sm text-red-500">{errors.lastName}</p>}
                   </div>
                 </div>
 
-                <div className="grid md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2">
-                    <Label htmlFor="email">Email Address *</Label>
+                    <Label htmlFor="email" className="text-sm font-medium text-gray-700">Email Address *</Label>
                     <Input
                       id="email"
                       type="email"
                       value={formData.email}
                       onChange={(e) => handleInputChange("email", e.target.value)}
-                      className={`bg-white border-gray-300 text-gray-900 placeholder-gray-500 ${errors.email ? 'border-red-500' : ''}`}
+                      className={`w-full ${errors.email ? 'border-red-500 focus:border-red-500' : 'border-gray-300 focus:border-primary'}`}
                       placeholder="Enter email address"
                     />
                     {errors.email && <p className="text-sm text-red-500">{errors.email}</p>}
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="phone">Phone Number *</Label>
+                    <Label htmlFor="phone" className="text-sm font-medium text-gray-700">Phone Number *</Label>
                     <Input
                       id="phone"
                       value={formData.phone}
                       onChange={(e) => handleInputChange("phone", e.target.value)}
-                      className={`bg-white border-gray-300 text-gray-900 placeholder-gray-500 ${errors.phone ? 'border-red-500' : ''}`}
+                      className={`w-full ${errors.phone ? 'border-red-500 focus:border-red-500' : 'border-gray-300 focus:border-primary'}`}
                       placeholder="Enter phone number"
                     />
                     {errors.phone && <p className="text-sm text-red-500">{errors.phone}</p>}
@@ -397,13 +400,13 @@ export default function NewEmployeePage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="dateOfBirth">Date of Birth *</Label>
+                  <Label htmlFor="dateOfBirth" className="text-sm font-medium text-gray-700">Date of Birth *</Label>
                   <Input
                     id="dateOfBirth"
                     type="date"
                     value={formData.dateOfBirth}
                     onChange={(e) => handleInputChange("dateOfBirth", e.target.value)}
-                    className={`bg-white border-gray-300 text-gray-900 placeholder-gray-500 ${errors.dateOfBirth ? 'border-red-500' : ''}`}
+                    className={`w-full max-w-xs ${errors.dateOfBirth ? 'border-red-500 focus:border-red-500' : 'border-gray-300 focus:border-primary'}`}
                   />
                   {errors.dateOfBirth && <p className="text-sm text-red-500">{errors.dateOfBirth}</p>}
                 </div>
@@ -412,20 +415,20 @@ export default function NewEmployeePage() {
           </TabsContent>
 
           <TabsContent value="employment" className="space-y-6">
-            <Card className="bg-white shadow-lg border border-gray-200">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
+            <Card className="bg-white shadow-sm border border-gray-200">
+              <CardHeader className="pb-4">
+                <CardTitle className="flex items-center gap-2 text-lg">
                   <Building className="h-5 w-5 text-primary" />
                   Employment Details
                 </CardTitle>
                 <CardDescription>Job position and organizational information</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid md:grid-cols-2 gap-4">
+              <CardContent className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2">
-                    <Label htmlFor="role">Role *</Label>
+                    <Label htmlFor="role" className="text-sm font-medium text-gray-700">Role *</Label>
                     <Select value={formData.role} onValueChange={(value) => handleInputChange("role", value)}>
-                      <SelectTrigger className={`bg-white border-gray-300 text-gray-900 ${errors.role ? 'border-red-500' : ''}`}>
+                      <SelectTrigger className={`w-full ${errors.role ? 'border-red-500 focus:border-red-500' : 'border-gray-300 focus:border-primary'}`}>
                         <SelectValue placeholder="Select role" />
                       </SelectTrigger>
                       <SelectContent>
@@ -438,9 +441,9 @@ export default function NewEmployeePage() {
                     {errors.role && <p className="text-sm text-red-500">{errors.role}</p>}
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="departmentId">Department *</Label>
+                    <Label htmlFor="departmentId" className="text-sm font-medium text-gray-700">Department *</Label>
                     <Select value={formData.departmentId} onValueChange={(value) => handleInputChange("departmentId", value)}>
-                      <SelectTrigger className={`bg-white border-gray-300 text-gray-900 ${errors.departmentId ? 'border-red-500' : ''}`}>
+                      <SelectTrigger className={`w-full ${errors.departmentId ? 'border-red-500 focus:border-red-500' : 'border-gray-300 focus:border-primary'}`}>
                         <SelectValue placeholder="Select department" />
                       </SelectTrigger>
                       <SelectContent>
@@ -795,12 +798,13 @@ export default function NewEmployeePage() {
           </TabsContent>
 
           {/* Navigation Buttons */}
-          <div className="flex justify-between">
+          <div className="flex flex-col sm:flex-row justify-between gap-4 pt-6 border-t border-gray-200">
             <Button
               type="button"
               variant="outline"
               onClick={handlePrevious}
               disabled={activeTab === 'basic'}
+              className="w-full sm:w-auto"
             >
               <ChevronLeft className="mr-2 h-4 w-4" />
               Previous
@@ -812,6 +816,7 @@ export default function NewEmployeePage() {
                   type="button"
                   onClick={handleNext}
                   disabled={!canProceed}
+                  className="w-full sm:w-auto"
                 >
                   Next
                   <ChevronRight className="ml-2 h-4 w-4" />
@@ -820,7 +825,7 @@ export default function NewEmployeePage() {
                 <Button
                   type="submit"
                   disabled={!canProceed || isLoading}
-                  className="min-w-[120px]"
+                  className="min-w-[140px] w-full sm:w-auto"
                 >
                   {isLoading ? (
                     <>
@@ -839,7 +844,6 @@ export default function NewEmployeePage() {
           </div>
         </Tabs>
       </form>
-      </div>
     </div>
   )
 }
