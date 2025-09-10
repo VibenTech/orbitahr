@@ -3,6 +3,11 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Font fallbacks */
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
 /* Global text wrapping fixes */
 textarea, input[type="text"], input[type="email"], input[type="password"] {
   word-break: break-word;
