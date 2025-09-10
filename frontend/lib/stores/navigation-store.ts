@@ -1,17 +1,19 @@
 import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
 import { UserRole, ROLE_NAVIGATION_ITEMS } from '@/lib/role-utils'
-import { 
-  Home, 
-  Users, 
-  Clock, 
-  DollarSign, 
-  Briefcase, 
-  FolderKanban, 
-  MessageSquare, 
-  Settings, 
-  BarChart3, 
+import {
+  Home,
+  Users,
+  Clock,
+  DollarSign,
+  Briefcase,
+  FolderKanban,
+  MessageSquare,
+  Settings,
+  BarChart3,
   User,
-  FileText
+  FileText,
+  ClipboardCheck
 } from 'lucide-react'
 
 export interface NavigationItem {
@@ -22,29 +24,58 @@ export interface NavigationItem {
 }
 
 interface NavigationState {
-  // State
+  // UI Navigation state
+  sidebarOpen: boolean
+  sidebarCollapsed: boolean
+  activeTab: string
+  breadcrumbs: Array<{ label: string; href?: string }>
+
+  // Route/role state
   currentRoute: string
   userRole: UserRole | null
-  
-  // Actions
+
+  // UI Actions
+  toggleSidebar: () => void
+  toggleCollapsed: () => void
+  setActiveTab: (tab: string) => void
+  setBreadcrumbs: (breadcrumbs: Array<{ label: string; href?: string }>) => void
+
+  // Route/role Actions
   setCurrentRoute: (route: string) => void
   setUserRole: (role: UserRole) => void
 }
 
-export const useNavigationStore = create<NavigationState>((set, get) => ({
-  // Initial state
-  currentRoute: '/',
-  userRole: null,
+export const useNavigationStore = create<NavigationState>()(
+  persist(
+    (set, get) => ({
+      // UI initial state
+      sidebarOpen: false,
+      sidebarCollapsed: false,
+      activeTab: 'dashboard',
+      breadcrumbs: [],
 
-  // Actions
-  setCurrentRoute: (route: string) => {
-    set({ currentRoute: route })
-  },
+      // Route/role initial state
+      currentRoute: '/',
+      userRole: null,
 
-  setUserRole: (role: UserRole) => {
-    set({ userRole: role })
-  },
-}))
+      // UI actions
+      toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
+      toggleCollapsed: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
+      setActiveTab: (tab: string) => set({ activeTab: tab }),
+      setBreadcrumbs: (breadcrumbs: Array<{ label: string; href?: string }>) => set({ breadcrumbs }),
+
+      // Route/role actions
+      setCurrentRoute: (route: string) => set({ currentRoute: route }),
+      setUserRole: (role: UserRole) => set({ userRole: role })
+    }),
+    {
+      name: 'navigation-storage',
+      partialize: (state) => ({
+        sidebarCollapsed: state.sidebarCollapsed,
+      }),
+    },
+  ),
+)
 
 // Selectors
 export const useCurrentRoute = () => useNavigationStore((state) => state.currentRoute)
@@ -64,6 +95,7 @@ const ICON_MAP: Record<string, any> = {
   "Payroll": DollarSign,
   "Jobs": Briefcase,
   "Projects": FolderKanban,
+  "Dev Test": ClipboardCheck,
   "Communication": MessageSquare,
   "Settings": Settings,
   "Team": Users,
@@ -107,6 +139,9 @@ const ROUTE_PERMISSIONS: Record<string, string[]> = {
   
   // Project management routes
   "/projects": ["ADMIN", "MANAGER", "EMPLOYEE"],
+
+  // Dev Test routes
+  "/dev-test": ["ADMIN", "EMPLOYEE"],
 
   // Communication routes
   "/communication": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],

@@ -48,7 +48,6 @@ import {
   getProjectsByDepartment,
   canUserAccessProject 
 } from "@/lib/project-management"
-import { HeaderWithSidebar } from "@/components/layout/header-with-sidebar"
 
 // Mock data for spaces and projects
 const spaces = [
@@ -153,18 +152,19 @@ export default function ProjectsPage() {
   )
 
   return (
-    <div className="container mx-auto p-6 space-y-6">
-      <HeaderWithSidebar 
-        title="Project Management"
-        description="Manage your HRMS departments as project spaces, create projects, and organize tasks"
-      >
-          {user && (user.role === "ADMIN" || user.role === "MANAGER") && (
-            <Button onClick={() => setShowCreateProject(true)}>
-              <Plus className="w-4 h-4 mr-2" />
-              New Project
-            </Button>
-          )}
-      </HeaderWithSidebar>
+    <div className="space-y-4 md:space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Project Management</h1>
+          <p className="text-muted-foreground">Manage your HRMS departments as project spaces, create projects, and organize tasks</p>
+        </div>
+        {user && (user.role === "ADMIN" || user.role === "MANAGER") && (
+          <Button onClick={() => setShowCreateProject(true)}>
+            <Plus className="w-4 h-4 mr-2" />
+            New Project
+          </Button>
+        )}
+      </div>
 
       {/* Search and Filters */}
       <div className="flex flex-col sm:flex-row gap-4">
@@ -317,95 +317,26 @@ export default function ProjectsPage() {
           <DialogHeader>
             <DialogTitle>Create New Project</DialogTitle>
             <DialogDescription>
-              Create a new project within your department.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="project-name">Project Name</Label>
-              <Input 
-                id="project-name" 
-                placeholder="Enter project name"
-                value={newProjectName}
-                onChange={(e) => setNewProjectName(e.target.value)}
-              />
-            </div>
-            <div>
-              <Label htmlFor="project-description">Description</Label>
-              <Textarea
-                id="project-description"
-                placeholder="Describe the project"
-                rows={3}
-                value={newProjectDescription}
-                onChange={(e) => setNewProjectDescription(e.target.value)}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label htmlFor="project-department">Department</Label>
-                <Select value={newProjectDepartment} onValueChange={setNewProjectDepartment}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Choose department" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {user && (user.role === "ADMIN" ? 
-                      mockDepartments.map(dept => (
-                        <SelectItem key={dept.id} value={dept.name}>
-                          {dept.name}
-                        </SelectItem>
-                      )) : 
-                      [user.department].map(dept => (
-                        <SelectItem key={dept} value={dept}>
-                          {dept}
-                        </SelectItem>
-                      ))
-                    )}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label htmlFor="project-priority">Priority</Label>
-                <Select value={newProjectPriority} onValueChange={(value: string) => setNewProjectPriority(value as "low" | "medium" | "high" | "urgent")}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Choose priority" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="low">Low</SelectItem>
-                    <SelectItem value="medium">Medium</SelectItem>
-                    <SelectItem value="high">High</SelectItem>
-                    <SelectItem value="urgent">Urgent</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="flex gap-2 pt-4">
-              <Button variant="outline" onClick={() => setShowCreateProject(false)} className="flex-1">
-                Cancel
-              </Button>
-              <Button className="flex-1">Create Project</Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Create Project Dialog */}
-      <Dialog open={showCreateProject} onOpenChange={setShowCreateProject}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Create New Project</DialogTitle>
-            <DialogDescription>
               Create a new project within a space to organize your work.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="project-name">Project Name</Label>
-              <Input id="project-name" placeholder="Enter project name" />
+          <div className="space-y-6">
+            <div className="space-y-2">
+              <Label htmlFor="project-name" className="text-sm font-medium text-gray-700">
+                Project Name
+              </Label>
+              <Input 
+                id="project-name" 
+                placeholder="Enter project name"
+                className="w-full"
+              />
             </div>
-            <div>
-              <Label htmlFor="project-space">Space</Label>
+            <div className="space-y-2">
+              <Label htmlFor="project-space" className="text-sm font-medium text-gray-700">
+                Space
+              </Label>
               <Select>
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue placeholder="Choose a space" />
                 </SelectTrigger>
                 <SelectContent>
@@ -417,23 +348,38 @@ export default function ProjectsPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div>
-              <Label htmlFor="project-description">Description</Label>
+            <div className="space-y-2">
+              <Label htmlFor="project-description" className="text-sm font-medium text-gray-700">
+                Description
+              </Label>
               <Textarea
                 id="project-description"
                 placeholder="Describe your project"
                 rows={3}
+                className="w-full resize-none"
               />
             </div>
-            <div>
-              <Label htmlFor="project-due-date">Due Date</Label>
-              <Input id="project-due-date" type="date" />
+            <div className="space-y-2">
+              <Label htmlFor="project-due-date" className="text-sm font-medium text-gray-700">
+                Due Date
+              </Label>
+              <Input 
+                id="project-due-date" 
+                type="date" 
+                className="w-full"
+              />
             </div>
-            <div className="flex gap-2 pt-4">
-              <Button variant="outline" onClick={() => setShowCreateProject(false)} className="flex-1">
+            <div className="flex gap-3 pt-4">
+              <Button 
+                variant="outline" 
+                onClick={() => setShowCreateProject(false)} 
+                className="flex-1 h-10"
+              >
                 Cancel
               </Button>
-              <Button className="flex-1">Create Project</Button>
+              <Button className="flex-1 h-10 bg-green-600 hover:bg-green-700">
+                Create Project
+              </Button>
             </div>
           </div>
         </DialogContent>

@@ -27,8 +27,8 @@ import { CalendarTab } from "./components/CalendarTab"
 // Mock data for project
 const projectData = {
   id: 1,
-  name: "Website Redesign",
-  description: "Complete overhaul of the company website with modern design and improved UX",
+  name: "WorkSync Pro Development",
+  description: "A comprehensive project management and team collaboration platform with modern design and advanced features",
   space: "Engineering",
   status: "In Progress",
   progress: 65,
@@ -43,8 +43,9 @@ const projectData = {
   overdueTasks: 3,
   team: [
     { id: "1", name: "John Doe", role: "Project Manager", avatar: "JD" },
-    { id: "2", name: "Jane Smith", role: "UI/UX Designer", avatar: "JS" },
-    { id: "3", name: "Mike Johnson", role: "Frontend Developer", avatar: "MJ" },
+    { id: "2", name: "Jane Smith", role: "Lead Developer", avatar: "JS" },
+    { id: "3", name: "Mike Johnson", role: "UI/UX Designer", avatar: "MJ" },
+    { id: "4", name: "Sarah Wilson", role: "QA Engineer", avatar: "SW" },
   ],
   recentActivity: [
     { id: "1", type: "task_completed", message: "Homepage design completed", user: "Jane Smith", time: "2 hours ago" },
@@ -52,11 +53,235 @@ const projectData = {
     { id: "3", type: "task_assigned", message: "Frontend development assigned to Mike", user: "John Doe", time: "1 day ago" },
   ],
   tasks: [
-    { id: "1", title: "Design homepage layout", status: "completed", priority: "high", assignee: "Jane Smith", dueDate: "2024-02-15" },
-    { id: "2", title: "Implement authentication system", status: "in-progress", priority: "high", assignee: "Mike Johnson", dueDate: "2024-02-20" },
-    { id: "3", title: "Content migration", status: "pending", priority: "medium", assignee: "John Doe", dueDate: "2024-02-25" },
-    { id: "4", title: "Frontend development", status: "pending", priority: "high", assignee: "Mike Johnson", dueDate: "2024-03-01" },
-    { id: "5", title: "Testing phase", status: "pending", priority: "medium", assignee: "QA Team", dueDate: "2024-03-10" },
+    { 
+      id: "1", 
+      title: "Design homepage layout", 
+      description: "Create a modern, responsive homepage layout with improved UX",
+      status: "completed", 
+      priority: "high", 
+      assignee: "Jane Smith", 
+      assignees: ["Jane Smith"],
+      dueDate: "2024-02-15",
+      startDate: "2024-02-01",
+      timeEstimate: "8h",
+      trackedTime: "7.5h",
+      tags: ["design", "frontend", "ui"],
+      customFields: { "Designer": "Jane Smith" },
+      subtasks: [],
+      relationships: [],
+      comments: [
+        { 
+          id: "1", 
+          user: "Jane Smith", 
+          message: "Initial design completed. The wireframes look good and we can proceed with the implementation.", 
+          timestamp: "2024-02-10T10:00:00Z", 
+          reactions: [
+            { user: "John Doe", type: "👍" },
+            { user: "Mike Johnson", type: "❤️" }
+          ] 
+        },
+        { 
+          id: "2", 
+          user: "John Doe", 
+          message: "Looks great! Ready for development. I'll start working on the frontend components.", 
+          timestamp: "2024-02-12T14:30:00Z", 
+          reactions: [
+            { user: "Jane Smith", type: "👍" }
+          ] 
+        },
+        { 
+          id: "reply-1", 
+          user: "Mike Johnson", 
+          message: "Thanks Jane! The design looks really clean. Any specific components you'd like me to focus on first?", 
+          timestamp: "2024-02-10T11:15:00Z", 
+          parentCommentId: "1",
+          reactions: [] 
+        },
+        { 
+          id: "reply-2", 
+          user: "Jane Smith", 
+          message: "I'd suggest starting with the dashboard layout and navigation components. They're the foundation for everything else.", 
+          timestamp: "2024-02-10T11:45:00Z", 
+          parentCommentId: "1",
+          reactions: [] 
+        }
+      ],
+      attachments: [],
+      watchers: ["John Doe", "Mike Johnson"],
+      createdAt: "2024-02-01T09:00:00Z",
+      updatedAt: "2024-02-15T16:00:00Z"
+    },
+    { 
+      id: "2", 
+      title: "Implement authentication system", 
+      description: "Build secure user authentication with JWT tokens",
+      status: "in-progress", 
+      priority: "high", 
+      assignee: "Mike Johnson", 
+      assignees: ["Mike Johnson"],
+      dueDate: "2024-02-20",
+      startDate: "2024-02-05",
+      timeEstimate: "16h",
+      trackedTime: "12h",
+      tags: ["backend", "security", "auth"],
+      customFields: { "Tech Lead": "Mike Johnson" },
+      subtasks: [],
+      relationships: [],
+      comments: [
+        { 
+          id: "3", 
+          user: "Mike Johnson", 
+          message: "Working on JWT implementation. The token generation is working, now implementing refresh token logic.", 
+          timestamp: "2024-02-18T11:00:00Z", 
+          reactions: [
+            { user: "John Doe", type: "👍" }
+          ] 
+        }
+      ],
+      attachments: [],
+      watchers: ["John Doe", "Jane Smith"],
+      createdAt: "2024-02-05T09:00:00Z",
+      updatedAt: "2024-02-18T11:00:00Z"
+    },
+    { 
+      id: "3", 
+      title: "Content migration", 
+      description: "Migrate existing content to new CMS structure",
+      status: "pending", 
+      priority: "medium", 
+      assignee: "John Doe", 
+      assignees: ["John Doe"],
+      dueDate: "2024-02-25",
+      timeEstimate: "12h",
+      trackedTime: "0h",
+      tags: ["content", "migration", "cms"],
+      customFields: {},
+      subtasks: [],
+      relationships: [],
+      comments: [],
+      attachments: [],
+      watchers: ["Jane Smith"],
+      createdAt: "2024-02-10T09:00:00Z",
+      updatedAt: "2024-02-10T09:00:00Z"
+    },
+    { 
+      id: "4", 
+      title: "Remove lucia from database client", 
+      description: "Remove lucia authentication library from the database client and migrate to our custom authentication system. This includes updating all database queries and removing lucia dependencies.",
+      status: "pending", 
+      priority: "high", 
+      assignee: "Jane Smith", 
+      assignees: ["Jane Smith"],
+      dueDate: "2024-02-28",
+      startDate: "2024-02-22",
+      timeEstimate: "16h",
+      trackedTime: "0h",
+      tags: ["backend", "database", "lucia", "migration"],
+      customFields: { "Priority": "High", "Impact": "Breaking Change", "Database": "PostgreSQL" },
+      subtasks: [
+        { 
+          id: "sub-1", 
+          title: "Audit lucia usage", 
+          description: "Review all lucia usage in the codebase",
+          status: "pending", 
+          priority: "high", 
+          assignee: "Jane Smith", 
+          assignees: ["Jane Smith"],
+          dueDate: "2024-02-24", 
+          startDate: "2024-02-22",
+          timeEstimate: "4h",
+          trackedTime: "0h",
+          tags: ["audit", "lucia"],
+          customFields: {},
+          subtasks: [],
+          relationships: [],
+          comments: [],
+          attachments: [],
+          watchers: ["Jane Smith"],
+          createdAt: "2024-02-22T09:00:00Z", 
+          updatedAt: "2024-02-22T09:00:00Z" 
+        },
+        { 
+          id: "sub-2", 
+          title: "Update database queries", 
+          description: "Modify queries to work without lucia",
+          status: "pending", 
+          priority: "high", 
+          assignee: "Jane Smith", 
+          assignees: ["Jane Smith"],
+          dueDate: "2024-02-26", 
+          startDate: "2024-02-24",
+          timeEstimate: "6h",
+          trackedTime: "0h",
+          tags: ["database", "queries"],
+          customFields: {},
+          subtasks: [],
+          relationships: [],
+          comments: [],
+          attachments: [],
+          watchers: ["Jane Smith"],
+          createdAt: "2024-02-22T09:00:00Z", 
+          updatedAt: "2024-02-22T09:00:00Z" 
+        },
+        { 
+          id: "sub-3", 
+          title: "Remove lucia dependencies", 
+          description: "Remove lucia package and clean up imports",
+          status: "pending", 
+          priority: "medium", 
+          assignee: "Jane Smith", 
+          assignees: ["Jane Smith"],
+          dueDate: "2024-02-27", 
+          startDate: "2024-02-26",
+          timeEstimate: "2h",
+          trackedTime: "0h",
+          tags: ["cleanup", "dependencies"],
+          customFields: {},
+          subtasks: [],
+          relationships: [],
+          comments: [],
+          attachments: [],
+          watchers: ["Jane Smith"],
+          createdAt: "2024-02-22T09:00:00Z", 
+          updatedAt: "2024-02-22T09:00:00Z" 
+        }
+      ],
+      relationships: [
+        { type: "depends-on", taskId: "2" },
+        { type: "related", taskId: "3" }
+      ],
+      comments: [
+        { id: "4", user: "John Doe", message: "This is critical for our custom auth system", timestamp: "2024-02-22T10:00:00Z", reactions: [] },
+        { id: "5", user: "Jane Smith", message: "I'll start with the audit to understand the scope", timestamp: "2024-02-22T11:30:00Z", reactions: [] }
+      ],
+      attachments: [
+        { id: "1", name: "lucia-migration-plan.md", url: "/files/lucia-migration-plan.md", type: "markdown" }
+      ],
+      watchers: ["John Doe", "Mike Johnson"],
+      createdAt: "2024-02-22T09:00:00Z",
+      updatedAt: "2024-02-22T09:00:00Z"
+    },
+    { 
+      id: "5", 
+      title: "Testing phase", 
+      description: "Comprehensive testing of all features and functionality",
+      status: "pending", 
+      priority: "medium", 
+      assignee: "QA Team", 
+      assignees: ["QA Team"],
+      dueDate: "2024-03-10",
+      timeEstimate: "16h",
+      trackedTime: "0h",
+      tags: ["testing", "qa", "quality"],
+      customFields: {},
+      subtasks: [],
+      relationships: [],
+      comments: [],
+      attachments: [],
+      watchers: ["John Doe"],
+      createdAt: "2024-02-20T09:00:00Z",
+      updatedAt: "2024-02-20T09:00:00Z"
+    },
   ],
   kanbanColumns: [
     { 
@@ -171,20 +396,33 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
     const newTask = {
       id: newId,
       title: task.title,
+      description: '',
       status: columnId === 'done' ? 'completed' : columnId === 'in-progress' ? 'in-progress' : columnId === 'review' ? 'review' : 'pending',
       priority: task.priority,
       assignee: task.assignee,
+      assignees: [task.assignee],
       dueDate: task.dueDate,
+      startDate: '',
+      timeEstimate: '',
+      trackedTime: '0h',
+      tags: [],
+      customFields: {} as { [key: string]: any },
+      subtasks: [],
+      relationships: [],
+      comments: [],
+      attachments: [],
+      watchers: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     }
     const newProject = { ...project }
-    newProject.tasks = [...newProject.tasks, newTask]
+    newProject.tasks = [...newProject.tasks, newTask as any]
     newProject.kanbanColumns = newProject.kanbanColumns.map(col => col.id === columnId ? { ...col, tasks: [...col.tasks, newId] } : col)
     setProject(newProject)
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Enhanced Header Section */}
+    <div>
       <div className="bg-white border-b border-gray-200 shadow-sm">
         <div className="container mx-auto px-6 py-6">
           {/* Breadcrumb Navigation */}
@@ -266,7 +504,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
       </div>
 
       {/* Main Content */}
-      <div className="container mx-auto px-6 py-8">
+      <div className="mx-auto py-8">
         <Tabs value={selectedView} onValueChange={setSelectedView} className="space-y-8">
           <TabsList className="grid w-full grid-cols-4 bg-white shadow-sm border border-gray-200 p-1 rounded-xl">
             <TabsTrigger value="overview" className="rounded-lg data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:shadow-sm">

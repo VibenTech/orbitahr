@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { 
@@ -17,7 +19,25 @@ import {
   Settings, 
   Palette,
   GripVertical,
-  X
+  X,
+  Calendar,
+  Target,
+  MessageSquare,
+  Paperclip,
+  Star,
+  Share2,
+  Edit,
+  Copy,
+  CheckCircle,
+  Clock,
+  FileText,
+  Sparkles,
+  Search,
+  Bell,
+  Filter,
+  Heart,
+  Smile,
+  Send
 } from "lucide-react"
 import {
   DndContext,
@@ -39,6 +59,7 @@ import {
   horizontalListSortingStrategy,
 } from "@dnd-kit/sortable"
 import { SortableTaskCard } from "./SortableTaskCard"
+import { TaskDetailModal } from "./TaskDetailModal"
 import { useDroppable } from "@dnd-kit/core"
 import { useSortable } from "@dnd-kit/sortable"
 import {
@@ -51,10 +72,24 @@ import {
 interface Task {
   id: string
   title: string
+  description?: string
   status: string
   priority: string
   assignee: string
+  assignees?: string[]
   dueDate: string
+  startDate?: string
+  timeEstimate?: string
+  trackedTime?: string
+  tags?: string[]
+  customFields?: { [key: string]: any }
+  subtasks?: Task[]
+  relationships?: { type: string; taskId: string }[]
+  comments?: { id: string; user: string; message: string; timestamp: string; reactions?: { user: string; type: string }[] }[]
+  attachments?: { id: string; name: string; url: string; type: string }[]
+  watchers?: string[]
+  createdAt: string
+  updatedAt: string
 }
 
 interface KanbanColumn {
@@ -100,6 +135,29 @@ export function KanbanTab({ projectData, onTaskMove, onColumnsUpdate, onAddTask 
   const [taskPriority, setTaskPriority] = useState("medium")
   const [taskAssignee, setTaskAssignee] = useState("")
   const [taskDueDate, setTaskDueDate] = useState("")
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null)
+  
+  // Debug selectedTask changes
+  useEffect(() => {
+    console.log('selectedTask changed:', selectedTask);
+  }, [selectedTask]);
+
+
+  // Handle task save
+  const handleTaskSave = (updatedTask: Task) => {
+    console.log('Saving task:', updatedTask);
+    // Here you would typically save to your backend
+    // For now, we'll just update the local state
+    setSelectedTask(updatedTask);
+  };
+
+  // Handle task delete
+  const handleTaskDelete = (taskId: string) => {
+    console.log('Deleting task:', taskId);
+    // Here you would typically delete from your backend
+    // For now, we'll just close the modal
+    setSelectedTask(null);
+  };
   
   // Available colors for columns (ClickUp style)
   const columnColors = [
@@ -112,6 +170,16 @@ export function KanbanTab({ projectData, onTaskMove, onColumnsUpdate, onAddTask 
     { name: "purple", class: "bg-purple-100", hex: "#e9d5ff", label: "Purple" },
     { name: "pink", class: "bg-pink-100", hex: "#fce7f3", label: "Pink" }
   ]
+
+  // Priority color function
+  const getPriorityColor = (priority: string) => {
+    switch (priority) {
+      case "high": return "bg-red-100 text-red-800"
+      case "medium": return "bg-yellow-100 text-yellow-800"
+      case "low": return "bg-green-100 text-green-800"
+      default: return "bg-gray-100 text-gray-800"
+    }
+  }
   
   // Update local columns when projectData changes
   useEffect(() => {
@@ -130,7 +198,27 @@ export function KanbanTab({ projectData, onTaskMove, onColumnsUpdate, onAddTask 
   )
 
   const getTaskById = (taskId: string) => {
-    return projectData.tasks.find(task => task.id === taskId)
+    const task = projectData.tasks.find(task => task.id === taskId)
+    if (!task) return null
+    
+    // Ensure all required fields are present
+    return {
+      ...task,
+      createdAt: task.createdAt || "2024-01-01T00:00:00Z",
+      updatedAt: task.updatedAt || "2024-01-01T00:00:00Z",
+      description: task.description || "",
+      assignees: task.assignees || [task.assignee],
+      startDate: task.startDate || task.dueDate,
+      timeEstimate: task.timeEstimate || "0h",
+      trackedTime: task.trackedTime || "0h",
+      tags: task.tags || [],
+      customFields: task.customFields || {},
+      subtasks: task.subtasks || [],
+      relationships: task.relationships || [],
+      comments: task.comments || [],
+      attachments: task.attachments || [],
+      watchers: task.watchers || []
+    }
   }
 
   const getColumnColor = (column: KanbanColumn) => {
@@ -435,7 +523,8 @@ export function KanbanTab({ projectData, onTaskMove, onColumnsUpdate, onAddTask 
         onDragEnd={handleDragEnd}
       >
         <SortableContext items={columns.map(col => col.id)} strategy={horizontalListSortingStrategy}>
-          <div className="flex gap-4 overflow-x-auto pb-6">
+          {/* Desktop Kanban View */}
+          <div className="hidden md:flex gap-4 overflow-x-auto pb-6">
             {columns.map((column) => (
               <SortableColumn
                 key={column.id}
@@ -447,7 +536,78 @@ export function KanbanTab({ projectData, onTaskMove, onColumnsUpdate, onAddTask 
                 onDeleteColumn={handleDeleteColumn}
                 isDragging={isDraggingColumn}
                 onOpenAddTask={(id: string) => { setAddTaskColumnId(id); setIsAddTaskOpen(true) }}
+                onTaskClick={(task) => {
+                  console.log('Task clicked in SortableColumn:', task);
+                  setSelectedTask(task);
+                }}
               />
+            ))}
+          </div>
+          
+          {/* Mobile List View */}
+          <div className="md:hidden space-y-6">
+            {columns.map((column) => (
+              <div key={column.id} className="space-y-4">
+                <div className="flex items-center gap-2 mb-4">
+                  <div className={`w-3 h-3 rounded-full ${getColumnColor(column)}`} />
+                  <h3 className="font-semibold text-gray-900 dark:text-white">{column.title}</h3>
+                  <Badge variant="secondary" className="ml-auto">
+                    {getColumnTaskCount(column.id)}
+                  </Badge>
+                </div>
+                
+                <div className="space-y-3">
+                  {getColumnTasks(column.id).map((task) => (
+                    <Card key={task.id} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => {
+                      console.log('Task clicked:', task);
+                      setSelectedTask(task);
+                    }}>
+                      <CardContent className="p-4">
+                        <div className="space-y-3">
+                          <div className="flex items-start justify-between">
+                            <Badge className={getPriorityColor(task.priority)}>
+                              {task.priority}
+                            </Badge>
+                            <Button variant="ghost" size="sm">
+                              <MoreHorizontal className="w-4 h-4" />
+                            </Button>
+                          </div>
+                          
+                          <div>
+                            <h4 className="font-medium text-gray-900 dark:text-white mb-1">
+                              {task.title}
+                            </h4>
+                            <p className="text-sm text-gray-600 dark:text-gray-400">
+                              Status: {task.status}
+                            </p>
+                          </div>
+                          
+                          <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+                            <Users className="w-4 h-4" />
+                            <span>{task.assignee}</span>
+                          </div>
+                          
+                          <div className="flex items-center justify-between text-sm">
+                            <div className="flex items-center gap-1 text-gray-600 dark:text-gray-400">
+                              <Calendar className="w-4 h-4" />
+                              <span>{task.dueDate}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                  
+                  <Button
+                    variant="outline"
+                    className="w-full h-16 border-dashed border-2 border-gray-300 hover:border-gray-400"
+                    onClick={() => { setAddTaskColumnId(column.id); setIsAddTaskOpen(true) }}
+                  >
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Task to {column.title}
+                  </Button>
+                </div>
+              </div>
             ))}
           </div>
         </SortableContext>
@@ -467,6 +627,10 @@ export function KanbanTab({ projectData, onTaskMove, onColumnsUpdate, onAddTask 
                 <SortableTaskCard
                   task={getTaskById(activeId)!}
                   columnId=""
+                  onTaskClick={(task) => {
+                    console.log('Task clicked in drag overlay:', task);
+                    setSelectedTask(task);
+                  }}
                 />
               )}
             </div>
@@ -566,6 +730,15 @@ export function KanbanTab({ projectData, onTaskMove, onColumnsUpdate, onAddTask 
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Task Detail Modal */}
+      <TaskDetailModal
+        task={selectedTask}
+        isOpen={!!selectedTask}
+        onClose={() => setSelectedTask(null)}
+        onSave={handleTaskSave}
+        onDelete={handleTaskDelete}
+      />
     </div>
   )
 }
@@ -579,7 +752,8 @@ function SortableColumn({
   onEditColumn,
   onDeleteColumn,
   isDragging,
-  onOpenAddTask
+  onOpenAddTask,
+  onTaskClick
 }: { 
   column: KanbanColumn
   getColumnColor: (column: KanbanColumn) => string
@@ -589,6 +763,7 @@ function SortableColumn({
   onDeleteColumn: (columnId: string) => void
   isDragging: boolean
   onOpenAddTask: (columnId: string) => void
+  onTaskClick: (task: Task) => void
 }) {
   const {
     attributes,
@@ -667,6 +842,7 @@ function SortableColumn({
             getColumnTasks={getColumnTasks}
             getColumnTaskCount={getColumnTaskCount}
             onOpenAddTask={onOpenAddTask}
+            onTaskClick={onTaskClick}
           />
         </div>
       </div>
@@ -679,12 +855,14 @@ function DroppableTaskArea({
   column,
   getColumnTasks,
   getColumnTaskCount,
-  onOpenAddTask
+  onOpenAddTask,
+  onTaskClick
 }: {
   column: KanbanColumn
   getColumnTasks: (columnId: string) => Task[]
   getColumnTaskCount: (columnId: string) => number
   onOpenAddTask: (columnId: string) => void
+  onTaskClick: (task: Task) => void
 }) {
   const { setNodeRef, isOver } = useDroppable({
     id: column.id,
@@ -711,6 +889,10 @@ function DroppableTaskArea({
             key={task.id}
             task={task}
             columnId={column.id}
+            onTaskClick={(task) => {
+              console.log('Task clicked in DroppableTaskArea:', task);
+              onTaskClick(task);
+            }}
           />
         ))}
       </SortableContext>

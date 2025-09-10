@@ -3,6 +3,84 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Global text wrapping fixes */
+textarea, input[type="text"], input[type="email"], input[type="password"] {
+  word-break: break-word;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+/* Ensure long text wraps properly in all text areas */
+.text-wrap {
+  word-break: break-word;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+/* Force text wrapping in all containers */
+* {
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+/* Specific fixes for modal content */
+[role="dialog"] {
+  overflow-x: hidden !important;
+}
+
+[role="dialog"] * {
+  max-width: 100% !important;
+  word-break: break-word !important;
+  overflow-wrap: break-word !important;
+}
+
+/* Force break very long strings */
+.force-break {
+  word-break: break-all !important;
+  overflow-wrap: anywhere !important;
+  white-space: pre-wrap !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+}
+
+/* Specific fix for textareas with long content */
+textarea.force-break {
+  word-break: break-all !important;
+  overflow-wrap: anywhere !important;
+  white-space: pre-wrap !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  resize: none !important;
+}
+
+/* Nuclear option - force all text to wrap */
+.force-wrap-all {
+  word-break: break-all !important;
+  overflow-wrap: anywhere !important;
+  white-space: pre-wrap !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  hyphens: auto !important;
+}
+
+/* Apply to all text content in modals */
+[role="dialog"] .force-wrap-all,
+[role="dialog"] textarea,
+[role="dialog"] input,
+[role="dialog"] p,
+[role="dialog"] span,
+[role="dialog"] div {
+  word-break: break-all !important;
+  overflow-wrap: anywhere !important;
+  white-space: pre-wrap !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+}
+
 :root {
   /* Updated color tokens to match exact WorkSyncPro color scheme */
   --background: #ffffff;
@@ -11,10 +89,10 @@
   --card-foreground: #111827;
   --popover: #ffffff;
   --popover-foreground: #111827;
-  --primary: #1d4ed8;
+  --primary: #32c069;
   --primary-foreground: #ffffff;
-  --secondary: #3b82f6;
-  --secondary-foreground: #ffffff;
+  --secondary: #ffffff;
+  --secondary-foreground: #037e32;
   --muted: #f9fafb;
   --muted-foreground: #6b7280;
   --accent: #10b981;

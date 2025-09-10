@@ -35,7 +35,6 @@ import {
 import { apiClient, LeaveRequest, PublicHoliday } from "@/lib/api"
 import { toast } from "sonner"
 import { LeaveApplicationModal } from "@/components/leave/leave-application-modal"
-import { HeaderWithSidebar } from "@/components/layout/header-with-sidebar"
 
 interface LeaveStats {
   totalRequests: number
@@ -231,14 +230,15 @@ export default function LeavePage() {
 
   return (
     <div className="space-y-4 md:space-y-6 p-4 md:p-6">
-      <HeaderWithSidebar 
-        title="Leave Management"
-        description="Manage and track all leave requests"
-      >
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Leave Management</h1>
+          <p className="text-muted-foreground">Manage and track all leave requests</p>
+        </div>
         <Badge variant="outline" className="capitalize">
           {user.role}
         </Badge>
-      </HeaderWithSidebar>
+      </div>
 
       {/* Stats Cards */}
       {leaveStats && (

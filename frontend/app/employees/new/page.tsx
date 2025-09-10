@@ -15,7 +15,6 @@ import Link from "next/link"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
 import { toast } from "sonner"
-import { HeaderWithSidebar } from "@/components/layout/header-with-sidebar"
 
 interface FormData {
   // Basic Info
@@ -301,17 +300,18 @@ export default function NewEmployeePage() {
 
   return (
     <div className="space-y-6 bg-gray-50 min-h-screen">
-      <HeaderWithSidebar 
-        title="Add New Employee"
-        description="Create a new employee record"
-      >
+      <div className="flex items-center justify-between p-6">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Add New Employee</h1>
+          <p className="text-muted-foreground">Create a new employee record</p>
+        </div>
         <Button variant="outline" size="sm" asChild>
           <Link href="/employees">
             <ArrowLeft className="mr-2 h-4 w-4" />
             Back
           </Link>
         </Button>
-      </HeaderWithSidebar>
+      </div>
       
       <div className="p-6">
 

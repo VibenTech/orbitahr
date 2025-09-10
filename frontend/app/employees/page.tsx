@@ -13,7 +13,6 @@ import Link from "next/link"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
 import { toast } from "sonner"
-import { HeaderWithSidebar } from "@/components/layout/header-with-sidebar"
 
 interface Employee {
   id: string
@@ -195,22 +194,25 @@ export default function EmployeesPage() {
   }
 
   return (
-    <div className="space-y-4 md:space-y-6 p-4 md:p-6">
-      <HeaderWithSidebar 
-        title="Employee Management"
-        description="Manage employee records and organizational structure"
-      >
-        <Button variant="outline" onClick={handleRefresh} disabled={loading}>
-          <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </Button>
-        <Button asChild>
-          <Link href="/employees/new">
-            <Plus className="mr-2 h-4 w-4" />
-            Add Employee
-          </Link>
-        </Button>
-      </HeaderWithSidebar>
+    <div className="space-y-4 md:space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Employee Management</h1>
+          <p className="text-muted-foreground">Manage employee records and organizational structure</p>
+        </div>
+        <div className="flex items-center space-x-2">
+          <Button variant="outline" onClick={handleRefresh} disabled={loading}>
+            <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+          <Button asChild>
+            <Link href="/employees/new">
+              <Plus className="mr-2 h-4 w-4" />
+              Add Employee
+            </Link>
+          </Button>
+        </div>
+      </div>
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 md:gap-6">

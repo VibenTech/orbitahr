@@ -9,18 +9,33 @@ import { Calendar, User } from "lucide-react"
 interface Task {
   id: string
   title: string
+  description?: string
   status: string
   priority: string
   assignee: string
+  assignees?: string[]
   dueDate: string
+  startDate?: string
+  timeEstimate?: string
+  trackedTime?: string
+  tags?: string[]
+  customFields?: { [key: string]: any }
+  subtasks?: Task[]
+  relationships?: { type: string; taskId: string }[]
+  comments?: { id: string; user: string; message: string; timestamp: string; reactions?: { user: string; type: string }[] }[]
+  attachments?: { id: string; name: string; url: string; type: string }[]
+  watchers?: string[]
+  createdAt: string
+  updatedAt: string
 }
 
 interface SortableTaskCardProps {
   task: Task
   columnId: string
+  onTaskClick?: (task: Task) => void
 }
 
-export function SortableTaskCard({ task, columnId }: SortableTaskCardProps) {
+export function SortableTaskCard({ task, columnId, onTaskClick }: SortableTaskCardProps) {
   const {
     attributes,
     listeners,
@@ -60,6 +75,13 @@ export function SortableTaskCard({ task, columnId }: SortableTaskCardProps) {
       {...attributes}
       {...listeners}
       className="cursor-grab active:cursor-grabbing transition-colors border border-gray-200 bg-white hover:bg-gray-50 shadow-none"
+      onClick={(e) => {
+        e.stopPropagation();
+        if (onTaskClick) {
+          console.log('SortableTaskCard clicked:', task);
+          onTaskClick(task);
+        }
+      }}
     >
       <CardContent className="p-3">
         <div className="space-y-2">

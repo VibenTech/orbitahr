@@ -33,7 +33,6 @@ import {
   Edit,
   Trash2,
 } from "lucide-react"
-import { HeaderWithSidebar } from "@/components/layout/header-with-sidebar"
 
 // Mock data for payroll
 const payrollStats = {
@@ -185,21 +184,23 @@ export default function PayrollPage() {
   return (
     <div className="min-h-screen bg-background">
       <div className="container py-8">
-        <HeaderWithSidebar 
-          title="Payroll Management"
-          description="Manage employee salaries, allowances, and payroll processing"
-        >
-          <Badge variant="secondary" className="px-3 py-1">
-              <Calendar className="h-4 w-4 mr-1" />
-              January 2024
-            </Badge>
-            <Dialog open={showAddEmployeeModal} onOpenChange={setShowAddEmployeeModal}>
-              <DialogTrigger asChild>
-                <Button variant="outline" size="sm">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add Employee
-                </Button>
-              </DialogTrigger>
+        <div className="flex items-center justify-between mb-8">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Payroll Management</h1>
+            <p className="text-muted-foreground">Manage employee salaries, allowances, and payroll processing</p>
+          </div>
+          <div className="flex items-center space-x-2">
+            <Badge variant="secondary" className="px-3 py-1">
+                <Calendar className="h-4 w-4 mr-1" />
+                January 2024
+              </Badge>
+              <Dialog open={showAddEmployeeModal} onOpenChange={setShowAddEmployeeModal}>
+                <DialogTrigger asChild>
+                  <Button variant="outline" size="sm">
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add Employee
+                  </Button>
+                </DialogTrigger>
               <DialogContent className="max-w-2xl">
                 <DialogHeader>
                   <DialogTitle>Add Employee to Payroll</DialogTitle>
@@ -362,7 +363,8 @@ export default function PayrollPage() {
                 </form>
               </DialogContent>
             </Dialog>
-        </HeaderWithSidebar>
+          </div>
+        </div>
 
         {/* Stats Cards */}
         <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">

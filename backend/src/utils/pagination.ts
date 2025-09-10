@@ -5,6 +5,11 @@ export interface PaginationOptions {
   sortOrder?: 'asc' | 'desc';
 }
 
+export interface PaginationParams {
+  page: number;
+  limit: number;
+}
+
 export interface PaginationResult {
   page: number;
   limit: number;
@@ -50,4 +55,15 @@ export class PaginationHelper {
       [sortBy]: sortOrder,
     };
   }
+}
+
+// Helper function to get pagination parameters from query strings
+export function getPaginationParams(page?: string, limit?: string): PaginationParams {
+  const parsedPage = page ? parseInt(page, 10) : 1;
+  const parsedLimit = limit ? parseInt(limit, 10) : 10;
+  
+  return {
+    page: Math.max(1, parsedPage),
+    limit: Math.min(100, Math.max(1, parsedLimit))
+  };
 }

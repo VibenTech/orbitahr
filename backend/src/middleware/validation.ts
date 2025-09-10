@@ -317,3 +317,100 @@ export const validatePagination = [
     .withMessage('Limit must be between 1 and 100'),
   handleValidationErrors,
 ];
+
+// Test validation rules
+export const validateCreateTest = [
+  body('title')
+    .trim()
+    .isLength({ min: 1, max: 200 })
+    .withMessage('Test title is required and must be less than 200 characters'),
+  body('description')
+    .optional()
+    .trim()
+    .isLength({ max: 1000 })
+    .withMessage('Description must be less than 1000 characters'),
+  body('totalTime')
+    .optional()
+    .isInt({ min: 1, max: 1440 })
+    .withMessage('Total time must be between 1 and 1440 minutes'),
+  body('perQuestionTime')
+    .optional()
+    .isInt({ min: 1, max: 60 })
+    .withMessage('Per question time must be between 1 and 60 minutes'),
+  body('passingScore')
+    .optional()
+    .isInt({ min: 0, max: 100 })
+    .withMessage('Passing score must be between 0 and 100'),
+  body('instructions')
+    .optional()
+    .trim()
+    .isLength({ max: 2000 })
+    .withMessage('Instructions must be less than 2000 characters'),
+  handleValidationErrors,
+];
+
+export const validateCreateQuestion = [
+  body('question')
+    .trim()
+    .isLength({ min: 1, max: 1000 })
+    .withMessage('Question text is required and must be less than 1000 characters'),
+  body('type')
+    .isIn(['MULTIPLE_CHOICE', 'TRUE_FALSE', 'QUESTION_ANSWER', 'CODE_EDITOR'])
+    .withMessage('Valid question type is required'),
+  body('options')
+    .optional()
+    .custom((value) => {
+      if (typeof value !== 'object' || value === null) {
+        throw new Error('Options must be a valid object');
+      }
+      return true;
+    }),
+  body('correctAnswer')
+    .optional()
+    .trim()
+    .isLength({ max: 500 })
+    .withMessage('Correct answer must be less than 500 characters'),
+  body('points')
+    .optional()
+    .isInt({ min: 1, max: 100 })
+    .withMessage('Points must be between 1 and 100'),
+  body('order')
+    .isInt({ min: 1 })
+    .withMessage('Question order must be a positive integer'),
+  body('timeLimit')
+    .optional()
+    .isInt({ min: 1, max: 3600 })
+    .withMessage('Time limit must be between 1 and 3600 seconds'),
+  handleValidationErrors,
+];
+
+export const validateTestInvitation = [
+  body('userId')
+    .isUUID()
+    .withMessage('Valid user ID is required'),
+  body('message')
+    .optional()
+    .trim()
+    .isLength({ max: 500 })
+    .withMessage('Message must be less than 500 characters'),
+  body('expiresAt')
+    .optional()
+    .isISO8601()
+    .withMessage('Valid expiration date is required'),
+  handleValidationErrors,
+];
+
+export const validateSubmitAnswer = [
+  body('questionId')
+    .isUUID()
+    .withMessage('Valid question ID is required'),
+  body('answer')
+    .trim()
+    .isLength({ max: 5000 })
+    .withMessage('Answer must be less than 5000 characters'),
+  body('timeSpent')
+    .optional()
+    .isInt({ min: 0 })
+    .withMessage('Time spent must be a non-negative integer'),
+  handleValidationErrors,
+];

@@ -90,6 +90,9 @@ export function canAccessRoute(userRole: string, route: string): boolean {
     // Project management routes (authenticated)
     "/projects": ["ADMIN", "MANAGER", "EMPLOYEE"],
 
+    // Dev Test routes (authenticated)
+    "/dev-test": ["ADMIN", "EMPLOYEE"],
+
     // Communication routes (authenticated)
     "/communication": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
   }
@@ -130,6 +133,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Payroll", href: "/payroll" },
     { name: "Jobs", href: "/jobs" },
     { name: "Projects", href: "/projects" },
+    { name: "Dev Test", href: "/dev-test" },
     { name: "Communication", href: "/communication" },
     { name: "Settings", href: "/settings" }
   ],
@@ -153,6 +157,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Leave Management", href: "/leave" },
     { name: "My Payroll", href: "/my-payroll" },
     { name: "Projects", href: "/projects" },
+    { name: "Dev Test", href: "/dev-test" },
     { name: "Communication", href: "/communication" },
     { name: "Profile", href: "/profile" }
   ]

@@ -16,7 +16,6 @@ import {
   MessageSquare,
   BarChart3
 } from "lucide-react"
-import { HeaderWithSidebar } from "@/components/layout/header-with-sidebar"
 
 function DashboardContent() {
   const user = useUser()
@@ -38,15 +37,16 @@ function DashboardContent() {
   const stats = getDashboardStats()
 
   return (
-    <div className="space-y-4 md:space-y-6 p-4 md:p-6">
-      <HeaderWithSidebar 
-        title={`Welcome back, ${user.firstName}!`}
-        description={`Here's what's happening with your ${getRoleDisplayName(user.role).toLowerCase()} dashboard today.`}
-      >
+    <div className="space-y-4 md:space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">{`Welcome back, ${user.firstName}!`}</h1>
+          <p className="text-muted-foreground">{`Here's what's happening with your ${getRoleDisplayName(user.role).toLowerCase()} dashboard today.`}</p>
+        </div>
         <Badge variant="secondary" className={getRoleBadgeColor(user.role)}>
           {getRoleDisplayName(user.role)}
         </Badge>
-      </HeaderWithSidebar>
+      </div>
 
           {/* Stats Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">

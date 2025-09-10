@@ -85,3 +85,13 @@ export function errorResponse(message: string = 'Error', error?: string) {
   };
   return response;
 }
+
+// sendResponse function for direct use in controllers
+export function sendResponse<T>(res: Response, statusCode: number, message: string, data?: T): void {
+  const response: ApiResponse<T> = {
+    success: statusCode >= 200 && statusCode < 300,
+    message,
+    data,
+  };
+  res.status(statusCode).json(response);
+}

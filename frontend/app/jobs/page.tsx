@@ -41,7 +41,6 @@ import {
   MessageSquare,
 } from "lucide-react"
 import Link from "next/link"
-import { HeaderWithSidebar } from "@/components/layout/header-with-sidebar"
 
 // Mock data for jobs
 const jobStats = {
@@ -293,10 +292,12 @@ export default function JobsPage() {
     <div className="min-h-screen bg-background">
 
       <div className="container py-8">
-        <HeaderWithSidebar 
-          title="Job Management"
-          description="Manage job postings, applications, and recruitment workflow"
-        />
+        <div className="flex items-center justify-between mb-8">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Job Management</h1>
+            <p className="text-muted-foreground">Manage job postings, applications, and recruitment workflow</p>
+          </div>
+        </div>
 
         {/* Stats Cards */}
         <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">

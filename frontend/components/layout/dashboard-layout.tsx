@@ -2,7 +2,7 @@
 
 import type React from "react"
 import { ClientOnly } from "@/components/client-only"
-import { ResponsiveSidebar } from "./responsive-sidebar"
+import { DashboardLayout as ResponsiveSidebar } from "./responsive-sidebar"
 
 interface DashboardLayoutProps {
   children: React.ReactNode

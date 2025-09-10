@@ -10,7 +10,6 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Plus, Users, MessageCircle } from "lucide-react"
 import { canCreateGroup } from "@/lib/communication"
 import { listDirectConversations, listGroupConversations } from "@/lib/communication"
-import { HeaderWithSidebar } from "@/components/layout/header-with-sidebar"
 
 export default function CommunicationHome() {
   const user = useUser()
@@ -29,11 +28,12 @@ export default function CommunicationHome() {
   })
 
   return (
-    <div className="max-w-6xl mx-auto p-6 space-y-6">
-      <HeaderWithSidebar 
-        title="Communication"
-        description="Direct messages and group chats"
-      >
+    <div className="max-w-6xl mx-auto space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Communication</h1>
+          <p className="text-muted-foreground">Direct messages and group chats</p>
+        </div>
         {user && canCreateGroup(user) && (
           <Button asChild>
             <Link href="/communication/groups/new">
@@ -42,7 +42,7 @@ export default function CommunicationHome() {
             </Link>
           </Button>
         )}
-      </HeaderWithSidebar>
+      </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Card>

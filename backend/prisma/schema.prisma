@@ -80,6 +80,33 @@ enum JobType {
   HYBRID
 }
 
+enum QuestionType {
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  QUESTION_ANSWER
+  CODE_EDITOR
+}
+
+enum TestStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum TestAttemptStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  TIMED_OUT
+}
+
+enum TestInvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
 // Company model
 model Company {
   id              String   @id @default(cuid())
@@ -99,6 +126,7 @@ model Company {
   projects    Project[]
   jobs        Job[]
   publicHolidays PublicHoliday[]
+  tests       Test[]
 
   @@map("companies")
 }
@@ -180,6 +208,12 @@ model User {
   sentMessages     Message[] @relation("MessageSender")
   receivedMessages Message[] @relation("MessageReceiver")
   groupMemberships GroupMember[]
+  
+  // Tests
+  createdTests     Test[] @relation("TestCreator")
+  testAttempts     TestAttempt[]
+  testInvitations  TestInvitation[]
+  sentTestInvitations TestInvitation[] @relation("TestInviter")
 
   @@map("users")
 }
@@ -464,4 +498,117 @@ model PublicHoliday {
 
   @@unique([companyId, date])
   @@map("public_holidays")
+}
+
+// Test model
+model Test {
+  id              String     @id @default(cuid())
+  title           String
+  description     String?
+  status          TestStatus @default(DRAFT)
+  totalTime       Int?       // Overall test timer in minutes
+  perQuestionTime Int?       // Per question timer in minutes
+  passingScore    Int?       // Minimum score to pass (percentage)
+  instructions    String?
+  createdById     String
+  companyId       String
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  // Relations
+  createdBy       User       @relation("TestCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  company         Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  questions       Question[]
+  attempts        TestAttempt[]
+  invitations     TestInvitation[]
+
+  @@map("tests")
+}
+
+// Question model
+model Question {
+  id          String       @id @default(cuid())
+  testId      String
+  question    String
+  type        QuestionType
+  options     Json?        // For MCQ: { options: ["A", "B", "C", "D"], correctAnswers: [0, 2] }
+  correctAnswer String?    // For True/False: "true" or "false"
+  points      Int          @default(1)
+  order       Int          // Question order in test
+  timeLimit   Int?         // Per question time limit in seconds
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  // Relations
+  test        Test         @relation(fields: [testId], references: [id], onDelete: Cascade)
+  answers     QuestionAnswer[]
+
+  @@map("questions")
+}
+
+// Test Attempt model
+model TestAttempt {
+  id              String            @id @default(cuid())
+  testId          String
+  userId          String
+  status          TestAttemptStatus @default(NOT_STARTED)
+  startedAt       DateTime?
+  completedAt     DateTime?
+  timeSpent       Int?              // Total time spent in seconds
+  score           Int?              // Final score
+  totalQuestions  Int               @default(0)
+  correctAnswers  Int               @default(0)
+  autoSubmitted   Boolean           @default(false)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  // Relations
+  test            Test              @relation(fields: [testId], references: [id], onDelete: Cascade)
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers         QuestionAnswer[]
+
+  @@unique([testId, userId])
+  @@map("test_attempts")
+}
+
+// Question Answer model
+model QuestionAnswer {
+  id              String   @id @default(cuid())
+  questionId      String
+  testAttemptId   String
+  answer          String?  // User's answer
+  isCorrect       Boolean? // For auto-graded questions
+  pointsEarned    Int?     // Points earned for this answer
+  timeSpent       Int?     // Time spent on this question in seconds
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  question        Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  testAttempt     TestAttempt @relation(fields: [testAttemptId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, testAttemptId])
+  @@map("question_answers")
+}
+
+// Test Invitation model
+model TestInvitation {
+  id              String                @id @default(cuid())
+  testId          String
+  userId          String
+  invitedBy       String
+  status          TestInvitationStatus  @default(PENDING)
+  invitedAt       DateTime              @default(now())
+  expiresAt       DateTime?
+  acceptedAt      DateTime?
+  declinedAt      DateTime?
+  message         String?               // Custom invitation message
+
+  // Relations
+  test            Test                  @relation(fields: [testId], references: [id], onDelete: Cascade)
+  user            User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  inviter         User                  @relation("TestInviter", fields: [invitedBy], references: [id], onDelete: Cascade)
+
+  @@unique([testId, userId])
+  @@map("test_invitations")
 }

@@ -12,6 +12,7 @@ import employeeRoutes from './routes/employees';
 import attendanceRoutes from './routes/attendance';
 import settingsRoutes from './routes/settings';
 import leaveRoutes from './routes/leave';
+import testRoutes from './routes/tests';
 
 const app = express();
 
@@ -122,6 +123,7 @@ app.use('/api/employees', employeeRoutes);
 app.use('/api/attendance', attendanceRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/leave', leaveRoutes);
+app.use('/api/tests', testRoutes);
 
 // 404 handler
 app.use((req, res) => {

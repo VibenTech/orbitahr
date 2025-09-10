@@ -122,11 +122,12 @@ export default function LoginPage() {
     <div className="min-h-screen bg-background flex items-center justify-center px-4">
       <div className="w-full max-w-md">
         {/* Logo */}
-        <div className="flex items-center justify-center space-x-2 mb-8">
-          <div className="h-10 w-10 rounded-lg bg-primary flex items-center justify-center">
-            <span className="text-primary-foreground font-serif font-bold text-xl">W</span>
-          </div>
-          <span className="font-serif font-bold text-2xl">WorkSyncPro</span>
+        <div className="flex items-center justify-center mb-8">
+          <img 
+            src="/logo.png" 
+            alt="WorkSyncPro" 
+            className="h-12 w-auto"
+          />
         </div>
 
         <Card>

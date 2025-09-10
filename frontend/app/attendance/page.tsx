@@ -39,7 +39,6 @@ import Link from "next/link"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
 import { toast } from "sonner"
-import { HeaderWithSidebar } from "@/components/layout/header-with-sidebar"
 
 interface AttendanceRecord {
   id: string
@@ -56,6 +55,7 @@ interface AttendanceRecord {
     lastName: string
     email: string
     role: string
+    avatar?: string
     department?: {
       id: string
       name: string
@@ -104,6 +104,7 @@ export default function AttendancePage() {
   const [loading, setLoading] = useState(true)
   const [checkInLoading, setCheckInLoading] = useState(false)
   const [checkOutLoading, setCheckOutLoading] = useState(false)
+  const [currentTime, setCurrentTime] = useState(new Date())
   
   // Filters
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0])
@@ -132,6 +133,12 @@ export default function AttendancePage() {
   useEffect(() => {
     loadData()
   }, [selectedDate, selectedEmployee, selectedStatus, selectedDepartment, currentPage])
+
+  // Update time every second
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000)
+    return () => clearInterval(timer)
+  }, [])
 
   const loadData = async () => {
     try {
@@ -165,7 +172,7 @@ export default function AttendancePage() {
       const response = await apiClient.getAttendance(query)
       
       if (response.success) {
-        setAttendanceRecords(response.data || [])
+        setAttendanceRecords((response.data as unknown as AttendanceRecord[]) || [])
         if (response.pagination) {
           setTotalPages(response.pagination.totalPages)
           setTotalCount(response.pagination.total)
@@ -183,7 +190,7 @@ export default function AttendancePage() {
     try {
       const response = await apiClient.getEmployees({ limit: 100 })
       if (response.success) {
-        setEmployees(response.data || [])
+        setEmployees((response.data as unknown as Employee[]) || [])
       }
     } catch (error) {
       console.error('Error loading employees:', error)
@@ -194,7 +201,7 @@ export default function AttendancePage() {
     try {
       const response = await apiClient.getTodayAttendance()
       if (response.success) {
-        setTodayAttendance(response.data)
+        setTodayAttendance(response.data as unknown as AttendanceRecord | null)
       }
     } catch (error) {
       console.error('Error loading today attendance:', error)
@@ -205,7 +212,7 @@ export default function AttendancePage() {
     try {
       const response = await apiClient.getAttendanceStats(selectedDate, selectedDate)
       if (response.success) {
-        setStats(response.data)
+        setStats(response.data as unknown as AttendanceStats)
       }
     } catch (error) {
       console.error('Error loading stats:', error)
@@ -381,15 +388,34 @@ export default function AttendancePage() {
   const canManageAttendance = user?.role === 'ADMIN' || user?.role === 'HR'
 
   return (
-    <div className="space-y-4 md:space-y-6 p-4 md:p-6">
-      <HeaderWithSidebar 
-        title="Attendance Management"
-        description="Track and manage employee attendance"
-      >
-        <Button variant="outline" onClick={loadData} disabled={loading}>
-          <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </Button>
+    <div className="space-y-4 md:space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Attendance Management</h1>
+          <p className="text-muted-foreground">Track and manage employee attendance</p>
+        </div>
+        <div className="flex items-center space-x-4">
+          <div className="text-right">
+            <p className="text-sm font-medium text-foreground">
+              {currentTime.toLocaleDateString("en-US", {
+                weekday: "long",
+                year: "numeric",
+                month: "long",
+                day: "numeric",
+              })}
+            </p>
+            <p className="text-lg font-bold text-primary">
+              {currentTime.toLocaleTimeString("en-US", {
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+              })}
+            </p>
+          </div>
+          <Button variant="outline" onClick={loadData} disabled={loading}>
+            <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
           {canManageAttendance && (
             <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
               <DialogTrigger asChild>
@@ -491,7 +517,8 @@ export default function AttendancePage() {
               </DialogContent>
             </Dialog>
           )}
-      </HeaderWithSidebar>
+        </div>
+      </div>
 
       {/* Today's Check In/Out */}
       <Card>

@@ -44,11 +44,12 @@ export function StoreProvider({ children }: StoreProviderProps) {
   if (!isHydrated || !isInitialized) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="flex items-center space-x-2">
-          <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center">
-            <span className="text-primary-foreground font-serif font-bold text-lg">W</span>
-          </div>
-          <span className="font-serif font-bold text-xl">WorkSyncPro</span>
+        <div className="flex items-center">
+          <img 
+            src="/logo.png" 
+            alt="WorkSyncPro" 
+            className="h-8 w-auto"
+          />
         </div>
       </div>
     )

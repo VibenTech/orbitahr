@@ -39,7 +39,6 @@ import {
 } from "lucide-react"
 import { apiClient, PublicHoliday } from "@/lib/api"
 import { toast } from "sonner"
-import { HeaderWithSidebar } from "@/components/layout/header-with-sidebar"
 
 interface Department {
   id: string
@@ -378,14 +377,15 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-4 md:space-y-6 p-4 md:p-6">
-      <HeaderWithSidebar 
-        title="Settings"
-        description="Manage your account settings and preferences"
-      >
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
+          <p className="text-muted-foreground">Manage your account settings and preferences</p>
+        </div>
         <Badge variant="outline" className="capitalize">
           {user.role}
         </Badge>
-      </HeaderWithSidebar>
+      </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <TabsList className="grid w-full grid-cols-4 lg:grid-cols-6">

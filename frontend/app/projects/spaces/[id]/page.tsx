@@ -181,33 +181,35 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
   }
 
   return (
-    <div className="container mx-auto p-6 space-y-6">
+    <div className="mx-auto space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center gap-2">
           <Button asChild variant="ghost" size="sm">
             <Link href="/projects">
               <ArrowLeft className="w-4 h-4 mr-2" />
               Back to Projects
             </Link>
           </Button>
+        </div>
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div className="flex items-center gap-3">
             <div className={`w-6 h-6 rounded-full ${spaceData.color}`} />
             <div>
-              <h1 className="text-3xl font-bold text-gray-900 dark:text-white">{spaceData.name} - ID: {id}</h1>
-              <p className="text-gray-600 dark:text-gray-400">{spaceData.description}</p>
+              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">{spaceData.name} - ID: {id}</h1>
+              <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400">{spaceData.description}</p>
             </div>
           </div>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline">
-            <Settings className="w-4 h-4 mr-2" />
-            Space Settings
-          </Button>
-          <Button onClick={() => setShowCreateProject(true)}>
-            <Plus className="w-4 h-4 mr-2" />
-            New Project
-          </Button>
+          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+            <Button variant="outline" className="w-full sm:w-auto">
+              <Settings className="w-4 h-4 mr-2" />
+              Space Settings
+            </Button>
+            <Button onClick={() => setShowCreateProject(true)} className="w-full sm:w-auto">
+              <Plus className="w-4 h-4 mr-2" />
+              New Project
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -268,19 +270,19 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
       </div>
 
       {/* Search and Filters */}
-      <div className="flex flex-col sm:flex-row gap-4">
+      <div className="flex flex-col gap-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
           <Input
             placeholder="Search projects..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
+            className="pl-10 w-full"
           />
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-col sm:flex-row gap-2">
           <Select value={filterStatus} onValueChange={setFilterStatus}>
-            <SelectTrigger className="w-32">
+            <SelectTrigger className="w-full sm:w-32">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
@@ -292,7 +294,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
             </SelectContent>
           </Select>
           <Select value={filterPriority} onValueChange={setFilterPriority}>
-            <SelectTrigger className="w-32">
+            <SelectTrigger className="w-full sm:w-32">
               <SelectValue placeholder="Priority" />
             </SelectTrigger>
             <SelectContent>
@@ -386,12 +388,6 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
           </div>
         </TabsContent>
 
-
-
-
-
-
-
       </Tabs>
 
       {/* Create Project Dialog */}
@@ -403,54 +399,65 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
               Create a new project within the {spaceData.name} space.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="project-name">Project Name</Label>
-              <Input id="project-name" placeholder="Enter project name" />
+          <div className="space-y-6">
+            <div className="space-y-2">
+              <Label htmlFor="project-name" className="text-sm font-medium text-gray-700">
+                Project Name
+              </Label>
+              <Input 
+                id="project-name" 
+                placeholder="Enter project name"
+                className="w-full"
+              />
             </div>
-            <div>
-              <Label htmlFor="project-description">Description</Label>
+            <div className="space-y-2">
+              <Label htmlFor="project-space" className="text-sm font-medium text-gray-700">
+                Space
+              </Label>
+              <Select>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Choose a space" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="current">{spaceData.name}</SelectItem>
+                  <SelectItem value="marketing">Marketing</SelectItem>
+                  <SelectItem value="development">Development</SelectItem>
+                  <SelectItem value="design">Design</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="project-description" className="text-sm font-medium text-gray-700">
+                Description
+              </Label>
               <Textarea
                 id="project-description"
                 placeholder="Describe your project"
                 rows={3}
+                className="w-full resize-none"
               />
             </div>
-            <div>
-              <Label htmlFor="project-due-date">Due Date</Label>
-              <Input id="project-due-date" type="date" />
+            <div className="space-y-2">
+              <Label htmlFor="project-due-date" className="text-sm font-medium text-gray-700">
+                Due Date
+              </Label>
+              <Input 
+                id="project-due-date" 
+                type="date" 
+                className="w-full"
+              />
             </div>
-            <div>
-              <Label htmlFor="project-priority">Priority</Label>
-              <Select>
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose priority" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="low">Low</SelectItem>
-                  <SelectItem value="medium">Medium</SelectItem>
-                  <SelectItem value="high">High</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label htmlFor="project-view-type">Default View</Label>
-              <Select>
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose view type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="list">List</SelectItem>
-                  <SelectItem value="kanban">Kanban</SelectItem>
-                  <SelectItem value="calendar">Calendar</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex gap-2 pt-4">
-              <Button variant="outline" onClick={() => setShowCreateProject(false)} className="flex-1">
+            <div className="flex gap-3 pt-4">
+              <Button 
+                variant="outline" 
+                onClick={() => setShowCreateProject(false)} 
+                className="flex-1 h-10"
+              >
                 Cancel
               </Button>
-              <Button className="flex-1">Create Project</Button>
+              <Button className="flex-1 h-10 bg-green-600 hover:bg-green-700">
+                Create Project
+              </Button>
             </div>
           </div>
         </DialogContent>
