@@ -27,10 +27,8 @@ app.use(cors({
     
     // Allow localhost and ngrok URLs
     const allowedOrigins = [
-      config.frontendUrl,
-      /^https:\/\/.*\.ngrok-free\.app$/,
-      /^https:\/\/.*\.ngrok\.io$/,
-      /^https:\/\/.*\.ngrok\.app$/,
+      'https://www.worksyncpro.systems',
+      'https://worksyncpro.systems',
       'http://localhost:3000',
     ];
     
@@ -38,7 +36,7 @@ app.use(cors({
       if (typeof allowedOrigin === 'string') {
         return origin === allowedOrigin;
       }
-      return allowedOrigin.test(origin);
+      return (allowedOrigin as RegExp).test(origin);
     });
     
     if (isAllowed) {
