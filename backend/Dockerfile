@@ -1,8 +1,11 @@
 # Use the official Bun image
-FROM oven/bun:1 as base
+FROM oven/bun:1-alpine
 
 # Set working directory
 WORKDIR /app
+
+# Install curl for health checks
+RUN apk add --no-cache curl
 
 # Copy package files
 COPY package.json bun.lock ./
@@ -19,6 +22,8 @@ RUN bunx prisma generate
 # Build the application
 RUN bun run build
 
+# Create uploads directory
+RUN mkdir -p /app/uploads
 
 # Expose port
 EXPOSE 3001
