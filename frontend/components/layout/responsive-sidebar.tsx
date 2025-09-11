@@ -38,6 +38,7 @@ import {
 } from "lucide-react"
 import { useAuthStore } from "@/lib/stores/auth-store"
 import { useNavigationStore } from "@/lib/stores/navigation-store"
+import { ROLE_NAVIGATION_ITEMS } from "@/lib/role-utils"
 
 interface DashboardLayoutProps {
   children: React.ReactNode
@@ -50,18 +51,41 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const { sidebarOpen, sidebarCollapsed, toggleSidebar, toggleCollapsed } = useNavigationStore()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
-  const navigationItems = [
-    { icon: BarChart3, label: "Dashboard", href: "/dashboard" },
-    { icon: Users, label: "Employees", href: "/employees" },
-    { icon: Clock, label: "Attendance", href: "/attendance" },
-    { icon: FolderKanban, label: "Projects", href: "/projects" },
-    { icon: MessageSquare, label: "Communication", href: "/communication" },
-    { icon: Calendar, label: "Leave Management", href: "/leave" },
-    { icon: DollarSign, label: "Payroll", href: "/payroll" },
-    { icon: Briefcase, label: "Jobs", href: "/jobs" },
-    { icon: TestTube, label: "Dev Test", href: "/dev-test" },
-    { icon: Settings, label: "Settings", href: "/settings" },
-  ]
+  // Get role-based navigation items
+  const getNavigationItems = () => {
+    if (!user) return []
+    
+    // Use user role or fallback to EMPLOYEE for testing
+    const userRole = user.role || 'EMPLOYEE'
+    const roleItems = ROLE_NAVIGATION_ITEMS[userRole as keyof typeof ROLE_NAVIGATION_ITEMS] || []
+    
+    // Map role items to include icons
+    const iconMap: Record<string, any> = {
+      "Dashboard": BarChart3,
+      "Employees": Users,
+      "Team": Users,
+      "Attendance": Clock,
+      "My Attendance": Clock,
+      "Leave Management": Calendar,
+      "Payroll": DollarSign,
+      "My Payroll": DollarSign,
+      "Jobs": Briefcase,
+      "Projects": FolderKanban,
+      "Communication": MessageSquare,
+      "Dev Test": TestTube,
+      "Settings": Settings,
+      "Profile": User,
+      "Reports": BarChart3
+    }
+    
+    return roleItems.map(item => ({
+      ...item,
+      label: item.name,
+      icon: iconMap[item.name] || BarChart3
+    }))
+  }
+
+  const navigationItems = getNavigationItems()
 
   const handleLogout = () => {
     logout()
@@ -71,39 +95,30 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const isActive = (href: string) => pathname === href
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="h-screen bg-background flex flex-col">
       {/* Header */}
-      <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="flex h-16 items-center px-4 lg:px-6">
-          {/* Mobile Menu Button */}
-          <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
-            {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-          </Button>
+      <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 flex-shrink-0">
+        <div className="flex h-16 items-center justify-between px-4 lg:px-6">
+          {/* Left Side */}
+          <div className="flex items-center space-x-2">
+            {/* Mobile Menu Button */}
+            <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
+              {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+            </Button>
 
-          {/* Desktop Sidebar Toggle */}
-          <Button variant="ghost" size="icon" className="hidden lg:flex mr-2" onClick={toggleCollapsed}>
-            {sidebarCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-          </Button>
+            {/* Desktop Sidebar Toggle */}
+            <Button variant="ghost" size="icon" className="hidden lg:flex" onClick={toggleCollapsed}>
+              {sidebarCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+            </Button>
 
-          {/* Logo */}
-          <Link href="/dashboard" className="flex items-center space-x-2">
-            <img 
-              src="/logo.png" 
-              alt="WorkSyncPro" 
-              className="h-8 w-auto"
-            />
-          </Link>
-
-          {/* Search Bar */}
-          <div className="flex-1 flex items-center justify-center px-6 max-w-md mx-auto">
-            <div className="w-full relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-              <input
-                type="text"
-                placeholder="Search employees, projects, or documents..."
-                className="w-full pl-10 pr-4 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary text-sm transition-all duration-200"
+            {/* Logo */}
+            <Link href="/dashboard" className="flex items-center space-x-2">
+              <img 
+                src="/logo.png" 
+                alt="WorkSyncPro" 
+                className="h-8 w-auto"
               />
-            </div>
+            </Link>
           </div>
 
           {/* Right Side */}
@@ -163,55 +178,51 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
       </header>
 
-      <div className="flex">
-        {/* Desktop Sidebar */}
-        <aside
-          className={`hidden lg:flex flex-col fixed left-0 top-16 h-[calc(100vh-4rem)] bg-background border-r border-border transition-all duration-300 ${
-            sidebarCollapsed ? "w-16" : "w-64"
-          }`}
-        >
-          <nav className={`flex-1 ${sidebarCollapsed ? "p-2" : "p-4"} space-y-2`}>
-            {navigationItems.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center ${
-                  sidebarCollapsed ? "justify-center px-3 py-2" : "space-x-3 px-3 py-2"
-                } rounded-lg text-sm font-medium transition-colors group relative ${
-                  isActive(item.href)
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                }`}
-                title={sidebarCollapsed ? item.label : undefined}
-              >
-                <item.icon className="h-5 w-5 flex-shrink-0" />
-                {!sidebarCollapsed && <span>{item.label}</span>}
-              </Link>
-            ))}
-          </nav>
-        </aside>
+       <div className="flex flex-1 min-h-0">
+         {/* Desktop Sidebar */}
+         <aside
+           className={`hidden lg:flex flex-col fixed left-0 top-16 h-[calc(100vh-4rem)] bg-background border-r border-border transition-all duration-300 z-40 ${
+             sidebarCollapsed ? "w-16" : "w-64"
+           }`}
+         >
+           <nav className={`flex-1 ${sidebarCollapsed ? "p-2" : "p-4"} space-y-2`}>
+             {navigationItems.map((item) => (
+               <Link
+                 key={item.href}
+                 href={item.href}
+                 className={`flex items-center ${
+                   sidebarCollapsed ? "justify-center px-3 py-2" : "space-x-3 px-3 py-2"
+                 } rounded-lg text-sm font-medium transition-colors group relative ${
+                   isActive(item.href)
+                     ? "bg-primary text-primary-foreground"
+                     : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                 }`}
+                 title={sidebarCollapsed ? item.label : undefined}
+               >
+                 <item.icon className="h-5 w-5 flex-shrink-0" />
+                 {!sidebarCollapsed && <span>{item.label}</span>}
+               </Link>
+             ))}
+           </nav>
+         </aside>
 
-        {/* Main Content */}
-        <main className={`flex-1 transition-all duration-300 ${sidebarCollapsed ? "lg:ml-16" : "lg:ml-64"} p-6 lg:p-8 min-w-0 overflow-x-auto`}>
-          {children}
-        </main>
-      </div>
+         {/* Main Content */}
+         <main className={`flex-1 transition-all duration-300 ${sidebarCollapsed ? "lg:ml-16" : "lg:ml-64"} p-4 sm:p-6 lg:p-8 min-w-0 overflow-y-auto h-full`}>
+           {children}
+         </main>
+       </div>
 
       {/* Mobile Sidebar Overlay */}
       {mobileMenuOpen && (
         <>
-          <div className="fixed inset-0 bg-black bg-opacity-50 z-30 lg:hidden" onClick={() => setMobileMenuOpen(false)} />
-          <div className="fixed left-0 top-0 h-full w-80 max-w-[85vw] bg-background border-r border-border z-40 lg:hidden animate-in slide-in-from-left-4 duration-300 flex flex-col">
+          <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-30 lg:hidden" onClick={() => setMobileMenuOpen(false)} />
+          <div className="fixed left-0 top-0 h-full w-80 max-w-[85vw] bg-background border-r border-border z-40 lg:hidden animate-in slide-in-from-left-4 duration-300 flex flex-col shadow-xl">
 
             {/* Mobile Header */}
             <div className="p-4 border-b border-border">
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2">
-                  <img 
-                    src="/logo.png" 
-                    alt="WorkSyncPro" 
-                    className="h-8 w-auto"
-                  />
+                  <span className="text-lg font-semibold">Menu</span>
                 </div>
                 <Button
                   variant="ghost"
@@ -224,7 +235,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             </div>
 
             {/* Mobile Navigation */}
-            <nav className="flex flex-col space-y-2 p-4 flex-1">
+            <nav className="flex flex-col space-y-2 p-4 flex-1 overflow-y-auto">
               {navigationItems.map((item) => (
                 <Link
                   key={item.href}

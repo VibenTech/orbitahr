@@ -3,9 +3,10 @@ import jwt from 'jsonwebtoken';
 import { UserRole } from '@prisma/client';
 import prisma from '../config/database';
 import { config } from '../config/server';
-import { 
+import type{ 
   LoginRequest, 
   RegisterRequest, 
+  SignupRequest,
   AuthResponse, 
   JWTPayload,
   CreateUserRequest 
@@ -14,6 +15,9 @@ import {
 export class AuthService {
   // Generate JWT token
   private generateToken(payload: JWTPayload): string {
+    if (!config.jwtSecret) {
+      throw new Error('JWT secret is not configured');
+    }
     return jwt.sign(payload, config.jwtSecret, {
       expiresIn: config.jwtExpiresIn,
     });
@@ -28,6 +32,83 @@ export class AuthService {
   // Verify password
   private async verifyPassword(password: string, hashedPassword: string): Promise<boolean> {
     return bcrypt.compare(password, hashedPassword);
+  }
+
+  // Signup - Create company and admin user
+  async signup(data: SignupRequest): Promise<AuthResponse> {
+    const { email, password, firstName, lastName, companyName, companySize } = data;
+
+    // Check if user already exists
+    const existingUser = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (existingUser) {
+      throw new Error('User with this email already exists');
+    }
+
+    // Check if company already exists
+    const existingCompany = await prisma.company.findUnique({
+      where: { email },
+    });
+
+    if (existingCompany) {
+      throw new Error('Company with this email already exists');
+    }
+
+    // Hash password
+    const hashedPassword = await this.hashPassword(password);
+
+    // Create company and user in a transaction
+    const result = await prisma.$transaction(async (tx) => {
+      // Create company
+      const company = await tx.company.create({
+        data: {
+          name: companyName,
+          email: email, // Use user email as company email for now
+          companySize: companySize,
+        },
+      });
+
+      // Create admin user
+      const user = await tx.user.create({
+        data: {
+          email,
+          password: hashedPassword,
+          firstName,
+          lastName,
+          role: UserRole.ADMIN, // First user is always admin
+          companyId: company.id,
+          position: 'Administrator',
+        },
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          role: true,
+          companyId: true,
+          departmentId: true,
+          position: true,
+          avatar: true,
+        },
+      });
+
+      return { user, company };
+    });
+
+    // Generate token
+    const token = this.generateToken({
+      userId: result.user.id,
+      email: result.user.email,
+      role: result.user.role,
+      companyId: result.user.companyId,
+    });
+
+    return {
+      user: result.user,
+      token,
+    };
   }
 
   // Register a new user

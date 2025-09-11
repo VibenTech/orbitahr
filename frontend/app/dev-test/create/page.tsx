@@ -164,16 +164,17 @@ export default function CreateTestPage() {
 
   return (
     <div className="container mx-auto p-6">
-      <div className="flex items-center gap-4 mb-6">
-        <Button variant="outline" size="sm" asChild>
+      <div className="flex flex-col space-y-4 sm:flex-row sm:items-center sm:space-y-0 sm:gap-4 mb-6">
+        <Button variant="outline" size="sm" asChild className="w-fit">
           <Link href="/dev-test">
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Tests
+            <span className="hidden sm:inline">Back to Tests</span>
+            <span className="sm:hidden">Back</span>
           </Link>
         </Button>
-        <div>
-          <h1 className="text-3xl font-bold">Create New Test</h1>
-          <p className="text-muted-foreground mt-1">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl sm:text-3xl font-bold">Create New Test</h1>
+          <p className="text-muted-foreground mt-1 text-sm sm:text-base">
             Create a new test with questions and settings
           </p>
         </div>
@@ -235,18 +236,18 @@ export default function CreateTestPage() {
               Configure timing and scoring options
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-6">
             <div className="flex items-center space-x-2">
               <Switch
                 id="hasTotalTime"
                 checked={testData.hasTotalTime}
                 onCheckedChange={(checked) => setTestData({ ...testData, hasTotalTime: checked })}
               />
-              <Label htmlFor="hasTotalTime">Set overall test time limit</Label>
+              <Label htmlFor="hasTotalTime" className="text-sm">Set overall test time limit</Label>
             </div>
             {testData.hasTotalTime && (
-              <div>
-                <Label htmlFor="totalTime">Total Time (minutes)</Label>
+              <div className="space-y-2">
+                <Label htmlFor="totalTime" className="text-sm font-medium text-gray-700">Total Time (minutes)</Label>
                 <Input
                   id="totalTime"
                   type="number"
@@ -255,6 +256,7 @@ export default function CreateTestPage() {
                   value={testData.totalTime}
                   onChange={(e) => setTestData({ ...testData, totalTime: e.target.value })}
                   placeholder="60"
+                  className="w-full"
                 />
               </div>
             )}
@@ -265,11 +267,11 @@ export default function CreateTestPage() {
                 checked={testData.hasPerQuestionTime}
                 onCheckedChange={(checked) => setTestData({ ...testData, hasPerQuestionTime: checked })}
               />
-              <Label htmlFor="hasPerQuestionTime">Set per-question time limit</Label>
+              <Label htmlFor="hasPerQuestionTime" className="text-sm">Set per-question time limit</Label>
             </div>
             {testData.hasPerQuestionTime && (
-              <div>
-                <Label htmlFor="perQuestionTime">Per Question Time (minutes)</Label>
+              <div className="space-y-2">
+                <Label htmlFor="perQuestionTime" className="text-sm font-medium text-gray-700">Per Question Time (minutes)</Label>
                 <Input
                   id="perQuestionTime"
                   type="number"
@@ -278,6 +280,7 @@ export default function CreateTestPage() {
                   value={testData.perQuestionTime}
                   onChange={(e) => setTestData({ ...testData, perQuestionTime: e.target.value })}
                   placeholder="5"
+                  className="w-full"
                 />
               </div>
             )}
@@ -288,11 +291,11 @@ export default function CreateTestPage() {
                 checked={testData.hasPassingScore}
                 onCheckedChange={(checked) => setTestData({ ...testData, hasPassingScore: checked })}
               />
-              <Label htmlFor="hasPassingScore">Set passing score</Label>
+              <Label htmlFor="hasPassingScore" className="text-sm">Set passing score</Label>
             </div>
             {testData.hasPassingScore && (
-              <div>
-                <Label htmlFor="passingScore">Passing Score (%)</Label>
+              <div className="space-y-2">
+                <Label htmlFor="passingScore" className="text-sm font-medium text-gray-700">Passing Score (%)</Label>
                 <Input
                   id="passingScore"
                   type="number"
@@ -301,6 +304,7 @@ export default function CreateTestPage() {
                   value={testData.passingScore}
                   onChange={(e) => setTestData({ ...testData, passingScore: e.target.value })}
                   placeholder="70"
+                  className="w-full"
                 />
               </div>
             )}
@@ -310,16 +314,17 @@ export default function CreateTestPage() {
         {/* Questions */}
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex flex-col space-y-4 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
+              <div className="min-w-0 flex-1">
                 <CardTitle>Questions</CardTitle>
                 <CardDescription>
                   Add questions to your test
                 </CardDescription>
               </div>
-              <Button type="button" onClick={addQuestion}>
+              <Button type="button" onClick={addQuestion} className="w-full sm:w-auto">
                 <Plus className="h-4 w-4 mr-2" />
-                Add Question
+                <span className="hidden sm:inline">Add Question</span>
+                <span className="sm:hidden">Add</span>
               </Button>
             </div>
           </CardHeader>
@@ -332,34 +337,36 @@ export default function CreateTestPage() {
             ) : (
               questions.map((question, index) => (
                 <div key={question.id} className="border rounded-lg p-4 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-semibold">Question {question.order}</h3>
+                  <div className="flex flex-col space-y-3 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
+                    <h3 className="font-semibold text-lg">Question {question.order}</h3>
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={() => removeQuestion(index)}
+                      className="w-full sm:w-auto"
                     >
                       Remove
                     </Button>
                   </div>
 
-                  <div>
-                    <Label>Question Text *</Label>
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium text-gray-700">Question Text *</Label>
                     <Textarea
                       value={question.question}
                       onChange={(e) => updateQuestion(index, 'question', e.target.value)}
                       placeholder="Enter your question"
-                      rows={2}
+                      rows={3}
                       required
+                      className="w-full resize-none"
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <Label>Question Type *</Label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium text-gray-700">Question Type *</Label>
                       <select
-                        className="w-full p-2 border rounded-md"
+                        className="w-full p-2 border rounded-md text-sm"
                         value={question.type}
                         onChange={(e) => updateQuestion(index, 'type', e.target.value)}
                         required
@@ -371,8 +378,8 @@ export default function CreateTestPage() {
                       </select>
                     </div>
 
-                    <div>
-                      <Label>Points *</Label>
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium text-gray-700">Points *</Label>
                       <Input
                         type="number"
                         min="1"
@@ -380,28 +387,30 @@ export default function CreateTestPage() {
                         value={question.points}
                         onChange={(e) => updateQuestion(index, 'points', parseInt(e.target.value))}
                         required
+                        className="w-full"
                       />
                     </div>
                   </div>
 
                   {/* Multiple Choice Options */}
                   {question.type === 'MULTIPLE_CHOICE' && (
-                    <div>
-                      <Label>Options *</Label>
-                      <div className="space-y-2 mt-2">
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium text-gray-700">Options *</Label>
+                      <div className="space-y-3">
                         {question.options?.options.map((option, optionIndex) => (
-                          <div key={optionIndex} className="flex items-center space-x-2">
+                          <div key={optionIndex} className="flex items-start space-x-3">
                             <input
                               type="checkbox"
                               checked={question.options?.correctAnswers.includes(optionIndex) || false}
                               onChange={() => toggleCorrectAnswer(index, optionIndex)}
-                              className="rounded"
+                              className="rounded mt-1 flex-shrink-0"
                             />
                             <Input
                               value={option}
                               onChange={(e) => updateQuestionOptions(index, optionIndex, e.target.value)}
                               placeholder={`Option ${String.fromCharCode(65 + optionIndex)}`}
                               required
+                              className="w-full"
                             />
                           </div>
                         ))}
@@ -411,10 +420,10 @@ export default function CreateTestPage() {
 
                   {/* True/False Options */}
                   {question.type === 'TRUE_FALSE' && (
-                    <div>
-                      <Label>Correct Answer *</Label>
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium text-gray-700">Correct Answer *</Label>
                       <select
-                        className="w-full p-2 border rounded-md"
+                        className="w-full p-2 border rounded-md text-sm"
                         value={question.correctAnswer || ''}
                         onChange={(e) => updateQuestion(index, 'correctAnswer', e.target.value)}
                         required
@@ -426,8 +435,8 @@ export default function CreateTestPage() {
                     </div>
                   )}
 
-                  <div>
-                    <Label>Time Limit (seconds) - Optional</Label>
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium text-gray-700">Time Limit (seconds) - Optional</Label>
                     <Input
                       type="number"
                       min="1"
@@ -435,6 +444,7 @@ export default function CreateTestPage() {
                       value={question.timeLimit || ''}
                       onChange={(e) => updateQuestion(index, 'timeLimit', e.target.value ? parseInt(e.target.value) : undefined)}
                       placeholder="No limit"
+                      className="w-full"
                     />
                   </div>
                 </div>
@@ -444,11 +454,11 @@ export default function CreateTestPage() {
         </Card>
 
         {/* Submit Button */}
-        <div className="flex justify-end space-x-4">
-          <Button type="button" variant="outline" asChild>
+        <div className="flex flex-col space-y-3 sm:flex-row sm:justify-end sm:space-y-0 sm:space-x-4">
+          <Button type="button" variant="outline" asChild className="w-full sm:w-auto order-2 sm:order-1">
             <Link href="/dev-test">Cancel</Link>
           </Button>
-          <Button type="submit" disabled={loading || questions.length === 0}>
+          <Button type="submit" disabled={loading || questions.length === 0} className="w-full sm:w-auto order-1 sm:order-2">
             <Save className="h-4 w-4 mr-2" />
             {loading ? 'Creating...' : 'Create Test'}
           </Button>

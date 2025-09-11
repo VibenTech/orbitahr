@@ -8,8 +8,8 @@ export default function AttendanceLayout({
   children: React.ReactNode
 }) {
   return (
-    <ProtectedRoute requiredRole={["ADMIN", "HR", "MANAGER", "EMPLOYEE"]}>
-      <DashboardLayout>{children}</DashboardLayout>
+    <ProtectedRoute requiredRole={["ADMIN", "HR", "MANAGER"]}>
+      {children}
     </ProtectedRoute>
   )
 }

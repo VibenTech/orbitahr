@@ -3,16 +3,6 @@ import Cookies from 'js-cookie'
 
 // Determine API base URL based on environment
 const getApiBaseUrl = () => {
-  // If we're in the browser and on ngrok, use the ngrok backend URL
-  if (typeof window !== 'undefined') {
-    const hostname = window.location.hostname;
-    if (hostname.includes('ngrok')) {
-      // Replace the frontend ngrok URL with backend ngrok URL
-      // You'll need to update this with your actual backend ngrok URL
-      return 'https://your-backend-ngrok-url.ngrok-free.app';
-    }
-  }
-  
   // Default to environment variable or localhost
   return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 };
@@ -89,6 +79,16 @@ export interface User {
 export interface LoginRequest {
   email: string;
   password: string;
+}
+
+export interface SignupRequest {
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  companyName: string;
+  companySize: string;
+  confirmPassword: string;
 }
 
 export interface RegisterRequest {
@@ -434,6 +434,13 @@ class ApiClient {
   }
 
   // Auth endpoints
+  async signup(userData: SignupRequest): Promise<ApiResponse<AuthResponse>> {
+    return this.request('/api/auth/signup', {
+      method: 'POST',
+      body: JSON.stringify(userData),
+    });
+  }
+
   async login(email: string, password: string): Promise<ApiResponse<AuthResponse>> {
     return this.request('/api/auth/login', {
       method: 'POST',

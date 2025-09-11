@@ -1,6 +1,5 @@
 import type React from "react"
-import { ProtectedRoute } from "@/components/auth/protected-route"
-import { DashboardLayout } from "@/components/layout/dashboard-layout"
+import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 
 export default function AdminLayout({
   children,
@@ -8,8 +7,8 @@ export default function AdminLayout({
   children: React.ReactNode
 }) {
   return (
-    <ProtectedRoute requiredRole={["admin"]}>
-      <DashboardLayout>{children}</DashboardLayout>
+    <ProtectedRoute requiredRole={["ADMIN"]}>
+      {children}
     </ProtectedRoute>
   )
 }

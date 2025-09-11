@@ -9,6 +9,7 @@ import {
 import { 
   validateLogin, 
   validateRegister, 
+  validateSignup,
   validateCreateUser 
 } from '../middleware/validation';
 import { authLimiter } from '../middleware/rateLimiting';
@@ -24,6 +25,59 @@ const router = Router();
 const authController = new AuthController();
 
 // Public routes
+
+/**
+ * @swagger
+ * /api/auth/signup:
+ *   post:
+ *     summary: Signup - Create company and admin user
+ *     tags: [Authentication]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [email, password, firstName, lastName, companyName, companySize, confirmPassword]
+ *             properties:
+ *               email:
+ *                 type: string
+ *                 format: email
+ *               password:
+ *                 type: string
+ *                 minLength: 6
+ *               firstName:
+ *                 type: string
+ *               lastName:
+ *                 type: string
+ *               companyName:
+ *                 type: string
+ *               companySize:
+ *                 type: string
+ *               confirmPassword:
+ *                 type: string
+ *                 minLength: 6
+ *     responses:
+ *       201:
+ *         description: Account created successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/AuthResponse'
+ *       400:
+ *         description: Invalid input data
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       409:
+ *         description: User or company already exists
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+router.post('/signup', authLimiter, validateSignup, authController.signup);
 
 /**
  * @swagger

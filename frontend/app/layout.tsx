@@ -1,7 +1,8 @@
 import type React from "react"
-import type { Metadata } from "next"
+import type { Metadata, Viewport } from "next"
 import "./globals.css"
 import { StoreProvider } from "@/components/providers/store-provider"
+import { ConditionalDashboardLayout } from "@/components/layout/conditional-dashboard-layout"
 
 export const metadata: Metadata = {
   title: "WorkSyncPro - Modern HRMS Solution",
@@ -10,7 +11,6 @@ export const metadata: Metadata = {
   generator: "WorkSyncPro",
   keywords: ["HRMS", "Human Resources", "Attendance", "Payroll", "Employee Management"],
   authors: [{ name: "WorkSyncPro Team" }],
-  viewport: "width=device-width, initial-scale=1",
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
@@ -25,6 +25,11 @@ export const metadata: Metadata = {
   manifest: "/manifest.json",
 }
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+}
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -36,7 +41,11 @@ export default function RootLayout({
         <meta name="theme-color" content="#059669" />
       </head>
       <body className="font-sans">
-        <StoreProvider>{children}</StoreProvider>
+        <StoreProvider>
+          <ConditionalDashboardLayout>
+            {children}
+          </ConditionalDashboardLayout>
+        </StoreProvider>
       </body>
     </html>
   )

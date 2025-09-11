@@ -101,6 +101,7 @@ const payrollHistory = [
 ]
 
 export default function PayrollPage() {
+  const [activeTab, setActiveTab] = useState("current")
   const [selectedEmployee, setSelectedEmployee] = useState(null)
   const [searchTerm, setSearchTerm] = useState("")
   const [filterStatus, setFilterStatus] = useState("all")
@@ -181,24 +182,39 @@ export default function PayrollPage() {
     return Number.parseInt(base || 0) + Number.parseInt(allowances || 0) - Number.parseInt(deductions || 0)
   }
 
+  const getTabDisplayText = (tabValue) => {
+    switch (tabValue) {
+      case "current":
+        return "Current Payroll"
+      case "history":
+        return "Payroll History"
+      case "settings":
+        return "Payroll Settings"
+      default:
+        return "Select tab"
+    }
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <div className="container py-8">
-        <div className="flex items-center justify-between mb-8">
-          <div>
+        <div className="flex flex-col space-y-4 lg:flex-row lg:items-center lg:justify-between lg:space-y-0 mb-8">
+          <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-bold tracking-tight">Payroll Management</h1>
-            <p className="text-muted-foreground">Manage employee salaries, allowances, and payroll processing</p>
+            <p className="text-muted-foreground break-words">Manage employee salaries, allowances, and payroll processing</p>
           </div>
-          <div className="flex items-center space-x-2">
-            <Badge variant="secondary" className="px-3 py-1">
-                <Calendar className="h-4 w-4 mr-1" />
-                January 2024
-              </Badge>
+          <div className="flex flex-col space-y-2 sm:flex-row sm:items-center sm:space-y-0 sm:space-x-2">
+            <Badge variant="secondary" className="px-3 py-1 w-fit">
+              <Calendar className="h-4 w-4 mr-1" />
+              January 2024
+            </Badge>
+            <div className="flex flex-wrap gap-2">
               <Dialog open={showAddEmployeeModal} onOpenChange={setShowAddEmployeeModal}>
                 <DialogTrigger asChild>
-                  <Button variant="outline" size="sm">
+                  <Button variant="outline" size="sm" className="flex-1 sm:flex-none">
                     <Plus className="h-4 w-4 mr-2" />
-                    Add Employee
+                    <span className="hidden sm:inline">Add Employee</span>
+                    <span className="sm:hidden">Add</span>
                   </Button>
                 </DialogTrigger>
               <DialogContent className="max-w-2xl">
@@ -313,18 +329,20 @@ export default function PayrollPage() {
               </DialogContent>
             </Dialog>
 
-            <Button variant="ghost" size="sm">
-              <Download className="h-4 w-4 mr-2" />
-              Export
-            </Button>
+              <Button variant="ghost" size="sm" className="flex-1 sm:flex-none">
+                <Download className="h-4 w-4 mr-2" />
+                <span className="hidden sm:inline">Export</span>
+                <span className="sm:hidden">Export</span>
+              </Button>
 
-            <Dialog open={showProcessPayrollModal} onOpenChange={setShowProcessPayrollModal}>
-              <DialogTrigger asChild>
-                <Button size="sm">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Process Payroll
-                </Button>
-              </DialogTrigger>
+              <Dialog open={showProcessPayrollModal} onOpenChange={setShowProcessPayrollModal}>
+                <DialogTrigger asChild>
+                  <Button size="sm" className="flex-1 sm:flex-none">
+                    <Plus className="h-4 w-4 mr-2" />
+                    <span className="hidden sm:inline">Process Payroll</span>
+                    <span className="sm:hidden">Process</span>
+                  </Button>
+                </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Process Payroll</DialogTitle>
@@ -363,15 +381,16 @@ export default function PayrollPage() {
                 </form>
               </DialogContent>
             </Dialog>
+            </div>
           </div>
         </div>
 
         {/* Stats Cards */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-8">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Payroll</CardTitle>
-              <DollarSign className="h-4 w-4 text-muted-foreground" />
+              <CardTitle className="text-sm font-medium truncate">Total Payroll</CardTitle>
+              <DollarSign className="h-4 w-4 text-muted-foreground flex-shrink-0" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">${payrollStats.totalPayroll.toLocaleString()}</div>
@@ -381,8 +400,8 @@ export default function PayrollPage() {
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Employees</CardTitle>
-              <Users className="h-4 w-4 text-muted-foreground" />
+              <CardTitle className="text-sm font-medium truncate">Employees</CardTitle>
+              <Users className="h-4 w-4 text-muted-foreground flex-shrink-0" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{payrollStats.employeeCount}</div>
@@ -392,8 +411,8 @@ export default function PayrollPage() {
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Average Salary</CardTitle>
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
+              <CardTitle className="text-sm font-medium truncate">Average Salary</CardTitle>
+              <TrendingUp className="h-4 w-4 text-muted-foreground flex-shrink-0" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">${payrollStats.avgSalary.toLocaleString()}</div>
@@ -403,8 +422,8 @@ export default function PayrollPage() {
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Pending Payments</CardTitle>
-              <AlertCircle className="h-4 w-4 text-muted-foreground" />
+              <CardTitle className="text-sm font-medium truncate">Pending Payments</CardTitle>
+              <AlertCircle className="h-4 w-4 text-muted-foreground flex-shrink-0" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{payrollStats.pendingPayments}</div>
@@ -414,12 +433,27 @@ export default function PayrollPage() {
         </div>
 
         {/* Main Content */}
-        <Tabs defaultValue="current" className="space-y-6">
-          <TabsList>
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+          {/* Desktop Tabs */}
+          <TabsList className="hidden sm:flex">
             <TabsTrigger value="current">Current Payroll</TabsTrigger>
             <TabsTrigger value="history">Payroll History</TabsTrigger>
             <TabsTrigger value="settings">Payroll Settings</TabsTrigger>
           </TabsList>
+
+          {/* Mobile Dropdown */}
+          <div className="sm:hidden">
+            <Select value={activeTab} onValueChange={setActiveTab}>
+              <SelectTrigger className="w-full">
+                <SelectValue>{getTabDisplayText(activeTab)}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="current">Current Payroll</SelectItem>
+                <SelectItem value="history">Payroll History</SelectItem>
+                <SelectItem value="settings">Payroll Settings</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
 
           <TabsContent value="current" className="space-y-6">
             {/* Search and Filters */}
@@ -578,25 +612,27 @@ export default function PayrollPage() {
                 <CardDescription>View past payroll processing records</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
+                <div className="space-y-3">
                   {payrollHistory.map((record, index) => (
-                    <div key={index} className="flex items-center justify-between p-4 border rounded-lg">
-                      <div className="flex items-center space-x-4">
-                        <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                    <div key={index} className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors">
+                      <div className="flex items-center space-x-4 min-w-0 flex-1">
+                        <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
                           <FileText className="h-5 w-5 text-primary" />
                         </div>
-                        <div>
-                          <div className="font-medium">{record.month}</div>
-                          <div className="text-sm text-muted-foreground">
+                        <div className="min-w-0 flex-1">
+                          <div className="font-medium text-sm sm:text-base">{record.month}</div>
+                          <div className="text-xs sm:text-sm text-muted-foreground break-words">
                             {record.employeeCount} employees • ${record.totalAmount.toLocaleString()}
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center space-x-3">
-                        <Badge variant="default">{record.status}</Badge>
-                        <Button variant="ghost" size="sm">
-                          <Eye className="h-4 w-4 mr-2" />
-                          View Details
+                      <div className="flex items-center justify-between sm:justify-end space-x-3 mt-3 sm:mt-0">
+                        <Badge variant="default" className="text-xs sm:text-sm">
+                          {record.status}
+                        </Badge>
+                        <Button variant="ghost" size="sm" className="h-8 px-3">
+                          <Eye className="h-4 w-4 sm:mr-2" />
+                          <span className="hidden sm:inline">View Details</span>
                         </Button>
                       </div>
                     </div>

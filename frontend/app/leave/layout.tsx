@@ -1,5 +1,5 @@
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
-import { DashboardLayout } from "@/components/layout/dashboard-layout"
+
 
 export default function LeaveLayout({
   children,
@@ -8,7 +8,7 @@ export default function LeaveLayout({
 }) {
   return (
     <ProtectedRoute requiredRole={["ADMIN", "HR", "MANAGER", "EMPLOYEE"]}>
-      <DashboardLayout>{children}</DashboardLayout>
+      {children}
     </ProtectedRoute>
   )
 }

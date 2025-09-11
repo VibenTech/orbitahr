@@ -6,8 +6,9 @@ export default function DevTestLayout({
   children: React.ReactNode
 }) {
   return (
-    <DashboardLayout>
+    <>
       {children}
-    </DashboardLayout>
+    </>
+    
   )
 }

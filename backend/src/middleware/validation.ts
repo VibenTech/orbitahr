@@ -34,6 +34,34 @@ export const validateLogin = [
   handleValidationErrors,
 ];
 
+export const validateSignup = [
+  body('email')
+    .isEmail()
+    .normalizeEmail()
+    .withMessage('Valid email is required'),
+  body('password')
+    .isLength({ min: 6 })
+    .withMessage('Password must be at least 6 characters long'),
+  body('firstName')
+    .trim()
+    .isLength({ min: 1, max: 50 })
+    .withMessage('First name is required and must be less than 50 characters'),
+  body('lastName')
+    .trim()
+    .isLength({ min: 1, max: 50 })
+    .withMessage('Last name is required and must be less than 50 characters'),
+  body('companyName')
+    .trim()
+    .isLength({ min: 1, max: 100 })
+    .withMessage('Company name is required and must be less than 100 characters'),
+  body('companySize')
+    .trim()
+    .isLength({ min: 1, max: 50 })
+    .withMessage('Company size is required and must be less than 50 characters'),
+  // Note: confirmPassword validation removed as it's handled on frontend
+  handleValidationErrors,
+];
+
 export const validateRegister = [
   body('email')
     .isEmail()

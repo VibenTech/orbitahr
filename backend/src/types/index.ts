@@ -62,6 +62,16 @@ export interface RegisterRequest {
   position?: string;
 }
 
+export interface SignupRequest {
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  companyName: string;
+  companySize: string;
+  confirmPassword?: string; // Optional - only used for frontend validation
+}
+
 export interface AuthResponse {
   user: {
     id: string;
@@ -70,9 +80,9 @@ export interface AuthResponse {
     lastName: string;
     role: UserRole;
     companyId: string;
-    departmentId?: string;
-    position?: string;
-    avatar?: string;
+    departmentId?: string | null;
+    position?: string | null;
+    avatar?: string | null;
   };
   token: string;
 }

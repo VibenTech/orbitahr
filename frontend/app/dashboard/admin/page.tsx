@@ -1,168 +1,235 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+"use client"
+
+import { useUser } from "@/lib/stores/auth-store"
+import { ClientOnly } from "@/components/client-only"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Users, Clock, DollarSign, Briefcase, TrendingUp, AlertCircle } from "lucide-react"
+import { getRoleDisplayName, getRoleBadgeColor, hasPermission } from "@/lib/role-utils"
+import { 
+  Users, 
+  Clock, 
+  DollarSign, 
+  FolderKanban, 
+  MessageSquare,
+  BarChart3,
+  UserPlus,
+  FileText,
+  Settings,
+  Briefcase,
+  Calendar,
+  AlertCircle
+} from "lucide-react"
 import Link from "next/link"
 
-export default function AdminDashboard() {
+function AdminDashboardContent() {
+  const user = useUser()
+
+  if (!user) return null
+
+  // Mock data - in real app, this would come from API calls
+  const stats = {
+    totalEmployees: 156,
+    todayAttendance: 142,
+    pendingRequests: 8,
+    activeProjects: 12,
+    totalDepartments: 8,
+    monthlyRevenue: 125000,
+    upcomingHolidays: 3,
+    systemAlerts: 2
+  }
+
+  const recentActivities = [
+    { id: 1, action: "New employee onboarded", user: "John Doe", time: "2 hours ago", type: "success" },
+    { id: 2, action: "Leave request approved", user: "Jane Smith", time: "4 hours ago", type: "info" },
+    { id: 3, action: "Payroll processed", user: "System", time: "6 hours ago", type: "success" },
+    { id: 4, action: "Project deadline approaching", user: "Mobile App Project", time: "1 day ago", type: "warning" },
+    { id: 5, action: "System maintenance scheduled", user: "IT Team", time: "2 days ago", type: "info" }
+  ]
+
+  const getActivityIcon = (type: string) => {
+    switch (type) {
+      case 'success': return <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+      case 'warning': return <div className="w-2 h-2 bg-yellow-500 rounded-full"></div>
+      case 'error': return <div className="w-2 h-2 bg-red-500 rounded-full"></div>
+      default: return <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h1 className="font-serif font-bold text-3xl mb-2">Admin Dashboard</h1>
-        <p className="text-muted-foreground">Complete overview of your organization</p>
+      <div className="flex flex-col space-y-4 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+            Admin Dashboard
+          </h1>
+          <p className="text-muted-foreground mt-1">
+            Welcome back, {user.firstName}! Here's your complete system overview.
+          </p>
+        </div>
+        <Badge variant="secondary" className={getRoleBadgeColor(user.role)}>
+          {getRoleDisplayName(user.role)}
+        </Badge>
       </div>
 
-      {/* Quick Stats */}
-      <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+      {/* Stats Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Employees</CardTitle>
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">247</div>
-            <p className="text-xs text-muted-foreground">
-              <span className="text-green-600">+12</span> from last month
+            <div className="text-xl sm:text-2xl font-bold">{stats.totalEmployees}</div>
+            <p className="text-xs sm:text-sm text-muted-foreground">
+              +5 from last month
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Attendance Rate</CardTitle>
+            <CardTitle className="text-sm font-medium">Today's Attendance</CardTitle>
             <Clock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">94.2%</div>
-            <p className="text-xs text-muted-foreground">
-              <span className="text-green-600">+2.1%</span> from last month
+            <div className="text-xl sm:text-2xl font-bold">{stats.todayAttendance}</div>
+            <p className="text-xs sm:text-sm text-muted-foreground">
+              {Math.round((stats.todayAttendance / stats.totalEmployees) * 100)}% attendance rate
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Monthly Payroll</CardTitle>
-            <DollarSign className="h-4 w-4 text-muted-foreground" />
+            <CardTitle className="text-sm font-medium">Pending Requests</CardTitle>
+            <AlertCircle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">$1.2M</div>
-            <p className="text-xs text-muted-foreground">
-              <span className="text-red-600">+8.2%</span> from last month
+            <div className="text-xl sm:text-2xl font-bold">{stats.pendingRequests}</div>
+            <p className="text-xs sm:text-sm text-muted-foreground">
+              Requires your attention
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Open Positions</CardTitle>
-            <Briefcase className="h-4 w-4 text-muted-foreground" />
+            <CardTitle className="text-sm font-medium">Active Projects</CardTitle>
+            <FolderKanban className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">12</div>
-            <p className="text-xs text-muted-foreground">
-              <span className="text-blue-600">3</span> new this week
+            <div className="text-xl sm:text-2xl font-bold">{stats.activeProjects}</div>
+            <p className="text-xs sm:text-sm text-muted-foreground">
+              Across {stats.totalDepartments} departments
             </p>
           </CardContent>
         </Card>
       </div>
 
       {/* Quick Actions */}
-      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-primary" />
-              Employee Management
-            </CardTitle>
-            <CardDescription>Manage employee records and organizational structure</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              <Button asChild className="w-full">
-                <Link href="/employees">View All Employees</Link>
+      <Card>
+        <CardHeader>
+          <CardTitle>Quick Actions</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {hasPermission(user.role, 'manage_users') && (
+              <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
+                <Link href="/employees">
+                  <UserPlus className="h-6 w-6 text-primary" />
+                  <div className="text-left">
+                    <div className="font-medium">Manage Employees</div>
+                    <div className="text-xs text-muted-foreground">Add, edit, or remove employees</div>
+                  </div>
+                </Link>
               </Button>
-              <Button variant="outline" asChild className="w-full bg-transparent">
-                <Link href="/employees/new">Add New Employee</Link>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+            )}
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Clock className="h-5 w-5 text-primary" />
-              Attendance Overview
-            </CardTitle>
-            <CardDescription>Monitor attendance patterns and generate reports</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              <Button asChild className="w-full">
-                <Link href="/attendance">View Attendance</Link>
+            {hasPermission(user.role, 'manage_attendance') && (
+              <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
+                <Link href="/attendance">
+                  <Clock className="h-6 w-6 text-primary" />
+                  <div className="text-left">
+                    <div className="font-medium">Attendance</div>
+                    <div className="text-xs text-muted-foreground">Track and manage attendance</div>
+                  </div>
+                </Link>
               </Button>
-              <Button variant="outline" asChild className="w-full bg-transparent">
-                <Link href="/attendance/reports">Generate Reports</Link>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+            )}
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <DollarSign className="h-5 w-5 text-primary" />
-              Payroll Management
-            </CardTitle>
-            <CardDescription>Process payroll and manage salary structures</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              <Button asChild className="w-full">
-                <Link href="/payroll">Manage Payroll</Link>
+            {hasPermission(user.role, 'manage_payroll') && (
+              <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
+                <Link href="/payroll">
+                  <DollarSign className="h-6 w-6 text-primary" />
+                  <div className="text-left">
+                    <div className="font-medium">Payroll</div>
+                    <div className="text-xs text-muted-foreground">Manage salaries and benefits</div>
+                  </div>
+                </Link>
               </Button>
-              <Button variant="outline" asChild className="w-full bg-transparent">
-                <Link href="/payroll/process">Process This Month</Link>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+            )}
 
-      {/* Recent Activity & Alerts */}
+            {hasPermission(user.role, 'manage_projects') && (
+              <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
+                <Link href="/projects">
+                  <FolderKanban className="h-6 w-6 text-primary" />
+                  <div className="text-left">
+                    <div className="font-medium">Projects</div>
+                    <div className="text-xs text-muted-foreground">Manage all projects</div>
+                  </div>
+                </Link>
+              </Button>
+            )}
+
+            {hasPermission(user.role, 'manage_jobs') && (
+              <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
+                <Link href="/jobs">
+                  <Briefcase className="h-6 w-6 text-primary" />
+                  <div className="text-left">
+                    <div className="font-medium">Job Postings</div>
+                    <div className="text-xs text-muted-foreground">Manage job openings</div>
+                  </div>
+                </Link>
+              </Button>
+            )}
+
+            <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
+              <Link href="/settings">
+                <Settings className="h-6 w-6 text-primary" />
+                <div className="text-left">
+                  <div className="font-medium">Settings</div>
+                  <div className="text-xs text-muted-foreground">System configuration</div>
+                </div>
+              </Link>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Recent Activity & System Status */}
       <div className="grid lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-primary" />
+              <BarChart3 className="h-5 w-5 text-primary" />
               Recent Activity
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-medium">New employee onboarded</p>
-                  <p className="text-sm text-muted-foreground">Sarah Johnson joined Engineering</p>
+              {recentActivities.map((activity) => (
+                <div key={activity.id} className="flex items-start space-x-3">
+                  {getActivityIcon(activity.type)}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium">{activity.action}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {activity.user} • {activity.time}
+                    </p>
+                  </div>
                 </div>
-                <Badge variant="secondary">2h ago</Badge>
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-medium">Payroll processed</p>
-                  <p className="text-sm text-muted-foreground">December payroll completed</p>
-                </div>
-                <Badge variant="secondary">1d ago</Badge>
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-medium">Job posting published</p>
-                  <p className="text-sm text-muted-foreground">Senior Developer position</p>
-                </div>
-                <Badge variant="secondary">2d ago</Badge>
-              </div>
+              ))}
             </div>
           </CardContent>
         </Card>
@@ -171,36 +238,54 @@ export default function AdminDashboard() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <AlertCircle className="h-5 w-5 text-primary" />
-              System Alerts
+              System Status
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              <div className="flex items-start gap-3">
-                <div className="h-2 w-2 rounded-full bg-red-500 mt-2"></div>
-                <div>
-                  <p className="font-medium">Attendance Review Required</p>
-                  <p className="text-sm text-muted-foreground">5 employees have unusual attendance patterns</p>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                  <span className="text-sm font-medium">System Health</span>
                 </div>
+                <Badge variant="secondary" className="bg-green-100 text-green-800">Operational</Badge>
               </div>
-              <div className="flex items-start gap-3">
-                <div className="h-2 w-2 rounded-full bg-yellow-500 mt-2"></div>
-                <div>
-                  <p className="font-medium">Payroll Deadline Approaching</p>
-                  <p className="text-sm text-muted-foreground">January payroll due in 3 days</p>
+              
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <div className="w-2 h-2 bg-yellow-500 rounded-full"></div>
+                  <span className="text-sm font-medium">Database Performance</span>
                 </div>
+                <Badge variant="secondary" className="bg-yellow-100 text-yellow-800">Monitoring</Badge>
               </div>
-              <div className="flex items-start gap-3">
-                <div className="h-2 w-2 rounded-full bg-blue-500 mt-2"></div>
-                <div>
-                  <p className="font-medium">System Update Available</p>
-                  <p className="text-sm text-muted-foreground">New features and security improvements</p>
+              
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                  <span className="text-sm font-medium">API Services</span>
                 </div>
+                <Badge variant="secondary" className="bg-green-100 text-green-800">Online</Badge>
+              </div>
+              
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+                  <span className="text-sm font-medium">Backup Status</span>
+                </div>
+                <Badge variant="secondary" className="bg-blue-100 text-blue-800">Scheduled</Badge>
               </div>
             </div>
           </CardContent>
         </Card>
       </div>
     </div>
+  )
+}
+
+export default function AdminDashboardPage() {
+  return (
+    <ClientOnly>
+      <AdminDashboardContent />
+    </ClientOnly>
   )
 }

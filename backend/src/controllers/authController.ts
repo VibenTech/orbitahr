@@ -1,10 +1,33 @@
 import type { Request, Response } from 'express';
 import { AuthService } from '../services/authService';
-import type { ApiResponse, LoginRequest, RegisterRequest, CreateUserRequest } from '../types';
+import type { ApiResponse, LoginRequest, RegisterRequest, SignupRequest, CreateUserRequest } from '../types';
 
 const authService = new AuthService();
 
 export class AuthController {
+  // Signup - Create company and admin user
+  async signup(req: Request, res: Response): Promise<void> {
+    try {
+      const data: SignupRequest = req.body;
+      const result = await authService.signup(data);
+
+      const response: ApiResponse = {
+        success: true,
+        message: 'Account created successfully',
+        data: result,
+      };
+
+      res.status(201).json(response);
+    } catch (error) {
+      const response: ApiResponse = {
+        success: false,
+        message: error instanceof Error ? error.message : 'Signup failed',
+      };
+
+      res.status(400).json(response);
+    }
+  }
+
   // Register a new user
   async register(req: Request, res: Response): Promise<void> {
     try {

@@ -107,7 +107,13 @@ export default function AttendancePage() {
   const [currentTime, setCurrentTime] = useState(new Date())
   
   // Filters
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0])
+  const [selectedDate, setSelectedDate] = useState(() => {
+    const now = new Date()
+    const year = now.getFullYear()
+    const month = String(now.getMonth() + 1).padStart(2, '0')
+    const day = String(now.getDate()).padStart(2, '0')
+    return `${year}-${month}-${day}`
+  })
   const [selectedEmployee, setSelectedEmployee] = useState("all")
   const [selectedStatus, setSelectedStatus] = useState("all")
   const [selectedDepartment, setSelectedDepartment] = useState("all")
@@ -119,6 +125,7 @@ export default function AttendancePage() {
   const [showAddModal, setShowAddModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
   const [editingRecord, setEditingRecord] = useState<AttendanceRecord | null>(null)
+  const [isUpdating, setIsUpdating] = useState(false)
   const [newRecord, setNewRecord] = useState({
     userId: "",
     date: selectedDate,
@@ -129,10 +136,26 @@ export default function AttendancePage() {
     isManual: true
   })
 
+  // Ensure date is always current on mount
+  useEffect(() => {
+    const today = getCurrentDateString()
+    if (selectedDate !== today) {
+      setSelectedDate(today)
+    }
+  }, [])
+
   // Load data on component mount
   useEffect(() => {
     loadData()
   }, [selectedDate, selectedEmployee, selectedStatus, selectedDepartment, currentPage])
+
+  // Update newRecord date when selectedDate changes
+  useEffect(() => {
+    setNewRecord(prev => ({
+      ...prev,
+      date: selectedDate
+    }))
+  }, [selectedDate])
 
   // Update time every second
   useEffect(() => {
@@ -290,28 +313,81 @@ export default function AttendancePage() {
   }
 
   const handleEditRecord = (record: AttendanceRecord) => {
+    console.log('handleEditRecord:', { 
+      record, 
+      checkIn: record.checkIn, 
+      checkOut: record.checkOut,
+      formattedCheckIn: formatDateTimeForInput(record.checkIn),
+      formattedCheckOut: formatDateTimeForInput(record.checkOut)
+    })
     setEditingRecord(record)
     setShowEditModal(true)
+  }
+
+  const handleCloseEditModal = () => {
+    setShowEditModal(false)
+    setEditingRecord(null)
+    setIsUpdating(false)
+  }
+
+  const formatDateTimeForInput = (dateString?: string) => {
+    if (!dateString) return ''
+    try {
+      const date = new Date(dateString)
+      // Use local timezone to avoid timezone conversion issues
+      const year = date.getFullYear()
+      const month = String(date.getMonth() + 1).padStart(2, '0')
+      const day = String(date.getDate()).padStart(2, '0')
+      const hours = String(date.getHours()).padStart(2, '0')
+      const minutes = String(date.getMinutes()).padStart(2, '0')
+      const formatted = `${year}-${month}-${day}T${hours}:${minutes}`
+      console.log('formatDateTimeForInput:', { dateString, formatted, date })
+      return formatted
+    } catch (error) {
+      console.error('Error formatting date:', error)
+      return ''
+    }
+  }
+
+  const getCurrentDateString = () => {
+    const now = new Date()
+    const year = now.getFullYear()
+    const month = String(now.getMonth() + 1).padStart(2, '0')
+    const day = String(now.getDate()).padStart(2, '0')
+    return `${year}-${month}-${day}`
   }
 
   const handleUpdateRecord = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!editingRecord) return
 
+    setIsUpdating(true)
+
     try {
+      // Validate that check out is after check in if both are provided
+      if (editingRecord.checkIn && editingRecord.checkOut) {
+        const checkInTime = new Date(editingRecord.checkIn)
+        const checkOutTime = new Date(editingRecord.checkOut)
+        
+        if (checkOutTime <= checkInTime) {
+          toast.error('Check out time must be after check in time')
+          setIsUpdating(false)
+          return
+        }
+      }
+
       const updates = {
-        checkIn: editingRecord.checkIn,
-        checkOut: editingRecord.checkOut,
+        checkIn: editingRecord.checkIn || undefined,
+        checkOut: editingRecord.checkOut || undefined,
         status: editingRecord.status,
-        notes: editingRecord.notes
+        notes: editingRecord.notes || undefined
       }
 
       const response = await apiClient.updateAttendance(editingRecord.id, updates)
       
       if (response.success) {
         toast.success('Attendance record updated successfully!')
-        setShowEditModal(false)
-        setEditingRecord(null)
+        handleCloseEditModal()
         await loadAttendanceRecords()
         await loadStats()
       } else {
@@ -319,7 +395,9 @@ export default function AttendancePage() {
       }
     } catch (error) {
       console.error('Error updating attendance record:', error)
-      toast.error('Failed to update attendance record')
+      toast.error('Failed to update attendance record. Please try again.')
+    } finally {
+      setIsUpdating(false)
     }
   }
 
@@ -791,26 +869,26 @@ export default function AttendancePage() {
                 ) : (
                   attendanceRecords.map((record) => (
                     <Card key={record.id} className="p-4 hover:shadow-md transition-shadow duration-200 card-content">
-                      <div className="flex items-start justify-between mb-3 min-w-0">
-                        <div className="flex items-center space-x-3 flex-1 min-w-0">
-                          <Avatar className="h-10 w-10 flex-shrink-0">
-                            <AvatarImage src={record.user.avatar || "/placeholder.svg"} />
-                            <AvatarFallback>
-                              {getInitials(record.user.firstName, record.user.lastName)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div className="min-w-0 flex-1">
-                            <p className="font-semibold text-base truncate">
-                              {record.user.firstName} {record.user.lastName}
-                            </p>
-                            <p className="text-sm text-muted-foreground truncate">{record.user.email}</p>
-                          </div>
+                      <div className="flex items-center space-x-3 mb-3 min-w-0">
+                        <Avatar className="h-10 w-10 flex-shrink-0">
+                          <AvatarImage src={record.user.avatar || "/placeholder.svg"} />
+                          <AvatarFallback>
+                            {getInitials(record.user.firstName, record.user.lastName)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-base truncate">
+                            {record.user.firstName} {record.user.lastName}
+                          </p>
+                          <p className="text-sm text-muted-foreground truncate">{record.user.email}</p>
                         </div>
-                        <div className="flex-shrink-0 ml-2 badge-container">
-                          <Badge className={`${getStatusBadge(record.status)} badge`}>
-                            {record.status}
-                          </Badge>
-                        </div>
+                      </div>
+                      
+                      {/* Status Badge - positioned above date information */}
+                      <div className="mb-3">
+                        <Badge className={`${getStatusBadge(record.status)} badge`}>
+                          {record.status}
+                        </Badge>
                       </div>
                       
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm mb-3">
@@ -902,73 +980,130 @@ export default function AttendancePage() {
       </Card>
 
       {/* Edit Modal */}
-      <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
+      <Dialog open={showEditModal} onOpenChange={handleCloseEditModal}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Edit Attendance Record</DialogTitle>
             <DialogDescription>Update attendance record details</DialogDescription>
           </DialogHeader>
           {editingRecord && (
-            <form onSubmit={handleUpdateRecord} className="space-y-4">
-              <div className="grid md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="editCheckIn">Check In</Label>
-                  <Input
-                    id="editCheckIn"
-                    type="datetime-local"
-                    value={editingRecord.checkIn ? new Date(editingRecord.checkIn).toISOString().slice(0, 16) : ''}
-                    onChange={(e) => setEditingRecord(prev => prev ? {
-                      ...prev,
-                      checkIn: e.target.value ? new Date(e.target.value).toISOString() : undefined
-                    } : null)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="editCheckOut">Check Out</Label>
-                  <Input
-                    id="editCheckOut"
-                    type="datetime-local"
-                    value={editingRecord.checkOut ? new Date(editingRecord.checkOut).toISOString().slice(0, 16) : ''}
-                    onChange={(e) => setEditingRecord(prev => prev ? {
-                      ...prev,
-                      checkOut: e.target.value ? new Date(e.target.value).toISOString() : undefined
-                    } : null)}
-                  />
+            <form onSubmit={handleUpdateRecord} className="space-y-6">
+              {/* Employee Information */}
+              <div className="bg-gray-50 p-4 rounded-lg">
+                <h3 className="font-medium text-sm text-gray-700 mb-3">Employee Information</h3>
+                <div className="flex items-center space-x-3">
+                  <Avatar className="h-10 w-10">
+                    <AvatarImage src={editingRecord.user.avatar || "/placeholder.svg"} />
+                    <AvatarFallback>
+                      {editingRecord.user.firstName.charAt(0)}{editingRecord.user.lastName.charAt(0)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <p className="font-medium">{editingRecord.user.firstName} {editingRecord.user.lastName}</p>
+                    <p className="text-sm text-gray-600">{editingRecord.user.email}</p>
+                    <p className="text-xs text-gray-500">{editingRecord.user.role}</p>
+                  </div>
                 </div>
               </div>
+
+              {/* Date Information */}
               <div className="space-y-2">
-                <Label htmlFor="editStatus">Status</Label>
-                <Select
-                  value={editingRecord.status}
-                  onValueChange={(value: any) => setEditingRecord(prev => prev ? { ...prev, status: value } : null)}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="PRESENT">Present</SelectItem>
-                    <SelectItem value="ABSENT">Absent</SelectItem>
-                    <SelectItem value="LATE">Late</SelectItem>
-                    <SelectItem value="HALF_DAY">Half Day</SelectItem>
-                    <SelectItem value="SICK_LEAVE">Sick Leave</SelectItem>
-                    <SelectItem value="VACATION">Vacation</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="editNotes">Notes</Label>
-                <Textarea
-                  id="editNotes"
-                  value={editingRecord.notes || ''}
-                  onChange={(e) => setEditingRecord(prev => prev ? { ...prev, notes: e.target.value } : null)}
-                  placeholder="Optional notes..."
+                <Label htmlFor="editDate">Date</Label>
+                <Input
+                  id="editDate"
+                  type="date"
+                  value={editingRecord.date}
+                  disabled
+                  className="bg-gray-50"
                 />
+                <p className="text-xs text-gray-500">Date cannot be changed</p>
               </div>
-              <div className="flex justify-end space-x-2">
-                <Button type="button" variant="outline" onClick={() => setShowEditModal(false)}>
+
+              {/* Time Information */}
+              <div className="grid md:grid-cols-2 gap-4">
+                 <div className="space-y-2">
+                   <Label htmlFor="editCheckIn">Check In Time</Label>
+                   <Input
+                     id="editCheckIn"
+                     type="datetime-local"
+                     value={formatDateTimeForInput(editingRecord.checkIn)}
+                     onChange={(e) => setEditingRecord(prev => prev ? {
+                       ...prev,
+                       checkIn: e.target.value ? new Date(e.target.value).toISOString() : undefined
+                     } : null)}
+                     disabled={isUpdating}
+                   />
+                 </div>
+                 <div className="space-y-2">
+                   <Label htmlFor="editCheckOut">Check Out Time</Label>
+                   <Input
+                     id="editCheckOut"
+                     type="datetime-local"
+                     value={formatDateTimeForInput(editingRecord.checkOut)}
+                     onChange={(e) => setEditingRecord(prev => prev ? {
+                       ...prev,
+                       checkOut: e.target.value ? new Date(e.target.value).toISOString() : undefined
+                     } : null)}
+                     disabled={isUpdating}
+                   />
+                 </div>
+              </div>
+
+              {/* Status and Notes */}
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="editStatus">Status</Label>
+                   <Select
+                     value={editingRecord.status}
+                     onValueChange={(value: any) => setEditingRecord(prev => prev ? { ...prev, status: value } : null)}
+                     disabled={isUpdating}
+                   >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="PRESENT">Present</SelectItem>
+                      <SelectItem value="ABSENT">Absent</SelectItem>
+                      <SelectItem value="LATE">Late</SelectItem>
+                      <SelectItem value="HALF_DAY">Half Day</SelectItem>
+                      <SelectItem value="SICK_LEAVE">Sick Leave</SelectItem>
+                      <SelectItem value="VACATION">Vacation</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="editNotes">Notes</Label>
+                   <Textarea
+                     id="editNotes"
+                     value={editingRecord.notes || ''}
+                     onChange={(e) => setEditingRecord(prev => prev ? { ...prev, notes: e.target.value } : null)}
+                     placeholder="Optional notes..."
+                     rows={3}
+                     disabled={isUpdating}
+                   />
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex justify-end space-x-2 pt-4 border-t">
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  onClick={handleCloseEditModal}
+                  disabled={isUpdating}
+                >
                   Cancel
                 </Button>
-                <Button type="submit">Update Record</Button>
+                <Button type="submit" disabled={isUpdating}>
+                  {isUpdating ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                      Updating...
+                    </>
+                  ) : (
+                    'Update Record'
+                  )}
+                </Button>
               </div>
             </form>
           )}

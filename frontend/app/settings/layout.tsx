@@ -4,8 +4,8 @@ import { DashboardLayout } from "@/components/layout/dashboard-layout"
 
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
   return (
-    <ProtectedRoute requiredRole={["ADMIN", "MANAGER", "HR", "EMPLOYEE"]}>
-      <DashboardLayout>{children}</DashboardLayout>
+    <ProtectedRoute requiredRole={["ADMIN", "MANAGER", "HR"]}>
+      {children}
     </ProtectedRoute>
   )
 }

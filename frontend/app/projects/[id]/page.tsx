@@ -4,6 +4,7 @@ import { useState } from "react"
 import { use } from "react"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
 import {
   ArrowLeft,
@@ -339,6 +340,21 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
     }
   }
 
+  const getTabDisplayText = (tabValue: string) => {
+    switch (tabValue) {
+      case "overview":
+        return "Overview"
+      case "kanban":
+        return "Kanban Board"
+      case "list":
+        return "List View"
+      case "calendar":
+        return "Calendar"
+      default:
+        return "Select view"
+    }
+  }
+
   const handleTaskMove = (taskId: string, fromColumn: string, toColumn: string) => {
     console.log(`Task ${taskId} moved from ${fromColumn} to ${toColumn}`)
     
@@ -511,25 +527,37 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
       {/* Main Content */}
       <div className="mx-auto py-8">
         <Tabs value={selectedView} onValueChange={setSelectedView} className="space-y-8">
-          <div className="overflow-x-auto">
+          {/* Desktop Tabs */}
+          <div className="hidden sm:block overflow-x-auto">
             <TabsList className="grid w-full grid-cols-4 bg-white shadow-sm border border-gray-200 p-1 rounded-xl min-w-[400px]">
-              <TabsTrigger value="overview" className="rounded-lg data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:shadow-sm text-xs sm:text-sm">
-                <span className="hidden sm:inline">Overview</span>
-                <span className="sm:hidden">Overview</span>
+              <TabsTrigger value="overview" className="rounded-lg data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:shadow-sm text-sm">
+              Overview
             </TabsTrigger>
-              <TabsTrigger value="kanban" className="rounded-lg data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:shadow-sm text-xs sm:text-sm">
-                <span className="hidden sm:inline">Kanban Board</span>
-                <span className="sm:hidden">Kanban</span>
+              <TabsTrigger value="kanban" className="rounded-lg data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:shadow-sm text-sm">
+              Kanban Board
             </TabsTrigger>
-              <TabsTrigger value="list" className="rounded-lg data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:shadow-sm text-xs sm:text-sm">
-                <span className="hidden sm:inline">List View</span>
-                <span className="sm:hidden">List</span>
+              <TabsTrigger value="list" className="rounded-lg data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:shadow-sm text-sm">
+              List View
             </TabsTrigger>
-              <TabsTrigger value="calendar" className="rounded-lg data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:shadow-sm text-xs sm:text-sm">
-                <span className="hidden sm:inline">Calendar</span>
-                <span className="sm:hidden">Calendar</span>
+              <TabsTrigger value="calendar" className="rounded-lg data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:shadow-sm text-sm">
+              Calendar
             </TabsTrigger>
           </TabsList>
+          </div>
+
+          {/* Mobile Dropdown */}
+          <div className="sm:hidden">
+            <Select value={selectedView} onValueChange={setSelectedView}>
+              <SelectTrigger className="w-full">
+                <SelectValue>{getTabDisplayText(selectedView)}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="overview">Overview</SelectItem>
+                <SelectItem value="kanban">Kanban Board</SelectItem>
+                <SelectItem value="list">List View</SelectItem>
+                <SelectItem value="calendar">Calendar</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Overview Tab Content */}

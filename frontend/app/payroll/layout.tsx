@@ -9,7 +9,7 @@ export default function PayrollLayout({
 }) {
   return (
     <ProtectedRoute requiredRole={["ADMIN", "HR", "MANAGER", "EMPLOYEE"]}>
-      <DashboardLayout>{children}</DashboardLayout>
+     {children}
     </ProtectedRoute>
   )
 }

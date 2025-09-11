@@ -10,7 +10,7 @@ export default function ProjectsLayout({
 }) {
   return (
     <ProtectedRoute requiredRole={["ADMIN", "HR", "MANAGER", "EMPLOYEE"]}>
-      <DashboardLayout>{children}</DashboardLayout>
+      {children}
     </ProtectedRoute>
   )
 }

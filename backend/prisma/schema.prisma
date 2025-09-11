@@ -115,6 +115,7 @@ model Company {
   phone           String?
   address         String?
   website         String?
+  companySize     String?  // Store company size (e.g., "1-10", "11-50", "51-200", etc.)
   logo            String?
   attendanceRules Json?    // Store attendance rules as JSON
   createdAt       DateTime @default(now())

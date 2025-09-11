@@ -15,6 +15,62 @@ html {
   overflow-x: auto;
 }
 
+/* Dashboard layout specific styles */
+.dashboard-layout {
+  height: 100vh;
+  overflow: hidden;
+}
+
+.dashboard-content {
+  overflow-y: auto;
+  scroll-behavior: smooth;
+}
+
+/* Modal text wrapping fixes - keep words intact */
+[role="dialog"] .text-wrap,
+[role="dialog"] p,
+[role="dialog"] span,
+[role="dialog"] div {
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+  hyphens: none !important;
+  white-space: normal !important;
+}
+
+/* Specific fix for dialog descriptions */
+[role="dialog"] [data-radix-collection-item] {
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+  white-space: normal !important;
+}
+
+/* Force proper text wrapping in dialog content */
+[data-radix-dialog-content] p,
+[data-radix-dialog-content] span,
+[data-radix-dialog-content] div {
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+  white-space: normal !important;
+  max-width: 100% !important;
+}
+
+/* Specific fix for dialog descriptions to keep words intact */
+[data-radix-dialog-content] [data-radix-dialog-description] {
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+  white-space: normal !important;
+  hyphens: none !important;
+}
+
+/* Custom class to keep words intact */
+.keep-words-intact {
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+  white-space: normal !important;
+  hyphens: none !important;
+  word-spacing: normal !important;
+}
+
 /* Global text wrapping fixes */
 textarea, input[type="text"], input[type="email"], input[type="password"] {
   word-break: break-word;

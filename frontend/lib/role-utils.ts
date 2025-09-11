@@ -74,18 +74,23 @@ export function canAccessRoute(userRole: string, route: string): boolean {
   // Define all authenticated routes with their allowed roles
   const routePermissions: Record<string, UserRole[]> = {
     // Dashboard routes
+    "/dashboard": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
     "/dashboard/admin": ["ADMIN"],
     "/dashboard/manager": ["MANAGER"],
     "/dashboard/hr": ["HR"],
     "/dashboard/employee": ["EMPLOYEE"],
+    "/dashboard/employee/my-attendance": ["EMPLOYEE"],
+    "/dashboard/employee/profile": ["EMPLOYEE"],
     
     // Core feature routes
     "/employees": ["ADMIN", "HR"],
-    "/attendance": ["ADMIN", "HR", "MANAGER"],
+    "/attendance": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
+    "/my-attendance": ["EMPLOYEE"],
     "/leave": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
-    "/payroll": ["ADMIN", "HR"],
+    "/payroll": ["ADMIN", "HR", "EMPLOYEE"],
     "/jobs": ["ADMIN", "HR"],
     "/settings": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+    "/profile": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
     
     // Project management routes (authenticated)
     "/projects": ["ADMIN", "MANAGER", "EMPLOYEE"],
@@ -153,12 +158,13 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Jobs", href: "/jobs" }
   ],
   EMPLOYEE: [
-    { name: "My Attendance", href: "/my-attendance" },
+    { name: "Dashboard", href: "/dashboard" },
+    { name: "My Attendance", href: "/dashboard/employee/my-attendance" },
     { name: "Leave Management", href: "/leave" },
-    { name: "My Payroll", href: "/my-payroll" },
+    { name: "My Payroll", href: "/payroll" },
     { name: "Projects", href: "/projects" },
     { name: "Dev Test", href: "/dev-test" },
     { name: "Communication", href: "/communication" },
-    { name: "Profile", href: "/profile" }
+    { name: "Profile", href: "/dashboard/employee/profile" }
   ]
 }

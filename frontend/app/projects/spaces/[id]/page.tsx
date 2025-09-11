@@ -311,7 +311,6 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
       <Tabs value={selectedView} onValueChange={setSelectedView} className="space-y-6">
         <TabsList>
           <TabsTrigger value="projects">Projects</TabsTrigger>
-          <TabsTrigger value="overview">Overview</TabsTrigger>
         </TabsList>
 
         <TabsContent value="projects" className="space-y-6">

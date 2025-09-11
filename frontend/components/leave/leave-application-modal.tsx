@@ -180,24 +180,26 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-[95vw] max-w-2xl max-h-[90vh] overflow-y-auto sm:w-full min-w-0">
         <DialogHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <DialogTitle className="text-2xl">Apply for Leave</DialogTitle>
-              <DialogDescription>
-                Submit a new leave request. You can select today's date or any future date.
-              </DialogDescription>
+          <div className="space-y-3">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0 flex-1">
+                <DialogTitle className="text-xl sm:text-2xl">Apply for Leave</DialogTitle>
+              </div>
+              <Badge variant="outline" className="capitalize flex-shrink-0">
+                {user.role}
+              </Badge>
             </div>
-            <Badge variant="outline" className="capitalize">
-              {user.role}
-            </Badge>
+            <DialogDescription className="text-sm sm:text-base leading-relaxed keep-words-intact">
+              Submit a new leave request. You can select today's date or any future date.
+            </DialogDescription>
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
           {/* Date Selection */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="startDate">Start Date *</Label>
               <Input
@@ -238,13 +240,13 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
           </div>
 
           {/* Half Day Toggle */}
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-3 p-3 bg-muted/30 rounded-lg">
             <Switch
               id="isHalfDay"
               checked={formData.isHalfDay}
               onCheckedChange={(checked) => setFormData(prev => ({ ...prev, isHalfDay: checked }))}
             />
-            <Label htmlFor="isHalfDay">Half Day Leave</Label>
+            <Label htmlFor="isHalfDay" className="text-sm font-medium">Half Day Leave</Label>
           </div>
 
           {/* Half Day Type Selection */}
@@ -315,56 +317,57 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
               }}
               rows={4}
               maxLength={500}
+              className="resize-none"
             />
-            <div className="flex justify-between items-center">
+            <div className="flex flex-col space-y-2 sm:flex-row sm:justify-between sm:items-center sm:space-y-0">
               {errors.reason && (
                 <p className="text-sm text-red-500 flex items-center gap-1">
-                  <AlertCircle className="h-3 w-3" />
-                  {errors.reason}
+                  <AlertCircle className="h-3 w-3 flex-shrink-0" />
+                  <span className="break-words">{errors.reason}</span>
                 </p>
               )}
-              <p className="text-sm text-muted-foreground ml-auto">
+              <p className="text-sm text-muted-foreground sm:ml-auto">
                 {formData.reason.length}/500 characters
               </p>
             </div>
           </div>
 
           {/* Summary */}
-          <div className="bg-muted/50 p-4 rounded-lg space-y-2">
-            <h4 className="font-medium">Leave Summary</h4>
-            <div className="flex justify-between">
+          <div className="bg-muted/50 p-3 sm:p-4 rounded-lg space-y-2">
+            <h4 className="font-medium text-sm sm:text-base">Leave Summary</h4>
+            <div className="flex justify-between items-start">
               <span className="text-sm font-medium">Duration:</span>
-              <span className="text-sm">
+              <span className="text-sm text-right break-words">
                 {calculateDays()} day{calculateDays() !== 1 ? 's' : ''}
                 {formData.isHalfDay && ` (${formData.halfDayType === 'first_half' ? 'First Half' : 'Second Half'})`}
               </span>
             </div>
             {formData.startDate && formData.endDate && (
-              <div className="flex justify-between">
+              <div className="flex justify-between items-start">
                 <span className="text-sm font-medium">Period:</span>
-                <span className="text-sm">
+                <span className="text-sm text-right break-words">
                   {format(formData.startDate, "MMM dd")} - {format(formData.endDate, "MMM dd, yyyy")}
                 </span>
               </div>
             )}
             {formData.type && (
-              <div className="flex justify-between">
+              <div className="flex justify-between items-start">
                 <span className="text-sm font-medium">Type:</span>
-                <span className="text-sm">{leaveTypes.find(t => t.value === formData.type)?.label}</span>
+                <span className="text-sm text-right break-words">{leaveTypes.find(t => t.value === formData.type)?.label}</span>
               </div>
             )}
           </div>
 
           {/* Approval Flow Info */}
-          <div className="bg-blue-50 border border-blue-200 p-4 rounded-lg">
+          <div className="bg-blue-50 border border-blue-200 p-3 sm:p-4 rounded-lg">
             <div className="flex items-start gap-3">
-              <Clock className="h-5 w-5 text-blue-600 mt-0.5" />
-              <div>
-                <h4 className="font-medium text-blue-900">Approval Process</h4>
-                <p className="text-sm text-blue-700 mt-1">
+              <Clock className="h-4 w-4 sm:h-5 sm:w-5 text-blue-600 mt-0.5 flex-shrink-0" />
+              <div className="min-w-0 flex-1">
+                <h4 className="font-medium text-blue-900 text-sm sm:text-base">Approval Process</h4>
+                <p className="text-xs sm:text-sm text-blue-700 mt-1 break-words">
                   Your leave request will go through the following approval hierarchy:
                 </p>
-                <ul className="text-sm text-blue-700 mt-2 space-y-1">
+                <ul className="text-xs sm:text-sm text-blue-700 mt-2 space-y-1">
                   <li>1. Manager Approval</li>
                   <li>2. HR Approval</li>
                   <li>3. Admin Final Approval</li>
@@ -374,29 +377,31 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
           </div>
 
           {/* Action Buttons */}
-          <div className="flex gap-4 pt-4">
+          <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 pt-4">
             <Button
               type="button"
               variant="outline"
               onClick={resetForm}
-              className="flex-1"
+              className="w-full sm:flex-1 order-2 sm:order-1"
             >
               Reset Form
             </Button>
             <Button
               type="submit"
               disabled={loading}
-              className="flex-1"
+              className="w-full sm:flex-1 order-1 sm:order-2"
             >
               {loading ? (
                 <>
                   <Clock className="mr-2 h-4 w-4 animate-spin" />
-                  Submitting...
+                  <span className="hidden sm:inline">Submitting...</span>
+                  <span className="sm:hidden">Submitting...</span>
                 </>
               ) : (
                 <>
                   <CheckCircle className="mr-2 h-4 w-4" />
-                  Submit Leave Request
+                  <span className="hidden sm:inline">Submit Leave Request</span>
+                  <span className="sm:hidden">Submit Request</span>
                 </>
               )}
             </Button>

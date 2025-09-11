@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { 
   ClipboardCheck, 
   Plus, 
@@ -84,6 +85,19 @@ export default function DevTestPage() {
     )
   }
 
+  const getTabDisplayText = (tabValue: string) => {
+    switch (tabValue) {
+      case "overview":
+        return "Overview"
+      case "tests":
+        return "My Tests"
+      case "attempts":
+        return "My Attempts"
+      default:
+        return "Select tab"
+    }
+  }
+
   if (loading) {
     return (
       <div className="container mx-auto p-6">
@@ -99,32 +113,50 @@ export default function DevTestPage() {
 
   return (
     <div className="container mx-auto p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-3xl font-bold flex items-center gap-2">
-            <ClipboardCheck className="h-8 w-8" />
-            Dev Test
+      <div className="flex flex-col space-y-4 sm:flex-row sm:items-center sm:justify-between sm:space-y-0 mb-6">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl sm:text-3xl font-bold flex items-center gap-2">
+            <ClipboardCheck className="h-6 w-6 sm:h-8 sm:w-8 flex-shrink-0" />
+            <span className="truncate">Dev Test</span>
           </h1>
-          <p className="text-muted-foreground mt-1">
+          <p className="text-muted-foreground mt-1 text-sm sm:text-base">
             Create and manage tests, or take assigned tests
           </p>
         </div>
         {user?.role === 'ADMIN' && (
-          <Button asChild>
-            <Link href="/dev-test/create">
-              <Plus className="h-4 w-4 mr-2" />
-              Create Test
-            </Link>
-          </Button>
+          <div className="flex-shrink-0">
+            <Button asChild className="w-full sm:w-auto">
+              <Link href="/dev-test/create">
+                <Plus className="h-4 w-4 mr-2" />
+                <span className="hidden sm:inline">Create Test</span>
+                <span className="sm:hidden">Create</span>
+              </Link>
+            </Button>
+          </div>
         )}
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3">
+        {/* Desktop Tabs */}
+        <TabsList className="hidden sm:grid w-full grid-cols-3">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           {user?.role === 'ADMIN' && <TabsTrigger value="tests">My Tests</TabsTrigger>}
           <TabsTrigger value="attempts">My Attempts</TabsTrigger>
         </TabsList>
+
+        {/* Mobile Dropdown */}
+        <div className="sm:hidden">
+          <Select value={activeTab} onValueChange={setActiveTab}>
+            <SelectTrigger className="w-full">
+              <SelectValue>{getTabDisplayText(activeTab)}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="overview">Overview</SelectItem>
+              {user?.role === 'ADMIN' && <SelectItem value="tests">My Tests</SelectItem>}
+              <SelectItem value="attempts">My Attempts</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
 
         <TabsContent value="overview" className="space-y-6">
           {/* Pending Invitations */}
@@ -143,15 +175,15 @@ export default function DevTestPage() {
                 {invitations
                   .filter(inv => inv.status === 'PENDING')
                   .map((invitation) => (
-                    <div key={invitation.id} className="flex items-center justify-between p-4 border rounded-lg">
-                      <div className="flex-1">
-                        <h3 className="font-semibold">{invitation.test.title}</h3>
+                    <div key={invitation.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-4 border rounded-lg space-y-3 sm:space-y-0">
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-semibold truncate">{invitation.test.title}</h3>
                         <p className="text-sm text-muted-foreground">
                           Invited by {invitation.inviter.firstName} {invitation.inviter.lastName}
                         </p>
-                        <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 mt-2 text-sm text-muted-foreground">
                           <span className="flex items-center gap-1">
-                            <Clock className="h-4 w-4" />
+                            <Clock className="h-4 w-4 flex-shrink-0" />
                             {testUtils.formatTime(invitation.test.totalTime)}
                           </span>
                           {invitation.test.passingScore && (
@@ -159,10 +191,11 @@ export default function DevTestPage() {
                           )}
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-shrink-0">
                         <Button
                           size="sm"
                           onClick={() => handleAcceptInvitation(invitation.id)}
+                          className="flex-1 sm:flex-none"
                         >
                           Accept
                         </Button>
@@ -170,6 +203,7 @@ export default function DevTestPage() {
                           size="sm"
                           variant="outline"
                           onClick={() => handleDeclineInvitation(invitation.id)}
+                          className="flex-1 sm:flex-none"
                         >
                           Decline
                         </Button>
@@ -201,10 +235,10 @@ export default function DevTestPage() {
               ) : (
                 <div className="space-y-4">
                   {attempts.slice(0, 5).map((attempt) => (
-                    <div key={attempt.id} className="flex items-center justify-between p-4 border rounded-lg">
-                      <div className="flex-1">
-                        <h3 className="font-semibold">{attempt.test.title}</h3>
-                        <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">
+                    <div key={attempt.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-4 border rounded-lg space-y-3 sm:space-y-0">
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-semibold truncate">{attempt.test.title}</h3>
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 mt-2 text-sm text-muted-foreground">
                           <span>{getStatusBadge(attempt.status)}</span>
                           {attempt.score !== undefined && (
                             <span className="flex items-center gap-1">
@@ -223,10 +257,11 @@ export default function DevTestPage() {
                           )}
                         </div>
                       </div>
-                      <Button size="sm" variant="outline" asChild>
+                      <Button size="sm" variant="outline" asChild className="w-full sm:w-auto">
                         <Link href={`/dev-test/attempts/${attempt.id}`}>
                           <Eye className="h-4 w-4 mr-2" />
-                          View Details
+                          <span className="hidden sm:inline">View Details</span>
+                          <span className="sm:hidden">View</span>
                         </Link>
                       </Button>
                     </div>
@@ -262,35 +297,36 @@ export default function DevTestPage() {
                 ) : (
                   <div className="space-y-4">
                     {tests.map((test) => (
-                      <div key={test.id} className="flex items-center justify-between p-4 border rounded-lg">
-                        <div className="flex-1">
-                          <h3 className="font-semibold">{test.title}</h3>
+                      <div key={test.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-4 border rounded-lg space-y-3 sm:space-y-0">
+                        <div className="flex-1 min-w-0">
+                          <h3 className="font-semibold truncate">{test.title}</h3>
                           {test.description && (
-                            <p className="text-sm text-muted-foreground mt-1">{test.description}</p>
+                            <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{test.description}</p>
                           )}
-                          <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 mt-2 text-sm text-muted-foreground">
                             <span>{getStatusBadge(test.status)}</span>
                             <span className="flex items-center gap-1">
-                              <Clock className="h-4 w-4" />
+                              <Clock className="h-4 w-4 flex-shrink-0" />
                               {testUtils.formatTime(test.totalTime)}
                             </span>
                             <span className="flex items-center gap-1">
-                              <Users className="h-4 w-4" />
+                              <Users className="h-4 w-4 flex-shrink-0" />
                               {test._count.attempts} attempts
                             </span>
                             <span>Created: {new Date(test.createdAt).toLocaleDateString()}</span>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <Button size="sm" variant="outline" asChild>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <Button size="sm" variant="outline" asChild className="flex-1 sm:flex-none">
                             <Link href={`/dev-test/${test.id}/edit`}>
                               Edit
                             </Link>
                           </Button>
-                          <Button size="sm" variant="outline" asChild>
+                          <Button size="sm" variant="outline" asChild className="flex-1 sm:flex-none">
                             <Link href={`/dev-test/${test.id}`}>
                               <Eye className="h-4 w-4 mr-2" />
-                              View
+                              <span className="hidden sm:inline">View</span>
+                              <span className="sm:hidden">View</span>
                             </Link>
                           </Button>
                         </div>
@@ -321,10 +357,10 @@ export default function DevTestPage() {
               ) : (
                 <div className="space-y-4">
                   {attempts.map((attempt) => (
-                    <div key={attempt.id} className="flex items-center justify-between p-4 border rounded-lg">
-                      <div className="flex-1">
-                        <h3 className="font-semibold">{attempt.test.title}</h3>
-                        <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">
+                    <div key={attempt.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-4 border rounded-lg space-y-3 sm:space-y-0">
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-semibold truncate">{attempt.test.title}</h3>
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 mt-2 text-sm text-muted-foreground">
                           <span>{getStatusBadge(attempt.status)}</span>
                           {attempt.score !== undefined && (
                             <span className="flex items-center gap-1">
@@ -343,10 +379,11 @@ export default function DevTestPage() {
                           )}
                         </div>
                       </div>
-                      <Button size="sm" variant="outline" asChild>
+                      <Button size="sm" variant="outline" asChild className="w-full sm:w-auto">
                         <Link href={`/dev-test/attempts/${attempt.id}`}>
                           <Eye className="h-4 w-4 mr-2" />
-                          View Details
+                          <span className="hidden sm:inline">View Details</span>
+                          <span className="sm:hidden">View</span>
                         </Link>
                       </Button>
                     </div>
