@@ -1,0 +1,434 @@
+"use client"
+
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { apiClient } from "@/lib/api"
+import { toast } from "sonner"
+
+// Query Keys
+export const attendanceKeys = {
+  all: ['attendance'] as const,
+  records: () => [...attendanceKeys.all, 'records'] as const,
+  recordsList: (filters: any) => [...attendanceKeys.records(), { filters }] as const,
+  userRecords: (userId: string) => [...attendanceKeys.all, 'user', userId] as const,
+  today: () => [...attendanceKeys.all, 'today'] as const,
+  stats: () => [...attendanceKeys.all, 'stats'] as const,
+  leaveRequests: () => [...attendanceKeys.all, 'leaveRequests'] as const,
+  leaveRequestsList: (filters: any) => [...attendanceKeys.leaveRequests(), { filters }] as const,
+  userLeaveRequests: (userId: string) => [...attendanceKeys.all, 'userLeaveRequests', userId] as const,
+  attendanceRules: () => [...attendanceKeys.all, 'rules'] as const,
+}
+
+// Attendance Records Query
+export function useAttendanceRecords(query: {
+  page?: number
+  limit?: number
+  userId?: string
+  dateFrom?: string
+  dateTo?: string
+  status?: string
+  type?: string
+} = {}) {
+  return useQuery({
+    queryKey: attendanceKeys.recordsList(query),
+    queryFn: async () => {
+      const response = await apiClient.getAttendanceRecords(query)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch attendance records')
+      }
+      return response.data || []
+    },
+    staleTime: 1 * 60 * 1000, // 1 minute
+    refetchOnWindowFocus: true,
+  })
+}
+
+// User's Attendance Records
+export function useUserAttendanceRecords(userId: string, query: {
+  page?: number
+  limit?: number
+  dateFrom?: string
+  dateTo?: string
+} = {}) {
+  return useQuery({
+    queryKey: attendanceKeys.userRecords(userId),
+    queryFn: async () => {
+      const response = await apiClient.getUserAttendanceRecords(userId, query)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch user attendance records')
+      }
+      return response.data || []
+    },
+    enabled: !!userId,
+    staleTime: 1 * 60 * 1000, // 1 minute
+  })
+}
+
+// Today's Attendance
+export function useTodayAttendance() {
+  return useQuery({
+    queryKey: attendanceKeys.today(),
+    queryFn: async () => {
+      const response = await apiClient.getTodayAttendance()
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch today\'s attendance')
+      }
+      return response.data
+    },
+    staleTime: 30 * 1000, // 30 seconds
+    refetchInterval: 60 * 1000, // Refetch every minute
+  })
+}
+
+// Attendance Statistics
+export function useAttendanceStats(query: {
+  userId?: string
+  dateFrom?: string
+  dateTo?: string
+  period?: 'week' | 'month' | 'year'
+} = {}) {
+  return useQuery({
+    queryKey: attendanceKeys.stats(),
+    queryFn: async () => {
+      const response = await apiClient.getAttendanceStats(query)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch attendance stats')
+      }
+      return response.data
+    },
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  })
+}
+
+// Check In Mutation
+export function useCheckIn() {
+  const queryClient = useQueryClient()
+  
+  return useMutation({
+    mutationFn: async (data: { 
+      location?: string
+      notes?: string
+      latitude?: number
+      longitude?: number
+    }) => {
+      const response = await apiClient.checkIn(data)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to check in')
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      // Invalidate all attendance queries
+      queryClient.invalidateQueries({ queryKey: attendanceKeys.all })
+      toast.success('Checked in successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to check in')
+    },
+  })
+}
+
+// Check Out Mutation
+export function useCheckOut() {
+  const queryClient = useQueryClient()
+  
+  return useMutation({
+    mutationFn: async (data: { 
+      location?: string
+      notes?: string
+      latitude?: number
+      longitude?: number
+    }) => {
+      const response = await apiClient.checkOut(data)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to check out')
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      // Invalidate all attendance queries
+      queryClient.invalidateQueries({ queryKey: attendanceKeys.all })
+      toast.success('Checked out successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to check out')
+    },
+  })
+}
+
+// Update Attendance Record
+export function useUpdateAttendanceRecord() {
+  const queryClient = useQueryClient()
+  
+  return useMutation({
+    mutationFn: async ({ id, updates }: { 
+      id: string
+      updates: {
+        checkInTime?: string
+        checkOutTime?: string
+        status?: string
+        notes?: string
+        location?: string
+      }
+    }) => {
+      const response = await apiClient.updateAttendanceRecord(id, updates)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to update attendance record')
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      // Invalidate all attendance queries
+      queryClient.invalidateQueries({ queryKey: attendanceKeys.all })
+      toast.success('Attendance record updated successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to update attendance record')
+    },
+  })
+}
+
+// Delete Attendance Record
+export function useDeleteAttendanceRecord() {
+  const queryClient = useQueryClient()
+  
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const response = await apiClient.deleteAttendanceRecord(id)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to delete attendance record')
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      // Invalidate all attendance queries
+      queryClient.invalidateQueries({ queryKey: attendanceKeys.all })
+      toast.success('Attendance record deleted successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to delete attendance record')
+    },
+  })
+}
+
+// Leave Requests Query
+export function useLeaveRequests(query: {
+  page?: number
+  limit?: number
+  userId?: string
+  status?: string
+  leaveType?: string
+  dateFrom?: string
+  dateTo?: string
+} = {}) {
+  return useQuery({
+    queryKey: attendanceKeys.leaveRequestsList(query),
+    queryFn: async () => {
+      const response = await apiClient.getLeaveRequests(query)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch leave requests')
+      }
+      return response.data || []
+    },
+    staleTime: 2 * 60 * 1000, // 2 minutes
+    refetchOnWindowFocus: true,
+  })
+}
+
+// User's Leave Requests
+export function useUserLeaveRequests(userId: string, query: {
+  page?: number
+  limit?: number
+  status?: string
+  leaveType?: string
+} = {}) {
+  return useQuery({
+    queryKey: attendanceKeys.userLeaveRequests(userId),
+    queryFn: async () => {
+      const response = await apiClient.getUserLeaveRequests(userId, query)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch user leave requests')
+      }
+      return response.data || []
+    },
+    enabled: !!userId,
+    staleTime: 2 * 60 * 1000, // 2 minutes
+  })
+}
+
+// Create Leave Request
+export function useCreateLeaveRequest() {
+  const queryClient = useQueryClient()
+  
+  return useMutation({
+    mutationFn: async (data: {
+      leaveType: string
+      startDate: string
+      endDate: string
+      reason: string
+      isHalfDay?: boolean
+      notes?: string
+    }) => {
+      const response = await apiClient.createLeaveRequest(data)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to create leave request')
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      // Invalidate all leave request queries
+      queryClient.invalidateQueries({ queryKey: attendanceKeys.leaveRequests() })
+      toast.success('Leave request created successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to create leave request')
+    },
+  })
+}
+
+// Update Leave Request
+export function useUpdateLeaveRequest() {
+  const queryClient = useQueryClient()
+  
+  return useMutation({
+    mutationFn: async ({ id, updates }: { 
+      id: string
+      updates: {
+        status?: string
+        reason?: string
+        notes?: string
+        approvedBy?: string
+        approvedAt?: string
+      }
+    }) => {
+      const response = await apiClient.updateLeaveRequest(id, updates)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to update leave request')
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      // Invalidate all leave request queries
+      queryClient.invalidateQueries({ queryKey: attendanceKeys.leaveRequests() })
+      toast.success('Leave request updated successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to update leave request')
+    },
+  })
+}
+
+// Delete Leave Request
+export function useDeleteLeaveRequest() {
+  const queryClient = useQueryClient()
+  
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const response = await apiClient.deleteLeaveRequest(id)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to delete leave request')
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      // Invalidate all leave request queries
+      queryClient.invalidateQueries({ queryKey: attendanceKeys.leaveRequests() })
+      toast.success('Leave request deleted successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to delete leave request')
+    },
+  })
+}
+
+// Approve Leave Request
+export function useApproveLeaveRequest() {
+  const queryClient = useQueryClient()
+  
+  return useMutation({
+    mutationFn: async ({ id, notes }: { id: string; notes?: string }) => {
+      const response = await apiClient.updateLeaveRequest(id, {
+        status: 'APPROVED',
+        notes,
+        approvedAt: new Date().toISOString()
+      })
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to approve leave request')
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      // Invalidate all leave request queries
+      queryClient.invalidateQueries({ queryKey: attendanceKeys.leaveRequests() })
+      toast.success('Leave request approved successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to approve leave request')
+    },
+  })
+}
+
+// Reject Leave Request
+export function useRejectLeaveRequest() {
+  const queryClient = useQueryClient()
+  
+  return useMutation({
+    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
+      const response = await apiClient.updateLeaveRequest(id, {
+        status: 'REJECTED',
+        notes: reason,
+        approvedAt: new Date().toISOString()
+      })
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to reject leave request')
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      // Invalidate all leave request queries
+      queryClient.invalidateQueries({ queryKey: attendanceKeys.leaveRequests() })
+      toast.success('Leave request rejected successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to reject leave request')
+    },
+  })
+}
+
+// Attendance Rules Query
+export function useAttendanceRules() {
+  return useQuery({
+    queryKey: attendanceKeys.attendanceRules(),
+    queryFn: async () => {
+      const response = await apiClient.getAttendanceRules()
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch attendance rules')
+      }
+      return response.data
+    },
+    staleTime: 10 * 60 * 1000, // 10 minutes
+  })
+}
+
+// Utility function to invalidate all attendance data
+export function useInvalidateAttendance() {
+  const queryClient = useQueryClient()
+  
+  return () => {
+    queryClient.invalidateQueries({ queryKey: attendanceKeys.all })
+  }
+}
+
+// Attendance Summary for Dashboard
+export function useAttendanceSummary() {
+  return useQuery({
+    queryKey: [...attendanceKeys.all, 'summary'],
+    queryFn: async () => {
+      const response = await apiClient.getAttendanceSummary()
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch attendance summary')
+      }
+      return response.data
+    },
+    staleTime: 2 * 60 * 1000, // 2 minutes
+  })
+}

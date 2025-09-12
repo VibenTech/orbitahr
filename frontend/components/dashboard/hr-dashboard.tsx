@@ -1,11 +1,11 @@
 "use client"
 
 import { useUser } from "@/lib/stores/auth-store"
-import { ClientOnly } from "@/components/client-only"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { getRoleDisplayName, getRoleBadgeColor, hasPermission } from "@/lib/role-utils"
+import { useHRDashboard } from "@/lib/hooks/use-dashboard"
 import { 
   Users, 
   Clock, 
@@ -17,35 +17,47 @@ import {
   Briefcase,
   TrendingUp,
   AlertCircle,
-  CheckCircle
+  CheckCircle,
+  RefreshCw
 } from "lucide-react"
 import Link from "next/link"
 
-function HRDashboardContent() {
+export function HRDashboard() {
   const user = useUser()
+  const { data: dashboardData, isLoading: loading, error, refetch } = useHRDashboard()
 
   if (!user) return null
 
-  // Mock data - in real app, this would come from API calls
-  const stats = {
-    totalEmployees: 156,
-    newHires: 8,
-    pendingLeaves: 12,
-    activeJobPostings: 5,
-    payrollProcessed: 98,
-    attendanceRate: 94.2,
-    upcomingReviews: 15,
-    departmentCount: 8
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center space-y-4">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+          <p className="text-muted-foreground">Loading dashboard...</p>
+        </div>
+      </div>
+    )
   }
 
-  const recentHRActivities = [
-    { id: 1, action: "New employee onboarded", employee: "Sarah Johnson", department: "Engineering", time: "2 hours ago", type: "success" },
-    { id: 2, action: "Leave request approved", employee: "Mike Chen", department: "Marketing", time: "4 hours ago", type: "info" },
-    { id: 3, action: "Payroll processed for March", employee: "System", department: "All", time: "6 hours ago", type: "success" },
-    { id: 4, action: "Performance review scheduled", employee: "Lisa Wang", department: "Sales", time: "1 day ago", type: "warning" },
-    { id: 5, action: "Job posting published", employee: "HR Team", department: "Engineering", time: "2 days ago", type: "info" }
-  ]
+  if (error) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center space-y-4">
+          <AlertCircle className="h-8 w-8 text-destructive mx-auto" />
+          <p className="text-destructive">{error.message || 'Failed to load dashboard data'}</p>
+          <Button onClick={() => refetch()}>
+            <RefreshCw className="mr-2 h-4 w-4" />
+            Retry
+          </Button>
+        </div>
+      </div>
+    )
+  }
 
+  const stats = dashboardData?.stats || {}
+  const recentHRActivities = dashboardData?.recentActivities || []
+
+  // Mock data for department stats (this would come from a separate API)
   const departmentStats = [
     { name: "Engineering", employees: 45, attendance: 96.5, projects: 8 },
     { name: "Marketing", employees: 22, attendance: 92.1, projects: 5 },
@@ -138,63 +150,6 @@ function HRDashboardContent() {
         </Card>
       </div>
 
-      {/* Quick Actions */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Quick Actions</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {hasPermission(user.role, 'manage_employees') && (
-              <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
-                <Link href="/employees">
-                  <UserPlus className="h-6 w-6 text-primary" />
-                  <div className="text-left">
-                    <div className="font-medium">Manage Employees</div>
-                    <div className="text-xs text-muted-foreground">Add, edit, or remove employees</div>
-                  </div>
-                </Link>
-              </Button>
-            )}
-
-            {hasPermission(user.role, 'manage_attendance') && (
-              <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
-                <Link href="/attendance">
-                  <Clock className="h-6 w-6 text-primary" />
-                  <div className="text-left">
-                    <div className="font-medium">Attendance</div>
-                    <div className="text-xs text-muted-foreground">Track employee attendance</div>
-                  </div>
-                </Link>
-              </Button>
-            )}
-
-            {hasPermission(user.role, 'manage_payroll') && (
-              <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
-                <Link href="/payroll">
-                  <DollarSign className="h-6 w-6 text-primary" />
-                  <div className="text-left">
-                    <div className="font-medium">Payroll</div>
-                    <div className="text-xs text-muted-foreground">Manage salaries and benefits</div>
-                  </div>
-                </Link>
-              </Button>
-            )}
-
-            {hasPermission(user.role, 'manage_jobs') && (
-              <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
-                <Link href="/jobs">
-                  <Briefcase className="h-6 w-6 text-primary" />
-                  <div className="text-left">
-                    <div className="font-medium">Job Postings</div>
-                    <div className="text-xs text-muted-foreground">Manage job openings</div>
-                  </div>
-                </Link>
-              </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
 
       {/* Recent Activity & Department Overview */}
       <div className="grid lg:grid-cols-2 gap-6">
@@ -207,13 +162,13 @@ function HRDashboardContent() {
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              {recentHRActivities.map((activity) => (
+              {recentHRActivities.map((activity: any) => (
                 <div key={activity.id} className="flex items-start space-x-3">
                   {getActivityIcon(activity.type)}
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium">{activity.action}</p>
                     <p className="text-xs text-muted-foreground">
-                      {activity.employee} • {activity.department} • {activity.time}
+                      {activity.user} • {activity.department} • {activity.time}
                     </p>
                   </div>
                 </div>
@@ -304,13 +259,5 @@ function HRDashboardContent() {
         </Card>
       </div>
     </div>
-  )
-}
-
-export default function HRDashboardPage() {
-  return (
-    <ClientOnly>
-      <HRDashboardContent />
-    </ClientOnly>
   )
 }

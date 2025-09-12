@@ -225,4 +225,30 @@ export interface FilterQuery {
   role?: UserRole;
   departmentId?: string;
   companyId?: string;
+  projectId?: string;
+  userId?: string;
+  type?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  isActive?: boolean;
+  year?: number;
+  isRecurring?: boolean;
+}
+
+export interface Position {
+  id: string;
+  title: string;
+  description?: string;
+  departmentId?: string;
+  companyId: string;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  department?: {
+    id: string;
+    name: string;
+  };
+  _count?: {
+    users: number;
+  };
 }

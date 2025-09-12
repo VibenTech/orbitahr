@@ -349,3 +349,387 @@ textarea.force-break {
     @apply bg-background text-foreground;
   }
 }
+
+/* Custom scrollbar styles for all devices */
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #d1d5db #f3f4f6;
+}
+
+/* Webkit browsers (Chrome, Safari, Edge) */
+.scrollbar-thin::-webkit-scrollbar {
+  width: 8px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: #f3f4f6;
+  border-radius: 4px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 4px;
+  border: 1px solid #f3f4f6;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:active {
+  background: #6b7280;
+}
+
+/* Mobile-specific scrollbar styles */
+@media (max-width: 768px) {
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+  }
+  
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: #9ca3af;
+    border-radius: 3px;
+  }
+}
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: #374151;
+    border: 1px solid #000;
+  }
+  
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: #f9fafb;
+    border: 1px solid #d1d5db;
+  }
+}
+
+/* Dark mode scrollbar */
+.dark .scrollbar-thin {
+  scrollbar-color: #4b5563 #1f2937;
+}
+
+.dark .scrollbar-thin::-webkit-scrollbar-track {
+  background: #1f2937;
+}
+
+.dark .scrollbar-thin::-webkit-scrollbar-thumb {
+  background: #4b5563;
+  border: 1px solid #1f2937;
+}
+
+.dark .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: #6b7280;
+}
+
+/* Force scrollbar visibility on mobile */
+.scrollbar-thin {
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+}
+
+/* Ensure scrollable area is properly defined */
+.notification-scroll-area {
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+}
+
+/* Fallback for devices that don't support custom scrollbars */
+@supports not (scrollbar-width: thin) {
+  .scrollbar-thin {
+    scrollbar-width: auto;
+  }
+}
+
+/* Force scrollbar to always be visible on mobile */
+@media (max-width: 768px) {
+  .notification-scroll-area {
+    scrollbar-width: auto;
+    -webkit-scrollbar-width: auto;
+  }
+  
+  .notification-scroll-area::-webkit-scrollbar {
+    width: 8px !important;
+    display: block !important;
+  }
+  
+  .notification-scroll-area::-webkit-scrollbar-thumb {
+    background: #9ca3af !important;
+    border-radius: 4px !important;
+  }
+  
+  .notification-scroll-area::-webkit-scrollbar-track {
+    background: #f3f4f6 !important;
+    border-radius: 4px !important;
+  }
+}
+
+/* Extra small screens (320px and below) */
+@media (max-width: 320px) {
+  .notification-scroll-area {
+    scrollbar-width: thin;
+    -webkit-scrollbar-width: thin;
+  }
+  
+  .notification-scroll-area::-webkit-scrollbar {
+    width: 6px !important;
+    display: block !important;
+  }
+  
+  .notification-scroll-area::-webkit-scrollbar-thumb {
+    background: #6b7280 !important;
+    border-radius: 3px !important;
+  }
+  
+  .notification-scroll-area::-webkit-scrollbar-track {
+    background: #f9fafb !important;
+    border-radius: 3px !important;
+  }
+}
+
+/* Ensure content doesn't get cut off */
+.notification-scroll-area {
+  min-height: 0;
+  max-height: 250px;
+  overflow-y: scroll !important;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+}
+
+/* Force scrolling on all screen sizes */
+@media (max-width: 480px) {
+  .notification-scroll-area {
+    max-height: 200px !important;
+    overflow-y: scroll !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+}
+
+/* Very small screens (320px) specific fixes */
+@media (max-width: 360px) {
+  .notification-scroll-area {
+    max-height: 180px !important;
+    overflow-y: scroll !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+}
+
+/* Ultra small screens (320px and below) */
+@media (max-width: 320px) {
+  .notification-scroll-area {
+    max-height: 160px !important;
+    overflow-y: scroll !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+  
+  /* Ensure modal doesn't overflow viewport */
+  [data-radix-dialog-content] {
+    max-width: calc(100vw - 8px) !important;
+    max-height: calc(100vh - 8px) !important;
+    margin: 4px !important;
+  }
+}
+
+/* Force scrollbar visibility on all devices */
+.notification-scroll-area::-webkit-scrollbar {
+  -webkit-appearance: none;
+  width: 6px;
+}
+
+.notification-scroll-area::-webkit-scrollbar-thumb {
+  -webkit-appearance: none;
+  background-color: #d1d5db;
+  border-radius: 3px;
+}
+
+.notification-scroll-area::-webkit-scrollbar-track {
+  -webkit-appearance: none;
+  background-color: #f3f4f6;
+  border-radius: 3px;
+}
+
+/* Ensure scrolling works on touch devices */
+@media (hover: none) and (pointer: coarse) {
+  .notification-scroll-area {
+    -webkit-overflow-scrolling: touch !important;
+    overflow-y: scroll !important;
+  }
+}
+
+/* Line clamp utility for mobile text truncation */
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Vertical Tabs Styling */
+.vertical-tabs .tabs-list {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+}
+
+.vertical-tabs .tabs-trigger {
+  justify-content: flex-start !important;
+  text-align: left !important;
+  padding: 12px 16px !important;
+  margin-bottom: 2px !important;
+  border-radius: 8px !important;
+  transition: all 0.2s ease !important;
+  font-weight: 500 !important;
+  position: relative !important;
+  background-color: transparent !important;
+  border: none !important;
+}
+
+.vertical-tabs .tabs-trigger:hover {
+  background-color: hsl(var(--muted)) !important;
+  transform: translateX(2px) !important;
+}
+
+.vertical-tabs .tabs-trigger[data-state="active"] {
+  background-color: #10b981 !important; /* emerald-500 */
+  color: white !important;
+  box-shadow: 0 2px 4px rgba(16, 185, 129, 0.2) !important;
+  transform: translateX(4px) !important;
+}
+
+.vertical-tabs .tabs-trigger[data-state="active"]:hover {
+  background-color: #059669 !important; /* emerald-600 */
+  transform: translateX(4px) !important;
+}
+
+.vertical-tabs .tabs-trigger[data-state="active"]::before {
+  content: '' !important;
+  position: absolute !important;
+  left: -8px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  width: 3px !important;
+  height: 20px !important;
+  background-color: #10b981 !important; /* emerald-500 */
+  border-radius: 2px !important;
+}
+
+/* Additional specificity for Radix UI Tabs */
+[data-radix-tabs-trigger][data-state="active"] {
+  background-color: #10b981 !important; /* emerald-500 */
+  color: white !important;
+  box-shadow: 0 2px 4px rgba(16, 185, 129, 0.2) !important;
+  transform: translateX(4px) !important;
+}
+
+[data-radix-tabs-trigger][data-state="active"]:hover {
+  background-color: #059669 !important; /* emerald-600 */
+  transform: translateX(4px) !important;
+}
+
+[data-radix-tabs-trigger][data-state="active"]::before {
+  content: '' !important;
+  position: absolute !important;
+  left: -8px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  width: 3px !important;
+  height: 20px !important;
+  background-color: #10b981 !important; /* emerald-500 */
+  border-radius: 2px !important;
+}
+
+/* Most specific selector for vertical tabs */
+.vertical-tabs [data-radix-tabs-trigger][data-state="active"] {
+  background-color: #10b981 !important; /* emerald-500 */
+  color: white !important;
+  box-shadow: 0 2px 4px rgba(16, 185, 129, 0.2) !important;
+  transform: translateX(4px) !important;
+}
+
+.vertical-tabs [data-radix-tabs-trigger][data-state="active"]:hover {
+  background-color: #059669 !important; /* emerald-600 */
+  transform: translateX(4px) !important;
+}
+
+.vertical-tabs [data-radix-tabs-trigger][data-state="active"]::before {
+  content: '' !important;
+  position: absolute !important;
+  left: -8px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  width: 3px !important;
+  height: 20px !important;
+  background-color: #10b981 !important; /* emerald-500 */
+  border-radius: 2px !important;
+}
+
+/* Force emerald green for any active tab trigger */
+button[data-radix-tabs-trigger][data-state="active"] {
+  background-color: #10b981 !important; /* emerald-500 */
+  color: white !important;
+  box-shadow: 0 2px 4px rgba(16, 185, 129, 0.2) !important;
+}
+
+button[data-radix-tabs-trigger][data-state="active"]:hover {
+  background-color: #059669 !important; /* emerald-600 */
+}
+
+/* Mobile view fixes */
+@media (max-width: 1023px) {
+  .lg\\:hidden {
+    display: block !important;
+  }
+  .hidden.lg\\:block {
+    display: none !important;
+  }
+}
+
+/* Enhanced notification scroll area */
+.notification-scroll-area {
+  scrollbar-gutter: stable;
+  scroll-padding: 8px;
+}
+
+/* Smooth scrolling behavior */
+.notification-scroll-area {
+  scroll-behavior: smooth;
+}
+
+/* Focus styles for accessibility */
+.notification-scroll-area:focus {
+  outline: 2px solid #10b981;
+  outline-offset: 2px;
+}
+
+/* Custom scrollbar for better visibility */
+.notification-scroll-area::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.notification-scroll-area::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 4px;
+}
+
+.notification-scroll-area::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+  border: 1px solid #f1f5f9;
+}
+
+.notification-scroll-area::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.notification-scroll-area::-webkit-scrollbar-thumb:active {
+  background: #64748b;
+}
+
+/* Scrollbar corner */
+.notification-scroll-area::-webkit-scrollbar-corner {
+  background: #f1f5f9;
+}

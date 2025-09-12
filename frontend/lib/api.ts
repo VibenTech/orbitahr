@@ -122,228 +122,6 @@ export interface AuthResponse {
   token: string;
 }
 
-// Attendance types
-export interface Attendance {
-  id: string;
-  userId: string;
-  date: string;
-  checkIn?: string;
-  checkOut?: string;
-  status: 'PRESENT' | 'ABSENT' | 'LATE' | 'HALF_DAY' | 'SICK_LEAVE' | 'VACATION';
-  notes?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface CreateAttendanceRequest {
-  date: string;
-  checkIn?: string;
-  checkOut?: string;
-  status: 'PRESENT' | 'ABSENT' | 'LATE' | 'HALF_DAY' | 'SICK_LEAVE' | 'VACATION';
-  notes?: string;
-}
-
-// Leave Request types
-export interface LeaveRequest {
-  id: string;
-  userId: string;
-  startDate: string;
-  endDate: string;
-  type: string;
-  reason: string;
-  status: 'PENDING' | 'MANAGER_APPROVED' | 'HR_APPROVED' | 'ADMIN_APPROVED' | 'REJECTED' | 'CANCELLED';
-  daysRequested: number;
-  isHalfDay: boolean;
-  halfDayType?: string;
-  managerApprovedBy?: string;
-  managerApprovedAt?: string;
-  managerComments?: string;
-  hrApprovedBy?: string;
-  hrApprovedAt?: string;
-  hrComments?: string;
-  adminApprovedBy?: string;
-  adminApprovedAt?: string;
-  adminComments?: string;
-  rejectedBy?: string;
-  rejectedAt?: string;
-  rejectionReason?: string;
-  createdAt: string;
-  updatedAt: string;
-  user: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-    role: string;
-    department?: {
-      id: string;
-      name: string;
-    };
-  };
-  managerApprover?: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-  };
-  hrApprover?: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-  };
-  adminApprover?: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-  };
-  rejector?: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-  };
-}
-
-export interface CreateLeaveRequestRequest {
-  startDate: string;
-  endDate: string;
-  type: string;
-  reason: string;
-  isHalfDay?: boolean;
-  halfDayType?: string;
-}
-
-// Public Holiday types
-export interface PublicHoliday {
-  id: string;
-  name: string;
-  date: string;
-  description?: string;
-  isRecurring: boolean;
-}
-
-// Payroll types
-export interface Payroll {
-  id: string;
-  userId: string;
-  month: number;
-  year: number;
-  baseSalary: number;
-  allowances: number;
-  deductions: number;
-  netSalary: number;
-  status: 'PENDING' | 'PROCESSED' | 'PAID';
-  payDate?: string;
-  processedAt?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface CreatePayrollRequest {
-  month: number;
-  year: number;
-  baseSalary: number;
-  allowances?: number;
-  deductions?: number;
-}
-
-// Project types
-export interface Project {
-  id: string;
-  name: string;
-  description?: string;
-  status: 'PLANNING' | 'IN_PROGRESS' | 'ON_HOLD' | 'COMPLETED' | 'CANCELLED';
-  startDate?: string;
-  endDate?: string;
-  budget?: number;
-  companyId: string;
-  departmentId?: string;
-  createdById: string;
-  createdAt: string;
-  updatedAt: string;
-  department?: {
-    id: string;
-    name: string;
-  };
-  createdBy?: {
-    id: string;
-    firstName: string;
-    lastName: string;
-  };
-}
-
-export interface CreateProjectRequest {
-  name: string;
-  description?: string;
-  startDate?: string;
-  endDate?: string;
-  budget?: number;
-  departmentId?: string;
-}
-
-// Task types
-export interface Task {
-  id: string;
-  title: string;
-  description?: string;
-  status: 'TODO' | 'IN_PROGRESS' | 'REVIEW' | 'COMPLETED' | 'CANCELLED';
-  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
-  dueDate?: string;
-  projectId: string;
-  createdById: string;
-  createdAt: string;
-  updatedAt: string;
-  project?: {
-    id: string;
-    name: string;
-  };
-  createdBy?: {
-    id: string;
-    firstName: string;
-    lastName: string;
-  };
-}
-
-export interface CreateTaskRequest {
-  title: string;
-  description?: string;
-  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
-  dueDate?: string;
-  projectId: string;
-  assignedUserIds?: string[];
-}
-
-// Message types
-export interface Message {
-  id: string;
-  content: string;
-  senderId: string;
-  receiverId?: string;
-  groupId?: string;
-  isRead: boolean;
-  createdAt: string;
-  sender?: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    avatar?: string;
-  };
-  receiver?: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    avatar?: string;
-  };
-}
-
-export interface CreateMessageRequest {
-  content: string;
-  receiverId?: string;
-  groupId?: string;
-}
-
 // Query types
 export interface PaginationQuery {
   page?: number;
@@ -362,6 +140,93 @@ export interface FilterQuery {
   departmentId?: string;
   companyId?: string;
   projectId?: string;
+  userId?: string;
+  type?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  isActive?: boolean;
+  year?: number;
+  isRecurring?: boolean;
+}
+
+// Public Holiday types
+export interface PublicHoliday {
+  id: string;
+  name: string;
+  date: string;
+  description?: string;
+  isRecurring: boolean;
+  companyId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Attendance Rules types
+export interface AttendanceRules {
+  id: string;
+  companyId: string;
+  standardCheckInTime: string;
+  standardCheckOutTime: string;
+  lateThreshold: string;
+  halfDayThreshold: string;
+  workingHoursPerDay: number;
+  breakDurationMinutes: number;
+  gracePeriodMinutes: number;
+  maxLateArrivalsPerMonth: number;
+  autoMarkAbsentAfterHours: number;
+  weekendWorking: boolean;
+  holidayWorking: boolean;
+  flexibleTimings: boolean;
+  remoteWorkAllowed: boolean;
+  overtimeThreshold: number;
+  overtimeMultiplier: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Position {
+  id: string
+  title: string
+  description?: string
+  departmentId?: string | null
+  companyId: string
+  isActive: boolean
+  createdAt: Date
+  updatedAt: Date
+  department?: {
+    id: string
+    name: string
+  }
+  _count?: {
+    users: number
+  }
+}
+
+export interface Department {
+  id: string
+  name: string
+  description?: string
+  managerId?: string | null
+  isActive?: boolean
+  manager?: {
+    id: string
+    firstName: string
+    lastName: string
+    email: string
+    role: string
+  }
+  _count?: {
+    users: number
+  }
+}
+
+export interface Manager {
+  id: string
+  firstName: string
+  lastName: string
+  email: string
+  role: string
+  position?: string
 }
 
 class ApiClient {
@@ -485,564 +350,472 @@ class ApiClient {
     });
   }
 
-  // User management endpoints (Admin/HR only)
-  async createUser(userData: Omit<RegisterRequest, 'companyId'>): Promise<ApiResponse<AuthResponse>> {
-    return this.request('/api/auth/create-user', {
-      method: 'POST',
-      body: JSON.stringify(userData),
-    });
+  // Dashboard endpoints
+  async getDashboard(): Promise<ApiResponse<any>> {
+    return this.request('/api/dashboard');
   }
 
-  async getUsers(query?: PaginationQuery & SortQuery & FilterQuery): Promise<ApiResponse<User[]>> {
-    const params = new URLSearchParams();
-    if (query?.page) params.append('page', query.page.toString());
-    if (query?.limit) params.append('limit', query.limit.toString());
-    if (query?.sortBy) params.append('sortBy', query.sortBy);
-    if (query?.sortOrder) params.append('sortOrder', query.sortOrder);
-    if (query?.search) params.append('search', query.search);
-    if (query?.status) params.append('status', query.status);
-    if (query?.role) params.append('role', query.role);
-    if (query?.departmentId) params.append('departmentId', query.departmentId);
-
-    return this.request(`/api/users?${params.toString()}`);
+  async getAdminDashboard(): Promise<ApiResponse<any>> {
+    return this.request('/api/dashboard/admin');
   }
 
-  async getUserById(userId: string): Promise<ApiResponse<User>> {
-    return this.request(`/api/users/${userId}`);
+  async getHRDashboard(): Promise<ApiResponse<any>> {
+    return this.request('/api/dashboard/hr');
   }
 
-  async updateUser(userId: string, updates: Partial<User>): Promise<ApiResponse<User>> {
-    return this.request(`/api/users/${userId}`, {
+  async getManagerDashboard(): Promise<ApiResponse<any>> {
+    return this.request('/api/dashboard/manager');
+  }
+
+  async getEmployeeDashboard(): Promise<ApiResponse<any>> {
+    return this.request('/api/dashboard/employee');
+  }
+
+  // Additional dashboard endpoints
+  async getDashboardStats(): Promise<ApiResponse<any>> {
+    return this.request('/api/dashboard/stats');
+  }
+
+  async getRecentActivities(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/dashboard/activities');
+  }
+
+  async getUpcomingEvents(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/dashboard/events');
+  }
+
+  async getNotifications(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/notifications');
+  }
+
+  // Notification endpoints
+  async markNotificationAsRead(notificationId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/notifications/${notificationId}/read`, {
       method: 'PUT',
-      body: JSON.stringify(updates),
     });
   }
 
-  async deleteUser(userId: string): Promise<ApiResponse<any>> {
-    return this.request(`/api/users/${userId}`, {
+  async deleteNotification(notificationId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/notifications/${notificationId}`, {
       method: 'DELETE',
     });
   }
 
   // Attendance endpoints
-  async getAttendance(query?: PaginationQuery & SortQuery & FilterQuery): Promise<ApiResponse<Attendance[]>> {
-    const params = new URLSearchParams();
-    if (query?.page) params.append('page', query.page.toString());
-    if (query?.limit) params.append('limit', query.limit.toString());
-    if (query?.sortBy) params.append('sortBy', query.sortBy);
-    if (query?.sortOrder) params.append('sortOrder', query.sortOrder);
-    if (query?.search) params.append('search', query.search);
-    if (query?.status) params.append('status', query.status);
-    if (query?.departmentId) params.append('departmentId', query.departmentId);
-
-    return this.request(`/api/attendance?${params.toString()}`);
-  }
-
-  async getAttendanceById(attendanceId: string): Promise<ApiResponse<Attendance>> {
-    return this.request(`/api/attendance/${attendanceId}`);
-  }
-
-  async createAttendance(data: CreateAttendanceRequest): Promise<ApiResponse<Attendance>> {
-    return this.request('/api/attendance', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-  }
-
-  async updateAttendance(attendanceId: string, updates: Partial<CreateAttendanceRequest>): Promise<ApiResponse<Attendance>> {
-    return this.request(`/api/attendance/${attendanceId}`, {
-      method: 'PUT',
-      body: JSON.stringify(updates),
-    });
-  }
-
-  async deleteAttendance(attendanceId: string): Promise<ApiResponse<any>> {
-    return this.request(`/api/attendance/${attendanceId}`, {
-      method: 'DELETE',
-    });
-  }
-
-  // Leave Request endpoints
-  async getLeaveRequests(query?: PaginationQuery & SortQuery & FilterQuery): Promise<ApiResponse<LeaveRequest[]>> {
-    const params = new URLSearchParams();
-    if (query?.page) params.append('page', query.page.toString());
-    if (query?.limit) params.append('limit', query.limit.toString());
-    if (query?.sortBy) params.append('sortBy', query.sortBy);
-    if (query?.sortOrder) params.append('sortOrder', query.sortOrder);
-    if (query?.search) params.append('search', query.search);
-    if (query?.status) params.append('status', query.status);
-    if (query?.departmentId) params.append('departmentId', query.departmentId);
-
-    return this.request(`/api/leave-requests?${params.toString()}`);
-  }
-
-  async getLeaveRequestById(leaveRequestId: string): Promise<ApiResponse<LeaveRequest>> {
-    return this.request(`/api/leave-requests/${leaveRequestId}`);
-  }
-
-  async createLeaveRequest(data: CreateLeaveRequestRequest): Promise<ApiResponse<LeaveRequest>> {
-    return this.request('/api/leave-requests', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-  }
-
-  async updateLeaveRequest(leaveRequestId: string, updates: Partial<CreateLeaveRequestRequest>): Promise<ApiResponse<LeaveRequest>> {
-    return this.request(`/api/leave-requests/${leaveRequestId}`, {
-      method: 'PUT',
-      body: JSON.stringify(updates),
-    });
-  }
-
-  async approveLeaveRequest(leaveRequestId: string, approved: boolean): Promise<ApiResponse<LeaveRequest>> {
-    return this.request(`/api/leave-requests/${leaveRequestId}/approve`, {
-      method: 'POST',
-      body: JSON.stringify({ approved }),
-    });
-  }
-
-  async deleteLeaveRequest(leaveRequestId: string): Promise<ApiResponse<any>> {
-    return this.request(`/api/leave-requests/${leaveRequestId}`, {
-      method: 'DELETE',
-    });
-  }
-
-  // Payroll endpoints
-  async getPayrolls(query?: PaginationQuery & SortQuery & FilterQuery): Promise<ApiResponse<Payroll[]>> {
-    const params = new URLSearchParams();
-    if (query?.page) params.append('page', query.page.toString());
-    if (query?.limit) params.append('limit', query.limit.toString());
-    if (query?.sortBy) params.append('sortBy', query.sortBy);
-    if (query?.sortOrder) params.append('sortOrder', query.sortOrder);
-    if (query?.search) params.append('search', query.search);
-    if (query?.status) params.append('status', query.status);
-    if (query?.departmentId) params.append('departmentId', query.departmentId);
-
-    return this.request(`/api/payroll?${params.toString()}`);
-  }
-
-  async getPayrollById(payrollId: string): Promise<ApiResponse<Payroll>> {
-    return this.request(`/api/payroll/${payrollId}`);
-  }
-
-  async createPayroll(data: CreatePayrollRequest): Promise<ApiResponse<Payroll>> {
-    return this.request('/api/payroll', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-  }
-
-  async updatePayroll(payrollId: string, updates: Partial<CreatePayrollRequest>): Promise<ApiResponse<Payroll>> {
-    return this.request(`/api/payroll/${payrollId}`, {
-      method: 'PUT',
-      body: JSON.stringify(updates),
-    });
-  }
-
-  async processPayroll(payrollId: string): Promise<ApiResponse<Payroll>> {
-    return this.request(`/api/payroll/${payrollId}/process`, {
-      method: 'POST',
-    });
-  }
-
-  async deletePayroll(payrollId: string): Promise<ApiResponse<any>> {
-    return this.request(`/api/payroll/${payrollId}`, {
-      method: 'DELETE',
-    });
-  }
-
-  // Project endpoints
-  async getProjects(query?: PaginationQuery & SortQuery & FilterQuery): Promise<ApiResponse<Project[]>> {
-    const params = new URLSearchParams();
-    if (query?.page) params.append('page', query.page.toString());
-    if (query?.limit) params.append('limit', query.limit.toString());
-    if (query?.sortBy) params.append('sortBy', query.sortBy);
-    if (query?.sortOrder) params.append('sortOrder', query.sortOrder);
-    if (query?.search) params.append('search', query.search);
-    if (query?.status) params.append('status', query.status);
-    if (query?.departmentId) params.append('departmentId', query.departmentId);
-
-    return this.request(`/api/projects?${params.toString()}`);
-  }
-
-  async getProjectById(projectId: string): Promise<ApiResponse<Project>> {
-    return this.request(`/api/projects/${projectId}`);
-  }
-
-  async createProject(data: CreateProjectRequest): Promise<ApiResponse<Project>> {
-    return this.request('/api/projects', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-  }
-
-  async updateProject(projectId: string, updates: Partial<CreateProjectRequest>): Promise<ApiResponse<Project>> {
-    return this.request(`/api/projects/${projectId}`, {
-      method: 'PUT',
-      body: JSON.stringify(updates),
-    });
-  }
-
-  async deleteProject(projectId: string): Promise<ApiResponse<any>> {
-    return this.request(`/api/projects/${projectId}`, {
-      method: 'DELETE',
-    });
-  }
-
-  // Task endpoints
-  async getTasks(query?: PaginationQuery & SortQuery & FilterQuery): Promise<ApiResponse<Task[]>> {
-    const params = new URLSearchParams();
-    if (query?.page) params.append('page', query.page.toString());
-    if (query?.limit) params.append('limit', query.limit.toString());
-    if (query?.sortBy) params.append('sortBy', query.sortBy);
-    if (query?.sortOrder) params.append('sortOrder', query.sortOrder);
-    if (query?.search) params.append('search', query.search);
-    if (query?.status) params.append('status', query.status);
-    if (query?.projectId) params.append('projectId', query.projectId);
-
-    return this.request(`/api/tasks?${params.toString()}`);
-  }
-
-  async getTaskById(taskId: string): Promise<ApiResponse<Task>> {
-    return this.request(`/api/tasks/${taskId}`);
-  }
-
-  async createTask(data: CreateTaskRequest): Promise<ApiResponse<Task>> {
-    return this.request('/api/tasks', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-  }
-
-  async updateTask(taskId: string, updates: Partial<CreateTaskRequest>): Promise<ApiResponse<Task>> {
-    return this.request(`/api/tasks/${taskId}`, {
-      method: 'PUT',
-      body: JSON.stringify(updates),
-    });
-  }
-
-  async deleteTask(taskId: string): Promise<ApiResponse<any>> {
-    return this.request(`/api/tasks/${taskId}`, {
-      method: 'DELETE',
-    });
-  }
-
-  // Message endpoints
-  async getMessages(query?: PaginationQuery & FilterQuery): Promise<ApiResponse<Message[]>> {
-    const params = new URLSearchParams();
-    if (query?.page) params.append('page', query.page.toString());
-    if (query?.limit) params.append('limit', query.limit.toString());
-    if (query?.search) params.append('search', query.search);
-
-    return this.request(`/api/messages?${params.toString()}`);
-  }
-
-  async getMessageById(messageId: string): Promise<ApiResponse<Message>> {
-    return this.request(`/api/messages/${messageId}`);
-  }
-
-  async createMessage(data: CreateMessageRequest): Promise<ApiResponse<Message>> {
-    return this.request('/api/messages', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-  }
-
-  async markMessageAsRead(messageId: string): Promise<ApiResponse<Message>> {
-    return this.request(`/api/messages/${messageId}/read`, {
-      method: 'POST',
-    });
-  }
-
-  async deleteMessage(messageId: string): Promise<ApiResponse<any>> {
-    return this.request(`/api/messages/${messageId}`, {
-      method: 'DELETE',
-    });
-  }
-
-  // Employee management endpoints
-  async getEmployees(query?: PaginationQuery & SortQuery & FilterQuery): Promise<ApiResponse<User[]>> {
-    const params = new URLSearchParams();
-    if (query?.page) params.append('page', query.page.toString());
-    if (query?.limit) params.append('limit', query.limit.toString());
-    if (query?.departmentId) params.append('departmentId', query.departmentId);
-    if (query?.role) params.append('role', query.role);
-    if (query?.isActive !== undefined) params.append('isActive', query.isActive.toString());
-    if (query?.search) params.append('search', query.search);
-
-    return this.request(`/api/employees?${params.toString()}`);
-  }
-
-  async getEmployeeById(employeeId: string): Promise<ApiResponse<User>> {
-    return this.request(`/api/employees/${employeeId}`);
-  }
-
-  async createEmployee(data: Omit<RegisterRequest, 'companyId'>): Promise<ApiResponse<AuthResponse>> {
-    return this.request('/api/employees', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-  }
-
-  async updateEmployee(employeeId: string, updates: Partial<RegisterRequest>): Promise<ApiResponse<User>> {
-    return this.request(`/api/employees/${employeeId}`, {
-      method: 'PUT',
-      body: JSON.stringify(updates),
-    });
-  }
-
-  async deleteEmployee(employeeId: string): Promise<ApiResponse<any>> {
-    return this.request(`/api/employees/${employeeId}`, {
-      method: 'DELETE',
-    });
-  }
-
-  async getDepartments(): Promise<ApiResponse<any[]>> {
-    return this.request('/api/employees/departments');
-  }
-
-  async getManagers(): Promise<ApiResponse<any[]>> {
-    return this.request('/api/employees/managers');
-  }
-
-  // Attendance management endpoints
-  async getAttendance(query?: PaginationQuery & SortQuery & FilterQuery): Promise<ApiResponse<any[]>> {
-    const params = new URLSearchParams();
-    if (query?.page) params.append('page', query.page.toString());
-    if (query?.limit) params.append('limit', query.limit.toString());
-    if (query?.userId) params.append('userId', query.userId);
-    if (query?.departmentId) params.append('departmentId', query.departmentId);
-    if (query?.status) params.append('status', query.status);
-    if (query?.dateFrom) params.append('dateFrom', query.dateFrom);
-    if (query?.dateTo) params.append('dateTo', query.dateTo);
-    if (query?.search) params.append('search', query.search);
-
-    return this.request(`/api/attendance?${params.toString()}`);
-  }
-
-  async getAttendanceById(attendanceId: string): Promise<ApiResponse<any>> {
-    return this.request(`/api/attendance/${attendanceId}`);
-  }
-
-  async createAttendance(data: any): Promise<ApiResponse<any>> {
-    return this.request('/api/attendance', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-  }
-
-  async updateAttendance(attendanceId: string, updates: any): Promise<ApiResponse<any>> {
-    return this.request(`/api/attendance/${attendanceId}`, {
-      method: 'PUT',
-      body: JSON.stringify(updates),
-    });
-  }
-
-  async deleteAttendance(attendanceId: string): Promise<ApiResponse<any>> {
-    return this.request(`/api/attendance/${attendanceId}`, {
-      method: 'DELETE',
-    });
-  }
-
-  async checkIn(): Promise<ApiResponse<any>> {
+  async checkIn(data: { location?: string; notes?: string }): Promise<ApiResponse<any>> {
     return this.request('/api/attendance/check-in', {
       method: 'POST',
+      body: JSON.stringify(data),
     });
   }
 
-  async checkOut(): Promise<ApiResponse<any>> {
+  async checkOut(data: { location?: string; notes?: string }): Promise<ApiResponse<any>> {
     return this.request('/api/attendance/check-out', {
       method: 'POST',
-    });
-  }
-
-  async getTodayAttendance(): Promise<ApiResponse<any>> {
-    return this.request('/api/attendance/today');
-  }
-
-  async getAttendanceStats(dateFrom?: string, dateTo?: string): Promise<ApiResponse<any>> {
-    const params = new URLSearchParams();
-    if (dateFrom) params.append('dateFrom', dateFrom);
-    if (dateTo) params.append('dateTo', dateTo);
-
-    return this.request(`/api/attendance/stats?${params.toString()}`);
-  }
-
-  async checkInForUser(userId: string): Promise<ApiResponse<any>> {
-    return this.request(`/api/attendance/check-in/${userId}`, {
-      method: 'POST',
-    });
-  }
-
-  async checkOutForUser(userId: string): Promise<ApiResponse<any>> {
-    return this.request(`/api/attendance/check-out/${userId}`, {
-      method: 'POST',
-    });
-  }
-
-  // Settings management endpoints
-  async getDepartments(query?: PaginationQuery & SortQuery & FilterQuery): Promise<ApiResponse<any[]>> {
-    const params = new URLSearchParams();
-    if (query?.page) params.append('page', query.page.toString());
-    if (query?.limit) params.append('limit', query.limit.toString());
-    if (query?.search) params.append('search', query.search);
-    if (query?.isActive !== undefined) params.append('isActive', query.isActive.toString());
-
-    return this.request(`/api/settings/departments?${params.toString()}`);
-  }
-
-  async getDepartmentById(departmentId: string): Promise<ApiResponse<any>> {
-    return this.request(`/api/settings/departments/${departmentId}`);
-  }
-
-  async createDepartment(data: any): Promise<ApiResponse<any>> {
-    return this.request('/api/settings/departments', {
-      method: 'POST',
       body: JSON.stringify(data),
     });
   }
 
-  async updateDepartment(departmentId: string, updates: any): Promise<ApiResponse<any>> {
-    return this.request(`/api/settings/departments/${departmentId}`, {
-      method: 'PUT',
-      body: JSON.stringify(updates),
-    });
-  }
-
-  async deleteDepartment(departmentId: string): Promise<ApiResponse<any>> {
-    return this.request(`/api/settings/departments/${departmentId}`, {
-      method: 'DELETE',
-    });
-  }
-
-  async getDepartmentManagers(): Promise<ApiResponse<any[]>> {
-    return this.request('/api/settings/departments/managers');
-  }
-
-  async getAttendanceRules(): Promise<ApiResponse<any>> {
-    return this.request('/api/settings/attendance-rules');
-  }
-
-  async updateAttendanceRules(data: any): Promise<ApiResponse<any>> {
-    return this.request('/api/settings/attendance-rules', {
-      method: 'PUT',
-      body: JSON.stringify(data),
-    });
-  }
-
-  async resetAttendanceRules(): Promise<ApiResponse<any>> {
-    return this.request('/api/settings/attendance-rules/reset', {
-      method: 'POST',
-    });
-  }
-
-  // Leave management endpoints
-  async getLeaveRequests(query?: PaginationQuery & SortQuery & FilterQuery): Promise<ApiResponse<any[]>> {
-    const params = new URLSearchParams();
-    if (query?.page) params.append('page', query.page.toString());
-    if (query?.limit) params.append('limit', query.limit.toString());
-    if (query?.userId) params.append('userId', query.userId);
-    if (query?.type) params.append('type', query.type);
-    if (query?.status) params.append('status', query.status);
-    if (query?.dateFrom) params.append('dateFrom', query.dateFrom);
-    if (query?.dateTo) params.append('dateTo', query.dateTo);
-    if (query?.search) params.append('search', query.search);
-
-    return this.request(`/api/leave/requests?${params.toString()}`);
-  }
-
-  async getLeaveRequestById(leaveRequestId: string): Promise<ApiResponse<any>> {
-    return this.request(`/api/leave/requests/${leaveRequestId}`);
-  }
-
-  async createLeaveRequest(data: any): Promise<ApiResponse<any>> {
+  // Leave request endpoints
+  async createLeaveRequest(data: {
+    leaveType: string;
+    startDate: string;
+    endDate: string;
+    reason: string;
+    isHalfDay?: boolean;
+  }): Promise<ApiResponse<any>> {
     return this.request('/api/leave/requests', {
       method: 'POST',
       body: JSON.stringify(data),
     });
   }
 
-  async updateLeaveRequest(leaveRequestId: string, updates: any): Promise<ApiResponse<any>> {
-    return this.request(`/api/leave/requests/${leaveRequestId}`, {
+  // Additional attendance endpoints
+  async getAttendanceRecords(query: {
+    page?: number;
+    limit?: number;
+    userId?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    status?: string;
+    type?: string;
+  } = {}): Promise<ApiResponse<any[]>> {
+    const params = new URLSearchParams();
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params.append(key, value.toString());
+      }
+    });
+    const queryString = params.toString();
+    return this.request(`/api/attendance/records${queryString ? `?${queryString}` : ''}`);
+  }
+
+  async getUserAttendanceRecords(userId: string, query: {
+    page?: number;
+    limit?: number;
+    dateFrom?: string;
+    dateTo?: string;
+  } = {}): Promise<ApiResponse<any[]>> {
+    const params = new URLSearchParams();
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params.append(key, value.toString());
+      }
+    });
+    const queryString = params.toString();
+    return this.request(`/api/attendance/records/user/${userId}${queryString ? `?${queryString}` : ''}`);
+  }
+
+  async getTodayAttendance(): Promise<ApiResponse<any>> {
+    return this.request('/api/attendance/today');
+  }
+
+  async getAttendanceStats(query: {
+    userId?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    period?: string;
+  } = {}): Promise<ApiResponse<any>> {
+    const params = new URLSearchParams();
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params.append(key, value.toString());
+      }
+    });
+    const queryString = params.toString();
+    return this.request(`/api/attendance/stats${queryString ? `?${queryString}` : ''}`);
+  }
+
+  async updateAttendanceRecord(id: string, updates: {
+    checkInTime?: string;
+    checkOutTime?: string;
+    status?: string;
+    notes?: string;
+    location?: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request(`/api/attendance/records/${id}`, {
       method: 'PUT',
       body: JSON.stringify(updates),
     });
   }
 
-  async cancelLeaveRequest(leaveRequestId: string): Promise<ApiResponse<any>> {
-    return this.request(`/api/leave/requests/${leaveRequestId}/cancel`, {
-      method: 'POST',
-    });
-  }
-
-  async approveLeaveRequest(leaveRequestId: string, comments?: string): Promise<ApiResponse<any>> {
-    return this.request(`/api/leave/requests/${leaveRequestId}/approve`, {
-      method: 'POST',
-      body: JSON.stringify({ comments }),
-    });
-  }
-
-  async rejectLeaveRequest(leaveRequestId: string, rejectionReason: string): Promise<ApiResponse<any>> {
-    return this.request(`/api/leave/requests/${leaveRequestId}/reject`, {
-      method: 'POST',
-      body: JSON.stringify({ rejectionReason }),
-    });
-  }
-
-  async getLeaveStats(userId?: string): Promise<ApiResponse<any>> {
-    const params = new URLSearchParams();
-    if (userId) params.append('userId', userId);
-
-    return this.request(`/api/leave/stats?${params.toString()}`);
-  }
-
-  // Public holiday management endpoints
-  async getHolidays(query?: PaginationQuery & SortQuery & FilterQuery): Promise<ApiResponse<any[]>> {
-    const params = new URLSearchParams();
-    if (query?.page) params.append('page', query.page.toString());
-    if (query?.limit) params.append('limit', query.limit.toString());
-    if (query?.year) params.append('year', query.year.toString());
-    if (query?.isRecurring !== undefined) params.append('isRecurring', query.isRecurring.toString());
-    if (query?.search) params.append('search', query.search);
-
-    return this.request(`/api/leave/holidays?${params.toString()}`);
-  }
-
-  async getHolidayById(holidayId: string): Promise<ApiResponse<any>> {
-    return this.request(`/api/leave/holidays/${holidayId}`);
-  }
-
-  async createHoliday(data: any): Promise<ApiResponse<any>> {
-    return this.request('/api/leave/holidays', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-  }
-
-  async updateHoliday(holidayId: string, updates: any): Promise<ApiResponse<any>> {
-    return this.request(`/api/leave/holidays/${holidayId}`, {
-      method: 'PUT',
-      body: JSON.stringify(updates),
-    });
-  }
-
-  async deleteHoliday(holidayId: string): Promise<ApiResponse<any>> {
-    return this.request(`/api/leave/holidays/${holidayId}`, {
+  async deleteAttendanceRecord(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/attendance/records/${id}`, {
       method: 'DELETE',
     });
   }
 
-  async getUpcomingHolidays(limit?: number): Promise<ApiResponse<any[]>> {
+  async getLeaveRequests(query: {
+    page?: number;
+    limit?: number;
+    userId?: string;
+    status?: string;
+    leaveType?: string;
+    dateFrom?: string;
+    dateTo?: string;
+  } = {}): Promise<ApiResponse<any[]>> {
     const params = new URLSearchParams();
-    if (limit) params.append('limit', limit.toString());
-
-    return this.request(`/api/leave/holidays/upcoming?${params.toString()}`);
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params.append(key, value.toString());
+      }
+    });
+    const queryString = params.toString();
+    return this.request(`/api/leave/requests${queryString ? `?${queryString}` : ''}`);
   }
 
-  async createRecurringHolidays(year: number): Promise<ApiResponse<any>> {
-    return this.request('/api/leave/holidays/recurring', {
+  async getUserLeaveRequests(userId: string, query: {
+    page?: number;
+    limit?: number;
+    status?: string;
+    leaveType?: string;
+  } = {}): Promise<ApiResponse<any[]>> {
+    const params = new URLSearchParams();
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params.append(key, value.toString());
+      }
+    });
+    const queryString = params.toString();
+    return this.request(`/api/leave/requests/user/${userId}${queryString ? `?${queryString}` : ''}`);
+  }
+
+  async updateLeaveRequest(id: string, updates: {
+    status?: string;
+    reason?: string;
+    notes?: string;
+    approvedBy?: string;
+    approvedAt?: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request(`/api/leave/requests/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(updates),
+    });
+  }
+
+  async deleteLeaveRequest(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/leave/requests/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async getAttendanceSummary(): Promise<ApiResponse<any>> {
+    return this.request('/api/attendance/summary');
+  }
+
+  // Additional leave management endpoints
+  async getTeamLeaveRequests(managerId: string, query: {
+    page?: number;
+    limit?: number;
+    status?: string;
+    leaveType?: string;
+    dateFrom?: string;
+    dateTo?: string;
+  } = {}): Promise<ApiResponse<any[]>> {
+    const params = new URLSearchParams();
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params.append(key, value.toString());
+      }
+    });
+    const queryString = params.toString();
+    return this.request(`/api/leave/requests/team/${managerId}${queryString ? `?${queryString}` : ''}`);
+  }
+
+  async getLeaveStats(query: {
+    userId?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    period?: string;
+  } = {}): Promise<ApiResponse<any>> {
+    const params = new URLSearchParams();
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params.append(key, value.toString());
+      }
+    });
+    const queryString = params.toString();
+    return this.request(`/api/leave/stats${queryString ? `?${queryString}` : ''}`);
+  }
+
+  async getLeaveTypes(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/leave/types');
+  }
+
+  async getLeaveBalances(userId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/leave/balances/${userId}`);
+  }
+
+  async bulkApproveLeaveRequests(ids: string[], data: {
+    approvedBy: string;
+    notes?: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/leave/requests/bulk-approve', {
       method: 'POST',
-      body: JSON.stringify({ year }),
+      body: JSON.stringify({ ids, ...data }),
+    });
+  }
+
+  async bulkRejectLeaveRequests(ids: string[], data: {
+    reason: string;
+    rejectedBy: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/leave/requests/bulk-reject', {
+      method: 'POST',
+      body: JSON.stringify({ ids, ...data }),
+    });
+  }
+
+  async getLeaveCalendarEvents(query: {
+    userId?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    includeHolidays?: boolean;
+  } = {}): Promise<ApiResponse<any[]>> {
+    const params = new URLSearchParams();
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params.append(key, value.toString());
+      }
+    });
+    const queryString = params.toString();
+    return this.request(`/api/leave/calendar${queryString ? `?${queryString}` : ''}`);
+  }
+
+  async getLeaveAnalytics(query: {
+    userId?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    groupBy?: string;
+  } = {}): Promise<ApiResponse<any>> {
+    const params = new URLSearchParams();
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params.append(key, value.toString());
+      }
+    });
+    const queryString = params.toString();
+    return this.request(`/api/leave/analytics${queryString ? `?${queryString}` : ''}`);
+  }
+
+  // Employee endpoints
+  async getEmployees(query: PaginationQuery & FilterQuery = {}): Promise<ApiResponse<User[]>> {
+    const params = new URLSearchParams();
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params.append(key, value.toString());
+      }
+    });
+    const queryString = params.toString();
+    return this.request(`/api/employees${queryString ? `?${queryString}` : ''}`);
+  }
+
+  async getEmployee(id: string): Promise<ApiResponse<User>> {
+    return this.request(`/api/employees/${id}`);
+  }
+
+  async createEmployee(employeeData: RegisterRequest): Promise<ApiResponse<User>> {
+    return this.request('/api/employees', {
+      method: 'POST',
+      body: JSON.stringify(employeeData),
+    });
+  }
+
+  async updateEmployee(id: string, updates: Partial<RegisterRequest>): Promise<ApiResponse<User>> {
+    return this.request(`/api/employees/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(updates),
+    });
+  }
+
+  async deleteEmployee(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/employees/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // Department endpoints
+  async getDepartments(): Promise<ApiResponse<Department[]>> {
+    return this.request('/api/departments');
+  }
+
+  async getDepartment(id: string): Promise<ApiResponse<Department>> {
+    return this.request(`/api/departments/${id}`);
+  }
+
+  async createDepartment(departmentData: Omit<Department, 'id' | 'createdAt' | 'updatedAt' | 'companyId' | 'manager' | '_count'>): Promise<ApiResponse<Department>> {
+    return this.request('/api/departments', {
+      method: 'POST',
+      body: JSON.stringify(departmentData),
+    });
+  }
+
+  async updateDepartment(id: string, updates: Partial<Omit<Department, 'id' | 'createdAt' | 'updatedAt' | 'companyId' | 'manager' | '_count'>>): Promise<ApiResponse<Department>> {
+    return this.request(`/api/departments/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(updates),
+    });
+  }
+
+  async deleteDepartment(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/departments/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // Holiday endpoints
+  async getHolidays(query: PaginationQuery & FilterQuery = {}): Promise<ApiResponse<PublicHoliday[]>> {
+    const params = new URLSearchParams();
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params.append(key, value.toString());
+      }
+    });
+    const queryString = params.toString();
+    return this.request(`/api/holidays${queryString ? `?${queryString}` : ''}`);
+  }
+
+  async getHoliday(id: string): Promise<ApiResponse<PublicHoliday>> {
+    return this.request(`/api/holidays/${id}`);
+  }
+
+  async createHoliday(holidayData: Omit<PublicHoliday, 'id' | 'createdAt' | 'updatedAt'>): Promise<ApiResponse<PublicHoliday>> {
+    return this.request('/api/holidays', {
+      method: 'POST',
+      body: JSON.stringify(holidayData),
+    });
+  }
+
+  async updateHoliday(id: string, updates: Partial<Omit<PublicHoliday, 'id' | 'createdAt' | 'updatedAt'>>): Promise<ApiResponse<PublicHoliday>> {
+    return this.request(`/api/holidays/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(updates),
+    });
+  }
+
+  async deleteHoliday(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/holidays/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // Manager endpoints
+  async getDepartmentManagers(): Promise<ApiResponse<Array<{ id: string; firstName: string; lastName: string; email: string; role: string; position?: string }>>> {
+    return this.request('/api/managers');
+  }
+
+  // Attendance rules endpoints
+  async getAttendanceRules(): Promise<ApiResponse<AttendanceRules>> {
+    return this.request('/api/attendance-rules');
+  }
+
+  async updateAttendanceRules(rules: AttendanceRules): Promise<ApiResponse<AttendanceRules>> {
+    return this.request('/api/attendance-rules', {
+      method: 'PUT',
+      body: JSON.stringify(rules),
+    });
+  }
+
+  async resetAttendanceRules(): Promise<ApiResponse<AttendanceRules>> {
+    return this.request('/api/attendance-rules/reset', {
+      method: 'POST',
+    });
+  }
+
+  // Position endpoints
+  async getPositions(query: PaginationQuery & FilterQuery = {}): Promise<ApiResponse<Position[]>> {
+    const params = new URLSearchParams();
+    if (query.page) params.append('page', query.page.toString());
+    if (query.limit) params.append('limit', query.limit.toString());
+    if (query.search) params.append('search', query.search);
+    if (query.isActive !== undefined) params.append('isActive', query.isActive.toString());
+    if (query.departmentId) params.append('departmentId', query.departmentId);
+
+    const queryString = params.toString();
+    return this.request(`/api/positions${queryString ? `?${queryString}` : ''}`);
+  }
+
+  async getPosition(id: string): Promise<ApiResponse<Position>> {
+    return this.request(`/api/positions/${id}`);
+  }
+
+  async createPosition(positionData: Omit<Position, 'id' | 'createdAt' | 'updatedAt' | 'companyId' | 'department' | '_count'>): Promise<ApiResponse<Position>> {
+    return this.request('/api/positions', {
+      method: 'POST',
+      body: JSON.stringify(positionData),
+    });
+  }
+
+  async updatePosition(id: string, updates: Partial<Omit<Position, 'id' | 'createdAt' | 'updatedAt' | 'companyId' | 'department' | '_count'>>): Promise<ApiResponse<Position>> {
+    return this.request(`/api/positions/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(updates),
+    });
+  }
+
+  async deletePosition(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/positions/${id}`, {
+      method: 'DELETE',
     });
   }
 
@@ -1065,5 +838,3 @@ export function handleApiError(error: any): string {
   }
   return 'An unexpected error occurred';
 }
-
-

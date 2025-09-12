@@ -1,11 +1,11 @@
 "use client"
 
 import { useUser } from "@/lib/stores/auth-store"
-import { ClientOnly } from "@/components/client-only"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { getRoleDisplayName, getRoleBadgeColor, hasPermission } from "@/lib/role-utils"
+import { useAdminDashboard } from "@/lib/hooks/use-dashboard"
 import { 
   Users, 
   Clock, 
@@ -18,34 +18,45 @@ import {
   Settings,
   Briefcase,
   Calendar,
-  AlertCircle
+  AlertCircle,
+  RefreshCw
 } from "lucide-react"
 import Link from "next/link"
 
-function AdminDashboardContent() {
+export function AdminDashboard() {
   const user = useUser()
+  const { data: dashboardData, isLoading: loading, error, refetch } = useAdminDashboard()
 
   if (!user) return null
 
-  // Mock data - in real app, this would come from API calls
-  const stats = {
-    totalEmployees: 156,
-    todayAttendance: 142,
-    pendingRequests: 8,
-    activeProjects: 12,
-    totalDepartments: 8,
-    monthlyRevenue: 125000,
-    upcomingHolidays: 3,
-    systemAlerts: 2
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center space-y-4">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+          <p className="text-muted-foreground">Loading dashboard...</p>
+        </div>
+      </div>
+    )
   }
 
-  const recentActivities = [
-    { id: 1, action: "New employee onboarded", user: "John Doe", time: "2 hours ago", type: "success" },
-    { id: 2, action: "Leave request approved", user: "Jane Smith", time: "4 hours ago", type: "info" },
-    { id: 3, action: "Payroll processed", user: "System", time: "6 hours ago", type: "success" },
-    { id: 4, action: "Project deadline approaching", user: "Mobile App Project", time: "1 day ago", type: "warning" },
-    { id: 5, action: "System maintenance scheduled", user: "IT Team", time: "2 days ago", type: "info" }
-  ]
+  if (error) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center space-y-4">
+          <AlertCircle className="h-8 w-8 text-destructive mx-auto" />
+          <p className="text-destructive">{error.message || 'Failed to load dashboard data'}</p>
+          <Button onClick={() => refetch()}>
+            <RefreshCw className="mr-2 h-4 w-4" />
+            Retry
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  const stats = dashboardData?.stats || {}
+  const recentActivities = dashboardData?.recentActivities || []
 
   const getActivityIcon = (type: string) => {
     switch (type) {
@@ -94,9 +105,9 @@ function AdminDashboardContent() {
             <Clock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-xl sm:text-2xl font-bold">{stats.todayAttendance}</div>
+            <div className="text-xl sm:text-2xl font-bold">{stats.todayAttendance ?? 0}</div>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              {Math.round((stats.todayAttendance / stats.totalEmployees) * 100)}% attendance rate
+              {Math.round(((stats.todayAttendance ?? 0) / (stats.totalEmployees ?? 1)) * 100)}% attendance rate
             </p>
           </CardContent>
         </Card>
@@ -128,85 +139,6 @@ function AdminDashboardContent() {
         </Card>
       </div>
 
-      {/* Quick Actions */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Quick Actions</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {hasPermission(user.role, 'manage_users') && (
-              <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
-                <Link href="/employees">
-                  <UserPlus className="h-6 w-6 text-primary" />
-                  <div className="text-left">
-                    <div className="font-medium">Manage Employees</div>
-                    <div className="text-xs text-muted-foreground">Add, edit, or remove employees</div>
-                  </div>
-                </Link>
-              </Button>
-            )}
-
-            {hasPermission(user.role, 'manage_attendance') && (
-              <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
-                <Link href="/attendance">
-                  <Clock className="h-6 w-6 text-primary" />
-                  <div className="text-left">
-                    <div className="font-medium">Attendance</div>
-                    <div className="text-xs text-muted-foreground">Track and manage attendance</div>
-                  </div>
-                </Link>
-              </Button>
-            )}
-
-            {hasPermission(user.role, 'manage_payroll') && (
-              <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
-                <Link href="/payroll">
-                  <DollarSign className="h-6 w-6 text-primary" />
-                  <div className="text-left">
-                    <div className="font-medium">Payroll</div>
-                    <div className="text-xs text-muted-foreground">Manage salaries and benefits</div>
-                  </div>
-                </Link>
-              </Button>
-            )}
-
-            {hasPermission(user.role, 'manage_projects') && (
-              <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
-                <Link href="/projects">
-                  <FolderKanban className="h-6 w-6 text-primary" />
-                  <div className="text-left">
-                    <div className="font-medium">Projects</div>
-                    <div className="text-xs text-muted-foreground">Manage all projects</div>
-                  </div>
-                </Link>
-              </Button>
-            )}
-
-            {hasPermission(user.role, 'manage_jobs') && (
-              <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
-                <Link href="/jobs">
-                  <Briefcase className="h-6 w-6 text-primary" />
-                  <div className="text-left">
-                    <div className="font-medium">Job Postings</div>
-                    <div className="text-xs text-muted-foreground">Manage job openings</div>
-                  </div>
-                </Link>
-              </Button>
-            )}
-
-            <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
-              <Link href="/settings">
-                <Settings className="h-6 w-6 text-primary" />
-                <div className="text-left">
-                  <div className="font-medium">Settings</div>
-                  <div className="text-xs text-muted-foreground">System configuration</div>
-                </div>
-              </Link>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
 
       {/* Recent Activity & System Status */}
       <div className="grid lg:grid-cols-2 gap-6">
@@ -219,7 +151,7 @@ function AdminDashboardContent() {
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              {recentActivities.map((activity) => (
+              {recentActivities.map((activity: any) => (
                 <div key={activity.id} className="flex items-start space-x-3">
                   {getActivityIcon(activity.type)}
                   <div className="flex-1 min-w-0">
@@ -279,13 +211,5 @@ function AdminDashboardContent() {
         </Card>
       </div>
     </div>
-  )
-}
-
-export default function AdminDashboardPage() {
-  return (
-    <ClientOnly>
-      <AdminDashboardContent />
-    </ClientOnly>
   )
 }

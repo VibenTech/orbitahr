@@ -1,31 +1,49 @@
 "use client"
 
 import { useUser } from "@/lib/stores/auth-store"
-import { ClientOnly } from "@/components/client-only"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { getRoleDisplayName, getRoleBadgeColor, hasPermission } from "@/lib/role-utils"
-import { Clock, FolderKanban, User, Calendar, CheckCircle, DollarSign, FileText, MessageSquare, Target, TrendingUp } from "lucide-react"
+import { useEmployeeDashboard } from "@/lib/hooks/use-dashboard"
+import { Clock, FolderKanban, User, Calendar, CheckCircle, DollarSign, FileText, MessageSquare, Target, TrendingUp, AlertCircle, RefreshCw } from "lucide-react"
 import Link from "next/link"
 
-function EmployeeDashboardContent() {
+export function EmployeeDashboard() {
   const user = useUser()
+  const { data: dashboardData, isLoading: loading, error, refetch } = useEmployeeDashboard()
 
   if (!user) return null
 
-  // Mock data - in real app, this would come from API calls
-  const stats = {
-    hoursThisWeek: 38.5,
-    attendanceRate: 98.2,
-    activeProjects: 4,
-    leaveBalance: 12,
-    pendingTasks: 3,
-    completedTasks: 15,
-    upcomingDeadlines: 2,
-    performanceScore: 4.3
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center space-y-4">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+          <p className="text-muted-foreground">Loading dashboard...</p>
+        </div>
+      </div>
+    )
   }
 
+  if (error) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center space-y-4">
+          <AlertCircle className="h-8 w-8 text-destructive mx-auto" />
+          <p className="text-destructive">{error.message || 'Failed to load dashboard data'}</p>
+          <Button onClick={() => refetch()}>
+            <RefreshCw className="mr-2 h-4 w-4" />
+            Retry
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  const stats = dashboardData?.stats || {}
+
+  // Mock data for tasks and events (these would come from separate APIs)
   const recentTasks = [
     { id: 1, title: "Complete user authentication", project: "Mobile App Project", status: "in_progress", dueDate: "Today", priority: "high" },
     { id: 2, title: "Review design mockups", project: "Website Redesign", status: "pending", dueDate: "Tomorrow", priority: "medium" },
@@ -136,61 +154,6 @@ function EmployeeDashboardContent() {
         </Card>
       </div>
 
-      {/* Quick Actions */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Quick Actions</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {hasPermission(user.role, 'manage_own_attendance') && (
-              <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
-                <Link href="/attendance">
-                  <Clock className="h-6 w-6 text-primary" />
-                  <div className="text-left">
-                    <div className="font-medium">My Attendance</div>
-                    <div className="text-xs text-muted-foreground">Check in/out and view records</div>
-                  </div>
-                </Link>
-              </Button>
-            )}
-
-            {hasPermission(user.role, 'view_assigned_tasks') && (
-              <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
-                <Link href="/projects">
-                  <FolderKanban className="h-6 w-6 text-primary" />
-                  <div className="text-left">
-                    <div className="font-medium">My Projects</div>
-                    <div className="text-xs text-muted-foreground">View assigned projects</div>
-                  </div>
-                </Link>
-              </Button>
-            )}
-
-            {hasPermission(user.role, 'view_own_payroll') && (
-              <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
-                <Link href="/payroll">
-                  <DollarSign className="h-6 w-6 text-primary" />
-                  <div className="text-left">
-                    <div className="font-medium">My Payroll</div>
-                    <div className="text-xs text-muted-foreground">View payslips and benefits</div>
-                  </div>
-                </Link>
-              </Button>
-            )}
-
-            <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
-              <Link href="/leave">
-                <Calendar className="h-6 w-6 text-primary" />
-                <div className="text-left">
-                  <div className="font-medium">Leave Management</div>
-                  <div className="text-xs text-muted-foreground">Request and track leave</div>
-                </div>
-              </Link>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
 
       {/* Recent Activity & Upcoming */}
       <div className="grid lg:grid-cols-2 gap-6">
@@ -256,34 +219,34 @@ function EmployeeDashboardContent() {
         <CardContent>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             <div className="text-center">
-              <div className="text-2xl font-bold text-primary">{stats.completedTasks}</div>
+              <div className="text-2xl font-bold text-primary">{stats.completedTasks ?? 0}</div>
               <p className="text-sm text-muted-foreground">Tasks Completed</p>
               <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
                 <div 
                   className="bg-primary h-2 rounded-full" 
-                  style={{ width: `${Math.min((stats.completedTasks / 20) * 100, 100)}%` }}
+                  style={{ width: `${Math.min(((stats.completedTasks ?? 0) / 20) * 100, 100)}%` }}
                 ></div>
               </div>
             </div>
             
             <div className="text-center">
-              <div className="text-2xl font-bold text-green-600">{stats.performanceScore}/5</div>
+              <div className="text-2xl font-bold text-green-600">{stats.performanceScore ?? 0}/5</div>
               <p className="text-sm text-muted-foreground">Performance Score</p>
               <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
                 <div 
                   className="bg-green-600 h-2 rounded-full" 
-                  style={{ width: `${(stats.performanceScore / 5) * 100}%` }}
+                  style={{ width: `${((stats.performanceScore ?? 0) / 5) * 100}%` }}
                 ></div>
               </div>
             </div>
             
             <div className="text-center">
-              <div className="text-2xl font-bold text-orange-600">{stats.pendingTasks}</div>
+              <div className="text-2xl font-bold text-orange-600">{stats.pendingTasks ?? 0}</div>
               <p className="text-sm text-muted-foreground">Pending Tasks</p>
               <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
                 <div 
                   className="bg-orange-600 h-2 rounded-full" 
-                  style={{ width: `${Math.min((stats.pendingTasks / 10) * 100, 100)}%` }}
+                  style={{ width: `${Math.min(((stats.pendingTasks ?? 0) / 10) * 100, 100)}%` }}
                 ></div>
               </div>
             </div>
@@ -291,13 +254,5 @@ function EmployeeDashboardContent() {
         </CardContent>
       </Card>
     </div>
-  )
-}
-
-export default function EmployeeDashboardPage() {
-  return (
-    <ClientOnly>
-      <EmployeeDashboardContent />
-    </ClientOnly>
   )
 }

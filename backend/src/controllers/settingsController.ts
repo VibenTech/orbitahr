@@ -1,6 +1,6 @@
-import { Request, Response } from 'express';
-import { DepartmentService, CreateDepartmentData, UpdateDepartmentData, DepartmentFilters } from '../services/departmentService';
-import { AttendanceRulesService, AttendanceRulesData } from '../services/attendanceRulesService';
+import type { Request, Response } from 'express';
+import { DepartmentService, type CreateDepartmentData, type UpdateDepartmentData, type DepartmentFilters } from '../services/departmentService';
+import { AttendanceRulesService, type AttendanceRulesData } from '../services/attendanceRulesService';
 import { successResponse, errorResponse } from '../utils/response';
 
 export class SettingsController {

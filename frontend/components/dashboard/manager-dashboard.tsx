@@ -1,11 +1,11 @@
 "use client"
 
 import { useUser } from "@/lib/stores/auth-store"
-import { ClientOnly } from "@/components/client-only"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { getRoleDisplayName, getRoleBadgeColor, hasPermission } from "@/lib/role-utils"
+import { useManagerDashboard } from "@/lib/hooks/use-dashboard"
 import { 
   Users, 
   Clock, 
@@ -16,27 +16,46 @@ import {
   Calendar,
   Target,
   TrendingUp,
-  AlertTriangle
+  AlertTriangle,
+  RefreshCw
 } from "lucide-react"
 import Link from "next/link"
 
-function ManagerDashboardContent() {
+export function ManagerDashboard() {
   const user = useUser()
+  const { data: dashboardData, isLoading: loading, error, refetch } = useManagerDashboard()
 
   if (!user) return null
 
-  // Mock data - in real app, this would come from API calls
-  const stats = {
-    teamSize: 12,
-    teamAttendance: 11,
-    teamProjects: 5,
-    pendingApprovals: 3,
-    teamProductivity: 87,
-    overdueTasks: 2,
-    upcomingDeadlines: 4,
-    teamSatisfaction: 4.2
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center space-y-4">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+          <p className="text-muted-foreground">Loading dashboard...</p>
+        </div>
+      </div>
+    )
   }
 
+  if (error) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center space-y-4">
+          <AlertTriangle className="h-8 w-8 text-destructive mx-auto" />
+          <p className="text-destructive">{error.message || 'Failed to load dashboard data'}</p>
+          <Button onClick={() => refetch()}>
+            <RefreshCw className="mr-2 h-4 w-4" />
+            Retry
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  const stats = dashboardData?.stats || {}
+
+  // Mock data for team members and tasks (these would come from separate APIs)
   const teamMembers = [
     { id: 1, name: "Alice Johnson", role: "Senior Developer", status: "present", project: "Mobile App" },
     { id: 2, name: "Bob Smith", role: "UI Designer", status: "present", project: "Website Redesign" },
@@ -142,61 +161,6 @@ function ManagerDashboardContent() {
         </Card>
       </div>
 
-      {/* Quick Actions */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Quick Actions</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {hasPermission(user.role, 'view_team_data') && (
-              <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
-                <Link href="/team">
-                  <Users className="h-6 w-6 text-primary" />
-                  <div className="text-left">
-                    <div className="font-medium">Team Overview</div>
-                    <div className="text-xs text-muted-foreground">View team performance</div>
-                  </div>
-                </Link>
-              </Button>
-            )}
-
-            {hasPermission(user.role, 'manage_team_attendance') && (
-              <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
-                <Link href="/attendance">
-                  <Clock className="h-6 w-6 text-primary" />
-                  <div className="text-left">
-                    <div className="font-medium">Team Attendance</div>
-                    <div className="text-xs text-muted-foreground">Track team attendance</div>
-                  </div>
-                </Link>
-              </Button>
-            )}
-
-            {hasPermission(user.role, 'manage_team_projects') && (
-              <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
-                <Link href="/projects">
-                  <FolderKanban className="h-6 w-6 text-primary" />
-                  <div className="text-left">
-                    <div className="font-medium">Team Projects</div>
-                    <div className="text-xs text-muted-foreground">Manage team projects</div>
-                  </div>
-                </Link>
-              </Button>
-            )}
-
-            <Button asChild variant="outline" className="h-auto p-4 flex flex-col items-start space-y-2">
-              <Link href="/reports">
-                <BarChart3 className="h-6 w-6 text-primary" />
-                <div className="text-left">
-                  <div className="font-medium">Team Reports</div>
-                  <div className="text-xs text-muted-foreground">Generate team reports</div>
-                </div>
-              </Link>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
 
       {/* Team Status & Upcoming Tasks */}
       <div className="grid lg:grid-cols-2 gap-6">
@@ -305,13 +269,5 @@ function ManagerDashboardContent() {
         </CardContent>
       </Card>
     </div>
-  )
-}
-
-export default function ManagerDashboardPage() {
-  return (
-    <ClientOnly>
-      <ManagerDashboardContent />
-    </ClientOnly>
   )
 }

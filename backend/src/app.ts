@@ -13,6 +13,12 @@ import attendanceRoutes from './routes/attendance';
 import settingsRoutes from './routes/settings';
 import leaveRoutes from './routes/leave';
 import testRoutes from './routes/tests';
+import dashboardRoutes from './routes/dashboard';
+import departmentRoutes from './routes/departments';
+import holidayRoutes from './routes/holidays';
+import managerRoutes from './routes/managers';
+import attendanceRulesRoutes from './routes/attendance-rules';
+import positionRoutes from './routes/positions';
 
 const app = express();
 
@@ -122,6 +128,12 @@ app.use('/api/attendance', attendanceRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/leave', leaveRoutes);
 app.use('/api/tests', testRoutes);
+app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/departments', departmentRoutes);
+app.use('/api/holidays', holidayRoutes);
+app.use('/api/managers', managerRoutes);
+app.use('/api/attendance-rules', attendanceRulesRoutes);
+app.use('/api/positions', positionRoutes);
 
 // 404 handler
 app.use((req, res) => {

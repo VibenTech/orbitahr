@@ -591,7 +591,7 @@ export default function WorkSyncProLanding() {
           </div>
 
           <div className="border-t border-secondary-foreground/20 mt-12 pt-8 text-center text-secondary-foreground/60 animate-in fade-in duration-700 delay-500">
-            <p>&copy; 2024 WorkSyncPro. All rights reserved.</p>
+            <p>&copy; 2025 WorkSyncPro. All rights reserved.</p>
           </div>
         </div>
       </footer>

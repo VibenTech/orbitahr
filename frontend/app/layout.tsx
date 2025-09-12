@@ -2,6 +2,7 @@ import type React from "react"
 import type { Metadata, Viewport } from "next"
 import "./globals.css"
 import { StoreProvider } from "@/components/providers/store-provider"
+import { QueryProvider } from "@/components/providers/query-provider"
 import { ConditionalDashboardLayout } from "@/components/layout/conditional-dashboard-layout"
 
 export const metadata: Metadata = {
@@ -41,11 +42,13 @@ export default function RootLayout({
         <meta name="theme-color" content="#059669" />
       </head>
       <body className="font-sans">
-        <StoreProvider>
-          <ConditionalDashboardLayout>
-            {children}
-          </ConditionalDashboardLayout>
-        </StoreProvider>
+        <QueryProvider>
+          <StoreProvider>
+            <ConditionalDashboardLayout>
+              {children}
+            </ConditionalDashboardLayout>
+          </StoreProvider>
+        </QueryProvider>
       </body>
     </html>
   )

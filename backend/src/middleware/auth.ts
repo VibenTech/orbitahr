@@ -99,8 +99,10 @@ export const requireRole = (allowedRoles: UserRole[]) => {
 };
 
 export const requireAdmin = requireRole([UserRole.ADMIN]);
+export const requireManager = requireRole([UserRole.ADMIN, UserRole.MANAGER]);
 export const requireManagerOrAdmin = requireRole([UserRole.ADMIN, UserRole.MANAGER]);
 export const requireHR = requireRole([UserRole.ADMIN, UserRole.HR]);
+export const requireEmployee = requireRole([UserRole.ADMIN, UserRole.MANAGER, UserRole.HR, UserRole.EMPLOYEE]);
 export const requireAnyRole = requireRole([UserRole.ADMIN, UserRole.MANAGER, UserRole.HR, UserRole.EMPLOYEE]);
 
 // Company isolation middleware - ensures users can only access data from their company

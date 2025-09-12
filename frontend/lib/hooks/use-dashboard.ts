@@ -1,0 +1,268 @@
+"use client"
+
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { apiClient } from "@/lib/api"
+import { toast } from "sonner"
+
+// Query Keys
+export const dashboardKeys = {
+  all: ['dashboard'] as const,
+  admin: () => [...dashboardKeys.all, 'admin'] as const,
+  hr: () => [...dashboardKeys.all, 'hr'] as const,
+  manager: () => [...dashboardKeys.all, 'manager'] as const,
+  employee: () => [...dashboardKeys.all, 'employee'] as const,
+  stats: () => [...dashboardKeys.all, 'stats'] as const,
+  recentActivities: () => [...dashboardKeys.all, 'recentActivities'] as const,
+  upcomingEvents: () => [...dashboardKeys.all, 'upcomingEvents'] as const,
+  notifications: () => [...dashboardKeys.all, 'notifications'] as const,
+}
+
+// Admin Dashboard Hooks
+export function useAdminDashboard() {
+  return useQuery({
+    queryKey: dashboardKeys.admin(),
+    queryFn: async () => {
+      const response = await apiClient.getAdminDashboard()
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch admin dashboard data')
+      }
+      return response.data
+    },
+    staleTime: 2 * 60 * 1000, // 2 minutes
+    refetchOnWindowFocus: true,
+  })
+}
+
+// HR Dashboard Hooks
+export function useHRDashboard() {
+  return useQuery({
+    queryKey: dashboardKeys.hr(),
+    queryFn: async () => {
+      const response = await apiClient.getHRDashboard()
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch HR dashboard data')
+      }
+      return response.data
+    },
+    staleTime: 2 * 60 * 1000, // 2 minutes
+    refetchOnWindowFocus: true,
+  })
+}
+
+// Manager Dashboard Hooks
+export function useManagerDashboard() {
+  return useQuery({
+    queryKey: dashboardKeys.manager(),
+    queryFn: async () => {
+      const response = await apiClient.getManagerDashboard()
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch manager dashboard data')
+      }
+      return response.data
+    },
+    staleTime: 2 * 60 * 1000, // 2 minutes
+    refetchOnWindowFocus: true,
+  })
+}
+
+// Employee Dashboard Hooks
+export function useEmployeeDashboard() {
+  return useQuery({
+    queryKey: dashboardKeys.employee(),
+    queryFn: async () => {
+      const response = await apiClient.getEmployeeDashboard()
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch employee dashboard data')
+      }
+      return response.data
+    },
+    staleTime: 2 * 60 * 1000, // 2 minutes
+    refetchOnWindowFocus: true,
+  })
+}
+
+// General Dashboard Stats
+export function useDashboardStats() {
+  return useQuery({
+    queryKey: dashboardKeys.stats(),
+    queryFn: async () => {
+      const response = await apiClient.getDashboardStats()
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch dashboard stats')
+      }
+      return response.data
+    },
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  })
+}
+
+// Recent Activities
+export function useRecentActivities() {
+  return useQuery({
+    queryKey: dashboardKeys.recentActivities(),
+    queryFn: async () => {
+      const response = await apiClient.getRecentActivities()
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch recent activities')
+      }
+      return response.data || []
+    },
+    staleTime: 1 * 60 * 1000, // 1 minute
+  })
+}
+
+// Upcoming Events
+export function useUpcomingEvents() {
+  return useQuery({
+    queryKey: dashboardKeys.upcomingEvents(),
+    queryFn: async () => {
+      const response = await apiClient.getUpcomingEvents()
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch upcoming events')
+      }
+      return response.data || []
+    },
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  })
+}
+
+// Notifications
+export function useNotifications() {
+  return useQuery({
+    queryKey: dashboardKeys.notifications(),
+    queryFn: async () => {
+      const response = await apiClient.getNotifications()
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch notifications')
+      }
+      return response.data || []
+    },
+    staleTime: 30 * 1000, // 30 seconds
+    refetchInterval: 60 * 1000, // Refetch every minute
+  })
+}
+
+// Notification Mutations
+export function useMarkNotificationAsRead() {
+  const queryClient = useQueryClient()
+  
+  return useMutation({
+    mutationFn: async (notificationId: string) => {
+      const response = await apiClient.markNotificationAsRead(notificationId)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to mark notification as read')
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.notifications() })
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to mark notification as read')
+    },
+  })
+}
+
+export function useDeleteNotification() {
+  const queryClient = useQueryClient()
+  
+  return useMutation({
+    mutationFn: async (notificationId: string) => {
+      const response = await apiClient.deleteNotification(notificationId)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to delete notification')
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.notifications() })
+      toast.success('Notification deleted successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to delete notification')
+    },
+  })
+}
+
+// Attendance Mutations
+export function useCheckIn() {
+  const queryClient = useQueryClient()
+  
+  return useMutation({
+    mutationFn: async (data: { location?: string; notes?: string }) => {
+      const response = await apiClient.checkIn(data)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to check in')
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      // Invalidate all dashboard queries to refresh data
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all })
+      toast.success('Checked in successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to check in')
+    },
+  })
+}
+
+export function useCheckOut() {
+  const queryClient = useQueryClient()
+  
+  return useMutation({
+    mutationFn: async (data: { location?: string; notes?: string }) => {
+      const response = await apiClient.checkOut(data)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to check out')
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      // Invalidate all dashboard queries to refresh data
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all })
+      toast.success('Checked out successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to check out')
+    },
+  })
+}
+
+// Leave Request Mutations
+export function useCreateLeaveRequest() {
+  const queryClient = useQueryClient()
+  
+  return useMutation({
+    mutationFn: async (data: {
+      leaveType: string
+      startDate: string
+      endDate: string
+      reason: string
+      isHalfDay?: boolean
+    }) => {
+      const response = await apiClient.createLeaveRequest(data)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to create leave request')
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      // Invalidate all dashboard queries to refresh data
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all })
+      toast.success('Leave request created successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to create leave request')
+    },
+  })
+}
+
+// Utility function to invalidate all dashboard data
+export function useInvalidateDashboard() {
+  const queryClient = useQueryClient()
+  
+  return () => {
+    queryClient.invalidateQueries({ queryKey: dashboardKeys.all })
+  }
+}

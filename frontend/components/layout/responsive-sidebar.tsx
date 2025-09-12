@@ -39,6 +39,7 @@ import {
 import { useAuthStore } from "@/lib/stores/auth-store"
 import { useNavigationStore } from "@/lib/stores/navigation-store"
 import { ROLE_NAVIGATION_ITEMS } from "@/lib/role-utils"
+import { NotificationModal, useNotifications } from "@/components/ui/notification-modal"
 
 interface DashboardLayoutProps {
   children: React.ReactNode
@@ -50,6 +51,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const { user, logout } = useAuthStore()
   const { sidebarOpen, sidebarCollapsed, toggleSidebar, toggleCollapsed } = useNavigationStore()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const { notifications, unreadCount, markAsRead, markAllAsRead, deleteNotification } = useNotifications()
 
   // Get role-based navigation items
   const getNavigationItems = () => {
@@ -124,12 +126,13 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           {/* Right Side */}
           <div className="flex items-center space-x-3">
             {/* Notifications */}
-            <Button variant="ghost" size="icon" className="relative hover:bg-muted/50 transition-colors duration-200">
-              <Bell className="h-5 w-5" />
-              <Badge className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-xs bg-primary text-primary-foreground">
-                3
-              </Badge>
-            </Button>
+            <NotificationModal
+              notifications={notifications}
+              onMarkAsRead={markAsRead}
+              onMarkAllAsRead={markAllAsRead}
+              onDelete={deleteNotification}
+              unreadCount={unreadCount}
+            />
 
             {/* User Menu */}
             <DropdownMenu>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -24,129 +24,57 @@ import {
   Home,
   Globe,
   CreditCard,
-  TrendingUp
+  TrendingUp,
+  RefreshCw
 } from "lucide-react"
 import Link from "next/link"
-import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
+import { useEmployee, useDeleteEmployee } from "@/lib/hooks/use-employees"
 import { toast } from "sonner"
 
-interface Employee {
-  id: string
-  firstName: string
-  lastName: string
-  email: string
-  phone?: string
-  position?: string
-  role: string
-  avatar?: string
-  department?: {
-    id: string
-    name: string
-  }
-  manager?: {
-    id: string
-    firstName: string
-    lastName: string
-    email: string
-  }
-  hireDate: string
-  dateOfBirth?: string
-  address?: string
-  city?: string
-  country?: string
-  isActive: boolean
-  jobType?: 'ONSITE' | 'REMOTE' | 'HYBRID'
-  workingHours?: number
-  basicSalary?: number
-  salary?: number
-  company?: {
-    id: string
-    name: string
-  }
-  salaryAllowances?: Array<{
-    id: string
-    name: string
-    amount: number
-    isActive: boolean
-  }>
-  createdAt?: string
-  updatedAt?: string
-}
-
-export default function EmployeeDetailPage() {
+export default function EmployeeProfilePage() {
   const params = useParams()
   const router = useRouter()
-  const user = useUser()
-  const [employee, setEmployee] = useState<Employee | null>(null)
-  const [loading, setLoading] = useState(true)
+  const currentUser = useUser()
+  const [showDeleteModal, setShowDeleteModal] = useState(false)
 
   const employeeId = params.id as string
 
-  useEffect(() => {
-    if (employeeId) {
-      loadEmployee()
-    }
-  }, [employeeId])
+  // React Query hooks
+  const { data: employee, isLoading, error, refetch } = useEmployee(employeeId)
+  const deleteEmployeeMutation = useDeleteEmployee()
 
-  const loadEmployee = async () => {
-    try {
-      setLoading(true)
-      const response = await apiClient.getEmployeeById(employeeId)
-      
-      if (response.success && response.data) {
-        setEmployee(response.data)
-      } else {
-        toast.error(response.message || 'Employee not found')
-        router.push('/employees')
-      }
-    } catch (error) {
-      console.error('Error loading employee:', error)
-      toast.error('Failed to load employee details')
-      router.push('/employees')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleDelete = async () => {
+  // Handle employee deletion
+  const handleDeleteEmployee = async () => {
     if (!employee) return
     
-    if (confirm(`Are you sure you want to delete ${employee.firstName} ${employee.lastName}?`)) {
-      try {
-        const response = await apiClient.deleteEmployee(employee.id)
-        
-        if (response.success) {
-          toast.success('Employee deleted successfully')
-          router.push('/employees')
-        } else {
-          toast.error(response.message || 'Failed to delete employee')
-        }
-      } catch (error) {
-        console.error('Error deleting employee:', error)
-        toast.error('Failed to delete employee')
-      }
+    try {
+      await deleteEmployeeMutation.mutateAsync(employee.id)
+      toast.success('Employee deleted successfully!')
+      router.push('/employees')
+    } catch (error) {
+      // Error is handled by the mutation
     }
   }
 
-  const getStatusBadge = (isActive: boolean) => {
-    return isActive 
-      ? "bg-green-100 text-green-800 hover:bg-green-200" 
-      : "bg-red-100 text-red-800 hover:bg-red-200"
-  }
-
-  const getRoleBadge = (role: string) => {
-    const variants = {
-      ADMIN: "bg-purple-100 text-purple-800",
-      MANAGER: "bg-blue-100 text-blue-800", 
-      HR: "bg-orange-100 text-orange-800",
-      EMPLOYEE: "bg-gray-100 text-gray-800"
+  // Get role badge color
+  const getRoleBadgeColor = (role: string) => {
+    switch (role) {
+      case 'ADMIN': return 'bg-red-100 text-red-800'
+      case 'MANAGER': return 'bg-blue-100 text-blue-800'
+      case 'HR': return 'bg-green-100 text-green-800'
+      case 'EMPLOYEE': return 'bg-gray-100 text-gray-800'
+      default: return 'bg-gray-100 text-gray-800'
     }
-    return variants[role as keyof typeof variants] || variants.EMPLOYEE
   }
 
-  const formatDate = (dateString?: string) => {
-    if (!dateString) return 'N/A'
+  // Get status badge color
+  const getStatusBadgeColor = (isActive: boolean) => {
+    return isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+  }
+
+  // Format date
+  const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'long',
@@ -154,13 +82,10 @@ export default function EmployeeDetailPage() {
     })
   }
 
-  const getInitials = (firstName: string, lastName: string) => {
-    return `${firstName[0]}${lastName[0]}`.toUpperCase()
-  }
-
+  // Calculate tenure
   const calculateTenure = (hireDate: string) => {
-    const now = new Date()
     const hire = new Date(hireDate)
+    const now = new Date()
     const diffTime = Math.abs(now.getTime() - hire.getTime())
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
     const years = Math.floor(diffDays / 365)
@@ -168,45 +93,40 @@ export default function EmployeeDetailPage() {
     
     if (years > 0) {
       return `${years} year${years > 1 ? 's' : ''} ${months > 0 ? `and ${months} month${months > 1 ? 's' : ''}` : ''}`
+    } else if (months > 0) {
+      return `${months} month${months > 1 ? 's' : ''}`
+    } else {
+      return `${diffDays} day${diffDays > 1 ? 's' : ''}`
     }
-    return `${months} month${months > 1 ? 's' : ''}`
   }
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD'
-    }).format(amount)
-  }
-
-  const getJobTypeBadge = (jobType?: string) => {
-    const variants = {
-      ONSITE: "bg-blue-100 text-blue-800",
-      REMOTE: "bg-green-100 text-green-800",
-      HYBRID: "bg-purple-100 text-purple-800"
-    }
-    return variants[jobType as keyof typeof variants] || "bg-gray-100 text-gray-800"
-  }
-
-  const calculateTotalSalary = () => {
-    if (!employee) return 0
-    const basic = employee.basicSalary || 0
-    const allowances = employee.salaryAllowances?.reduce((sum, allowance) => sum + allowance.amount, 0) || 0
-    return basic + allowances
-  }
-
-  const getFullAddress = () => {
-    if (!employee) return 'N/A'
-    const parts = [employee.address, employee.city, employee.country].filter(Boolean)
-    return parts.length > 0 ? parts.join(', ') : 'N/A'
-  }
-
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+        <div className="text-center space-y-4">
+          <RefreshCw className="h-8 w-8 animate-spin mx-auto" />
           <p className="text-muted-foreground">Loading employee details...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center space-y-4">
+          <div className="text-red-500 text-lg">Failed to load employee</div>
+          <p className="text-muted-foreground">{error.message}</p>
+          <div className="flex gap-2 justify-center">
+            <Button onClick={() => refetch()}>
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Try Again
+            </Button>
+            <Button variant="outline" onClick={() => router.push('/employees')}>
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Back to Employees
+            </Button>
+          </div>
         </div>
       </div>
     )
@@ -214,256 +134,81 @@ export default function EmployeeDetailPage() {
 
   if (!employee) {
     return (
-      <div className="text-center py-8">
-        <p className="text-muted-foreground">Employee not found</p>
-        <Button asChild className="mt-4">
-          <Link href="/employees">Back to Employees</Link>
-        </Button>
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center space-y-4">
+          <User className="h-12 w-12 text-muted-foreground mx-auto" />
+          <div className="text-lg font-semibold">Employee not found</div>
+          <p className="text-muted-foreground">The employee you're looking for doesn't exist.</p>
+          <Button variant="outline" onClick={() => router.push('/employees')}>
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Employees
+          </Button>
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="space-y-4 md:space-y-6 p-4 md:p-6">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex items-center justify-between">
         <div className="flex items-center space-x-4">
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/employees">
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Back
-            </Link>
+          <Button variant="outline" size="sm" onClick={() => router.push('/employees')}>
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back
           </Button>
           <div>
-            <h1 className="font-serif font-bold text-2xl sm:text-3xl">
-              {employee.firstName} {employee.lastName}
-            </h1>
-            <p className="text-muted-foreground text-sm sm:text-base">
-              {employee.position || 'Employee'}
-            </p>
+            <h1 className="text-3xl font-bold">{employee.firstName} {employee.lastName}</h1>
+            <p className="text-muted-foreground">{employee.position || 'No position specified'}</p>
           </div>
         </div>
-        <div className="flex flex-col sm:flex-row gap-2">
-          <Button variant="outline" asChild className="w-full sm:w-auto">
-            <Link href={`/employees/${employee.id}/edit`}>
-              <Edit className="mr-2 h-4 w-4" />
-              Edit
-            </Link>
+        <div className="flex items-center space-x-2">
+          <Button variant="outline" onClick={() => refetch()}>
+            <RefreshCw className="mr-2 h-4 w-4" />
+            Refresh
           </Button>
-          {(user?.role === 'ADMIN' || user?.role === 'HR') && (
-            <Button variant="destructive" onClick={handleDelete} className="w-full sm:w-auto">
+          <Button variant="outline">
+            <Edit className="mr-2 h-4 w-4" />
+            Edit
+          </Button>
+          <Button 
+            variant="destructive" 
+            onClick={() => setShowDeleteModal(true)}
+            disabled={deleteEmployeeMutation.isPending}
+          >
+            {deleteEmployeeMutation.isPending ? (
+              <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
               <Trash2 className="mr-2 h-4 w-4" />
-              Delete
-            </Button>
-          )}
+            )}
+            Delete
+          </Button>
         </div>
       </div>
 
-      {/* Mobile: Stack all cards vertically */}
-      <div className="lg:hidden space-y-4">
-        {/* Basic Information Card */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <User className="h-5 w-5" />
-              Basic Information
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center space-x-4">
-              <Avatar className="h-16 w-16">
-                <AvatarImage src={employee.avatar || "/placeholder.svg"} />
-                <AvatarFallback className="text-lg">
-                  {getInitials(employee.firstName, employee.lastName)}
-                </AvatarFallback>
-              </Avatar>
-              <div className="flex-1 min-w-0">
-                <h3 className="text-lg font-semibold truncate">
-                  {employee.firstName} {employee.lastName}
-                </h3>
-                <p className="text-muted-foreground text-sm truncate">{employee.email}</p>
-                <div className="flex flex-wrap gap-2 mt-2">
-                  <Badge className={getRoleBadge(employee.role)}>
-                    {employee.role}
-                  </Badge>
-                  <Badge className={getStatusBadge(employee.isActive)}>
-                    {employee.isActive ? 'Active' : 'Inactive'}
-                  </Badge>
-                  {employee.jobType && (
-                    <Badge className={getJobTypeBadge(employee.jobType)}>
-                      {employee.jobType}
-                    </Badge>
-                  )}
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Contact Information Card */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Mail className="h-5 w-5" />
-              Contact Information
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex items-center gap-3">
-              <Mail className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-              <span className="text-sm break-all">{employee.email}</span>
-            </div>
-            {employee.phone && (
-              <div className="flex items-center gap-3">
-                <Phone className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                <span className="text-sm">{employee.phone}</span>
-              </div>
-            )}
-            <div className="flex items-start gap-3">
-              <MapPin className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
-              <span className="text-sm">{getFullAddress()}</span>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Employment Details Card */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Building className="h-5 w-5" />
-              Employment Details
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Position</p>
-                <p className="text-sm">{employee.position || 'N/A'}</p>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Department</p>
-                <p className="text-sm">{employee.department?.name || 'N/A'}</p>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Hire Date</p>
-                <p className="text-sm">{formatDate(employee.hireDate)}</p>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Tenure</p>
-                <p className="text-sm">{calculateTenure(employee.hireDate)}</p>
-              </div>
-            </div>
-            {employee.manager && (
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Manager</p>
-                <div className="flex items-center gap-2">
-                  <Users className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm">{employee.manager.firstName} {employee.manager.lastName}</span>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Work Schedule Card */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Clock className="h-5 w-5" />
-              Work Schedule
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Job Type</p>
-                <p className="text-sm">{employee.jobType || 'N/A'}</p>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Working Hours</p>
-                <p className="text-sm">{employee.workingHours ? `${employee.workingHours} hours/week` : 'N/A'}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Salary Information Card */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <DollarSign className="h-5 w-5" />
-              Salary Information
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Basic Salary</p>
-                <p className="text-sm font-semibold">
-                  {employee.basicSalary ? formatCurrency(employee.basicSalary) : 'N/A'}
-                </p>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Total Salary</p>
-                <p className="text-sm font-semibold text-green-600">
-                  {formatCurrency(calculateTotalSalary())}
-                </p>
-              </div>
-            </div>
-            {employee.salaryAllowances && employee.salaryAllowances.length > 0 && (
-              <div>
-                <p className="text-sm font-medium text-muted-foreground mb-2">Allowances</p>
-                <div className="space-y-2">
-                  {employee.salaryAllowances.map((allowance) => (
-                    <div key={allowance.id} className="flex justify-between items-center text-sm">
-                      <span>{allowance.name}</span>
-                      <span className="font-medium">{formatCurrency(allowance.amount)}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Desktop: Grid layout */}
-      <div className="hidden lg:grid lg:grid-cols-3 gap-6">
-        {/* Main Content */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Basic Information */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Employee Info */}
+        <div className="lg:col-span-1 space-y-6">
+          {/* Profile Card */}
           <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <User className="h-5 w-5" />
-                Basic Information
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center space-x-4">
-                <Avatar className="h-20 w-20">
-                  <AvatarImage src={employee.avatar || "/placeholder.svg"} />
-                  <AvatarFallback className="text-xl">
-                    {getInitials(employee.firstName, employee.lastName)}
+            <CardContent className="pt-6">
+              <div className="flex flex-col items-center space-y-4">
+                <Avatar className="h-24 w-24">
+                  <AvatarImage src={employee.avatar} />
+                  <AvatarFallback className="text-lg">
+                    {employee.firstName[0]}{employee.lastName[0]}
                   </AvatarFallback>
                 </Avatar>
-                <div className="flex-1">
-                  <h3 className="text-2xl font-semibold">
-                    {employee.firstName} {employee.lastName}
-                  </h3>
-                  <p className="text-muted-foreground text-lg">{employee.email}</p>
-                  <div className="flex flex-wrap gap-2 mt-3">
-                    <Badge className={getRoleBadge(employee.role)}>
+                <div className="text-center">
+                  <h3 className="text-xl font-semibold">{employee.firstName} {employee.lastName}</h3>
+                  <p className="text-muted-foreground">{employee.position || 'No position'}</p>
+                  <div className="flex items-center justify-center space-x-2 mt-2">
+                    <Badge className={getRoleBadgeColor(employee.role)}>
                       {employee.role}
                     </Badge>
-                    <Badge className={getStatusBadge(employee.isActive)}>
+                    <Badge className={getStatusBadgeColor(employee.isActive)}>
                       {employee.isActive ? 'Active' : 'Inactive'}
                     </Badge>
-                    {employee.jobType && (
-                      <Badge className={getJobTypeBadge(employee.jobType)}>
-                        {employee.jobType}
-                      </Badge>
-                    )}
                   </div>
                 </div>
               </div>
@@ -479,29 +224,105 @@ export default function EmployeeDetailPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="flex items-center gap-3">
-                  <Mail className="h-5 w-5 text-muted-foreground" />
-                  <div>
-                    <p className="text-sm font-medium text-muted-foreground">Email</p>
-                    <p className="text-sm">{employee.email}</p>
-                  </div>
+              <div className="flex items-center space-x-3">
+                <Mail className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm">{employee.email}</span>
+              </div>
+              {employee.phone && (
+                <div className="flex items-center space-x-3">
+                  <Phone className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm">{employee.phone}</span>
                 </div>
-                {employee.phone && (
-                  <div className="flex items-center gap-3">
-                    <Phone className="h-5 w-5 text-muted-foreground" />
-                    <div>
-                      <p className="text-sm font-medium text-muted-foreground">Phone</p>
-                      <p className="text-sm">{employee.phone}</p>
-                    </div>
+              )}
+              {employee.address && (
+                <div className="flex items-center space-x-3">
+                  <MapPin className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm">{employee.address}</span>
+                </div>
+              )}
+              {employee.city && employee.country && (
+                <div className="flex items-center space-x-3">
+                  <Globe className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm">{employee.city}, {employee.country}</span>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Work Information */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Briefcase className="h-5 w-5" />
+                Work Information
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center space-x-3">
+                <Building className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm">{employee.department?.name || 'No department'}</span>
+              </div>
+              {employee.manager && (
+                <div className="flex items-center space-x-3">
+                  <Users className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm">
+                    {employee.manager.firstName} {employee.manager.lastName}
+                  </span>
+                </div>
+              )}
+              <div className="flex items-center space-x-3">
+                <Calendar className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm">Hired {formatDate(employee.hireDate)}</span>
+              </div>
+              <div className="flex items-center space-x-3">
+                <Clock className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm">Tenure: {calculateTenure(employee.hireDate)}</span>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Main Content */}
+        <div className="lg:col-span-2 space-y-6">
+          {/* Personal Information */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <User className="h-5 w-5" />
+                Personal Information
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">First Name</label>
+                  <p className="text-sm">{employee.firstName}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Last Name</label>
+                  <p className="text-sm">{employee.lastName}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Email</label>
+                  <p className="text-sm">{employee.email}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Phone</label>
+                  <p className="text-sm">{employee.phone || 'Not provided'}</p>
+                </div>
+                {employee.dateOfBirth && (
+                  <div>
+                    <label className="text-sm font-medium text-muted-foreground">Date of Birth</label>
+                    <p className="text-sm">{formatDate(employee.dateOfBirth)}</p>
                   </div>
                 )}
-              </div>
-              <div className="flex items-start gap-3">
-                <MapPin className="h-5 w-5 text-muted-foreground flex-shrink-0 mt-1" />
                 <div>
-                  <p className="text-sm font-medium text-muted-foreground">Address</p>
-                  <p className="text-sm">{getFullAddress()}</p>
+                  <label className="text-sm font-medium text-muted-foreground">Role</label>
+                  <p className="text-sm">
+                    <Badge className={getRoleBadgeColor(employee.role)}>
+                      {employee.role}
+                    </Badge>
+                  </p>
                 </div>
               </div>
             </CardContent>
@@ -515,162 +336,116 @@ export default function EmployeeDetailPage() {
                 Employment Details
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-6">
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <p className="text-sm font-medium text-muted-foreground">Position</p>
-                  <p className="text-lg">{employee.position || 'N/A'}</p>
+                  <label className="text-sm font-medium text-muted-foreground">Position</label>
+                  <p className="text-sm">{employee.position || 'Not specified'}</p>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-muted-foreground">Department</p>
-                  <p className="text-lg">{employee.department?.name || 'N/A'}</p>
+                  <label className="text-sm font-medium text-muted-foreground">Department</label>
+                  <p className="text-sm">{employee.department?.name || 'Not assigned'}</p>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-muted-foreground">Hire Date</p>
-                  <p className="text-lg">{formatDate(employee.hireDate)}</p>
+                  <label className="text-sm font-medium text-muted-foreground">Manager</label>
+                  <p className="text-sm">
+                    {employee.manager ? `${employee.manager.firstName} ${employee.manager.lastName}` : 'Not assigned'}
+                  </p>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-muted-foreground">Tenure</p>
-                  <p className="text-lg">{calculateTenure(employee.hireDate)}</p>
+                  <label className="text-sm font-medium text-muted-foreground">Hire Date</label>
+                  <p className="text-sm">{formatDate(employee.hireDate)}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Status</label>
+                  <p className="text-sm">
+                    <Badge className={getStatusBadgeColor(employee.isActive)}>
+                      {employee.isActive ? 'Active' : 'Inactive'}
+                    </Badge>
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Tenure</label>
+                  <p className="text-sm">{calculateTenure(employee.hireDate)}</p>
                 </div>
               </div>
-              {employee.manager && (
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">Manager</p>
-                  <div className="flex items-center gap-2">
-                    <Users className="h-5 w-5 text-muted-foreground" />
-                    <span className="text-lg">{employee.manager.firstName} {employee.manager.lastName}</span>
-                  </div>
-                </div>
-              )}
             </CardContent>
           </Card>
 
-          {/* Work Schedule */}
+          {/* System Information */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Clock className="h-5 w-5" />
-                Work Schedule
+                System Information
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-6">
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <p className="text-sm font-medium text-muted-foreground">Job Type</p>
-                  <p className="text-lg">{employee.jobType || 'N/A'}</p>
+                  <label className="text-sm font-medium text-muted-foreground">Employee ID</label>
+                  <p className="text-sm font-mono">{employee.id}</p>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-muted-foreground">Working Hours</p>
-                  <p className="text-lg">{employee.workingHours ? `${employee.workingHours} hours/week` : 'N/A'}</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Salary Information */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <DollarSign className="h-5 w-5" />
-                Salary Information
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="grid grid-cols-2 gap-6">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">Basic Salary</p>
-                  <p className="text-2xl font-bold">
-                    {employee.basicSalary ? formatCurrency(employee.basicSalary) : 'N/A'}
-                  </p>
+                  <label className="text-sm font-medium text-muted-foreground">Created</label>
+                  <p className="text-sm">N/A</p>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-muted-foreground">Total Salary</p>
-                  <p className="text-2xl font-bold text-green-600">
-                    {formatCurrency(calculateTotalSalary())}
-                  </p>
+                  <label className="text-sm font-medium text-muted-foreground">Last Updated</label>
+                  <p className="text-sm">N/A</p>
                 </div>
-              </div>
-              
-              {employee.salaryAllowances && employee.salaryAllowances.length > 0 && (
                 <div>
-                  <p className="text-sm font-medium text-muted-foreground mb-4">Allowances</p>
-                  <div className="space-y-3">
-                    {employee.salaryAllowances.map((allowance) => (
-                      <div key={allowance.id} className="flex justify-between items-center p-3 bg-muted/50 rounded-lg">
-                        <span className="font-medium">{allowance.name}</span>
-                        <span className="font-bold text-green-600">{formatCurrency(allowance.amount)}</span>
-                      </div>
-                    ))}
-                  </div>
+                  <label className="text-sm font-medium text-muted-foreground">Company ID</label>
+                  <p className="text-sm font-mono">{employee.companyId}</p>
                 </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Sidebar */}
-        <div className="space-y-6">
-          {/* Quick Stats */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Quick Stats</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">Employee ID</span>
-                <span className="font-mono text-sm">{employee.id.slice(0, 8)}...</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">Status</span>
-                <Badge className={getStatusBadge(employee.isActive)}>
-                  {employee.isActive ? 'Active' : 'Inactive'}
-                </Badge>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">Role</span>
-                <Badge className={getRoleBadge(employee.role)}>
-                  {employee.role}
-                </Badge>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">Tenure</span>
-                <span className="text-sm">{calculateTenure(employee.hireDate)}</span>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Important Dates */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Calendar className="h-5 w-5" />
-                Important Dates
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Hire Date</p>
-                <p className="text-sm">{formatDate(employee.hireDate)}</p>
-              </div>
-              {employee.dateOfBirth && (
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">Date of Birth</p>
-                  <p className="text-sm">{formatDate(employee.dateOfBirth)}</p>
-                </div>
-              )}
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Created</p>
-                <p className="text-sm">{formatDate(employee.createdAt)}</p>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Last Updated</p>
-                <p className="text-sm">{formatDate(employee.updatedAt)}</p>
               </div>
             </CardContent>
           </Card>
         </div>
       </div>
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <Card className="w-full max-w-md mx-4">
+            <CardHeader>
+              <CardTitle className="text-red-600">Delete Employee</CardTitle>
+              <CardDescription>
+                Are you sure you want to delete {employee.firstName} {employee.lastName}? 
+                This action cannot be undone.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex justify-end space-x-2">
+                <Button 
+                  variant="outline" 
+                  onClick={() => setShowDeleteModal(false)}
+                  disabled={deleteEmployeeMutation.isPending}
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  variant="destructive" 
+                  onClick={handleDeleteEmployee}
+                  disabled={deleteEmployeeMutation.isPending}
+                >
+                  {deleteEmployeeMutation.isPending ? (
+                    <>
+                      <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                      Deleting...
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      Delete
+                    </>
+                  )}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   )
 }
