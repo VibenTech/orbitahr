@@ -45,7 +45,7 @@ export default function SettingsPage() {
   const { data: managers = [], isLoading: managersLoading, error: managersError } = useManagers()
   const { data: holidays = [], isLoading: holidaysLoading, error: holidaysError } = useHolidays()
   const { data: positions = [], isLoading: positionsLoading, error: positionsError } = usePositions()
-  const { data: attendanceRules, isLoading: attendanceRulesLoading, error: attendanceRulesError } = useAttendanceRules()
+  const { data: attendanceRules, isLoading: attendanceRulesLoading, error: attendanceRulesError, refetch: refetchAttendanceRules } = useAttendanceRules()
 
   // Check if user can manage settings
   const canManageSettings = user?.role === 'ADMIN' || user?.role === 'HR'
@@ -299,6 +299,7 @@ export default function SettingsPage() {
                 <AttendanceRulesManagement
                   attendanceRules={attendanceRules || null}
                   loading={loading}
+                  onRefresh={refetchAttendanceRules}
                 />
               </TabsContent>
             )}

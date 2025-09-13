@@ -5,6 +5,7 @@ import Link from "next/link"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { useToast } from "@/hooks/use-toast"
 import {
   Users,
   Clock,
@@ -23,6 +24,16 @@ import {
 
 export default function WorkSyncProLanding() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const { toast } = useToast()
+
+  // Test toast function for demonstration
+  const testToast = () => {
+    toast({
+      title: "Toast System Working! 🎉",
+      description: "Toast notifications are now properly positioned and styled for better UX.",
+      variant: "info",
+    })
+  }
 
   const features = [
     {
@@ -178,8 +189,8 @@ export default function WorkSyncProLanding() {
               >
                 <Link href="/login">Sign In</Link>
               </Button>
-              <Button size="sm" className="hover:scale-105 hover:bg-emerald-600 transition-all duration-200">
-                Start Free Trial
+              <Button size="sm" className="hover:scale-105 hover:bg-emerald-600 transition-all duration-200" asChild>
+                <Link href="/signup">Start Free Trial</Link>
               </Button>
             </div>
 
@@ -226,7 +237,9 @@ export default function WorkSyncProLanding() {
                   <Button variant="ghost" size="sm" asChild>
                     <Link href="/login">Sign In</Link>
                   </Button>
-                  <Button size="sm">Start Free Trial</Button>
+                  <Button size="sm" asChild>
+                    <Link href="/signup">Start Free Trial</Link>
+                  </Button>
                 </div>
               </nav>
             </div>
@@ -255,21 +268,36 @@ export default function WorkSyncProLanding() {
               <Button
                 size="lg"
                 className="text-lg px-8 hover:scale-105 hover:bg-emerald-600 transition-all duration-200"
+                asChild
               >
-                Start Free Trial
-                <ArrowRight className="ml-2 h-5 w-5" />
+                <Link href="/signup">
+                  Start Free Trial
+                  <ArrowRight className="ml-2 h-5 w-5" />
+                </Link>
               </Button>
               <Button
                 variant="outline"
                 size="lg"
                 className="text-lg px-8 bg-transparent hover:scale-105 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 transition-all duration-200"
+                asChild
               >
-                Schedule Demo
+                <Link href="/contact">Schedule Demo</Link>
               </Button>
             </div>
             <p className="text-sm text-muted-foreground mt-4 animate-in fade-in duration-700 delay-700">
               No credit card required • 14-day free trial • Setup in minutes
             </p>
+            {/* Toast Test Button - Remove in production */}
+            <div className="mt-4">
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={testToast}
+                className="text-xs text-muted-foreground hover:text-foreground"
+              >
+                Test Toast Notification
+              </Button>
+            </div>
           </div>
         </div>
       </section>
@@ -379,8 +407,13 @@ export default function WorkSyncProLanding() {
                   <Button
                     className={`w-full mt-6 hover:scale-105 transition-all duration-200 ${plan.popular ? "bg-primary hover:bg-emerald-600" : "hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300"}`}
                     variant={plan.popular ? "default" : "outline"}
+                    asChild={plan.name !== "Enterprise"}
                   >
-                    {plan.name === "Enterprise" ? "Contact Sales" : "Start Free Trial"}
+                    {plan.name === "Enterprise" ? (
+                      "Contact Sales"
+                    ) : (
+                      <Link href="/signup">Start Free Trial</Link>
+                    )}
                   </Button>
                 </CardContent>
               </Card>
@@ -503,16 +536,20 @@ export default function WorkSyncProLanding() {
                 size="lg"
                 variant="secondary"
                 className="text-lg px-8 hover:scale-105 hover:bg-emerald-100 hover:text-emerald-700 transition-all duration-200"
+                asChild
               >
-                Start Free Trial
-                <ArrowRight className="ml-2 h-5 w-5" />
+                <Link href="/signup">
+                  Start Free Trial
+                  <ArrowRight className="ml-2 h-5 w-5" />
+                </Link>
               </Button>
               <Button
                 size="lg"
                 variant="outline"
                 className="text-lg px-8 border-primary-foreground text-primary-foreground hover:bg-primary-foreground hover:text-primary bg-transparent hover:scale-105 transition-all duration-200"
+                asChild
               >
-                Contact Sales
+                <Link href="/contact">Contact Sales</Link>
               </Button>
             </div>
           </div>

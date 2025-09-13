@@ -5,11 +5,13 @@ import morgan from 'morgan';
 import { config } from './config/server';
 import { generalLimiter, devLimiter } from './middleware/rateLimiting';
 import { setupSwagger } from './config/swagger';
+import { checkDatabaseSchema } from './utils/db-setup';
 
 // Import routes
 import authRoutes from './routes/auth';
 import employeeRoutes from './routes/employees';
 import attendanceRoutes from './routes/attendance';
+import enhancedAttendanceRoutes from './routes/enhanced-attendance';
 import settingsRoutes from './routes/settings';
 import leaveRoutes from './routes/leave';
 import testRoutes from './routes/tests';
@@ -97,24 +99,98 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
  *                 environment:
  *                   type: string
  *                   example: development
+ *                 database:
+ *                   type: object
+ *                   properties:
+ *                     connected:
+ *                       type: boolean
+ *                     schema_ready:
+ *                       type: boolean
+ *                     tables_exist:
+ *                       type: boolean
  */
-app.get('/health', (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: 'WorkSyncPro API is running',
-    timestamp: new Date().toISOString(),
-    environment: config.nodeEnv,
-  });
+app.get('/health', async (req, res) => {
+  try {
+    // Check database status
+    const dbStatus = await checkDatabaseSchema();
+    
+    const isHealthy = dbStatus.isConnected && dbStatus.hasSchema && dbStatus.tablesExist;
+    
+    res.status(isHealthy ? 200 : 503).json({
+      success: isHealthy,
+      message: isHealthy ? 'WorkSyncPro API is running' : 'Database issues detected',
+      timestamp: new Date().toISOString(),
+      environment: config.nodeEnv,
+      database: {
+        connected: dbStatus.isConnected,
+        schema_ready: dbStatus.hasSchema,
+        tables_exist: dbStatus.tablesExist,
+        error: dbStatus.error || null
+      }
+    });
+  } catch (error) {
+    res.status(503).json({
+      success: false,
+      message: 'Health check failed',
+      timestamp: new Date().toISOString(),
+      environment: config.nodeEnv,
+      database: {
+        connected: false,
+        schema_ready: false,
+        tables_exist: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      }
+    });
+  }
 });
 
-// Development-only endpoint to reset rate limits
+// Development-only endpoints
 if (config.isDevelopment) {
+  // Reset rate limits
   app.post('/dev/reset-rate-limit', (req, res) => {
-    // This is a simple way to reset rate limits in development
     res.json({ 
       message: 'Rate limit reset for development',
       timestamp: new Date().toISOString()
     });
+  });
+
+  // Manual database setup trigger
+  app.post('/dev/db-setup', async (req, res) => {
+    try {
+      const { setupDatabase } = await import('./utils/db-setup');
+      await setupDatabase();
+      res.json({
+        success: true,
+        message: 'Database setup completed successfully',
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({
+        success: false,
+        message: 'Database setup failed',
+        error: error instanceof Error ? error.message : 'Unknown error',
+        timestamp: new Date().toISOString()
+      });
+    }
+  });
+
+  // Database status check
+  app.get('/dev/db-status', async (req, res) => {
+    try {
+      const dbStatus = await checkDatabaseSchema();
+      res.json({
+        success: true,
+        database: dbStatus,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      res.status(500).json({
+        success: false,
+        message: 'Database status check failed',
+        error: error instanceof Error ? error.message : 'Unknown error',
+        timestamp: new Date().toISOString()
+      });
+    }
   });
 }
 
@@ -124,7 +200,9 @@ setupSwagger(app);
 // API routes
 app.use('/api/auth', authRoutes);
 app.use('/api/employees', employeeRoutes);
+
 app.use('/api/attendance', attendanceRoutes);
+app.use('/api/attendance/enhanced', enhancedAttendanceRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/leave', leaveRoutes);
 app.use('/api/tests', testRoutes);

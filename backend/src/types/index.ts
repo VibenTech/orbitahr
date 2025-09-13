@@ -59,7 +59,7 @@ export interface RegisterRequest {
   role: UserRole;
   companyId: string;
   departmentId?: string;
-  position?: string;
+  positionId?: string;
 }
 
 export interface SignupRequest {
@@ -81,7 +81,7 @@ export interface AuthResponse {
     role: UserRole;
     companyId: string;
     departmentId?: string | null;
-    position?: string | null;
+    positionId?: string | null;
     avatar?: string | null;
   };
   token: string;
@@ -96,7 +96,7 @@ export interface CreateUserRequest {
   role: UserRole;
   departmentId?: string;
   managerId?: string;
-  position?: string;
+  positionId?: string;
   salary?: number;
   phone?: string;
   address?: string;
@@ -109,7 +109,7 @@ export interface UpdateUserRequest {
   role?: UserRole;
   departmentId?: string;
   managerId?: string;
-  position?: string;
+  positionId?: string;
   salary?: number;
   phone?: string;
   address?: string;

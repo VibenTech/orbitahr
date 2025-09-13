@@ -363,10 +363,16 @@ export class AttendanceService {
       }
 
       // Check if already checked in today
+      const endOfDay = new Date(today);
+      endOfDay.setHours(23, 59, 59, 999);
+      
       const existingAttendance = await prisma.attendance.findFirst({
         where: {
           userId,
-          date: today
+          date: {
+            gte: today,
+            lte: endOfDay
+          }
         }
       });
 
@@ -486,10 +492,16 @@ export class AttendanceService {
       }
 
       // Find today's attendance record
+      const endOfDay = new Date(today);
+      endOfDay.setHours(23, 59, 59, 999);
+      
       const attendance = await prisma.attendance.findFirst({
         where: {
           userId,
-          date: today
+          date: {
+            gte: today,
+            lte: endOfDay
+          }
         }
       });
 

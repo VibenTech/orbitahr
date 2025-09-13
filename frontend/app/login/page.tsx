@@ -10,43 +10,60 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { useToast } from "@/hooks/use-toast"
 import { Loader2, Eye, EyeOff } from "lucide-react"
 import Link from "next/link"
 
 function LoginForm() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
-  const [error, setError] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const login = useLogin()
   const isLoading = useIsLoading()
   const router = useRouter()
+  const { toast } = useToast()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setError("")
+
+    // Basic validation
+    if (!email || !password) {
+      toast({
+        title: "Missing Information",
+        description: "Please enter both email and password.",
+        variant: "destructive",
+      })
+      return
+    }
 
     try {
       const success = await login(email, password)
       if (success) {
+        toast({
+          title: "Login Successful!",
+          description: "Welcome back to WorkSyncPro.",
+          variant: "success",
+        })
         // Redirect to dashboard - the protected route will handle role-based routing
         router.push("/dashboard")
       } else {
-        setError("Invalid email or password. Please try again.")
+        toast({
+          title: "Login Failed",
+          description: "Invalid email or password. Please try again.",
+          variant: "destructive",
+        })
       }
     } catch (error) {
-      setError("Login failed. Please check your credentials and try again.")
+      toast({
+        title: "Login Error",
+        description: "An error occurred during login. Please try again.",
+        variant: "destructive",
+      })
     }
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {error && (
-        <Alert className="mb-4">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
       
       <div className="space-y-2">
         <Label htmlFor="email">Email</Label>

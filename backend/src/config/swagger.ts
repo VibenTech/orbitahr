@@ -76,9 +76,9 @@ const options: swaggerJsdoc.Options = {
               type: 'string',
               description: 'Department identifier'
             },
-            position: {
+            positionId: {
               type: 'string',
-              description: 'User job position'
+              description: 'User job position ID'
             },
             phone: {
               type: 'string',
@@ -601,9 +601,9 @@ const options: swaggerJsdoc.Options = {
               type: 'string',
               description: 'Department identifier'
             },
-            position: {
+            positionId: {
               type: 'string',
-              description: 'User job position'
+              description: 'User job position ID'
             },
             phone: {
               type: 'string',

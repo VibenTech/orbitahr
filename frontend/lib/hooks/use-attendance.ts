@@ -35,7 +35,7 @@ export function useAttendanceRecords(query: {
       if (!response.success) {
         throw new Error(response.message || 'Failed to fetch attendance records')
       }
-      return response.data || []
+      return response.data?.attendances || []
     },
     staleTime: 1 * 60 * 1000, // 1 minute
     refetchOnWindowFocus: true,
@@ -56,28 +56,28 @@ export function useUserAttendanceRecords(userId: string, query: {
       if (!response.success) {
         throw new Error(response.message || 'Failed to fetch user attendance records')
       }
-      return response.data || []
+      return response.data?.attendances || []
     },
     enabled: !!userId,
     staleTime: 1 * 60 * 1000, // 1 minute
   })
 }
 
-// Today's Attendance
-export function useTodayAttendance() {
-  return useQuery({
-    queryKey: attendanceKeys.today(),
-    queryFn: async () => {
-      const response = await apiClient.getTodayAttendance()
-      if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch today\'s attendance')
-      }
-      return response.data
-    },
-    staleTime: 30 * 1000, // 30 seconds
-    refetchInterval: 60 * 1000, // Refetch every minute
-  })
-}
+  // Today's Attendance with rules validation
+  export function useTodayAttendance() {
+    return useQuery({
+      queryKey: attendanceKeys.today(),
+      queryFn: async () => {
+        const response = await apiClient.getTodayAttendance()
+        if (!response.success) {
+          throw new Error(response.message || 'Failed to fetch today\'s attendance')
+        }
+        return response.data
+      },
+      staleTime: 30 * 1000, // 30 seconds
+      refetchInterval: 60 * 1000, // Refetch every minute
+    })
+  }
 
 // Attendance Statistics
 export function useAttendanceStats(query: {
@@ -394,10 +394,59 @@ export function useRejectLeaveRequest() {
   })
 }
 
-// Attendance Rules Query
+// Attendance Rules Query (moved to end of file to avoid duplication)
+
+// Utility function to invalidate all attendance data
+export function useInvalidateAttendance() {
+  const queryClient = useQueryClient()
+  
+  return () => {
+    queryClient.invalidateQueries({ queryKey: attendanceKeys.all })
+  }
+}
+
+// Attendance Summary for Dashboard with rules validation
+export function useAttendanceSummary(query: {
+  startDate?: string
+  endDate?: string
+} = {}) {
+  return useQuery({
+    queryKey: [...attendanceKeys.all, 'summary', query],
+    queryFn: async () => {
+      const response = await apiClient.getAttendanceSummary(query)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch attendance summary')
+      }
+      return response.data
+    },
+    staleTime: 2 * 60 * 1000, // 2 minutes
+  })
+}
+
+// Overtime Calculation
+export function useOvertimeCalculation(query: {
+  startDate?: string
+  endDate?: string
+  hourlyRate: number
+}) {
+  return useQuery({
+    queryKey: [...attendanceKeys.all, 'overtime', query],
+    queryFn: async () => {
+      const response = await apiClient.getOvertimeCalculation(query)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch overtime calculation')
+      }
+      return response.data
+    },
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    enabled: !!query.hourlyRate && query.hourlyRate > 0
+  })
+}
+
+// Attendance Rules
 export function useAttendanceRules() {
   return useQuery({
-    queryKey: attendanceKeys.attendanceRules(),
+    queryKey: [...attendanceKeys.all, 'rules'],
     queryFn: async () => {
       const response = await apiClient.getAttendanceRules()
       if (!response.success) {
@@ -409,26 +458,25 @@ export function useAttendanceRules() {
   })
 }
 
-// Utility function to invalidate all attendance data
-export function useInvalidateAttendance() {
+// Update Attendance Rules
+export function useUpdateAttendanceRules() {
   const queryClient = useQueryClient()
   
-  return () => {
-    queryClient.invalidateQueries({ queryKey: attendanceKeys.all })
-  }
-}
-
-// Attendance Summary for Dashboard
-export function useAttendanceSummary() {
-  return useQuery({
-    queryKey: [...attendanceKeys.all, 'summary'],
-    queryFn: async () => {
-      const response = await apiClient.getAttendanceSummary()
+  return useMutation({
+    mutationFn: async (rules: any) => {
+      const response = await apiClient.updateAttendanceRules(rules)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch attendance summary')
+        throw new Error(response.message || 'Failed to update attendance rules')
       }
       return response.data
     },
-    staleTime: 2 * 60 * 1000, // 2 minutes
+    onSuccess: () => {
+      // Invalidate all attendance queries
+      queryClient.invalidateQueries({ queryKey: attendanceKeys.all })
+      toast.success('Attendance rules updated successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to update attendance rules')
+    },
   })
 }

@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { UserRole } from '@prisma/client';
 import prisma from '../config/database';
 import { config } from '../config/server';
+import { AttendanceRulesService } from './attendanceRulesService';
 import type{ 
   LoginRequest, 
   RegisterRequest, 
@@ -70,6 +71,25 @@ export class AuthService {
         },
       });
 
+      // Create a default position for the company
+      const position = await tx.position.create({
+        data: {
+          title: 'Administrator',
+          description: 'System Administrator',
+          companyId: company.id,
+        }
+      });
+
+      // Create default attendance rules for the company
+      const attendanceRulesService = new AttendanceRulesService();
+      const defaultRules = attendanceRulesService.getDefaultRules();
+      await tx.attendanceRules.create({
+        data: {
+          companyId: company.id,
+          ...defaultRules
+        } as any
+      });
+
       // Create admin user
       const user = await tx.user.create({
         data: {
@@ -79,7 +99,7 @@ export class AuthService {
           lastName,
           role: UserRole.ADMIN, // First user is always admin
           companyId: company.id,
-          position: 'Administrator',
+          positionId: position.id,
         },
         select: {
           id: true,
@@ -89,7 +109,7 @@ export class AuthService {
           role: true,
           companyId: true,
           departmentId: true,
-          position: true,
+          positionId: true,
           avatar: true,
         },
       });
@@ -113,7 +133,7 @@ export class AuthService {
 
   // Register a new user
   async register(data: RegisterRequest): Promise<AuthResponse> {
-    const { email, password, firstName, lastName, role, companyId, departmentId, position } = data;
+    const { email, password, firstName, lastName, role, companyId, departmentId, positionId } = data;
 
     // Check if user already exists
     const existingUser = await prisma.user.findUnique({
@@ -157,7 +177,7 @@ export class AuthService {
         role,
         companyId,
         departmentId,
-        position,
+        positionId,
       },
       select: {
         id: true,
@@ -167,7 +187,7 @@ export class AuthService {
         role: true,
         companyId: true,
         departmentId: true,
-        position: true,
+        positionId: true,
         avatar: true,
       },
     });
@@ -202,7 +222,7 @@ export class AuthService {
         role: true,
         companyId: true,
         departmentId: true,
-        position: true,
+        positionId: true,
         avatar: true,
         isActive: true,
       },
@@ -241,7 +261,7 @@ export class AuthService {
 
   // Create user (admin/HR only)
   async createUser(data: CreateUserRequest, createdByUserId: string): Promise<AuthResponse> {
-    const { email, password, firstName, lastName, role, departmentId, managerId, position, salary, phone, address, dateOfBirth } = data;
+    const { email, password, firstName, lastName, role, departmentId, managerId, positionId, salary, phone, address, dateOfBirth } = data;
 
     // Check if user already exists
     const existingUser = await prisma.user.findUnique({
@@ -299,7 +319,7 @@ export class AuthService {
         companyId: creator.companyId,
         departmentId,
         managerId,
-        position,
+        positionId,
         salary: salary ? salary : undefined,
         phone,
         address,
@@ -313,7 +333,7 @@ export class AuthService {
         role: true,
         companyId: true,
         departmentId: true,
-        position: true,
+        positionId: true,
         avatar: true,
       },
     });
@@ -348,7 +368,7 @@ export class AuthService {
         dateOfBirth: true,
         hireDate: true,
         isActive: true,
-        position: true,
+        positionId: true,
         salary: true,
         company: {
           select: {
@@ -395,7 +415,7 @@ export class AuthService {
         phone: true,
         address: true,
         dateOfBirth: true,
-        position: true,
+        positionId: true,
         company: {
           select: {
             id: true,

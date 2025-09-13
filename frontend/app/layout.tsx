@@ -4,6 +4,7 @@ import "./globals.css"
 import { StoreProvider } from "@/components/providers/store-provider"
 import { QueryProvider } from "@/components/providers/query-provider"
 import { ConditionalDashboardLayout } from "@/components/layout/conditional-dashboard-layout"
+import { Toaster } from "@/components/ui/toaster"
 
 export const metadata: Metadata = {
   title: "WorkSyncPro - Modern HRMS Solution",
@@ -47,6 +48,7 @@ export default function RootLayout({
             <ConditionalDashboardLayout>
               {children}
             </ConditionalDashboardLayout>
+            <Toaster />
           </StoreProvider>
         </QueryProvider>
       </body>

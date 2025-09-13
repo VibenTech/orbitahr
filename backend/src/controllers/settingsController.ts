@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { DepartmentService, type CreateDepartmentData, type UpdateDepartmentData, type DepartmentFilters } from '../services/departmentService';
-import { AttendanceRulesService, type AttendanceRulesData } from '../services/attendanceRulesService';
+import { AttendanceRulesService } from '../services/attendanceRulesService';
+import type { AttendanceRules } from '@prisma/client';
 import { successResponse, errorResponse } from '../utils/response';
 
 export class SettingsController {
@@ -67,6 +68,11 @@ export class SettingsController {
       const { id } = req.params;
       const companyId = (req as any).user.companyId;
 
+      if (!id) {
+        res.status(400).json(errorResponse('Department ID is required'));
+        return;
+      }
+
       const result = await this.departmentService.getDepartmentById(id, companyId);
 
       if (result.success) {
@@ -84,6 +90,11 @@ export class SettingsController {
     try {
       const { id } = req.params;
       const companyId = (req as any).user.companyId;
+
+      if (!id) {
+        res.status(400).json(errorResponse('Department ID is required'));
+        return;
+      }
 
       const updateData: UpdateDepartmentData = {
         name: req.body.name,
@@ -109,6 +120,11 @@ export class SettingsController {
     try {
       const { id } = req.params;
       const companyId = (req as any).user.companyId;
+
+      if (!id) {
+        res.status(400).json(errorResponse('Department ID is required'));
+        return;
+      }
 
       const result = await this.departmentService.deleteDepartment(id, companyId);
 
@@ -145,12 +161,12 @@ export class SettingsController {
     try {
       const companyId = (req as any).user.companyId;
 
-      const result = await this.attendanceRulesService.getAttendanceRules(companyId);
+      const attendanceRules = await this.attendanceRulesService.getAttendanceRules(companyId);
 
-      if (result.success) {
-        res.status(200).json(successResponse(result.data, result.message));
+      if (attendanceRules) {
+        res.status(200).json(successResponse(attendanceRules, 'Attendance rules retrieved successfully'));
       } else {
-        res.status(400).json(errorResponse(result.message, result.error));
+        res.status(404).json(errorResponse('No attendance rules found for this company'));
       }
     } catch (error) {
       console.error('Get attendance rules controller error:', error);
@@ -162,7 +178,7 @@ export class SettingsController {
     try {
       const companyId = (req as any).user.companyId;
 
-      const rulesData: Partial<AttendanceRulesData> = {
+      const rulesData: Partial<AttendanceRules> = {
         standardCheckInTime: req.body.standardCheckInTime,
         standardCheckOutTime: req.body.standardCheckOutTime,
         lateThreshold: req.body.lateThreshold,
@@ -177,16 +193,22 @@ export class SettingsController {
         flexibleTimings: req.body.flexibleTimings,
         remoteWorkAllowed: req.body.remoteWorkAllowed,
         overtimeThreshold: req.body.overtimeThreshold,
-        overtimeMultiplier: req.body.overtimeMultiplier
+        overtimeMultiplier: req.body.overtimeMultiplier,
+        workingDays: req.body.workingDays,
+        workingHoursStart: req.body.workingHoursStart,
+        workingHoursEnd: req.body.workingHoursEnd,
+        requireLocationCheckIn: req.body.requireLocationCheckIn,
+        allowedCheckInRadius: req.body.allowedCheckInRadius,
+        officeLatitude: req.body.officeLatitude,
+        officeLongitude: req.body.officeLongitude,
+        sendLateNotifications: req.body.sendLateNotifications,
+        sendOvertimeNotifications: req.body.sendOvertimeNotifications,
+        notificationEmail: req.body.notificationEmail
       };
 
-      const result = await this.attendanceRulesService.updateAttendanceRules(companyId, rulesData);
+      const attendanceRules = await this.attendanceRulesService.updateAttendanceRules(companyId, rulesData);
 
-      if (result.success) {
-        res.status(200).json(successResponse(result.data, result.message));
-      } else {
-        res.status(400).json(errorResponse(result.message, result.error));
-      }
+      res.status(200).json(successResponse(attendanceRules, 'Attendance rules updated successfully'));
     } catch (error) {
       console.error('Update attendance rules controller error:', error);
       res.status(500).json(errorResponse('Internal server error'));
@@ -197,13 +219,9 @@ export class SettingsController {
     try {
       const companyId = (req as any).user.companyId;
 
-      const result = await this.attendanceRulesService.resetAttendanceRules(companyId);
+      const attendanceRules = await this.attendanceRulesService.resetAttendanceRules(companyId);
 
-      if (result.success) {
-        res.status(200).json(successResponse(result.data, result.message));
-      } else {
-        res.status(400).json(errorResponse(result.message, result.error));
-      }
+      res.status(200).json(successResponse(attendanceRules, 'Attendance rules reset to defaults successfully'));
     } catch (error) {
       console.error('Reset attendance rules controller error:', error);
       res.status(500).json(errorResponse('Internal server error'));

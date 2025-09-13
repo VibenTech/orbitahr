@@ -453,3 +453,4 @@ export function useLeaveAnalytics(query: {
     staleTime: 10 * 60 * 1000, // 10 minutes
   })
 }
+

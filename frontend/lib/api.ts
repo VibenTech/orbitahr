@@ -180,6 +180,16 @@ export interface AttendanceRules {
   remoteWorkAllowed: boolean;
   overtimeThreshold: number;
   overtimeMultiplier: number;
+  workingDays: number[];
+  workingHoursStart: string;
+  workingHoursEnd: string;
+  requireLocationCheckIn: boolean;
+  allowedCheckInRadius?: number | null;
+  officeLatitude?: number | null;
+  officeLongitude?: number | null;
+  sendLateNotifications: boolean;
+  sendOvertimeNotifications: boolean;
+  notificationEmail?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -401,20 +411,48 @@ class ApiClient {
     });
   }
 
-  // Attendance endpoints
-  async checkIn(data: { location?: string; notes?: string }): Promise<ApiResponse<any>> {
+  // Enhanced Attendance endpoints with rules validation
+  async checkIn(data: { 
+    location?: string
+    notes?: string
+    latitude?: number
+    longitude?: number
+  }): Promise<ApiResponse<any>> {
     return this.request('/api/attendance/check-in', {
       method: 'POST',
       body: JSON.stringify(data),
     });
   }
 
-  async checkOut(data: { location?: string; notes?: string }): Promise<ApiResponse<any>> {
+  async checkOut(data: { 
+    location?: string
+    notes?: string
+    latitude?: number
+    longitude?: number
+  }): Promise<ApiResponse<any>> {
     return this.request('/api/attendance/check-out', {
       method: 'POST',
       body: JSON.stringify(data),
     });
   }
+
+
+  // Get overtime calculation
+  async getOvertimeCalculation(query: {
+    startDate?: string;
+    endDate?: string;
+    hourlyRate: number;
+  }): Promise<ApiResponse<any>> {
+    const params = new URLSearchParams();
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params.append(key, value.toString());
+      }
+    });
+    const queryString = params.toString();
+    return this.request(`/api/attendance/overtime-calculation?${queryString}`);
+  }
+
 
   // Leave request endpoints
   async createLeaveRequest(data: {
@@ -447,7 +485,7 @@ class ApiClient {
       }
     });
     const queryString = params.toString();
-    return this.request(`/api/attendance/records${queryString ? `?${queryString}` : ''}`);
+    return this.request(`/api/attendance/enhanced/records${queryString ? `?${queryString}` : ''}`);
   }
 
   async getUserAttendanceRecords(userId: string, query: {
@@ -457,18 +495,17 @@ class ApiClient {
     dateTo?: string;
   } = {}): Promise<ApiResponse<any[]>> {
     const params = new URLSearchParams();
+    // Add userId to the query parameters
+    params.append('userId', userId);
     Object.entries(query).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== '') {
         params.append(key, value.toString());
       }
     });
     const queryString = params.toString();
-    return this.request(`/api/attendance/records/user/${userId}${queryString ? `?${queryString}` : ''}`);
+    return this.request(`/api/attendance/enhanced/records${queryString ? `?${queryString}` : ''}`);
   }
 
-  async getTodayAttendance(): Promise<ApiResponse<any>> {
-    return this.request('/api/attendance/today');
-  }
 
   async getAttendanceStats(query: {
     userId?: string;
@@ -486,6 +523,10 @@ class ApiClient {
     return this.request(`/api/attendance/stats${queryString ? `?${queryString}` : ''}`);
   }
 
+  async getTodayAttendance(): Promise<ApiResponse<any>> {
+    return this.request('/api/attendance/enhanced/today');
+  }
+
   async updateAttendanceRecord(id: string, updates: {
     checkInTime?: string;
     checkOutTime?: string;
@@ -493,14 +534,14 @@ class ApiClient {
     notes?: string;
     location?: string;
   }): Promise<ApiResponse<any>> {
-    return this.request(`/api/attendance/records/${id}`, {
+    return this.request(`/api/attendance/${id}`, {
       method: 'PUT',
       body: JSON.stringify(updates),
     });
   }
 
   async deleteAttendanceRecord(id: string): Promise<ApiResponse<any>> {
-    return this.request(`/api/attendance/records/${id}`, {
+    return this.request(`/api/attendance/${id}`, {
       method: 'DELETE',
     });
   }
@@ -559,9 +600,6 @@ class ApiClient {
     });
   }
 
-  async getAttendanceSummary(): Promise<ApiResponse<any>> {
-    return this.request('/api/attendance/summary');
-  }
 
   // Additional leave management endpoints
   async getTeamLeaveRequests(managerId: string, query: {

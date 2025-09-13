@@ -1,5 +1,6 @@
 import { PrismaClient, UserRole } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { AttendanceRulesService } from '../services/attendanceRulesService';
 
 const prisma = new PrismaClient();
 
@@ -20,6 +21,64 @@ async function main() {
   });
 
   console.log('✅ Company created:', company.name);
+
+  // Create default attendance rules for the company
+  const attendanceRulesService = new AttendanceRulesService();
+  const defaultRules = attendanceRulesService.getDefaultRules();
+  await prisma.attendanceRules.upsert({
+    where: { companyId: company.id },
+    update: {},
+    create: {
+      companyId: company.id,
+      ...defaultRules
+    } as any
+  });
+  console.log('✅ Attendance rules created for company');
+
+  // Create positions
+  const positions = await Promise.all([
+    prisma.position.upsert({
+      where: { id: 'pos-admin' },
+      update: {},
+      create: {
+        id: 'pos-admin',
+        title: 'System Administrator',
+        description: 'System Administrator and IT Management',
+        companyId: company.id,
+      },
+    }),
+    prisma.position.upsert({
+      where: { id: 'pos-manager' },
+      update: {},
+      create: {
+        id: 'pos-manager',
+        title: 'Sales Manager',
+        description: 'Sales Team Management',
+        companyId: company.id,
+      },
+    }),
+    prisma.position.upsert({
+      where: { id: 'pos-hr' },
+      update: {},
+      create: {
+        id: 'pos-hr',
+        title: 'HR Specialist',
+        description: 'Human Resources Specialist',
+        companyId: company.id,
+      },
+    }),
+    prisma.position.upsert({
+      where: { id: 'pos-employee' },
+      update: {},
+      create: {
+        id: 'pos-employee',
+        title: 'Software Developer',
+        description: 'Software Development and Engineering',
+        companyId: company.id,
+      },
+    }),
+  ]);
+  console.log('✅ Positions created');
 
   // Create departments
   const departments = await Promise.all([
@@ -84,8 +143,8 @@ async function main() {
         role: UserRole.ADMIN,
         companyId: company.id,
         departmentId: departments[0].id, // IT
-        position: 'System Administrator',
-        salary: 120000,
+        positionId: positions[0].id, // System Administrator
+        basicSalary: 120000,
         phone: '+1-555-0001',
         address: '123 Admin St, Tech City, TC 12345',
       },
@@ -102,8 +161,8 @@ async function main() {
         role: UserRole.MANAGER,
         companyId: company.id,
         departmentId: departments[2].id, // Sales
-        position: 'Sales Manager',
-        salary: 95000,
+        positionId: positions[1].id, // Sales Manager
+        basicSalary: 95000,
         phone: '+1-555-0002',
         address: '456 Manager Ave, Tech City, TC 12345',
       },
@@ -120,8 +179,8 @@ async function main() {
         role: UserRole.HR,
         companyId: company.id,
         departmentId: departments[1].id, // HR
-        position: 'HR Specialist',
-        salary: 75000,
+        positionId: positions[2].id, // HR Specialist
+        basicSalary: 75000,
         phone: '+1-555-0003',
         address: '789 HR Blvd, Tech City, TC 12345',
       },
@@ -138,8 +197,8 @@ async function main() {
         role: UserRole.EMPLOYEE,
         companyId: company.id,
         departmentId: departments[0].id, // IT
-        position: 'Software Developer',
-        salary: 80000,
+        positionId: positions[3].id, // Software Developer
+        basicSalary: 80000,
         phone: '+1-555-0004',
         address: '321 Employee Rd, Tech City, TC 12345',
       },

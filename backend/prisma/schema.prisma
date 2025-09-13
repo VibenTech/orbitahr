@@ -117,17 +117,18 @@ model Company {
   website         String?
   companySize     String?  // Store company size (e.g., "1-10", "11-50", "51-200", etc.)
   logo            String?
-  attendanceRules Json?    // Store attendance rules as JSON
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
   // Relations
-  users       User[]
-  departments Department[]
-  projects    Project[]
-  jobs        Job[]
-  publicHolidays PublicHoliday[]
-  tests       Test[]
+  users           User[]
+  departments     Department[]
+  projects        Project[]
+  jobs            Job[]
+  publicHolidays  PublicHoliday[]
+  tests           Test[]
+  attendanceRules AttendanceRules?
+  attendance      Attendance[]
   positions   Position[]
 
   @@map("companies")
@@ -259,21 +260,106 @@ model SalaryAllowance {
 
 // Attendance model
 model Attendance {
-  id        String           @id @default(cuid())
-  userId    String
-  date      DateTime
-  checkIn   DateTime?
-  checkOut  DateTime?
-  status    AttendanceStatus @default(PRESENT)
-  notes     String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                    String           @id @default(cuid())
+  userId                String
+  date                  DateTime
+  checkIn               DateTime?
+  checkOut              DateTime?
+  status                AttendanceStatus @default(PRESENT)
+  notes                 String?
+  
+  // Enhanced fields for rules validation
+  isLate                Boolean          @default(false)
+  isEarly               Boolean          @default(false)
+  isHalfDay             Boolean          @default(false)
+  isOvertime            Boolean          @default(false)
+  isWeekend             Boolean          @default(false)
+  isHoliday             Boolean          @default(false)
+  isRemote              Boolean          @default(false)
+  
+  // Time calculations
+  totalHours            Float?           // Total hours worked
+  regularHours          Float?           // Regular working hours
+  overtimeHours         Float?           // Overtime hours
+  breakDuration         Int?             // Break duration in minutes
+  lateMinutes           Int?             // Minutes late
+  earlyMinutes          Int?             // Minutes early
+  
+  // Location tracking
+  checkInLocation       String?
+  checkOutLocation      String?
+  checkInLatitude       Float?
+  checkInLongitude      Float?
+  checkOutLatitude      Float?
+  checkOutLongitude     Float?
+  
+  // Rules validation
+  rulesApplied          Json?            // Store which rules were applied
+  validationNotes       String?          // Notes about rule validation
+  
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
 
   // Relations
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                  User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company               Company?         @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  companyId             String?
 
   @@unique([userId, date])
   @@map("attendance")
+}
+
+// Attendance Rules model
+model AttendanceRules {
+  id                        String   @id @default(cuid())
+  companyId                 String   @unique
+  
+  // Basic Settings
+  standardCheckInTime       String   // Format: "HH:MM" (e.g., "09:00")
+  standardCheckOutTime      String   // Format: "HH:MM" (e.g., "18:00")
+  lateThreshold             String   // Minutes (e.g., "15")
+  halfDayThreshold          String   // Hours (e.g., "4.0")
+  workingHoursPerDay        Float    // Total working hours per day
+  breakDurationMinutes      Int      // Break duration in minutes
+  gracePeriodMinutes        Int      // Grace period for late arrivals
+  
+  // Policy Settings
+  weekendWorking            Boolean  @default(false)
+  holidayWorking            Boolean  @default(false)
+  flexibleTimings           Boolean  @default(false)
+  remoteWorkAllowed         Boolean  @default(false)
+  
+  // Limits and Thresholds
+  maxLateArrivalsPerMonth   Int      @default(3)
+  autoMarkAbsentAfterHours  Float    @default(2.0)
+  
+  // Overtime Settings
+  overtimeThreshold         Float    @default(8.0)  // Hours after which overtime starts
+  overtimeMultiplier        Float    @default(1.5)  // Overtime pay multiplier
+  
+  // Working Days Configuration
+  workingDays               Json     // Array of working days (0=Sunday, 1=Monday, etc.)
+  workingHoursStart         String   // Start of working hours (e.g., "08:00")
+  workingHoursEnd           String   // End of working hours (e.g., "20:00")
+  
+  // Location Settings
+  requireLocationCheckIn    Boolean  @default(false)
+  allowedCheckInRadius      Float?   // Radius in meters for location validation
+  officeLatitude            Float?
+  officeLongitude           Float?
+  
+  // Notification Settings
+  sendLateNotifications     Boolean  @default(true)
+  sendOvertimeNotifications Boolean  @default(true)
+  notificationEmail         String?
+  
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+
+  // Relations
+  company                   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("attendance_rules")
 }
 
 // Leave Request model

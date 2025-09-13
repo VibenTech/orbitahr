@@ -27,11 +27,12 @@ export class PositionController {
 
       const result = await this.positionService.getPositions(
         companyId,
-        { page: parseInt(page as string), limit: parseInt(limit as string) },
+        parseInt(page as string),
+        parseInt(limit as string),
         { search: search as string, isActive: isActive ? isActive === 'true' : undefined, departmentId: departmentId as string }
       );
 
-      ResponseHelper.paginated(res, 'Positions retrieved successfully', result.data, result.pagination);
+      ResponseHelper.paginated(res, 'Positions retrieved successfully', result.data || [], result.pagination);
     } catch (error) {
       console.error('Error getting positions:', error);
       ResponseHelper.internalError(res, 'Failed to retrieve positions');
@@ -52,7 +53,7 @@ export class PositionController {
       if (result.success) {
         ResponseHelper.success(res, result.message, result.data);
       } else {
-        ResponseHelper.badRequest(res, result.message);
+        ResponseHelper.error(res, result.message);
       }
     } catch (error) {
       console.error('Error getting position:', error);
@@ -78,7 +79,7 @@ export class PositionController {
       if (result.success) {
         ResponseHelper.created(res, result.message, result.data);
       } else {
-        ResponseHelper.badRequest(res, result.message);
+        ResponseHelper.error(res, result.message);
       }
     } catch (error) {
       console.error('Error creating position:', error);
@@ -105,7 +106,7 @@ export class PositionController {
       if (result.success) {
         ResponseHelper.success(res, result.message, result.data);
       } else {
-        ResponseHelper.badRequest(res, result.message);
+        ResponseHelper.error(res, result.message);
       }
     } catch (error) {
       console.error('Error updating position:', error);
@@ -127,7 +128,7 @@ export class PositionController {
       if (result.success) {
         ResponseHelper.success(res, result.message);
       } else {
-        ResponseHelper.badRequest(res, result.message);
+        ResponseHelper.error(res, result.message);
       }
     } catch (error) {
       console.error('Error deleting position:', error);
