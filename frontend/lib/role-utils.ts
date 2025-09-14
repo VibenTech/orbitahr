@@ -85,7 +85,6 @@ export function canAccessRoute(userRole: string, route: string): boolean {
     // Core feature routes
     "/employees": ["ADMIN", "HR"],
     "/attendance": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
-    "/my-attendance": ["EMPLOYEE"],
     "/leave": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
     "/payroll": ["ADMIN", "HR", "EMPLOYEE"],
     "/jobs": ["ADMIN", "HR"],
@@ -162,7 +161,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
   ],
   EMPLOYEE: [
     { name: "Dashboard", href: "/dashboard" },
-    { name: "My Attendance", href: "/dashboard/employee/my-attendance" },
+    { name: "My Attendance", href: "/attendance" },
     { name: "Leave Management", href: "/leave" },
     { name: "My Payroll", href: "/payroll" },
     { name: "Projects", href: "/projects" },

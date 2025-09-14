@@ -351,12 +351,14 @@ export class AttendanceRulesService {
     isValid: boolean
     distance: number
     reason: string
+    requiresApproval: boolean
   } {
     if (!rules.requireLocationCheckIn || !rules.officeLatitude || !rules.officeLongitude) {
       return {
         isValid: true,
         distance: 0,
-        reason: 'Location validation not required'
+        reason: 'Location validation not required',
+        requiresApproval: false
       }
     }
     
@@ -382,7 +384,8 @@ export class AttendanceRulesService {
       distance,
       reason: isValid 
         ? `Location valid (${distance.toFixed(0)}m from office)`
-        : `Location invalid (${distance.toFixed(0)}m from office, max allowed: ${allowedRadius}m)`
+        : `Location invalid (${distance.toFixed(0)}m from office, max allowed: ${allowedRadius}m)`,
+      requiresApproval: false
     }
   }
 }

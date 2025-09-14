@@ -21,6 +21,7 @@ import holidayRoutes from './routes/holidays';
 import managerRoutes from './routes/managers';
 import attendanceRulesRoutes from './routes/attendance-rules';
 import positionRoutes from './routes/positions';
+import attendanceApprovalRoutes from './routes/attendance-approval';
 
 const app = express();
 
@@ -38,6 +39,13 @@ app.use(cors({
       'https://www.worksyncpro.systems',
       'https://worksyncpro.systems',
       'http://localhost:3000',
+      // 'http://localhost:3001',
+      'http://localhost:3002',
+      'http://localhost:3003',
+      'http://localhost:3004',
+      'http://localhost:3005',
+      'http://localhost:3006',
+      'http://localhost:3007',
     ];
     
     const isAllowed = allowedOrigins.some(allowedOrigin => {
@@ -203,6 +211,7 @@ app.use('/api/employees', employeeRoutes);
 
 app.use('/api/attendance', attendanceRoutes);
 app.use('/api/attendance/enhanced', enhancedAttendanceRoutes);
+app.use('/api/attendance/approval', attendanceApprovalRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/leave', leaveRoutes);
 app.use('/api/tests', testRoutes);

@@ -6,7 +6,7 @@ export class EnhancedAttendanceService {
   private rulesService: AttendanceRulesService
 
   constructor(private prisma: PrismaClient) {
-    this.rulesService = new AttendanceRulesService(prisma)
+    this.rulesService = new AttendanceRulesService()
   }
 
   // Check in with rules validation
@@ -17,7 +17,14 @@ export class EnhancedAttendanceService {
     location?: string,
     latitude?: number,
     longitude?: number,
-    notes?: string
+    notes?: string,
+    locationValidation?: {
+      isValid: boolean
+      isWithinRadius: boolean
+      distance: number
+      reason: string
+      requiresApproval: boolean
+    }
   ): Promise<{
     success: boolean
     attendance?: Attendance
@@ -61,11 +68,17 @@ export class EnhancedAttendanceService {
       // Validate check-in time against rules
       const checkInValidation = this.rulesService.validateCheckInTime(checkInTime, rules)
 
-      // Validate location if required
-      let locationValidation = { isValid: true, distance: 0, reason: 'Location validation not required' }
+      // Validate location if required  
+      let computedLocationValidation = { isValid: true, distance: 0, reason: 'Location validation not required', requiresApproval: false }
       if (rules.requireLocationCheckIn && latitude && longitude) {
-        locationValidation = this.rulesService.validateLocation(latitude, longitude, rules)
+        computedLocationValidation = this.rulesService.validateLocation(latitude, longitude, rules)
       }
+      
+      // Use frontend locationValidation if provided, otherwise use computed validation
+      // Note: requiresApproval is always set to false for now
+      const finalLocationValidation = locationValidation ? 
+        { ...computedLocationValidation, ...locationValidation, requiresApproval: false } : 
+        computedLocationValidation
 
       // Check if it's a holiday
       const isHoliday = await this.isHoliday(checkInTime, companyId)
@@ -90,20 +103,21 @@ export class EnhancedAttendanceService {
         isEarly: checkInValidation.isEarly,
         isWeekend: checkInValidation.isWeekend,
         isHoliday,
-        isRemote: !locationValidation.isValid && rules.remoteWorkAllowed,
+        isRemote: !finalLocationValidation.isValid && rules.remoteWorkAllowed,
         lateMinutes: checkInValidation.lateMinutes,
         earlyMinutes: checkInValidation.earlyMinutes,
         checkInLocation: location,
         checkInLatitude: latitude,
         checkInLongitude: longitude,
+        requiresApproval: false,
         rulesApplied: {
           checkInValidation,
-          locationValidation,
+          locationValidation: finalLocationValidation,
           statusResult
         },
         validationNotes: [
           ...checkInValidation.validationNotes,
-          locationValidation.reason
+          finalLocationValidation.reason
         ].join('; ')
       }
 
@@ -123,7 +137,7 @@ export class EnhancedAttendanceService {
         attendance,
         validation: {
           checkInValidation,
-          locationValidation,
+          locationValidation: finalLocationValidation,
           statusResult
         },
         message: `Checked in successfully. ${statusResult.reason}`

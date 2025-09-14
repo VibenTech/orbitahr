@@ -17,6 +17,12 @@ enum UserRole {
   EMPLOYEE
 }
 
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum AttendanceStatus {
   PRESENT
   ABSENT
@@ -24,6 +30,7 @@ enum AttendanceStatus {
   HALF_DAY
   SICK_LEAVE
   VACATION
+  
 }
 
 enum LeaveStatus {
@@ -206,6 +213,7 @@ model User {
   department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   manager      User?    @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
   subordinates User[]   @relation("UserManager")
+  approvedAttendances Attendance[] @relation("AttendanceApprover")
   managedDepartments Department[] @relation("DepartmentManager")
   position     Position? @relation(fields: [positionId], references: [id], onDelete: SetNull)
   
@@ -276,6 +284,14 @@ model Attendance {
   isWeekend             Boolean          @default(false)
   isHoliday             Boolean          @default(false)
   isRemote              Boolean          @default(false)
+  requiresApproval      Boolean          @default(false)
+  approvalStatus        ApprovalStatus   @default(PENDING)
+  approvedBy            String?
+  approvedAt            DateTime?
+  approvalNotes         String?
+  
+  // Relations
+  approver              User?            @relation("AttendanceApprover", fields: [approvedBy], references: [id])
   
   // Time calculations
   totalHours            Float?           // Total hours worked

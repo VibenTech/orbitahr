@@ -46,7 +46,41 @@ export function AttendanceRulesManagement({ attendanceRules, loading, onRefresh 
 
     try {
       setRulesLoading(true)
-      const response = await apiClient.updateAttendanceRules(rules)
+      // Clean the rules object before sending
+      const cleanRules = {
+        ...rules,
+        workingDays: rules.workingDays || [1, 2, 3, 4, 5],
+        workingHoursStart: rules.workingHoursStart || "08:00",
+        workingHoursEnd: rules.workingHoursEnd || "20:00"
+      }
+      
+      // Handle optional fields - only include them if they have valid values
+      // Special handling for notificationEmail - must be valid email format
+      if (rules.notificationEmail && rules.notificationEmail.trim() !== '') {
+        cleanRules.notificationEmail = rules.notificationEmail.trim()
+      } else {
+        delete cleanRules.notificationEmail
+      }
+      
+      // Handle numeric optional fields
+      if (rules.allowedCheckInRadius !== null && rules.allowedCheckInRadius !== undefined) {
+        cleanRules.allowedCheckInRadius = rules.allowedCheckInRadius
+      } else {
+        delete cleanRules.allowedCheckInRadius
+      }
+      
+      if (rules.officeLatitude !== null && rules.officeLatitude !== undefined) {
+        cleanRules.officeLatitude = rules.officeLatitude
+      } else {
+        delete cleanRules.officeLatitude
+      }
+      
+      if (rules.officeLongitude !== null && rules.officeLongitude !== undefined) {
+        cleanRules.officeLongitude = rules.officeLongitude
+      } else {
+        delete cleanRules.officeLongitude
+      }
+      const response = await apiClient.updateAttendanceRules(cleanRules)
       
       if (response.success) {
         toast.success('Attendance rules updated successfully!')

@@ -109,6 +109,13 @@ export function useCheckIn() {
       notes?: string
       latitude?: number
       longitude?: number
+      locationValidation?: {
+        isValid: boolean
+        isWithinRadius: boolean
+        distance: number
+        reason: string
+        requiresApproval: boolean
+      }
     }) => {
       const response = await apiClient.checkIn(data)
       if (!response.success) {

@@ -417,6 +417,13 @@ class ApiClient {
     notes?: string
     latitude?: number
     longitude?: number
+    locationValidation?: {
+      isValid: boolean
+      isWithinRadius: boolean
+      distance: number
+      reason: string
+      requiresApproval: boolean
+    }
   }): Promise<ApiResponse<any>> {
     return this.request('/api/attendance/check-in', {
       method: 'POST',
@@ -433,6 +440,53 @@ class ApiClient {
     return this.request('/api/attendance/check-out', {
       method: 'POST',
       body: JSON.stringify(data),
+    });
+  }
+
+  // Attendance Approval endpoints
+  async getPendingApprovals(): Promise<ApiResponse<any>> {
+    return this.request('/api/attendance/approval/pending', {
+      method: 'GET',
+    });
+  }
+
+  async getApprovalStats(): Promise<ApiResponse<any>> {
+    return this.request('/api/attendance/approval/stats', {
+      method: 'GET',
+    });
+  }
+
+  async getAttendancesByStatus(status: 'PENDING' | 'APPROVED' | 'REJECTED'): Promise<ApiResponse<any>> {
+    return this.request(`/api/attendance/approval/status/${status}`, {
+      method: 'GET',
+    });
+  }
+
+  async approveAttendance(attendanceId: string, notes?: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/attendance/approval/${attendanceId}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ notes }),
+    });
+  }
+
+  async rejectAttendance(attendanceId: string, notes?: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/attendance/approval/${attendanceId}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ notes }),
+    });
+  }
+
+  async bulkApprove(attendanceIds: string[], notes?: string): Promise<ApiResponse<any>> {
+    return this.request('/api/attendance/approval/bulk/approve', {
+      method: 'POST',
+      body: JSON.stringify({ attendanceIds, notes }),
+    });
+  }
+
+  async bulkReject(attendanceIds: string[], notes?: string): Promise<ApiResponse<any>> {
+    return this.request('/api/attendance/approval/bulk/reject', {
+      method: 'POST',
+      body: JSON.stringify({ attendanceIds, notes }),
     });
   }
 
@@ -802,20 +856,37 @@ class ApiClient {
     return this.request('/api/managers');
   }
 
-  // Attendance rules endpoints
-  async getAttendanceRules(): Promise<ApiResponse<AttendanceRules>> {
-    return this.request('/api/attendance-rules');
+  // Enhanced Attendance endpoints
+  async getAttendanceSummary(query: {
+    startDate?: string;
+    endDate?: string;
+  } = {}): Promise<ApiResponse<any>> {
+    const params = new URLSearchParams();
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params.append(key, value.toString());
+      }
+    });
+    const queryString = params.toString();
+    return this.request(`/api/attendance/enhanced/summary${queryString ? `?${queryString}` : ''}`);
   }
 
-  async updateAttendanceRules(rules: AttendanceRules): Promise<ApiResponse<AttendanceRules>> {
-    return this.request('/api/attendance-rules', {
+  // Attendance rules endpoints
+  async getAttendanceRules(): Promise<ApiResponse<AttendanceRules>> {
+    return this.request('/api/attendance/enhanced/rules');
+  }
+
+  async updateAttendanceRules(rules: any): Promise<ApiResponse<AttendanceRules>> {
+    const endpoint = '/api/attendance/enhanced/rules';
+    const options = {
       method: 'PUT',
       body: JSON.stringify(rules),
-    });
+    };
+    return this.request(endpoint, options);
   }
 
   async resetAttendanceRules(): Promise<ApiResponse<AttendanceRules>> {
-    return this.request('/api/attendance-rules/reset', {
+    return this.request('/api/attendance/enhanced/rules/reset', {
       method: 'POST',
     });
   }

@@ -131,9 +131,9 @@ const ROUTE_PERMISSIONS: Record<string, string[]> = {
   
   // Core feature routes
   "/employees": ["ADMIN", "HR"],
-  "/attendance": ["ADMIN", "HR", "MANAGER"],
+  "/attendance": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
   "/leave": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
-  "/payroll": ["ADMIN", "HR"],
+  "/payroll": ["ADMIN", "HR", "EMPLOYEE"],
   "/jobs": ["ADMIN", "HR"],
   "/settings": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
   

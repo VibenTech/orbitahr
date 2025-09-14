@@ -8,7 +8,7 @@ interface AuthRequest extends Request {
     id: string;
     email: string;
     companyId: string;
-    role: string;
+    role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
   };
 }
 
@@ -18,14 +18,15 @@ export class EnhancedAttendanceController {
 
   constructor() {
     const { PrismaClient } = require('@prisma/client');
-    this.attendanceService = new EnhancedAttendanceService(new PrismaClient());
-    this.rulesService = new AttendanceRulesService(new PrismaClient());
+    const prisma = new PrismaClient();
+    this.attendanceService = new EnhancedAttendanceService(prisma);
+    this.rulesService = new AttendanceRulesService();
   }
 
   // Check in with rules validation
   checkIn = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
-      const { location, latitude, longitude, notes } = req.body;
+      const { location, latitude, longitude, notes, locationValidation } = req.body;
       const userId = req.user.id;
       const companyId = req.user.companyId;
 
@@ -36,7 +37,8 @@ export class EnhancedAttendanceController {
         location,
         latitude,
         longitude,
-        notes
+        notes,
+        locationValidation
       );
 
       if (result.success) {

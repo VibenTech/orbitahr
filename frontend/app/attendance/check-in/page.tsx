@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useRef } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -13,11 +13,16 @@ import { useUser } from "@/lib/stores/auth-store"
 import { useTodayAttendance, useCheckIn, useCheckOut, useAttendanceRules } from "@/lib/hooks/use-attendance"
 import { RealtimeClock } from "@/components/ui/realtime-clock"
 import { toast } from "sonner"
+import { getCurrentLocation, validateRadius, formatDistance, type LocationCoordinates } from "@/lib/location"
 
 export default function CheckInPage() {
   const user = useUser()
   const [location, setLocation] = useState("office")
   const [notes, setNotes] = useState("")
+  const [userLocation, setUserLocation] = useState<LocationCoordinates | null>(null)
+  const [isGettingLocation, setIsGettingLocation] = useState(false)
+  const [locationError, setLocationError] = useState<string | null>(null)
+  const locationRequestRef = useRef<boolean>(false)
 
   // React Query hooks
   const { 
@@ -31,6 +36,11 @@ export default function CheckInPage() {
     isLoading: rulesLoading,
     error: rulesError 
   } = useAttendanceRules()
+
+  // Debug attendance rules
+  console.log('Attendance rules:', attendanceRules)
+  console.log('Remote work allowed:', attendanceRules?.remoteWorkAllowed)
+  console.log('Current location state:', location)
   
   const checkInMutation = useCheckIn()
   const checkOutMutation = useCheckOut()
@@ -49,10 +59,80 @@ export default function CheckInPage() {
       return
     }
 
+    // Validate remote work permission
+    if (location === "remote" && !attendanceRules?.remoteWorkAllowed) {
+      toast.error("Remote work is not allowed by your company's attendance policy. Please contact your administrator or select 'Office' as your location.")
+      return
+    }
+
+    // Handle location validation with flexible policy
+    let locationValidationResult = {
+      isValid: true,
+      isWithinRadius: true,
+      distance: 0,
+      reason: '',
+      requiresApproval: false
+    }
+
+    if (attendanceRules?.requireLocationCheckIn) {
+      // For remote work, location verification is not required
+      if (location === "remote") {
+        locationValidationResult = {
+          isValid: true,
+          isWithinRadius: true,
+          distance: 0,
+          reason: "Remote work location verified",
+          requiresApproval: false
+        }
+        toast.success("Remote work location verified!")
+      } else {
+        // For office work, location verification is required
+        if (!userLocation) {
+          // Location is required but not available
+          toast.error("Location is required for check-in. Please allow location access or contact your administrator.")
+          return
+        }
+
+        // Validate radius if office location is set
+        if (attendanceRules.officeLatitude && attendanceRules.officeLongitude && attendanceRules.allowedCheckInRadius && userLocation) {
+          const radiusValidation = validateRadius(
+            userLocation.latitude,
+            userLocation.longitude,
+            attendanceRules.officeLatitude,
+            attendanceRules.officeLongitude,
+            attendanceRules.allowedCheckInRadius
+          )
+
+          locationValidationResult = {
+            isValid: true,
+            isWithinRadius: radiusValidation.isWithinRadius,
+            distance: radiusValidation.distance || 0,
+            reason: radiusValidation.isWithinRadius 
+              ? `You are ${formatDistance(radiusValidation.distance || 0)} from the office.`
+              : `You are ${formatDistance(radiusValidation.distance || 0)} away from the office.`,
+            requiresApproval: false
+          }
+
+          if (radiusValidation.isWithinRadius) {
+            toast.success(`Location verified! ${locationValidationResult.reason}`)
+          } else {
+            // Show warning but allow check-in
+            toast.warning(locationValidationResult.reason)
+          }
+        } else {
+          // Location obtained but no office coordinates set
+          toast.success("Location obtained successfully!")
+        }
+      }
+    }
+
     try {
       const result = await checkInMutation.mutateAsync({
         location,
-        notes: notes || undefined
+        notes: notes || undefined,
+        latitude: userLocation?.latitude,
+        longitude: userLocation?.longitude,
+        locationValidation: locationValidationResult
       })
       
       // Show validation feedback if available
@@ -123,6 +203,62 @@ export default function CheckInPage() {
       setNotes("")
     } catch (error) {
       // Error is handled by the mutation
+    }
+  }
+
+  // Get user's current location
+  const handleGetLocation = async () => {
+    // Prevent multiple simultaneous requests using ref
+    if (locationRequestRef.current || isGettingLocation) {
+      return
+    }
+    
+    locationRequestRef.current = true
+    setIsGettingLocation(true)
+    setLocationError(null)
+    
+    try {
+      const result = await getCurrentLocation()
+      
+      if (result.success && result.coordinates) {
+        setUserLocation(result.coordinates)
+        
+        // Check radius validation if office location is set
+        if (attendanceRules?.officeLatitude && attendanceRules?.officeLongitude && attendanceRules?.allowedCheckInRadius) {
+          const radiusValidation = validateRadius(
+            result.coordinates.latitude,
+            result.coordinates.longitude,
+            attendanceRules.officeLatitude,
+            attendanceRules.officeLongitude,
+            attendanceRules.allowedCheckInRadius
+          )
+
+          if (radiusValidation.isWithinRadius) {
+            toast.success(
+              `Location verified! You are ${formatDistance(radiusValidation.distance || 0)} from the office.`
+            )
+          } else {
+            toast.warning(
+              `You are ${formatDistance(radiusValidation.distance || 0)} away from the office. ` +
+              `Please be within ${formatDistance(attendanceRules.allowedCheckInRadius)} to check in.`
+            )
+            // Don't clear location - keep it visible but show warning
+          }
+        } else {
+          toast.success("Location obtained successfully!")
+        }
+      } else {
+        setLocationError(result.error || "Failed to get location")
+        toast.error(result.error || "Failed to get location")
+      }
+    } catch (error) {
+      const errorMessage = "Failed to get location"
+      setLocationError(errorMessage)
+      toast.error(errorMessage)
+    } finally {
+      // Reset both state and ref
+      setIsGettingLocation(false)
+      locationRequestRef.current = false
     }
   }
 
@@ -300,22 +436,154 @@ export default function CheckInPage() {
             <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="location" className="text-sm font-medium">Location</Label>
-                <Select 
-                  value={location} 
-                  onValueChange={setLocation}
-                  disabled={currentStatus === "checked_out"}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select location" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="office">Office</SelectItem>
-                    <SelectItem value="remote">Remote</SelectItem>
-                    <SelectItem value="client-site">Client Site</SelectItem>
-                    <SelectItem value="field">Field Work</SelectItem>
-                  </SelectContent>
-                </Select>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant={location === "office" ? "default" : "outline"}
+                    onClick={() => {
+                      console.log('Setting location to office')
+                      setLocation("office")
+                    }}
+                    disabled={currentStatus === "checked_out"}
+                    className="flex-1"
+                  >
+                    Office
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={location === "remote" ? "default" : "outline"}
+                    onClick={() => {
+                      console.log('Setting location to remote')
+                      if (attendanceRules && !attendanceRules.remoteWorkAllowed) {
+                        toast.error("Remote work is not allowed by your company's attendance policy.")
+                        return
+                      }
+                      setLocation("remote")
+                    }}
+                    disabled={currentStatus === "checked_out" || (attendanceRules && !attendanceRules.remoteWorkAllowed)}
+                    className="flex-1"
+                  >
+                    Remote {attendanceRules && !attendanceRules.remoteWorkAllowed && "(Not Allowed)"}
+                  </Button>
+                </div>
               </div>
+
+              {/* Location Services */}
+              {attendanceRules?.requireLocationCheckIn && (
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">Location Verification</Label>
+                  <div className="space-y-2">
+                    {location === "remote" ? (
+                      <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-lg">
+                        <MapPin className="h-4 w-4 text-green-600" />
+                        <div className="flex-1">
+                          <p className="text-sm font-medium text-green-800">Remote Work</p>
+                          <p className="text-xs text-green-600">
+                            Remote work location verified - no GPS required
+                          </p>
+                        </div>
+                      </div>
+                    ) : userLocation ? (
+                      (() => {
+                        const isWithinRadius = attendanceRules?.officeLatitude && attendanceRules?.officeLongitude && attendanceRules?.allowedCheckInRadius ? 
+                          validateRadius(
+                            userLocation.latitude,
+                            userLocation.longitude,
+                            attendanceRules.officeLatitude,
+                            attendanceRules.officeLongitude,
+                            attendanceRules.allowedCheckInRadius
+                          ).isWithinRadius : true
+                        
+                        return (
+                          <div className={`flex items-center gap-2 p-3 rounded-lg border ${
+                            isWithinRadius 
+                              ? 'bg-green-50 border-green-200' 
+                              : 'bg-amber-50 border-amber-200'
+                          }`}>
+                            <MapPin className={`h-4 w-4 ${isWithinRadius ? 'text-green-600' : 'text-amber-600'}`} />
+                            <div className="flex-1">
+                              <p className={`text-sm font-medium ${isWithinRadius ? 'text-green-800' : 'text-amber-800'}`}>
+                                {isWithinRadius ? 'Location Verified' : 'Location Detected (Outside Radius)'}
+                              </p>
+                              <p className={`text-xs ${isWithinRadius ? 'text-green-600' : 'text-amber-600'}`}>
+                                Lat: {userLocation.latitude.toFixed(6)}, Lng: {userLocation.longitude.toFixed(6)}
+                              </p>
+                              {attendanceRules?.officeLatitude && attendanceRules?.officeLongitude && attendanceRules?.allowedCheckInRadius && (
+                                (() => {
+                                  const radiusValidation = validateRadius(
+                                    userLocation.latitude,
+                                    userLocation.longitude,
+                                    attendanceRules.officeLatitude,
+                                    attendanceRules.officeLongitude,
+                                    attendanceRules.allowedCheckInRadius
+                                  )
+                                  return (
+                                    <p className={`text-xs ${isWithinRadius ? 'text-green-600' : 'text-amber-600'}`}>
+                                      Distance: {formatDistance(radiusValidation.distance || 0)} from office
+                                      {radiusValidation.isWithinRadius ? ' ✓' : ' ✗'}
+                                    </p>
+                                  )
+                                })()
+                              )}
+                            </div>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={handleGetLocation}
+                              disabled={isGettingLocation || currentStatus === "checked_out"}
+                            >
+                              <RefreshCw className={`h-3 w-3 mr-1 ${isGettingLocation ? 'animate-spin' : ''}`} />
+                              Update
+                            </Button>
+                          </div>
+                        )
+                      })()
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                          <MapPin className="h-4 w-4 text-amber-600" />
+                          <div className="flex-1">
+                            <p className="text-sm font-medium text-amber-800">Location Required</p>
+                            <p className="text-xs text-amber-600">
+                              You must verify your location before checking in
+                            </p>
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={handleGetLocation}
+                            disabled={isGettingLocation || currentStatus === "checked_out"}
+                            className="w-full"
+                          >
+                            {isGettingLocation ? (
+                              <>
+                                <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                                Getting Location...
+                              </>
+                            ) : (
+                              <>
+                                <MapPin className="mr-2 h-4 w-4" />
+                                Get My Location
+                              </>
+                            )}
+                          </Button>
+                          
+                        </div>
+                        
+                        {locationError && (
+                          <p className="text-sm text-red-600">{locationError}</p>
+                        )}
+                        <p className="text-xs text-muted-foreground">
+                          Location is required for check-in. We'll verify you're within the allowed radius.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
 
               <div className="space-y-2">
                 <Label htmlFor="notes" className="text-sm font-medium">Notes (Optional)</Label>
@@ -334,13 +602,22 @@ export default function CheckInPage() {
                 {currentStatus === "not_checked_in" ? (
                   <Button 
                     onClick={handleCheckIn}
-                    disabled={checkInMutation.isPending}
+                    disabled={
+                      checkInMutation.isPending || 
+                      (attendanceRules?.requireLocationCheckIn && location === "office" && !userLocation) ||
+                      isGettingLocation
+                    }
                     className="flex-1 h-11 text-base font-medium"
                   >
                     {checkInMutation.isPending ? (
                       <>
                         <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
                         Checking In...
+                      </>
+                    ) : attendanceRules?.requireLocationCheckIn && location === "office" && !userLocation ? (
+                      <>
+                        <MapPin className="mr-2 h-4 w-4" />
+                        Get Location First
                       </>
                     ) : (
                       <>
