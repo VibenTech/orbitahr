@@ -9,11 +9,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Combobox, ComboboxOption } from "@/components/ui/combobox"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ArrowLeft, Save, User, Building, MapPin, Users, ChevronRight, ChevronLeft, DollarSign, Clock, RefreshCw } from "lucide-react"
+import { ArrowLeft, Save, User, Building, MapPin, Users, ChevronRight, ChevronLeft, DollarSign, Clock, RefreshCw, Plus, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { useUser } from "@/lib/stores/auth-store"
-import { useCreateEmployee, useEmployeeDepartments, useEmployeePositions, useEmployeeManagers } from "@/lib/hooks/use-employees"
+import { useCreateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeeManagers } from "@/lib/hooks/use-employees"
 import { toast } from "sonner"
 
 interface FormData {
@@ -27,7 +28,7 @@ interface FormData {
   // Employment
   role: string
   departmentId: string
-  position: string
+  positionId: string
   managerId: string
   hireDate: string
   jobType: string
@@ -47,8 +48,6 @@ interface FormData {
   }>
   
   // Additional
-  password: string
-  confirmPassword: string
   notes: string
 }
 
@@ -60,10 +59,10 @@ const initialFormData: FormData = {
   dateOfBirth: "",
   role: "EMPLOYEE",
   departmentId: "",
-  position: "",
-  managerId: "",
+  positionId: "",
+  managerId: "none",
   hireDate: new Date().toISOString().split('T')[0],
-  jobType: "FULL_TIME",
+  jobType: "ONSITE",
   workingHours: 40,
   address: "",
   city: "",
@@ -71,8 +70,6 @@ const initialFormData: FormData = {
   basicSalary: 0,
   salary: 0,
   allowances: [],
-  password: "",
-  confirmPassword: "",
   notes: ""
 }
 
@@ -81,21 +78,32 @@ export default function NewEmployeePage() {
   const currentUser = useUser()
   const [currentStep, setCurrentStep] = useState(1)
   const [formData, setFormData] = useState<FormData>(initialFormData)
-  const [errors, setErrors] = useState<Partial<FormData>>({})
+  const [errors, setErrors] = useState<Partial<Record<keyof FormData, string>>>({})
 
   // React Query hooks
   const createEmployeeMutation = useCreateEmployee()
   const { data: departments = [], isLoading: departmentsLoading } = useEmployeeDepartments()
-  const { data: positions = [], isLoading: positionsLoading } = useEmployeePositions()
+  const { data: positions = [], isLoading: positionsLoading } = useEmployeePositionsByDepartment(formData.departmentId)
   const { data: managers = [], isLoading: managersLoading } = useEmployeeManagers()
 
   const totalSteps = 4
+
+  // Calculate total salary
+  const calculateTotalSalary = () => {
+    const allowancesTotal = formData.allowances.reduce((sum, allowance) => sum + (allowance.amount || 0), 0)
+    return (formData.basicSalary || 0) + allowancesTotal
+  }
 
   const handleInputChange = (field: keyof FormData, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }))
     // Clear error when user starts typing
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: undefined }))
+    }
+    
+    // Reset position when department changes
+    if (field === 'departmentId') {
+      setFormData(prev => ({ ...prev, positionId: '' }))
     }
   }
 
@@ -120,7 +128,7 @@ export default function NewEmployeePage() {
   }
 
   const validateStep = (step: number): boolean => {
-    const newErrors: Partial<FormData> = {}
+    const newErrors: Partial<Record<keyof FormData, string>> = {}
 
     switch (step) {
       case 1: // Basic Info
@@ -130,6 +138,9 @@ export default function NewEmployeePage() {
         else if (!/\S+@\S+\.\S+/.test(formData.email)) newErrors.email = "Email is invalid"
         if (!formData.phone.trim()) newErrors.phone = "Phone is required"
         if (!formData.dateOfBirth) newErrors.dateOfBirth = "Date of birth is required"
+        if (!formData.address.trim()) newErrors.address = "Address is required"
+        if (!formData.city.trim()) newErrors.city = "City is required"
+        if (!formData.country.trim()) newErrors.country = "Country is required"
         break
       
       case 2: // Employment
@@ -137,20 +148,15 @@ export default function NewEmployeePage() {
         if (!formData.departmentId) newErrors.departmentId = "Department is required"
         if (!formData.hireDate) newErrors.hireDate = "Hire date is required"
         if (!formData.jobType) newErrors.jobType = "Job type is required"
+        if (!formData.workingHours || formData.workingHours <= 0) newErrors.workingHours = "Working hours is required and must be greater than 0"
         break
       
-      case 3: // Address
-        if (!formData.address.trim()) newErrors.address = "Address is required"
-        if (!formData.city.trim()) newErrors.city = "City is required"
-        if (!formData.country.trim()) newErrors.country = "Country is required"
+      case 3: // Salary
+        if (!formData.basicSalary || formData.basicSalary <= 0) newErrors.basicSalary = "Basic salary is required and must be greater than 0"
         break
       
-      case 4: // Additional
-        if (!formData.password) newErrors.password = "Password is required"
-        else if (formData.password.length < 6) newErrors.password = "Password must be at least 6 characters"
-        if (formData.password !== formData.confirmPassword) {
-          newErrors.confirmPassword = "Passwords do not match"
-        }
+      case 4: // Review
+        // No validation needed for review step
         break
     }
 
@@ -180,13 +186,16 @@ export default function NewEmployeePage() {
         dateOfBirth: formData.dateOfBirth,
         role: formData.role as 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE',
         departmentId: formData.departmentId || undefined,
-        position: formData.position || undefined,
-        managerId: formData.managerId || undefined,
+        positionId: formData.positionId || undefined,
+        managerId: formData.managerId === "none" ? undefined : formData.managerId || undefined,
         hireDate: formData.hireDate,
         address: formData.address,
         city: formData.city,
         country: formData.country,
-        password: formData.password,
+        basicSalary: formData.basicSalary,
+        salary: calculateTotalSalary(),
+        allowances: formData.allowances,
+        notes: formData.notes,
         // Additional fields that might be needed
         isActive: true,
         companyId: currentUser?.companyId || '',
@@ -273,12 +282,12 @@ export default function NewEmployeePage() {
             Employment
           </TabsTrigger>
           <TabsTrigger value="3" disabled={currentStep < 3}>
-            <MapPin className="mr-2 h-4 w-4" />
-            Address
+            <DollarSign className="mr-2 h-4 w-4" />
+            Salary
           </TabsTrigger>
           <TabsTrigger value="4" disabled={currentStep < 4}>
             <Users className="mr-2 h-4 w-4" />
-            Additional
+            Review
           </TabsTrigger>
         </TabsList>
 
@@ -344,6 +353,51 @@ export default function NewEmployeePage() {
                   {errors.dateOfBirth && <p className="text-sm text-red-500">{errors.dateOfBirth}</p>}
                 </div>
               </div>
+
+              {/* Address Section */}
+              <div className="space-y-4 pt-4 border-t">
+                <h3 className="text-lg font-semibold flex items-center">
+                  <MapPin className="mr-2 h-5 w-5" />
+                  Address Information
+                </h3>
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="address">Address *</Label>
+                    <Textarea
+                      id="address"
+                      value={formData.address}
+                      onChange={(e) => handleInputChange('address', e.target.value)}
+                      className={errors.address ? 'border-red-500' : ''}
+                      placeholder="Enter full address"
+                    />
+                    {errors.address && <p className="text-sm text-red-500">{errors.address}</p>}
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="city">City *</Label>
+                      <Input
+                        id="city"
+                        value={formData.city}
+                        onChange={(e) => handleInputChange('city', e.target.value)}
+                        className={errors.city ? 'border-red-500' : ''}
+                        placeholder="Enter city"
+                      />
+                      {errors.city && <p className="text-sm text-red-500">{errors.city}</p>}
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="country">Country *</Label>
+                      <Input
+                        id="country"
+                        value={formData.country}
+                        onChange={(e) => handleInputChange('country', e.target.value)}
+                        className={errors.country ? 'border-red-500' : ''}
+                        placeholder="Enter country"
+                      />
+                      {errors.country && <p className="text-sm text-red-500">{errors.country}</p>}
+                    </div>
+                  </div>
+                </div>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
@@ -389,13 +443,25 @@ export default function NewEmployeePage() {
                   {errors.departmentId && <p className="text-sm text-red-500">{errors.departmentId}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="position">Position</Label>
-                  <Input
-                    id="position"
-                    value={formData.position}
-                    onChange={(e) => handleInputChange('position', e.target.value)}
-                    placeholder="e.g., Software Engineer"
+                  <Label htmlFor="positionId">Position</Label>
+                  <Combobox
+                    options={positions.map((position) => ({
+                      value: position.id,
+                      label: position.title,
+                      description: position.description || undefined,
+                    }))}
+                    value={formData.positionId}
+                    onValueChange={(value) => handleInputChange('positionId', value)}
+                    placeholder="Select a position..."
+                    searchPlaceholder="Search positions..."
+                    emptyText="No positions found for this department."
+                    disabled={!formData.departmentId || positionsLoading}
                   />
+                  {!formData.departmentId && (
+                    <p className="text-sm text-muted-foreground">
+                      Please select a department first to see available positions.
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="managerId">Manager</Label>
@@ -404,7 +470,7 @@ export default function NewEmployeePage() {
                       <SelectValue placeholder="Select manager" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">No manager</SelectItem>
+                      <SelectItem value="none">No manager</SelectItem>
                       {managers.map((manager) => (
                         <SelectItem key={manager.id} value={manager.id}>
                           {manager.firstName} {manager.lastName}
@@ -431,59 +497,126 @@ export default function NewEmployeePage() {
                       <SelectValue placeholder="Select job type" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="FULL_TIME">Full Time</SelectItem>
-                      <SelectItem value="PART_TIME">Part Time</SelectItem>
-                      <SelectItem value="CONTRACT">Contract</SelectItem>
-                      <SelectItem value="INTERN">Intern</SelectItem>
+                      <SelectItem value="ONSITE">Onsite</SelectItem>
+                      <SelectItem value="REMOTE">Remote</SelectItem>
+                      <SelectItem value="HYBRID">Hybrid</SelectItem>
                     </SelectContent>
                   </Select>
                   {errors.jobType && <p className="text-sm text-red-500">{errors.jobType}</p>}
                 </div>
+                <div className="space-y-2">
+                  <Label htmlFor="workingHours">Working Hours *</Label>
+                  <Input
+                    id="workingHours"
+                    type="number"
+                    min="1"
+                    max="80"
+                    value={formData.workingHours || ''}
+                    onChange={(e) => handleInputChange('workingHours', parseInt(e.target.value) || 0)}
+                    className={errors.workingHours ? 'border-red-500' : ''}
+                    placeholder="Enter working hours per week"
+                  />
+                  {errors.workingHours && <p className="text-sm text-red-500">{errors.workingHours}</p>}
+                </div>
               </div>
             </CardContent>
           </Card>
         </TabsContent>
 
-        {/* Step 3: Address Information */}
+        {/* Step 3: Salary Information */}
         <TabsContent value="3">
           <Card>
             <CardHeader>
-              <CardTitle>Address Information</CardTitle>
-              <CardDescription>Enter the employee's address details</CardDescription>
+              <CardTitle>Salary Information</CardTitle>
+              <CardDescription>Set up the employee's salary and allowances</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-6">
+              {/* Basic Salary */}
+              <div className="space-y-2">
+                <Label htmlFor="basicSalary">Basic Salary *</Label>
+                <Input
+                  id="basicSalary"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={formData.basicSalary || ''}
+                  onChange={(e) => handleInputChange('basicSalary', parseFloat(e.target.value) || 0)}
+                  className={errors.basicSalary ? 'border-red-500' : ''}
+                  placeholder="Enter basic salary amount"
+                />
+                {errors.basicSalary && <p className="text-sm text-red-500">{errors.basicSalary}</p>}
+              </div>
+
+              {/* Allowances */}
               <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="address">Address *</Label>
-                  <Textarea
-                    id="address"
-                    value={formData.address}
-                    onChange={(e) => handleInputChange('address', e.target.value)}
-                    className={errors.address ? 'border-red-500' : ''}
-                    placeholder="Enter full address"
-                  />
-                  {errors.address && <p className="text-sm text-red-500">{errors.address}</p>}
+                <div className="flex items-center justify-between">
+                  <Label className="text-base font-medium">Allowances</Label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={addAllowance}
+                  >
+                    <Plus className="mr-2 h-4 w-4" />
+                    Add Allowance
+                  </Button>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="city">City *</Label>
-                    <Input
-                      id="city"
-                      value={formData.city}
-                      onChange={(e) => handleInputChange('city', e.target.value)}
-                      className={errors.city ? 'border-red-500' : ''}
-                    />
-                    {errors.city && <p className="text-sm text-red-500">{errors.city}</p>}
+
+                {formData.allowances.length === 0 ? (
+                  <div className="text-center py-8 border-2 border-dashed border-muted-foreground/25 rounded-lg">
+                    <DollarSign className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+                    <p className="text-sm text-muted-foreground">No allowances added yet</p>
+                    <p className="text-xs text-muted-foreground">Click "Add Allowance" to add salary components</p>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="country">Country *</Label>
-                    <Input
-                      id="country"
-                      value={formData.country}
-                      onChange={(e) => handleInputChange('country', e.target.value)}
-                      className={errors.country ? 'border-red-500' : ''}
-                    />
-                    {errors.country && <p className="text-sm text-red-500">{errors.country}</p>}
+                ) : (
+                  <div className="space-y-3">
+                    {formData.allowances.map((allowance, index) => (
+                      <div key={index} className="flex items-center space-x-2 p-3 border rounded-lg">
+                        <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-2">
+                          <div>
+                            <Input
+                              placeholder="Allowance name (e.g., Housing, Transport)"
+                              value={allowance.name}
+                              onChange={(e) => handleAllowanceChange(index, 'name', e.target.value)}
+                            />
+                          </div>
+                          <div className="flex items-center space-x-2">
+                            <Input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              placeholder="Amount"
+                              value={allowance.amount || ''}
+                              onChange={(e) => handleAllowanceChange(index, 'amount', parseFloat(e.target.value) || 0)}
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => removeAllowance(index)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Total Salary Display */}
+              <div className="border-t pt-4">
+                <div className="bg-muted/50 p-4 rounded-lg">
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-medium text-muted-foreground">Total Salary:</span>
+                    <span className="text-2xl font-bold">
+                      ${calculateTotalSalary().toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-1">
+                    Basic: ${(formData.basicSalary || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} + 
+                    Allowances: ${formData.allowances.reduce((sum, allowance) => sum + (allowance.amount || 0), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
                 </div>
               </div>
@@ -491,46 +624,168 @@ export default function NewEmployeePage() {
           </Card>
         </TabsContent>
 
-        {/* Step 4: Additional Information */}
+        {/* Step 4: Review Information */}
         <TabsContent value="4">
           <Card>
             <CardHeader>
-              <CardTitle>Additional Information</CardTitle>
-              <CardDescription>Set up login credentials and additional details</CardDescription>
+              <CardTitle>Review Employee Information</CardTitle>
+              <CardDescription>Review all entered information before creating the employee</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="password">Password *</Label>
-                  <Input
-                    id="password"
-                    type="password"
-                    value={formData.password}
-                    onChange={(e) => handleInputChange('password', e.target.value)}
-                    className={errors.password ? 'border-red-500' : ''}
-                  />
-                  {errors.password && <p className="text-sm text-red-500">{errors.password}</p>}
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="confirmPassword">Confirm Password *</Label>
-                  <Input
-                    id="confirmPassword"
-                    type="password"
-                    value={formData.confirmPassword}
-                    onChange={(e) => handleInputChange('confirmPassword', e.target.value)}
-                    className={errors.confirmPassword ? 'border-red-500' : ''}
-                  />
-                  {errors.confirmPassword && <p className="text-sm text-red-500">{errors.confirmPassword}</p>}
+            <CardContent className="space-y-6">
+              {/* Basic Information */}
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold flex items-center">
+                  <User className="mr-2 h-5 w-5" />
+                  Basic Information
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-muted/50 rounded-lg">
+                  <div>
+                    <span className="text-sm font-medium text-muted-foreground">Name:</span>
+                    <p className="font-medium">{formData.firstName} {formData.lastName}</p>
+                  </div>
+                  <div>
+                    <span className="text-sm font-medium text-muted-foreground">Email:</span>
+                    <p className="font-medium">{formData.email}</p>
+                  </div>
+                  <div>
+                    <span className="text-sm font-medium text-muted-foreground">Phone:</span>
+                    <p className="font-medium">{formData.phone}</p>
+                  </div>
+                  <div>
+                    <span className="text-sm font-medium text-muted-foreground">Date of Birth:</span>
+                    <p className="font-medium">{formData.dateOfBirth ? new Date(formData.dateOfBirth).toLocaleDateString() : 'Not provided'}</p>
+                  </div>
                 </div>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="notes">Notes</Label>
-                <Textarea
-                  id="notes"
-                  value={formData.notes}
-                  onChange={(e) => handleInputChange('notes', e.target.value)}
-                  placeholder="Any additional notes about this employee..."
-                />
+
+              {/* Employment Information */}
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold flex items-center">
+                  <Building className="mr-2 h-5 w-5" />
+                  Employment Information
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-muted/50 rounded-lg">
+                  <div>
+                    <span className="text-sm font-medium text-muted-foreground">Role:</span>
+                    <p className="font-medium capitalize">{formData.role?.toLowerCase()}</p>
+                  </div>
+                  <div>
+                    <span className="text-sm font-medium text-muted-foreground">Department:</span>
+                    <p className="font-medium">{departments.find(d => d.id === formData.departmentId)?.name || 'Not selected'}</p>
+                  </div>
+                  <div>
+                    <span className="text-sm font-medium text-muted-foreground">Position:</span>
+                    <p className="font-medium">{positions.find(p => p.id === formData.positionId)?.title || 'Not selected'}</p>
+                  </div>
+                  <div>
+                    <span className="text-sm font-medium text-muted-foreground">Manager:</span>
+                    <p className="font-medium">
+                      {formData.managerId === "none" || !formData.managerId 
+                        ? 'No manager' 
+                        : managers.find(m => m.id === formData.managerId)?.firstName + ' ' + managers.find(m => m.id === formData.managerId)?.lastName || 'Not selected'
+                      }
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-sm font-medium text-muted-foreground">Hire Date:</span>
+                    <p className="font-medium">{formData.hireDate ? new Date(formData.hireDate).toLocaleDateString() : 'Not provided'}</p>
+                  </div>
+                  <div>
+                    <span className="text-sm font-medium text-muted-foreground">Job Type:</span>
+                    <p className="font-medium capitalize">{formData.jobType?.toLowerCase()}</p>
+                  </div>
+                  <div>
+                    <span className="text-sm font-medium text-muted-foreground">Working Hours:</span>
+                    <p className="font-medium">{formData.workingHours || 0} hours/week</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Salary Information */}
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold flex items-center">
+                  <DollarSign className="mr-2 h-5 w-5" />
+                  Salary Information
+                </h3>
+                <div className="p-4 bg-muted/50 rounded-lg">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div>
+                      <span className="text-sm font-medium text-muted-foreground">Basic Salary:</span>
+                      <p className="font-medium text-lg">${(formData.basicSalary || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                    </div>
+                    <div>
+                      <span className="text-sm font-medium text-muted-foreground">Total Salary:</span>
+                      <p className="font-medium text-lg text-green-600">${calculateTotalSalary().toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                    </div>
+                  </div>
+                  
+                  {formData.allowances.length > 0 && (
+                    <div>
+                      <span className="text-sm font-medium text-muted-foreground">Allowances:</span>
+                      <div className="mt-2 space-y-2">
+                        {formData.allowances.map((allowance, index) => (
+                          <div key={index} className="flex justify-between items-center py-1">
+                            <span className="text-sm">{allowance.name}</span>
+                            <span className="font-medium">${(allowance.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Address Information */}
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold flex items-center">
+                  <MapPin className="mr-2 h-5 w-5" />
+                  Address Information
+                </h3>
+                <div className="p-4 bg-muted/50 rounded-lg">
+                  <div className="space-y-2">
+                    <div>
+                      <span className="text-sm font-medium text-muted-foreground">Address:</span>
+                      <p className="font-medium">{formData.address || 'Not provided'}</p>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <span className="text-sm font-medium text-muted-foreground">City:</span>
+                        <p className="font-medium">{formData.city || 'Not provided'}</p>
+                      </div>
+                      <div>
+                        <span className="text-sm font-medium text-muted-foreground">Country:</span>
+                        <p className="font-medium">{formData.country || 'Not provided'}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Additional Information */}
+              {formData.notes && (
+                <div className="space-y-4">
+                  <h3 className="text-lg font-semibold flex items-center">
+                    <Users className="mr-2 h-5 w-5" />
+                    Additional Information
+                  </h3>
+                  <div className="p-4 bg-muted/50 rounded-lg">
+                    <span className="text-sm font-medium text-muted-foreground">Notes:</span>
+                    <p className="font-medium mt-1">{formData.notes}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Password Information */}
+              <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                <div className="flex items-start space-x-3">
+                  <Clock className="h-5 w-5 text-blue-600 mt-0.5" />
+                  <div>
+                    <h4 className="font-medium text-blue-900">Default Password</h4>
+                    <p className="text-sm text-blue-700 mt-1">
+                      A default password will be generated for this employee. They will be required to change it on their first login.
+                    </p>
+                  </div>
+                </div>
               </div>
             </CardContent>
           </Card>

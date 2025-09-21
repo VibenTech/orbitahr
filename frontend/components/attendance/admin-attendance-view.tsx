@@ -47,8 +47,7 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
   const { 
     data: attendanceRecords, 
     isLoading: recordsLoading,
-    error: recordsError,
-    refetch: refetchRecords
+    error: recordsError
   } = useAttendanceRecords({
     page: 1,
     limit: 100,
@@ -104,10 +103,6 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
     toast.info("Export functionality will be implemented soon")
   }
 
-  const handleRefresh = () => {
-    refetchRecords()
-    toast.success("Records refreshed")
-  }
 
   const handleEditRecord = (recordId: string) => {
     toast.info("Edit functionality will be implemented soon")
@@ -135,10 +130,6 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
             <p className="text-sm sm:text-base text-muted-foreground">Comprehensive attendance management and analytics</p>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={handleRefresh} disabled={recordsLoading}>
-              <RefreshCw className={`h-4 w-4 mr-2 ${recordsLoading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
             <Button variant="outline">
               <Settings className="h-4 w-4 mr-2" />
               Settings

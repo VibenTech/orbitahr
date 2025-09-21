@@ -83,6 +83,26 @@ export class EnhancedAttendanceService {
       // Check if it's a holiday
       const isHoliday = await this.isHoliday(checkInTime, companyId)
 
+      // Validate working days - prevent check-in on non-working days
+      const dayOfWeek = checkInTime.getDay()
+      const workingDays = rules.workingDays as number[]
+      const isWeekend = !workingDays.includes(dayOfWeek)
+      
+      if (isWeekend && !rules.weekendWorking) {
+        return {
+          success: false,
+          message: `Check-in not allowed on ${this.getDayName(dayOfWeek)}. Working days are: ${this.getWorkingDaysNames(workingDays)}`
+        }
+      }
+
+      // Check if it's a holiday and holiday working is not allowed
+      if (isHoliday && !rules.holidayWorking) {
+        return {
+          success: false,
+          message: 'Check-in not allowed on holidays. Please contact your administrator if you need to work on holidays.'
+        }
+      }
+
       // Get attendance status
       const statusResult = this.rulesService.getAttendanceStatus(
         checkInTime,
@@ -224,6 +244,26 @@ export class EnhancedAttendanceService {
 
       // Check if it's a holiday
       const isHoliday = await this.isHoliday(checkOutTime, companyId)
+
+      // Validate working days - prevent check-out on non-working days
+      const dayOfWeek = checkOutTime.getDay()
+      const workingDays = rules.workingDays as number[]
+      const isWeekend = !workingDays.includes(dayOfWeek)
+      
+      if (isWeekend && !rules.weekendWorking) {
+        return {
+          success: false,
+          message: `Check-out not allowed on ${this.getDayName(dayOfWeek)}. Working days are: ${this.getWorkingDaysNames(workingDays)}`
+        }
+      }
+
+      // Check if it's a holiday and holiday working is not allowed
+      if (isHoliday && !rules.holidayWorking) {
+        return {
+          success: false,
+          message: 'Check-out not allowed on holidays. Please contact your administrator if you need to work on holidays.'
+        }
+      }
 
       // Get final attendance status
       const statusResult = this.rulesService.getAttendanceStatus(
@@ -496,5 +536,17 @@ export class EnhancedAttendanceService {
       totalPay: totalCalculation.totalPay,
       breakdown
     }
+  }
+
+  // Helper method to get day name from day number
+  private getDayName(dayOfWeek: number): string {
+    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+    return days[dayOfWeek] || 'Unknown'
+  }
+
+  // Helper method to get working days names
+  private getWorkingDaysNames(workingDays: number[]): string {
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+    return workingDays.map(day => dayNames[day] || 'Unknown').join(', ')
   }
 }

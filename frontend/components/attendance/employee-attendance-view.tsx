@@ -6,7 +6,10 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { Clock, MapPin, Coffee, LogOut, LogIn, RefreshCw, CheckCircle, Calendar, BarChart3, ArrowLeft } from "lucide-react"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Clock, MapPin, Coffee, LogOut, LogIn, RefreshCw, CheckCircle, Calendar, BarChart3, ArrowLeft, History, X } from "lucide-react"
 import Link from "next/link"
 import { useUser } from "@/lib/stores/auth-store"
 import { useTodayAttendance, useAttendanceRecords, useAttendanceStats, useCheckIn, useCheckOut, useAttendanceRules } from "@/lib/hooks/use-attendance"
@@ -26,6 +29,10 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
   const [isGettingLocation, setIsGettingLocation] = useState(false)
   const [locationError, setLocationError] = useState<string | null>(null)
   const [isInitialized, setIsInitialized] = useState(false)
+  const [showHistory, setShowHistory] = useState(false)
+  const [dateFrom, setDateFrom] = useState("")
+  const [dateTo, setDateTo] = useState("")
+  const [historyPage, setHistoryPage] = useState(1)
 
   // React Query hooks for real API data
   const { 
@@ -59,6 +66,29 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
   const checkInMutation = useCheckIn()
   const checkOutMutation = useCheckOut()
 
+  // Initialize date range to last month
+  useEffect(() => {
+    if (!dateFrom && !dateTo) {
+      const today = new Date()
+      const oneMonthAgo = new Date(today.getFullYear(), today.getMonth() - 1, today.getDate())
+      setDateFrom(oneMonthAgo.toISOString().split('T')[0])
+      setDateTo(today.toISOString().split('T')[0])
+    }
+  }, [dateFrom, dateTo])
+
+  // Attendance history with date filtering
+  const { 
+    data: attendanceHistory, 
+    isLoading: historyLoading,
+    error: historyError 
+  } = useAttendanceRecords({
+    page: historyPage,
+    limit: 20,
+    userId: user?.id,
+    dateFrom: dateFrom || undefined,
+    dateTo: dateTo || undefined
+  })
+
   // Initialize component to prevent flickering
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -67,6 +97,63 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
     
     return () => clearTimeout(timer)
   }, [])
+
+  // Show toast notifications for errors
+  useEffect(() => {
+    if (todayError) {
+      toast.error(todayError.message || "Failed to load today's attendance data")
+    }
+  }, [todayError])
+
+  useEffect(() => {
+    if (recordsError) {
+      toast.error(recordsError.message || "Failed to load attendance records")
+    }
+  }, [recordsError])
+
+  useEffect(() => {
+    if (statsError) {
+      toast.error(statsError.message || "Failed to load attendance statistics")
+    }
+  }, [statsError])
+
+  useEffect(() => {
+    if (rulesError) {
+      toast.error(rulesError.message || "Failed to load attendance rules")
+    }
+  }, [rulesError])
+
+  useEffect(() => {
+    if (historyError) {
+      toast.error(historyError.message || "Failed to load attendance history")
+    }
+  }, [historyError])
+
+  // Show toast for location errors
+  useEffect(() => {
+    if (locationError) {
+      toast.error(locationError)
+    }
+  }, [locationError])
+
+  // Show success toast when data loads successfully
+  useEffect(() => {
+    if (isInitialized && todayAttendance && !todayLoading) {
+      // Only show success toast on first load, not on refetches
+      const hasShownSuccess = sessionStorage.getItem('attendance-data-loaded')
+      if (!hasShownSuccess) {
+        toast.success("Attendance data loaded successfully")
+        sessionStorage.setItem('attendance-data-loaded', 'true')
+      }
+    }
+  }, [isInitialized, todayAttendance, todayLoading])
+
+  // Show success toast when history loads successfully
+  useEffect(() => {
+    if (showHistory && attendanceHistory && attendanceHistory.length > 0 && !historyLoading) {
+      toast.success(`Loaded ${attendanceHistory.length} attendance records`)
+    }
+  }, [showHistory, attendanceHistory, historyLoading])
 
   // Get current status from today's attendance
   const currentStatus = todayAttendance?.status || "not_checked_in"
@@ -92,6 +179,15 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
     })
   }
 
+  const getDayName = (dayOfWeek: number) => {
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+    return dayNames[dayOfWeek] || 'Unknown'
+  }
+
+  const getWorkingDaysNames = (workingDays: number[]) => {
+    return workingDays.map(day => getDayName(day)).join(', ')
+  }
+
   const handleCheckIn = async () => {
     // Prevent check-in if already checked out for today
     if (currentStatus === "checked_out") {
@@ -99,10 +195,45 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
       return
     }
 
+    // Validate working days
+    if (attendanceRules?.workingDays) {
+      const today = new Date()
+      const dayOfWeek = today.getDay()
+      const workingDays = attendanceRules.workingDays as number[]
+      const isWeekend = !workingDays.includes(dayOfWeek)
+      
+      if (isWeekend && !attendanceRules.weekendWorking) {
+        toast.error(`Check-in not allowed on ${getDayName(dayOfWeek)}. Working days are: ${getWorkingDaysNames(workingDays)}`)
+        return
+      }
+    }
+
     // Validate remote work permission
     if (location === "remote" && !attendanceRules?.remoteWorkAllowed) {
       toast.error("Remote work is not allowed by your company's attendance policy. Please contact your administrator or select 'Office' as your location.")
       return
+    }
+
+    // Get current location for check-in (always capture location)
+    let checkInLocation = userLocation
+    if (!checkInLocation && location !== "remote") {
+      try {
+        setIsGettingLocation(true)
+        setLocationError(null)
+        const locationResult = await getCurrentLocation()
+        if (locationResult.success && locationResult.coordinates) {
+          checkInLocation = locationResult.coordinates
+          setUserLocation(checkInLocation)
+        } else {
+          setLocationError(locationResult.error || 'Failed to get location. Check-in will proceed without location data.')
+        }
+      } catch (error) {
+        console.error('Error getting location for check-in:', error)
+        setLocationError('Failed to get location. Check-in will proceed without location data.')
+        // Continue with check-in even if location fails
+      } finally {
+        setIsGettingLocation(false)
+      }
     }
 
     // Handle location validation with flexible policy
@@ -127,17 +258,17 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
         toast.success("Remote work location verified!")
       } else {
         // For office work, location verification is required
-        if (!userLocation) {
+        if (!checkInLocation) {
           // Location is required but not available
           toast.error("Location is required for check-in. Please allow location access or contact your administrator.")
           return
         }
 
         // Validate radius if office location is set
-        if (attendanceRules.officeLatitude && attendanceRules.officeLongitude && attendanceRules.allowedCheckInRadius && userLocation) {
+        if (attendanceRules.officeLatitude && attendanceRules.officeLongitude && attendanceRules.allowedCheckInRadius && checkInLocation) {
           const radiusValidation = validateRadius(
-            userLocation.latitude,
-            userLocation.longitude,
+            checkInLocation.latitude,
+            checkInLocation.longitude,
             attendanceRules.officeLatitude,
             attendanceRules.officeLongitude,
             attendanceRules.allowedCheckInRadius
@@ -170,8 +301,8 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
       await checkInMutation.mutateAsync({
         location,
         notes: notes || undefined,
-        latitude: userLocation?.latitude,
-        longitude: userLocation?.longitude,
+        latitude: checkInLocation?.latitude,
+        longitude: checkInLocation?.longitude,
         locationValidation: locationValidationResult
       })
       
@@ -189,10 +320,47 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
       return
     }
 
+    // Validate working days
+    if (attendanceRules?.workingDays) {
+      const today = new Date()
+      const dayOfWeek = today.getDay()
+      const workingDays = attendanceRules.workingDays as number[]
+      const isWeekend = !workingDays.includes(dayOfWeek)
+      
+      if (isWeekend && !attendanceRules.weekendWorking) {
+        toast.error(`Check-out not allowed on ${getDayName(dayOfWeek)}. Working days are: ${getWorkingDaysNames(workingDays)}`)
+        return
+      }
+    }
+
+    // Get current location for check-out
+    let checkOutLocation = userLocation
+    if (!checkOutLocation) {
+      try {
+        setIsGettingLocation(true)
+        setLocationError(null)
+        const locationResult = await getCurrentLocation()
+        if (locationResult.success && locationResult.coordinates) {
+          checkOutLocation = locationResult.coordinates
+          setUserLocation(checkOutLocation)
+        } else {
+          setLocationError(locationResult.error || 'Failed to get location. Check-out will proceed without location data.')
+        }
+      } catch (error) {
+        console.error('Error getting location for check-out:', error)
+        setLocationError('Failed to get location. Check-out will proceed without location data.')
+        // Continue with check-out even if location fails
+      } finally {
+        setIsGettingLocation(false)
+      }
+    }
+
     try {
       await checkOutMutation.mutateAsync({
         location,
-        notes: notes || undefined
+        notes: notes || undefined,
+        latitude: checkOutLocation?.latitude,
+        longitude: checkOutLocation?.longitude
       })
       
       // Clear notes after successful check-out
@@ -271,6 +439,58 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
     return `${diffHours}h ${diffMinutes}m`
   }
 
+  // Date filter handlers
+  const handleDateFilterChange = () => {
+    setHistoryPage(1) // Reset to first page when filters change
+    toast.info("Filtering attendance history...")
+  }
+
+  const handleQuickDateFilter = (period: string) => {
+    const today = new Date()
+    let fromDate: Date
+
+    switch (period) {
+      case 'week':
+        fromDate = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000)
+        break
+      case 'month':
+        fromDate = new Date(today.getFullYear(), today.getMonth() - 1, today.getDate())
+        break
+      case 'quarter':
+        fromDate = new Date(today.getFullYear(), today.getMonth() - 3, today.getDate())
+        break
+      case 'year':
+        fromDate = new Date(today.getFullYear() - 1, today.getMonth(), today.getDate())
+        break
+      default:
+        fromDate = new Date(today.getFullYear(), today.getMonth() - 1, today.getDate())
+    }
+
+    setDateFrom(fromDate.toISOString().split('T')[0])
+    setDateTo(today.toISOString().split('T')[0])
+    setHistoryPage(1)
+    toast.info(`Filtering attendance history for ${period}...`)
+  }
+
+  const getStatusBadgeForHistory = (status: string) => {
+    switch (status) {
+      case 'PRESENT':
+        return <Badge className="bg-green-100 text-green-800">Present</Badge>
+      case 'ABSENT':
+        return <Badge className="bg-red-100 text-red-800">Absent</Badge>
+      case 'LATE':
+        return <Badge className="bg-yellow-100 text-yellow-800">Late</Badge>
+      case 'HALF_DAY':
+        return <Badge className="bg-orange-100 text-orange-800">Half Day</Badge>
+      case 'SICK_LEAVE':
+        return <Badge className="bg-blue-100 text-blue-800">Sick Leave</Badge>
+      case 'VACATION':
+        return <Badge className="bg-purple-100 text-purple-800">Vacation</Badge>
+      default:
+        return <Badge variant="secondary">{status}</Badge>
+    }
+  }
+
   const getStatusBadge = () => {
     switch (currentStatus) {
       case "checked_in":
@@ -346,6 +566,31 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
           <RealtimeClock />
         </div>
       </div>
+
+      {/* Working Days Warning */}
+      {attendanceRules?.workingDays && (() => {
+        const today = new Date()
+        const dayOfWeek = today.getDay()
+        const workingDays = attendanceRules.workingDays as number[]
+        const isWeekend = !workingDays.includes(dayOfWeek)
+        
+        if (isWeekend && !attendanceRules.weekendWorking) {
+          return (
+            <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+              <div className="flex items-center gap-2">
+                <Clock className="h-5 w-5 text-amber-600" />
+                <div>
+                  <h3 className="text-sm font-medium text-amber-800">Non-Working Day</h3>
+                  <p className="text-xs text-amber-600">
+                    Today is {getDayName(dayOfWeek)}. Check-in/check-out is only allowed on working days: {getWorkingDaysNames(workingDays)}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )
+        }
+        return null
+      })()}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
         {/* Current Status */}
@@ -652,8 +897,15 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                 <Coffee className="mr-2 h-4 w-4" />
                 Start Break
               </Button>
-              <Button variant="outline" className="w-full justify-start">
-                <Clock className="mr-2 h-4 w-4" />
+              <Button 
+                variant="outline" 
+                className="w-full justify-start"
+                onClick={() => {
+                  setShowHistory(true)
+                  toast.info("Loading attendance history...")
+                }}
+              >
+                <History className="mr-2 h-4 w-4" />
                 View History
               </Button>
               <Button variant="outline" className="w-full justify-start">
@@ -792,6 +1044,170 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
           </Card>
         </div>
       </div>
+
+      {/* Attendance History Dialog */}
+      <Dialog open={showHistory} onOpenChange={setShowHistory}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <History className="h-5 w-5" />
+              Attendance History
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="flex-1 overflow-hidden flex flex-col space-y-4">
+            {/* Date Filters */}
+            <div className="flex flex-col sm:flex-row gap-4 p-4 bg-gray-50 rounded-lg">
+              <div className="flex-1 space-y-2">
+                <Label htmlFor="dateFrom">From Date</Label>
+                <Input
+                  id="dateFrom"
+                  type="date"
+                  value={dateFrom}
+                  onChange={(e) => {
+                    setDateFrom(e.target.value)
+                    handleDateFilterChange()
+                  }}
+                />
+              </div>
+              <div className="flex-1 space-y-2">
+                <Label htmlFor="dateTo">To Date</Label>
+                <Input
+                  id="dateTo"
+                  type="date"
+                  value={dateTo}
+                  onChange={(e) => {
+                    setDateTo(e.target.value)
+                    handleDateFilterChange()
+                  }}
+                />
+              </div>
+              <div className="flex-1 space-y-2">
+                <Label>Quick Filters</Label>
+                <Select onValueChange={handleQuickDateFilter}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select period" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="week">Last Week</SelectItem>
+                    <SelectItem value="month">Last Month</SelectItem>
+                    <SelectItem value="quarter">Last 3 Months</SelectItem>
+                    <SelectItem value="year">Last Year</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* History Content */}
+            <div className="flex-1 overflow-auto">
+              {historyLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <RefreshCw className="h-6 w-6 animate-spin mr-2" />
+                  <span>Loading attendance history...</span>
+                </div>
+              ) : historyError ? (
+                <div className="flex items-center justify-center py-8">
+                  <div className="text-center">
+                    <div className="text-red-500 text-lg mb-2">Failed to load history</div>
+                    <p className="text-muted-foreground">{historyError.message}</p>
+                  </div>
+                </div>
+              ) : attendanceHistory && attendanceHistory.length > 0 ? (
+                <div className="space-y-2">
+                  {attendanceHistory.map((record: any) => (
+                    <Card key={record.id} className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-4 mb-2">
+                            <div className="text-sm font-medium">
+                              {new Date(record.date).toLocaleDateString('en-US', {
+                                weekday: 'long',
+                                year: 'numeric',
+                                month: 'long',
+                                day: 'numeric'
+                              })}
+                            </div>
+                            {getStatusBadgeForHistory(record.status)}
+                          </div>
+                          
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm text-muted-foreground">
+                            <div>
+                              <span className="font-medium">Check In:</span>{' '}
+                              {record.checkIn 
+                                ? new Date(record.checkIn).toLocaleTimeString('en-US', {
+                                    hour: 'numeric',
+                                    minute: '2-digit',
+                                    hour12: true,
+                                  })
+                                : 'Not recorded'
+                              }
+                            </div>
+                            <div>
+                              <span className="font-medium">Check Out:</span>{' '}
+                              {record.checkOut 
+                                ? new Date(record.checkOut).toLocaleTimeString('en-US', {
+                                    hour: 'numeric',
+                                    minute: '2-digit',
+                                    hour12: true,
+                                  })
+                                : 'Not recorded'
+                              }
+                            </div>
+                            <div>
+                              <span className="font-medium">Total Hours:</span>{' '}
+                              {record.checkIn && record.checkOut 
+                                ? calculateTotalHoursWithTimes(record.checkIn, record.checkOut)
+                                : 'N/A'
+                              }
+                            </div>
+                            <div>
+                              <span className="font-medium">Location:</span>{' '}
+                              {record.checkInLocation || 'Not specified'}
+                            </div>
+                          </div>
+                          
+                          {record.notes && (
+                            <div className="mt-2 text-sm">
+                              <span className="font-medium">Notes:</span>{' '}
+                              <span className="text-muted-foreground">{record.notes}</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </Card>
+                  ))}
+                  
+                  {/* Pagination */}
+                  {attendanceHistory.length === 20 && (
+                    <div className="flex justify-center pt-4">
+                      <Button 
+                        variant="outline" 
+                        onClick={() => {
+                          setHistoryPage(prev => prev + 1)
+                          toast.info("Loading more records...")
+                        }}
+                        disabled={historyLoading}
+                      >
+                        Load More
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="flex items-center justify-center py-8">
+                  <div className="text-center">
+                    <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                    <div className="text-lg font-medium mb-2">No attendance records found</div>
+                    <p className="text-muted-foreground">
+                      No attendance records found for the selected date range.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 })

@@ -26,17 +26,16 @@ import {
   RefreshCw,
   Users,
 } from "lucide-react"
-import { apiClient, Position, Department } from "@/lib/api"
-import { toast } from "sonner"
+import { Position, Department } from "@/lib/api"
+import { useCreatePosition, useUpdatePosition, useDeletePosition } from "@/lib/hooks/use-settings"
 
 interface PositionManagementProps {
   positions: Position[]
   departments: Department[]
   loading: boolean
-  onRefresh: () => Promise<void>
 }
 
-export function PositionManagement({ positions, departments, loading, onRefresh }: PositionManagementProps) {
+export function PositionManagement({ positions, departments, loading }: PositionManagementProps) {
   const [showPositionModal, setShowPositionModal] = useState(false)
   const [editingPosition, setEditingPosition] = useState<Position | null>(null)
   const [newPosition, setNewPosition] = useState({
@@ -47,6 +46,11 @@ export function PositionManagement({ positions, departments, loading, onRefresh 
   const [showPositionDeleteModal, setShowPositionDeleteModal] = useState(false)
   const [positionToDelete, setPositionToDelete] = useState<Position | null>(null)
 
+  // React Query mutations
+  const createPositionMutation = useCreatePosition()
+  const updatePositionMutation = useUpdatePosition()
+  const deletePositionMutation = useDeletePosition()
+
   const handleCreatePosition = async (e: React.FormEvent) => {
     e.preventDefault()
     try {
@@ -55,19 +59,12 @@ export function PositionManagement({ positions, departments, loading, onRefresh 
         departmentId: newPosition.departmentId === "none" ? null : newPosition.departmentId,
         isActive: true
       }
-      const response = await apiClient.createPosition(positionData)
       
-      if (response.success) {
-        toast.success('Position created successfully!')
-        setShowPositionModal(false)
-        setNewPosition({ title: "", description: "", departmentId: "none" })
-        await onRefresh()
-      } else {
-        toast.error(response.message || 'Failed to create position')
-      }
+      await createPositionMutation.mutateAsync(positionData)
+      setShowPositionModal(false)
+      setNewPosition({ title: "", description: "", departmentId: "none" })
     } catch (error) {
-      console.error('Error creating position:', error)
-      toast.error('Failed to create position')
+      // Error is handled by the mutation
     }
   }
 
@@ -83,18 +80,10 @@ export function PositionManagement({ positions, departments, loading, onRefresh 
         isActive: editingPosition.isActive
       }
 
-      const response = await apiClient.updatePosition(editingPosition.id, updates)
-      
-      if (response.success) {
-        toast.success('Position updated successfully!')
-        setEditingPosition(null)
-        await onRefresh()
-      } else {
-        toast.error(response.message || 'Failed to update position')
-      }
+      await updatePositionMutation.mutateAsync({ id: editingPosition.id, updates })
+      setEditingPosition(null)
     } catch (error) {
-      console.error('Error updating position:', error)
-      toast.error('Failed to update position')
+      // Error is handled by the mutation
     }
   }
 
@@ -107,19 +96,11 @@ export function PositionManagement({ positions, departments, loading, onRefresh 
     if (!positionToDelete) return
 
     try {
-      const response = await apiClient.deletePosition(positionToDelete.id)
-      
-      if (response.success) {
-        toast.success('Position deleted successfully!')
-        await onRefresh()
-        setShowPositionDeleteModal(false)
-        setPositionToDelete(null)
-      } else {
-        toast.error(response.message || 'Failed to delete position')
-      }
+      await deletePositionMutation.mutateAsync(positionToDelete.id)
+      setShowPositionDeleteModal(false)
+      setPositionToDelete(null)
     } catch (error) {
-      console.error('Error deleting position:', error)
-      toast.error('Failed to delete position')
+      // Error is handled by the mutation
     }
   }
 
@@ -188,8 +169,8 @@ export function PositionManagement({ positions, departments, loading, onRefresh 
                     <Button type="button" variant="outline" onClick={() => setShowPositionModal(false)}>
                       Cancel
                     </Button>
-                    <Button type="submit" disabled={loading}>
-                      {loading ? 'Creating...' : 'Create Position'}
+                    <Button type="submit" disabled={createPositionMutation.isPending}>
+                      {createPositionMutation.isPending ? 'Creating...' : 'Create Position'}
                     </Button>
                   </div>
                 </form>
@@ -404,8 +385,8 @@ export function PositionManagement({ positions, departments, loading, onRefresh 
                 <Button type="button" variant="outline" onClick={() => setEditingPosition(null)}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={loading}>
-                  {loading ? 'Updating...' : 'Update Position'}
+                <Button type="submit" disabled={updatePositionMutation.isPending}>
+                  {updatePositionMutation.isPending ? 'Updating...' : 'Update Position'}
                 </Button>
               </div>
             </form>
@@ -458,10 +439,10 @@ export function PositionManagement({ positions, departments, loading, onRefresh 
                 <Button
                   variant="destructive"
                   onClick={confirmDeletePosition}
-                  disabled={loading}
+                  disabled={deletePositionMutation.isPending}
                   className="w-full sm:w-auto"
                 >
-                  {loading ? (
+                  {deletePositionMutation.isPending ? (
                     <>
                       <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
                       Deleting...

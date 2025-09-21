@@ -7,13 +7,12 @@ const prisma = new PrismaClient();
 
 export interface CreateEmployeeData {
   email: string;
-  password: string;
   firstName: string;
   lastName: string;
   role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
   companyId: string;
   departmentId?: string;
-  position?: string;
+  positionId?: string;
   phone?: string;
   address?: string;
   city?: string;
@@ -29,6 +28,7 @@ export interface CreateEmployeeData {
     name: string;
     amount: number;
   }>;
+  notes?: string;
 }
 
 export interface UpdateEmployeeData {
@@ -36,7 +36,7 @@ export interface UpdateEmployeeData {
   lastName?: string;
   role?: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
   departmentId?: string;
-  position?: string;
+  positionId?: string;
   phone?: string;
   address?: string;
   city?: string;
@@ -76,8 +76,9 @@ export class EmployeeService {
         };
       }
 
-      // Hash password
-      const hashedPassword = await bcrypt.hash(data.password, 12);
+      // Generate default password from environment variable
+      const defaultPassword = process.env.DEFAULT_EMPLOYEE_PASSWORD || 'Welcome123!';
+      const hashedPassword = await bcrypt.hash(defaultPassword, 12);
 
       // Create user
       const user = await prisma.user.create({
@@ -89,7 +90,7 @@ export class EmployeeService {
           role: data.role,
           companyId: data.companyId,
           departmentId: data.departmentId,
-          position: data.position,
+          positionId: data.positionId,
           phone: data.phone,
           address: data.address,
           city: data.city,
@@ -163,8 +164,7 @@ export class EmployeeService {
           OR: [
             { firstName: { contains: filters.search, mode: 'insensitive' } },
             { lastName: { contains: filters.search, mode: 'insensitive' } },
-            { email: { contains: filters.search, mode: 'insensitive' } },
-            { position: { contains: filters.search, mode: 'insensitive' } }
+            { email: { contains: filters.search, mode: 'insensitive' } }
           ]
         })
       };
@@ -238,6 +238,13 @@ export class EmployeeService {
         include: {
           company: true,
           department: true,
+          position: {
+            select: {
+              id: true,
+              title: true,
+              description: true
+            }
+          },
           manager: {
             select: {
               id: true,
@@ -301,7 +308,7 @@ export class EmployeeService {
         ...(data.lastName && { lastName: data.lastName }),
         ...(data.role && { role: data.role }),
         ...(data.departmentId && { departmentId: data.departmentId }),
-        ...(data.position && { position: data.position }),
+        ...(data.positionId && { positionId: data.positionId }),
         ...(data.phone && { phone: data.phone }),
         ...(data.address && { address: data.address }),
         ...(data.city && { city: data.city }),

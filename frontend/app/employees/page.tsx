@@ -23,7 +23,7 @@ export default function EmployeesPage() {
   const [currentPage, setCurrentPage] = useState(1)
 
   // React Query hooks
-  const { data: employees = [], isLoading: employeesLoading, error: employeesError, refetch: refetchEmployees } = useEmployees({
+  const { data: employees = [], isLoading: employeesLoading, error: employeesError } = useEmployees({
     page: currentPage,
     limit: 10,
     ...(selectedDepartment !== "all" && { department: selectedDepartment }),
@@ -96,10 +96,7 @@ export default function EmployeesPage() {
         <div className="text-center space-y-4">
           <div className="text-red-500 text-lg">Failed to load employees</div>
           <p className="text-muted-foreground">{employeesError.message}</p>
-          <Button onClick={() => refetchEmployees()}>
-            <RefreshCw className="mr-2 h-4 w-4" />
-            Try Again
-          </Button>
+          <p className="text-sm text-muted-foreground">Please try refreshing the page or contact support if the issue persists.</p>
         </div>
       </div>
     )
@@ -114,10 +111,6 @@ export default function EmployeesPage() {
           <p className="text-muted-foreground">Manage your team members and their information</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button onClick={() => refetchEmployees()} variant="outline" size="sm">
-            <RefreshCw className="mr-2 h-4 w-4" />
-            Refresh
-          </Button>
           <Link href="/employees/new">
             <Button>
               <Plus className="mr-2 h-4 w-4" />

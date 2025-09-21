@@ -10,7 +10,7 @@ import { checkDatabaseSchema } from './utils/db-setup';
 // Import routes
 import authRoutes from './routes/auth';
 import employeeRoutes from './routes/employees';
-import attendanceRoutes from './routes/attendance';
+import attendanceCrudRoutes from './routes/attendance-crud';
 import enhancedAttendanceRoutes from './routes/enhanced-attendance';
 import settingsRoutes from './routes/settings';
 import leaveRoutes from './routes/leave';
@@ -209,7 +209,7 @@ setupSwagger(app);
 app.use('/api/auth', authRoutes);
 app.use('/api/employees', employeeRoutes);
 
-app.use('/api/attendance', attendanceRoutes);
+app.use('/api/attendance', attendanceCrudRoutes);
 app.use('/api/attendance/enhanced', enhancedAttendanceRoutes);
 app.use('/api/attendance/approval', attendanceApprovalRoutes);
 app.use('/api/settings', settingsRoutes);

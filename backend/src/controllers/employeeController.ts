@@ -14,12 +14,11 @@ export class EmployeeController {
     try {
       const {
         email,
-        password,
         firstName,
         lastName,
         role,
         departmentId,
-        position,
+        positionId,
         phone,
         address,
         city,
@@ -31,7 +30,8 @@ export class EmployeeController {
         workingHours,
         basicSalary,
         salary,
-        allowances
+        allowances,
+        notes
       } = req.body;
 
       const companyId = (req as any).user.companyId;
@@ -39,13 +39,12 @@ export class EmployeeController {
 
       const employeeData: CreateEmployeeData = {
         email,
-        password,
         firstName,
         lastName,
         role,
         companyId,
         departmentId,
-        position,
+        positionId,
         phone,
         address,
         city,
@@ -57,7 +56,8 @@ export class EmployeeController {
         workingHours,
         basicSalary,
         salary,
-        allowances
+        allowances,
+        notes
       };
 
       const result = await this.employeeService.createEmployee(employeeData, createdBy);
@@ -137,7 +137,7 @@ export class EmployeeController {
         lastName: req.body.lastName,
         role: req.body.role,
         departmentId: req.body.departmentId,
-        position: req.body.position,
+        positionId: req.body.positionId,
         phone: req.body.phone,
         address: req.body.address,
         city: req.body.city,

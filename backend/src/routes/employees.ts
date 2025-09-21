@@ -17,13 +17,14 @@ const employeeController = new EmployeeController();
 // Validation middleware
 const validateCreateEmployee = [
   body('email').isEmail().normalizeEmail().withMessage('Valid email is required'),
-  body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
   body('firstName').notEmpty().trim().withMessage('First name is required'),
   body('lastName').notEmpty().trim().withMessage('Last name is required'),
   body('role').isIn(['ADMIN', 'MANAGER', 'HR', 'EMPLOYEE']).withMessage('Valid role is required'),
   body('hireDate').isISO8601().withMessage('Valid hire date is required'),
   body('dateOfBirth').optional().isISO8601().withMessage('Valid date of birth is required'),
   body('phone').optional().isMobilePhone('any').withMessage('Valid phone number is required'),
+  body('jobType').optional().isIn(['ONSITE', 'REMOTE', 'HYBRID']).withMessage('Valid job type is required'),
+  body('workingHours').optional().isInt({ min: 1, max: 80 }).withMessage('Working hours must be between 1 and 80'),
   validateRequest
 ];
 
@@ -55,16 +56,12 @@ const validateEmployeeId = [
  *         application/json:
  *           schema:
  *             type: object
- *             required: [email, password, firstName, lastName, role, hireDate]
+ *             required: [email, firstName, lastName, role, hireDate]
  *             properties:
  *               email:
  *                 type: string
  *                 format: email
  *                 example: john.doe@company.com
- *               password:
- *                 type: string
- *                 minLength: 6
- *                 example: password123
  *               firstName:
  *                 type: string
  *                 example: John
@@ -78,15 +75,21 @@ const validateEmployeeId = [
  *               departmentId:
  *                 type: string
  *                 example: dept-123
- *               position:
+ *               positionId:
  *                 type: string
- *                 example: Software Developer
+ *                 example: pos-123
  *               phone:
  *                 type: string
  *                 example: +1234567890
  *               address:
  *                 type: string
  *                 example: 123 Main St, City, State
+ *               city:
+ *                 type: string
+ *                 example: New York
+ *               country:
+ *                 type: string
+ *                 example: USA
  *               dateOfBirth:
  *                 type: string
  *                 format: date
@@ -98,6 +101,35 @@ const validateEmployeeId = [
  *               managerId:
  *                 type: string
  *                 example: manager-123
+ *               jobType:
+ *                 type: string
+ *                 enum: [ONSITE, REMOTE, HYBRID]
+ *                 example: ONSITE
+ *               workingHours:
+ *                 type: integer
+ *                 minimum: 1
+ *                 maximum: 80
+ *                 example: 40
+ *               basicSalary:
+ *                 type: number
+ *                 example: 50000
+ *               salary:
+ *                 type: number
+ *                 example: 55000
+ *               allowances:
+ *                 type: array
+ *                 items:
+ *                   type: object
+ *                   properties:
+ *                     name:
+ *                       type: string
+ *                       example: Housing Allowance
+ *                     amount:
+ *                       type: number
+ *                       example: 5000
+ *               notes:
+ *                 type: string
+ *                 example: Additional notes about the employee
  *     responses:
  *       201:
  *         description: Employee created successfully

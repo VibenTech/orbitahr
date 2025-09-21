@@ -53,6 +53,18 @@ export default function SettingsPage() {
   // Loading state for any data
   const loading = departmentsLoading || managersLoading || holidaysLoading || positionsLoading || attendanceRulesLoading
 
+  // Get display name for selected tab
+  const getTabDisplayName = (tab: string) => {
+    const tabNames: Record<string, string> = {
+      'profile': 'Profile',
+      'departments': 'Departments',
+      'positions': 'Positions',
+      'holidays': 'Holidays',
+      'attendance-rules': 'Attendance Rules'
+    }
+    return tabNames[tab] || 'Select a section'
+  }
+
   return (
     <div className="space-y-6">
         <div>
@@ -66,7 +78,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Desktop Layout */}
-      <div className="hidden lg:flex lg:space-x-8">
+      <div className="hidden xl:flex xl:space-x-8">
         <div className="w-72 flex-shrink-0">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="vertical-tabs">
             <TabsList className="flex flex-col h-auto w-full p-2 bg-muted/30 rounded-lg">
@@ -278,7 +290,7 @@ export default function SettingsPage() {
                 <PositionManagement
                   positions={positions}
                   departments={departments}
-                  loading={loading}
+                  loading={positionsLoading}
                 />
               </TabsContent>
             )}
@@ -288,18 +300,17 @@ export default function SettingsPage() {
               <TabsContent value="holidays" className="space-y-6">
                 <HolidayManagement
                   holidays={holidays}
-                  loading={loading}
+                  loading={holidaysLoading}
                 />
-          </TabsContent>
-        )}
+              </TabsContent>
+            )}
 
         {/* Attendance Rules Tab */}
         {canManageSettings && (
           <TabsContent value="attendance-rules" className="space-y-6">
                 <AttendanceRulesManagement
                   attendanceRules={attendanceRules || null}
-                  loading={loading}
-                  onRefresh={refetchAttendanceRules}
+                  loading={attendanceRulesLoading}
                 />
               </TabsContent>
             )}
@@ -307,13 +318,65 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      {/* Mobile Layout */}
-      <div className="lg:hidden">
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="profile">Profile</TabsTrigger>
-            <TabsTrigger value="departments">Departments</TabsTrigger>
-          </TabsList>
+      {/* Mobile and Tablet Layout (up to 1023px) */}
+      <div className="xl:hidden">
+        <div className="space-y-4">
+          {/* Tab Selector Dropdown */}
+          <div className="w-full">
+            <Select value={activeTab} onValueChange={setActiveTab}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Select a section">
+                  <div className="flex items-center gap-2">
+                    {activeTab === 'profile' && <User className="h-4 w-4" />}
+                    {activeTab === 'departments' && <Building className="h-4 w-4" />}
+                    {activeTab === 'positions' && <Briefcase className="h-4 w-4" />}
+                    {activeTab === 'holidays' && <CalendarDays className="h-4 w-4" />}
+                    {activeTab === 'attendance-rules' && <Clock className="h-4 w-4" />}
+                    {getTabDisplayName(activeTab)}
+                  </div>
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="profile">
+                  <div className="flex items-center gap-2">
+                    <User className="h-4 w-4" />
+                    Profile
+                  </div>
+                </SelectItem>
+                {canManageSettings && (
+                  <>
+                    <SelectItem value="departments">
+                      <div className="flex items-center gap-2">
+                        <Building className="h-4 w-4" />
+                        Departments
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="positions">
+                      <div className="flex items-center gap-2">
+                        <Briefcase className="h-4 w-4" />
+                        Positions
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="holidays">
+                      <div className="flex items-center gap-2">
+                        <CalendarDays className="h-4 w-4" />
+                        Holidays
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="attendance-rules">
+                      <div className="flex items-center gap-2">
+                        <Clock className="h-4 w-4" />
+                        Attendance Rules
+                      </div>
+                    </SelectItem>
+                  </>
+                )}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Tab Content */}
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
 
           <TabsContent value="profile" className="space-y-6">
             <Card>
@@ -349,7 +412,7 @@ export default function SettingsPage() {
               <DepartmentManagement
                 departments={departments}
                 managers={managers}
-                loading={loading}
+                loading={departmentsLoading}
               />
             ) : (
             <Card>
@@ -361,7 +424,60 @@ export default function SettingsPage() {
             </Card>
             )}
           </TabsContent>
+
+          <TabsContent value="positions" className="space-y-6">
+            {canManageSettings ? (
+              <PositionManagement
+                positions={positions}
+                departments={departments}
+                loading={positionsLoading}
+              />
+            ) : (
+            <Card>
+                <CardContent className="p-6">
+                  <div className="text-center">
+                    <p className="text-muted-foreground">You don't have permission to manage positions.</p>
+                  </div>
+              </CardContent>
+            </Card>
+            )}
+          </TabsContent>
+
+          <TabsContent value="holidays" className="space-y-6">
+            {canManageSettings ? (
+              <HolidayManagement
+                holidays={holidays}
+                loading={holidaysLoading}
+              />
+            ) : (
+            <Card>
+                <CardContent className="p-6">
+                  <div className="text-center">
+                    <p className="text-muted-foreground">You don't have permission to manage holidays.</p>
+                  </div>
+              </CardContent>
+            </Card>
+            )}
+          </TabsContent>
+
+          <TabsContent value="attendance-rules" className="space-y-6">
+            {canManageSettings ? (
+              <AttendanceRulesManagement
+                attendanceRules={attendanceRules || null}
+                loading={attendanceRulesLoading}
+              />
+            ) : (
+            <Card>
+                <CardContent className="p-6">
+                  <div className="text-center">
+                    <p className="text-muted-foreground">You don't have permission to manage attendance rules.</p>
+                  </div>
+              </CardContent>
+            </Card>
+            )}
+          </TabsContent>
       </Tabs>
+      </div>
       </div>
     </div>
   )

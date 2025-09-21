@@ -41,7 +41,7 @@ export interface User {
   companyId: string;
   avatar?: string;
   departmentId?: string;
-  position?: string;
+  positionId?: string;
   phone?: string;
   address?: string;
   city?: string;
@@ -53,6 +53,11 @@ export interface User {
   workingHours?: number;
   basicSalary?: number;
   salary?: number;
+  allowances?: Array<{
+    name: string;
+    amount: number;
+  }>;
+  notes?: string;
   company?: {
     id: string;
     name: string;
@@ -60,6 +65,11 @@ export interface User {
   department?: {
     id: string;
     name: string;
+  };
+  position?: {
+    id: string;
+    title: string;
+    description?: string;
   };
   manager?: {
     id: string;
@@ -99,7 +109,7 @@ export interface RegisterRequest {
   role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
   companyId: string;
   departmentId?: string;
-  position?: string;
+  positionId?: string;
   phone?: string;
   address?: string;
   city?: string;
@@ -236,7 +246,7 @@ export interface Manager {
   lastName: string
   email: string
   role: string
-  position?: string
+  positionId?: string
 }
 
 class ApiClient {
@@ -425,7 +435,7 @@ class ApiClient {
       requiresApproval: boolean
     }
   }): Promise<ApiResponse<any>> {
-    return this.request('/api/attendance/check-in', {
+    return this.request('/api/attendance/enhanced/check-in', {
       method: 'POST',
       body: JSON.stringify(data),
     });
@@ -437,7 +447,7 @@ class ApiClient {
     latitude?: number
     longitude?: number
   }): Promise<ApiResponse<any>> {
-    return this.request('/api/attendance/check-out', {
+    return this.request('/api/attendance/enhanced/check-out', {
       method: 'POST',
       body: JSON.stringify(data),
     });
@@ -504,7 +514,7 @@ class ApiClient {
       }
     });
     const queryString = params.toString();
-    return this.request(`/api/attendance/overtime-calculation?${queryString}`);
+    return this.request(`/api/attendance/enhanced/overtime-calculation?${queryString}`);
   }
 
 
@@ -574,7 +584,7 @@ class ApiClient {
       }
     });
     const queryString = params.toString();
-    return this.request(`/api/attendance/stats${queryString ? `?${queryString}` : ''}`);
+    return this.request(`/api/attendance/enhanced/stats${queryString ? `?${queryString}` : ''}`);
   }
 
   async getTodayAttendance(): Promise<ApiResponse<any>> {
@@ -852,7 +862,7 @@ class ApiClient {
   }
 
   // Manager endpoints
-  async getDepartmentManagers(): Promise<ApiResponse<Array<{ id: string; firstName: string; lastName: string; email: string; role: string; position?: string }>>> {
+  async getDepartmentManagers(): Promise<ApiResponse<Array<{ id: string; firstName: string; lastName: string; email: string; role: string; positionId?: string }>>> {
     return this.request('/api/managers');
   }
 

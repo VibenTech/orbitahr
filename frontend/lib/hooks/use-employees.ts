@@ -85,6 +85,25 @@ export function useEmployeePositions() {
   })
 }
 
+// Positions by Department Query
+export function useEmployeePositionsByDepartment(departmentId?: string) {
+  return useQuery({
+    queryKey: [...employeeKeys.positions(), 'byDepartment', departmentId],
+    queryFn: async () => {
+      const response = await apiClient.getPositions({ 
+        departmentId: departmentId || undefined,
+        isActive: true 
+      })
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch positions')
+      }
+      return response.data || []
+    },
+    enabled: !!departmentId,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  })
+}
+
 // Managers Query
 export function useEmployeeManagers() {
   return useQuery({

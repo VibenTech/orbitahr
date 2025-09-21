@@ -13,17 +13,15 @@ import {
   Save,
   RefreshCw,
 } from "lucide-react"
-import { apiClient, AttendanceRules as ApiAttendanceRules } from "@/lib/api"
-import { toast } from "sonner"
+import { AttendanceRules as ApiAttendanceRules } from "@/lib/api"
+import { useUpdateAttendanceRules, useResetAttendanceRules } from "@/lib/hooks/use-settings"
 
 interface AttendanceRulesManagementProps {
   attendanceRules: ApiAttendanceRules | null
   loading: boolean
-  onRefresh: () => Promise<void>
 }
 
-export function AttendanceRulesManagement({ attendanceRules, loading, onRefresh }: AttendanceRulesManagementProps) {
-  const [rulesLoading, setRulesLoading] = useState(false)
+export function AttendanceRulesManagement({ attendanceRules, loading }: AttendanceRulesManagementProps) {
   const [rules, setRules] = useState<ApiAttendanceRules | null>(
     attendanceRules ? {
       ...attendanceRules,
@@ -40,12 +38,15 @@ export function AttendanceRulesManagement({ attendanceRules, loading, onRefresh 
     } : null
   )
 
+  // React Query mutations
+  const updateAttendanceRulesMutation = useUpdateAttendanceRules()
+  const resetAttendanceRulesMutation = useResetAttendanceRules()
+
   const handleUpdateAttendanceRules = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!rules) return
 
     try {
-      setRulesLoading(true)
       // Clean the rules object before sending
       const cleanRules = {
         ...rules,
@@ -80,40 +81,20 @@ export function AttendanceRulesManagement({ attendanceRules, loading, onRefresh 
       } else {
         delete cleanRules.officeLongitude
       }
-      const response = await apiClient.updateAttendanceRules(cleanRules)
       
-      if (response.success) {
-        toast.success('Attendance rules updated successfully!')
-        setRules(response.data || null)
-        await onRefresh()
-      } else {
-        toast.error(response.message || 'Failed to update attendance rules')
-      }
+      await updateAttendanceRulesMutation.mutateAsync(cleanRules)
+      setRules(cleanRules)
     } catch (error) {
-      console.error('Error updating attendance rules:', error)
-      toast.error('Failed to update attendance rules')
-    } finally {
-      setRulesLoading(false)
+      // Error is handled by the mutation
     }
   }
 
   const handleResetAttendanceRules = async () => {
     try {
-      setRulesLoading(true)
-      const response = await apiClient.resetAttendanceRules()
-      
-      if (response.success) {
-        toast.success('Attendance rules reset to defaults!')
-        setRules(response.data || null)
-        await onRefresh()
-      } else {
-        toast.error(response.message || 'Failed to reset attendance rules')
-      }
+      const resetData = await resetAttendanceRulesMutation.mutateAsync()
+      setRules(resetData || null)
     } catch (error) {
-      console.error('Error resetting attendance rules:', error)
-      toast.error('Failed to reset attendance rules')
-    } finally {
-      setRulesLoading(false)
+      // Error is handled by the mutation
     }
   }
 
@@ -144,7 +125,7 @@ export function AttendanceRulesManagement({ attendanceRules, loading, onRefresh 
             <Button
               variant="outline"
               onClick={handleResetAttendanceRules}
-              disabled={rulesLoading}
+              disabled={updateAttendanceRulesMutation.isPending}
               className="w-full sm:w-auto"
             >
               <RefreshCw className="mr-2 h-4 w-4" />
@@ -421,7 +402,7 @@ export function AttendanceRulesManagement({ attendanceRules, loading, onRefresh 
                           officeLongitude: lng 
                         } : null)
                       }}
-                      disabled={rulesLoading}
+                      disabled={updateAttendanceRulesMutation.isPending}
                     />
                   </>
                 )}
@@ -469,8 +450,8 @@ export function AttendanceRulesManagement({ attendanceRules, loading, onRefresh 
             </div>
 
             <div className="flex flex-col sm:flex-row sm:justify-end gap-2 pt-4 border-t">
-              <Button type="submit" disabled={rulesLoading} className="w-full sm:w-auto">
-                {rulesLoading ? (
+              <Button type="submit" disabled={updateAttendanceRulesMutation.isPending} className="w-full sm:w-auto">
+                {updateAttendanceRulesMutation.isPending ? (
                   <>
                     <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
                     Updating...

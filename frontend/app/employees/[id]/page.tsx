@@ -1,12 +1,17 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Separator } from "@/components/ui/separator"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Combobox } from "@/components/ui/combobox"
 import { 
   ArrowLeft, 
   Mail, 
@@ -29,7 +34,7 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useUser } from "@/lib/stores/auth-store"
-import { useEmployee, useDeleteEmployee } from "@/lib/hooks/use-employees"
+import { useEmployee, useDeleteEmployee, useUpdateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeeManagers } from "@/lib/hooks/use-employees"
 import { toast } from "sonner"
 
 export default function EmployeeProfilePage() {
@@ -37,12 +42,157 @@ export default function EmployeeProfilePage() {
   const router = useRouter()
   const currentUser = useUser()
   const [showDeleteModal, setShowDeleteModal] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
+  const [formData, setFormData] = useState<any>({})
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({})
 
   const employeeId = params.id as string
 
   // React Query hooks
   const { data: employee, isLoading, error, refetch } = useEmployee(employeeId)
   const deleteEmployeeMutation = useDeleteEmployee()
+  const updateEmployeeMutation = useUpdateEmployee()
+  const { data: departments = [] } = useEmployeeDepartments()
+  const { data: positions = [] } = useEmployeePositionsByDepartment(formData.departmentId)
+  const { data: managers = [] } = useEmployeeManagers()
+
+  // Calculate total salary based on basic salary and allowances
+  const calculateTotalSalary = (basicSalary: number, allowances: Array<{ name: string; amount: number }>) => {
+    const basic = basicSalary || 0
+    const allowancesTotal = allowances?.reduce((sum, allowance) => sum + (allowance.amount || 0), 0) || 0
+    return basic + allowancesTotal
+  }
+
+  // Initialize form data when employee loads
+  useEffect(() => {
+    if (employee) {
+      // Format date for HTML date input (YYYY-MM-DD)
+      const formatDateForInput = (dateString: string | null | undefined) => {
+        if (!dateString) return ''
+        const date = new Date(dateString)
+        return date.toISOString().split('T')[0]
+      }
+
+      const allowances = employee.allowances || []
+      const basicSalary = employee.basicSalary || 0
+      const calculatedSalary = calculateTotalSalary(basicSalary, allowances)
+
+      setFormData({
+        firstName: employee.firstName || '',
+        lastName: employee.lastName || '',
+        email: employee.email || '',
+        phone: employee.phone || '',
+        dateOfBirth: formatDateForInput(employee.dateOfBirth),
+        role: employee.role || 'EMPLOYEE',
+        departmentId: employee.departmentId || '',
+        positionId: employee.position?.id || employee.positionId || '', // Use position relationship ID or fallback to positionId
+        managerId: employee.manager?.id || 'none',
+        hireDate: formatDateForInput(employee.hireDate),
+        jobType: employee.jobType || 'ONSITE',
+        workingHours: employee.workingHours || 40,
+        address: employee.address || '',
+        city: employee.city || '',
+        country: employee.country || '',
+        basicSalary: basicSalary,
+        salary: calculatedSalary,
+        allowances: allowances,
+        notes: employee.notes || ''
+      })
+    }
+  }, [employee])
+
+  // Handle form input changes
+  const handleInputChange = (field: string, value: any) => {
+    setFormData((prev: any) => {
+      const newData = { ...prev, [field]: value }
+      
+      // Auto-calculate total salary when basic salary changes
+      if (field === 'basicSalary') {
+        newData.salary = calculateTotalSalary(value, newData.allowances || [])
+      }
+      
+      return newData
+    })
+    
+    // Clear error when user starts typing
+    if (errors[field]) {
+      setErrors((prev: Record<string, string | undefined>) => ({ ...prev, [field]: undefined }))
+    }
+  }
+
+  // Handle form submission
+  const handleSubmit = async () => {
+    if (!employee) return
+
+    try {
+      const updateData = {
+        firstName: formData.firstName,
+        lastName: formData.lastName,
+        email: formData.email,
+        phone: formData.phone,
+        dateOfBirth: formData.dateOfBirth,
+        role: formData.role,
+        departmentId: formData.departmentId || undefined,
+        positionId: formData.positionId || undefined,
+        managerId: formData.managerId === "none" ? undefined : formData.managerId || undefined,
+        hireDate: formData.hireDate,
+        jobType: formData.jobType,
+        workingHours: formData.workingHours,
+        address: formData.address,
+        city: formData.city,
+        country: formData.country,
+        basicSalary: formData.basicSalary,
+        salary: formData.salary,
+        allowances: formData.allowances,
+        notes: formData.notes
+      }
+
+      await updateEmployeeMutation.mutateAsync({ id: employee.id, updates: updateData })
+      setIsEditing(false)
+    } catch (error) {
+      // Error is handled by the mutation
+    }
+  }
+
+  // Handle cancel edit
+  const handleCancelEdit = () => {
+    if (employee) {
+      // Format date for HTML date input (YYYY-MM-DD)
+      const formatDateForInput = (dateString: string | null | undefined) => {
+        if (!dateString) return ''
+        const date = new Date(dateString)
+        return date.toISOString().split('T')[0]
+      }
+
+      const allowances = employee.allowances || []
+      const basicSalary = employee.basicSalary || 0
+      const calculatedSalary = calculateTotalSalary(basicSalary, allowances)
+
+      setFormData({
+        firstName: employee.firstName || '',
+        lastName: employee.lastName || '',
+        email: employee.email || '',
+        phone: employee.phone || '',
+        dateOfBirth: formatDateForInput(employee.dateOfBirth),
+        role: employee.role || 'EMPLOYEE',
+        departmentId: employee.departmentId || '',
+        positionId: employee.position?.id || employee.positionId || '', // Use position relationship ID or fallback to positionId
+        managerId: employee.manager?.id || 'none',
+        hireDate: formatDateForInput(employee.hireDate),
+        jobType: employee.jobType || 'ONSITE',
+        workingHours: employee.workingHours || 40,
+        address: employee.address || '',
+        city: employee.city || '',
+        country: employee.country || '',
+        basicSalary: basicSalary,
+        salary: calculatedSalary,
+        allowances: allowances,
+        notes: employee.notes || ''
+      })
+    }
+    setErrors({})
+    setIsEditing(false)
+  }
 
   // Handle employee deletion
   const handleDeleteEmployee = async () => {
@@ -159,7 +309,7 @@ export default function EmployeeProfilePage() {
           </Button>
           <div>
             <h1 className="text-3xl font-bold">{employee.firstName} {employee.lastName}</h1>
-            <p className="text-muted-foreground">{employee.position || 'No position specified'}</p>
+            <p className="text-muted-foreground">{employee.position?.title || 'No position specified'}</p>
           </div>
         </div>
         <div className="flex items-center space-x-2">
@@ -167,10 +317,26 @@ export default function EmployeeProfilePage() {
             <RefreshCw className="mr-2 h-4 w-4" />
             Refresh
           </Button>
-          <Button variant="outline">
-            <Edit className="mr-2 h-4 w-4" />
-            Edit
-          </Button>
+          {!isEditing ? (
+            <Button variant="outline" onClick={() => setIsEditing(true)}>
+              <Edit className="mr-2 h-4 w-4" />
+              Edit
+            </Button>
+          ) : (
+            <div className="flex space-x-2">
+              <Button onClick={handleSubmit} disabled={updateEmployeeMutation.isPending}>
+                {updateEmployeeMutation.isPending ? (
+                  <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Edit className="mr-2 h-4 w-4" />
+                )}
+                Save
+              </Button>
+              <Button variant="outline" onClick={handleCancelEdit}>
+                Cancel
+              </Button>
+            </div>
+          )}
           <Button 
             variant="destructive" 
             onClick={() => setShowDeleteModal(true)}
@@ -201,7 +367,7 @@ export default function EmployeeProfilePage() {
                 </Avatar>
                 <div className="text-center">
                   <h3 className="text-xl font-semibold">{employee.firstName} {employee.lastName}</h3>
-                  <p className="text-muted-foreground">{employee.position || 'No position'}</p>
+                  <p className="text-muted-foreground">{employee.position?.title || 'No position'}</p>
                   <div className="flex items-center justify-center space-x-2 mt-2">
                     <Badge className={getRoleBadgeColor(employee.role)}>
                       {employee.role}
@@ -293,38 +459,157 @@ export default function EmployeeProfilePage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">First Name</label>
-                  <p className="text-sm">{employee.firstName}</p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Last Name</label>
-                  <p className="text-sm">{employee.lastName}</p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Email</label>
-                  <p className="text-sm">{employee.email}</p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Phone</label>
-                  <p className="text-sm">{employee.phone || 'Not provided'}</p>
-                </div>
-                {employee.dateOfBirth && (
+              {!isEditing ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="text-sm font-medium text-muted-foreground">Date of Birth</label>
-                    <p className="text-sm">{formatDate(employee.dateOfBirth)}</p>
+                    <label className="text-sm font-medium text-muted-foreground">First Name</label>
+                    <p className="text-sm">{employee.firstName}</p>
                   </div>
-                )}
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Role</label>
-                  <p className="text-sm">
-                    <Badge className={getRoleBadgeColor(employee.role)}>
-                      {employee.role}
-                    </Badge>
-                  </p>
+                  <div>
+                    <label className="text-sm font-medium text-muted-foreground">Last Name</label>
+                    <p className="text-sm">{employee.lastName}</p>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-muted-foreground">Email</label>
+                    <p className="text-sm">{employee.email}</p>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-muted-foreground">Phone</label>
+                    <p className="text-sm">{employee.phone || 'Not provided'}</p>
+                  </div>
+                  {employee.dateOfBirth && (
+                    <div>
+                      <label className="text-sm font-medium text-muted-foreground">Date of Birth</label>
+                      <p className="text-sm">{formatDate(employee.dateOfBirth)}</p>
+                    </div>
+                  )}
+                  <div>
+                    <label className="text-sm font-medium text-muted-foreground">Role</label>
+                    <p className="text-sm">
+                      <Badge className={getRoleBadgeColor(employee.role)}>
+                        {employee.role}
+                      </Badge>
+                    </p>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="firstName">First Name *</Label>
+                      <Input
+                        id="firstName"
+                        value={formData.firstName}
+                        onChange={(e) => handleInputChange('firstName', e.target.value)}
+                        className={errors.firstName ? 'border-red-500' : ''}
+                      />
+                      {errors.firstName && <p className="text-sm text-red-500">{errors.firstName}</p>}
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="lastName">Last Name *</Label>
+                      <Input
+                        id="lastName"
+                        value={formData.lastName}
+                        onChange={(e) => handleInputChange('lastName', e.target.value)}
+                        className={errors.lastName ? 'border-red-500' : ''}
+                      />
+                      {errors.lastName && <p className="text-sm text-red-500">{errors.lastName}</p>}
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="email">Email *</Label>
+                      <Input
+                        id="email"
+                        type="email"
+                        value={formData.email}
+                        onChange={(e) => handleInputChange('email', e.target.value)}
+                        className={errors.email ? 'border-red-500' : ''}
+                      />
+                      {errors.email && <p className="text-sm text-red-500">{errors.email}</p>}
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="phone">Phone</Label>
+                      <Input
+                        id="phone"
+                        value={formData.phone}
+                        onChange={(e) => handleInputChange('phone', e.target.value)}
+                        className={errors.phone ? 'border-red-500' : ''}
+                      />
+                      {errors.phone && <p className="text-sm text-red-500">{errors.phone}</p>}
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="dateOfBirth">Date of Birth</Label>
+                      <Input
+                        id="dateOfBirth"
+                        type="date"
+                        value={formData.dateOfBirth}
+                        onChange={(e) => handleInputChange('dateOfBirth', e.target.value)}
+                        className={errors.dateOfBirth ? 'border-red-500' : ''}
+                      />
+                      {errors.dateOfBirth && <p className="text-sm text-red-500">{errors.dateOfBirth}</p>}
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="role">Role *</Label>
+                      <Select value={formData.role} onValueChange={(value) => handleInputChange('role', value)}>
+                        <SelectTrigger className={errors.role ? 'border-red-500' : ''}>
+                          <SelectValue placeholder="Select role" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="EMPLOYEE">Employee</SelectItem>
+                          <SelectItem value="MANAGER">Manager</SelectItem>
+                          <SelectItem value="HR">HR</SelectItem>
+                          <SelectItem value="ADMIN">Admin</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {errors.role && <p className="text-sm text-red-500">{errors.role}</p>}
+                    </div>
+                  </div>
+
+                  {/* Address Section */}
+                  <div className="space-y-4 pt-4 border-t">
+                    <h3 className="text-lg font-semibold flex items-center">
+                      <MapPin className="mr-2 h-5 w-5" />
+                      Address Information
+                    </h3>
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="address">Address</Label>
+                        <Textarea
+                          id="address"
+                          value={formData.address}
+                          onChange={(e) => handleInputChange('address', e.target.value)}
+                          className={errors.address ? 'border-red-500' : ''}
+                          placeholder="Enter full address"
+                        />
+                        {errors.address && <p className="text-sm text-red-500">{errors.address}</p>}
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="city">City</Label>
+                          <Input
+                            id="city"
+                            value={formData.city}
+                            onChange={(e) => handleInputChange('city', e.target.value)}
+                            className={errors.city ? 'border-red-500' : ''}
+                            placeholder="Enter city"
+                          />
+                          {errors.city && <p className="text-sm text-red-500">{errors.city}</p>}
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="country">Country</Label>
+                          <Input
+                            id="country"
+                            value={formData.country}
+                            onChange={(e) => handleInputChange('country', e.target.value)}
+                            className={errors.country ? 'border-red-500' : ''}
+                            placeholder="Enter country"
+                          />
+                          {errors.country && <p className="text-sm text-red-500">{errors.country}</p>}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -337,38 +622,265 @@ export default function EmployeeProfilePage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Position</label>
-                  <p className="text-sm">{employee.position || 'Not specified'}</p>
+              {!isEditing ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-sm font-medium text-muted-foreground">Position</label>
+                    <p className="text-sm">{employee.position?.title || 'Not specified'}</p>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-muted-foreground">Department</label>
+                    <p className="text-sm">{employee.department?.name || 'Not assigned'}</p>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-muted-foreground">Manager</label>
+                    <p className="text-sm">
+                      {employee.manager ? `${employee.manager.firstName} ${employee.manager.lastName}` : 'Not assigned'}
+                    </p>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-muted-foreground">Hire Date</label>
+                    <p className="text-sm">{formatDate(employee.hireDate)}</p>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-muted-foreground">Status</label>
+                    <p className="text-sm">
+                      <Badge className={getStatusBadgeColor(employee.isActive)}>
+                        {employee.isActive ? 'Active' : 'Inactive'}
+                      </Badge>
+                    </p>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-muted-foreground">Tenure</label>
+                    <p className="text-sm">{calculateTenure(employee.hireDate)}</p>
+                  </div>
                 </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Department</label>
-                  <p className="text-sm">{employee.department?.name || 'Not assigned'}</p>
+              ) : (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="departmentId">Department *</Label>
+                      <Select value={formData.departmentId} onValueChange={(value) => handleInputChange('departmentId', value)}>
+                        <SelectTrigger className={errors.departmentId ? 'border-red-500' : ''}>
+                          <SelectValue placeholder="Select department" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {departments.map((dept) => (
+                            <SelectItem key={dept.id} value={dept.id}>
+                              {dept.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {errors.departmentId && <p className="text-sm text-red-500">{errors.departmentId}</p>}
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="positionId">Position</Label>
+                      <Combobox
+                        options={positions.map((position) => ({
+                          value: position.id,
+                          label: position.title,
+                          description: position.description || undefined,
+                        }))}
+                        value={formData.positionId}
+                        onValueChange={(value) => handleInputChange('positionId', value)}
+                        placeholder="Select a position..."
+                        searchPlaceholder="Search positions..."
+                        emptyText="No positions found for this department."
+                        disabled={!formData.departmentId}
+                      />
+                      {!formData.departmentId && (
+                        <p className="text-sm text-muted-foreground">
+                          Please select a department first to see available positions.
+                        </p>
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="managerId">Manager</Label>
+                      <Select value={formData.managerId} onValueChange={(value) => handleInputChange('managerId', value)}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select manager" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">No manager</SelectItem>
+                          {managers.map((manager) => (
+                            <SelectItem key={manager.id} value={manager.id}>
+                              {manager.firstName} {manager.lastName}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="hireDate">Hire Date *</Label>
+                      <Input
+                        id="hireDate"
+                        type="date"
+                        value={formData.hireDate}
+                        onChange={(e) => handleInputChange('hireDate', e.target.value)}
+                        className={errors.hireDate ? 'border-red-500' : ''}
+                      />
+                      {errors.hireDate && <p className="text-sm text-red-500">{errors.hireDate}</p>}
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="jobType">Job Type *</Label>
+                      <Select value={formData.jobType} onValueChange={(value) => handleInputChange('jobType', value)}>
+                        <SelectTrigger className={errors.jobType ? 'border-red-500' : ''}>
+                          <SelectValue placeholder="Select job type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ONSITE">Onsite</SelectItem>
+                          <SelectItem value="REMOTE">Remote</SelectItem>
+                          <SelectItem value="HYBRID">Hybrid</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {errors.jobType && <p className="text-sm text-red-500">{errors.jobType}</p>}
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="workingHours">Working Hours *</Label>
+                      <Input
+                        id="workingHours"
+                        type="number"
+                        min="1"
+                        max="80"
+                        value={formData.workingHours || ''}
+                        onChange={(e) => handleInputChange('workingHours', parseInt(e.target.value) || 0)}
+                        className={errors.workingHours ? 'border-red-500' : ''}
+                        placeholder="Enter working hours per week"
+                      />
+                      {errors.workingHours && <p className="text-sm text-red-500">{errors.workingHours}</p>}
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Manager</label>
-                  <p className="text-sm">
-                    {employee.manager ? `${employee.manager.firstName} ${employee.manager.lastName}` : 'Not assigned'}
-                  </p>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Salary Information */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <DollarSign className="h-5 w-5" />
+                Salary Information
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {!isEditing ? (
+                <div className="space-y-4">
+                  {/* Basic Salary and Total Salary */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="p-4 bg-muted/50 rounded-lg">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium text-muted-foreground">Basic Salary</span>
+                        <span className="text-lg font-semibold">
+                          ${employee.basicSalary ? Number(employee.basicSalary).toLocaleString('en-US', { 
+                            minimumFractionDigits: 2, 
+                            maximumFractionDigits: 2 
+                          }) : '0.00'}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium text-muted-foreground">Total Salary</span>
+                        <span className="text-lg font-semibold text-green-600">
+                          ${employee.salary ? Number(employee.salary).toLocaleString('en-US', { 
+                            minimumFractionDigits: 2, 
+                            maximumFractionDigits: 2 
+                          }) : '0.00'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Working Hours and Job Type */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-sm font-medium text-muted-foreground">Working Hours</label>
+                      <p className="text-sm">{employee.workingHours || 0} hours/week</p>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-muted-foreground">Job Type</label>
+                      <p className="text-sm capitalize">{employee.jobType?.toLowerCase() || 'Not specified'}</p>
+                    </div>
+                  </div>
+
+                  {/* Allowances */}
+                  {(employee as any).allowances && (employee as any).allowances.length > 0 && (
+                    <div>
+                      <label className="text-sm font-medium text-muted-foreground mb-3 block">Allowances</label>
+                      <div className="space-y-2">
+                        {(employee as any).allowances.map((allowance: any, index: number) => (
+                          <div key={index} className="flex justify-between items-center py-2 px-3 bg-muted/30 rounded-lg">
+                            <span className="text-sm">{allowance.name}</span>
+                            <span className="text-sm font-medium">
+                              ${Number(allowance.amount).toLocaleString('en-US', { 
+                                minimumFractionDigits: 2, 
+                                maximumFractionDigits: 2 
+                              })}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Salary Breakdown */}
+                  {(employee as any).allowances && (employee as any).allowances.length > 0 && (
+                    <div className="pt-4 border-t">
+                      <div className="text-xs text-muted-foreground">
+                        <div className="flex justify-between">
+                          <span>Basic: ${employee.basicSalary ? Number(employee.basicSalary).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'}</span>
+                          <span>+ Allowances: ${(employee as any).allowances.reduce((sum: number, allowance: any) => sum + Number(allowance.amount), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Hire Date</label>
-                  <p className="text-sm">{formatDate(employee.hireDate)}</p>
+              ) : (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="basicSalary">Basic Salary *</Label>
+                      <Input
+                        id="basicSalary"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={formData.basicSalary || ''}
+                        onChange={(e) => handleInputChange('basicSalary', parseFloat(e.target.value) || 0)}
+                        className={errors.basicSalary ? 'border-red-500' : ''}
+                        placeholder="Enter basic salary amount"
+                      />
+                      {errors.basicSalary && <p className="text-sm text-red-500">{errors.basicSalary}</p>}
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Total Salary (Auto-calculated)</Label>
+                      <div className="p-3 bg-green-50 border border-green-200 rounded-lg">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-medium text-muted-foreground">Total Salary</span>
+                          <span className="text-lg font-semibold text-green-600">
+                            ${(formData.salary || 0).toLocaleString('en-US', { 
+                              minimumFractionDigits: 2, 
+                              maximumFractionDigits: 2 
+                            })}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="notes">Notes</Label>
+                    <Textarea
+                      id="notes"
+                      value={formData.notes}
+                      onChange={(e) => handleInputChange('notes', e.target.value)}
+                      placeholder="Additional notes about the employee"
+                      rows={3}
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Status</label>
-                  <p className="text-sm">
-                    <Badge className={getStatusBadgeColor(employee.isActive)}>
-                      {employee.isActive ? 'Active' : 'Inactive'}
-                    </Badge>
-                  </p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Tenure</label>
-                  <p className="text-sm">{calculateTenure(employee.hireDate)}</p>
-                </div>
-              </div>
+              )}
             </CardContent>
           </Card>
 

@@ -23,16 +23,15 @@ import {
   Edit,
   Trash2,
 } from "lucide-react"
-import { apiClient, PublicHoliday } from "@/lib/api"
-import { toast } from "sonner"
+import { PublicHoliday } from "@/lib/api"
+import { useCreateHoliday, useUpdateHoliday, useDeleteHoliday } from "@/lib/hooks/use-settings"
 
 interface HolidayManagementProps {
   holidays: PublicHoliday[]
   loading: boolean
-  onRefresh: () => Promise<void>
 }
 
-export function HolidayManagement({ holidays, loading, onRefresh }: HolidayManagementProps) {
+export function HolidayManagement({ holidays, loading }: HolidayManagementProps) {
   const [showHolidayModal, setShowHolidayModal] = useState(false)
   const [editingHoliday, setEditingHoliday] = useState<PublicHoliday | null>(null)
   const [newHoliday, setNewHoliday] = useState({
@@ -42,6 +41,11 @@ export function HolidayManagement({ holidays, loading, onRefresh }: HolidayManag
     isRecurring: false
   })
 
+  // React Query mutations
+  const createHolidayMutation = useCreateHoliday()
+  const updateHolidayMutation = useUpdateHoliday()
+  const deleteHolidayMutation = useDeleteHoliday()
+
   const handleCreateHoliday = async (e: React.FormEvent) => {
     e.preventDefault()
     try {
@@ -49,19 +53,12 @@ export function HolidayManagement({ holidays, loading, onRefresh }: HolidayManag
         ...newHoliday,
         companyId: "temp-company-id" // This should come from user context
       }
-      const response = await apiClient.createHoliday(holidayData)
       
-      if (response.success) {
-        toast.success('Holiday created successfully!')
-        setShowHolidayModal(false)
-        setNewHoliday({ name: "", date: "", description: "", isRecurring: false })
-        await onRefresh()
-      } else {
-        toast.error(response.message || 'Failed to create holiday')
-      }
+      await createHolidayMutation.mutateAsync(holidayData)
+      setShowHolidayModal(false)
+      setNewHoliday({ name: "", date: "", description: "", isRecurring: false })
     } catch (error) {
-      console.error('Error creating holiday:', error)
-      toast.error('Failed to create holiday')
+      // Error is handled by the mutation
     }
   }
 
@@ -77,34 +74,18 @@ export function HolidayManagement({ holidays, loading, onRefresh }: HolidayManag
         isRecurring: editingHoliday.isRecurring
       }
 
-      const response = await apiClient.updateHoliday(editingHoliday.id, updates)
-      
-      if (response.success) {
-        toast.success('Holiday updated successfully!')
-        setEditingHoliday(null)
-        await onRefresh()
-      } else {
-        toast.error(response.message || 'Failed to update holiday')
-      }
+      await updateHolidayMutation.mutateAsync({ id: editingHoliday.id, updates })
+      setEditingHoliday(null)
     } catch (error) {
-      console.error('Error updating holiday:', error)
-      toast.error('Failed to update holiday')
+      // Error is handled by the mutation
     }
   }
 
   const handleDeleteHoliday = async (holidayId: string) => {
     try {
-      const response = await apiClient.deleteHoliday(holidayId)
-      
-      if (response.success) {
-        toast.success('Holiday deleted successfully!')
-        await onRefresh()
-      } else {
-        toast.error(response.message || 'Failed to delete holiday')
-      }
+      await deleteHolidayMutation.mutateAsync(holidayId)
     } catch (error) {
-      console.error('Error deleting holiday:', error)
-      toast.error('Failed to delete holiday')
+      // Error is handled by the mutation
     }
   }
 
