@@ -1,0 +1,640 @@
+"use client"
+
+import { useState } from "react"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import {
+  CheckCircle,
+  XCircle,
+  Clock,
+  FileText,
+  Users,
+  Search,
+  Filter,
+  RefreshCw,
+  Eye,
+  UserCheck,
+  Calendar,
+} from "lucide-react"
+import { toast } from "sonner"
+import { useTeamLeaveRequests, useApproveLeaveRequest, useRejectLeaveRequest } from "@/lib/hooks/use-leave"
+import { useUser } from "@/lib/stores/auth-store"
+
+interface LeaveRequest {
+  id: string
+  employeeId: string
+  leaveType: string
+  startDate: string
+  endDate: string
+  reason: string
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
+  submittedAt: string
+  approvedAt?: string
+  approvedBy?: string
+  notes?: string
+  employee: {
+    id: string
+    firstName: string
+    lastName: string
+    email: string
+    department?: {
+      name: string
+    }
+  }
+}
+
+interface ManagerLeavePanelProps {
+  onRefresh?: () => void
+}
+
+export function ManagerLeavePanel({ onRefresh }: ManagerLeavePanelProps) {
+  const user = useUser()
+  const [searchTerm, setSearchTerm] = useState("")
+  const [selectedStatus, setSelectedStatus] = useState("all")
+  const [selectedLeaveType, setSelectedLeaveType] = useState("all")
+  const [rejectionReason, setRejectionReason] = useState("")
+  const [selectedRequest, setSelectedRequest] = useState<LeaveRequest | null>(null)
+
+  // React Query hooks
+  const { 
+    data: teamLeaveRequests = [], 
+    isLoading, 
+    error, 
+    refetch,
+    isFetching 
+  } = useTeamLeaveRequests(user?.id || "", {
+    status: selectedStatus !== "all" ? selectedStatus : undefined,
+    leaveType: selectedLeaveType !== "all" ? selectedLeaveType : undefined,
+  })
+
+  const approveLeaveRequestMutation = useApproveLeaveRequest()
+  const rejectLeaveRequestMutation = useRejectLeaveRequest()
+
+  // Filter requests based on search term
+  const filteredRequests = teamLeaveRequests.filter((request: LeaveRequest) => {
+    const matchesSearch = searchTerm === "" || 
+      request.employee.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      request.employee.lastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      request.employee.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      request.leaveType.toLowerCase().includes(searchTerm.toLowerCase())
+    
+    return matchesSearch
+  })
+
+  const pendingRequests = filteredRequests.filter((req: LeaveRequest) => req.status === 'PENDING')
+  const approvedRequests = filteredRequests.filter((req: LeaveRequest) => req.status === 'APPROVED')
+  const rejectedRequests = filteredRequests.filter((req: LeaveRequest) => req.status === 'REJECTED')
+
+  // Handle individual actions
+  const handleApproveRequest = async (requestId: string) => {
+    try {
+      await approveLeaveRequestMutation.mutateAsync({
+        id: requestId,
+        approvedBy: user?.id || '',
+        notes: 'Approved by manager'
+      })
+      toast.success('Leave request approved successfully')
+    } catch (error) {
+      toast.error('Failed to approve leave request')
+    }
+  }
+
+  const handleRejectRequest = async (requestId: string, reason: string) => {
+    try {
+      await rejectLeaveRequestMutation.mutateAsync({
+        id: requestId,
+        reason,
+        rejectedBy: user?.id || ''
+      })
+      toast.success('Leave request rejected successfully')
+      setRejectionReason("")
+      setSelectedRequest(null)
+    } catch (error) {
+      toast.error('Failed to reject leave request')
+    }
+  }
+
+  // Get status badge
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'PENDING':
+        return <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>
+      case 'APPROVED':
+        return <Badge className="bg-green-100 text-green-800">Approved</Badge>
+      case 'REJECTED':
+        return <Badge className="bg-red-100 text-red-800">Rejected</Badge>
+      case 'CANCELLED':
+        return <Badge className="bg-gray-100 text-gray-800">Cancelled</Badge>
+      default:
+        return <Badge className="bg-gray-100 text-gray-800">{status}</Badge>
+    }
+  }
+
+  // Get leave type badge
+  const getLeaveTypeBadge = (type: string) => {
+    switch (type) {
+      case 'SICK_LEAVE':
+        return <Badge variant="outline" className="text-red-600">Sick Leave</Badge>
+      case 'VACATION':
+        return <Badge variant="outline" className="text-blue-600">Vacation</Badge>
+      case 'PERSONAL':
+        return <Badge variant="outline" className="text-purple-600">Personal</Badge>
+      case 'MATERNITY':
+        return <Badge variant="outline" className="text-pink-600">Maternity</Badge>
+      case 'PATERNITY':
+        return <Badge variant="outline" className="text-indigo-600">Paternity</Badge>
+      default:
+        return <Badge variant="outline">{type}</Badge>
+    }
+  }
+
+  // Format date
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
+    })
+  }
+
+  // Calculate days
+  const calculateDays = (startDate: string, endDate: string) => {
+    const start = new Date(startDate)
+    const end = new Date(endDate)
+    const diffTime = Math.abs(end.getTime() - start.getTime())
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1
+    return diffDays
+  }
+
+  if (error) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center space-y-4">
+          <div className="text-red-500 text-lg">Failed to load team leave requests</div>
+          <p className="text-muted-foreground">{error.message}</p>
+          <Button onClick={() => refetch()} disabled={isFetching}>
+            <RefreshCw className={`mr-2 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
+            {isFetching ? 'Retrying...' : 'Try Again'}
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div>
+        <h2 className="text-2xl font-bold flex items-center gap-2">
+          <UserCheck className="h-6 w-6" />
+          Team Leave Management
+        </h2>
+        <p className="text-muted-foreground">Manage leave requests for your team members</p>
+      </div>
+
+      {/* Team Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Team Members</CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{filteredRequests.length > 0 ? new Set(filteredRequests.map(r => r.employee.id)).size : 0}</div>
+            <p className="text-xs text-muted-foreground">Total team size</p>
+          </CardContent>
+        </Card>
+        
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Pending Requests</CardTitle>
+            <Clock className="h-4 w-4 text-yellow-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-yellow-600">{pendingRequests.length}</div>
+            <p className="text-xs text-muted-foreground">Awaiting your approval</p>
+          </CardContent>
+        </Card>
+        
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Requests</CardTitle>
+            <FileText className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{filteredRequests.length}</div>
+            <p className="text-xs text-muted-foreground">This period</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Filters */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Filter className="h-5 w-5" />
+            Filters
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Search Team Members</label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search team members..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Status</label>
+              <Select value={selectedStatus} onValueChange={setSelectedStatus}>
+                <SelectTrigger>
+                  <SelectValue placeholder="All Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Status</SelectItem>
+                  <SelectItem value="PENDING">Pending</SelectItem>
+                  <SelectItem value="APPROVED">Approved</SelectItem>
+                  <SelectItem value="REJECTED">Rejected</SelectItem>
+                  <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Leave Type</label>
+              <Select value={selectedLeaveType} onValueChange={setSelectedLeaveType}>
+                <SelectTrigger>
+                  <SelectValue placeholder="All Types" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Types</SelectItem>
+                  <SelectItem value="SICK_LEAVE">Sick Leave</SelectItem>
+                  <SelectItem value="VACATION">Vacation</SelectItem>
+                  <SelectItem value="PERSONAL">Personal</SelectItem>
+                  <SelectItem value="MATERNITY">Maternity</SelectItem>
+                  <SelectItem value="PATERNITY">Paternity</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Leave Requests Tabs */}
+      <Tabs defaultValue="pending" className="space-y-6">
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="pending">Pending ({pendingRequests.length})</TabsTrigger>
+          <TabsTrigger value="all">All Requests ({filteredRequests.length})</TabsTrigger>
+          <TabsTrigger value="approved">Approved ({approvedRequests.length})</TabsTrigger>
+          <TabsTrigger value="rejected">Rejected ({rejectedRequests.length})</TabsTrigger>
+        </TabsList>
+
+        {/* Pending Requests Tab */}
+        <TabsContent value="pending">
+          <Card>
+            <CardHeader>
+              <CardTitle>Pending Team Requests</CardTitle>
+              <CardDescription>
+                {pendingRequests.length} requests awaiting your approval
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {pendingRequests.length === 0 ? (
+                <div className="text-center py-8">
+                  <Clock className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                  <h3 className="text-lg font-semibold mb-2">No pending requests</h3>
+                  <p className="text-muted-foreground">All team leave requests have been processed.</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {pendingRequests.map((request: LeaveRequest) => (
+                    <Card key={request.id}>
+                      <CardContent className="pt-4">
+                        <div className="flex items-center justify-between">
+                          <div className="space-y-1">
+                            <div className="font-medium">
+                              {request.employee.firstName} {request.employee.lastName}
+                            </div>
+                            <div className="text-sm text-muted-foreground">
+                              {request.employee.department?.name || 'No department'}
+                            </div>
+                            <div className="text-sm text-muted-foreground">
+                              {getLeaveTypeBadge(request.leaveType)} • {calculateDays(request.startDate, request.endDate)} days
+                            </div>
+                            <div className="text-sm">
+                              {formatDate(request.startDate)} - {formatDate(request.endDate)}
+                            </div>
+                            <div className="text-sm text-muted-foreground">
+                              {request.reason}
+                            </div>
+                          </div>
+                          <div className="flex items-center space-x-2">
+                            <Button 
+                              variant="outline" 
+                              size="sm"
+                              onClick={() => handleApproveRequest(request.id)}
+                              disabled={approveLeaveRequestMutation.isPending}
+                            >
+                              {approveLeaveRequestMutation.isPending ? (
+                                <RefreshCw className="mr-2 h-3 w-3 animate-spin" />
+                              ) : (
+                                <CheckCircle className="mr-2 h-3 w-3" />
+                              )}
+                              Approve
+                            </Button>
+                            <Dialog>
+                              <DialogTrigger asChild>
+                                <Button 
+                                  variant="outline" 
+                                  size="sm"
+                                  onClick={() => setSelectedRequest(request)}
+                                >
+                                  <XCircle className="mr-2 h-3 w-3" />
+                                  Reject
+                                </Button>
+                              </DialogTrigger>
+                              <DialogContent>
+                                <DialogHeader>
+                                  <DialogTitle>Reject Leave Request</DialogTitle>
+                                  <DialogDescription>
+                                    Provide a reason for rejecting {selectedRequest?.employee.firstName} {selectedRequest?.employee.lastName}'s leave request.
+                                  </DialogDescription>
+                                </DialogHeader>
+                                <div className="space-y-4">
+                                  <div>
+                                    <label className="text-sm font-medium">Rejection Reason</label>
+                                    <Input
+                                      placeholder="Enter reason for rejection..."
+                                      value={rejectionReason}
+                                      onChange={(e) => setRejectionReason(e.target.value)}
+                                    />
+                                  </div>
+                                  <div className="flex justify-end gap-2">
+                                    <Button variant="outline" onClick={() => setRejectionReason("")}>
+                                      Cancel
+                                    </Button>
+                                    <Button
+                                      variant="destructive"
+                                      onClick={() => selectedRequest && handleRejectRequest(selectedRequest.id, rejectionReason)}
+                                      disabled={!rejectionReason || rejectLeaveRequestMutation.isPending}
+                                    >
+                                      {rejectLeaveRequestMutation.isPending ? (
+                                        <>
+                                          <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                                          Rejecting...
+                                        </>
+                                      ) : (
+                                        'Reject Request'
+                                      )}
+                                    </Button>
+                                  </div>
+                                </div>
+                              </DialogContent>
+                            </Dialog>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* All Requests Tab */}
+        <TabsContent value="all">
+          <Card>
+            <CardHeader>
+              <CardTitle>All Team Requests</CardTitle>
+              <CardDescription>
+                {isLoading ? 'Loading team requests...' : `${filteredRequests.length} requests found`}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <div className="text-center space-y-2">
+                    <RefreshCw className="h-6 w-6 animate-spin mx-auto" />
+                    <p className="text-sm text-muted-foreground">Loading team requests...</p>
+                  </div>
+                </div>
+              ) : filteredRequests.length === 0 ? (
+                <div className="text-center py-8">
+                  <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                  <h3 className="text-lg font-semibold mb-2">No team requests found</h3>
+                  <p className="text-muted-foreground mb-4">
+                    No leave requests from your team members match your current filters.
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Team Member</TableHead>
+                        <TableHead>Leave Type</TableHead>
+                        <TableHead>Duration</TableHead>
+                        <TableHead>Dates</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Reason</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredRequests.map((request: LeaveRequest) => (
+                        <TableRow key={request.id}>
+                          <TableCell>
+                            <div className="font-medium">
+                              {request.employee.firstName} {request.employee.lastName}
+                            </div>
+                            <div className="text-sm text-muted-foreground">
+                              {request.employee.department?.name || 'No department'}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {getLeaveTypeBadge(request.leaveType)}
+                          </TableCell>
+                          <TableCell>
+                            {calculateDays(request.startDate, request.endDate)} days
+                          </TableCell>
+                          <TableCell>
+                            <div className="text-sm">
+                              <div>{formatDate(request.startDate)}</div>
+                              <div className="text-muted-foreground">to {formatDate(request.endDate)}</div>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {getStatusBadge(request.status)}
+                          </TableCell>
+                          <TableCell>
+                            <div className="max-w-xs truncate">
+                              {request.reason}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end space-x-2">
+                              <Button variant="outline" size="sm">
+                                <Eye className="h-3 w-3" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Approved Requests Tab */}
+        <TabsContent value="approved">
+          <Card>
+            <CardHeader>
+              <CardTitle>Approved Team Requests</CardTitle>
+              <CardDescription>
+                {approvedRequests.length} approved requests
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {approvedRequests.length === 0 ? (
+                <div className="text-center py-8">
+                  <CheckCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                  <h3 className="text-lg font-semibold mb-2">No approved requests</h3>
+                  <p className="text-muted-foreground">No team leave requests have been approved yet.</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Team Member</TableHead>
+                        <TableHead>Leave Type</TableHead>
+                        <TableHead>Duration</TableHead>
+                        <TableHead>Dates</TableHead>
+                        <TableHead>Approved By</TableHead>
+                        <TableHead>Approved At</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {approvedRequests.map((request: LeaveRequest) => (
+                        <TableRow key={request.id}>
+                          <TableCell>
+                            <div className="font-medium">
+                              {request.employee.firstName} {request.employee.lastName}
+                            </div>
+                            <div className="text-sm text-muted-foreground">
+                              {request.employee.department?.name || 'No department'}
+                            </div>
+                          </TableCell>
+                          <TableCell>{getLeaveTypeBadge(request.leaveType)}</TableCell>
+                          <TableCell>{calculateDays(request.startDate, request.endDate)} days</TableCell>
+                          <TableCell>
+                            <div className="text-sm">
+                              <div>{formatDate(request.startDate)}</div>
+                              <div className="text-muted-foreground">to {formatDate(request.endDate)}</div>
+                            </div>
+                          </TableCell>
+                          <TableCell>{request.approvedBy || 'N/A'}</TableCell>
+                          <TableCell>
+                            {request.approvedAt ? formatDate(request.approvedAt) : 'N/A'}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Rejected Requests Tab */}
+        <TabsContent value="rejected">
+          <Card>
+            <CardHeader>
+              <CardTitle>Rejected Team Requests</CardTitle>
+              <CardDescription>
+                {rejectedRequests.length} rejected requests
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {rejectedRequests.length === 0 ? (
+                <div className="text-center py-8">
+                  <XCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                  <h3 className="text-lg font-semibold mb-2">No rejected requests</h3>
+                  <p className="text-muted-foreground">No team leave requests have been rejected yet.</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Team Member</TableHead>
+                        <TableHead>Leave Type</TableHead>
+                        <TableHead>Duration</TableHead>
+                        <TableHead>Dates</TableHead>
+                        <TableHead>Reason</TableHead>
+                        <TableHead>Rejected At</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {rejectedRequests.map((request: LeaveRequest) => (
+                        <TableRow key={request.id}>
+                          <TableCell>
+                            <div className="font-medium">
+                              {request.employee.firstName} {request.employee.lastName}
+                            </div>
+                            <div className="text-sm text-muted-foreground">
+                              {request.employee.department?.name || 'No department'}
+                            </div>
+                          </TableCell>
+                          <TableCell>{getLeaveTypeBadge(request.leaveType)}</TableCell>
+                          <TableCell>{calculateDays(request.startDate, request.endDate)} days</TableCell>
+                          <TableCell>
+                            <div className="text-sm">
+                              <div>{formatDate(request.startDate)}</div>
+                              <div className="text-muted-foreground">to {formatDate(request.endDate)}</div>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="max-w-xs truncate">
+                              {request.notes || 'No reason provided'}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {request.approvedAt ? formatDate(request.approvedAt) : 'N/A'}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}

@@ -184,9 +184,8 @@ export function useCreateLeaveRequest() {
     onSuccess: (data, variables) => {
       // Invalidate all leave request queries
       queryClient.invalidateQueries({ queryKey: leaveKeys.requests() })
-      queryClient.invalidateQueries({ queryKey: leaveKeys.userRequests(variables.userId || '') })
       queryClient.invalidateQueries({ queryKey: leaveKeys.stats() })
-      queryClient.invalidateQueries({ queryKey: leaveKeys.leaveBalances(variables.userId || '') })
+      queryClient.invalidateQueries({ queryKey: leaveKeys.leaveBalances('') })
       toast.success('Leave request created successfully!')
     },
     onError: (error: Error) => {
@@ -221,6 +220,8 @@ export function useUpdateLeaveRequest() {
       // Invalidate all leave request queries
       queryClient.invalidateQueries({ queryKey: leaveKeys.requests() })
       queryClient.invalidateQueries({ queryKey: leaveKeys.stats() })
+      queryClient.invalidateQueries({ queryKey: leaveKeys.userRequests('') })
+      queryClient.invalidateQueries({ queryKey: leaveKeys.teamRequests('') })
       toast.success('Leave request updated successfully!')
     },
     onError: (error: Error) => {
@@ -245,6 +246,8 @@ export function useDeleteLeaveRequest() {
       // Invalidate all leave request queries
       queryClient.invalidateQueries({ queryKey: leaveKeys.requests() })
       queryClient.invalidateQueries({ queryKey: leaveKeys.stats() })
+      queryClient.invalidateQueries({ queryKey: leaveKeys.userRequests('') })
+      queryClient.invalidateQueries({ queryKey: leaveKeys.teamRequests('') })
       toast.success('Leave request deleted successfully!')
     },
     onError: (error: Error) => {
@@ -278,6 +281,8 @@ export function useApproveLeaveRequest() {
       // Invalidate all leave request queries
       queryClient.invalidateQueries({ queryKey: leaveKeys.requests() })
       queryClient.invalidateQueries({ queryKey: leaveKeys.stats() })
+      queryClient.invalidateQueries({ queryKey: leaveKeys.userRequests('') })
+      queryClient.invalidateQueries({ queryKey: leaveKeys.teamRequests('') })
       toast.success('Leave request approved successfully!')
     },
     onError: (error: Error) => {
@@ -311,6 +316,8 @@ export function useRejectLeaveRequest() {
       // Invalidate all leave request queries
       queryClient.invalidateQueries({ queryKey: leaveKeys.requests() })
       queryClient.invalidateQueries({ queryKey: leaveKeys.stats() })
+      queryClient.invalidateQueries({ queryKey: leaveKeys.userRequests('') })
+      queryClient.invalidateQueries({ queryKey: leaveKeys.teamRequests('') })
       toast.success('Leave request rejected successfully!')
     },
     onError: (error: Error) => {
@@ -339,6 +346,8 @@ export function useBulkApproveLeaveRequests() {
       // Invalidate all leave request queries
       queryClient.invalidateQueries({ queryKey: leaveKeys.requests() })
       queryClient.invalidateQueries({ queryKey: leaveKeys.stats() })
+      queryClient.invalidateQueries({ queryKey: leaveKeys.userRequests('') })
+      queryClient.invalidateQueries({ queryKey: leaveKeys.teamRequests('') })
       toast.success('Leave requests approved successfully!')
     },
     onError: (error: Error) => {
@@ -367,6 +376,8 @@ export function useBulkRejectLeaveRequests() {
       // Invalidate all leave request queries
       queryClient.invalidateQueries({ queryKey: leaveKeys.requests() })
       queryClient.invalidateQueries({ queryKey: leaveKeys.stats() })
+      queryClient.invalidateQueries({ queryKey: leaveKeys.userRequests('') })
+      queryClient.invalidateQueries({ queryKey: leaveKeys.teamRequests('') })
       toast.success('Leave requests rejected successfully!')
     },
     onError: (error: Error) => {
@@ -397,6 +408,8 @@ export function useCancelLeaveRequest() {
       // Invalidate all leave request queries
       queryClient.invalidateQueries({ queryKey: leaveKeys.requests() })
       queryClient.invalidateQueries({ queryKey: leaveKeys.stats() })
+      queryClient.invalidateQueries({ queryKey: leaveKeys.userRequests('') })
+      queryClient.invalidateQueries({ queryKey: leaveKeys.teamRequests('') })
       toast.success('Leave request cancelled successfully!')
     },
     onError: (error: Error) => {

@@ -707,6 +707,66 @@ class ApiClient {
     return this.request('/api/leave/types');
   }
 
+  // Leave Type Management endpoints
+  async createLeaveType(data: {
+    name: string;
+    description?: string;
+    maxDaysPerYear: number;
+    isPaid?: boolean;
+    requiresApproval?: boolean;
+    isActive?: boolean;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/leave-types', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getLeaveTypesList(filters?: {
+    isActive?: boolean;
+    search?: string;
+  }): Promise<ApiResponse<any[]>> {
+    const params = new URLSearchParams();
+    if (filters?.isActive !== undefined) {
+      params.append('isActive', filters.isActive.toString());
+    }
+    if (filters?.search) {
+      params.append('search', filters.search);
+    }
+    
+    const queryString = params.toString();
+    const url = queryString ? `/api/leave-types?${queryString}` : '/api/leave-types';
+    return this.request(url);
+  }
+
+  async getLeaveTypeById(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/leave-types/${id}`);
+  }
+
+  async updateLeaveType(id: string, data: {
+    name?: string;
+    description?: string;
+    maxDaysPerYear?: number;
+    isPaid?: boolean;
+    requiresApproval?: boolean;
+    isActive?: boolean;
+  }): Promise<ApiResponse<any>> {
+    return this.request(`/api/leave-types/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteLeaveType(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/leave-types/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async getLeaveTypeUsageStats(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/leave-types/usage-stats');
+  }
+
   async getLeaveBalances(userId: string): Promise<ApiResponse<any>> {
     return this.request(`/api/leave/balances/${userId}`);
   }

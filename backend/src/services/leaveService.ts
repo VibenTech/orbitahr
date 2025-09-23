@@ -1,4 +1,4 @@
-import { PrismaClient, Prisma, LeaveStatus, LeaveType } from '@prisma/client';
+import { PrismaClient, Prisma, LeaveStatus } from '@prisma/client';
 import type { ApiResponse, PaginatedResponse } from '../types';
 
 const prisma = new PrismaClient();
@@ -7,7 +7,7 @@ export interface CreateLeaveRequestData {
   userId: string;
   startDate: Date;
   endDate: Date;
-  type: LeaveType;
+  leaveTypeId: string;
   reason: string;
   isHalfDay?: boolean;
   halfDayType?: 'first_half' | 'second_half';
@@ -16,7 +16,7 @@ export interface CreateLeaveRequestData {
 export interface UpdateLeaveRequestData {
   startDate?: Date;
   endDate?: Date;
-  type?: LeaveType;
+  leaveTypeId?: string;
   reason?: string;
   isHalfDay?: boolean;
   halfDayType?: 'first_half' | 'second_half';
@@ -24,7 +24,8 @@ export interface UpdateLeaveRequestData {
 
 export interface LeaveFilters {
   userId?: string;
-  type?: LeaveType;
+  managerId?: string;
+  leaveTypeId?: string;
   status?: LeaveStatus;
   dateFrom?: Date;
   dateTo?: Date;
@@ -53,6 +54,14 @@ export class LeaveService {
         return {
           success: false,
           message: 'User not found or does not belong to your company'
+        };
+      }
+
+      // Enforce: admin cannot have leave requests
+      if (user.role === 'ADMIN') {
+        return {
+          success: false,
+          message: 'Admins do not need to apply for leave'
         };
       }
 
@@ -97,7 +106,7 @@ export class LeaveService {
           userId: data.userId,
           startDate: data.startDate,
           endDate: data.endDate,
-          type: data.type,
+          leaveTypeId: data.leaveTypeId,
           reason: data.reason,
           daysRequested,
           isHalfDay: data.isHalfDay || false,
@@ -149,10 +158,11 @@ export class LeaveService {
     try {
       const where: Prisma.LeaveRequestWhereInput = {
         user: {
-          companyId
+          companyId,
+          ...(filters.managerId && { managerId: filters.managerId })
         },
         ...(filters.userId && { userId: filters.userId }),
-        ...(filters.type && { type: filters.type }),
+        ...(filters.leaveTypeId && { leaveTypeId: filters.leaveTypeId }),
         ...(filters.status && { status: filters.status }),
         ...(filters.dateFrom && filters.dateTo && {
           OR: [
@@ -263,6 +273,87 @@ export class LeaveService {
           total: 0,
           totalPages: 0
         }
+      };
+    }
+  }
+
+  async getLeaveTypes(companyId: string): Promise<ApiResponse<any[]>> {
+    try {
+      const leaveTypes = await prisma.leaveType.findMany({
+        where: { 
+          companyId,
+          isActive: true 
+        },
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          maxDaysPerYear: true,
+          isPaid: true,
+          requiresApproval: true
+        }
+      });
+      
+      return {
+        success: true,
+        message: 'Leave types retrieved successfully',
+        data: leaveTypes
+      };
+    } catch (error) {
+      console.error('Error getting leave types:', error);
+      return {
+        success: false,
+        message: 'Failed to retrieve leave types',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      };
+    }
+  }
+
+  async getLeaveBalances(userId: string, companyId: string): Promise<ApiResponse<any>> {
+    try {
+      // Get all leave types for the company
+      const leaveTypes = await prisma.leaveType.findMany({
+        where: { 
+          companyId,
+          isActive: true 
+        }
+      });
+
+      // Sum approved days per leave type for the user
+      const approved = await prisma.leaveRequest.groupBy({
+        by: ['leaveTypeId'],
+        where: {
+          userId,
+          user: { companyId },
+          status: 'ADMIN_APPROVED'
+        },
+        _sum: { daysRequested: true }
+      });
+
+      const balances = leaveTypes.map((leaveType) => {
+        const used = approved.find((a) => a.leaveTypeId === leaveType.id)?._sum.daysRequested || 0;
+        return {
+          leaveTypeId: leaveType.id,
+          type: leaveType.name,
+          allowance: leaveType.maxDaysPerYear,
+          used,
+          remaining: Math.max(leaveType.maxDaysPerYear - Number(used), 0),
+          isPaid: leaveType.isPaid,
+          requiresApproval: leaveType.requiresApproval
+        };
+      });
+
+      return {
+        success: true,
+        message: 'Leave balances retrieved successfully',
+        data: balances
+      };
+    } catch (error) {
+      console.error('Error getting leave balances:', error);
+      return {
+        success: false,
+        message: 'Failed to retrieve leave balances',
+        error: error instanceof Error ? error.message : 'Unknown error'
       };
     }
   }
@@ -383,7 +474,7 @@ export class LeaveService {
       const updateData: Prisma.LeaveRequestUpdateInput = {
         ...(data.startDate && { startDate: data.startDate }),
         ...(data.endDate && { endDate: data.endDate }),
-        ...(data.type && { type: data.type }),
+        ...(data.leaveTypeId && { leaveTypeId: data.leaveTypeId }),
         ...(data.reason && { reason: data.reason }),
         ...(data.isHalfDay !== undefined && { isHalfDay: data.isHalfDay }),
         ...(data.halfDayType && { halfDayType: data.halfDayType }),
@@ -672,7 +763,7 @@ export class LeaveService {
 
       // Get leave type breakdown
       const leaveTypeStats = await prisma.leaveRequest.groupBy({
-        by: ['type'],
+        by: ['leaveTypeId'],
         where: { ...where, status: 'ADMIN_APPROVED' },
         _sum: {
           daysRequested: true
@@ -688,8 +779,8 @@ export class LeaveService {
           approvedRequests,
           rejectedRequests,
           leaveTypeStats: leaveTypeStats.map(stat => ({
-            type: stat.type,
-            totalDays: stat._sum.daysRequested || 0
+            leaveTypeId: stat.leaveTypeId,
+            totalDays: stat._sum?.daysRequested || 0
           }))
         }
       };
@@ -770,5 +861,75 @@ export class LeaveService {
         }
       }
     });
+  }
+
+  async bulkApproveLeaveRequests(
+    leaveRequestIds: string[],
+    approverId: string,
+    approverRole: string,
+    approvalData: ApprovalData,
+    companyId: string
+  ): Promise<ApiResponse<any>> {
+    try {
+      const results = [];
+      const errors = [];
+
+      for (const leaveRequestId of leaveRequestIds) {
+        const result = await this.approveLeaveRequest(leaveRequestId, approverId, approverRole, approvalData, companyId);
+        if (result.success) {
+          results.push(result.data);
+        } else {
+          errors.push({ id: leaveRequestId, error: result.message });
+        }
+      }
+
+      return {
+        success: true,
+        message: `Bulk approval completed. ${results.length} approved, ${errors.length} failed.`,
+        data: { approved: results, errors }
+      };
+    } catch (error) {
+      console.error('Error in bulk approve leave requests:', error);
+      return {
+        success: false,
+        message: 'Failed to bulk approve leave requests',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      };
+    }
+  }
+
+  async bulkRejectLeaveRequests(
+    leaveRequestIds: string[],
+    rejectorId: string,
+    rejectorRole: string,
+    rejectionReason: string,
+    companyId: string
+  ): Promise<ApiResponse<any>> {
+    try {
+      const results = [];
+      const errors = [];
+
+      for (const leaveRequestId of leaveRequestIds) {
+        const result = await this.rejectLeaveRequest(leaveRequestId, rejectorId, rejectorRole, rejectionReason, companyId);
+        if (result.success) {
+          results.push(result.data);
+        } else {
+          errors.push({ id: leaveRequestId, error: result.message });
+        }
+      }
+
+      return {
+        success: true,
+        message: `Bulk rejection completed. ${results.length} rejected, ${errors.length} failed.`,
+        data: { rejected: results, errors }
+      };
+    } catch (error) {
+      console.error('Error in bulk reject leave requests:', error);
+      return {
+        success: false,
+        message: 'Failed to bulk reject leave requests',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      };
+    }
   }
 }

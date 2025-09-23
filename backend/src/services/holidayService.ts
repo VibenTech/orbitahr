@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { PaginationQuery, FilterQuery } from '../types';
+import type { PaginationQuery, FilterQuery } from '../types';
 
 const prisma = new PrismaClient();
 
@@ -24,7 +24,9 @@ export class HolidayService {
    * Get all holidays with pagination and filtering
    */
   async getHolidays(query: HolidayQuery): Promise<HolidayResult> {
-    const { page, limit, search, year, isRecurring, companyId } = query;
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const { search, year, isRecurring, companyId } = query;
     const skip = (page - 1) * limit;
 
     // Build where clause
@@ -82,6 +84,17 @@ export class HolidayService {
         companyId
       }
     });
+  }
+
+  async getUpcomingHolidays(companyId: string, limit: number) {
+    return prisma.publicHoliday.findMany({
+      where: {
+        companyId,
+        date: { gte: new Date() }
+      },
+      orderBy: { date: 'asc' },
+      take: limit
+    })
   }
 
   /**
@@ -148,5 +161,27 @@ export class HolidayService {
     });
 
     return true;
+  }
+
+  async createRecurringHolidays(companyId: string, year: number) {
+    // Seed a minimal set of recurring holidays if missing
+    const defaults = [
+      { name: "New Year's Day", date: new Date(year, 0, 1) },
+      { name: 'Labor Day', date: new Date(year, 4, 1) },
+    ]
+
+    const created: any[] = []
+    for (const h of defaults) {
+      const exists = await prisma.publicHoliday.findFirst({
+        where: { companyId, date: h.date }
+      })
+      if (!exists) {
+        const holiday = await prisma.publicHoliday.create({
+          data: { name: h.name, date: h.date, isRecurring: true, companyId }
+        })
+        created.push(holiday)
+      }
+    }
+    return created
   }
 }

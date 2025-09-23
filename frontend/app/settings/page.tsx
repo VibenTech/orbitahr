@@ -35,6 +35,7 @@ import { DepartmentManagement } from "@/components/settings/department-managemen
 import { PositionManagement } from "@/components/settings/position-management"
 import { HolidayManagement } from "@/components/settings/holiday-management"
 import { AttendanceRulesManagement } from "@/components/settings/attendance-rules-management"
+import { LeaveSettings } from "@/components/settings/leave-settings"
 
 export default function SettingsPage() {
   const user = useUser()
@@ -60,7 +61,8 @@ export default function SettingsPage() {
       'departments': 'Departments',
       'positions': 'Positions',
       'holidays': 'Holidays',
-      'attendance-rules': 'Attendance Rules'
+      'attendance-rules': 'Attendance Rules',
+      'leave-settings': 'Leave Settings'
     }
     return tabNames[tab] || 'Select a section'
   }
@@ -147,6 +149,21 @@ export default function SettingsPage() {
                       <Clock className="h-4 w-4" />
                       Attendance Rules
               </TabsTrigger>
+              {canManageSettings && (
+                <TabsTrigger
+                  value="leave-settings"
+                  className="flex items-center gap-2 justify-start w-full"
+                  style={{
+                    backgroundColor: activeTab === 'leave-settings' ? '#10b981' : 'transparent',
+                    color: activeTab === 'leave-settings' ? 'white' : 'inherit',
+                    boxShadow: activeTab === 'leave-settings' ? '0 2px 4px rgba(16, 185, 129, 0.2)' : 'none',
+                    transform: activeTab === 'leave-settings' ? 'translateX(4px)' : 'none'
+                  }}
+                >
+                  <Settings className="h-4 w-4" />
+                  Leave Settings
+                </TabsTrigger>
+              )}
 
              
             </TabsList>
@@ -314,6 +331,13 @@ export default function SettingsPage() {
                 />
               </TabsContent>
             )}
+
+        {/* Leave Settings Tab */}
+        {canManageSettings && (
+          <TabsContent value="leave-settings" className="space-y-6">
+            <LeaveSettings />
+          </TabsContent>
+        )}
           </Tabs>
         </div>
       </div>
@@ -332,6 +356,7 @@ export default function SettingsPage() {
                     {activeTab === 'positions' && <Briefcase className="h-4 w-4" />}
                     {activeTab === 'holidays' && <CalendarDays className="h-4 w-4" />}
                     {activeTab === 'attendance-rules' && <Clock className="h-4 w-4" />}
+                    {activeTab === 'leave-settings' && <Settings className="h-4 w-4" />}
                     {getTabDisplayName(activeTab)}
                   </div>
                 </SelectValue>
@@ -367,6 +392,12 @@ export default function SettingsPage() {
                       <div className="flex items-center gap-2">
                         <Clock className="h-4 w-4" />
                         Attendance Rules
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="leave-settings">
+                      <div className="flex items-center gap-2">
+                        <Settings className="h-4 w-4" />
+                        Leave Settings
                       </div>
                     </SelectItem>
                   </>
@@ -471,6 +502,20 @@ export default function SettingsPage() {
                 <CardContent className="p-6">
                   <div className="text-center">
                     <p className="text-muted-foreground">You don't have permission to manage attendance rules.</p>
+                  </div>
+              </CardContent>
+            </Card>
+            )}
+          </TabsContent>
+
+          <TabsContent value="leave-settings" className="space-y-6">
+            {canManageSettings ? (
+              <LeaveSettings />
+            ) : (
+            <Card>
+                <CardContent className="p-6">
+                  <div className="text-center">
+                    <p className="text-muted-foreground">You don't have permission to manage leave settings.</p>
                   </div>
               </CardContent>
             </Card>

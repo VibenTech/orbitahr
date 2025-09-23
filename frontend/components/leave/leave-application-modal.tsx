@@ -21,7 +21,7 @@ import {
   AlertCircle,
   CheckCircle,
 } from "lucide-react"
-import { apiClient } from "@/lib/api"
+import { useCreateLeaveRequest, useLeaveTypes, useLeaveBalances } from "@/lib/hooks/use-leave"
 import { toast } from "sonner"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
@@ -43,7 +43,11 @@ interface LeaveApplicationModalProps {
 
 export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveApplicationModalProps) {
   const user = useUser()
-  const [loading, setLoading] = useState(false)
+  
+  // React Query hooks
+  const createLeaveRequestMutation = useCreateLeaveRequest()
+  const { data: leaveTypes = [], isLoading: typesLoading } = useLeaveTypes()
+  const { data: leaveBalances } = useLeaveBalances(user?.id || "")
   const [formData, setFormData] = useState<LeaveFormData>({
     startDate: undefined,
     endDate: undefined,
@@ -53,9 +57,13 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
     halfDayType: "first_half"
   })
 
-  const [errors, setErrors] = useState<Partial<LeaveFormData>>({})
+  const [errors, setErrors] = useState<Record<string, string>>({})
 
-  const leaveTypes = [
+  // Use leave types from API or fallback to default
+  const availableLeaveTypes = leaveTypes.length > 0 ? leaveTypes.map(type => ({
+    value: type.id || type.name,
+    label: type.name
+  })) : [
     { value: "SICK_LEAVE", label: "Sick Leave" },
     { value: "CASUAL_LEAVE", label: "Casual Leave" },
     { value: "ANNUAL_LEAVE", label: "Annual Leave" },
@@ -80,7 +88,7 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
   }
 
   const validateForm = () => {
-    const newErrors: Partial<LeaveFormData> = {}
+    const newErrors: Record<string, string> = {}
 
     if (!formData.startDate) {
       newErrors.startDate = "Start date is required"
@@ -119,39 +127,30 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
     }
 
     try {
-      setLoading(true)
-      
-      const response = await apiClient.createLeaveRequest({
-        startDate: formData.startDate?.toISOString().split('T')[0],
-        endDate: formData.endDate?.toISOString().split('T')[0],
-        type: formData.type,
+      await createLeaveRequestMutation.mutateAsync({
+        startDate: formData.startDate?.toISOString().split('T')[0] || '',
+        endDate: formData.endDate?.toISOString().split('T')[0] || '',
+        leaveType: formData.type,
         reason: formData.reason,
         isHalfDay: formData.isHalfDay,
-        halfDayType: formData.isHalfDay ? formData.halfDayType : undefined
+        notes: formData.isHalfDay ? `Half day: ${formData.halfDayType}` : undefined
       })
 
-      if (response.success) {
-        toast.success("Leave request submitted successfully!")
-        // Reset form
-        setFormData({
-          startDate: undefined,
-          endDate: undefined,
-          type: "",
-          reason: "",
-          isHalfDay: false,
-          halfDayType: "first_half"
-        })
-        setErrors({})
-        onOpenChange(false)
-        onSuccess?.()
-      } else {
-        toast.error(response.message || "Failed to submit leave request")
-      }
+      // Reset form
+      setFormData({
+        startDate: undefined,
+        endDate: undefined,
+        type: "",
+        reason: "",
+        isHalfDay: false,
+        halfDayType: "first_half"
+      })
+      setErrors({})
+      onOpenChange(false)
+      onSuccess?.()
     } catch (error) {
       console.error('Error submitting leave request:', error)
-      toast.error("Failed to submit leave request")
-    } finally {
-      setLoading(false)
+      // Error is handled by the mutation
     }
   }
 
@@ -160,7 +159,11 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
     
     // Clear errors for this field
     if (errors[field]) {
-      setErrors(prev => ({ ...prev, [field]: undefined }))
+      setErrors(prev => {
+        const newErrors = { ...prev }
+        delete newErrors[field]
+        return newErrors
+      })
     }
   }
 
@@ -279,7 +282,11 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
               onValueChange={(value) => {
                 setFormData(prev => ({ ...prev, type: value }))
                 if (errors.type) {
-                  setErrors(prev => ({ ...prev, type: undefined }))
+                  setErrors(prev => {
+                    const newErrors = { ...prev }
+                    delete newErrors.type
+                    return newErrors
+                  })
                 }
               }}
             >
@@ -287,7 +294,7 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
                 <SelectValue placeholder="Select leave type" />
               </SelectTrigger>
               <SelectContent>
-                {leaveTypes.map((type) => (
+                {availableLeaveTypes.map((type) => (
                   <SelectItem key={type.value} value={type.value}>
                     {type.label}
                   </SelectItem>
@@ -312,7 +319,11 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
               onChange={(e) => {
                 setFormData(prev => ({ ...prev, reason: e.target.value }))
                 if (errors.reason) {
-                  setErrors(prev => ({ ...prev, reason: undefined }))
+                  setErrors(prev => {
+                    const newErrors = { ...prev }
+                    delete newErrors.reason
+                    return newErrors
+                  })
                 }
               }}
               rows={4}
@@ -346,7 +357,7 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
               <div className="flex justify-between items-start">
                 <span className="text-sm font-medium">Period:</span>
                 <span className="text-sm text-right break-words">
-                  {format(formData.startDate, "MMM dd")} - {format(formData.endDate, "MMM dd, yyyy")}
+                  {formData.startDate && formData.endDate ? `${format(formData.startDate, "MMM dd")} - ${format(formData.endDate, "MMM dd, yyyy")}` : ''}
                 </span>
               </div>
             )}
@@ -388,10 +399,10 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
             </Button>
             <Button
               type="submit"
-              disabled={loading}
+              disabled={createLeaveRequestMutation.isPending}
               className="w-full sm:flex-1 order-1 sm:order-2"
             >
-              {loading ? (
+              {createLeaveRequestMutation.isPending ? (
                 <>
                   <Clock className="mr-2 h-4 w-4 animate-spin" />
                   <span className="hidden sm:inline">Submitting...</span>

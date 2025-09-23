@@ -27,6 +27,7 @@ model Company {
   publicHolidays  PublicHoliday[]
   tests           Test[]
   users           User[]
+  leaveTypes      LeaveType[]
 
   @@map("companies")
 }
@@ -219,7 +220,7 @@ model LeaveRequest {
   userId            String
   startDate         DateTime
   endDate           DateTime
-  type              LeaveType
+  leaveTypeId       String
   reason            String
   status            LeaveStatus @default(PENDING)
   daysRequested     Int
@@ -244,8 +245,26 @@ model LeaveRequest {
   managerApprover   User?       @relation("ManagerLeaveApprover", fields: [managerApprovedBy], references: [id])
   rejector          User?       @relation("LeaveRejector", fields: [rejectedBy], references: [id])
   user              User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  leaveType         LeaveType   @relation(fields: [leaveTypeId], references: [id])
 
   @@map("leave_requests")
+}
+
+model LeaveType {
+  id              String        @id @default(uuid())
+  name            String
+  description     String?
+  maxDaysPerYear  Int
+  isPaid          Boolean       @default(true)
+  requiresApproval Boolean      @default(true)
+  isActive        Boolean       @default(true)
+  companyId       String
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  company         Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  leaveRequests   LeaveRequest[]
+
+  @@map("leave_types")
 }
 
 model Payroll {
@@ -548,15 +567,6 @@ enum LeaveStatus {
   CANCELLED
 }
 
-enum LeaveType {
-  SICK_LEAVE
-  CASUAL_LEAVE
-  ANNUAL_LEAVE
-  EMERGENCY_LEAVE
-  MATERNITY_LEAVE
-  PATERNITY_LEAVE
-  COMPENSATORY_LEAVE
-}
 
 enum PayrollStatus {
   PENDING

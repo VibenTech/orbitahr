@@ -231,6 +231,23 @@ router.post('/requests', authenticateToken, validateCreateLeaveRequest, leaveCon
  */
 router.get('/requests', authenticateToken, leaveController.getLeaveRequests);
 
+// Additional helper routes to support frontend admin/manager views
+router.get('/requests/user/:userId', authenticateToken, (req, res) => {
+  // Proxy to getLeaveRequests with userId filter
+  (leaveController.getLeaveRequests as any)({
+    ...req,
+    query: { ...req.query, userId: req.params.userId },
+  }, res)
+});
+
+router.get('/requests/team/:managerId', authenticateToken, (req, res) => {
+  // Proxy to getLeaveRequests with managerId filter
+  (leaveController.getLeaveRequests as any)({
+    ...req,
+    query: { ...req.query, managerId: req.params.managerId },
+  }, res)
+});
+
 /**
  * @swagger
  * /api/leave/requests/{id}:
@@ -607,6 +624,14 @@ router.post('/requests/:id/reject', authenticateToken, validateLeaveRequestId, v
  *               $ref: '#/components/schemas/Error'
  */
 router.get('/stats', authenticateToken, leaveController.getLeaveStats);
+
+// Leave Types and Balances
+router.get('/types', authenticateToken, leaveController.getLeaveTypes);
+router.get('/balances/:userId', authenticateToken, leaveController.getLeaveBalances);
+
+// Bulk approve/reject leave requests
+router.post('/bulk/approve', authenticateToken, leaveController.bulkApproveLeaveRequests);
+router.post('/bulk/reject', authenticateToken, leaveController.bulkRejectLeaveRequests);
 
 // Public Holiday Management Routes
 
