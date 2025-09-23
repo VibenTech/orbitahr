@@ -1,11 +1,13 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { useToast } from "@/hooks/use-toast"
+import { useInitialize, useIsAuthenticated, useIsInitialized } from "@/lib/stores/auth-store"
 import {
   Users,
   Clock,
@@ -25,6 +27,23 @@ import {
 export default function WorkSyncProLanding() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const { toast } = useToast()
+  const router = useRouter()
+  const initialize = useInitialize()
+  const isAuthenticated = useIsAuthenticated()
+  const isInitialized = useIsInitialized()
+
+  // Redirect authenticated users from the landing page to dashboard
+  useEffect(() => {
+    // Ensure auth store is initialized on first load
+    initialize()
+  }, [initialize])
+
+  useEffect(() => {
+    if (!isInitialized) return
+    if (isAuthenticated) {
+      router.replace("/dashboard")
+    }
+  }, [isInitialized, isAuthenticated, router])
 
   // Test toast function for demonstration
   const testToast = () => {

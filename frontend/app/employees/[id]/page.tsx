@@ -49,7 +49,7 @@ export default function EmployeeProfilePage() {
   const employeeId = params.id as string
 
   // React Query hooks
-  const { data: employee, isLoading, error, refetch } = useEmployee(employeeId)
+  const { data: employee, isLoading, error } = useEmployee(employeeId)
   const deleteEmployeeMutation = useDeleteEmployee()
   const updateEmployeeMutation = useUpdateEmployee()
   const { data: departments = [] } = useEmployeeDepartments()
@@ -66,6 +66,7 @@ export default function EmployeeProfilePage() {
   // Initialize form data when employee loads
   useEffect(() => {
     if (employee) {
+      
       // Format date for HTML date input (YYYY-MM-DD)
       const formatDateForInput = (dateString: string | null | undefined) => {
         if (!dateString) return ''
@@ -268,10 +269,6 @@ export default function EmployeeProfilePage() {
           <div className="text-red-500 text-lg">Failed to load employee</div>
           <p className="text-muted-foreground">{error.message}</p>
           <div className="flex gap-2 justify-center">
-            <Button onClick={() => refetch()}>
-              <RefreshCw className="mr-2 h-4 w-4" />
-              Try Again
-            </Button>
             <Button variant="outline" onClick={() => router.push('/employees')}>
               <ArrowLeft className="mr-2 h-4 w-4" />
               Back to Employees
@@ -301,22 +298,18 @@ export default function EmployeeProfilePage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-center space-x-4">
           <Button variant="outline" size="sm" onClick={() => router.push('/employees')}>
             <ArrowLeft className="mr-2 h-4 w-4" />
             Back
           </Button>
-          <div>
-            <h1 className="text-3xl font-bold">{employee.firstName} {employee.lastName}</h1>
-            <p className="text-muted-foreground">{employee.position?.title || 'No position specified'}</p>
+          <div className="flex-1 min-w-0">
+            <h1 className="text-2xl sm:text-3xl font-bold break-words">{employee.firstName} {employee.lastName}</h1>
+            <p className="text-muted-foreground break-words">{employee.position?.title || employee.role || 'No position specified'}</p>
           </div>
         </div>
         <div className="flex items-center space-x-2">
-          <Button variant="outline" onClick={() => refetch()}>
-            <RefreshCw className="mr-2 h-4 w-4" />
-            Refresh
-          </Button>
           {!isEditing ? (
             <Button variant="outline" onClick={() => setIsEditing(true)}>
               <Edit className="mr-2 h-4 w-4" />
@@ -365,9 +358,9 @@ export default function EmployeeProfilePage() {
                     {employee.firstName[0]}{employee.lastName[0]}
                   </AvatarFallback>
                 </Avatar>
-                <div className="text-center">
-                  <h3 className="text-xl font-semibold">{employee.firstName} {employee.lastName}</h3>
-                  <p className="text-muted-foreground">{employee.position?.title || 'No position'}</p>
+                <div className="text-center w-full px-2">
+                  <h3 className="text-xl font-semibold break-words leading-tight">{employee.firstName} {employee.lastName}</h3>
+                  <p className="text-muted-foreground break-words leading-tight">{employee.position?.title || employee.role || 'No position'}</p>
                   <div className="flex items-center justify-center space-x-2 mt-2">
                     <Badge className={getRoleBadgeColor(employee.role)}>
                       {employee.role}
@@ -626,7 +619,7 @@ export default function EmployeeProfilePage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="text-sm font-medium text-muted-foreground">Position</label>
-                    <p className="text-sm">{employee.position?.title || 'Not specified'}</p>
+                    <p className="text-sm">{employee.position?.title || employee.role || 'Not specified'}</p>
                   </div>
                   <div>
                     <label className="text-sm font-medium text-muted-foreground">Department</label>

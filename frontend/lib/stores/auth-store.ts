@@ -3,6 +3,7 @@ import { persist, createJSONStorage } from 'zustand/middleware'
 import Cookies from 'js-cookie'
 import { User } from '@/lib/api'
 import { apiClient } from '@/lib/api'
+import { redirectToLogin } from '@/lib/auth-redirect'
 
 interface AuthState {
   // State
@@ -142,6 +143,8 @@ export const useAuthStore = create<AuthState>()(
           if (typeof window !== 'undefined') {
             Cookies.remove('auth_token')
           }
+          // Redirect to login page
+          redirectToLogin()
           set({
             user: null,
             isAuthenticated: false,
@@ -185,6 +188,10 @@ export const useAuthStore = create<AuthState>()(
           } catch (error) {
             console.error('Initialization failed:', error)
             // If verification fails, clear state and mark as initialized
+            // Only redirect if we're not already on login page
+            if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
+              redirectToLogin()
+            }
             set({
               user: null,
               isAuthenticated: false,

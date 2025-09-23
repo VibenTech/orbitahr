@@ -1,5 +1,6 @@
 // API client for WorkSyncPro backend
 import Cookies from 'js-cookie'
+import { redirectToLogin } from './auth-redirect'
 
 // Determine API base URL based on environment
 const getApiBaseUrl = () => {
@@ -286,6 +287,8 @@ class ApiClient {
           if (typeof window !== 'undefined') {
             Cookies.remove('auth_token');
           }
+          // Redirect to login page
+          redirectToLogin();
           throw new Error('Authentication failed. Please login again.');
         }
 
