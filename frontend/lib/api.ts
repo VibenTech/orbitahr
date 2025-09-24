@@ -84,6 +84,8 @@ export interface User {
     amount: number;
     isActive: boolean;
   }>;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 // Auth types

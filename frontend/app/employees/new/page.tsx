@@ -90,8 +90,8 @@ export default function NewEmployeePage() {
 
   // Calculate total salary
   const calculateTotalSalary = () => {
-    const allowancesTotal = formData.allowances.reduce((sum, allowance) => sum + (allowance.amount || 0), 0)
-    return (formData.basicSalary || 0) + allowancesTotal
+    const allowancesTotal = formData.allowances.reduce((sum, allowance) => sum + (Number(allowance.amount) || 0), 0)
+    return (Number(formData.basicSalary) || 0) + allowancesTotal
   }
 
   const handleInputChange = (field: keyof FormData, value: any) => {
@@ -452,7 +452,7 @@ export default function NewEmployeePage() {
                     }))}
                     value={formData.positionId}
                     onValueChange={(value) => handleInputChange('positionId', value)}
-                    placeholder="Select a position..."
+                    placeholder={positionsLoading ? "Loading positions..." : "Select a position..."}
                     searchPlaceholder="Search positions..."
                     emptyText="No positions found for this department."
                     disabled={!formData.departmentId || positionsLoading}
@@ -460,6 +460,12 @@ export default function NewEmployeePage() {
                   {!formData.departmentId && (
                     <p className="text-sm text-muted-foreground">
                       Please select a department first to see available positions.
+                    </p>
+                  )}
+                  {positionsLoading && (
+                    <p className="text-sm text-blue-600 flex items-center gap-1">
+                      <RefreshCw className="h-3 w-3 animate-spin" />
+                      Loading positions...
                     </p>
                   )}
                 </div>
@@ -615,8 +621,8 @@ export default function NewEmployeePage() {
                     </span>
                   </div>
                   <div className="text-xs text-muted-foreground mt-1">
-                    Basic: ${(formData.basicSalary || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} + 
-                    Allowances: ${formData.allowances.reduce((sum, allowance) => sum + (allowance.amount || 0), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    Basic: ${(Number(formData.basicSalary) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} + 
+                    Allowances: ${formData.allowances.reduce((sum, allowance) => sum + (Number(allowance.amount) || 0), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
                 </div>
               </div>
@@ -711,7 +717,7 @@ export default function NewEmployeePage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                     <div>
                       <span className="text-sm font-medium text-muted-foreground">Basic Salary:</span>
-                      <p className="font-medium text-lg">${(formData.basicSalary || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                      <p className="font-medium text-lg">${(Number(formData.basicSalary) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                     </div>
                     <div>
                       <span className="text-sm font-medium text-muted-foreground">Total Salary:</span>

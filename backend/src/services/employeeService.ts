@@ -252,6 +252,9 @@ export class EmployeeService {
               lastName: true,
               email: true
             }
+          },
+          salaryAllowances: {
+            where: { isActive: true }
           }
         }
       });

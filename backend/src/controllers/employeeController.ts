@@ -148,7 +148,8 @@ export class EmployeeController {
         jobType: req.body.jobType,
         workingHours: req.body.workingHours,
         basicSalary: req.body.basicSalary,
-        salary: req.body.salary
+        salary: req.body.salary,
+        allowances: req.body.allowances
       };
 
       const result = await this.employeeService.updateEmployee(id, updateData, companyId!);

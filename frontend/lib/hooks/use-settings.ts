@@ -14,6 +14,28 @@ export const settingsKeys = {
   attendanceRules: () => [...settingsKeys.all, 'attendanceRules'] as const,
 }
 
+// Utility function to invalidate all position-related queries
+const invalidatePositionQueries = (queryClient: any) => {
+  // Invalidate settings positions
+  queryClient.invalidateQueries({ queryKey: settingsKeys.positions() })
+  // Invalidate employee positions queries to auto-update employee forms
+  queryClient.invalidateQueries({ queryKey: ['employees', 'positions'] })
+  // Invalidate any other position-related queries
+  queryClient.invalidateQueries({ queryKey: ['positions'] })
+  // Also invalidate department-specific position queries
+  queryClient.invalidateQueries({ queryKey: ['employees', 'positions', 'byDepartment'] })
+}
+
+// Utility function to invalidate all department-related queries
+const invalidateDepartmentQueries = (queryClient: any) => {
+  // Invalidate settings departments
+  queryClient.invalidateQueries({ queryKey: settingsKeys.departments() })
+  // Invalidate employee department queries to auto-update employee forms
+  queryClient.invalidateQueries({ queryKey: ['employees', 'departments'] })
+  // Invalidate any other department-related queries
+  queryClient.invalidateQueries({ queryKey: ['departments'] })
+}
+
 // Department Hooks
 export function useDepartments() {
   return useQuery({
@@ -41,7 +63,7 @@ export function useCreateDepartment() {
       return response.data
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: settingsKeys.departments() })
+      invalidateDepartmentQueries(queryClient)
       toast.success('Department created successfully!')
     },
     onError: (error: Error) => {
@@ -62,7 +84,7 @@ export function useUpdateDepartment() {
       return response.data
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: settingsKeys.departments() })
+      invalidateDepartmentQueries(queryClient)
       toast.success('Department updated successfully!')
     },
     onError: (error: Error) => {
@@ -83,7 +105,7 @@ export function useDeleteDepartment() {
       return response.data
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: settingsKeys.departments() })
+      invalidateDepartmentQueries(queryClient)
       toast.success('Department deleted successfully!')
     },
     onError: (error: Error) => {
@@ -212,8 +234,10 @@ export function useCreatePosition() {
       return response.data
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: settingsKeys.positions() })
-      toast.success('Position created successfully!')
+      invalidatePositionQueries(queryClient)
+      toast.success('Position created successfully!', {
+        description: 'Position data will be automatically updated in employee forms.'
+      })
     },
     onError: (error: Error) => {
       toast.error(error.message || 'Failed to create position')
@@ -233,8 +257,10 @@ export function useUpdatePosition() {
       return response.data
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: settingsKeys.positions() })
-      toast.success('Position updated successfully!')
+      invalidatePositionQueries(queryClient)
+      toast.success('Position updated successfully!', {
+        description: 'Position data will be automatically updated in employee forms.'
+      })
     },
     onError: (error: Error) => {
       toast.error(error.message || 'Failed to update position')
@@ -254,8 +280,10 @@ export function useDeletePosition() {
       return response.data
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: settingsKeys.positions() })
-      toast.success('Position deleted successfully!')
+      invalidatePositionQueries(queryClient)
+      toast.success('Position deleted successfully!', {
+        description: 'Position data will be automatically updated in employee forms.'
+      })
     },
     onError: (error: Error) => {
       toast.error(error.message || 'Failed to delete position')

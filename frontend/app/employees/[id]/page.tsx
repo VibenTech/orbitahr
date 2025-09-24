@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Switch } from "@/components/ui/switch"
 import { Combobox } from "@/components/ui/combobox"
 import { 
   ArrowLeft, 
@@ -30,7 +31,8 @@ import {
   Globe,
   CreditCard,
   TrendingUp,
-  RefreshCw
+  RefreshCw,
+  Plus
 } from "lucide-react"
 import Link from "next/link"
 import { useUser } from "@/lib/stores/auth-store"
@@ -53,13 +55,13 @@ export default function EmployeeProfilePage() {
   const deleteEmployeeMutation = useDeleteEmployee()
   const updateEmployeeMutation = useUpdateEmployee()
   const { data: departments = [] } = useEmployeeDepartments()
-  const { data: positions = [] } = useEmployeePositionsByDepartment(formData.departmentId)
+  const { data: positions = [], isLoading: positionsLoading } = useEmployeePositionsByDepartment(formData.departmentId)
   const { data: managers = [] } = useEmployeeManagers()
 
   // Calculate total salary based on basic salary and allowances
   const calculateTotalSalary = (basicSalary: number, allowances: Array<{ name: string; amount: number }>) => {
-    const basic = basicSalary || 0
-    const allowancesTotal = allowances?.reduce((sum, allowance) => sum + (allowance.amount || 0), 0) || 0
+    const basic = Number(basicSalary) || 0
+    const allowancesTotal = allowances?.reduce((sum, allowance) => sum + (Number(allowance.amount) || 0), 0) || 0
     return basic + allowancesTotal
   }
 
@@ -74,8 +76,11 @@ export default function EmployeeProfilePage() {
         return date.toISOString().split('T')[0]
       }
 
-      const allowances = employee.allowances || []
-      const basicSalary = employee.basicSalary || 0
+      const allowances = (employee.salaryAllowances || employee.allowances || []).map((allowance: any) => ({
+        ...allowance,
+        amount: Number(allowance.amount) || 0
+      }))
+      const basicSalary = Number(employee.basicSalary) || 0
       const calculatedSalary = calculateTotalSalary(basicSalary, allowances)
 
       setFormData({
@@ -97,7 +102,8 @@ export default function EmployeeProfilePage() {
         basicSalary: basicSalary,
         salary: calculatedSalary,
         allowances: allowances,
-        notes: employee.notes || ''
+        notes: employee.notes || '',
+        isActive: employee.isActive !== undefined ? employee.isActive : true
       })
     }
   }, [employee])
@@ -109,7 +115,7 @@ export default function EmployeeProfilePage() {
       
       // Auto-calculate total salary when basic salary changes
       if (field === 'basicSalary') {
-        newData.salary = calculateTotalSalary(value, newData.allowances || [])
+        newData.salary = calculateTotalSalary(Number(value) || 0, newData.allowances || [])
       }
       
       return newData
@@ -119,6 +125,35 @@ export default function EmployeeProfilePage() {
     if (errors[field]) {
       setErrors((prev: Record<string, string | undefined>) => ({ ...prev, [field]: undefined }))
     }
+  }
+
+  // Handle allowance changes
+  const handleAllowanceChange = (index: number, field: 'name' | 'amount', value: string | number) => {
+    const newAllowances = [...formData.allowances]
+    newAllowances[index] = { ...newAllowances[index], [field]: value }
+    setFormData((prev: any) => ({ 
+      ...prev, 
+      allowances: newAllowances,
+      salary: calculateTotalSalary(Number(prev.basicSalary) || 0, newAllowances)
+    }))
+  }
+
+  // Add new allowance
+  const addAllowance = () => {
+    setFormData((prev: any) => ({
+      ...prev,
+      allowances: [...prev.allowances, { name: "", amount: 0 }]
+    }))
+  }
+
+  // Remove allowance
+  const removeAllowance = (index: number) => {
+    const newAllowances = formData.allowances.filter((_: any, i: number) => i !== index)
+    setFormData((prev: any) => ({
+      ...prev,
+      allowances: newAllowances,
+      salary: calculateTotalSalary(Number(prev.basicSalary) || 0, newAllowances)
+    }))
   }
 
   // Handle form submission
@@ -145,7 +180,8 @@ export default function EmployeeProfilePage() {
         basicSalary: formData.basicSalary,
         salary: formData.salary,
         allowances: formData.allowances,
-        notes: formData.notes
+        notes: formData.notes,
+        isActive: formData.isActive
       }
 
       await updateEmployeeMutation.mutateAsync({ id: employee.id, updates: updateData })
@@ -165,8 +201,11 @@ export default function EmployeeProfilePage() {
         return date.toISOString().split('T')[0]
       }
 
-      const allowances = employee.allowances || []
-      const basicSalary = employee.basicSalary || 0
+      const allowances = (employee.salaryAllowances || employee.allowances || []).map((allowance: any) => ({
+        ...allowance,
+        amount: Number(allowance.amount) || 0
+      }))
+      const basicSalary = Number(employee.basicSalary) || 0
       const calculatedSalary = calculateTotalSalary(basicSalary, allowances)
 
       setFormData({
@@ -188,7 +227,8 @@ export default function EmployeeProfilePage() {
         basicSalary: basicSalary,
         salary: calculatedSalary,
         allowances: allowances,
-        notes: employee.notes || ''
+        notes: employee.notes || '',
+        isActive: employee.isActive !== undefined ? employee.isActive : true
       })
     }
     setErrors({})
@@ -230,6 +270,17 @@ export default function EmployeeProfilePage() {
       year: 'numeric',
       month: 'long',
       day: 'numeric'
+    })
+  }
+
+  // Format date with time for system information
+  const formatDateTime = (dateString: string) => {
+    return new Date(dateString).toLocaleString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
     })
   }
 
@@ -677,14 +728,20 @@ export default function EmployeeProfilePage() {
                         }))}
                         value={formData.positionId}
                         onValueChange={(value) => handleInputChange('positionId', value)}
-                        placeholder="Select a position..."
+                        placeholder={positionsLoading ? "Loading positions..." : "Select a position..."}
                         searchPlaceholder="Search positions..."
                         emptyText="No positions found for this department."
-                        disabled={!formData.departmentId}
+                        disabled={!formData.departmentId || positionsLoading}
                       />
                       {!formData.departmentId && (
                         <p className="text-sm text-muted-foreground">
                           Please select a department first to see available positions.
+                        </p>
+                      )}
+                      {positionsLoading && (
+                        <p className="text-sm text-blue-600 flex items-center gap-1">
+                          <RefreshCw className="h-3 w-3 animate-spin" />
+                          Loading positions...
                         </p>
                       )}
                     </div>
@@ -743,6 +800,22 @@ export default function EmployeeProfilePage() {
                       />
                       {errors.workingHours && <p className="text-sm text-red-500">{errors.workingHours}</p>}
                     </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="isActive">Employee Status</Label>
+                      <div className="flex items-center space-x-2">
+                        <Switch
+                          id="isActive"
+                          checked={formData.isActive}
+                          onCheckedChange={(checked) => handleInputChange('isActive', checked)}
+                        />
+                        <Label htmlFor="isActive" className="text-sm">
+                          {formData.isActive ? 'Active' : 'Inactive'}
+                        </Label>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Toggle to activate or deactivate the employee account
+                      </p>
+                    </div>
                   </div>
                 </div>
               )}
@@ -799,11 +872,11 @@ export default function EmployeeProfilePage() {
                   </div>
 
                   {/* Allowances */}
-                  {(employee as any).allowances && (employee as any).allowances.length > 0 && (
+                  {((employee as any).salaryAllowances || (employee as any).allowances) && ((employee as any).salaryAllowances || (employee as any).allowances).length > 0 && (
                     <div>
                       <label className="text-sm font-medium text-muted-foreground mb-3 block">Allowances</label>
                       <div className="space-y-2">
-                        {(employee as any).allowances.map((allowance: any, index: number) => (
+                        {((employee as any).salaryAllowances || (employee as any).allowances).map((allowance: any, index: number) => (
                           <div key={index} className="flex justify-between items-center py-2 px-3 bg-muted/30 rounded-lg">
                             <span className="text-sm">{allowance.name}</span>
                             <span className="text-sm font-medium">
@@ -819,12 +892,12 @@ export default function EmployeeProfilePage() {
                   )}
 
                   {/* Salary Breakdown */}
-                  {(employee as any).allowances && (employee as any).allowances.length > 0 && (
+                  {((employee as any).salaryAllowances || (employee as any).allowances) && ((employee as any).salaryAllowances || (employee as any).allowances).length > 0 && (
                     <div className="pt-4 border-t">
                       <div className="text-xs text-muted-foreground">
                         <div className="flex justify-between">
                           <span>Basic: ${employee.basicSalary ? Number(employee.basicSalary).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'}</span>
-                          <span>+ Allowances: ${(employee as any).allowances.reduce((sum: number, allowance: any) => sum + Number(allowance.amount), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                          <span>+ Allowances: ${((employee as any).salaryAllowances || (employee as any).allowances).reduce((sum: number, allowance: any) => sum + Number(allowance.amount), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                         </div>
                       </div>
                     </div>
@@ -862,6 +935,65 @@ export default function EmployeeProfilePage() {
                       </div>
                     </div>
                   </div>
+
+                  {/* Allowances Section */}
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-base font-medium">Allowances</Label>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={addAllowance}
+                      >
+                        <Plus className="mr-2 h-4 w-4" />
+                        Add Allowance
+                      </Button>
+                    </div>
+
+                    {formData.allowances.length === 0 ? (
+                      <div className="text-center py-8 border-2 border-dashed border-muted-foreground/25 rounded-lg">
+                        <DollarSign className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+                        <p className="text-sm text-muted-foreground">No allowances added yet</p>
+                        <p className="text-xs text-muted-foreground">Click "Add Allowance" to add salary components</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {formData.allowances.map((allowance: any, index: number) => (
+                          <div key={index} className="flex items-center space-x-2 p-3 border rounded-lg">
+                            <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-2">
+                              <div>
+                                <Input
+                                  placeholder="Allowance name (e.g., Housing, Transport)"
+                                  value={allowance.name}
+                                  onChange={(e) => handleAllowanceChange(index, 'name', e.target.value)}
+                                />
+                              </div>
+                              <div className="flex items-center space-x-2">
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  placeholder="Amount"
+                                  value={allowance.amount || ''}
+                                  onChange={(e) => handleAllowanceChange(index, 'amount', parseFloat(e.target.value) || 0)}
+                                />
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => removeAllowance(index)}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
                   <div className="space-y-2">
                     <Label htmlFor="notes">Notes</Label>
                     <Textarea
@@ -888,20 +1020,16 @@ export default function EmployeeProfilePage() {
             <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-sm font-medium text-muted-foreground">Employee ID</label>
-                  <p className="text-sm font-mono">{employee.id}</p>
-                </div>
-                <div>
                   <label className="text-sm font-medium text-muted-foreground">Created</label>
-                  <p className="text-sm">N/A</p>
+                  <p className="text-sm">
+                    {employee.createdAt ? formatDateTime(employee.createdAt) : 'N/A'}
+                  </p>
                 </div>
                 <div>
                   <label className="text-sm font-medium text-muted-foreground">Last Updated</label>
-                  <p className="text-sm">N/A</p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Company ID</label>
-                  <p className="text-sm font-mono">{employee.companyId}</p>
+                  <p className="text-sm">
+                    {employee.updatedAt ? formatDateTime(employee.updatedAt) : 'N/A'}
+                  </p>
                 </div>
               </div>
             </CardContent>
