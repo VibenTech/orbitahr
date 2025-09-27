@@ -130,6 +130,9 @@ export class EmployeeService {
         });
       }
 
+      // Create leave balances for the new employee
+      await this.createEmployeeLeaveBalances(user.id, data.companyId);
+
       // Remove password from response
       const { password, ...userWithoutPassword } = user;
 
@@ -176,6 +179,13 @@ export class EmployeeService {
           include: {
             company: true,
             department: true,
+            position: {
+              select: {
+                id: true,
+                title: true,
+                description: true
+              }
+            },
             manager: {
               select: {
                 id: true,
@@ -491,6 +501,46 @@ export class EmployeeService {
         message: 'Failed to retrieve managers',
         error: error instanceof Error ? error.message : 'Unknown error'
       };
+    }
+  }
+
+  // Create leave balances for a new employee
+  private async createEmployeeLeaveBalances(userId: string, companyId: string): Promise<void> {
+    try {
+      // Get all active leave types for the company
+      const leaveTypes = await prisma.leaveType.findMany({
+        where: {
+          companyId,
+          isActive: true
+        }
+      });
+
+      if (leaveTypes.length === 0) {
+        console.log('No leave types found for company, skipping leave balance creation');
+        return;
+      }
+
+      const currentYear = new Date().getFullYear();
+
+      // Create leave balance records for each leave type
+      const leaveBalanceData = leaveTypes.map(leaveType => ({
+        userId,
+        leaveTypeId: leaveType.id,
+        year: currentYear,
+        totalDays: leaveType.maxDaysPerYear,
+        usedDays: 0,
+        remainingDays: leaveType.maxDaysPerYear,
+        isActive: true
+      }));
+
+      await prisma.employeeLeaveBalance.createMany({
+        data: leaveBalanceData
+      });
+
+      console.log(`Created leave balances for employee ${userId} with ${leaveTypes.length} leave types`);
+    } catch (error) {
+      console.error('Error creating employee leave balances:', error);
+      // Don't throw error here as it shouldn't prevent employee creation
     }
   }
 }

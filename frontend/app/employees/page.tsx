@@ -327,7 +327,7 @@ export default function EmployeesPage() {
                               {employee.firstName} {employee.lastName}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {employee.position || 'No position'}
+                              {employee.position?.title || 'No position'}
                             </div>
                           </div>
                         </div>

@@ -2,6 +2,9 @@ import type { Request, Response } from 'express';
 import { LeaveService, type CreateLeaveRequestData, type UpdateLeaveRequestData, type LeaveFilters, type ApprovalData } from '../services/leaveService';
 import { HolidayService } from '../services/holidayService';
 import { successResponse, errorResponse } from '../utils/response';
+import { PrismaClient } from '@prisma/client';
+
+const prisma = new PrismaClient();
 
 export class LeaveController {
   private leaveService: LeaveService;
@@ -28,11 +31,36 @@ export class LeaveController {
         }
       }
 
+      // Handle leave type - frontend sends either name or ID
+      let leaveTypeId = req.body.leaveTypeId || req.body.type || req.body.leaveType;
+      
+      if (!leaveTypeId) {
+        res.status(400).json(errorResponse('Leave type is required'));
+        return;
+      }
+      
+      // If it's a name (not a UUID), find the ID
+      if (leaveTypeId && !leaveTypeId.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
+        const leaveType = await prisma.leaveType.findFirst({
+          where: {
+            name: leaveTypeId,
+            companyId: companyId
+          }
+        });
+        
+        if (!leaveType) {
+          res.status(400).json(errorResponse(`Leave type '${leaveTypeId}' not found`));
+          return;
+        }
+        
+        leaveTypeId = leaveType.id;
+      }
+
       const leaveData: CreateLeaveRequestData = {
         userId: req.body.userId || userId, // Allow HR/Admin to create for others
         startDate: new Date(req.body.startDate),
         endDate: new Date(req.body.endDate),
-        type: req.body.type,
+        leaveTypeId: leaveTypeId,
         reason: req.body.reason,
         isHalfDay: req.body.isHalfDay,
         halfDayType: req.body.halfDayType
@@ -60,7 +88,7 @@ export class LeaveController {
       const filters: LeaveFilters = {
         userId: req.query.userId as string,
         managerId: req.query.managerId as string,
-        type: req.query.type as any,
+        leaveTypeId: req.query.type as any,
         status: req.query.status as any,
         dateFrom: req.query.dateFrom ? new Date(req.query.dateFrom as string) : undefined,
         dateTo: req.query.dateTo ? new Date(req.query.dateTo as string) : undefined,
@@ -194,7 +222,7 @@ export class LeaveController {
       const updateData: UpdateLeaveRequestData = {
         startDate: req.body.startDate ? new Date(req.body.startDate) : undefined,
         endDate: req.body.endDate ? new Date(req.body.endDate) : undefined,
-        type: req.body.type,
+        leaveTypeId: req.body.type,
         reason: req.body.reason,
         isHalfDay: req.body.isHalfDay,
         halfDayType: req.body.halfDayType

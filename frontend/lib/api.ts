@@ -773,6 +773,24 @@ class ApiClient {
     return this.request(`/api/leave/balances/${userId}`);
   }
 
+  async approveLeaveRequest(id: string, data: {
+    comments?: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request(`/api/leave/requests/${id}/approve`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async rejectLeaveRequest(id: string, data: {
+    rejectionReason: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request(`/api/leave/requests/${id}/reject`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
   async bulkApproveLeaveRequests(ids: string[], data: {
     approvedBy: string;
     notes?: string;

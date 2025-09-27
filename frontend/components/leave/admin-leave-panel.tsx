@@ -36,16 +36,21 @@ import {
 import { toast } from "sonner"
 import { useLeaveRequests, useLeaveStats, useBulkApproveLeaveRequests, useBulkRejectLeaveRequests } from "@/lib/hooks/use-leave"
 import { useUser } from "@/lib/stores/auth-store"
+import { LeaveRequestModal } from "./leave-request-modal"
 
 interface LeaveRequest {
   id: string
   employeeId: string
-  leaveType: string
+  leaveType: {
+    id: string
+    name: string
+    description?: string
+  }
   startDate: string
   endDate: string
   reason: string
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
-  submittedAt: string
+  status: 'PENDING' | 'MANAGER_APPROVED' | 'HR_APPROVED' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
+  createdAt: string
   approvedAt?: string
   approvedBy?: string
   notes?: string
@@ -57,14 +62,17 @@ interface LeaveRequest {
     department?: {
       name: string
     }
+    position?: {
+      id: string
+      title: string
+      description?: string
+    }
   }
 }
 
-interface AdminLeavePanelProps {
-  onRefresh?: () => void
-}
+interface AdminLeavePanelProps {}
 
-export function AdminLeavePanel({ onRefresh }: AdminLeavePanelProps) {
+export function AdminLeavePanel({}: AdminLeavePanelProps) {
   const user = useUser()
   const [searchTerm, setSearchTerm] = useState("")
   const [selectedStatus, setSelectedStatus] = useState("all")
@@ -72,6 +80,8 @@ export function AdminLeavePanel({ onRefresh }: AdminLeavePanelProps) {
   const [selectedRequests, setSelectedRequests] = useState<string[]>([])
   const [showBulkActions, setShowBulkActions] = useState(false)
   const [rejectionReason, setRejectionReason] = useState("")
+  const [selectedLeaveRequest, setSelectedLeaveRequest] = useState<LeaveRequest | null>(null)
+  const [isModalOpen, setIsModalOpen] = useState(false)
 
   // React Query hooks
   const { 
@@ -97,17 +107,28 @@ export function AdminLeavePanel({ onRefresh }: AdminLeavePanelProps) {
   // Filter requests based on search term
   const filteredRequests = allLeaveRequests.filter((request: LeaveRequest) => {
     const matchesSearch = searchTerm === "" || 
-      request.employee.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      request.employee.lastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      request.employee.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      request.leaveType.toLowerCase().includes(searchTerm.toLowerCase())
+      request.employee?.firstName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      request.employee?.lastName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      request.employee?.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      request.leaveType?.name?.toLowerCase().includes(searchTerm.toLowerCase())
     
     return matchesSearch
   })
 
-  const pendingRequests = filteredRequests.filter((req: LeaveRequest) => req.status === 'PENDING')
+  const pendingRequests = filteredRequests.filter((req: LeaveRequest) => req.status === 'PENDING' || req.status === 'MANAGER_APPROVED' || req.status === 'HR_APPROVED')
   const approvedRequests = filteredRequests.filter((req: LeaveRequest) => req.status === 'APPROVED')
   const rejectedRequests = filteredRequests.filter((req: LeaveRequest) => req.status === 'REJECTED')
+
+  // Handle modal
+  const handleViewRequest = (request: LeaveRequest) => {
+    setSelectedLeaveRequest(request)
+    setIsModalOpen(true)
+  }
+
+  const handleCloseModal = () => {
+    setIsModalOpen(false)
+    setSelectedLeaveRequest(null)
+  }
 
   // Handle bulk actions
   const handleBulkApprove = async () => {
@@ -162,20 +183,24 @@ export function AdminLeavePanel({ onRefresh }: AdminLeavePanelProps) {
   }
 
   // Get leave type badge
-  const getLeaveTypeBadge = (type: string) => {
-    switch (type) {
-      case 'SICK_LEAVE':
-        return <Badge variant="outline" className="text-red-600">Sick Leave</Badge>
-      case 'VACATION':
-        return <Badge variant="outline" className="text-blue-600">Vacation</Badge>
-      case 'PERSONAL':
-        return <Badge variant="outline" className="text-purple-600">Personal</Badge>
-      case 'MATERNITY':
-        return <Badge variant="outline" className="text-pink-600">Maternity</Badge>
-      case 'PATERNITY':
-        return <Badge variant="outline" className="text-indigo-600">Paternity</Badge>
-      default:
-        return <Badge variant="outline">{type}</Badge>
+  const getLeaveTypeBadge = (leaveType: { name: string }) => {
+    const typeName = leaveType.name.toLowerCase()
+    if (typeName.includes('sick')) {
+      return <Badge variant="outline" className="text-red-600">{leaveType.name}</Badge>
+    } else if (typeName.includes('annual') || typeName.includes('vacation')) {
+      return <Badge variant="outline" className="text-blue-600">{leaveType.name}</Badge>
+    } else if (typeName.includes('casual') || typeName.includes('personal')) {
+      return <Badge variant="outline" className="text-purple-600">{leaveType.name}</Badge>
+    } else if (typeName.includes('maternity')) {
+      return <Badge variant="outline" className="text-pink-600">{leaveType.name}</Badge>
+    } else if (typeName.includes('paternity')) {
+      return <Badge variant="outline" className="text-indigo-600">{leaveType.name}</Badge>
+    } else if (typeName.includes('emergency')) {
+      return <Badge variant="outline" className="text-orange-600">{leaveType.name}</Badge>
+    } else if (typeName.includes('compensatory')) {
+      return <Badge variant="outline" className="text-green-600">{leaveType.name}</Badge>
+    } else {
+      return <Badge variant="outline">{leaveType.name}</Badge>
     }
   }
 
@@ -506,10 +531,10 @@ export function AdminLeavePanel({ onRefresh }: AdminLeavePanelProps) {
                           </TableCell>
                           <TableCell>
                             <div className="font-medium">
-                              {request.employee.firstName} {request.employee.lastName}
+                              {request.employee?.firstName || 'Unknown'} {request.employee?.lastName || 'User'}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {request.employee.department?.name || 'No department'}
+                              {request.employee?.position?.title || 'No position'} • {request.employee?.department?.name || 'No department'}
                             </div>
                           </TableCell>
                           <TableCell>
@@ -534,7 +559,11 @@ export function AdminLeavePanel({ onRefresh }: AdminLeavePanelProps) {
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end space-x-2">
-                              <Button variant="outline" size="sm">
+                              <Button 
+                                variant="outline" 
+                                size="sm"
+                                onClick={() => handleViewRequest(request)}
+                              >
                                 <Eye className="h-3 w-3" />
                               </Button>
                               <Button variant="outline" size="sm">
@@ -576,7 +605,10 @@ export function AdminLeavePanel({ onRefresh }: AdminLeavePanelProps) {
                         <div className="flex items-center justify-between">
                           <div className="space-y-1">
                             <div className="font-medium">
-                              {request.employee.firstName} {request.employee.lastName}
+                              {request.employee?.firstName || 'Unknown'} {request.employee?.lastName || 'User'}
+                            </div>
+                            <div className="text-sm text-muted-foreground">
+                              {request.employee?.position?.title || 'No position'} • {request.employee?.department?.name || 'No department'}
                             </div>
                             <div className="text-sm text-muted-foreground">
                               {getLeaveTypeBadge(request.leaveType)} • {calculateDays(request.startDate, request.endDate)} days
@@ -642,10 +674,10 @@ export function AdminLeavePanel({ onRefresh }: AdminLeavePanelProps) {
                         <TableRow key={request.id}>
                           <TableCell>
                             <div className="font-medium">
-                              {request.employee.firstName} {request.employee.lastName}
+                              {request.employee?.firstName || 'Unknown'} {request.employee?.lastName || 'User'}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {request.employee.department?.name || 'No department'}
+                              {request.employee?.position?.title || 'No position'} • {request.employee?.department?.name || 'No department'}
                             </div>
                           </TableCell>
                           <TableCell>{getLeaveTypeBadge(request.leaveType)}</TableCell>
@@ -704,10 +736,10 @@ export function AdminLeavePanel({ onRefresh }: AdminLeavePanelProps) {
                         <TableRow key={request.id}>
                           <TableCell>
                             <div className="font-medium">
-                              {request.employee.firstName} {request.employee.lastName}
+                              {request.employee?.firstName || 'Unknown'} {request.employee?.lastName || 'User'}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {request.employee.department?.name || 'No department'}
+                              {request.employee?.position?.title || 'No position'} • {request.employee?.department?.name || 'No department'}
                             </div>
                           </TableCell>
                           <TableCell>{getLeaveTypeBadge(request.leaveType)}</TableCell>
@@ -736,6 +768,13 @@ export function AdminLeavePanel({ onRefresh }: AdminLeavePanelProps) {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Leave Request Modal */}
+      <LeaveRequestModal
+        isOpen={isModalOpen}
+        onClose={handleCloseModal}
+        leaveRequest={selectedLeaveRequest}
+      />
     </div>
   )
 }

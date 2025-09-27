@@ -161,28 +161,29 @@ export default function EmployeeProfilePage() {
     if (!employee) return
 
     try {
-      const updateData = {
-        firstName: formData.firstName,
-        lastName: formData.lastName,
-        email: formData.email,
-        phone: formData.phone,
-        dateOfBirth: formData.dateOfBirth,
-        role: formData.role,
-        departmentId: formData.departmentId || undefined,
-        positionId: formData.positionId || undefined,
-        managerId: formData.managerId === "none" ? undefined : formData.managerId || undefined,
-        hireDate: formData.hireDate,
-        jobType: formData.jobType,
-        workingHours: formData.workingHours,
-        address: formData.address,
-        city: formData.city,
-        country: formData.country,
-        basicSalary: formData.basicSalary,
-        salary: formData.salary,
-        allowances: formData.allowances,
-        notes: formData.notes,
-        isActive: formData.isActive
-      }
+      // Filter out undefined values to avoid validation issues
+      const updateData: any = {}
+      
+      if (formData.firstName !== undefined) updateData.firstName = formData.firstName
+      if (formData.lastName !== undefined) updateData.lastName = formData.lastName
+      if (formData.email !== undefined) updateData.email = formData.email
+      if (formData.phone !== undefined) updateData.phone = formData.phone
+      if (formData.dateOfBirth !== undefined) updateData.dateOfBirth = formData.dateOfBirth
+      if (formData.role !== undefined) updateData.role = formData.role
+      if (formData.departmentId !== undefined && formData.departmentId !== '') updateData.departmentId = formData.departmentId
+      if (formData.positionId !== undefined && formData.positionId !== '') updateData.positionId = formData.positionId
+      if (formData.managerId !== undefined && formData.managerId !== 'none' && formData.managerId !== '') updateData.managerId = formData.managerId
+      if (formData.hireDate !== undefined) updateData.hireDate = formData.hireDate
+      if (formData.jobType !== undefined) updateData.jobType = formData.jobType
+      if (formData.workingHours !== undefined) updateData.workingHours = formData.workingHours
+      if (formData.address !== undefined) updateData.address = formData.address
+      if (formData.city !== undefined) updateData.city = formData.city
+      if (formData.country !== undefined) updateData.country = formData.country
+      if (formData.basicSalary !== undefined) updateData.basicSalary = formData.basicSalary
+      if (formData.salary !== undefined) updateData.salary = formData.salary
+      if (formData.allowances !== undefined) updateData.allowances = formData.allowances
+      if (formData.notes !== undefined) updateData.notes = formData.notes
+      if (formData.isActive !== undefined) updateData.isActive = formData.isActive
 
       await updateEmployeeMutation.mutateAsync({ id: employee.id, updates: updateData })
       setIsEditing(false)

@@ -73,7 +73,7 @@ export class LeaveService {
         where: {
           userId: data.userId,
           status: {
-            in: ['PENDING', 'MANAGER_APPROVED', 'HR_APPROVED', 'ADMIN_APPROVED']
+            in: ['PENDING', 'MANAGER_APPROVED', 'HR_APPROVED', 'APPROVED']
           },
           OR: [
             {
@@ -89,6 +89,12 @@ export class LeaveService {
           success: false,
           message: 'You already have a leave request for overlapping dates'
         };
+      }
+
+      // Check if employee has sufficient leave balance
+      const balanceCheck = await this.checkLeaveBalance(data.userId, data.leaveTypeId, daysRequested);
+      if (!balanceCheck.success) {
+        return balanceCheck;
       }
 
       // Check if dates fall on public holidays
@@ -204,6 +210,13 @@ export class LeaveService {
                     id: true,
                     name: true
                   }
+                },
+                position: {
+                  select: {
+                    id: true,
+                    title: true,
+                    description: true
+                  }
                 }
               }
             },
@@ -238,6 +251,13 @@ export class LeaveService {
                 lastName: true,
                 email: true
               }
+            },
+            leaveType: {
+              select: {
+                id: true,
+                name: true,
+                description: true
+              }
             }
           },
           orderBy: { createdAt: 'desc' },
@@ -254,10 +274,17 @@ export class LeaveService {
         totalPages: Math.ceil(total / limit)
       };
 
+      // Transform data to match frontend expectations
+      const transformedData = data.map(request => ({
+        ...request,
+        employee: request.user, // Map user to employee
+        employeeId: request.userId // Add employeeId field
+      }));
+
       return {
         success: true,
         message: 'Leave requests retrieved successfully',
-        data,
+        data: transformedData,
         pagination
       };
     } catch (error) {
@@ -311,37 +338,62 @@ export class LeaveService {
 
   async getLeaveBalances(userId: string, companyId: string): Promise<ApiResponse<any>> {
     try {
-      // Get all leave types for the company
-      const leaveTypes = await prisma.leaveType.findMany({
-        where: { 
-          companyId,
-          isActive: true 
+      // Validate user exists and belongs to company
+      const user = await prisma.user.findFirst({
+        where: {
+          id: userId,
+          companyId
         }
       });
 
-      // Sum approved days per leave type for the user
-      const approved = await prisma.leaveRequest.groupBy({
-        by: ['leaveTypeId'],
+      if (!user) {
+        return {
+          success: false,
+          message: 'User not found or does not belong to your company'
+        };
+      }
+
+      const currentYear = new Date().getFullYear();
+
+      // Get employee leave balances for the current year
+      const leaveBalances = await prisma.employeeLeaveBalance.findMany({
         where: {
           userId,
-          user: { companyId },
-          status: 'ADMIN_APPROVED'
+          year: currentYear,
+          isActive: true
         },
-        _sum: { daysRequested: true }
+        include: {
+          leaveType: {
+            select: {
+              id: true,
+              name: true,
+              description: true,
+              isPaid: true,
+              requiresApproval: true
+            }
+          }
+        }
       });
 
-      const balances = leaveTypes.map((leaveType) => {
-        const used = approved.find((a) => a.leaveTypeId === leaveType.id)?._sum.daysRequested || 0;
+      if (leaveBalances.length === 0) {
         return {
-          leaveTypeId: leaveType.id,
-          type: leaveType.name,
-          allowance: leaveType.maxDaysPerYear,
-          used,
-          remaining: Math.max(leaveType.maxDaysPerYear - Number(used), 0),
-          isPaid: leaveType.isPaid,
-          requiresApproval: leaveType.requiresApproval
+          success: true,
+          message: 'No leave balances found for this year',
+          data: []
         };
-      });
+      }
+
+      // Format the response
+      const balances = leaveBalances.map((balance) => ({
+        leaveTypeId: balance.leaveTypeId,
+        type: balance.leaveType.name,
+        description: balance.leaveType.description,
+        allowance: balance.totalDays,
+        used: balance.usedDays,
+        remaining: balance.remainingDays,
+        isPaid: balance.leaveType.isPaid,
+        requiresApproval: balance.leaveType.requiresApproval
+      }));
 
       return {
         success: true,
@@ -380,6 +432,13 @@ export class LeaveService {
                   id: true,
                   name: true
                 }
+              },
+              position: {
+                select: {
+                  id: true,
+                  title: true,
+                  description: true
+                }
               }
             }
           },
@@ -414,6 +473,13 @@ export class LeaveService {
               lastName: true,
               email: true
             }
+          },
+          leaveType: {
+            select: {
+              id: true,
+              name: true,
+              description: true
+            }
           }
         }
       });
@@ -425,10 +491,17 @@ export class LeaveService {
         };
       }
 
+      // Transform data to match frontend expectations
+      const transformedData = {
+        ...leaveRequest,
+        employee: leaveRequest.user, // Map user to employee
+        employeeId: leaveRequest.userId // Add employeeId field
+      };
+
       return {
         success: true,
         message: 'Leave request retrieved successfully',
-        data: leaveRequest
+        data: transformedData
       };
     } catch (error) {
       console.error('Error getting leave request:', error);
@@ -653,6 +726,16 @@ export class LeaveService {
         }
       });
 
+      // Update employee leave balance if the request is fully approved
+      if (nextStatus === 'APPROVED') {
+        await this.updateEmployeeLeaveBalance(
+          leaveRequest.userId,
+          leaveRequest.leaveTypeId,
+          leaveRequest.daysRequested,
+          'deduct'
+        );
+      }
+
       return {
         success: true,
         message: `Leave request ${nextStatus.toLowerCase().replace('_', ' ')} successfully`,
@@ -730,6 +813,16 @@ export class LeaveService {
         }
       });
 
+      // Restore leave balance if the request was previously approved
+      if (leaveRequest.status === 'APPROVED') {
+        await this.updateEmployeeLeaveBalance(
+          leaveRequest.userId,
+          leaveRequest.leaveTypeId,
+          leaveRequest.daysRequested,
+          'restore'
+        );
+      }
+
       return {
         success: true,
         message: 'Leave request rejected successfully',
@@ -757,14 +850,14 @@ export class LeaveService {
       const [totalRequests, pendingRequests, approvedRequests, rejectedRequests] = await Promise.all([
         prisma.leaveRequest.count({ where }),
         prisma.leaveRequest.count({ where: { ...where, status: 'PENDING' } }),
-        prisma.leaveRequest.count({ where: { ...where, status: 'ADMIN_APPROVED' } }),
+        prisma.leaveRequest.count({ where: { ...where, status: 'APPROVED' } }),
         prisma.leaveRequest.count({ where: { ...where, status: 'REJECTED' } })
       ]);
 
       // Get leave type breakdown
       const leaveTypeStats = await prisma.leaveRequest.groupBy({
         by: ['leaveTypeId'],
-        where: { ...where, status: 'ADMIN_APPROVED' },
+        where: { ...where, status: 'APPROVED' },
         _sum: {
           daysRequested: true
         }
@@ -809,11 +902,11 @@ export class LeaveService {
   private canApproveAtLevel(currentStatus: LeaveStatus, approverRole: string): boolean {
     switch (currentStatus) {
       case 'PENDING':
-        return approverRole === 'MANAGER' || approverRole === 'HR' || approverRole === 'ADMIN';
+        return approverRole === 'MANAGER'; // Only manager can approve first
       case 'MANAGER_APPROVED':
-        return approverRole === 'HR' || approverRole === 'ADMIN';
+        return approverRole === 'HR'; // Only HR can approve after manager
       case 'HR_APPROVED':
-        return approverRole === 'ADMIN';
+        return approverRole === 'ADMIN'; // Only admin can give final approval
       default:
         return false;
     }
@@ -836,15 +929,14 @@ export class LeaveService {
     switch (currentStatus) {
       case 'PENDING':
         if (approverRole === 'MANAGER') return 'MANAGER_APPROVED';
-        if (approverRole === 'HR') return 'HR_APPROVED';
-        if (approverRole === 'ADMIN') return 'ADMIN_APPROVED';
+        // HR and Admin cannot skip manager approval
         return currentStatus;
       case 'MANAGER_APPROVED':
         if (approverRole === 'HR') return 'HR_APPROVED';
-        if (approverRole === 'ADMIN') return 'ADMIN_APPROVED';
+        // Admin cannot skip HR approval
         return currentStatus;
       case 'HR_APPROVED':
-        if (approverRole === 'ADMIN') return 'ADMIN_APPROVED';
+        if (approverRole === 'ADMIN') return 'APPROVED'; // Final approval
         return currentStatus;
       default:
         return currentStatus;
@@ -930,6 +1022,119 @@ export class LeaveService {
         message: 'Failed to bulk reject leave requests',
         error: error instanceof Error ? error.message : 'Unknown error'
       };
+    }
+  }
+
+  // Check if employee has sufficient leave balance
+  private async checkLeaveBalance(
+    userId: string,
+    leaveTypeId: string,
+    daysRequested: number
+  ): Promise<ApiResponse<any>> {
+    try {
+      // Validate inputs
+      if (!userId || !leaveTypeId) {
+        return {
+          success: false,
+          message: 'User ID and Leave Type ID are required for balance check'
+        };
+      }
+
+      const currentYear = new Date().getFullYear();
+      
+      const balance = await prisma.employeeLeaveBalance.findUnique({
+        where: {
+          userId_leaveTypeId_year: {
+            userId,
+            leaveTypeId,
+            year: currentYear
+          }
+        },
+        include: {
+          leaveType: {
+            select: {
+              name: true
+            }
+          }
+        }
+      });
+
+      if (!balance) {
+        return {
+          success: false,
+          message: 'No leave balance found for this leave type'
+        };
+      }
+
+      if (balance.remainingDays < daysRequested) {
+        return {
+          success: false,
+          message: `Insufficient leave balance. You have ${balance.remainingDays} days remaining for ${balance.leaveType.name}, but requested ${daysRequested} days`
+        };
+      }
+
+      return {
+        success: true,
+        message: 'Leave balance check passed'
+      };
+    } catch (error) {
+      console.error('Error checking leave balance:', error);
+      return {
+        success: false,
+        message: 'Failed to check leave balance',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      };
+    }
+  }
+
+  // Update employee leave balance
+  private async updateEmployeeLeaveBalance(
+    userId: string,
+    leaveTypeId: string,
+    days: number,
+    operation: 'deduct' | 'restore'
+  ): Promise<void> {
+    try {
+      const currentYear = new Date().getFullYear();
+      
+      const balance = await prisma.employeeLeaveBalance.findUnique({
+        where: {
+          userId_leaveTypeId_year: {
+            userId,
+            leaveTypeId,
+            year: currentYear
+          }
+        }
+      });
+
+      if (!balance) {
+        console.error(`No leave balance found for user ${userId}, leave type ${leaveTypeId}, year ${currentYear}`);
+        return;
+      }
+
+      const newUsedDays = operation === 'deduct' 
+        ? balance.usedDays + days 
+        : Math.max(balance.usedDays - days, 0);
+      
+      const newRemainingDays = balance.totalDays - newUsedDays;
+
+      await prisma.employeeLeaveBalance.update({
+        where: {
+          userId_leaveTypeId_year: {
+            userId,
+            leaveTypeId,
+            year: currentYear
+          }
+        },
+        data: {
+          usedDays: newUsedDays,
+          remainingDays: newRemainingDays
+        }
+      });
+
+      console.log(`Updated leave balance for user ${userId}: ${operation} ${days} days`);
+    } catch (error) {
+      console.error('Error updating employee leave balance:', error);
     }
   }
 }

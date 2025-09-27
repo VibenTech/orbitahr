@@ -113,6 +113,7 @@ model User {
   sentTestInvitations   TestInvitation[]  @relation("TestInviter")
   testInvitations       TestInvitation[]
   createdTests          Test[]            @relation("TestCreator")
+  employeeLeaveBalances EmployeeLeaveBalance[]
   company               Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
   department            Department?       @relation(fields: [departmentId], references: [id])
   manager               User?             @relation("UserManager", fields: [managerId], references: [id])
@@ -263,8 +264,29 @@ model LeaveType {
   updatedAt       DateTime      @updatedAt
   company         Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
   leaveRequests   LeaveRequest[]
+  employeeBalances EmployeeLeaveBalance[]
 
   @@map("leave_types")
+}
+
+model EmployeeLeaveBalance {
+  id              String    @id @default(uuid())
+  userId          String
+  leaveTypeId     String
+  year            Int
+  totalDays       Int       // Total days allocated for this leave type this year
+  usedDays        Int       @default(0) // Days used this year
+  remainingDays   Int       // Calculated field: totalDays - usedDays
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  // Relations
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  leaveType       LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, leaveTypeId, year])
+  @@map("employee_leave_balances")
 }
 
 model Payroll {
@@ -562,7 +584,7 @@ enum LeaveStatus {
   PENDING
   MANAGER_APPROVED
   HR_APPROVED
-  ADMIN_APPROVED
+  APPROVED
   REJECTED
   CANCELLED
 }

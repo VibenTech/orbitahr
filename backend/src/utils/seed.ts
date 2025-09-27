@@ -207,6 +207,9 @@ async function main() {
 
   console.log('✅ Users created:', users.length);
 
+  // Get current year for leave balances and payroll
+  const currentYear = new Date().getFullYear();
+
   // Update employee to have manager
   await prisma.user.update({
     where: { email: 'employee@worksyncpro.com' },
@@ -332,7 +335,6 @@ async function main() {
 
   // Create some sample payroll records
   const currentMonth = new Date().getMonth() + 1;
-  const currentYear = new Date().getFullYear();
 
   await Promise.all([
     prisma.payroll.create({
@@ -390,6 +392,127 @@ async function main() {
   ]);
 
   console.log('✅ Payroll records created');
+
+  // Create leave types
+  const leaveTypes = await Promise.all([
+    prisma.leaveType.upsert({
+      where: { id: 'leave-annual' },
+      update: {},
+      create: {
+        id: 'leave-annual',
+        name: 'Annual Leave',
+        description: 'Annual vacation leave',
+        maxDaysPerYear: 21,
+        isPaid: true,
+        requiresApproval: true,
+        companyId: company.id,
+      },
+    }),
+    prisma.leaveType.upsert({
+      where: { id: 'leave-sick' },
+      update: {},
+      create: {
+        id: 'leave-sick',
+        name: 'Sick Leave',
+        description: 'Medical and health-related leave',
+        maxDaysPerYear: 10,
+        isPaid: true,
+        requiresApproval: true,
+        companyId: company.id,
+      },
+    }),
+    prisma.leaveType.upsert({
+      where: { id: 'leave-casual' },
+      update: {},
+      create: {
+        id: 'leave-casual',
+        name: 'Casual Leave',
+        description: 'Personal and casual leave',
+        maxDaysPerYear: 7,
+        isPaid: true,
+        requiresApproval: true,
+        companyId: company.id,
+      },
+    }),
+    prisma.leaveType.upsert({
+      where: { id: 'leave-emergency' },
+      update: {},
+      create: {
+        id: 'leave-emergency',
+        name: 'Emergency Leave',
+        description: 'Emergency and urgent personal matters',
+        maxDaysPerYear: 5,
+        isPaid: true,
+        requiresApproval: true,
+        companyId: company.id,
+      },
+    }),
+    prisma.leaveType.upsert({
+      where: { id: 'leave-maternity' },
+      update: {},
+      create: {
+        id: 'leave-maternity',
+        name: 'Maternity Leave',
+        description: 'Maternity leave for new mothers',
+        maxDaysPerYear: 90,
+        isPaid: true,
+        requiresApproval: true,
+        companyId: company.id,
+      },
+    }),
+    prisma.leaveType.upsert({
+      where: { id: 'leave-paternity' },
+      update: {},
+      create: {
+        id: 'leave-paternity',
+        name: 'Paternity Leave',
+        description: 'Paternity leave for new fathers',
+        maxDaysPerYear: 14,
+        isPaid: true,
+        requiresApproval: true,
+        companyId: company.id,
+      },
+    }),
+    prisma.leaveType.upsert({
+      where: { id: 'leave-compensatory' },
+      update: {},
+      create: {
+        id: 'leave-compensatory',
+        name: 'Compensatory Leave',
+        description: 'Compensatory leave for overtime work',
+        maxDaysPerYear: 10,
+        isPaid: true,
+        requiresApproval: true,
+        companyId: company.id,
+      },
+    }),
+  ]);
+  console.log('✅ Leave types created');
+
+  // Create employee leave balances for all users
+  const employeeLeaveBalances = [];
+
+  for (const user of users) {
+    for (const leaveType of leaveTypes) {
+      employeeLeaveBalances.push({
+        userId: user.id,
+        leaveTypeId: leaveType.id,
+        year: currentYear,
+        totalDays: leaveType.maxDaysPerYear,
+        usedDays: 0,
+        remainingDays: leaveType.maxDaysPerYear,
+        isActive: true
+      });
+    }
+  }
+
+  // Create all employee leave balances
+  await prisma.employeeLeaveBalance.createMany({
+    data: employeeLeaveBalances,
+    skipDuplicates: true
+  });
+
+  console.log('✅ Employee leave balances created for all users');
 
   console.log('🎉 Database seeding completed successfully!');
   console.log('\n📋 Demo Accounts:');

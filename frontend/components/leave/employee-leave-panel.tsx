@@ -26,12 +26,16 @@ import { LeaveApplicationModal } from "./leave-application-modal"
 interface LeaveRequest {
   id: string
   employeeId: string
-  leaveType: string
+  leaveType: {
+    id: string
+    name: string
+    description?: string
+  }
   startDate: string
   endDate: string
   reason: string
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
-  submittedAt: string
+  createdAt: string
   approvedAt?: string
   approvedBy?: string
   notes?: string
@@ -109,30 +113,39 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
   }
 
   // Get leave type badge
-  const getLeaveTypeBadge = (type: string) => {
-    switch (type) {
-      case 'SICK_LEAVE':
-        return <Badge variant="outline" className="text-red-600">Sick Leave</Badge>
-      case 'VACATION':
-        return <Badge variant="outline" className="text-blue-600">Vacation</Badge>
-      case 'PERSONAL':
-        return <Badge variant="outline" className="text-purple-600">Personal</Badge>
-      case 'MATERNITY':
-        return <Badge variant="outline" className="text-pink-600">Maternity</Badge>
-      case 'PATERNITY':
-        return <Badge variant="outline" className="text-indigo-600">Paternity</Badge>
-      default:
-        return <Badge variant="outline">{type}</Badge>
+  const getLeaveTypeBadge = (leaveType: { name: string }) => {
+    const typeName = leaveType.name.toLowerCase()
+    if (typeName.includes('sick')) {
+      return <Badge variant="outline" className="text-red-600">{leaveType.name}</Badge>
+    } else if (typeName.includes('annual') || typeName.includes('vacation')) {
+      return <Badge variant="outline" className="text-blue-600">{leaveType.name}</Badge>
+    } else if (typeName.includes('casual') || typeName.includes('personal')) {
+      return <Badge variant="outline" className="text-purple-600">{leaveType.name}</Badge>
+    } else if (typeName.includes('maternity')) {
+      return <Badge variant="outline" className="text-pink-600">{leaveType.name}</Badge>
+    } else if (typeName.includes('paternity')) {
+      return <Badge variant="outline" className="text-indigo-600">{leaveType.name}</Badge>
+    } else if (typeName.includes('emergency')) {
+      return <Badge variant="outline" className="text-orange-600">{leaveType.name}</Badge>
+    } else if (typeName.includes('compensatory')) {
+      return <Badge variant="outline" className="text-green-600">{leaveType.name}</Badge>
+    } else {
+      return <Badge variant="outline">{leaveType.name}</Badge>
     }
   }
 
   // Format date
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    })
+    if (!dateString) return 'Invalid Date'
+    try {
+      return new Date(dateString).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+      })
+    } catch (error) {
+      return 'Invalid Date'
+    }
   }
 
   // Calculate days
@@ -345,7 +358,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                             </div>
                           </TableCell>
                           <TableCell>
-                            {formatDate(request.submittedAt)}
+                            {formatDate(request.createdAt)}
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end space-x-2">
@@ -408,7 +421,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                               {request.reason}
                             </div>
                             <div className="text-xs text-muted-foreground">
-                              Submitted on {formatDate(request.submittedAt)}
+                              Submitted on {formatDate(request.createdAt)}
                             </div>
                           </div>
                           <div className="flex items-center space-x-2">
