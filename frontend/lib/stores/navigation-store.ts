@@ -96,7 +96,6 @@ const ICON_MAP: Record<string, any> = {
   "Jobs": Briefcase,
   "Projects": FolderKanban,
   "Dev Test": ClipboardCheck,
-  "Communication": MessageSquare,
   "Settings": Settings,
   "Team": Users,
   "Reports": BarChart3,
@@ -142,9 +141,6 @@ const ROUTE_PERMISSIONS: Record<string, string[]> = {
 
   // Dev Test routes
   "/dev-test": ["ADMIN", "EMPLOYEE"],
-
-  // Communication routes
-  "/communication": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
 }
 
 // Public routes that don't require authentication

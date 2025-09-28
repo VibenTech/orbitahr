@@ -66,7 +66,7 @@ export default function TermsOfServicePage() {
                 <li>Leave request and approval system</li>
                 <li>Payroll management</li>
                 <li>Project and task management</li>
-                <li>Communication and collaboration tools</li>
+                <li>Job listing and recruitment management</li>
                 <li>Reporting and analytics</li>
               </ul>
             </CardContent>

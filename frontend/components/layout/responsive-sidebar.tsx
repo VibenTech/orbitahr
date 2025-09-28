@@ -73,7 +73,6 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
       "My Payroll": DollarSign,
       "Jobs": Briefcase,
       "Projects": FolderKanban,
-      "Communication": MessageSquare,
       "Dev Test": TestTube,
       "Settings": Settings,
       "Profile": User,

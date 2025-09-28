@@ -132,7 +132,7 @@ export default function AboutPage() {
                 <h3 className="font-serif font-bold text-xl mb-4">Growth & Innovation (2021-2023)</h3>
                 <p className="text-muted-foreground leading-relaxed">
                   Through continuous feedback from our growing customer base, we expanded our platform to include
-                  advanced project management, communication tools, and analytics. Our commitment to user-centric design
+                  advanced project management, job listing management, and analytics. Our commitment to user-centric design
                   helped us serve over 10,000 organizations worldwide.
                 </p>
               </div>

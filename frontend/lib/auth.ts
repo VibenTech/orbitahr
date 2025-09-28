@@ -168,9 +168,6 @@ export function canAccessRoute(userRole: UserRole, route: string): boolean {
     
     // Project management routes (authenticated)
     "/projects": ["admin", "manager", "employee"],
-
-    // Communication routes (authenticated)
-    "/communication": ["admin", "manager", "hr", "employee"],
   }
 
   // Check exact route match first

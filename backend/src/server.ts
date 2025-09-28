@@ -2,6 +2,7 @@ import app from './app';
 import { config } from './config/server';
 import prisma from './config/database';
 import { checkDatabaseSchema, setupDatabase } from './utils/db-setup';
+import { cronJobManager } from './jobs/cron-setup';
 
 const startServer = async () => {
   try {
@@ -43,6 +44,14 @@ const startServer = async () => {
       console.log(`📱 Environment: ${config.nodeEnv}`);
       console.log(`🌐 Frontend URL: ${config.frontendUrl}`);
       console.log(`📊 Health check: http://localhost:${config.port}/health`);
+      
+      // Start cron jobs
+      if (config.nodeEnv === 'production') {
+        cronJobManager.startAllJobs();
+        console.log('⏰ Cron jobs started');
+      } else {
+        console.log('⏰ Cron jobs configured but not started (development mode)');
+      }
     });
 
     // Graceful shutdown
@@ -51,6 +60,10 @@ const startServer = async () => {
       
       server.close(async () => {
         console.log('HTTP server closed');
+        
+        // Stop cron jobs
+        cronJobManager.stopAllJobs();
+        console.log('Cron jobs stopped');
         
         await prisma.$disconnect();
         console.log('Database connection closed');

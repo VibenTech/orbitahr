@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { useUser } from "@/lib/stores/auth-store"
 import { useDepartments, useManagers, useHolidays, usePositions, useAttendanceRules } from "@/lib/hooks/use-settings"
+import { PayrollSettings } from "@/components/settings/payroll-settings"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -28,6 +29,7 @@ import {
   Calendar,
   CalendarDays,
   Briefcase,
+  DollarSign,
 } from "lucide-react"
 
 // Import the new components
@@ -162,6 +164,21 @@ export default function SettingsPage() {
                 >
                   <Settings className="h-4 w-4" />
                   Leave Settings
+                </TabsTrigger>
+              )}
+              {canManageSettings && (
+                <TabsTrigger
+                  value="payroll-settings"
+                  className="flex items-center gap-2 justify-start w-full"
+                  style={{
+                    backgroundColor: activeTab === 'payroll-settings' ? '#10b981' : 'transparent',
+                    color: activeTab === 'payroll-settings' ? 'white' : 'inherit',
+                    boxShadow: activeTab === 'payroll-settings' ? '0 2px 4px rgba(16, 185, 129, 0.2)' : 'none',
+                    transform: activeTab === 'payroll-settings' ? 'translateX(4px)' : 'none'
+                  }}
+                >
+                  <DollarSign className="h-4 w-4" />
+                  Payroll Settings
                 </TabsTrigger>
               )}
 
@@ -336,6 +353,13 @@ export default function SettingsPage() {
         {canManageSettings && (
           <TabsContent value="leave-settings" className="space-y-6">
             <LeaveSettings />
+          </TabsContent>
+        )}
+
+        {/* Payroll Settings Tab */}
+        {canManageSettings && (
+          <TabsContent value="payroll-settings" className="space-y-6">
+            <PayrollSettings />
           </TabsContent>
         )}
           </Tabs>

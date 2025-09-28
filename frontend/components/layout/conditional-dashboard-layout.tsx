@@ -20,7 +20,6 @@ export function ConditionalDashboardLayout({ children }: ConditionalDashboardLay
     '/jobs',
     '/projects',
     '/dev-test',
-    '/communication',
     '/settings',
     '/profile'
   ]

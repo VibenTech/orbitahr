@@ -1021,6 +1021,123 @@ class ApiClient {
     });
   }
 
+  // Payroll API methods
+  async getPayrolls(query: {
+    userId?: string;
+    month?: number;
+    year?: number;
+    status?: string;
+    departmentId?: string;
+    managerId?: string;
+    page?: number;
+    limit?: number;
+  } = {}): Promise<ApiResponse<any>> {
+    const params = new URLSearchParams();
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null) {
+        params.append(key, value.toString());
+      }
+    });
+    
+    const queryString = params.toString();
+    const url = queryString ? `/api/payroll?${queryString}` : '/api/payroll';
+    return this.request(url);
+  }
+
+  async getPayrollById(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/payroll/${id}`);
+  }
+
+  async createPayroll(payrollData: {
+    userId: string;
+    month: number;
+    year: number;
+    baseSalary: number;
+    allowances?: number;
+    deductions?: number;
+    overtime?: number;
+    bonus?: number;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/payroll', {
+      method: 'POST',
+      body: JSON.stringify(payrollData),
+    });
+  }
+
+  async updatePayroll(id: string, updates: {
+    baseSalary?: number;
+    allowances?: number;
+    deductions?: number;
+    overtime?: number;
+    bonus?: number;
+    status?: 'PENDING' | 'PROCESSED' | 'PAID';
+  }): Promise<ApiResponse<any>> {
+    return this.request(`/api/payroll/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(updates),
+    });
+  }
+
+  async deletePayroll(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/payroll/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async getPayrollStats(year?: number): Promise<ApiResponse<any>> {
+    const url = year ? `/api/payroll/stats?year=${year}` : '/api/payroll/stats';
+    return this.request(url);
+  }
+
+  async bulkProcessPayrolls(payrollIds: string[]): Promise<ApiResponse<any>> {
+    return this.request('/api/payroll/bulk/process', {
+      method: 'POST',
+      body: JSON.stringify({ payrollIds }),
+    });
+  }
+
+  async bulkPayPayrolls(payrollIds: string[]): Promise<ApiResponse<any>> {
+    return this.request('/api/payroll/bulk/pay', {
+      method: 'POST',
+      body: JSON.stringify({ payrollIds }),
+    });
+  }
+
+  // Payroll Settings API methods
+  async getPayrollSettings(): Promise<ApiResponse<any>> {
+    return this.request('/api/payroll-settings');
+  }
+
+  async updatePayrollSettings(settings: {
+    payrollCycle?: 'monthly' | 'bi-weekly' | 'weekly';
+    payrollDay?: number;
+    payrollDayOfWeek?: number;
+    specificPayrollDay?: number;
+    autoGeneratePayrolls?: boolean;
+    notificationEnabled?: boolean;
+    notificationRoles?: string[];
+    emailTemplate?: string;
+    defaultAllowances?: number;
+    defaultDeductions?: number;
+    taxRate?: number;
+    socialSecurityRate?: number;
+    medicareRate?: number;
+    currency?: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/payroll-settings', {
+      method: 'PUT',
+      body: JSON.stringify(settings),
+    });
+  }
+
+  async getNextPayrollDate(): Promise<ApiResponse<any>> {
+    return this.request('/api/payroll-settings/next-payroll-date');
+  }
+
+  async checkPayrollGeneration(): Promise<ApiResponse<any>> {
+    return this.request('/api/payroll-settings/check-generation');
+  }
+
   // Health check
   async healthCheck(): Promise<ApiResponse<any>> {
     return this.request('/health');

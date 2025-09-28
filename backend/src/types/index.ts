@@ -162,6 +162,41 @@ export interface UpdatePayrollRequest {
   payDate?: Date;
 }
 
+// Payroll Settings types
+export interface CreatePayrollSettingsRequest {
+  payrollCycle: 'monthly' | 'bi-weekly' | 'weekly';
+  payrollDay: number;
+  payrollDayOfWeek?: number;
+  specificPayrollDay?: number;
+  autoGeneratePayrolls: boolean;
+  notificationEnabled: boolean;
+  notificationRoles: string[];
+  emailTemplate?: string;
+  defaultAllowances: number;
+  defaultDeductions: number;
+  taxRate: number;
+  socialSecurityRate: number;
+  medicareRate: number;
+  currency: string;
+}
+
+export interface UpdatePayrollSettingsRequest {
+  payrollCycle?: 'monthly' | 'bi-weekly' | 'weekly';
+  payrollDay?: number;
+  payrollDayOfWeek?: number;
+  specificPayrollDay?: number;
+  autoGeneratePayrolls?: boolean;
+  notificationEnabled?: boolean;
+  notificationRoles?: string[];
+  emailTemplate?: string;
+  defaultAllowances?: number;
+  defaultDeductions?: number;
+  taxRate?: number;
+  socialSecurityRate?: number;
+  medicareRate?: number;
+  currency?: string;
+}
+
 // Project types
 export interface CreateProjectRequest {
   name: string;

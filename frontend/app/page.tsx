@@ -77,8 +77,8 @@ export default function WorkSyncProLanding() {
     },
     {
       icon: Globe,
-      title: "Communication Hub",
-      description: "Team messaging, direct messages, and real-time collaboration tools for seamless communication.",
+      title: "Job Listing Management",
+      description: "Create, manage, and track job postings with applicant management and hiring workflow automation.",
     },
     {
       icon: Zap,
@@ -131,7 +131,7 @@ export default function WorkSyncProLanding() {
         "Advanced attendance & time tracking",
         "Project management",
         "Payroll processing",
-        "Communication hub",
+        "Job listing management",
         "Custom reports",
         "Priority support",
         "API access",

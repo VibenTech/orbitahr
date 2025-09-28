@@ -1,0 +1,646 @@
+"use client"
+
+import { useState } from "react"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import {
+  DollarSign,
+  Users,
+  TrendingUp,
+  Calendar,
+  Download,
+  Eye,
+  Plus,
+  Search,
+  Filter,
+  FileText,
+  CreditCard,
+  AlertCircle,
+  Edit,
+  Trash2,
+  CheckSquare,
+  Square,
+} from "lucide-react"
+import { usePayrolls, usePayrollStats, useCreatePayroll, useUpdatePayroll, useDeletePayroll, useBulkProcessPayrolls, useBulkPayPayrolls } from "@/lib/hooks/use-payroll"
+import { useEmployees } from "@/lib/hooks/use-employees"
+import { toast } from "sonner"
+
+interface Payroll {
+  id: string
+  userId: string
+  month: number
+  year: number
+  baseSalary: number
+  allowances: number
+  deductions: number
+  netSalary: number
+  status: 'PENDING' | 'PROCESSED' | 'PAID'
+  payDate?: string
+  processedAt?: string
+  createdAt: string
+  user: {
+    id: string
+    firstName: string
+    lastName: string
+    email: string
+    role: string
+    department?: {
+      id: string
+      name: string
+    }
+    position?: {
+      id: string
+      title: string
+    }
+  }
+}
+
+export function AdminPayrollPanel() {
+  const [activeTab, setActiveTab] = useState("current")
+  const [searchTerm, setSearchTerm] = useState("")
+  const [filterStatus, setFilterStatus] = useState("all")
+  const [filterMonth, setFilterMonth] = useState("all")
+  const [filterYear, setFilterYear] = useState(new Date().getFullYear().toString())
+  const [selectedPayrolls, setSelectedPayrolls] = useState<string[]>([])
+  const [showCreateModal, setShowCreateModal] = useState(false)
+  const [showEditModal, setShowEditModal] = useState(false)
+  const [editingPayroll, setEditingPayroll] = useState<Payroll | null>(null)
+  const [newPayroll, setNewPayroll] = useState({
+    userId: "",
+    month: new Date().getMonth() + 1,
+    year: new Date().getFullYear(),
+    baseSalary: "",
+    allowances: "",
+    deductions: "",
+  })
+
+  // Fetch data
+  const { data: payrollsData, isLoading: payrollsLoading, refetch: refetchPayrolls } = usePayrolls({
+    status: filterStatus === "all" ? undefined : filterStatus,
+    month: filterMonth && filterMonth !== "all" ? parseInt(filterMonth) : undefined,
+    year: parseInt(filterYear),
+  })
+
+  const { data: statsData, isLoading: statsLoading } = usePayrollStats(parseInt(filterYear))
+  const { data: employeesData } = useEmployees()
+
+  // Mutations
+  const createPayrollMutation = useCreatePayroll()
+  const updatePayrollMutation = useUpdatePayroll()
+  const deletePayrollMutation = useDeletePayroll()
+  const bulkProcessMutation = useBulkProcessPayrolls()
+  const bulkPayMutation = useBulkPayPayrolls()
+
+  const payrolls = payrollsData?.items || []
+  const stats = statsData || {}
+
+  // Filter payrolls
+  const filteredPayrolls = payrolls.filter((payroll: Payroll) => {
+    const matchesSearch = 
+      payroll.user?.firstName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      payroll.user?.lastName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      payroll.user?.email?.toLowerCase().includes(searchTerm.toLowerCase())
+    
+    return matchesSearch
+  })
+
+  // Handle bulk selection
+  const handleSelectAll = (checked: boolean) => {
+    if (checked) {
+      setSelectedPayrolls(filteredPayrolls.map((p: Payroll) => p.id))
+    } else {
+      setSelectedPayrolls([])
+    }
+  }
+
+  const handleSelectPayroll = (payrollId: string, checked: boolean) => {
+    if (checked) {
+      setSelectedPayrolls([...selectedPayrolls, payrollId])
+    } else {
+      setSelectedPayrolls(selectedPayrolls.filter(id => id !== payrollId))
+    }
+  }
+
+  // Handle create payroll
+  const handleCreatePayroll = async (e: React.FormEvent) => {
+    e.preventDefault()
+    try {
+      await createPayrollMutation.mutateAsync({
+        userId: newPayroll.userId,
+        month: newPayroll.month,
+        year: newPayroll.year,
+        baseSalary: parseFloat(newPayroll.baseSalary),
+        allowances: parseFloat(newPayroll.allowances || "0"),
+        deductions: parseFloat(newPayroll.deductions || "0"),
+      })
+      setShowCreateModal(false)
+      setNewPayroll({
+        userId: "",
+        month: new Date().getMonth() + 1,
+        year: new Date().getFullYear(),
+        baseSalary: "",
+        allowances: "",
+        deductions: "",
+      })
+    } catch (error) {
+      console.error('Error creating payroll:', error)
+    }
+  }
+
+  // Handle edit payroll
+  const handleEditPayroll = (payroll: Payroll) => {
+    setEditingPayroll(payroll)
+    setShowEditModal(true)
+  }
+
+  const handleUpdatePayroll = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingPayroll) return
+
+    try {
+      await updatePayrollMutation.mutateAsync({
+        id: editingPayroll.id,
+        updates: {
+          baseSalary: parseFloat(newPayroll.baseSalary),
+          allowances: parseFloat(newPayroll.allowances || "0"),
+          deductions: parseFloat(newPayroll.deductions || "0"),
+        }
+      })
+      setShowEditModal(false)
+      setEditingPayroll(null)
+    } catch (error) {
+      console.error('Error updating payroll:', error)
+    }
+  }
+
+  // Handle delete payroll
+  const handleDeletePayroll = async (payrollId: string) => {
+    if (confirm('Are you sure you want to delete this payroll?')) {
+      try {
+        await deletePayrollMutation.mutateAsync(payrollId)
+      } catch (error) {
+        console.error('Error deleting payroll:', error)
+      }
+    }
+  }
+
+  // Handle bulk actions
+  const handleBulkProcess = async () => {
+    if (selectedPayrolls.length === 0) {
+      toast.error('Please select payrolls to process')
+      return
+    }
+
+    try {
+      await bulkProcessMutation.mutateAsync(selectedPayrolls)
+      setSelectedPayrolls([])
+    } catch (error) {
+      console.error('Error bulk processing payrolls:', error)
+    }
+  }
+
+  const handleBulkPay = async () => {
+    if (selectedPayrolls.length === 0) {
+      toast.error('Please select payrolls to mark as paid')
+      return
+    }
+
+    try {
+      await bulkPayMutation.mutateAsync(selectedPayrolls)
+      setSelectedPayrolls([])
+    } catch (error) {
+      console.error('Error bulk paying payrolls:', error)
+    }
+  }
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'PENDING':
+        return <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">Pending</Badge>
+      case 'PROCESSED':
+        return <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">Processed</Badge>
+      case 'PAID':
+        return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">Paid</Badge>
+      default:
+        return <Badge variant="outline">{status}</Badge>
+    }
+  }
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD'
+    }).format(amount)
+  }
+
+  const getMonthName = (month: number) => {
+    const months = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ]
+    return months[month - 1]
+  }
+
+  if (payrollsLoading || statsLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+          <p className="mt-2 text-muted-foreground">Loading payroll data...</p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium truncate">Total Payroll</CardTitle>
+            <DollarSign className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{formatCurrency(stats.totalAmount || 0)}</div>
+            <p className="text-xs text-muted-foreground">This year</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium truncate">Total Employees</CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{stats.totalPayrolls || 0}</div>
+            <p className="text-xs text-muted-foreground">Payroll records</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium truncate">Pending</CardTitle>
+            <AlertCircle className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{stats.pendingPayrolls || 0}</div>
+            <p className="text-xs text-muted-foreground">Require processing</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium truncate">Paid</CardTitle>
+            <CreditCard className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{stats.paidPayrolls || 0}</div>
+            <p className="text-xs text-muted-foreground">Completed payments</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Main Content */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+        <TabsList>
+          <TabsTrigger value="current">Current Payroll</TabsTrigger>
+          <TabsTrigger value="history">Payroll History</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="current" className="space-y-6">
+          {/* Filters and Actions */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Payroll Management</CardTitle>
+              <CardDescription>Manage employee payrolls and salary processing</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+                <div className="flex flex-col sm:flex-row gap-4 flex-1">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search employees..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      className="pl-10"
+                    />
+                  </div>
+                  <Select value={filterStatus} onValueChange={setFilterStatus}>
+                    <SelectTrigger className="w-40">
+                      <Filter className="h-4 w-4 mr-2" />
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Status</SelectItem>
+                      <SelectItem value="PENDING">Pending</SelectItem>
+                      <SelectItem value="PROCESSED">Processed</SelectItem>
+                      <SelectItem value="PAID">Paid</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Select value={filterMonth} onValueChange={setFilterMonth}>
+                    <SelectTrigger className="w-32">
+                      <Calendar className="h-4 w-4 mr-2" />
+                      <SelectValue placeholder="Month" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Months</SelectItem>
+                      {Array.from({ length: 12 }, (_, i) => (
+                        <SelectItem key={i + 1} value={(i + 1).toString()}>
+                          {getMonthName(i + 1)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    type="number"
+                    placeholder="Year"
+                    value={filterYear}
+                    onChange={(e) => setFilterYear(e.target.value)}
+                    className="w-24"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <Dialog open={showCreateModal} onOpenChange={setShowCreateModal}>
+                    <DialogTrigger asChild>
+                      <Button size="sm">
+                        <Plus className="h-4 w-4 mr-2" />
+                        Create Payroll
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-2xl">
+                      <DialogHeader>
+                        <DialogTitle>Create New Payroll</DialogTitle>
+                        <DialogDescription>Add a new payroll record for an employee</DialogDescription>
+                      </DialogHeader>
+                      <form onSubmit={handleCreatePayroll} className="space-y-4">
+                        <div className="grid md:grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="userId">Employee</Label>
+                            <Select value={newPayroll.userId} onValueChange={(value) => setNewPayroll(prev => ({ ...prev, userId: value }))}>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select employee" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {employeesData?.map((employee: any) => (
+                                  <SelectItem key={employee.id} value={employee.id}>
+                                    {employee.firstName} {employee.lastName} - {employee.position?.title || 'No Position'}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="month">Month</Label>
+                            <Select value={newPayroll.month.toString()} onValueChange={(value) => setNewPayroll(prev => ({ ...prev, month: parseInt(value) }))}>
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {Array.from({ length: 12 }, (_, i) => (
+                                  <SelectItem key={i + 1} value={(i + 1).toString()}>
+                                    {getMonthName(i + 1)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+                        <div className="grid md:grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="year">Year</Label>
+                            <Input
+                              type="number"
+                              value={newPayroll.year}
+                              onChange={(e) => setNewPayroll(prev => ({ ...prev, year: parseInt(e.target.value) }))}
+                              min="2020"
+                              max="2030"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="baseSalary">Base Salary ($)</Label>
+                            <Input
+                              type="number"
+                              value={newPayroll.baseSalary}
+                              onChange={(e) => setNewPayroll(prev => ({ ...prev, baseSalary: e.target.value }))}
+                              placeholder="0"
+                              required
+                            />
+                          </div>
+                        </div>
+                        <div className="grid md:grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="allowances">Allowances ($)</Label>
+                            <Input
+                              type="number"
+                              value={newPayroll.allowances}
+                              onChange={(e) => setNewPayroll(prev => ({ ...prev, allowances: e.target.value }))}
+                              placeholder="0"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="deductions">Deductions ($)</Label>
+                            <Input
+                              type="number"
+                              value={newPayroll.deductions}
+                              onChange={(e) => setNewPayroll(prev => ({ ...prev, deductions: e.target.value }))}
+                              placeholder="0"
+                            />
+                          </div>
+                        </div>
+                        <div className="flex justify-end space-x-2">
+                          <Button type="button" variant="outline" onClick={() => setShowCreateModal(false)}>
+                            Cancel
+                          </Button>
+                          <Button type="submit" disabled={createPayrollMutation.isPending}>
+                            {createPayrollMutation.isPending ? 'Creating...' : 'Create Payroll'}
+                          </Button>
+                        </div>
+                      </form>
+                    </DialogContent>
+                  </Dialog>
+                  <Button variant="outline" size="sm">
+                    <Download className="h-4 w-4 mr-2" />
+                    Export
+                  </Button>
+                </div>
+              </div>
+
+              {/* Bulk Actions */}
+              {selectedPayrolls.length > 0 && (
+                <div className="flex items-center gap-2 mb-4 p-3 bg-muted rounded-lg">
+                  <span className="text-sm font-medium">{selectedPayrolls.length} selected</span>
+                  <Button size="sm" variant="outline" onClick={handleBulkProcess} disabled={bulkProcessMutation.isPending}>
+                    <CheckSquare className="h-4 w-4 mr-2" />
+                    Process Selected
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={handleBulkPay} disabled={bulkPayMutation.isPending}>
+                    <CreditCard className="h-4 w-4 mr-2" />
+                    Mark as Paid
+                  </Button>
+                </div>
+              )}
+
+              {/* Payroll Table */}
+              <div className="rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-12">
+                        <Checkbox
+                          checked={selectedPayrolls.length === filteredPayrolls.length && filteredPayrolls.length > 0}
+                          onCheckedChange={handleSelectAll}
+                        />
+                      </TableHead>
+                      <TableHead>Employee</TableHead>
+                      <TableHead>Department</TableHead>
+                      <TableHead>Period</TableHead>
+                      <TableHead>Base Salary</TableHead>
+                      <TableHead>Allowances</TableHead>
+                      <TableHead>Deductions</TableHead>
+                      <TableHead>Net Salary</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredPayrolls.map((payroll: Payroll) => (
+                      <TableRow key={payroll.id}>
+                        <TableCell>
+                          <Checkbox
+                            checked={selectedPayrolls.includes(payroll.id)}
+                            onCheckedChange={(checked) => handleSelectPayroll(payroll.id, checked as boolean)}
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <div>
+                            <div className="font-medium">
+                              {payroll.user?.firstName} {payroll.user?.lastName}
+                            </div>
+                            <div className="text-sm text-muted-foreground">{payroll.user?.email}</div>
+                          </div>
+                        </TableCell>
+                        <TableCell>{payroll.user?.department?.name || 'No Department'}</TableCell>
+                        <TableCell>
+                          {getMonthName(payroll.month)} {payroll.year}
+                        </TableCell>
+                        <TableCell>{formatCurrency(payroll.baseSalary)}</TableCell>
+                        <TableCell className="text-green-600">{formatCurrency(payroll.allowances)}</TableCell>
+                        <TableCell className="text-red-600">{formatCurrency(payroll.deductions)}</TableCell>
+                        <TableCell className="font-medium">{formatCurrency(payroll.netSalary)}</TableCell>
+                        <TableCell>{getStatusBadge(payroll.status)}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center space-x-2">
+                            <Button variant="ghost" size="sm">
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                            <Button variant="ghost" size="sm" onClick={() => handleEditPayroll(payroll)}>
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="text-destructive hover:text-destructive"
+                              onClick={() => handleDeletePayroll(payroll.id)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="history" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Payroll History</CardTitle>
+              <CardDescription>View past payroll processing records</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="text-center py-8 text-muted-foreground">
+                Payroll history will be displayed here
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      {/* Edit Modal */}
+      <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Edit Payroll</DialogTitle>
+            <DialogDescription>Update payroll details</DialogDescription>
+          </DialogHeader>
+          {editingPayroll && (
+            <form onSubmit={handleUpdatePayroll} className="space-y-4">
+              <div className="space-y-2">
+                <Label>Employee</Label>
+                <div className="p-2 bg-muted rounded-md">
+                  {editingPayroll.user?.firstName} {editingPayroll.user?.lastName} - {getMonthName(editingPayroll.month)} {editingPayroll.year}
+                </div>
+              </div>
+              <div className="grid md:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="editBaseSalary">Base Salary ($)</Label>
+                  <Input
+                    type="number"
+                    value={newPayroll.baseSalary}
+                    onChange={(e) => setNewPayroll(prev => ({ ...prev, baseSalary: e.target.value }))}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="editAllowances">Allowances ($)</Label>
+                  <Input
+                    type="number"
+                    value={newPayroll.allowances}
+                    onChange={(e) => setNewPayroll(prev => ({ ...prev, allowances: e.target.value }))}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="editDeductions">Deductions ($)</Label>
+                  <Input
+                    type="number"
+                    value={newPayroll.deductions}
+                    onChange={(e) => setNewPayroll(prev => ({ ...prev, deductions: e.target.value }))}
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end space-x-2">
+                <Button type="button" variant="outline" onClick={() => setShowEditModal(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={updatePayrollMutation.isPending}>
+                  {updatePayrollMutation.isPending ? 'Updating...' : 'Update Payroll'}
+                </Button>
+              </div>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

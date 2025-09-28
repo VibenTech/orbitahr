@@ -151,7 +151,7 @@ export default function PricingPage() {
                   </div>
                   <div className="flex items-center gap-3">
                     <Check className="h-4 w-4 text-primary" />
-                    <span className="text-sm">Team communication</span>
+                    <span className="text-sm">Job listing management</span>
                   </div>
                   <div className="flex items-center gap-3">
                     <Check className="h-4 w-4 text-primary" />
