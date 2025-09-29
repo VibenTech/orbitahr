@@ -13,7 +13,6 @@ import {
   User, 
   Building, 
   Briefcase, 
-  Clock, 
   FileText, 
   CheckCircle, 
   XCircle,
@@ -358,47 +357,96 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
                 Approval Progress
               </CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-6">
+              {/* Progress Steps - Each in separate row for better spacing */}
               <div className="space-y-4">
-                {/* Progress Steps */}
-                <div className="flex items-center justify-between">
-                  <div className={`flex items-center gap-2 ${leaveRequest.status === 'PENDING' ? 'text-blue-600' : leaveRequest.status === 'MANAGER_APPROVED' || leaveRequest.status === 'HR_APPROVED' || leaveRequest.status === 'APPROVED' ? 'text-green-600' : 'text-gray-400'}`}>
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center ${leaveRequest.status === 'PENDING' ? 'bg-blue-100' : leaveRequest.status === 'MANAGER_APPROVED' || leaveRequest.status === 'HR_APPROVED' || leaveRequest.status === 'APPROVED' ? 'bg-green-100' : 'bg-gray-100'}`}>
-                      {leaveRequest.status === 'MANAGER_APPROVED' || leaveRequest.status === 'HR_APPROVED' || leaveRequest.status === 'APPROVED' ? (
-                        <CheckCircle className="h-4 w-4" />
-                      ) : (
-                        <span className="text-sm font-medium">1</span>
-                      )}
-                    </div>
-                    <span className="text-sm font-medium">Manager Approval</span>
+                {/* Manager Approval Step */}
+                <div className="flex items-center gap-4 p-4 rounded-lg border">
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
+                    leaveRequest.status === 'PENDING' ? 'bg-blue-100 text-blue-600' : 
+                    leaveRequest.status === 'MANAGER_APPROVED' || leaveRequest.status === 'HR_APPROVED' || leaveRequest.status === 'APPROVED' ? 'bg-green-100 text-green-600' : 
+                    'bg-gray-100 text-gray-400'
+                  }`}>
+                    {leaveRequest.status === 'MANAGER_APPROVED' || leaveRequest.status === 'HR_APPROVED' || leaveRequest.status === 'APPROVED' ? (
+                      <CheckCircle className="h-5 w-5" />
+                    ) : (
+                      <span className="text-sm font-semibold">1</span>
+                    )}
                   </div>
-                  
-                  <div className={`flex items-center gap-2 ${leaveRequest.status === 'MANAGER_APPROVED' ? 'text-blue-600' : leaveRequest.status === 'HR_APPROVED' || leaveRequest.status === 'APPROVED' ? 'text-green-600' : 'text-gray-400'}`}>
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center ${leaveRequest.status === 'MANAGER_APPROVED' ? 'bg-blue-100' : leaveRequest.status === 'HR_APPROVED' || leaveRequest.status === 'APPROVED' ? 'bg-green-100' : 'bg-gray-100'}`}>
-                      {leaveRequest.status === 'HR_APPROVED' || leaveRequest.status === 'APPROVED' ? (
-                        <CheckCircle className="h-4 w-4" />
-                      ) : (
-                        <span className="text-sm font-medium">2</span>
-                      )}
-                    </div>
-                    <span className="text-sm font-medium">HR Approval</span>
-                  </div>
-                  
-                  <div className={`flex items-center gap-2 ${leaveRequest.status === 'HR_APPROVED' ? 'text-blue-600' : leaveRequest.status === 'APPROVED' ? 'text-green-600' : 'text-gray-400'}`}>
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center ${leaveRequest.status === 'HR_APPROVED' ? 'bg-blue-100' : leaveRequest.status === 'APPROVED' ? 'bg-green-100' : 'bg-gray-100'}`}>
-                      {leaveRequest.status === 'APPROVED' ? (
-                        <CheckCircle className="h-4 w-4" />
-                      ) : (
-                        <span className="text-sm font-medium">3</span>
-                      )}
-                    </div>
-                    <span className="text-sm font-medium">Admin Approval</span>
+                  <div className="flex-1">
+                    <h4 className="font-medium text-gray-900">Manager Approval</h4>
+                    <p className="text-sm text-gray-600">
+                      {leaveRequest.status === 'MANAGER_APPROVED' || leaveRequest.status === 'HR_APPROVED' || leaveRequest.status === 'APPROVED' ? 
+                        `Approved by ${leaveRequest.managerApprover?.firstName || 'Manager'} ${leaveRequest.managerApprover?.lastName || ''}` :
+                        leaveRequest.status === 'PENDING' ? 'Pending approval' : 'Not started'
+                      }
+                    </p>
+                    {leaveRequest.managerComments && (
+                      <p className="text-xs text-gray-500 mt-1 italic">"{leaveRequest.managerComments}"</p>
+                    )}
                   </div>
                 </div>
-                
-                {/* Current Status */}
-                <div className="mt-4 p-3 bg-blue-50 rounded-md">
-                  <p className="text-sm text-blue-800">
+
+                {/* HR Approval Step */}
+                <div className="flex items-center gap-4 p-4 rounded-lg border">
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
+                    leaveRequest.status === 'MANAGER_APPROVED' ? 'bg-blue-100 text-blue-600' : 
+                    leaveRequest.status === 'HR_APPROVED' || leaveRequest.status === 'APPROVED' ? 'bg-green-100 text-green-600' : 
+                    'bg-gray-100 text-gray-400'
+                  }`}>
+                    {leaveRequest.status === 'HR_APPROVED' || leaveRequest.status === 'APPROVED' ? (
+                      <CheckCircle className="h-5 w-5" />
+                    ) : (
+                      <span className="text-sm font-semibold">2</span>
+                    )}
+                  </div>
+                  <div className="flex-1">
+                    <h4 className="font-medium text-gray-900">HR Approval</h4>
+                    <p className="text-sm text-gray-600">
+                      {leaveRequest.status === 'HR_APPROVED' || leaveRequest.status === 'APPROVED' ? 
+                        `Approved by ${leaveRequest.hrApprover?.firstName || 'HR'} ${leaveRequest.hrApprover?.lastName || ''}` :
+                        leaveRequest.status === 'MANAGER_APPROVED' ? 'Pending approval' : 'Waiting for manager approval'
+                      }
+                    </p>
+                    {leaveRequest.hrComments && (
+                      <p className="text-xs text-gray-500 mt-1 italic">"{leaveRequest.hrComments}"</p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Admin Approval Step */}
+                <div className="flex items-center gap-4 p-4 rounded-lg border">
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
+                    leaveRequest.status === 'HR_APPROVED' ? 'bg-blue-100 text-blue-600' : 
+                    leaveRequest.status === 'APPROVED' ? 'bg-green-100 text-green-600' : 
+                    'bg-gray-100 text-gray-400'
+                  }`}>
+                    {leaveRequest.status === 'APPROVED' ? (
+                      <CheckCircle className="h-5 w-5" />
+                    ) : (
+                      <span className="text-sm font-semibold">3</span>
+                    )}
+                  </div>
+                  <div className="flex-1">
+                    <h4 className="font-medium text-gray-900">Admin Approval</h4>
+                    <p className="text-sm text-gray-600">
+                      {leaveRequest.status === 'APPROVED' ? 
+                        `Approved by ${leaveRequest.adminApprover?.firstName || 'Admin'} ${leaveRequest.adminApprover?.lastName || ''}` :
+                        leaveRequest.status === 'HR_APPROVED' ? 'Pending approval' : 'Waiting for previous approvals'
+                      }
+                    </p>
+                    {leaveRequest.adminComments && (
+                      <p className="text-xs text-gray-500 mt-1 italic">"{leaveRequest.adminComments}"</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+              
+              {/* Current Status */}
+              <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+                  <p className="text-sm font-medium text-blue-800">
                     <strong>Current Status:</strong> {
                       leaveRequest.status === 'PENDING' ? 'Waiting for Manager approval' :
                       leaveRequest.status === 'MANAGER_APPROVED' ? 'Waiting for HR approval' :
@@ -413,72 +461,6 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
             </CardContent>
           </Card>
 
-          {/* Approval History */}
-          {(leaveRequest.managerApprover || leaveRequest.hrApprover || leaveRequest.adminApprover || leaveRequest.rejector) && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <Clock className="h-4 w-4" />
-                  Approval History
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {leaveRequest.managerApprover && (
-                  <div className="flex items-center gap-3 p-3 bg-green-50 rounded-md">
-                    <CheckCircle className="h-4 w-4 text-green-600" />
-                    <div>
-                      <p className="text-sm font-medium">Approved by Manager</p>
-                      <p className="text-xs text-gray-600">
-                        {leaveRequest.managerApprover.firstName} {leaveRequest.managerApprover.lastName}
-                      </p>
-                      {leaveRequest.managerComments && (
-                        <p className="text-xs text-gray-500 mt-1">"{leaveRequest.managerComments}"</p>
-                      )}
-                    </div>
-                  </div>
-                )}
-                {leaveRequest.hrApprover && (
-                  <div className="flex items-center gap-3 p-3 bg-green-50 rounded-md">
-                    <CheckCircle className="h-4 w-4 text-green-600" />
-                    <div>
-                      <p className="text-sm font-medium">Approved by HR</p>
-                      <p className="text-xs text-gray-600">
-                        {leaveRequest.hrApprover.firstName} {leaveRequest.hrApprover.lastName}
-                      </p>
-                      {leaveRequest.hrComments && (
-                        <p className="text-xs text-gray-500 mt-1">"{leaveRequest.hrComments}"</p>
-                      )}
-                    </div>
-                  </div>
-                )}
-                {leaveRequest.adminApprover && (
-                  <div className="flex items-center gap-3 p-3 bg-green-50 rounded-md">
-                    <CheckCircle className="h-4 w-4 text-green-600" />
-                    <div>
-                      <p className="text-sm font-medium">Approved by Admin</p>
-                      <p className="text-xs text-gray-600">
-                        {leaveRequest.adminApprover.firstName} {leaveRequest.adminApprover.lastName}
-                      </p>
-                      {leaveRequest.adminComments && (
-                        <p className="text-xs text-gray-500 mt-1">"{leaveRequest.adminComments}"</p>
-                      )}
-                    </div>
-                  </div>
-                )}
-                {leaveRequest.rejector && (
-                  <div className="flex items-center gap-3 p-3 bg-red-50 rounded-md">
-                    <XCircle className="h-4 w-4 text-red-600" />
-                    <div>
-                      <p className="text-sm font-medium">Rejected by {leaveRequest.rejector.firstName} {leaveRequest.rejector.lastName}</p>
-                      {leaveRequest.rejectionReason && (
-                        <p className="text-xs text-gray-500 mt-1">"{leaveRequest.rejectionReason}"</p>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          )}
 
           {/* Action Buttons */}
           {(() => {

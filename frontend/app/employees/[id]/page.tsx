@@ -38,6 +38,7 @@ import Link from "next/link"
 import { useUser } from "@/lib/stores/auth-store"
 import { useEmployee, useDeleteEmployee, useUpdateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeeManagers } from "@/lib/hooks/use-employees"
 import { toast } from "sonner"
+import { BrandSpinner } from "@/components/ui/brand-spinner"
 
 export default function EmployeeProfilePage() {
   const params = useParams()
@@ -307,7 +308,7 @@ export default function EmployeeProfilePage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center space-y-4">
-          <RefreshCw className="h-8 w-8 animate-spin mx-auto" />
+          <BrandSpinner />
           <p className="text-muted-foreground">Loading employee details...</p>
         </div>
       </div>

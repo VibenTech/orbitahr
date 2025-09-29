@@ -16,6 +16,7 @@ import { useTodayAttendance, useAttendanceRecords, useAttendanceStats, useCheckI
 import { RealtimeClock } from "@/components/ui/realtime-clock"
 import { getCurrentLocation, validateRadius, formatDistance, type LocationCoordinates } from "@/lib/location"
 import { toast } from "sonner"
+import { BrandSpinner } from "@/components/ui/brand-spinner"
 
 interface EmployeeAttendanceViewProps {
   className?: string
@@ -520,7 +521,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center space-y-4">
-          <RefreshCw className="h-8 w-8 animate-spin mx-auto" />
+          <BrandSpinner />
           <p className="text-muted-foreground">Loading attendance status...</p>
         </div>
       </div>

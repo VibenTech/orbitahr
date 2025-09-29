@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Checkbox } from "@/components/ui/checkbox"
+import { BrandSpinner } from "@/components/ui/brand-spinner"
 import {
   Dialog,
   DialogContent,
@@ -267,7 +268,7 @@ export function HRPayrollPanel() {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+          <BrandSpinner />
           <p className="mt-2 text-muted-foreground">Loading payroll data...</p>
         </div>
       </div>
@@ -375,13 +376,31 @@ export function HRPayrollPanel() {
                       ))}
                     </SelectContent>
                   </Select>
-                  <Input
-                    type="number"
-                    placeholder="Year"
-                    value={filterYear}
-                    onChange={(e) => setFilterYear(e.target.value)}
-                    className="w-24"
-                  />
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="year-filter" className="text-sm font-medium whitespace-nowrap">
+                      Year:
+                    </Label>
+                    <Input
+                      id="year-filter"
+                      type="number"
+                      placeholder="Year"
+                      value={filterYear}
+                      onChange={(e) => setFilterYear(e.target.value)}
+                      className="w-24"
+                      min="2020"
+                      max="2030"
+                    />
+                    {filterYear !== new Date().getFullYear().toString() && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setFilterYear(new Date().getFullYear().toString())}
+                        className="text-xs"
+                      >
+                        Current Year
+                      </Button>
+                    )}
+                  </div>
                 </div>
                 <div className="flex gap-2">
                   <Dialog open={showCreateModal} onOpenChange={setShowCreateModal}>
@@ -527,51 +546,86 @@ export function HRPayrollPanel() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredPayrolls.map((payroll: Payroll) => (
-                      <TableRow key={payroll.id}>
-                        <TableCell>
-                          <Checkbox
-                            checked={selectedPayrolls.includes(payroll.id)}
-                            onCheckedChange={(checked) => handleSelectPayroll(payroll.id, checked as boolean)}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <div>
-                            <div className="font-medium">
-                              {payroll.user?.firstName} {payroll.user?.lastName}
+                    {filteredPayrolls.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={10} className="text-center py-8">
+                          <div className="flex flex-col items-center gap-2">
+                            <FileText className="h-8 w-8 text-muted-foreground" />
+                            <div className="text-muted-foreground">
+                              {payrolls.length === 0 ? (
+                                <div>
+                                  <p className="font-medium">No payrolls found</p>
+                                  <p className="text-sm">Create your first payroll to get started</p>
+                                </div>
+                              ) : (
+                                <div>
+                                  <p className="font-medium">No payrolls match your filters</p>
+                                  <p className="text-sm">
+                                    Try adjusting the year filter (currently: {filterYear}) or other filters
+                                  </p>
+                                  {filterYear !== new Date().getFullYear().toString() && (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => setFilterYear(new Date().getFullYear().toString())}
+                                      className="mt-2"
+                                    >
+                                      Show Current Year ({new Date().getFullYear()})
+                                    </Button>
+                                  )}
+                                </div>
+                              )}
                             </div>
-                            <div className="text-sm text-muted-foreground">{payroll.user?.email}</div>
-                          </div>
-                        </TableCell>
-                        <TableCell>{payroll.user?.department?.name || 'No Department'}</TableCell>
-                        <TableCell>
-                          {getMonthName(payroll.month)} {payroll.year}
-                        </TableCell>
-                        <TableCell>{formatCurrency(payroll.baseSalary)}</TableCell>
-                        <TableCell className="text-green-600">{formatCurrency(payroll.allowances)}</TableCell>
-                        <TableCell className="text-red-600">{formatCurrency(payroll.deductions)}</TableCell>
-                        <TableCell className="font-medium">{formatCurrency(payroll.netSalary)}</TableCell>
-                        <TableCell>{getStatusBadge(payroll.status)}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center space-x-2">
-                            <Button variant="ghost" size="sm">
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            <Button variant="ghost" size="sm" onClick={() => handleEditPayroll(payroll)}>
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button 
-                              variant="ghost" 
-                              size="sm" 
-                              className="text-destructive hover:text-destructive"
-                              onClick={() => handleDeletePayroll(payroll.id)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
                           </div>
                         </TableCell>
                       </TableRow>
-                    ))}
+                    ) : (
+                      filteredPayrolls.map((payroll: Payroll) => (
+                        <TableRow key={payroll.id}>
+                          <TableCell>
+                            <Checkbox
+                              checked={selectedPayrolls.includes(payroll.id)}
+                              onCheckedChange={(checked) => handleSelectPayroll(payroll.id, checked as boolean)}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <div>
+                              <div className="font-medium">
+                                {payroll.user?.firstName} {payroll.user?.lastName}
+                              </div>
+                              <div className="text-sm text-muted-foreground">{payroll.user?.email}</div>
+                            </div>
+                          </TableCell>
+                          <TableCell>{payroll.user?.department?.name || 'No Department'}</TableCell>
+                          <TableCell>
+                            {getMonthName(payroll.month)} {payroll.year}
+                          </TableCell>
+                          <TableCell>{formatCurrency(payroll.baseSalary)}</TableCell>
+                          <TableCell className="text-green-600">{formatCurrency(payroll.allowances)}</TableCell>
+                          <TableCell className="text-red-600">{formatCurrency(payroll.deductions)}</TableCell>
+                          <TableCell className="font-medium">{formatCurrency(payroll.netSalary)}</TableCell>
+                          <TableCell>{getStatusBadge(payroll.status)}</TableCell>
+                          <TableCell>
+                            <div className="flex items-center space-x-2">
+                              <Button variant="ghost" size="sm">
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                              <Button variant="ghost" size="sm" onClick={() => handleEditPayroll(payroll)}>
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                className="text-destructive hover:text-destructive"
+                                onClick={() => handleDeletePayroll(payroll.id)}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
                   </TableBody>
                 </Table>
               </div>

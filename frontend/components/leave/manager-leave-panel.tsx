@@ -33,6 +33,7 @@ import { toast } from "sonner"
 import { useTeamLeaveRequests, useApproveLeaveRequest, useRejectLeaveRequest } from "@/lib/hooks/use-leave"
 import { useUser } from "@/lib/stores/auth-store"
 import { LeaveRequestModal } from "./leave-request-modal"
+import { BrandSpinner } from "@/components/ui/brand-spinner"
 
 interface LeaveRequest {
   id: string
@@ -64,6 +65,34 @@ interface LeaveRequest {
       description?: string
     }
   }
+  managerApprover?: {
+    id: string
+    firstName: string
+    lastName: string
+    email: string
+  }
+  hrApprover?: {
+    id: string
+    firstName: string
+    lastName: string
+    email: string
+  }
+  adminApprover?: {
+    id: string
+    firstName: string
+    lastName: string
+    email: string
+  }
+  rejector?: {
+    id: string
+    firstName: string
+    lastName: string
+    email: string
+  }
+  rejectionReason?: string
+  managerComments?: string
+  hrComments?: string
+  adminComments?: string
 }
 
 interface ManagerLeavePanelProps {}
@@ -76,6 +105,7 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
   const [rejectionReason, setRejectionReason] = useState("")
   const [selectedRequest, setSelectedRequest] = useState<LeaveRequest | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [activeTab, setActiveTab] = useState("pending")
 
   // React Query hooks
   const { 
@@ -201,6 +231,68 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
     return diffDays
   }
 
+  // Get approver information
+  const getApproverInfo = (request: LeaveRequest) => {
+    // For approved requests, determine who approved based on status
+    if (request.status === 'MANAGER_APPROVED' && request.managerApprover) {
+      return {
+        name: `${request.managerApprover.firstName} ${request.managerApprover.lastName}`,
+        role: 'Manager'
+      }
+    }
+    if (request.status === 'HR_APPROVED' && request.hrApprover) {
+      return {
+        name: `${request.hrApprover.firstName} ${request.hrApprover.lastName}`,
+        role: 'HR'
+      }
+    }
+    if (request.status === 'APPROVED' && request.adminApprover) {
+      return {
+        name: `${request.adminApprover.firstName} ${request.adminApprover.lastName}`,
+        role: 'Admin'
+      }
+    }
+    // Fallback to approvedBy field if available
+    if (request.approvedBy) {
+      return {
+        name: request.approvedBy,
+        role: 'Approver'
+      }
+    }
+    return null
+  }
+
+  // Get approval date
+  const getApprovalDate = (request: LeaveRequest) => {
+    // For approved requests, try to get the most recent approval date
+    if (request.status === 'APPROVED' && request.adminApprover) {
+      return request.approvedAt // This should be the final approval date
+    }
+    if (request.status === 'HR_APPROVED' && request.hrApprover) {
+      return request.approvedAt // This should be the HR approval date
+    }
+    if (request.status === 'MANAGER_APPROVED' && request.managerApprover) {
+      return request.approvedAt // This should be the manager approval date
+    }
+    return request.approvedAt
+  }
+
+  // Get tab label for dropdown
+  const getTabLabel = (tabValue: string) => {
+    switch (tabValue) {
+      case 'pending':
+        return `Pending (${pendingRequests.length})`
+      case 'all':
+        return `All Requests (${filteredRequests.length})`
+      case 'approved':
+        return `Approved (${approvedRequests.length})`
+      case 'rejected':
+        return `Rejected (${rejectedRequests.length})`
+      default:
+        return 'Select Tab'
+    }
+  }
+
   if (error) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
@@ -321,13 +413,33 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
       </Card>
 
       {/* Leave Requests Tabs */}
-      <Tabs defaultValue="pending" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="pending">Pending ({pendingRequests.length})</TabsTrigger>
-          <TabsTrigger value="all">All Requests ({filteredRequests.length})</TabsTrigger>
-          <TabsTrigger value="approved">Approved ({approvedRequests.length})</TabsTrigger>
-          <TabsTrigger value="rejected">Rejected ({rejectedRequests.length})</TabsTrigger>
-        </TabsList>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+        {/* Desktop Tabs */}
+        <div className="hidden md:block">
+          <TabsList className="grid w-full grid-cols-4">
+            <TabsTrigger value="pending">Pending ({pendingRequests.length})</TabsTrigger>
+            <TabsTrigger value="all">All Requests ({filteredRequests.length})</TabsTrigger>
+            <TabsTrigger value="approved">Approved ({approvedRequests.length})</TabsTrigger>
+            <TabsTrigger value="rejected">Rejected ({rejectedRequests.length})</TabsTrigger>
+          </TabsList>
+        </div>
+
+        {/* Mobile Dropdown */}
+        <div className="md:hidden">
+          <Select value={activeTab} onValueChange={setActiveTab}>
+            <SelectTrigger className="w-full h-10">
+              <SelectValue placeholder="Select tab">
+                {getTabLabel(activeTab)}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="pending">Pending ({pendingRequests.length})</SelectItem>
+              <SelectItem value="all">All Requests ({filteredRequests.length})</SelectItem>
+              <SelectItem value="approved">Approved ({approvedRequests.length})</SelectItem>
+              <SelectItem value="rejected">Rejected ({rejectedRequests.length})</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
 
         {/* Pending Requests Tab */}
         <TabsContent value="pending">
@@ -455,7 +567,7 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
               {isLoading ? (
                 <div className="flex items-center justify-center py-8">
                   <div className="text-center space-y-2">
-                    <RefreshCw className="h-6 w-6 animate-spin mx-auto" />
+                    <BrandSpinner />
                     <p className="text-sm text-muted-foreground">Loading team requests...</p>
                   </div>
                 </div>
@@ -581,9 +693,25 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
                               <div className="text-muted-foreground">to {formatDate(request.endDate)}</div>
                             </div>
                           </TableCell>
-                          <TableCell>{request.approvedBy || 'N/A'}</TableCell>
                           <TableCell>
-                            {request.approvedAt ? formatDate(request.approvedAt) : 'N/A'}
+                            {(() => {
+                              const approverInfo = getApproverInfo(request)
+                              if (approverInfo) {
+                                return (
+                                  <div>
+                                    <div className="font-medium">{approverInfo.name}</div>
+                                    <div className="text-sm text-muted-foreground">{approverInfo.role}</div>
+                                  </div>
+                                )
+                              }
+                              return <span className="text-muted-foreground">N/A</span>
+                            })()}
+                          </TableCell>
+                          <TableCell>
+                            {(() => {
+                              const approvalDate = getApprovalDate(request)
+                              return approvalDate ? formatDate(approvalDate) : 'N/A'
+                            })()}
                           </TableCell>
                         </TableRow>
                       ))}

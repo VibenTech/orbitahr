@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useUser, useIsInitialized, useInitialize, useAuthStore } from '@/lib/stores/auth-store'
 import { useSetUserRole } from '@/lib/stores/navigation-store'
 import { UserRole } from '@/lib/role-utils'
+import { BrandSpinner } from '@/components/ui/brand-spinner'
 
 interface StoreProviderProps {
   children: React.ReactNode
@@ -44,13 +45,7 @@ export function StoreProvider({ children }: StoreProviderProps) {
   if (!isHydrated || !isInitialized) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="flex items-center">
-          <img 
-            src="/logo.png" 
-            alt="WorkSyncPro" 
-            className="h-8 w-auto"
-          />
-        </div>
+        <BrandSpinner showText={true} textClassName='text-base font-bold tracking-tight text-[#1d1d3b]'/>
       </div>
     )
   }

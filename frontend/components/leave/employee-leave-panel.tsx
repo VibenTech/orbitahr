@@ -22,6 +22,7 @@ import { toast } from "sonner"
 import { useUserLeaveRequests, useLeaveBalances, useCancelLeaveRequest } from "@/lib/hooks/use-leave"
 import { useUser } from "@/lib/stores/auth-store"
 import { LeaveApplicationModal } from "./leave-application-modal"
+import { BrandSpinner } from "@/components/ui/brand-spinner"
 
 interface LeaveRequest {
   id: string
@@ -207,7 +208,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
             {balancesLoading ? (
               <div className="flex items-center justify-center py-8">
                 <div className="text-center space-y-2">
-                  <RefreshCw className="h-6 w-6 animate-spin mx-auto" />
+                  <BrandSpinner />
                   <p className="text-sm text-muted-foreground">Loading leave balances...</p>
                 </div>
               </div>
@@ -304,7 +305,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
               {isLoading ? (
                 <div className="flex items-center justify-center py-8">
                   <div className="text-center space-y-2">
-                    <RefreshCw className="h-6 w-6 animate-spin mx-auto" />
+                    <BrandSpinner />
                     <p className="text-sm text-muted-foreground">Loading your leave requests...</p>
                   </div>
                 </div>

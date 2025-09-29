@@ -10,6 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { BrandSpinner } from '@/components/ui/brand-spinner'
 import { 
   Clock, 
   CheckCircle, 
@@ -347,7 +348,7 @@ export default function TakeTestPage() {
       <div className="container mx-auto p-6">
         <div className="flex items-center justify-center h-64">
           <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+            <BrandSpinner />
             <p className="text-muted-foreground">Starting test...</p>
           </div>
         </div>

@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label"
 import { useToast } from "@/hooks/use-toast"
 import { Loader2, Eye, EyeOff } from "lucide-react"
 import Link from "next/link"
+import { BrandSpinner } from "@/components/ui/brand-spinner"
 
 function LoginForm() {
   const [email, setEmail] = useState("")
@@ -123,7 +124,7 @@ function LoginForm() {
       <Button type="submit" className="w-full" disabled={isLoading}>
         {isLoading ? (
           <>
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            <BrandSpinner className="mr-2 h-4 w-4 text-white" />
             Signing in...
           </>
         ) : (
@@ -140,11 +141,7 @@ export default function LoginPage() {
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="flex items-center justify-center mb-8">
-          <img 
-            src="/logo.png" 
-            alt="WorkSyncPro" 
-            className="h-12 w-auto"
-          />
+          <BrandSpinner showText={true} />
         </div>
 
         <Card>

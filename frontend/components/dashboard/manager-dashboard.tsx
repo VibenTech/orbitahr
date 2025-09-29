@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { getRoleDisplayName, getRoleBadgeColor, hasPermission } from "@/lib/role-utils"
 import { useManagerDashboard } from "@/lib/hooks/use-dashboard"
+import { BrandSpinner } from "@/components/ui/brand-spinner"
 import { 
   Users, 
   Clock, 
@@ -31,7 +32,7 @@ export function ManagerDashboard() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center space-y-4">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+          <BrandSpinner />
           <p className="text-muted-foreground">Loading dashboard...</p>
         </div>
       </div>

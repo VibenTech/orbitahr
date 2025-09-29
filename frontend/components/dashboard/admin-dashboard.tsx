@@ -22,6 +22,7 @@ import {
   RefreshCw
 } from "lucide-react"
 import Link from "next/link"
+import { BrandSpinner } from "@/components/ui/brand-spinner"
 
 export function AdminDashboard() {
   const user = useUser()
@@ -33,7 +34,10 @@ export function AdminDashboard() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center space-y-4">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+          <div className="flex items-center justify-center gap-3">
+            {/* Brand spinner component */}
+            <BrandSpinner />
+          </div>
           <p className="text-muted-foreground">Loading dashboard...</p>
         </div>
       </div>

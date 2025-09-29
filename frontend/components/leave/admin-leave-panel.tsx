@@ -37,6 +37,7 @@ import { toast } from "sonner"
 import { useLeaveRequests, useLeaveStats, useBulkApproveLeaveRequests, useBulkRejectLeaveRequests } from "@/lib/hooks/use-leave"
 import { useUser } from "@/lib/stores/auth-store"
 import { LeaveRequestModal } from "./leave-request-modal"
+import { BrandSpinner } from "@/components/ui/brand-spinner"
 
 interface LeaveRequest {
   id: string
@@ -68,6 +69,34 @@ interface LeaveRequest {
       description?: string
     }
   }
+  managerApprover?: {
+    id: string
+    firstName: string
+    lastName: string
+    email: string
+  }
+  hrApprover?: {
+    id: string
+    firstName: string
+    lastName: string
+    email: string
+  }
+  adminApprover?: {
+    id: string
+    firstName: string
+    lastName: string
+    email: string
+  }
+  rejector?: {
+    id: string
+    firstName: string
+    lastName: string
+    email: string
+  }
+  rejectionReason?: string
+  managerComments?: string
+  hrComments?: string
+  adminComments?: string
 }
 
 interface AdminLeavePanelProps {}
@@ -82,6 +111,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
   const [rejectionReason, setRejectionReason] = useState("")
   const [selectedLeaveRequest, setSelectedLeaveRequest] = useState<LeaveRequest | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [activeTab, setActiveTab] = useState("all")
 
   // React Query hooks
   const { 
@@ -220,6 +250,68 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
     const diffTime = Math.abs(end.getTime() - start.getTime())
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1
     return diffDays
+  }
+
+  // Get approver information
+  const getApproverInfo = (request: LeaveRequest) => {
+    // For approved requests, determine who approved based on status
+    if (request.status === 'MANAGER_APPROVED' && request.managerApprover) {
+      return {
+        name: `${request.managerApprover.firstName} ${request.managerApprover.lastName}`,
+        role: 'Manager'
+      }
+    }
+    if (request.status === 'HR_APPROVED' && request.hrApprover) {
+      return {
+        name: `${request.hrApprover.firstName} ${request.hrApprover.lastName}`,
+        role: 'HR'
+      }
+    }
+    if (request.status === 'APPROVED' && request.adminApprover) {
+      return {
+        name: `${request.adminApprover.firstName} ${request.adminApprover.lastName}`,
+        role: 'Admin'
+      }
+    }
+    // Fallback to approvedBy field if available
+    if (request.approvedBy) {
+      return {
+        name: request.approvedBy,
+        role: 'Approver'
+      }
+    }
+    return null
+  }
+
+  // Get approval date
+  const getApprovalDate = (request: LeaveRequest) => {
+    // For approved requests, try to get the most recent approval date
+    if (request.status === 'APPROVED' && request.adminApprover) {
+      return request.approvedAt // This should be the final approval date
+    }
+    if (request.status === 'HR_APPROVED' && request.hrApprover) {
+      return request.approvedAt // This should be the HR approval date
+    }
+    if (request.status === 'MANAGER_APPROVED' && request.managerApprover) {
+      return request.approvedAt // This should be the manager approval date
+    }
+    return request.approvedAt
+  }
+
+  // Get tab label for dropdown
+  const getTabLabel = (tabValue: string) => {
+    switch (tabValue) {
+      case 'all':
+        return `All Requests (${filteredRequests.length})`
+      case 'pending':
+        return `Pending (${pendingRequests.length})`
+      case 'approved':
+        return `Approved (${approvedRequests.length})`
+      case 'rejected':
+        return `Rejected (${rejectedRequests.length})`
+      default:
+        return 'Select Tab'
+    }
   }
 
   if (error) {
@@ -366,8 +458,9 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
       {selectedRequests.length > 0 && (
         <Card>
           <CardContent className="pt-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
+            <div className="space-y-3">
+              {/* Selection Info and Clear Button */}
+              <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">
                   {selectedRequests.length} request{selectedRequests.length > 1 ? 's' : ''} selected
                 </span>
@@ -375,24 +468,28 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                   variant="outline"
                   size="sm"
                   onClick={() => setSelectedRequests([])}
+                  className="h-8 px-3 text-xs"
                 >
                   Clear
                 </Button>
               </div>
-              <div className="flex items-center gap-2">
+              
+              {/* Action Buttons - Stack on mobile, side by side on desktop */}
+              <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
                 <Button
                   size="sm"
                   onClick={handleBulkApprove}
                   disabled={bulkApproveMutation.isPending}
+                  className="h-8 px-3 text-xs sm:h-9 sm:px-4 sm:text-sm"
                 >
                   {bulkApproveMutation.isPending ? (
                     <>
-                      <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                      <RefreshCw className="mr-1 h-3 w-3 animate-spin sm:mr-2 sm:h-4 sm:w-4" />
                       Approving...
                     </>
                   ) : (
                     <>
-                      <CheckCircle className="mr-2 h-4 w-4" />
+                      <CheckCircle className="mr-1 h-3 w-3 sm:mr-2 sm:h-4 sm:w-4" />
                       Approve All
                     </>
                   )}
@@ -403,8 +500,9 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                       size="sm"
                       variant="destructive"
                       disabled={bulkRejectMutation.isPending}
+                      className="h-8 px-3 text-xs sm:h-9 sm:px-4 sm:text-sm"
                     >
-                      <XCircle className="mr-2 h-4 w-4" />
+                      <XCircle className="mr-1 h-3 w-3 sm:mr-2 sm:h-4 sm:w-4" />
                       Reject All
                     </Button>
                   </DialogTrigger>
@@ -453,13 +551,33 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
       )}
 
       {/* Leave Requests Tabs */}
-      <Tabs defaultValue="all" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="all">All Requests ({filteredRequests.length})</TabsTrigger>
-          <TabsTrigger value="pending">Pending ({pendingRequests.length})</TabsTrigger>
-          <TabsTrigger value="approved">Approved ({approvedRequests.length})</TabsTrigger>
-          <TabsTrigger value="rejected">Rejected ({rejectedRequests.length})</TabsTrigger>
-        </TabsList>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+        {/* Desktop Tabs */}
+        <div className="hidden md:block">
+          <TabsList className="grid w-full grid-cols-4">
+            <TabsTrigger value="all">All Requests ({filteredRequests.length})</TabsTrigger>
+            <TabsTrigger value="pending">Pending ({pendingRequests.length})</TabsTrigger>
+            <TabsTrigger value="approved">Approved ({approvedRequests.length})</TabsTrigger>
+            <TabsTrigger value="rejected">Rejected ({rejectedRequests.length})</TabsTrigger>
+          </TabsList>
+        </div>
+
+        {/* Mobile Dropdown */}
+        <div className="md:hidden">
+          <Select value={activeTab} onValueChange={setActiveTab}>
+            <SelectTrigger className="w-full h-10">
+              <SelectValue placeholder="Select tab">
+                {getTabLabel(activeTab)}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Requests ({filteredRequests.length})</SelectItem>
+              <SelectItem value="pending">Pending ({pendingRequests.length})</SelectItem>
+              <SelectItem value="approved">Approved ({approvedRequests.length})</SelectItem>
+              <SelectItem value="rejected">Rejected ({rejectedRequests.length})</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
 
         {/* All Requests Tab */}
         <TabsContent value="all">
@@ -474,7 +592,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
               {isLoading ? (
                 <div className="flex items-center justify-center py-8">
                   <div className="text-center space-y-2">
-                    <RefreshCw className="h-6 w-6 animate-spin mx-auto" />
+                    <BrandSpinner />
                     <p className="text-sm text-muted-foreground">Loading leave requests...</p>
                   </div>
                 </div>
@@ -688,9 +806,25 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                               <div className="text-muted-foreground">to {formatDate(request.endDate)}</div>
                             </div>
                           </TableCell>
-                          <TableCell>{request.approvedBy || 'N/A'}</TableCell>
                           <TableCell>
-                            {request.approvedAt ? formatDate(request.approvedAt) : 'N/A'}
+                            {(() => {
+                              const approverInfo = getApproverInfo(request)
+                              if (approverInfo) {
+                                return (
+                                  <div>
+                                    <div className="font-medium">{approverInfo.name}</div>
+                                    <div className="text-sm text-muted-foreground">{approverInfo.role}</div>
+                                  </div>
+                                )
+                              }
+                              return <span className="text-muted-foreground">N/A</span>
+                            })()}
+                          </TableCell>
+                          <TableCell>
+                            {(() => {
+                              const approvalDate = getApprovalDate(request)
+                              return approvalDate ? formatDate(approvalDate) : 'N/A'
+                            })()}
                           </TableCell>
                         </TableRow>
                       ))}

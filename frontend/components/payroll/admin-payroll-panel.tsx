@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { BrandSpinner } from "@/components/ui/brand-spinner"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
@@ -260,7 +261,7 @@ export function AdminPayrollPanel() {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+          <BrandSpinner />
           <p className="mt-2 text-muted-foreground">Loading payroll data...</p>
         </div>
       </div>

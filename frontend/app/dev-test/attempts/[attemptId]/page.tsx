@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
+import { BrandSpinner } from '@/components/ui/brand-spinner'
 import { 
   CheckCircle, 
   XCircle, 
@@ -132,7 +133,7 @@ export default function TestAttemptPage() {
       <div className="container mx-auto p-6">
         <div className="flex items-center justify-center h-64">
           <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+            <BrandSpinner />
             <p className="text-muted-foreground">Loading test results...</p>
           </div>
         </div>

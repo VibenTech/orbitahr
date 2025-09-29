@@ -15,6 +15,7 @@ import {
   TrendingDown,
   RefreshCw
 } from "lucide-react"
+import { BrandSpinner } from "@/components/ui/brand-spinner"
 
 interface AttendanceDashboardProps {
   title: string
@@ -47,7 +48,7 @@ export function AttendanceDashboard({
     return (
       <div className={`space-y-6 ${className}`}>
         <div className="text-center py-8">
-          <RefreshCw className="h-8 w-8 animate-spin mx-auto mb-4" />
+          <BrandSpinner />
           <p className="text-muted-foreground">Loading statistics...</p>
         </div>
       </div>
