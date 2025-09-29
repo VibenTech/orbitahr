@@ -1,0 +1,198 @@
+import { Router } from 'express'
+import { JobController } from '../controllers/jobController'
+import { authenticateToken } from '../middleware/auth'
+import { validateRequest } from '../middleware/validation'
+import { body, param, query } from 'express-validator'
+
+const router = Router()
+const jobController = new JobController()
+
+// Apply authentication middleware to all routes
+router.use(authenticateToken)
+
+// Job CRUD routes
+router.post(
+  '/',
+  [
+    body('title').notEmpty().withMessage('Title is required'),
+    body('description').notEmpty().withMessage('Description is required'),
+    body('department').notEmpty().withMessage('Department is required'),
+    body('type').isIn(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERNSHIP', 'FREELANCE']).withMessage('Invalid job type'),
+    body('salaryMin').optional().isNumeric().withMessage('Salary min must be a number'),
+    body('salaryMax').optional().isNumeric().withMessage('Salary max must be a number'),
+    body('status').optional().isIn(['DRAFT', 'PUBLISHED', 'CLOSED', 'CANCELLED']).withMessage('Invalid job status'),
+    body('experienceLevel').optional().isString(),
+    body('isRemote').optional().isBoolean(),
+    body('isActive').optional().isBoolean(),
+  ],
+  validateRequest,
+  jobController.createJob
+)
+
+router.get(
+  '/',
+  [
+    query('status').optional().isIn(['DRAFT', 'PUBLISHED', 'CLOSED', 'CANCELLED']).withMessage('Invalid job status'),
+    query('department').optional().isString(),
+    query('type').optional().isIn(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERNSHIP', 'FREELANCE']).withMessage('Invalid job type'),
+    query('isActive').optional().isBoolean(),
+  ],
+  validateRequest,
+  jobController.getJobs
+)
+
+router.get(
+  '/:id',
+  [
+    param('id').isUUID().withMessage('Invalid job ID'),
+  ],
+  validateRequest,
+  jobController.getJobById
+)
+
+router.put(
+  '/:id',
+  [
+    param('id').isUUID().withMessage('Invalid job ID'),
+    body('title').optional().notEmpty().withMessage('Title cannot be empty'),
+    body('description').optional().notEmpty().withMessage('Description cannot be empty'),
+    body('department').optional().notEmpty().withMessage('Department cannot be empty'),
+    body('type').optional().isIn(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERNSHIP', 'FREELANCE']).withMessage('Invalid job type'),
+    body('salaryMin').optional().isNumeric().withMessage('Salary min must be a number'),
+    body('salaryMax').optional().isNumeric().withMessage('Salary max must be a number'),
+    body('status').optional().isIn(['DRAFT', 'PUBLISHED', 'CLOSED', 'CANCELLED']).withMessage('Invalid job status'),
+    body('experienceLevel').optional().isString(),
+    body('isRemote').optional().isBoolean(),
+    body('isActive').optional().isBoolean(),
+  ],
+  validateRequest,
+  jobController.updateJob
+)
+
+router.delete(
+  '/:id',
+  [
+    param('id').isUUID().withMessage('Invalid job ID'),
+  ],
+  validateRequest,
+  jobController.deleteJob
+)
+
+// Job Application routes
+router.post(
+  '/applications',
+  [
+    body('jobId').isUUID().withMessage('Invalid job ID'),
+    body('candidateName').notEmpty().withMessage('Candidate name is required'),
+    body('candidateEmail').isEmail().withMessage('Valid email is required'),
+    body('candidatePhone').optional().isString(),
+    body('resume').optional().isString(),
+    body('coverLetter').optional().isString(),
+    body('experience').optional().isString(),
+    body('status').optional().isIn(['APPLIED', 'REVIEWED', 'SHORTLISTED', 'INTERVIEW_SCHEDULED', 'INTERVIEWED', 'OFFERED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN']).withMessage('Invalid application status'),
+    body('rating').optional().isFloat({ min: 1, max: 5 }).withMessage('Rating must be between 1 and 5'),
+    body('notes').optional().isString(),
+  ],
+  validateRequest,
+  jobController.createJobApplication
+)
+
+router.get(
+  '/:jobId/applications',
+  [
+    param('jobId').isUUID().withMessage('Invalid job ID'),
+    query('status').optional().isIn(['APPLIED', 'REVIEWED', 'SHORTLISTED', 'INTERVIEW_SCHEDULED', 'INTERVIEWED', 'OFFERED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN']).withMessage('Invalid application status'),
+  ],
+  validateRequest,
+  jobController.getJobApplications
+)
+
+router.put(
+  '/applications/:id',
+  [
+    param('id').isUUID().withMessage('Invalid application ID'),
+    body('candidateName').optional().notEmpty().withMessage('Candidate name cannot be empty'),
+    body('candidateEmail').optional().isEmail().withMessage('Valid email is required'),
+    body('candidatePhone').optional().isString(),
+    body('resume').optional().isString(),
+    body('coverLetter').optional().isString(),
+    body('experience').optional().isString(),
+    body('status').optional().isIn(['APPLIED', 'REVIEWED', 'SHORTLISTED', 'INTERVIEW_SCHEDULED', 'INTERVIEWED', 'OFFERED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN']).withMessage('Invalid application status'),
+    body('rating').optional().isFloat({ min: 1, max: 5 }).withMessage('Rating must be between 1 and 5'),
+    body('notes').optional().isString(),
+    body('rejectionReason').optional().isString(),
+  ],
+  validateRequest,
+  jobController.updateJobApplication
+)
+
+// Interview routes
+router.post(
+  '/interviews',
+  [
+    body('jobId').isUUID().withMessage('Invalid job ID'),
+    body('applicationId').isUUID().withMessage('Invalid application ID'),
+    body('scheduledDate').isISO8601().withMessage('Valid scheduled date is required'),
+    body('scheduledTime').matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/).withMessage('Valid time format (HH:MM) is required'),
+    body('type').isIn(['PHONE', 'VIDEO', 'IN_PERSON', 'TECHNICAL', 'HR', 'FINAL']).withMessage('Invalid interview type'),
+    body('status').optional().isIn(['SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'RESCHEDULED', 'NO_SHOW']).withMessage('Invalid interview status'),
+    body('interviewer').notEmpty().withMessage('Interviewer name is required'),
+    body('interviewerId').optional().isUUID().withMessage('Invalid interviewer ID'),
+    body('location').optional().isString(),
+    body('meetingLink').optional().isURL().withMessage('Valid meeting link is required'),
+    body('notes').optional().isString(),
+    body('feedback').optional().isString(),
+    body('rating').optional().isFloat({ min: 1, max: 5 }).withMessage('Rating must be between 1 and 5'),
+    body('duration').optional().isInt({ min: 15, max: 480 }).withMessage('Duration must be between 15 and 480 minutes'),
+  ],
+  validateRequest,
+  jobController.createInterview
+)
+
+router.get(
+  '/interviews',
+  [
+    query('status').optional().isIn(['SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'RESCHEDULED', 'NO_SHOW']).withMessage('Invalid interview status'),
+    query('interviewerId').optional().isUUID().withMessage('Invalid interviewer ID'),
+    query('jobId').optional().isUUID().withMessage('Invalid job ID'),
+  ],
+  validateRequest,
+  jobController.getInterviews
+)
+
+router.put(
+  '/interviews/:id',
+  [
+    param('id').isUUID().withMessage('Invalid interview ID'),
+    body('scheduledDate').optional().isISO8601().withMessage('Valid scheduled date is required'),
+    body('scheduledTime').optional().matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/).withMessage('Valid time format (HH:MM) is required'),
+    body('type').optional().isIn(['PHONE', 'VIDEO', 'IN_PERSON', 'TECHNICAL', 'HR', 'FINAL']).withMessage('Invalid interview type'),
+    body('status').optional().isIn(['SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'RESCHEDULED', 'NO_SHOW']).withMessage('Invalid interview status'),
+    body('interviewer').optional().notEmpty().withMessage('Interviewer name cannot be empty'),
+    body('interviewerId').optional().isUUID().withMessage('Invalid interviewer ID'),
+    body('location').optional().isString(),
+    body('meetingLink').optional().isURL().withMessage('Valid meeting link is required'),
+    body('notes').optional().isString(),
+    body('feedback').optional().isString(),
+    body('rating').optional().isFloat({ min: 1, max: 5 }).withMessage('Rating must be between 1 and 5'),
+    body('duration').optional().isInt({ min: 15, max: 480 }).withMessage('Duration must be between 15 and 480 minutes'),
+  ],
+  validateRequest,
+  jobController.updateInterview
+)
+
+router.delete(
+  '/interviews/:id',
+  [
+    param('id').isUUID().withMessage('Invalid interview ID'),
+  ],
+  validateRequest,
+  jobController.deleteInterview
+)
+
+// Utility routes
+router.get('/interviewers/eligible', authenticateToken, jobController.getEligibleInterviewers)
+router.get('/stats/overview', authenticateToken, jobController.getJobStats)
+
+export default router
+

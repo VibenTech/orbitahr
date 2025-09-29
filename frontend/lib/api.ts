@@ -1138,6 +1138,207 @@ class ApiClient {
     return this.request('/api/payroll-settings/check-generation');
   }
 
+  // Job Management API methods
+  async getJobs(query: {
+    status?: string;
+    department?: string;
+    type?: string;
+    isActive?: boolean;
+    page?: number;
+    limit?: number;
+  } = {}): Promise<ApiResponse<any[]>> {
+    const params = new URLSearchParams();
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params.append(key, value.toString());
+      }
+    });
+    const queryString = params.toString();
+    return this.request(`/api/jobs${queryString ? `?${queryString}` : ''}`);
+  }
+
+  async getJob(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/jobs/${id}`);
+  }
+
+  async createJob(data: {
+    title: string;
+    description: string;
+    department: string;
+    location?: string;
+    type: string;
+    salaryMin?: number;
+    salaryMax?: number;
+    salaryRange?: string;
+    status?: string;
+    postedDate?: string;
+    deadline?: string;
+    requirements?: string;
+    benefits?: string;
+    experienceLevel?: string;
+    isRemote?: boolean;
+    isActive?: boolean;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/jobs', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateJob(id: string, data: {
+    title?: string;
+    description?: string;
+    department?: string;
+    location?: string;
+    type?: string;
+    salaryMin?: number;
+    salaryMax?: number;
+    salaryRange?: string;
+    status?: string;
+    postedDate?: string;
+    deadline?: string;
+    requirements?: string;
+    benefits?: string;
+    experienceLevel?: string;
+    isRemote?: boolean;
+    isActive?: boolean;
+  }): Promise<ApiResponse<any>> {
+    return this.request(`/api/jobs/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteJob(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/jobs/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async getJobApplications(jobId: string, query: {
+    status?: string;
+    page?: number;
+    limit?: number;
+  } = {}): Promise<ApiResponse<any[]>> {
+    const params = new URLSearchParams();
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params.append(key, value.toString());
+      }
+    });
+    const queryString = params.toString();
+    return this.request(`/api/jobs/${jobId}/applications${queryString ? `?${queryString}` : ''}`);
+  }
+
+  async createJobApplication(data: {
+    jobId: string;
+    candidateName: string;
+    candidateEmail: string;
+    candidatePhone?: string;
+    resume?: string;
+    coverLetter?: string;
+    experience?: string;
+    status?: string;
+    rating?: number;
+    notes?: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/jobs/applications', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateJobApplication(id: string, data: {
+    candidateName?: string;
+    candidateEmail?: string;
+    candidatePhone?: string;
+    resume?: string;
+    coverLetter?: string;
+    experience?: string;
+    status?: string;
+    rating?: number;
+    notes?: string;
+    rejectionReason?: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request(`/api/jobs/applications/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getInterviews(query: {
+    status?: string;
+    interviewerId?: string;
+    jobId?: string;
+    page?: number;
+    limit?: number;
+  } = {}): Promise<ApiResponse<any[]>> {
+    const params = new URLSearchParams();
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params.append(key, value.toString());
+      }
+    });
+    const queryString = params.toString();
+    return this.request(`/api/jobs/interviews${queryString ? `?${queryString}` : ''}`);
+  }
+
+  async createInterview(data: {
+    jobId: string;
+    applicationId: string;
+    scheduledDate: string;
+    scheduledTime: string;
+    type: string;
+    status?: string;
+    interviewer: string;
+    interviewerId?: string;
+    location?: string;
+    meetingLink?: string;
+    notes?: string;
+    feedback?: string;
+    rating?: number;
+    duration?: number;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/jobs/interviews', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateInterview(id: string, data: {
+    scheduledDate?: string;
+    scheduledTime?: string;
+    type?: string;
+    status?: string;
+    interviewer?: string;
+    interviewerId?: string;
+    location?: string;
+    meetingLink?: string;
+    notes?: string;
+    feedback?: string;
+    rating?: number;
+    duration?: number;
+  }): Promise<ApiResponse<any>> {
+    return this.request(`/api/jobs/interviews/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteInterview(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/jobs/interviews/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async getEligibleInterviewers(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/jobs/interviewers/eligible');
+  }
+
+  async getJobStats(): Promise<ApiResponse<any>> {
+    return this.request('/api/jobs/stats/overview');
+  }
+
   // Health check
   async healthCheck(): Promise<ApiResponse<any>> {
     return this.request('/health');

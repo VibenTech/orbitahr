@@ -1,4 +1,4 @@
-import { UserRole, AttendanceStatus, LeaveStatus, PayrollStatus, ProjectStatus, TaskStatus, TaskPriority } from '@prisma/client';
+import { UserRole, AttendanceStatus, LeaveStatus, PayrollStatus, ProjectStatus, TaskStatus, TaskPriority, JobTypeEnum, JobStatus, ApplicationStatus, InterviewType, InterviewStatus } from '@prisma/client';
 
 // Re-export Prisma enums
 export {
@@ -9,6 +9,11 @@ export {
   ProjectStatus,
   TaskStatus,
   TaskPriority,
+  JobTypeEnum,
+  JobStatus,
+  ApplicationStatus,
+  InterviewType,
+  InterviewStatus,
 };
 
 // Custom types
@@ -286,4 +291,110 @@ export interface Position {
   _count?: {
     users: number;
   };
+}
+
+// Job-related types
+export interface CreateJobDto {
+  title: string;
+  description: string;
+  department: string;
+  location?: string;
+  type: JobTypeEnum;
+  salaryMin?: number;
+  salaryMax?: number;
+  salaryRange?: string;
+  status?: JobStatus;
+  postedDate?: Date;
+  deadline?: Date;
+  requirements?: string;
+  benefits?: string;
+  experienceLevel?: string;
+  isRemote?: boolean;
+  isActive?: boolean;
+  companyId: string;
+}
+
+export interface UpdateJobDto {
+  title?: string;
+  description?: string;
+  department?: string;
+  location?: string;
+  type?: JobTypeEnum;
+  salaryMin?: number;
+  salaryMax?: number;
+  salaryRange?: string;
+  status?: JobStatus;
+  postedDate?: Date;
+  deadline?: Date;
+  requirements?: string;
+  benefits?: string;
+  experienceLevel?: string;
+  isRemote?: boolean;
+  isActive?: boolean;
+}
+
+export interface CreateJobApplicationDto {
+  jobId: string;
+  candidateName: string;
+  candidateEmail: string;
+  candidatePhone?: string;
+  resume?: string;
+  coverLetter?: string;
+  experience?: string;
+  status?: ApplicationStatus;
+  rating?: number;
+  notes?: string;
+}
+
+export interface UpdateJobApplicationDto {
+  candidateName?: string;
+  candidateEmail?: string;
+  candidatePhone?: string;
+  resume?: string;
+  coverLetter?: string;
+  experience?: string;
+  status?: ApplicationStatus;
+  rating?: number;
+  notes?: string;
+  reviewedAt?: Date;
+  reviewedBy?: string;
+  shortlistedAt?: Date;
+  shortlistedBy?: string;
+  rejectedAt?: Date;
+  rejectedBy?: string;
+  rejectionReason?: string;
+}
+
+export interface CreateInterviewDto {
+  jobId: string;
+  applicationId: string;
+  scheduledDate: Date;
+  scheduledTime: string;
+  type: InterviewType;
+  status?: InterviewStatus;
+  interviewer: string;
+  interviewerId?: string;
+  location?: string;
+  meetingLink?: string;
+  notes?: string;
+  feedback?: string;
+  rating?: number;
+  duration?: number;
+  conductedAt?: Date;
+}
+
+export interface UpdateInterviewDto {
+  scheduledDate?: Date;
+  scheduledTime?: string;
+  type?: InterviewType;
+  status?: InterviewStatus;
+  interviewer?: string;
+  interviewerId?: string;
+  location?: string;
+  meetingLink?: string;
+  notes?: string;
+  feedback?: string;
+  rating?: number;
+  duration?: number;
+  conductedAt?: Date;
 }

@@ -115,6 +115,11 @@ model User {
   testInvitations       TestInvitation[]
   createdTests          Test[]            @relation("TestCreator")
   employeeLeaveBalances EmployeeLeaveBalance[]
+  createdJobs           Job[]             @relation("JobCreator")
+  reviewedApplications  JobApplication[]  @relation("ApplicationReviewer")
+  shortlistedApplications JobApplication[] @relation("ApplicationShortlister")
+  rejectedApplications  JobApplication[]  @relation("ApplicationRejector")
+  conductedInterviews   Interview[]       @relation("Interviewer")
   company               Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
   department            Department?       @relation(fields: [departmentId], references: [id])
   manager               User?             @relation("UserManager", fields: [managerId], references: [id])
@@ -336,20 +341,90 @@ model PayrollSettings {
 }
 
 model Job {
-  id          String   @id @default(uuid())
-  title       String
-  description String
-  department  String
-  location    String?
-  type        String
-  salary      Decimal? @db.Decimal(10, 2)
-  isActive    Boolean  @default(true)
-  companyId   String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  id              String        @id @default(uuid())
+  title           String
+  description     String
+  department      String
+  location        String?
+  type            JobTypeEnum
+  salaryMin       Decimal?      @db.Decimal(10, 2)
+  salaryMax       Decimal?      @db.Decimal(10, 2)
+  salaryRange     String?       // e.g., "$120,000 - $150,000"
+  status          JobStatus     @default(DRAFT)
+  postedDate      DateTime?
+  deadline        DateTime?
+  requirements    String?       // Job requirements
+  benefits        String?       // Job benefits
+  experienceLevel String?       // Entry, Mid, Senior, etc.
+  isRemote        Boolean       @default(false)
+  isActive        Boolean       @default(true)
+  companyId       String
+  createdById     String        // Who created the job posting
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  company         Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy       User          @relation("JobCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  applications    JobApplication[]
+  interviews      Interview[]
 
   @@map("jobs")
+}
+
+model JobApplication {
+  id              String              @id @default(uuid())
+  jobId           String
+  candidateName   String
+  candidateEmail  String
+  candidatePhone  String?
+  resume          String?             // File path or URL
+  coverLetter     String?
+  experience      String?             // Years of experience
+  status          ApplicationStatus   @default(APPLIED)
+  rating          Float?              // Rating from 1-5
+  notes           String?             // Internal notes
+  appliedDate     DateTime            @default(now())
+  reviewedAt      DateTime?
+  reviewedBy      String?             // Who reviewed the application
+  shortlistedAt   DateTime?
+  shortlistedBy   String?
+  rejectedAt      DateTime?
+  rejectedBy      String?
+  rejectionReason String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  job             Job                 @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  reviewer        User?               @relation("ApplicationReviewer", fields: [reviewedBy], references: [id])
+  shortlister     User?               @relation("ApplicationShortlister", fields: [shortlistedBy], references: [id])
+  rejector        User?               @relation("ApplicationRejector", fields: [rejectedBy], references: [id])
+  interviews      Interview[]
+
+  @@map("job_applications")
+}
+
+model Interview {
+  id              String          @id @default(uuid())
+  jobId           String
+  applicationId   String
+  scheduledDate   DateTime
+  scheduledTime   String          // Time in HH:MM format
+  type            InterviewType   @default(VIDEO)
+  status          InterviewStatus @default(SCHEDULED)
+  interviewer     String          // Interviewer name
+  interviewerId   String?         // If interviewer is a user in the system
+  location        String?         // For in-person interviews
+  meetingLink     String?         // For video interviews
+  notes           String?         // Interview notes
+  feedback        String?         // Interview feedback
+  rating          Float?          // Interview rating
+  duration        Int?            // Duration in minutes
+  conductedAt     DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  job             Job             @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  application     JobApplication  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  interviewerUser User?           @relation("Interviewer", fields: [interviewerId], references: [id])
+
+  @@map("interviews")
 }
 
 model Project {
@@ -676,4 +751,49 @@ enum TestInvitationStatus {
   ACCEPTED
   DECLINED
   EXPIRED
+}
+
+enum JobTypeEnum {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+  FREELANCE
+}
+
+enum JobStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+  CANCELLED
+}
+
+enum ApplicationStatus {
+  APPLIED
+  REVIEWED
+  SHORTLISTED
+  INTERVIEW_SCHEDULED
+  INTERVIEWED
+  OFFERED
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum InterviewType {
+  PHONE
+  VIDEO
+  IN_PERSON
+  TECHNICAL
+  HR
+  FINAL
+}
+
+enum InterviewStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  RESCHEDULED
+  NO_SHOW
 }

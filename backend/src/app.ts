@@ -25,6 +25,7 @@ import positionRoutes from './routes/positions';
 import attendanceApprovalRoutes from './routes/attendance-approval';
 import payrollRoutes from './routes/payroll';
 import payrollSettingsRoutes from './routes/payroll-settings';
+import jobRoutes from './routes/jobs';
 
 const app = express();
 
@@ -227,6 +228,7 @@ app.use('/api/attendance-rules', attendanceRulesRoutes);
 app.use('/api/positions', positionRoutes);
 app.use('/api/payroll', payrollRoutes);
 app.use('/api/payroll-settings', payrollSettingsRoutes);
+app.use('/api/jobs', jobRoutes);
 
 // 404 handler
 app.use((req, res) => {
