@@ -51,6 +51,8 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       LOG_FORMAT: ${LOG_FORMAT:-combined}
       DEFAULT_EMPLOYEE_PASSWORD: ${DEFAULT_EMPLOYEE_PASSWORD:-123456}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@worksyncpro.systems}
+      RESEND_API_KEY: ${RESEND_API_KEY}
     ports:
       - "${API_PORT:-3001}:${API_PORT:-3001}"
     depends_on:
