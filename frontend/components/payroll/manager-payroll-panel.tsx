@@ -31,8 +31,9 @@ import {
   CreditCard,
   AlertCircle,
 } from "lucide-react"
-import { usePayrolls } from "@/lib/hooks/use-payroll"
+import { usePayrolls, useSendPayrollEmail } from "@/lib/hooks/use-payroll"
 import { useUser } from "@/lib/stores/auth-store"
+import { PayrollViewModal } from "./payroll-view-modal"
 
 interface Payroll {
   id: string
@@ -292,76 +293,11 @@ export function ManagerPayrollPanel() {
                           <TableCell>{getStatusBadge(payroll.status)}</TableCell>
                           <TableCell>
                             <div className="flex items-center space-x-2">
-                              <Dialog>
-                                <DialogTrigger asChild>
-                                  <Button variant="ghost" size="sm">
-                                    <Eye className="h-4 w-4" />
-                                  </Button>
-                                </DialogTrigger>
-                                <DialogContent className="max-w-2xl">
-                                  <DialogHeader>
-                                    <DialogTitle>Payslip - {payroll.user?.firstName} {payroll.user?.lastName}</DialogTitle>
-                                    <DialogDescription>{getMonthName(payroll.month)} {payroll.year} Salary Details</DialogDescription>
-                                  </DialogHeader>
-                                  <div className="space-y-6">
-                                    <div className="grid grid-cols-2 gap-4">
-                                      <div>
-                                        <Label className="text-sm font-medium">Employee Name</Label>
-                                        <p className="text-sm text-muted-foreground">
-                                          {payroll.user?.firstName} {payroll.user?.lastName}
-                                        </p>
-                                      </div>
-                                      <div>
-                                        <Label className="text-sm font-medium">Position</Label>
-                                        <p className="text-sm text-muted-foreground">
-                                          {payroll.user?.position?.title || 'No Position'}
-                                        </p>
-                                      </div>
-                                      <div>
-                                        <Label className="text-sm font-medium">Department</Label>
-                                        <p className="text-sm text-muted-foreground">
-                                          {payroll.user?.department?.name || 'No Department'}
-                                        </p>
-                                      </div>
-                                      <div>
-                                        <Label className="text-sm font-medium">Pay Period</Label>
-                                        <p className="text-sm text-muted-foreground">
-                                          {getMonthName(payroll.month)} {payroll.year}
-                                        </p>
-                                      </div>
-                                    </div>
-
-                                    <div className="border rounded-lg p-4 space-y-3">
-                                      <h4 className="font-medium">Salary Breakdown</h4>
-                                      <div className="space-y-2">
-                                        <div className="flex justify-between">
-                                          <span>Base Salary</span>
-                                          <span>{formatCurrency(payroll.baseSalary)}</span>
-                                        </div>
-                                        <div className="flex justify-between text-green-600">
-                                          <span>Allowances</span>
-                                          <span>+{formatCurrency(payroll.allowances)}</span>
-                                        </div>
-                                        <div className="flex justify-between text-red-600">
-                                          <span>Deductions</span>
-                                          <span>-{formatCurrency(payroll.deductions)}</span>
-                                        </div>
-                                        <div className="border-t pt-2 flex justify-between font-medium">
-                                          <span>Net Salary</span>
-                                          <span>{formatCurrency(payroll.netSalary)}</span>
-                                        </div>
-                                      </div>
-                                    </div>
-
-                                    <div className="flex justify-end space-x-2">
-                                      <Button variant="outline" size="sm">
-                                        <Download className="h-4 w-4 mr-2" />
-                                        Download PDF
-                                      </Button>
-                                    </div>
-                                  </div>
-                                </DialogContent>
-                              </Dialog>
+                              <PayrollViewModal payroll={payroll}>
+                                <Button variant="ghost" size="sm">
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                              </PayrollViewModal>
                             </div>
                           </TableCell>
                         </TableRow>

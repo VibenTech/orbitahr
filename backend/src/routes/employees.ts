@@ -47,6 +47,7 @@ const validateUpdateEmployee = [
     }
     throw new Error('Last name cannot be empty');
   }),
+  body('email').optional().isEmail().withMessage('Valid email address is required'),
   body('role').optional().isIn(['ADMIN', 'MANAGER', 'HR', 'EMPLOYEE']).withMessage('Valid role is required'),
   body('dateOfBirth').optional().custom((value) => {
     if (value === null || value === undefined || value === '') {

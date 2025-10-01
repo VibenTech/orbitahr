@@ -330,4 +330,90 @@ export class PayrollController {
       return res.status(500).json(errorResponse('Internal server error'));
     }
   }
+
+  async sendPayrollEmail(req: Request, res: Response) {
+    try {
+      const companyId = req.user?.companyId;
+      if (!companyId) {
+        return res.status(401).json(errorResponse('Company ID not found'));
+      }
+
+      const userRole = req.user?.role;
+
+      // Only HR and Admin can send payroll emails
+      if (userRole !== 'HR' && userRole !== 'ADMIN') {
+        return res.status(403).json(errorResponse('Access denied. Only HR and Admin can send payroll emails'));
+      }
+
+      const { id } = req.params;
+      if (!id) {
+        return res.status(400).json(errorResponse('ID is required'));
+      }
+
+      const result = await payrollService.sendPayrollEmail(id, companyId);
+
+      if (!result.success) {
+        return res.status(400).json(errorResponse(result.message));
+      }
+
+      return res.status(200).json(successResponse(result.data, result.message));
+    } catch (error) {
+      console.error('Error in sendPayrollEmail:', error);
+      return res.status(500).json(errorResponse('Internal server error'));
+    }
+  }
+
+  async generatePayrolls(req: Request, res: Response) {
+    try {
+      const companyId = req.user?.companyId;
+      if (!companyId) {
+        return res.status(401).json(errorResponse('Company ID not found'));
+      }
+
+      const userRole = req.user?.role;
+
+      // Only HR and Admin can generate payrolls
+      if (userRole !== 'HR' && userRole !== 'ADMIN') {
+        return res.status(403).json(errorResponse('Access denied. Only HR and Admin can generate payrolls'));
+      }
+
+      const result = await payrollService.generatePayrollsForCompany(companyId);
+
+      if (!result.success) {
+        return res.status(400).json(errorResponse(result.message));
+      }
+
+      return res.status(200).json(successResponse(result.data, result.message));
+    } catch (error) {
+      console.error('Error in generatePayrolls:', error);
+      return res.status(500).json(errorResponse('Internal server error'));
+    }
+  }
+
+  async processPayrolls(req: Request, res: Response) {
+    try {
+      const companyId = req.user?.companyId;
+      if (!companyId) {
+        return res.status(401).json(errorResponse('Company ID not found'));
+      }
+
+      const userRole = req.user?.role;
+
+      // Only HR and Admin can process payrolls
+      if (userRole !== 'HR' && userRole !== 'ADMIN') {
+        return res.status(403).json(errorResponse('Access denied. Only HR and Admin can process payrolls'));
+      }
+
+      const result = await payrollService.processPayrollsForCompany(companyId);
+
+      if (!result.success) {
+        return res.status(400).json(errorResponse(result.message));
+      }
+
+      return res.status(200).json(successResponse(result.data, result.message));
+    } catch (error) {
+      console.error('Error in processPayrolls:', error);
+      return res.status(500).json(errorResponse('Internal server error'));
+    }
+  }
 }

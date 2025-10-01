@@ -258,18 +258,34 @@ export class PayrollSettingsService {
       // Determine which day to use for monthly payrolls
       const payrollDay = settings.specificPayrollDay || settings.payrollDay;
 
-      // Use the regular schedule-based calculation
-      const nextPayrollResult = await this.getNextPayrollDate(companyId);
-      if (!nextPayrollResult.success) {
-        return nextPayrollResult;
+      // Check if today is the payroll day for monthly cycles
+      if (settings.payrollCycle === 'monthly') {
+        const today = now.getDate();
+        const currentMonth = now.getMonth();
+        const currentYear = now.getFullYear();
+        
+        // Check if today is the payroll day
+        shouldGenerate = today === payrollDay;
+        
+        // Calculate next payroll date for reference
+        nextPayrollDate = new Date(currentYear, currentMonth, payrollDay);
+        if (nextPayrollDate <= now) {
+          nextPayrollDate = new Date(currentYear, currentMonth + 1, payrollDay);
+        }
+      } else {
+        // For weekly and bi-weekly, use the existing logic
+        const nextPayrollResult = await this.getNextPayrollDate(companyId);
+        if (!nextPayrollResult.success) {
+          return nextPayrollResult;
+        }
+
+        nextPayrollDate = nextPayrollResult.data.nextPayrollDate;
+        const timeDiff = nextPayrollDate.getTime() - now.getTime();
+        const daysDiff = timeDiff / (1000 * 60 * 60 * 24);
+
+        // Generate payrolls if we're within 1 day of the next payroll date
+        shouldGenerate = daysDiff <= 1 && daysDiff >= 0;
       }
-
-      nextPayrollDate = nextPayrollResult.data.nextPayrollDate;
-      const timeDiff = nextPayrollDate.getTime() - now.getTime();
-      const daysDiff = timeDiff / (1000 * 60 * 60 * 24);
-
-      // Generate payrolls if we're within 1 day of the next payroll date
-      shouldGenerate = daysDiff <= 1 && daysDiff >= 0;
 
       return {
         success: true,
@@ -279,7 +295,9 @@ export class PayrollSettingsService {
           nextPayrollDate,
           isSpecificDay: !!settings.specificPayrollDay,
           specificPayrollDay: settings.specificPayrollDay,
-          effectivePayrollDay: payrollDay
+          effectivePayrollDay: payrollDay,
+          currentDate: now,
+          currentDay: now.getDate()
         }
       };
     } catch (error) {

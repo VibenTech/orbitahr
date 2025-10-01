@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { useUser } from "@/lib/stores/auth-store"
 import { useDepartments, useManagers, useHolidays, usePositions, useAttendanceRules } from "@/lib/hooks/use-settings"
-import { PayrollSettings } from "@/components/settings/payroll-settings"
+// import { PayrollSettings } from "@/components/settings/payroll-settings"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -166,7 +166,8 @@ export default function SettingsPage() {
                   Leave Settings
                 </TabsTrigger>
               )}
-              {canManageSettings && (
+              {/* Payroll Settings Tab - Hidden */}
+              {/* {canManageSettings && (
                 <TabsTrigger
                   value="payroll-settings"
                   className="flex items-center gap-2 justify-start w-full"
@@ -180,7 +181,7 @@ export default function SettingsPage() {
                   <DollarSign className="h-4 w-4" />
                   Payroll Settings
                 </TabsTrigger>
-              )}
+              )} */}
 
              
             </TabsList>
@@ -356,12 +357,12 @@ export default function SettingsPage() {
           </TabsContent>
         )}
 
-        {/* Payroll Settings Tab */}
-        {canManageSettings && (
+        {/* Payroll Settings Tab - Hidden */}
+        {/* {canManageSettings && (
           <TabsContent value="payroll-settings" className="space-y-6">
             <PayrollSettings />
           </TabsContent>
-        )}
+        )} */}
           </Tabs>
         </div>
       </div>

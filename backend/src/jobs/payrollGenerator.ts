@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { PayrollSettingsService } from '../services/payrollSettingsService';
 import { PayrollService } from '../services/payrollService';
-import nodemailer from 'nodemailer';
+import { Resend } from 'resend';
 
 const prisma = new PrismaClient();
 const payrollSettingsService = new PayrollSettingsService();
@@ -16,19 +16,11 @@ interface PayrollGenerationResult {
 }
 
 export class PayrollGenerator {
-  private transporter: nodemailer.Transporter;
+  private resend: Resend;
 
   constructor() {
-    // Initialize email transporter
-    this.transporter = nodemailer.createTransporter({
-      host: process.env.SMTP_HOST || 'localhost',
-      port: parseInt(process.env.SMTP_PORT || '587'),
-      secure: false,
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
-      },
-    });
+    // Initialize Resend client
+    this.resend = new Resend(process.env.RESEND_API_KEY);
   }
 
   async generatePayrollsForAllCompanies(): Promise<PayrollGenerationResult[]> {
@@ -173,10 +165,19 @@ export class PayrollGenerator {
 
       // Send notifications if enabled
       if (company.payrollSettings.notificationEnabled && generatedCount > 0) {
+        console.log(`📧 Sending email notifications for ${company.name}...`);
         await this.sendPayrollNotification(company, generatedCount, currentMonth, currentYear);
+      } else if (generatedCount > 0) {
+        console.log(`📧 Email notifications disabled for ${company.name}`);
       }
 
-      console.log(`Generated ${generatedCount} payrolls for company: ${company.name}`);
+      const pakistanDate = currentDate.toLocaleDateString('en-PK', { 
+        timeZone: 'Asia/Karachi',
+        day: '2-digit',
+        month: '2-digit', 
+        year: 'numeric'
+      });
+      console.log(`Generated ${generatedCount} payrolls for company: ${company.name} on ${pakistanDate} (Pakistan time)`);
       return result;
     } catch (error) {
       result.success = false;
@@ -229,18 +230,48 @@ export class PayrollGenerator {
       `;
 
       // Send email to each notification user
-      for (const user of notificationUsers) {
+      console.log(`Sending payroll notifications to ${notificationUsers.length} users...`);
+      let emailsSent = 0;
+      let emailsFailed = 0;
+      const failedEmails: string[] = [];
+
+      for (let i = 0; i < notificationUsers.length; i++) {
+        const user = notificationUsers[i];
+        if (!user) {
+          console.error(`[${i + 1}/${notificationUsers.length}] User at index ${i} is undefined, skipping...`);
+          continue;
+        }
+        
+        const progress = `[${i + 1}/${notificationUsers.length}]`;
+        
         try {
-          await this.transporter.sendMail({
-            from: process.env.SMTP_FROM || 'noreply@worksyncpro.com',
+          console.log(`${progress} Sending notification to ${user.email}...`);
+          
+          const result = await this.resend.emails.send({
+            from: process.env.RESEND_FROM_EMAIL || 'noreply@worksyncpro.systems',
             to: user.email,
             subject: emailSubject,
             html: emailBody
           });
-          console.log(`Notification sent to ${user.email}`);
+          
+          emailsSent++;
+          console.log(`${progress} ✓ Notification sent successfully to ${user.email} (ID: ${result.data?.id || 'unknown'})`);
         } catch (error) {
-          console.error(`Failed to send notification to ${user.email}:`, error);
+          emailsFailed++;
+          failedEmails.push(user.email);
+          const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+          console.error(`${progress} ✗ Failed to send notification to ${user.email}: ${errorMessage}`);
         }
+      }
+
+      // Summary
+      console.log(`\n📧 Email Notification Summary:`);
+      console.log(`   Total recipients: ${notificationUsers.length}`);
+      console.log(`   Successfully sent: ${emailsSent}`);
+      console.log(`   Failed: ${emailsFailed}`);
+      
+      if (failedEmails.length > 0) {
+        console.log(`   Failed emails: ${failedEmails.join(', ')}`);
       }
     } catch (error) {
       console.error('Error sending payroll notifications:', error);
@@ -256,15 +287,36 @@ export class PayrollGenerator {
       const successfulCompanies = results.filter(result => result.success).length;
       const failedCompanies = results.filter(result => !result.success).length;
       
-      console.log(`Job completed: ${totalGenerated} payrolls generated for ${successfulCompanies} companies, ${failedCompanies} companies failed`);
+      const currentDate = new Date();
+      const pakistanDate = currentDate.toLocaleDateString('en-PK', { 
+        timeZone: 'Asia/Karachi',
+        day: '2-digit',
+        month: '2-digit', 
+        year: 'numeric'
+      });
+      const pakistanTime = currentDate.toLocaleTimeString('en-PK', { 
+        timeZone: 'Asia/Karachi',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+      
+      console.log(`\n🎯 Payroll Generation Job Completed:`);
+      console.log(`   📅 Date: ${pakistanDate} (Pakistan time)`);
+      console.log(`   🕐 Time: ${pakistanTime} (Pakistan time)`);
+      console.log(`   📊 Total payrolls generated: ${totalGenerated}`);
+      console.log(`   ✅ Successful companies: ${successfulCompanies}`);
+      console.log(`   ❌ Failed companies: ${failedCompanies}`);
+      console.log(`   🏢 Total companies processed: ${results.length}`);
       
       // Log detailed results
-      results.forEach(result => {
-        if (result.payrollsGenerated > 0) {
-          console.log(`✓ ${result.companyName}: ${result.payrollsGenerated} payrolls generated`);
-        }
+      console.log(`\n📋 Detailed Results:`);
+      results.forEach((result, index) => {
+        const status = result.success ? '✅' : '❌';
+        console.log(`   ${status} ${result.companyName}: ${result.payrollsGenerated} payrolls generated`);
+        
         if (result.errors.length > 0) {
-          console.log(`✗ ${result.companyName}: ${result.errors.join(', ')}`);
+          console.log(`      ⚠️  Errors: ${result.errors.join(', ')}`);
         }
       });
     } catch (error) {

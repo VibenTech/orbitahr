@@ -34,6 +34,7 @@ export interface CreateEmployeeData {
 export interface UpdateEmployeeData {
   firstName?: string;
   lastName?: string;
+  email?: string;
   role?: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
   departmentId?: string;
   positionId?: string;
@@ -317,15 +318,16 @@ export class EmployeeService {
 
       // Prepare update data
       const updateData: Prisma.UserUpdateInput = {
-        ...(data.firstName && { firstName: data.firstName }),
-        ...(data.lastName && { lastName: data.lastName }),
+        ...(data.firstName !== undefined && { firstName: data.firstName }),
+        ...(data.lastName !== undefined && { lastName: data.lastName }),
+        ...(data.email !== undefined && { email: data.email }),
         ...(data.role && { role: data.role }),
         ...(data.departmentId && { departmentId: data.departmentId }),
         ...(data.positionId && { positionId: data.positionId }),
-        ...(data.phone && { phone: data.phone }),
-        ...(data.address && { address: data.address }),
-        ...(data.city && { city: data.city }),
-        ...(data.country && { country: data.country }),
+        ...(data.phone !== undefined && { phone: data.phone }),
+        ...(data.address !== undefined && { address: data.address }),
+        ...(data.city !== undefined && { city: data.city }),
+        ...(data.country !== undefined && { country: data.country }),
         ...(data.dateOfBirth && { dateOfBirth: new Date(data.dateOfBirth) }),
         ...(data.managerId && { managerId: data.managerId }),
         ...(data.jobType && { jobType: data.jobType }),

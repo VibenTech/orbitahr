@@ -53,4 +53,19 @@ router.post('/bulk/pay',
   payrollController.bulkPayPayrolls.bind(payrollController)
 );
 
+// Send payroll email to user (HR/Admin only)
+router.post('/:id/send-email', 
+  payrollController.sendPayrollEmail.bind(payrollController)
+);
+
+// Generate payrolls for current month (HR/Admin only)
+router.post('/generate', 
+  payrollController.generatePayrolls.bind(payrollController)
+);
+
+// Process payrolls and send emails (HR/Admin only)
+router.post('/process', 
+  payrollController.processPayrolls.bind(payrollController)
+);
+
 export default router;

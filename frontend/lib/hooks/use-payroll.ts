@@ -33,6 +33,10 @@ export function usePayrolls(query: {
       if (!response.success) {
         throw new Error(response.message || 'Failed to fetch payrolls')
       }
+      // Handle both array response and paginated response
+      if (Array.isArray(response.data)) {
+        return { items: response.data, pagination: {} }
+      }
       return response.data || { items: [], pagination: {} }
     },
     staleTime: 2 * 60 * 1000, // 2 minutes
@@ -54,6 +58,10 @@ export function useUserPayrolls(userId: string, query: {
       const response = await apiClient.getPayrolls({ ...query, userId })
       if (!response.success) {
         throw new Error(response.message || 'Failed to fetch user payrolls')
+      }
+      // Handle both array response and paginated response
+      if (Array.isArray(response.data)) {
+        return { items: response.data, pagination: {} }
       }
       return response.data || { items: [], pagination: {} }
     },
@@ -228,6 +236,68 @@ export function useBulkPayPayrolls() {
     },
     onError: (error: Error) => {
       toast.error(error.message || 'Failed to bulk pay payrolls')
+    },
+  })
+}
+
+export function useSendPayrollEmail() {
+  const queryClient = useQueryClient()
+  
+  return useMutation({
+    mutationFn: async (payrollId: string) => {
+      const response = await apiClient.sendPayrollEmail(payrollId)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to send payroll email')
+      }
+      return response.data
+    },
+    onSuccess: (data) => {
+      toast.success(`Payroll email sent to ${data.recipient}`)
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to send payroll email')
+    },
+  })
+}
+
+export function useGeneratePayrolls() {
+  const queryClient = useQueryClient()
+  
+  return useMutation({
+    mutationFn: async () => {
+      const response = await apiClient.generatePayrolls()
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to generate payrolls')
+      }
+      return response.data
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: payrollKeys.all })
+      toast.success(`Generated ${data.generated} payroll records for ${data.month}/${data.year}`)
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to generate payrolls')
+    },
+  })
+}
+
+export function useProcessPayrolls() {
+  const queryClient = useQueryClient()
+  
+  return useMutation({
+    mutationFn: async () => {
+      const response = await apiClient.processPayrolls()
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to process payrolls')
+      }
+      return response.data
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: payrollKeys.all })
+      toast.success(`Processed ${data.processed} payrolls and sent ${data.emailsSent} emails`)
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to process payrolls')
     },
   })
 }

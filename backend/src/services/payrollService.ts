@@ -563,4 +563,512 @@ export class PayrollService {
       };
     }
   }
+
+  async sendPayrollEmail(payrollId: string, companyId: string): Promise<ApiResponse<any>> {
+    try {
+      // Get payroll with user details
+      const payroll = await prisma.payroll.findFirst({
+        where: {
+          id: payrollId,
+          user: {
+            companyId: companyId
+          }
+        },
+        include: {
+          user: {
+            include: {
+              department: true,
+              position: true
+            }
+          }
+        }
+      });
+
+      if (!payroll) {
+        return {
+          success: false,
+          message: 'Payroll not found'
+        };
+      }
+
+      // Import Resend here to avoid circular dependencies
+      const { Resend } = await import('resend');
+      const resend = new Resend(process.env.RESEND_API_KEY);
+
+      const monthNames = [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'
+      ];
+
+      const monthName = monthNames[payroll.month - 1];
+      const subject = `Your Payroll Statement - ${monthName} ${payroll.year}`;
+
+      const emailHtml = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <title>Payroll Statement</title>
+          <style>
+            body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; margin: 0; padding: 0; }
+            .container { max-width: 650px; margin: 0 auto; padding: 20px; background: #f8fafc; }
+            .header { background: linear-gradient(135deg, #059669, #047857); color: white; padding: 30px 20px; text-align: center; border-radius: 12px 12px 0 0; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); }
+            .header h1 { margin: 0; font-size: 28px; font-weight: 700; }
+            .header h2 { margin: 8px 0 0 0; font-size: 18px; font-weight: 400; opacity: 0.9; }
+            .content { background: white; padding: 40px; border-radius: 0 0 12px 12px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); }
+            .payroll-details { background: #f8fafc; padding: 25px; border-radius: 10px; margin: 25px 0; border: 1px solid #e2e8f0; }
+            .payroll-details h3 { margin: 0 0 20px 0; color: #1e293b; font-size: 20px; font-weight: 600; }
+            .detail-row { display: table; width: 100%; padding: 12px 0; border-bottom: 1px solid #e2e8f0; }
+            .detail-row:last-child { border-bottom: none; font-weight: 600; font-size: 16px; background: #f1f5f9; margin: 10px -15px -15px -15px; padding: 15px; border-radius: 0 0 8px 8px; }
+            .label { display: table-cell; width: 140px; color: #64748b; font-weight: 500; vertical-align: top; padding-right: 15px; }
+            .value { display: table-cell; color: #1e293b; font-weight: 500; vertical-align: top; word-break: break-word; }
+            .status { display: inline-block; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+            .status-pending { background: #fef3c7; color: #92400e; }
+            .status-processed { background: #dbeafe; color: #1e40af; }
+            .status-paid { background: #d1fae5; color: #065f46; }
+            .footer { text-align: center; margin-top: 35px; color: #64748b; font-size: 14px; line-height: 1.5; }
+            .footer p { margin: 5px 0; }
+            .greeting { font-size: 16px; margin-bottom: 20px; }
+            .amount { font-family: 'Courier New', monospace; font-weight: 600; }
+            .email-link { color: #2563eb; text-decoration: none; }
+            .email-link:hover { text-decoration: underline; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="header">
+              <h1>WorkSyncPro</h1>
+              <h2>Payroll Statement</h2>
+            </div>
+            <div class="content">
+              <div class="greeting">
+                <p>Dear <strong>${payroll.user.firstName} ${payroll.user.lastName}</strong>,</p>
+                <p>Please find your payroll statement for <strong>${monthName} ${payroll.year}</strong> below:</p>
+              </div>
+              
+              <div class="payroll-details">
+                <h3>Payroll Details</h3>
+                <div class="detail-row">
+                  <span class="label">Employee:</span>
+                  <span class="value">${payroll.user.firstName} ${payroll.user.lastName}</span>
+                </div>
+                <div class="detail-row">
+                  <span class="label">Email:</span>
+                  <span class="value"><a href="mailto:${payroll.user.email}" class="email-link">${payroll.user.email}</a></span>
+                </div>
+                <div class="detail-row">
+                  <span class="label">Department:</span>
+                  <span class="value">${payroll.user.department?.name || 'N/A'}</span>
+                </div>
+                <div class="detail-row">
+                  <span class="label">Position:</span>
+                  <span class="value">${payroll.user.position?.title || 'N/A'}</span>
+                </div>
+                <div class="detail-row">
+                  <span class="label">Pay Period:</span>
+                  <span class="value">${monthName} ${payroll.year}</span>
+                </div>
+                <div class="detail-row">
+                  <span class="label">Base Salary:</span>
+                  <span class="value amount">$${Number(payroll.baseSalary).toLocaleString()}</span>
+                </div>
+                <div class="detail-row">
+                  <span class="label">Allowances:</span>
+                  <span class="value amount">$${Number(payroll.allowances).toLocaleString()}</span>
+                </div>
+                <div class="detail-row">
+                  <span class="label">Deductions:</span>
+                  <span class="value amount">$${Number(payroll.deductions).toLocaleString()}</span>
+                </div>
+                <div class="detail-row">
+                  <span class="label">Net Salary:</span>
+                  <span class="value amount">$${Number(payroll.netSalary).toLocaleString()}</span>
+                </div>
+                <div class="detail-row">
+                  <span class="label">Status:</span>
+                  <span class="value">
+                    <span class="status status-${payroll.status.toLowerCase()}">${payroll.status}</span>
+                  </span>
+                </div>
+                ${payroll.payDate ? `
+                <div class="detail-row">
+                  <span class="label">Pay Date:</span>
+                  <span class="value">${new Date(payroll.payDate).toLocaleDateString()}</span>
+                </div>
+                ` : ''}
+              </div>
+              
+              <p style="margin-top: 25px; padding: 15px; background: #f0f9ff; border-left: 4px solid #0ea5e9; border-radius: 4px;">
+                <strong>Note:</strong> If you have any questions about this payroll statement, please contact your HR department.
+              </p>
+              
+              <div class="footer">
+                <p>This is an automated message from WorkSyncPro HR Management System.</p>
+                <p>Generated on: ${new Date().toLocaleString()}</p>
+              </div>
+            </div>
+          </div>
+        </body>
+        </html>
+      `;
+
+      // Send email
+      const emailResult = await resend.emails.send({
+        from: process.env.RESEND_FROM_EMAIL || 'noreply@worksyncpro.systems',
+        to: payroll.user.email,
+        subject: subject,
+        html: emailHtml
+      });
+
+      console.log(`Payroll email sent to ${payroll.user.email} for ${monthName} ${payroll.year} (ID: ${emailResult.data?.id})`);
+
+      return {
+        success: true,
+        message: 'Payroll email sent successfully',
+        data: {
+          emailId: emailResult.data?.id,
+          recipient: payroll.user.email,
+          payrollId: payroll.id,
+          period: `${monthName} ${payroll.year}`
+        }
+      };
+    } catch (error) {
+      console.error('Error sending payroll email:', error);
+      return {
+        success: false,
+        message: 'Failed to send payroll email',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      };
+    }
+  }
+
+  async generatePayrollsForCompany(companyId: string): Promise<ApiResponse<any>> {
+    try {
+      const now = new Date();
+      // Generate payrolls for previous month (international rule)
+      const targetMonth = now.getMonth(); // Current month (0-11)
+      const targetYear = now.getFullYear();
+
+      console.log(`Generating payrolls for company ${companyId} - Month: ${targetMonth + 1}, Year: ${targetYear}`);
+
+      // Get all employees in the company (excluding ADMIN role)
+      const employees = await prisma.user.findMany({
+        where: {
+          companyId: companyId,
+          role: {
+            not: 'ADMIN'
+          }
+        },
+        include: {
+          position: true,
+          department: true,
+          salaryAllowances: {
+            where: { isActive: true }
+          }
+        }
+      });
+
+      if (employees.length === 0) {
+        return {
+          success: false,
+          message: 'No employees found to generate payrolls for'
+        };
+      }
+
+      const generatedPayrolls = [];
+      const errors = [];
+
+      for (const employee of employees) {
+        try {
+          // Check if payroll already exists for this employee and month/year
+          const existingPayroll = await prisma.payroll.findFirst({
+            where: {
+              userId: employee.id,
+              month: targetMonth + 1, // Convert to 1-12
+              year: targetYear
+            }
+          });
+
+          if (existingPayroll) {
+            console.log(`Payroll already exists for ${employee.firstName} ${employee.lastName} - ${targetMonth + 1}/${targetYear}`);
+            continue;
+          }
+
+          // Get employee's salary information
+          const basicSalary = employee.basicSalary ? Number(employee.basicSalary) : 0;
+          const totalSalary = employee.salary ? Number(employee.salary) : basicSalary;
+          
+          // Calculate allowances from actual salary allowances in database
+          const allowances = employee.salaryAllowances 
+            ? employee.salaryAllowances.reduce((sum, allowance) => sum + Number(allowance.amount), 0)
+            : 0;
+          
+          // Calculate net salary: basic salary + allowances - deductions
+          const deductions = 0; // No deductions for now
+          const netSalary = basicSalary + allowances - deductions;
+          
+          // Create payroll record
+          const payroll = await prisma.payroll.create({
+            data: {
+              userId: employee.id,
+              month: targetMonth + 1, // Convert to 1-12
+              year: targetYear,
+              baseSalary: basicSalary,
+              allowances: allowances,
+              deductions: deductions,
+              netSalary: netSalary,
+              status: 'PENDING'
+            }
+          });
+
+          generatedPayrolls.push({
+            id: payroll.id,
+            employee: `${employee.firstName} ${employee.lastName}`,
+            email: employee.email,
+            baseSalary: basicSalary,
+            allowances: allowances,
+            deductions: deductions,
+            netSalary: netSalary
+          });
+
+          console.log(`Generated payroll for ${employee.firstName} ${employee.lastName} - Base: $${basicSalary}, Allowances: $${allowances}, Deductions: $${deductions}, Net: $${netSalary}`);
+        } catch (error) {
+          const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+          errors.push(`${employee.firstName} ${employee.lastName}: ${errorMessage}`);
+          console.error(`Error generating payroll for ${employee.firstName} ${employee.lastName}:`, error);
+        }
+      }
+
+      return {
+        success: true,
+        message: `Generated ${generatedPayrolls.length} payroll records for ${targetMonth + 1}/${targetYear}`,
+        data: {
+          generated: generatedPayrolls.length,
+          totalEmployees: employees.length,
+          month: targetMonth + 1,
+          year: targetYear,
+          payrolls: generatedPayrolls,
+          errors: errors
+        }
+      };
+    } catch (error) {
+      console.error('Error generating payrolls for company:', error);
+      return {
+        success: false,
+        message: 'Failed to generate payrolls',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      };
+    }
+  }
+
+  async processPayrollsForCompany(companyId: string): Promise<ApiResponse<any>> {
+    try {
+      const now = new Date();
+      const targetMonth = now.getMonth() + 1; // Current month (1-12)
+      const targetYear = now.getFullYear();
+
+      console.log(`Processing payrolls for company ${companyId} - Month: ${targetMonth}, Year: ${targetYear}`);
+
+      // Get all PENDING payrolls for the current month
+      const pendingPayrolls = await prisma.payroll.findMany({
+        where: {
+          user: {
+            companyId: companyId
+          },
+          month: targetMonth,
+          year: targetYear,
+          status: 'PENDING'
+        },
+        include: {
+          user: {
+            include: {
+              department: true,
+              position: true
+            }
+          }
+        }
+      });
+
+      if (pendingPayrolls.length === 0) {
+        return {
+          success: false,
+          message: `No pending payrolls found for ${targetMonth}/${targetYear}`
+        };
+      }
+
+      // Update all payrolls to PROCESSED status
+      await prisma.payroll.updateMany({
+        where: {
+          user: {
+            companyId: companyId
+          },
+          month: targetMonth,
+          year: targetYear,
+          status: 'PENDING'
+        },
+        data: {
+          status: 'PAID',
+          processedAt: new Date()
+        }
+      });
+
+      // Send emails to all employees
+      const { Resend } = await import('resend');
+      const resend = new Resend(process.env.RESEND_API_KEY);
+
+      const monthNames = [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'
+      ];
+
+      const monthName = monthNames[targetMonth - 1];
+      let emailsSent = 0;
+      let emailsFailed = 0;
+      const failedEmails: string[] = [];
+
+      for (const payroll of pendingPayrolls) {
+        try {
+          const subject = `Your Payroll Statement - ${monthName} ${targetYear}`;
+
+          const emailHtml = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+              <meta charset="utf-8">
+              <title>Payroll Statement</title>
+              <style>
+                body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; margin: 0; padding: 0; }
+                .container { max-width: 650px; margin: 0 auto; padding: 20px; background: #f8fafc; }
+                .header { background: linear-gradient(135deg, #059669, #047857); color: white; padding: 30px 20px; text-align: center; border-radius: 12px 12px 0 0; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); }
+                .header h1 { margin: 0; font-size: 28px; font-weight: 700; }
+                .header h2 { margin: 8px 0 0 0; font-size: 18px; font-weight: 400; opacity: 0.9; }
+                .content { background: white; padding: 40px; border-radius: 0 0 12px 12px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); }
+                .payroll-details { background: #f8fafc; padding: 25px; border-radius: 10px; margin: 25px 0; border: 1px solid #e2e8f0; }
+                .payroll-details h3 { margin: 0 0 20px 0; color: #1e293b; font-size: 20px; font-weight: 600; }
+                .detail-row { display: table; width: 100%; padding: 12px 0; border-bottom: 1px solid #e2e8f0; }
+                .detail-row:last-child { border-bottom: none; font-weight: 600; font-size: 16px; background: #f1f5f9; margin: 10px -15px -15px -15px; padding: 15px; border-radius: 0 0 8px 8px; }
+                .label { display: table-cell; width: 140px; color: #64748b; font-weight: 500; vertical-align: top; padding-right: 15px; }
+                .value { display: table-cell; color: #1e293b; font-weight: 500; vertical-align: top; word-break: break-word; }
+                .status { display: inline-block; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+                .status-pending { background: #fef3c7; color: #92400e; }
+                .status-processed { background: #dbeafe; color: #1e40af; }
+                .status-paid { background: #d1fae5; color: #065f46; }
+                .footer { text-align: center; margin-top: 35px; color: #64748b; font-size: 14px; line-height: 1.5; }
+                .footer p { margin: 5px 0; }
+                .greeting { font-size: 16px; margin-bottom: 20px; }
+                .amount { font-family: 'Courier New', monospace; font-weight: 600; }
+                .email-link { color: #2563eb; text-decoration: none; }
+                .email-link:hover { text-decoration: underline; }
+              </style>
+            </head>
+            <body>
+              <div class="container">
+                <div class="header">
+                  <h1>WorkSyncPro</h1>
+                  <h2>Payroll Statement</h2>
+                </div>
+                <div class="content">
+                  <div class="greeting">
+                    <p>Dear <strong>${payroll.user.firstName} ${payroll.user.lastName}</strong>,</p>
+                    <p>Please find your payroll statement for <strong>${monthName} ${targetYear}</strong> below:</p>
+                  </div>
+                  
+                  <div class="payroll-details">
+                    <h3>Payroll Details</h3>
+                    <div class="detail-row">
+                      <span class="label">Employee:</span>
+                      <span class="value">${payroll.user.firstName} ${payroll.user.lastName}</span>
+                    </div>
+                    <div class="detail-row">
+                      <span class="label">Email:</span>
+                      <span class="value"><a href="mailto:${payroll.user.email}" class="email-link">${payroll.user.email}</a></span>
+                    </div>
+                    <div class="detail-row">
+                      <span class="label">Department:</span>
+                      <span class="value">${payroll.user.department?.name || 'N/A'}</span>
+                    </div>
+                    <div class="detail-row">
+                      <span class="label">Position:</span>
+                      <span class="value">${payroll.user.position?.title || 'N/A'}</span>
+                    </div>
+                    <div class="detail-row">
+                      <span class="label">Pay Period:</span>
+                      <span class="value">${monthName} ${targetYear}</span>
+                    </div>
+                    <div class="detail-row">
+                      <span class="label">Base Salary:</span>
+                      <span class="value amount">$${Number(payroll.baseSalary).toLocaleString()}</span>
+                    </div>
+                    <div class="detail-row">
+                      <span class="label">Allowances:</span>
+                      <span class="value amount">$${Number(payroll.allowances).toLocaleString()}</span>
+                    </div>
+                    <div class="detail-row">
+                      <span class="label">Deductions:</span>
+                      <span class="value amount">$${Number(payroll.deductions).toLocaleString()}</span>
+                    </div>
+                    <div class="detail-row">
+                      <span class="label">Net Salary:</span>
+                      <span class="value amount">$${Number(payroll.netSalary).toLocaleString()}</span>
+                    </div>
+                    <div class="detail-row">
+                      <span class="label">Status:</span>
+                      <span class="value">
+                        <span class="status status-paid">PAID</span>
+                      </span>
+                    </div>
+                  </div>
+                  
+                  <p style="margin-top: 25px; padding: 15px; background: #f0f9ff; border-left: 4px solid #0ea5e9; border-radius: 4px;">
+                    <strong>Note:</strong> If you have any questions about this payroll statement, please contact your HR department.
+                  </p>
+                  
+                  <div class="footer">
+                    <p>This is an automated message from WorkSyncPro HR Management System.</p>
+                    <p>Generated on: ${new Date().toLocaleString()}</p>
+                  </div>
+                </div>
+              </div>
+            </body>
+            </html>
+          `;
+
+          const emailResult = await resend.emails.send({
+            from: process.env.RESEND_FROM_EMAIL || 'noreply@worksyncpro.systems',
+            to: payroll.user.email,
+            subject: subject,
+            html: emailHtml
+          });
+
+          emailsSent++;
+          console.log(`Payroll email sent to ${payroll.user.email} for ${monthName} ${targetYear} (ID: ${emailResult.data?.id})`);
+        } catch (error) {
+          emailsFailed++;
+          failedEmails.push(payroll.user.email);
+          const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+          console.error(`Failed to send payroll email to ${payroll.user.email}: ${errorMessage}`);
+        }
+      }
+
+      return {
+        success: true,
+        message: `Processed ${pendingPayrolls.length} payrolls and sent ${emailsSent} emails`,
+        data: {
+          processed: pendingPayrolls.length,
+          emailsSent: emailsSent,
+          emailsFailed: emailsFailed,
+          failedEmails: failedEmails,
+          month: targetMonth,
+          year: targetYear
+        }
+      };
+    } catch (error) {
+      console.error('Error processing payrolls for company:', error);
+      return {
+        success: false,
+        message: 'Failed to process payrolls',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      };
+    }
+  }
 }

@@ -5,10 +5,15 @@ export class CronJobManager {
   private jobs: Map<string, cron.ScheduledTask> = new Map();
 
   constructor() {
-    this.setupPayrollGenerationJob();
+    // Payroll generation job disabled
+    // this.setupPayrollGenerationJob();
   }
 
   private setupPayrollGenerationJob(): void {
+    // Payroll generation job disabled
+    console.log('Payroll generation cron job is disabled');
+    return;
+    
     // Run payroll generation job every hour to check for specific dates
     // This allows for more precise timing when specific payroll generation dates are set
     const payrollJob = cron.schedule('0 * * * *', async () => {
@@ -66,7 +71,9 @@ export class CronJobManager {
   getJobStatus(): { [key: string]: boolean } {
     const status: { [key: string]: boolean } = {};
     this.jobs.forEach((job, name) => {
-      status[name] = job.getStatus() === 'scheduled';
+      // For now, we'll assume jobs are running if they exist in the map
+      // The actual status checking would require additional tracking
+      status[name] = true;
     });
     return status;
   }

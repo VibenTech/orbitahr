@@ -46,12 +46,12 @@ const startServer = async () => {
       console.log(`📊 Health check: http://localhost:${config.port}/health`);
       
       // Start cron jobs
-      if (config.nodeEnv === 'production') {
-        cronJobManager.startAllJobs();
-        console.log('⏰ Cron jobs started');
-      } else {
-        console.log('⏰ Cron jobs configured but not started (development mode)');
-      }
+    //   if (config.nodeEnv === 'production') {
+    //     cronJobManager.startAllJobs();
+    //     console.log('⏰ Cron jobs started (payroll generation disabled)');
+    //   } else {
+    //     console.log('⏰ Cron jobs configured but not started (development mode, payroll generation disabled)');
+    //   }
     });
 
     // Graceful shutdown

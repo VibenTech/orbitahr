@@ -35,9 +35,11 @@ import {
   Edit,
   Trash2,
   CheckSquare,
+  Mail,
 } from "lucide-react"
-import { usePayrolls, usePayrollStats, useCreatePayroll, useUpdatePayroll, useDeletePayroll, useBulkProcessPayrolls, useBulkPayPayrolls } from "@/lib/hooks/use-payroll"
+import { usePayrolls, usePayrollStats, useCreatePayroll, useUpdatePayroll, useDeletePayroll, useBulkProcessPayrolls, useBulkPayPayrolls, useSendPayrollEmail, useGeneratePayrolls, useProcessPayrolls } from "@/lib/hooks/use-payroll"
 import { useEmployees } from "@/lib/hooks/use-employees"
+import { PayrollViewModal } from "./payroll-view-modal"
 import { toast } from "sonner"
 
 interface Payroll {
@@ -105,6 +107,8 @@ export function HRPayrollPanel() {
   const deletePayrollMutation = useDeletePayroll()
   const bulkProcessMutation = useBulkProcessPayrolls()
   const bulkPayMutation = useBulkPayPayrolls()
+  const generatePayrollsMutation = useGeneratePayrolls()
+  const processPayrollsMutation = useProcessPayrolls()
 
   const payrolls = payrollsData?.items || []
   const stats = statsData || {}
@@ -233,6 +237,22 @@ export function HRPayrollPanel() {
       setSelectedPayrolls([])
     } catch (error) {
       console.error('Error bulk paying payrolls:', error)
+    }
+  }
+
+  const handleGeneratePayrolls = async () => {
+    try {
+      await generatePayrollsMutation.mutateAsync()
+    } catch (error) {
+      console.error('Error generating payrolls:', error)
+    }
+  }
+
+  const handleProcessPayrolls = async () => {
+    try {
+      await processPayrollsMutation.mutateAsync()
+    } catch (error) {
+      console.error('Error processing payrolls:', error)
     }
   }
 
@@ -506,6 +526,28 @@ export function HRPayrollPanel() {
                     Export
                   </Button>
                 </div>
+                
+                {/* Generate and Process Buttons */}
+                <div className="flex items-center gap-2">
+                  <Button 
+                    size="sm" 
+                    onClick={handleGeneratePayrolls}
+                    disabled={generatePayrollsMutation.isPending}
+                    className="bg-green-600 hover:bg-green-700 text-white"
+                  >
+                    <Plus className="h-4 w-4 mr-2" />
+                    {generatePayrollsMutation.isPending ? 'Generating...' : 'Generate Payrolls'}
+                  </Button>
+                  <Button 
+                    size="sm" 
+                    onClick={handleProcessPayrolls}
+                    disabled={processPayrollsMutation.isPending}
+                    className="bg-blue-600 hover:bg-blue-700 text-white"
+                  >
+                    <CheckSquare className="h-4 w-4 mr-2" />
+                    {processPayrollsMutation.isPending ? 'Processing...' : 'Process Payrolls'}
+                  </Button>
+                </div>
               </div>
 
               {/* Bulk Actions */}
@@ -607,9 +649,11 @@ export function HRPayrollPanel() {
                           <TableCell>{getStatusBadge(payroll.status)}</TableCell>
                           <TableCell>
                             <div className="flex items-center space-x-2">
-                              <Button variant="ghost" size="sm">
-                                <Eye className="h-4 w-4" />
-                              </Button>
+                              <PayrollViewModal payroll={payroll}>
+                                <Button variant="ghost" size="sm">
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                              </PayrollViewModal>
                               <Button variant="ghost" size="sm" onClick={() => handleEditPayroll(payroll)}>
                                 <Edit className="h-4 w-4" />
                               </Button>

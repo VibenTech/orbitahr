@@ -135,6 +135,7 @@ export class EmployeeController {
       const updateData: UpdateEmployeeData = {
         firstName: req.body.firstName,
         lastName: req.body.lastName,
+        email: req.body.email,
         role: req.body.role,
         departmentId: req.body.departmentId,
         positionId: req.body.positionId,

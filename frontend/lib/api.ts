@@ -332,17 +332,57 @@ class ApiClient {
   }
 
   async login(email: string, password: string): Promise<ApiResponse<AuthResponse>> {
-    return this.request('/api/auth/login', {
+    // Login doesn't require authentication token
+    const url = `${this.baseURL}/api/auth/login`;
+    const config: RequestInit = {
       method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify({ email, password }),
-    });
+    };
+
+    try {
+      console.log('Making login request to:', url);
+      const response = await fetch(url, config);
+      const data = await response.json();
+      
+      if (!response.ok) {
+        throw new Error(data.message || 'Login failed');
+      }
+      
+      return data;
+    } catch (error) {
+      console.error('Login request failed:', error);
+      throw error;
+    }
   }
 
   async register(userData: RegisterRequest): Promise<ApiResponse<AuthResponse>> {
-    return this.request('/api/auth/register', {
+    // Register doesn't require authentication token
+    const url = `${this.baseURL}/api/auth/register`;
+    const config: RequestInit = {
       method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify(userData),
-    });
+    };
+
+    try {
+      console.log('Making register request to:', url);
+      const response = await fetch(url, config);
+      const data = await response.json();
+      
+      if (!response.ok) {
+        throw new Error(data.message || 'Registration failed');
+      }
+      
+      return data;
+    } catch (error) {
+      console.error('Register request failed:', error);
+      throw error;
+    }
   }
 
   async getProfile(): Promise<ApiResponse<User>> {
@@ -1100,6 +1140,24 @@ class ApiClient {
     return this.request('/api/payroll/bulk/pay', {
       method: 'POST',
       body: JSON.stringify({ payrollIds }),
+    });
+  }
+
+  async sendPayrollEmail(payrollId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/payroll/${payrollId}/send-email`, {
+      method: 'POST',
+    });
+  }
+
+  async generatePayrolls(): Promise<ApiResponse<any>> {
+    return this.request('/api/payroll/generate', {
+      method: 'POST',
+    });
+  }
+
+  async processPayrolls(): Promise<ApiResponse<any>> {
+    return this.request('/api/payroll/process', {
+      method: 'POST',
     });
   }
 
