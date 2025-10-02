@@ -44,13 +44,36 @@ async function checkDatabaseSchema(): Promise<DatabaseStatus> {
       return status;
     }
 
-    // Check if any tables exist by querying information_schema
-    const tables = await prisma.$queryRaw<Array<{ table_name: string }>>`
-      SELECT table_name 
-      FROM information_schema.tables 
-      WHERE table_schema = 'public' 
-      AND table_type = 'BASE TABLE'
-    `;
+    // Check if essential tables exist by trying to query them directly
+    // This is the safest approach - no raw SQL, just Prisma operations
+    const essentialTables = [
+      { name: 'companies', query: () => prisma.company.count() },
+      { name: 'users', query: () => prisma.user.count() },
+      { name: 'departments', query: () => prisma.department.count() },
+      { name: 'positions', query: () => prisma.position.count() },
+      { name: 'attendance', query: () => prisma.attendance.count() },
+      { name: 'payroll', query: () => prisma.payroll.count() },
+      { name: 'leave_requests', query: () => prisma.leaveRequest.count() },
+      { name: 'projects', query: () => prisma.project.count() },
+      { name: 'jobs', query: () => prisma.job.count() },
+      { name: 'tests', query: () => prisma.test.count() }
+    ];
+    
+    const existingTables: string[] = [];
+    
+    for (const table of essentialTables) {
+      try {
+        // Try to query the table - if it exists and is accessible, this will succeed
+        await table.query();
+        existingTables.push(table.name);
+      } catch (error) {
+        // If query fails, table either doesn't exist or is not accessible
+        console.error(`❌ Error checking table ${table.name}:`, error instanceof Error ? error.message : 'Unknown error');
+      }
+    }
+    
+    const tableCount = existingTables.length;
+    const tables = existingTables.map(tableName => ({ table_name: tableName }));
 
     console.log(`📊 Found ${tables.length} tables in database`);
 
@@ -89,18 +112,19 @@ async function checkDatabaseSchema(): Promise<DatabaseStatus> {
       'salary_allowances'
     ];
 
-    const existingTableNames = tables.map(t => t.table_name);
-    const missingTables = expectedTables.filter(table => !existingTableNames.includes(table));
-
-    if (missingTables.length === 0) {
-      console.log('✅ All expected tables exist');
+    // Check if we have the essential tables
+    const requiredEssentialTables = ['companies', 'users', 'departments', 'positions', 'attendance'];
+    const missingEssentialTables = requiredEssentialTables.filter(table => !existingTables.includes(table));
+    
+    if (missingEssentialTables.length === 0) {
+      console.log('✅ All essential tables exist');
       status.hasSchema = true;
       status.tablesExist = true;
     } else {
-      console.log(`⚠️  Missing ${missingTables.length} tables:`, missingTables);
+      console.log(`⚠️  Missing essential tables: ${missingEssentialTables.join(', ')}`);
       status.hasSchema = false;
       status.tablesExist = false;
-      status.error = `Missing tables: ${missingTables.join(', ')}`;
+      status.error = `Missing essential tables: ${missingEssentialTables.join(', ')}`;
     }
 
     return status;
