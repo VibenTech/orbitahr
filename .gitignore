@@ -7,3 +7,7 @@ backend/dist
 backend/prisma/dev.db
 backend/prisma/dev.db-journal
 .env
+
+# Claude Code — personal/local files (gitignored per convention)
+CLAUDE.local.md
+.claude/settings.local.json
