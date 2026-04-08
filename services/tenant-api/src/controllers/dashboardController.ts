@@ -1,117 +1,67 @@
-import { getDb } from '../utils/getDb';
 import type { Request, Response } from 'express';
 import { DashboardService } from '../services/dashboardService';
 import { sendResponse } from '../utils/response';
+import { getDb } from '../utils/getDb';
+
+const dashboardService = new DashboardService();
 
 export class DashboardController {
-  private dashboardService: DashboardService;
-
-  constructor() {
-    this.dashboardService = new DashboardService();
-  }
-
-  // Get admin dashboard data
-  public getAdminDashboard = async (req: Request, res: Response) => {
+  getAdminDashboard = async (req: Request, res: Response): Promise<void> => {
     try {
-      const companyId = req.user?.companyId;
-      if (!companyId) {
-        return sendResponse(res, 400, 'Company ID is required');
-      }
-
-      const dashboardData = await this.dashboardService.getAdminDashboard(companyId);
-      sendResponse(res, 200, 'Admin dashboard data retrieved successfully', dashboardData);
+      const data = await dashboardService.getAdminDashboard(getDb(req));
+      sendResponse(res, 200, 'Admin dashboard data retrieved successfully', data);
     } catch (error) {
-      console.error('Error getting admin dashboard:', error);
       sendResponse(res, 500, 'Internal server error');
     }
   };
 
-  // Get HR dashboard data
-  public getHRDashboard = async (req: Request, res: Response) => {
+  getHRDashboard = async (req: Request, res: Response): Promise<void> => {
     try {
-      const companyId = req.user?.companyId;
-      if (!companyId) {
-        return sendResponse(res, 400, 'Company ID is required');
-      }
-
-      const dashboardData = await this.dashboardService.getHRDashboard(companyId);
-      sendResponse(res, 200, 'HR dashboard data retrieved successfully', dashboardData);
+      const data = await dashboardService.getHRDashboard(getDb(req));
+      sendResponse(res, 200, 'HR dashboard data retrieved successfully', data);
     } catch (error) {
-      console.error('Error getting HR dashboard:', error);
       sendResponse(res, 500, 'Internal server error');
     }
   };
 
-  // Get manager dashboard data
-  public getManagerDashboard = async (req: Request, res: Response) => {
+  getManagerDashboard = async (req: Request, res: Response): Promise<void> => {
     try {
       const managerId = req.user?.id;
-      const companyId = req.user?.companyId;
-      
-      if (!managerId || !companyId) {
-        return sendResponse(res, 400, 'Manager ID and Company ID are required');
-      }
-
-      const dashboardData = await this.dashboardService.getManagerDashboard(managerId, companyId);
-      sendResponse(res, 200, 'Manager dashboard data retrieved successfully', dashboardData);
+      if (!managerId) { sendResponse(res, 400, 'Manager ID is required'); return; }
+      const data = await dashboardService.getManagerDashboard(managerId, getDb(req));
+      sendResponse(res, 200, 'Manager dashboard data retrieved successfully', data);
     } catch (error) {
-      console.error('Error getting manager dashboard:', error);
       sendResponse(res, 500, 'Internal server error');
     }
   };
 
-  // Get employee dashboard data
-  public getEmployeeDashboard = async (req: Request, res: Response) => {
+  getEmployeeDashboard = async (req: Request, res: Response): Promise<void> => {
     try {
       const employeeId = req.user?.id;
-      const companyId = req.user?.companyId;
-      
-      if (!employeeId || !companyId) {
-        return sendResponse(res, 400, 'Employee ID and Company ID are required');
-      }
-
-      const dashboardData = await this.dashboardService.getEmployeeDashboard(employeeId, companyId);
-      sendResponse(res, 200, 'Employee dashboard data retrieved successfully', dashboardData);
+      if (!employeeId) { sendResponse(res, 400, 'Employee ID is required'); return; }
+      const data = await dashboardService.getEmployeeDashboard(employeeId, getDb(req));
+      sendResponse(res, 200, 'Employee dashboard data retrieved successfully', data);
     } catch (error) {
-      console.error('Error getting employee dashboard:', error);
       sendResponse(res, 500, 'Internal server error');
     }
   };
 
-  // Get role-based dashboard data (unified endpoint)
-  public getDashboard = async (req: Request, res: Response) => {
+  getDashboard = async (req: Request, res: Response): Promise<void> => {
     try {
       const userRole = req.user?.role;
       const userId = req.user?.id;
-      const companyId = req.user?.companyId;
+      const db = getDb(req);
 
-      if (!userRole || !userId || !companyId) {
-        return sendResponse(res, 400, 'User role, ID, and Company ID are required');
-      }
-
-      let dashboardData;
-
+      let data;
       switch (userRole) {
-        case 'ADMIN':
-          dashboardData = await this.dashboardService.getAdminDashboard(companyId);
-          break;
-        case 'HR':
-          dashboardData = await this.dashboardService.getHRDashboard(companyId);
-          break;
-        case 'MANAGER':
-          dashboardData = await this.dashboardService.getManagerDashboard(userId, companyId);
-          break;
-        case 'EMPLOYEE':
-          dashboardData = await this.dashboardService.getEmployeeDashboard(userId, companyId);
-          break;
-        default:
-          // Default to employee dashboard
-          dashboardData = await this.dashboardService.getEmployeeDashboard(userId, companyId);
+        case 'ADMIN': data = await dashboardService.getAdminDashboard(db); break;
+        case 'HR': data = await dashboardService.getHRDashboard(db); break;
+        case 'MANAGER': data = await dashboardService.getManagerDashboard(userId!, db); break;
+        default: data = await dashboardService.getEmployeeDashboard(userId!, db); break;
       }
 
-      sendResponse(res, 200, 'Dashboard data retrieved successfully', dashboardData);
+      sendResponse(res, 200, 'Dashboard data retrieved successfully', data);
     } catch (error) {
-      console.error('Error getting dashboard data:', error);
       sendResponse(res, 500, 'Internal server error');
     }
   };

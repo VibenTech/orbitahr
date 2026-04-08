@@ -7,29 +7,13 @@ const prisma = new PrismaClient();
 async function main() {
   console.log('🌱 Starting database seeding...');
 
-  // Create company
-  const company = await prisma.company.upsert({
-    where: { email: 'admin@worksyncpro.com' },
-    update: {},
-    create: {
-      name: 'WorkSyncPro Inc.',
-      email: 'admin@worksyncpro.com',
-      phone: '+1-555-0123',
-      address: '123 Business St, Tech City, TC 12345',
-      website: 'https://worksyncpro.com',
-    },
-  });
-
-  console.log('✅ Company created:', company.name);
-
   // Create default attendance rules for the company
   const attendanceRulesService = new AttendanceRulesService();
   const defaultRules = attendanceRulesService.getDefaultRules();
   await prisma.attendanceRules.upsert({
-    where: { companyId: company.id },
+    where: { id: 'att-rules-default' },
     update: {},
     create: {
-      companyId: company.id,
       ...defaultRules
     } as any
   });
@@ -44,7 +28,6 @@ async function main() {
         id: 'pos-admin',
         title: 'System Administrator',
         description: 'System Administrator and IT Management',
-        companyId: company.id,
       },
     }),
     prisma.position.upsert({
@@ -54,7 +37,6 @@ async function main() {
         id: 'pos-manager',
         title: 'Sales Manager',
         description: 'Sales Team Management',
-        companyId: company.id,
       },
     }),
     prisma.position.upsert({
@@ -64,7 +46,6 @@ async function main() {
         id: 'pos-hr',
         title: 'HR Specialist',
         description: 'Human Resources Specialist',
-        companyId: company.id,
       },
     }),
     prisma.position.upsert({
@@ -74,7 +55,6 @@ async function main() {
         id: 'pos-employee',
         title: 'Software Developer',
         description: 'Software Development and Engineering',
-        companyId: company.id,
       },
     }),
   ]);
@@ -89,7 +69,6 @@ async function main() {
         id: 'dept-it',
         name: 'Information Technology',
         description: 'IT and Software Development',
-        companyId: company.id,
       },
     }),
     prisma.department.upsert({
@@ -99,7 +78,6 @@ async function main() {
         id: 'dept-hr',
         name: 'Human Resources',
         description: 'Human Resources and People Operations',
-        companyId: company.id,
       },
     }),
     prisma.department.upsert({
@@ -109,7 +87,6 @@ async function main() {
         id: 'dept-sales',
         name: 'Sales',
         description: 'Sales and Business Development',
-        companyId: company.id,
       },
     }),
     prisma.department.upsert({
@@ -119,7 +96,6 @@ async function main() {
         id: 'dept-marketing',
         name: 'Marketing',
         description: 'Marketing and Communications',
-        companyId: company.id,
       },
     }),
   ]);
@@ -141,7 +117,6 @@ async function main() {
         firstName: 'John',
         lastName: 'Admin',
         role: UserRole.ADMIN,
-        companyId: company.id,
         departmentId: departments[0].id, // IT
         positionId: positions[0].id, // System Administrator
         basicSalary: 120000,
@@ -159,7 +134,6 @@ async function main() {
         firstName: 'Sarah',
         lastName: 'Manager',
         role: UserRole.MANAGER,
-        companyId: company.id,
         departmentId: departments[2].id, // Sales
         positionId: positions[1].id, // Sales Manager
         basicSalary: 95000,
@@ -177,7 +151,6 @@ async function main() {
         firstName: 'Emily',
         lastName: 'HR',
         role: UserRole.HR,
-        companyId: company.id,
         departmentId: departments[1].id, // HR
         positionId: positions[2].id, // HR Specialist
         basicSalary: 75000,
@@ -195,7 +168,6 @@ async function main() {
         firstName: 'Mike',
         lastName: 'Employee',
         role: UserRole.EMPLOYEE,
-        companyId: company.id,
         departmentId: departments[0].id, // IT
         positionId: positions[3].id, // Software Developer
         basicSalary: 80000,
@@ -222,7 +194,6 @@ async function main() {
       data: {
         name: 'Website Redesign',
         description: 'Complete redesign of company website',
-        companyId: company.id,
         departmentId: departments[0].id, // IT
         createdById: users[0].id, // Admin
         budget: 50000,
@@ -234,7 +205,6 @@ async function main() {
       data: {
         name: 'Sales Campaign Q1',
         description: 'Q1 sales campaign and lead generation',
-        companyId: company.id,
         departmentId: departments[2].id, // Sales
         createdById: users[1].id, // Manager
         budget: 25000,
@@ -405,7 +375,6 @@ async function main() {
         maxDaysPerYear: 21,
         isPaid: true,
         requiresApproval: true,
-        companyId: company.id,
       },
     }),
     prisma.leaveType.upsert({
@@ -418,7 +387,6 @@ async function main() {
         maxDaysPerYear: 10,
         isPaid: true,
         requiresApproval: true,
-        companyId: company.id,
       },
     }),
     prisma.leaveType.upsert({
@@ -431,7 +399,6 @@ async function main() {
         maxDaysPerYear: 7,
         isPaid: true,
         requiresApproval: true,
-        companyId: company.id,
       },
     }),
     prisma.leaveType.upsert({
@@ -444,7 +411,6 @@ async function main() {
         maxDaysPerYear: 5,
         isPaid: true,
         requiresApproval: true,
-        companyId: company.id,
       },
     }),
     prisma.leaveType.upsert({
@@ -457,7 +423,6 @@ async function main() {
         maxDaysPerYear: 90,
         isPaid: true,
         requiresApproval: true,
-        companyId: company.id,
       },
     }),
     prisma.leaveType.upsert({
@@ -470,7 +435,6 @@ async function main() {
         maxDaysPerYear: 14,
         isPaid: true,
         requiresApproval: true,
-        companyId: company.id,
       },
     }),
     prisma.leaveType.upsert({
@@ -483,7 +447,6 @@ async function main() {
         maxDaysPerYear: 10,
         isPaid: true,
         requiresApproval: true,
-        companyId: company.id,
       },
     }),
   ]);

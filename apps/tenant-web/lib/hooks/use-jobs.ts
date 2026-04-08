@@ -20,7 +20,6 @@ export interface Job {
   experienceLevel?: string
   isRemote: boolean
   isActive: boolean
-  companyId: string
   createdById: string
   createdAt: string
   updatedAt: string

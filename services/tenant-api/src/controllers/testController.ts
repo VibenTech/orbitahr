@@ -20,8 +20,7 @@ export class TestController {
       const result = await this.testService.getAllTests({
         ...pagination,
         status: status as string,
-        companyId: req.user?.companyId
-      });
+      }, getDb(req));
 
       sendResponse(res, 200, 'Tests retrieved successfully', result);
     } catch (error) {
@@ -35,10 +34,9 @@ export class TestController {
       const testData = {
         ...req.body,
         createdById: req.user?.id,
-        companyId: req.user?.companyId
       };
 
-      const test = await this.testService.createTest(testData);
+      const test = await this.testService.createTest(testData, getDb(req));
       sendResponse(res, 201, 'Test created successfully', test);
     } catch (error) {
       console.error('Error creating test:', error);

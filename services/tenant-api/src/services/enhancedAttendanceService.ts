@@ -11,7 +11,7 @@ export class EnhancedAttendanceService {
   // Check in with rules validation
   async checkIn(
     userId: string,
-    companyId: string,
+
     checkInTime: Date,
     db: PrismaClient,
     location?: string,
@@ -33,7 +33,7 @@ export class EnhancedAttendanceService {
   }> {
     try {
       // Get attendance rules
-      const rules = await this.rulesService.getAttendanceRules(companyId)
+      const rules = await this.rulesService.getAttendanceRules(db)
       if (!rules) {
         return {
           success: false,
@@ -173,7 +173,7 @@ export class EnhancedAttendanceService {
   // Check out with rules validation and overtime calculation
   async checkOut(
     userId: string,
-    companyId: string,
+
     checkOutTime: Date,
     db: PrismaClient,
     location?: string,
@@ -189,7 +189,7 @@ export class EnhancedAttendanceService {
   }> {
     try {
       // Get attendance rules
-      const rules = await this.rulesService.getAttendanceRules(companyId)
+      const rules = await this.rulesService.getAttendanceRules(db)
       if (!rules) {
         return {
           success: false,
@@ -334,7 +334,7 @@ export class EnhancedAttendanceService {
   // Get attendance summary with rules validation
   async getAttendanceSummary(
     userId: string,
-    companyId: string,
+
     startDate: Date,
     endDate: Date,
     db: PrismaClient
@@ -362,7 +362,7 @@ export class EnhancedAttendanceService {
       orderBy: { date: 'asc' }
     })
 
-    const rules = await this.rulesService.getAttendanceRules(companyId)
+    const rules = await this.rulesService.getAttendanceRules(db)
     const rulesViolations: any[] = []
 
     let totalDays = 0
@@ -461,7 +461,7 @@ export class EnhancedAttendanceService {
   // Get overtime calculation for payroll
   async getOvertimeCalculation(
     userId: string,
-    companyId: string,
+
     startDate: Date,
     endDate: Date,
     hourlyRate: number,
@@ -474,7 +474,7 @@ export class EnhancedAttendanceService {
     totalPay: number
     breakdown: any[]
   }> {
-    const rules = await this.rulesService.getAttendanceRules(companyId)
+    const rules = await this.rulesService.getAttendanceRules(db)
     if (!rules) {
       throw new Error('Attendance rules not configured')
     }

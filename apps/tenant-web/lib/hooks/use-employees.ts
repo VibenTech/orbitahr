@@ -124,7 +124,7 @@ export function useCreateEmployee() {
   const queryClient = useQueryClient()
   
   return useMutation({
-    mutationFn: async (employeeData: Omit<User, 'id' | 'createdAt' | 'updatedAt' | 'companyId' | 'avatar' | 'department' | 'position'>) => {
+    mutationFn: async (employeeData: Omit<User, 'id' | 'createdAt' | 'updatedAt' | 'avatar' | 'department' | 'position'>) => {
       const response = await apiClient.createEmployee(employeeData)
       if (!response.success) {
         throw new Error(response.message || 'Failed to create employee')
@@ -147,7 +147,7 @@ export function useUpdateEmployee() {
   const queryClient = useQueryClient()
   
   return useMutation({
-    mutationFn: async ({ id, updates }: { id: string; updates: Partial<Omit<User, 'id' | 'createdAt' | 'updatedAt' | 'companyId' | 'avatar' | 'department' | 'position'>> }) => {
+    mutationFn: async ({ id, updates }: { id: string; updates: Partial<Omit<User, 'id' | 'createdAt' | 'updatedAt' | 'avatar' | 'department' | 'position'>> }) => {
       const response = await apiClient.updateEmployee(id, updates)
       if (!response.success) {
         throw new Error(response.message || 'Failed to update employee')

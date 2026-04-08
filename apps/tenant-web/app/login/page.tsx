@@ -18,16 +18,19 @@ import { BrandSpinner } from "@/components/ui/brand-spinner"
 function LoginForm() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [slug, setSlug] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const login = useLogin()
   const isLoading = useIsLoading()
   const router = useRouter()
   const { toast } = useToast()
 
+  // In production the slug comes from subdomain; slug field only shown in local dev
+  const isDev = process.env.NODE_ENV === "development"
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    // Basic validation
     if (!email || !password) {
       toast({
         title: "Missing Information",
@@ -37,8 +40,17 @@ function LoginForm() {
       return
     }
 
+    if (isDev && !slug) {
+      toast({
+        title: "Missing Workspace",
+        description: "Please enter your workspace slug (e.g. acme).",
+        variant: "destructive",
+      })
+      return
+    }
+
     try {
-      const success = await login(email, password)
+      const success = await login(email, password, isDev ? slug : undefined)
       if (success) {
         toast({
           title: "Login Successful!",
@@ -65,7 +77,21 @@ function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      
+
+      {isDev && (
+        <div className="space-y-2">
+          <Label htmlFor="slug">Workspace Slug</Label>
+          <Input
+            id="slug"
+            type="text"
+            placeholder="e.g. acme"
+            value={slug}
+            onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+          />
+          <p className="text-xs text-muted-foreground">Development only — in production this is read from your subdomain.</p>
+        </div>
+      )}
+
       <div className="space-y-2">
         <Label htmlFor="email">Email</Label>
         <Input

@@ -11,7 +11,6 @@ export class JobController {
   async createJob(req: Request, res: Response) {
     try {
       const user = req.user!
-      const companyId = user.companyId
 
       // Only Admin and HR can create jobs
       if (user.role !== 'ADMIN' && user.role !== 'HR') {
@@ -20,7 +19,7 @@ export class JobController {
 
       const jobData: CreateJobDto = {
         ...req.body,
-        companyId,
+        
       }
 
       const job = await jobService.createJob(jobData, user.id)
@@ -34,7 +33,6 @@ export class JobController {
   async getJobs(req: Request, res: Response) {
     try {
       const user = req.user!
-      const companyId = user.companyId
       const { status, department, type, isActive } = req.query
 
       const filters = {
@@ -44,7 +42,7 @@ export class JobController {
         isActive: isActive === 'true' ? true : isActive === 'false' ? false : undefined,
       }
 
-      const jobs = await jobService.getJobs(companyId, filters)
+      const jobs = await jobService.getJobs(filters)
       res.json(successResponse(jobs, 'Jobs retrieved successfully'))
     } catch (error) {
       console.error('Error fetching jobs:', error)
@@ -55,14 +53,13 @@ export class JobController {
   async getJobById(req: Request, res: Response) {
     try {
       const user = req.user!
-      const companyId = user.companyId
       const { id } = req.params
 
       if (!id) {
         return res.status(400).json(errorResponse('Job ID is required'))
       }
 
-      const job = await jobService.getJobById(id, companyId)
+      const job = await jobService.getJobById(id)
       if (!job) {
         return res.status(404).json(errorResponse('Job not found'))
       }
@@ -77,7 +74,6 @@ export class JobController {
   async updateJob(req: Request, res: Response) {
     try {
       const user = req.user!
-      const companyId = user.companyId
       const { id } = req.params
 
       if (!id) {
@@ -90,7 +86,7 @@ export class JobController {
       }
 
       const updateData: UpdateJobDto = req.body
-      const job = await jobService.updateJob(id, updateData, companyId)
+      const job = await jobService.updateJob(id, updateData)
       
       if (!job) {
         return res.status(404).json(errorResponse('Job not found'))
@@ -106,7 +102,6 @@ export class JobController {
   async deleteJob(req: Request, res: Response) {
     try {
       const user = req.user!
-      const companyId = user.companyId
       const { id } = req.params
 
       if (!id) {
@@ -118,7 +113,7 @@ export class JobController {
         return res.status(403).json(errorResponse('Only Admin and HR can delete jobs'))
       }
 
-      await jobService.deleteJob(id, companyId)
+      await jobService.deleteJob(id)
       res.json(successResponse(null, 'Job deleted successfully'))
     } catch (error) {
       console.error('Error deleting job:', error)
@@ -141,7 +136,6 @@ export class JobController {
   async getJobApplications(req: Request, res: Response) {
     try {
       const user = req.user!
-      const companyId = user.companyId
       const { jobId } = req.params
       const { status } = req.query
 
@@ -153,7 +147,7 @@ export class JobController {
         status: status as any,
       }
 
-      const applications = await jobService.getJobApplications(jobId, companyId, filters)
+      const applications = await jobService.getJobApplications(jobId, filters)
       res.json(successResponse(applications, 'Applications retrieved successfully'))
     } catch (error) {
       console.error('Error fetching job applications:', error)
@@ -164,7 +158,6 @@ export class JobController {
   async updateJobApplication(req: Request, res: Response) {
     try {
       const user = req.user!
-      const companyId = user.companyId
       const { id } = req.params
 
       if (!id) {
@@ -182,7 +175,7 @@ export class JobController {
         reviewedAt: new Date(),
       }
 
-      const application = await jobService.updateJobApplication(id, updateData, companyId)
+      const application = await jobService.updateJobApplication(id, updateData)
       
       if (!application) {
         return res.status(404).json(errorResponse('Application not found'))
@@ -199,7 +192,6 @@ export class JobController {
   async createInterview(req: Request, res: Response) {
     try {
       const user = req.user!
-      const companyId = user.companyId
 
       // Only Admin and HR can schedule interviews
       if (user.role !== 'ADMIN' && user.role !== 'HR') {
@@ -207,7 +199,7 @@ export class JobController {
       }
 
       const interviewData: CreateInterviewDto = req.body
-      const interview = await jobService.createInterview(interviewData, companyId)
+      const interview = await jobService.createInterview(interviewData)
       res.status(201).json(successResponse(interview, 'Interview scheduled successfully'))
     } catch (error) {
       console.error('Error creating interview:', error)
@@ -218,7 +210,6 @@ export class JobController {
   async getInterviews(req: Request, res: Response) {
     try {
       const user = req.user!
-      const companyId = user.companyId
       const { status, interviewerId, jobId } = req.query
 
       const filters = {
@@ -227,7 +218,7 @@ export class JobController {
         jobId: jobId as string,
       }
 
-      const interviews = await jobService.getInterviews(companyId, filters)
+      const interviews = await jobService.getInterviews(filters)
       res.json(successResponse(interviews, 'Interviews retrieved successfully'))
     } catch (error) {
       console.error('Error fetching interviews:', error)
@@ -238,7 +229,6 @@ export class JobController {
   async updateInterview(req: Request, res: Response) {
     try {
       const user = req.user!
-      const companyId = user.companyId
       const { id } = req.params
 
       if (!id) {
@@ -251,7 +241,7 @@ export class JobController {
       }
 
       const updateData: UpdateInterviewDto = req.body
-      const interview = await jobService.updateInterview(id, updateData, companyId)
+      const interview = await jobService.updateInterview(id, updateData)
       
       if (!interview) {
         return res.status(404).json(errorResponse('Interview not found'))
@@ -267,7 +257,6 @@ export class JobController {
   async deleteInterview(req: Request, res: Response) {
     try {
       const user = req.user!
-      const companyId = user.companyId
       const { id } = req.params
 
       if (!id) {
@@ -279,7 +268,7 @@ export class JobController {
         return res.status(403).json(errorResponse('Only Admin and HR can delete interviews'))
       }
 
-      await jobService.deleteInterview(id, companyId)
+      await jobService.deleteInterview(id)
       res.json(successResponse(null, 'Interview deleted successfully'))
     } catch (error) {
       console.error('Error deleting interview:', error)
@@ -291,9 +280,8 @@ export class JobController {
   async getEligibleInterviewers(req: Request, res: Response) {
     try {
       const user = req.user!
-      const companyId = user.companyId
 
-      const interviewers = await jobService.getEligibleInterviewers(companyId)
+      const interviewers = await jobService.getEligibleInterviewers(getDb(req))
       res.json(successResponse(interviewers, 'Eligible interviewers retrieved successfully'))
     } catch (error) {
       console.error('Error fetching eligible interviewers:', error)
@@ -304,9 +292,8 @@ export class JobController {
   async getJobStats(req: Request, res: Response) {
     try {
       const user = req.user!
-      const companyId = user.companyId
 
-      const stats = await jobService.getJobStats(companyId)
+      const stats = await jobService.getJobStats(getDb(req))
       res.json(successResponse(stats, 'Job statistics retrieved successfully'))
     } catch (error) {
       console.error('Error fetching job statistics:', error)

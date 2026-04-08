@@ -49,7 +49,6 @@ export class AttendanceController {
 
   getAttendance = async (req: Request, res: Response): Promise<void> => {
     try {
-      const companyId = (req as any).user.companyId;
       const page = parseInt(req.query.page as string) || 1;
       const limit = parseInt(req.query.limit as string) || 10;
       
@@ -62,7 +61,7 @@ export class AttendanceController {
         search: req.query.search as string
       };
 
-      const result = await this.attendanceService.getAttendance(companyId, page, limit, filters);
+      const result = await this.attendanceService.getAttendance(page, limit, filters);
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message, result.pagination));
@@ -78,11 +77,10 @@ export class AttendanceController {
   getAttendanceById = async (req: Request, res: Response): Promise<void> => {
     try {
       const { id } = req.params;
-      const companyId = (req as any).user.companyId;
       if (!id) {
          res.status(400).json(errorResponse('Attendance ID is required'));
       }
-      const result = await this.attendanceService.getAttendanceById(id, companyId);
+      const result = await this.attendanceService.getAttendanceById(id);
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -98,8 +96,6 @@ export class AttendanceController {
   updateAttendance = async (req: Request, res: Response): Promise<void> => {
     try {
       const { id } = req.params;
-      const companyId = (req as any).user.companyId;
-
       const updateData: UpdateAttendanceData = {
         checkIn: req.body.checkIn,
         checkOut: req.body.checkOut,
@@ -107,7 +103,7 @@ export class AttendanceController {
         notes: req.body.notes
       };
 
-      const result = await this.attendanceService.updateAttendance(id, updateData, companyId);
+      const result = await this.attendanceService.updateAttendance(id, updateData);
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -123,9 +119,7 @@ export class AttendanceController {
   deleteAttendance = async (req: Request, res: Response): Promise<void> => {
     try {
       const { id } = req.params;
-      const companyId = (req as any).user.companyId;
-
-      const result = await this.attendanceService.deleteAttendance(id, companyId);
+      const result = await this.attendanceService.deleteAttendance(id);
 
       if (result.success) {
         res.status(200).json(successResponse(null, result.message));
@@ -141,9 +135,7 @@ export class AttendanceController {
   checkIn = async (req: Request, res: Response): Promise<void> => {
     try {
       const userId = (req as any).user.id;
-      const companyId = (req as any).user.companyId;
-
-      const result = await this.attendanceService.checkIn(userId, companyId);
+      const result = await this.attendanceService.checkIn(userId);
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -159,9 +151,7 @@ export class AttendanceController {
   checkOut = async (req: Request, res: Response): Promise<void> => {
     try {
       const userId = (req as any).user.id;
-      const companyId = (req as any).user.companyId;
-
-      const result = await this.attendanceService.checkOut(userId, companyId);
+      const result = await this.attendanceService.checkOut(userId);
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -177,9 +167,7 @@ export class AttendanceController {
   getTodayAttendance = async (req: Request, res: Response): Promise<void> => {
     try {
       const userId = (req as any).user.id;
-      const companyId = (req as any).user.companyId;
-
-      const result = await this.attendanceService.getTodayAttendance(userId, companyId);
+      const result = await this.attendanceService.getTodayAttendance(userId);
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -194,11 +182,10 @@ export class AttendanceController {
 
   getAttendanceStats = async (req: Request, res: Response): Promise<void> => {
     try {
-      const companyId = (req as any).user.companyId;
       const dateFrom = req.query.dateFrom as string;
       const dateTo = req.query.dateTo as string;
 
-      const result = await this.attendanceService.getAttendanceStats(companyId, dateFrom, dateTo);
+      const result = await this.attendanceService.getAttendanceStats(dateFrom, dateTo);
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -215,9 +202,7 @@ export class AttendanceController {
   checkInForUser = async (req: Request, res: Response): Promise<void> => {
     try {
       const { userId } = req.params;
-      const companyId = (req as any).user.companyId;
-
-      const result = await this.attendanceService.checkIn(userId, companyId);
+      const result = await this.attendanceService.checkIn(userId);
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -233,9 +218,7 @@ export class AttendanceController {
   checkOutForUser = async (req: Request, res: Response): Promise<void> => {
     try {
       const { userId } = req.params;
-      const companyId = (req as any).user.companyId;
-
-      const result = await this.attendanceService.checkOut(userId, companyId);
+      const result = await this.attendanceService.checkOut(userId);
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));

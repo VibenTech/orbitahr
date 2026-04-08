@@ -1,7 +1,6 @@
 import { PrismaClient, Prisma, LeaveStatus } from '@prisma/client';
 import type { ApiResponse, PaginatedResponse } from '../types';
 
-const prisma = new PrismaClient();
 
 export interface CreateLeaveRequestData {
   userId: string;
@@ -37,13 +36,12 @@ export interface ApprovalData {
 }
 
 export class LeaveService {
-  async createLeaveRequest(data: CreateLeaveRequestData, companyId: string): Promise<ApiResponse<any>> {
+  async createLeaveRequest(data: CreateLeaveRequestData, db: PrismaClient): Promise<ApiResponse<any>> {
     try {
       // Validate user belongs to company
-      const user = await prisma.user.findFirst({
+      const user = await db.user.findFirst({
         where: {
           id: data.userId,
-          companyId
         },
         include: {
           manager: true
@@ -69,7 +67,7 @@ export class LeaveService {
       const daysRequested = this.calculateDaysRequested(data.startDate, data.endDate, data.isHalfDay);
 
       // Check for overlapping leave requests
-      const overlappingLeave = await prisma.leaveRequest.findFirst({
+      const overlappingLeave = await db.leaveRequest.findFirst({
         where: {
           userId: data.userId,
           status: {
@@ -98,7 +96,7 @@ export class LeaveService {
       }
 
       // Check if dates fall on public holidays
-      const publicHolidays = await this.getPublicHolidaysInRange(companyId, data.startDate, data.endDate);
+      const publicHolidays = await this.getPublicHolidaysInRange(data.startDate, data.endDate, db);
       if (publicHolidays.length > 0) {
         return {
           success: false,
@@ -107,7 +105,7 @@ export class LeaveService {
       }
 
       // Create leave request
-      const leaveRequest = await prisma.leaveRequest.create({
+      const leaveRequest = await db.leaveRequest.create({
         data: {
           userId: data.userId,
           startDate: data.startDate,
@@ -156,7 +154,7 @@ export class LeaveService {
   }
 
   async getLeaveRequests(
-    companyId: string,
+    
     page: number = 1,
     limit: number = 10,
     filters: LeaveFilters = {}
@@ -164,7 +162,7 @@ export class LeaveService {
     try {
       const where: Prisma.LeaveRequestWhereInput = {
         user: {
-          companyId,
+
           ...(filters.managerId && { managerId: filters.managerId })
         },
         ...(filters.userId && { userId: filters.userId }),
@@ -195,7 +193,7 @@ export class LeaveService {
 
       const skip = (page - 1) * limit;
       const [data, total] = await Promise.all([
-        prisma.leaveRequest.findMany({
+        db.leaveRequest.findMany({
           where,
           include: {
             user: {
@@ -264,7 +262,7 @@ export class LeaveService {
           skip,
           take: limit
         }),
-        prisma.leaveRequest.count({ where })
+        db.leaveRequest.count({ where })
       ]);
 
       const pagination = {
@@ -304,11 +302,11 @@ export class LeaveService {
     }
   }
 
-  async getLeaveTypes(companyId: string): Promise<ApiResponse<any[]>> {
+  async getLeaveTypes(): Promise<ApiResponse<any[]>> {
     try {
-      const leaveTypes = await prisma.leaveType.findMany({
+      const leaveTypes = await db.leaveType.findMany({
         where: { 
-          companyId,
+
           isActive: true 
         },
         select: {
@@ -336,13 +334,12 @@ export class LeaveService {
     }
   }
 
-  async getLeaveBalances(userId: string, companyId: string): Promise<ApiResponse<any>> {
+  async getLeaveBalances(userId: string): Promise<ApiResponse<any>> {
     try {
       // Validate user exists and belongs to company
-      const user = await prisma.user.findFirst({
+      const user = await db.user.findFirst({
         where: {
           id: userId,
-          companyId
         }
       });
 
@@ -356,7 +353,7 @@ export class LeaveService {
       const currentYear = new Date().getFullYear();
 
       // Get employee leave balances for the current year
-      const leaveBalances = await prisma.employeeLeaveBalance.findMany({
+      const leaveBalances = await db.employeeLeaveBalance.findMany({
         where: {
           userId,
           year: currentYear,
@@ -410,13 +407,12 @@ export class LeaveService {
     }
   }
 
-  async getLeaveRequestById(leaveRequestId: string, companyId: string): Promise<ApiResponse<any>> {
+  async getLeaveRequestById(leaveRequestId: string): Promise<ApiResponse<any>> {
     try {
-      const leaveRequest = await prisma.leaveRequest.findFirst({
+      const leaveRequest = await db.leaveRequest.findFirst({
         where: {
           id: leaveRequestId,
           user: {
-            companyId
           }
         },
         include: {
@@ -516,17 +512,16 @@ export class LeaveService {
   async updateLeaveRequest(
     leaveRequestId: string,
     data: UpdateLeaveRequestData,
-    companyId: string,
+    
     userId: string
   ): Promise<ApiResponse<any>> {
     try {
       // Check if leave request exists and user can modify it
-      const existingLeave = await prisma.leaveRequest.findFirst({
+      const existingLeave = await db.leaveRequest.findFirst({
         where: {
           id: leaveRequestId,
           userId,
           user: {
-            companyId
           },
           status: 'PENDING' // Only pending requests can be modified
         }
@@ -554,7 +549,7 @@ export class LeaveService {
         ...(daysRequested !== existingLeave.daysRequested && { daysRequested })
       };
 
-      const updatedLeave = await prisma.leaveRequest.update({
+      const updatedLeave = await db.leaveRequest.update({
         where: { id: leaveRequestId },
         data: updateData,
         include: {
@@ -585,14 +580,13 @@ export class LeaveService {
     }
   }
 
-  async cancelLeaveRequest(leaveRequestId: string, companyId: string, userId: string): Promise<ApiResponse<null>> {
+  async cancelLeaveRequest(leaveRequestId: string, userId: string): Promise<ApiResponse<null>> {
     try {
-      const leaveRequest = await prisma.leaveRequest.findFirst({
+      const leaveRequest = await db.leaveRequest.findFirst({
         where: {
           id: leaveRequestId,
           userId,
           user: {
-            companyId
           },
           status: {
             in: ['PENDING', 'MANAGER_APPROVED', 'HR_APPROVED']
@@ -607,7 +601,7 @@ export class LeaveService {
         };
       }
 
-      await prisma.leaveRequest.update({
+      await db.leaveRequest.update({
         where: { id: leaveRequestId },
         data: {
           status: 'CANCELLED',
@@ -633,15 +627,13 @@ export class LeaveService {
     leaveRequestId: string,
     approverId: string,
     approverRole: string,
-    approvalData: ApprovalData,
-    companyId: string
+    approvalData: ApprovalData
   ): Promise<ApiResponse<any>> {
     try {
-      const leaveRequest = await prisma.leaveRequest.findFirst({
+      const leaveRequest = await db.leaveRequest.findFirst({
         where: {
           id: leaveRequestId,
           user: {
-            companyId
           }
         },
         include: {
@@ -686,7 +678,7 @@ export class LeaveService {
         })
       };
 
-      const updatedLeave = await prisma.leaveRequest.update({
+      const updatedLeave = await db.leaveRequest.update({
         where: { id: leaveRequestId },
         data: updateData,
         include: {
@@ -755,15 +747,13 @@ export class LeaveService {
     leaveRequestId: string,
     rejectorId: string,
     rejectorRole: string,
-    rejectionReason: string,
-    companyId: string
+    rejectionReason: string
   ): Promise<ApiResponse<any>> {
     try {
-      const leaveRequest = await prisma.leaveRequest.findFirst({
+      const leaveRequest = await db.leaveRequest.findFirst({
         where: {
           id: leaveRequestId,
           user: {
-            companyId
           }
         }
       });
@@ -784,7 +774,7 @@ export class LeaveService {
         };
       }
 
-      const updatedLeave = await prisma.leaveRequest.update({
+      const updatedLeave = await db.leaveRequest.update({
         where: { id: leaveRequestId },
         data: {
           status: 'REJECTED',
@@ -838,24 +828,24 @@ export class LeaveService {
     }
   }
 
-  async getLeaveStats(companyId: string, userId?: string): Promise<ApiResponse<any>> {
+  async getLeaveStats(, userId?: string): Promise<ApiResponse<any>> {
     try {
       const where: Prisma.LeaveRequestWhereInput = {
         user: {
-          companyId,
+
           ...(userId && { id: userId })
         }
       };
 
       const [totalRequests, pendingRequests, approvedRequests, rejectedRequests] = await Promise.all([
-        prisma.leaveRequest.count({ where }),
-        prisma.leaveRequest.count({ where: { ...where, status: 'PENDING' } }),
-        prisma.leaveRequest.count({ where: { ...where, status: 'APPROVED' } }),
-        prisma.leaveRequest.count({ where: { ...where, status: 'REJECTED' } })
+        db.leaveRequest.count({ where }),
+        db.leaveRequest.count({ where: { ...where, status: 'PENDING' } }),
+        db.leaveRequest.count({ where: { ...where, status: 'APPROVED' } }),
+        db.leaveRequest.count({ where: { ...where, status: 'REJECTED' } })
       ]);
 
       // Get leave type breakdown
-      const leaveTypeStats = await prisma.leaveRequest.groupBy({
+      const leaveTypeStats = await db.leaveRequest.groupBy({
         by: ['leaveTypeId'],
         where: { ...where, status: 'APPROVED' },
         _sum: {
@@ -943,10 +933,10 @@ export class LeaveService {
     }
   }
 
-  private async getPublicHolidaysInRange(companyId: string, startDate: Date, endDate: Date): Promise<any[]> {
-    return await prisma.publicHoliday.findMany({
+  private async getPublicHolidaysInRange(, startDate: Date, endDate: Date): Promise<any[]> {
+    return await db.publicHoliday.findMany({
       where: {
-        companyId,
+
         date: {
           gte: startDate,
           lte: endDate
@@ -959,15 +949,14 @@ export class LeaveService {
     leaveRequestIds: string[],
     approverId: string,
     approverRole: string,
-    approvalData: ApprovalData,
-    companyId: string
+    approvalData: ApprovalData
   ): Promise<ApiResponse<any>> {
     try {
       const results = [];
       const errors = [];
 
       for (const leaveRequestId of leaveRequestIds) {
-        const result = await this.approveLeaveRequest(leaveRequestId, approverId, approverRole, approvalData, companyId);
+        const result = await this.approveLeaveRequest(leaveRequestId, approverId, approverRole, approvalData, db);
         if (result.success) {
           results.push(result.data);
         } else {
@@ -994,15 +983,14 @@ export class LeaveService {
     leaveRequestIds: string[],
     rejectorId: string,
     rejectorRole: string,
-    rejectionReason: string,
-    companyId: string
+    rejectionReason: string
   ): Promise<ApiResponse<any>> {
     try {
       const results = [];
       const errors = [];
 
       for (const leaveRequestId of leaveRequestIds) {
-        const result = await this.rejectLeaveRequest(leaveRequestId, rejectorId, rejectorRole, rejectionReason, companyId);
+        const result = await this.rejectLeaveRequest(leaveRequestId, rejectorId, rejectorRole, rejectionReason, db);
         if (result.success) {
           results.push(result.data);
         } else {
@@ -1042,7 +1030,7 @@ export class LeaveService {
 
       const currentYear = new Date().getFullYear();
       
-      const balance = await prisma.employeeLeaveBalance.findUnique({
+      const balance = await db.employeeLeaveBalance.findUnique({
         where: {
           userId_leaveTypeId_year: {
             userId,
@@ -1097,7 +1085,7 @@ export class LeaveService {
     try {
       const currentYear = new Date().getFullYear();
       
-      const balance = await prisma.employeeLeaveBalance.findUnique({
+      const balance = await db.employeeLeaveBalance.findUnique({
         where: {
           userId_leaveTypeId_year: {
             userId,
@@ -1118,7 +1106,7 @@ export class LeaveService {
       
       const newRemainingDays = balance.totalDays - newUsedDays;
 
-      await prisma.employeeLeaveBalance.update({
+      await db.employeeLeaveBalance.update({
         where: {
           userId_leaveTypeId_year: {
             userId,

@@ -8,11 +8,6 @@ const payrollService = new PayrollService();
 export class PayrollController {
   async createPayroll(req: Request, res: Response) {
     try {
-      const companyId = req.user?.companyId;
-      if (!companyId) {
-        return res.status(401).json(errorResponse('Company ID not found'));
-      }
-
       const {
         userId,
         month,
@@ -33,7 +28,7 @@ export class PayrollController {
         deductions,
         overtime,
         bonus
-      }, companyId);
+      });
 
       if (!result.success) {
         return res.status(400).json(errorResponse(result.message));
@@ -48,11 +43,6 @@ export class PayrollController {
 
   async getPayrolls(req: Request, res: Response) {
     try {
-      const companyId = req.user?.companyId;
-      if (!companyId) {
-        return res.status(401).json(errorResponse('Company ID not found'));
-      }
-
       const {
         userId,
         month,
@@ -94,7 +84,6 @@ export class PayrollController {
 
       const result = await payrollService.getPayrolls(
         filters,
-        companyId,
         parseInt(page as string),
         parseInt(limit as string)
       );
@@ -112,11 +101,6 @@ export class PayrollController {
 
   async getPayrollById(req: Request, res: Response) {
     try {
-      const companyId = req.user?.companyId;
-      if (!companyId) {
-        return res.status(401).json(errorResponse('Company ID not found'));
-      }
-
       const { id } = req.params;
       const userRole = req.user?.role;
       const currentUserId = req.user?.id;
@@ -125,7 +109,7 @@ export class PayrollController {
         return res.status(400).json(errorResponse('ID is required'));
       }
 
-      const result = await payrollService.getPayrollById(id, companyId);
+      const result = await payrollService.getPayrollById(id);
 
       if (!result.success) {
         return res.status(404).json(errorResponse(result.message));
@@ -138,7 +122,7 @@ export class PayrollController {
 
       if (userRole === 'MANAGER') {
         // Check if the employee is under this manager
-        const employee = await payrollService.getPayrollById(id, companyId);
+        const employee = await payrollService.getPayrollById(id);
         if (!employee.success || employee.data.user.managerId !== currentUserId) {
           return res.status(403).json(errorResponse('Access denied'));
         }
@@ -153,11 +137,6 @@ export class PayrollController {
 
   async updatePayroll(req: Request, res: Response) {
     try {
-      const companyId = req.user?.companyId;
-      if (!companyId) {
-        return res.status(401).json(errorResponse('Company ID not found'));
-      }
-
       const { id } = req.params;
       const userRole = req.user?.role;
 
@@ -188,9 +167,7 @@ export class PayrollController {
           overtime,
           bonus,
           status
-        },
-        companyId
-      );
+        },;
 
       if (!result.success) {
         return res.status(400).json(errorResponse(result.message));
@@ -205,11 +182,6 @@ export class PayrollController {
 
   async deletePayroll(req: Request, res: Response) {
     try {
-      const companyId = req.user?.companyId;
-      if (!companyId) {
-        return res.status(401).json(errorResponse('Company ID not found'));
-      }
-
       const { id } = req.params;
       const userRole = req.user?.role;
 
@@ -221,7 +193,7 @@ export class PayrollController {
         return res.status(400).json(errorResponse('ID is required'));
       }
 
-      const result = await payrollService.deletePayroll(id, companyId);
+      const result = await payrollService.deletePayroll(id);
 
       if (!result.success) {
         return res.status(400).json(errorResponse(result.message));
@@ -236,11 +208,6 @@ export class PayrollController {
 
   async getPayrollStats(req: Request, res: Response) {
     try {
-      const companyId = req.user?.companyId;
-      if (!companyId) {
-        return res.status(401).json(errorResponse('Company ID not found'));
-      }
-
       const userRole = req.user?.role;
 
       // Only HR and Admin can view payroll statistics
@@ -250,9 +217,7 @@ export class PayrollController {
 
       const { year } = req.query;
 
-      const result = await payrollService.getPayrollStats(
-        companyId,
-        year ? parseInt(year as string) : undefined
+      const result = await payrollService.getPayrollStats(year ? parseInt(year as string) : undefined
       );
 
       if (!result.success) {
@@ -268,11 +233,6 @@ export class PayrollController {
 
   async bulkProcessPayrolls(req: Request, res: Response) {
     try {
-      const companyId = req.user?.companyId;
-      if (!companyId) {
-        return res.status(401).json(errorResponse('Company ID not found'));
-      }
-
       const userRole = req.user?.role;
 
       // Only HR and Admin can process payrolls
@@ -286,7 +246,7 @@ export class PayrollController {
         return res.status(400).json(errorResponse('Payroll IDs array is required'));
       }
 
-      const result = await payrollService.bulkProcessPayrolls(payrollIds, companyId);
+      const result = await payrollService.bulkProcessPayrolls(payrollIds);
 
       if (!result.success) {
         return res.status(400).json(errorResponse(result.message));
@@ -301,11 +261,6 @@ export class PayrollController {
 
   async bulkPayPayrolls(req: Request, res: Response) {
     try {
-      const companyId = req.user?.companyId;
-      if (!companyId) {
-        return res.status(401).json(errorResponse('Company ID not found'));
-      }
-
       const userRole = req.user?.role;
 
       // Only HR and Admin can mark payrolls as paid
@@ -319,7 +274,7 @@ export class PayrollController {
         return res.status(400).json(errorResponse('Payroll IDs array is required'));
       }
 
-      const result = await payrollService.bulkPayPayrolls(payrollIds, companyId);
+      const result = await payrollService.bulkPayPayrolls(payrollIds);
 
       if (!result.success) {
         return res.status(400).json(errorResponse(result.message));
@@ -334,11 +289,6 @@ export class PayrollController {
 
   async sendPayrollEmail(req: Request, res: Response) {
     try {
-      const companyId = req.user?.companyId;
-      if (!companyId) {
-        return res.status(401).json(errorResponse('Company ID not found'));
-      }
-
       const userRole = req.user?.role;
 
       // Only HR and Admin can send payroll emails
@@ -351,7 +301,7 @@ export class PayrollController {
         return res.status(400).json(errorResponse('ID is required'));
       }
 
-      const result = await payrollService.sendPayrollEmail(id, companyId);
+      const result = await payrollService.sendPayrollEmail(id);
 
       if (!result.success) {
         return res.status(400).json(errorResponse(result.message));
@@ -366,11 +316,6 @@ export class PayrollController {
 
   async generatePayrolls(req: Request, res: Response) {
     try {
-      const companyId = req.user?.companyId;
-      if (!companyId) {
-        return res.status(401).json(errorResponse('Company ID not found'));
-      }
-
       const userRole = req.user?.role;
 
       // Only HR and Admin can generate payrolls
@@ -378,7 +323,7 @@ export class PayrollController {
         return res.status(403).json(errorResponse('Access denied. Only HR and Admin can generate payrolls'));
       }
 
-      const result = await payrollService.generatePayrollsForCompany(companyId);
+      const result = await payrollService.generatePayrollsForCompany(getDb(req));
 
       if (!result.success) {
         return res.status(400).json(errorResponse(result.message));
@@ -393,11 +338,6 @@ export class PayrollController {
 
   async processPayrolls(req: Request, res: Response) {
     try {
-      const companyId = req.user?.companyId;
-      if (!companyId) {
-        return res.status(401).json(errorResponse('Company ID not found'));
-      }
-
       const userRole = req.user?.role;
 
       // Only HR and Admin can process payrolls
@@ -405,7 +345,7 @@ export class PayrollController {
         return res.status(403).json(errorResponse('Access denied. Only HR and Admin can process payrolls'));
       }
 
-      const result = await payrollService.processPayrollsForCompany(companyId);
+      const result = await payrollService.processPayrollsForCompany(getDb(req));
 
       if (!result.success) {
         return res.status(400).json(errorResponse(result.message));

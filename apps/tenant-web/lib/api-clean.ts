@@ -38,7 +38,6 @@ export interface User {
   firstName: string;
   lastName: string;
   role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
-  companyId: string;
   avatar?: string;
   departmentId?: string;
   position?: string;
@@ -97,7 +96,6 @@ export interface RegisterRequest {
   firstName: string;
   lastName: string;
   role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
-  companyId: string;
   departmentId?: string;
   position?: string;
   phone?: string;
@@ -138,7 +136,6 @@ export interface FilterQuery {
   status?: string;
   role?: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
   departmentId?: string;
-  companyId?: string;
   projectId?: string;
   userId?: string;
   type?: string;

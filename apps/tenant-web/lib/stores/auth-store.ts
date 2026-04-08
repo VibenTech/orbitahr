@@ -7,13 +7,14 @@ import { redirectToLogin } from '@/lib/auth-redirect'
 
 interface AuthState {
   // State
+  tenantSlug: string | null
   user: User | null
   isLoading: boolean
   isAuthenticated: boolean
   isInitialized: boolean
 
   // Actions
-  login: (email: string, password: string) => Promise<boolean>
+  login: (email: string, password: string, slug?: string) => Promise<boolean>
   logout: () => Promise<void>
   updateUser: (updates: Partial<User>) => Promise<void>
   verifyToken: () => Promise<boolean>
@@ -26,6 +27,7 @@ export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
       // Initial state
+      tenantSlug: null,
       user: null,
       isLoading: false,
       isAuthenticated: false,
@@ -40,25 +42,30 @@ export const useAuthStore = create<AuthState>()(
       },
 
       // Actions
-      login: async (email: string, password: string) => {
+      login: async (email: string, password: string, slug?: string) => {
         set({ isLoading: true })
 
         try {
+          // Store slug in cookie before request so api.ts includes X-Tenant-Slug
+          if (slug && typeof window !== 'undefined') {
+            Cookies.set('tenant_slug', slug, { expires: 30, sameSite: 'strict' })
+          }
+
           const response = await apiClient.login(email, password)
-          
+
           if (response.success && response.data) {
             const { user, token } = response.data
-            
-            // Store token in cookie with 7 days expiration
+
             if (typeof window !== 'undefined') {
-              Cookies.set('auth_token', token, { 
-                expires: 7, // 7 days
-                secure: process.env.NODE_ENV === 'production',
+              Cookies.set('auth_token', token, {
+                expires: 7,
+                secure: process.env['NODE_ENV'] === 'production',
                 sameSite: 'strict'
               })
             }
-            
+
             set({
+              tenantSlug: slug || null,
               user,
               isLoading: false,
               isAuthenticated: true,

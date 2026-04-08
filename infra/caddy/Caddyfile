@@ -1,0 +1,60 @@
+# ─────────────────────────────────────────────────────────────────────
+# WorkSyncPro — Caddyfile
+#
+# Subdomain routing:
+#   worksyncpro.com             → public-web (marketing)
+#   www.worksyncpro.com         → public-web
+#   admin.worksyncpro.com       → admin-web  (platform admin)
+#   api.worksyncpro.com         → public-api
+#   platform-api.worksyncpro.com → platform-api
+#   *.worksyncpro.com           → tenant-web  (catch-all for tenants)
+#   api.*.worksyncpro.com       → tenant-api  (tenant API calls)
+#
+# For wildcard TLS, set DNS challenge via CADDY_ACME_* env vars.
+# ─────────────────────────────────────────────────────────────────────
+
+{
+  email {$ACME_EMAIL:admin@worksyncpro.com}
+  # Uncomment for staging during setup:
+  # acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
+}
+
+# ── Marketing site ────────────────────────────────────────────────────
+worksyncpro.com, www.worksyncpro.com {
+  reverse_proxy public-web:3002
+}
+
+# ── Public API (demo form, tenant lookup) ─────────────────────────────
+api.worksyncpro.com {
+  reverse_proxy public-api:4000
+}
+
+# ── Platform admin UI ────────────────────────────────────────────────
+admin.worksyncpro.com {
+  reverse_proxy admin-web:3003
+}
+
+# ── Platform API (admin API calls) ───────────────────────────────────
+platform-api.worksyncpro.com {
+  reverse_proxy platform-api:4001
+}
+
+# ── Tenant API — api.<slug>.worksyncpro.com ───────────────────────────
+# Caddy extracts the second-level subdomain (the tenant slug) and sets
+# X-Tenant-Slug before forwarding to tenant-api.
+api.*.worksyncpro.com {
+  @has_slug expression `{http.request.host}` matches `^api\.([a-z0-9-]+)\.worksyncpro\.com$`
+
+  # Extract slug from hostname: api.<slug>.worksyncpro.com
+  rewrite * {path}
+  header_up X-Tenant-Slug {http.request.host.labels.2}
+
+  reverse_proxy tenant-api:4002
+}
+
+# ── Tenant web app — <slug>.worksyncpro.com ──────────────────────────
+*.worksyncpro.com {
+  # Set X-Tenant-Slug header so tenant-web can pick it up server-side
+  header_up X-Tenant-Slug {http.request.host.labels.1}
+  reverse_proxy tenant-web:3000
+}

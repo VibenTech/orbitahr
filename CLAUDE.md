@@ -1,111 +1,168 @@
 # WorkSyncPro — Claude Instructions
 
 ## Project Overview
-WorkSyncPro is a full-stack HRMS (Human Resource Management System) with:
-- **Backend**: `backend/` — Bun + Express.js + TypeScript + PostgreSQL + Prisma ORM
-- **Frontend**: `frontend/` — Next.js 14 (App Router) + TypeScript + Radix UI (shadcn/ui)
-- **Infra**: Docker Compose for local dev, Resend for emails
+WorkSyncPro is a **multi-tenant SaaS HRMS** built as a Bun monorepo. Each tenant gets an isolated PostgreSQL database — there is no `companyId` anywhere in tenant code. The monorepo contains separate apps and services.
+
+```
+apps/
+  tenant-web/      Next.js 14 — HRMS UI (shadcn/ui)
+  public-web/      Next.js 15 — marketing site
+  admin-web/       Next.js 15 — platform super-admin UI
+
+services/
+  tenant-api/      Bun + Express — all HRMS endpoints (port 4002)
+  platform-api/    Bun + Express — tenant management (port 4001)
+  public-api/      Bun + Express — public endpoints (port 4000)
+  provisioning-engine/ Bun + Express — DB provisioning (port 5000)
+
+packages/
+  shared-types/    TypeScript types
+  shared-middleware/ getTenantDb, requirePlatformAuth, featureFlags
+  prisma-master/   Prisma schema for master DB
+  prisma-tenant/   Prisma schema for each tenant DB
+```
 
 ## Critical: Use Bun, Not Node/npm/pnpm
 - Always use `bun` / `bunx` — never `node`, `npm`, `npx`, or `pnpm`
-- Frontend uses Next.js scripts (`next dev`, `next build`) — run via `bun run dev`
+- Exception: Next.js standalone server (`node server.js`) in Docker images
 
 ## Build & Dev Commands
 
-### Backend (`cd backend`)
+### tenant-api (`cd services/tenant-api`)
 ```bash
-bun run dev          # dev server with hot reload
+bun run dev          # dev server with hot reload (port 4002)
 bun run start        # production
-bun run build        # compile to dist/
 bunx prisma generate # generate Prisma client
 bunx prisma db push  # push schema to DB
 bun run db:seed      # seed demo data
 bun run db:setup     # full DB setup
-bun run db:studio    # open Prisma Studio
 ```
 
-### Frontend (`cd frontend`)
+### platform-api / public-api / provisioning-engine
 ```bash
-bun run dev          # Next.js dev server (port 3000)
+bun src/index.ts     # run directly
+```
+
+### Apps (`cd apps/<app-name>`)
+```bash
+bun run dev          # Next.js dev server
 bun run build        # production build
 bun run lint         # ESLint
 ```
 
 ### Full Stack
 ```bash
-docker compose up    # starts all services
+docker compose up -d    # starts all services
 ```
 
-## Architecture
+## Architecture — Tenant Isolation
 
-### Backend Structure
-```
-backend/src/
-  config/       # DB, env, Resend config
-  controllers/  # Route handlers (thin — delegate to services)
-  middleware/   # Auth (JWT), rate limiting, validation
-  routes/       # Express routers
-  services/     # Business logic (fat — all logic goes here)
-  types/        # TypeScript interfaces/types
-  utils/        # seed.ts, db-setup.ts, helpers
-  jobs/         # node-cron scheduled jobs
-  app.ts        # Express app setup
-  server.ts     # Server entry point
-```
+**The database connection IS the tenant boundary.** No `companyId` exists on any model.
 
-### Frontend Structure
-```
-frontend/
-  app/          # Next.js App Router pages
-  components/   # Shared UI components (shadcn/ui based)
-  hooks/        # Custom React hooks
-  lib/          # Utilities, API client helpers
-  styles/       # Global CSS
-```
+1. Caddy receives a request for `<slug>.worksyncpro.com`
+2. Sets `X-Tenant-Slug: <slug>` header
+3. `getTenantDbMiddleware` (shared-middleware) reads the slug, looks up the Tenant in master DB, resolves/caches a PrismaClient for that tenant's DB, attaches it to `req.db`
+4. Controllers call `getDb(req)` to get the scoped client
+5. All service methods accept `db: PrismaClient` as their **last parameter**
+
+In local dev (no Caddy): tenant-web login page has a "Workspace Slug" input field. The slug is stored as a cookie and sent as `X-Tenant-Slug` on every API request.
 
 ## Key Conventions
 
-### Backend
-- Controllers stay thin — extract all logic to services
-- All routes require JWT middleware except `/api/auth/login`, `/api/auth/register`, `/health`
-- Use `express-validator` for all input validation in routes
-- Roles: `ADMIN > HR > MANAGER > EMPLOYEE` — check with role middleware
-- Prisma queries go in services, never in controllers or routes
-- Use `bcryptjs` for passwords, `jsonwebtoken` for JWT
-- Error responses: `{ success: false, message: string, errors?: array }`
-- Success responses: `{ success: true, data: any, message?: string }`
+### tenant-api Services
+```ts
+// ALL service methods follow this pattern — db is ALWAYS last
+async getEmployees(filters: EmployeeFilters, db: PrismaClient) {
+  return db.user.findMany({ where: filters });
+}
+```
 
-### Frontend
+### tenant-api Controllers
+```ts
+// Controllers extract db from req and pass it down
+export const listEmployees = async (req: Request, res: Response) => {
+  const db = getDb(req);   // throws 500 if req.db is not set
+  const data = await employeeService.getEmployees(filters, db);
+  res.json({ success: true, data });
+};
+```
+
+### Response format (tenant-api + platform-api)
+```ts
+// Success
+res.json({ success: true, data: result, message?: "..." });
+
+// Error
+res.status(400).json({ success: false, message: "...", errors?: [...] });
+```
+
+### Prisma
+- **Never** use `companyId` in where clauses — it doesn't exist
+- `attendanceRules` and `payrollSettings` are singletons per tenant: use `findFirst()` not `findUnique({ where: { companyId } })`
+- Always omit `password` from User queries using `select`
+- Use `prisma.$transaction([...])` for multi-step operations
+
+### platform-api / public-api
+- Use `masterPrisma` (connected to master DB) — not tenant DBs
+- Authentication via `PLATFORM_JWT_SECRET` (separate from tenant JWT)
+- `requirePlatformAuth` middleware protects all non-auth platform routes
+
+### Frontend — tenant-web
 - App Router only — no Pages Router patterns
 - Use shadcn/ui components from `components/ui/`
-- Custom hooks in `hooks/` for API calls and state
-- `lib/` for API client (fetch wrappers pointing to `http://localhost:3001`)
+- Custom hooks in `hooks/` for API calls
+- `lib/api.ts` — fetch wrapper, auto-injects `X-Tenant-Slug` and `Authorization` headers
+- `lib/stores/auth-store.ts` — Zustand store, persists token in cookie
 
-### Database (Prisma)
-- Schema at `backend/prisma/schema.prisma`
-- After schema changes: `bunx prisma generate` then `bunx prisma db push`
-- Main models: Company, Department, User, Attendance, LeaveRequest, Payroll, Project, Task, Message, Group
+### Frontend — admin-web
+- No shadcn/ui — plain Tailwind CSS
+- `lib/api.ts` — fetch wrapper, uses `platform_token` cookie
+- `lib/auth-store.ts` — Zustand store, hits `/api/platform/auth/login`
+- `components/shell.tsx` — shared sidebar + topbar layout component
 
-## Roles & Access
-| Role     | Access Level |
-|----------|-------------|
-| ADMIN    | Full access — all companies, users, payroll |
-| HR       | Employees, attendance, payroll, job postings |
-| MANAGER  | Own department — team, projects, tasks |
-| EMPLOYEE | Own profile, attendance, assigned tasks, leave requests |
+### Frontend — public-web
+- Server Components by default (`"use client"` only when needed)
+- No auth — public-facing only
+
+## Ports
+| Service | Port |
+|---|---|
+| tenant-web | 3000 |
+| public-web | 3002 |
+| admin-web | 3003 |
+| public-api | 4000 |
+| platform-api | 4001 |
+| tenant-api | 4002 |
+| provisioning-engine | 5000 |
+| master-db | 5432 |
+| tenant-db | 5433 |
+| redis | 6379 |
+
+## Roles & Access (within a tenant)
+| Role | Access |
+|---|---|
+| ADMIN | Full access within the tenant |
+| HR | Employees, attendance, payroll, job postings |
+| MANAGER | Own department — team, projects, tasks |
+| EMPLOYEE | Own profile, attendance, leave, assigned tasks |
+
+Platform super-admins log in to admin-web using a separate `PLATFORM_JWT_SECRET`-signed JWT. They never interact with tenant data directly — they manage the Tenant records in the master DB.
 
 ## Security Rules
-- Never expose password hashes in API responses (use Prisma `select` to omit)
-- Rate limiting is applied globally — don't bypass it in tests
-- JWT secret comes from `JWT_SECRET` env var — never hardcode
-- CORS is restricted to `FRONTEND_URL` env var in production
+- Never expose password hashes (`select` to omit in all User queries)
+- `JWT_SECRET` — signs tenant user tokens
+- `PLATFORM_JWT_SECRET` — signs platform admin tokens (never mix these)
+- `PROVISIONING_SECRET` — shared secret between platform-api and provisioning-engine
+- CORS restricted per service via env var
 
-## Environment Variables (backend `.env`)
+## Environment Variables
+See `.env.example` at repo root. Key vars:
+
 ```
-DATABASE_URL=postgresql://...
-JWT_SECRET=...
-PORT=3001
-NODE_ENV=development
-FRONTEND_URL=http://localhost:3000
-RESEND_API_KEY=...
+MASTER_DB_PASSWORD      # master PostgreSQL password
+TENANT_DB_PASSWORD      # tenant PostgreSQL password
+JWT_SECRET              # tenant JWT signing secret
+PLATFORM_JWT_SECRET     # platform admin JWT signing secret
+PROVISIONING_SECRET     # provisioning engine shared secret
+RESEND_API_KEY          # Resend email API key
 ```

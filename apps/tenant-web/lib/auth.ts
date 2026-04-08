@@ -16,7 +16,6 @@ export interface User {
   firstName: string
   lastName: string
   role: UserRole
-  companyId: string
   avatar?: string
   department: string
   position: string
@@ -40,7 +39,6 @@ export const mockUsers: Record<string, User> = {
     firstName: "John",
     lastName: "Admin",
     role: "admin",
-    companyId: "company-1",
     department: "IT",
     position: "System Administrator",
     isManager: true,
@@ -51,7 +49,6 @@ export const mockUsers: Record<string, User> = {
     firstName: "Sarah",
     lastName: "Manager",
     role: "manager",
-    companyId: "company-1",
     department: "Sales",
     position: "Sales Manager",
     isManager: true,
@@ -62,7 +59,6 @@ export const mockUsers: Record<string, User> = {
     firstName: "Emily",
     lastName: "HR",
     role: "hr",
-    companyId: "company-1",
     department: "Human Resources",
     position: "HR Specialist",
     isManager: false,
@@ -73,7 +69,6 @@ export const mockUsers: Record<string, User> = {
     firstName: "Mike",
     lastName: "Employee",
     role: "employee",
-    companyId: "company-1",
     department: "Engineering",
     position: "Software Developer",
     isManager: false,

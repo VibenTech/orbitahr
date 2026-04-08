@@ -55,7 +55,7 @@ export function useCreateDepartment() {
   const queryClient = useQueryClient()
   
   return useMutation({
-    mutationFn: async (departmentData: Omit<Department, 'id' | 'createdAt' | 'updatedAt' | 'companyId' | 'manager' | '_count'>) => {
+    mutationFn: async (departmentData: Omit<Department, 'id' | 'createdAt' | 'updatedAt' | 'manager' | '_count'>) => {
       const response = await apiClient.createDepartment(departmentData)
       if (!response.success) {
         throw new Error(response.message || 'Failed to create department')
@@ -76,7 +76,7 @@ export function useUpdateDepartment() {
   const queryClient = useQueryClient()
   
   return useMutation({
-    mutationFn: async ({ id, updates }: { id: string; updates: Partial<Omit<Department, 'id' | 'createdAt' | 'updatedAt' | 'companyId' | 'manager' | '_count'>> }) => {
+    mutationFn: async ({ id, updates }: { id: string; updates: Partial<Omit<Department, 'id' | 'createdAt' | 'updatedAt' | 'manager' | '_count'>> }) => {
       const response = await apiClient.updateDepartment(id, updates)
       if (!response.success) {
         throw new Error(response.message || 'Failed to update department')
@@ -226,7 +226,7 @@ export function useCreatePosition() {
   const queryClient = useQueryClient()
   
   return useMutation({
-    mutationFn: async (positionData: Omit<Position, 'id' | 'createdAt' | 'updatedAt' | 'companyId' | 'department' | '_count'>) => {
+    mutationFn: async (positionData: Omit<Position, 'id' | 'createdAt' | 'updatedAt' | 'department' | '_count'>) => {
       const response = await apiClient.createPosition(positionData)
       if (!response.success) {
         throw new Error(response.message || 'Failed to create position')
@@ -249,7 +249,7 @@ export function useUpdatePosition() {
   const queryClient = useQueryClient()
   
   return useMutation({
-    mutationFn: async ({ id, updates }: { id: string; updates: Partial<Omit<Position, 'id' | 'createdAt' | 'updatedAt' | 'companyId' | 'department' | '_count'>> }) => {
+    mutationFn: async ({ id, updates }: { id: string; updates: Partial<Omit<Position, 'id' | 'createdAt' | 'updatedAt' | 'department' | '_count'>> }) => {
       const response = await apiClient.updatePosition(id, updates)
       if (!response.success) {
         throw new Error(response.message || 'Failed to update position')

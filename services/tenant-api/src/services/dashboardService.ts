@@ -1,6 +1,4 @@
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import type { PrismaClient } from '@prisma/client';
 
 export interface DashboardStats {
   totalEmployees?: number;
@@ -50,389 +48,161 @@ export interface DashboardData {
 }
 
 export class DashboardService {
-  // Admin Dashboard Data
-  async getAdminDashboard(companyId: string): Promise<DashboardData> {
+  async getAdminDashboard(db: PrismaClient): Promise<DashboardData> {
     try {
-      // Get basic company stats
-      const totalEmployees = await prisma.user.count({
-        where: { companyId }
-      });
+      const totalEmployees = await db.user.count();
 
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const tomorrow = new Date(today);
-      tomorrow.setDate(tomorrow.getDate() + 1);
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
 
-      const todayAttendance = await prisma.attendance.count({
-        where: {
-          user: { companyId },
-          checkIn: {
-            gte: today,
-            lt: tomorrow
-          }
-        }
-      });
-
-      const pendingRequests = await prisma.leaveRequest.count({
-        where: {
-          user: { companyId },
-          status: 'PENDING'
-        }
-      });
-
-      const activeProjects = await prisma.project.count({
-        where: {
-          companyId,
-          status: 'IN_PROGRESS'
-        }
-      });
-
-      const totalDepartments = await prisma.department.count({
-        where: { companyId }
-      });
-
-      // Mock additional stats for now
-      const monthlyRevenue = 125000;
-      const upcomingHolidays = 3;
-      const systemAlerts = 2;
+      const todayAttendance = await db.attendance.count({ where: { checkIn: { gte: today, lt: tomorrow } } });
+      const pendingRequests = await db.leaveRequest.count({ where: { status: 'PENDING' } });
+      const activeProjects = await db.project.count({ where: { status: 'IN_PROGRESS' } });
+      const totalDepartments = await db.department.count();
 
       const stats: DashboardStats = {
-        totalEmployees,
-        todayAttendance,
-        pendingRequests,
-        activeProjects,
-        totalDepartments,
-        monthlyRevenue,
-        upcomingHolidays,
-        systemAlerts
+        totalEmployees, todayAttendance, pendingRequests, activeProjects, totalDepartments,
+        monthlyRevenue: 125000, upcomingHolidays: 3, systemAlerts: 2,
       };
 
-      // Get recent activities
-      const recentActivities = await this.getRecentActivities(companyId, 'admin');
-
-      return {
-        stats,
-        recentActivities
-      };
+      return { stats, recentActivities: await this.getRecentActivities('admin', undefined, db) };
     } catch (error) {
-      console.error('Error getting admin dashboard data:', error);
       throw new Error('Failed to fetch admin dashboard data');
     }
   }
 
-  // HR Dashboard Data
-  async getHRDashboard(companyId: string): Promise<DashboardData> {
+  async getHRDashboard(db: PrismaClient): Promise<DashboardData> {
     try {
-      const totalEmployees = await prisma.user.count({
-        where: { companyId }
-      });
+      const totalEmployees = await db.user.count();
+      const newHires = await db.user.count({ where: { createdAt: { gte: new Date(new Date().setMonth(new Date().getMonth() - 1)) } } });
+      const pendingLeaves = await db.leaveRequest.count({ where: { status: 'PENDING' } });
+      const activeJobPostings = await db.job.count({ where: { isActive: true } });
 
-      const newHires = await prisma.user.count({
-        where: {
-          companyId,
-          createdAt: {
-            gte: new Date(new Date().setMonth(new Date().getMonth() - 1))
-          }
-        }
-      });
-
-      const pendingLeaves = await prisma.leaveRequest.count({
-        where: {
-          user: { companyId },
-          status: 'PENDING'
-        }
-      });
-
-      const activeJobPostings = await prisma.job.count({
-        where: {
-          companyId,
-          isActive: true
-        }
-      });
-
-      // Calculate attendance rate
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const tomorrow = new Date(today);
-      tomorrow.setDate(tomorrow.getDate() + 1);
-
-      const todayAttendance = await prisma.attendance.count({
-        where: {
-          user: { companyId },
-          checkIn: {
-            gte: today,
-            lt: tomorrow
-          }
-        }
-      });
-
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
+      const todayAttendance = await db.attendance.count({ where: { checkIn: { gte: today, lt: tomorrow } } });
       const attendanceRate = totalEmployees > 0 ? Math.round((todayAttendance / totalEmployees) * 100) : 0;
 
       const stats: DashboardStats = {
-        totalEmployees,
-        newHires,
-        pendingLeaves,
-        activeJobPostings,
-        attendanceRate,
-        payrollProcessed: 98,
-        upcomingReviews: 15,
-        departmentCount: 8
+        totalEmployees, newHires, pendingLeaves, activeJobPostings, attendanceRate,
+        payrollProcessed: 98, upcomingReviews: 15, departmentCount: 8,
       };
 
-      const recentActivities = await this.getRecentActivities(companyId, 'hr');
-
-      return {
-        stats,
-        recentActivities
-      };
+      return { stats, recentActivities: await this.getRecentActivities('hr', undefined, db) };
     } catch (error) {
-      console.error('Error getting HR dashboard data:', error);
       throw new Error('Failed to fetch HR dashboard data');
     }
   }
 
-  // Manager Dashboard Data
-  async getManagerDashboard(managerId: string, companyId: string): Promise<DashboardData> {
+  async getManagerDashboard(managerId: string, db: PrismaClient): Promise<DashboardData> {
     try {
-      // Get team members (direct reports)
-      const teamMembers = await prisma.user.findMany({
-        where: {
-          companyId,
-          managerId
-        },
-        select: { id: true }
-      });
-
+      const teamMembers = await db.user.findMany({ where: { managerId }, select: { id: true } });
       const teamSize = teamMembers.length;
 
-      // Get today's team attendance
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const tomorrow = new Date(today);
-      tomorrow.setDate(tomorrow.getDate() + 1);
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
 
-      const teamAttendance = await prisma.attendance.count({
-        where: {
-          user: {
-            companyId,
-            managerId
-          },
-          checkIn: {
-            gte: today,
-            lt: tomorrow
-          }
-        }
+      const teamAttendance = await db.attendance.count({ where: { user: { managerId }, checkIn: { gte: today, lt: tomorrow } } });
+      const teamProjects = await db.project.count({
+        where: { OR: [{ createdById: managerId }, { users: { some: { userId: { in: teamMembers.map((m) => m.id) } } } }] },
       });
-
-      const teamProjects = await prisma.project.count({
-        where: {
-          companyId,
-          OR: [
-            { createdById: managerId },
-            { users: { some: { userId: { in: teamMembers.map(m => m.id) } } } }
-          ]
-        }
-      });
-
-      const pendingApprovals = await prisma.leaveRequest.count({
-        where: {
-          user: { managerId },
-          status: 'PENDING'
-        }
-      });
+      const pendingApprovals = await db.leaveRequest.count({ where: { user: { managerId }, status: 'PENDING' } });
 
       const stats: DashboardStats = {
-        teamSize,
-        teamAttendance,
-        teamProjects,
-        pendingApprovals,
-        teamProductivity: 87,
-        overdueTasks: 2,
-        upcomingDeadlines: 4,
-        teamSatisfaction: 4.2
+        teamSize, teamAttendance, teamProjects, pendingApprovals,
+        teamProductivity: 87, overdueTasks: 2, upcomingDeadlines: 4, teamSatisfaction: 4.2,
       };
 
-      const recentActivities = await this.getRecentActivities(companyId, 'manager', managerId);
-
-      return {
-        stats,
-        recentActivities
-      };
+      return { stats, recentActivities: await this.getRecentActivities('manager', managerId, db) };
     } catch (error) {
-      console.error('Error getting manager dashboard data:', error);
       throw new Error('Failed to fetch manager dashboard data');
     }
   }
 
-  // Employee Dashboard Data
-  async getEmployeeDashboard(employeeId: string, companyId: string): Promise<DashboardData> {
+  async getEmployeeDashboard(employeeId: string, db: PrismaClient): Promise<DashboardData> {
     try {
-      // Get employee's attendance for this week
       const startOfWeek = new Date();
-      startOfWeek.setDate(startOfWeek.getDate() - startOfWeek.getDay());
-      startOfWeek.setHours(0, 0, 0, 0);
+      startOfWeek.setDate(startOfWeek.getDate() - startOfWeek.getDay()); startOfWeek.setHours(0, 0, 0, 0);
+      const endOfWeek = new Date(startOfWeek); endOfWeek.setDate(endOfWeek.getDate() + 7);
 
-      const endOfWeek = new Date(startOfWeek);
-      endOfWeek.setDate(endOfWeek.getDate() + 7);
-
-      const weeklyAttendance = await prisma.attendance.findMany({
-        where: {
-          userId: employeeId,
-          checkIn: {
-            gte: startOfWeek,
-            lt: endOfWeek
-          }
-        },
-        select: {
-          checkIn: true,
-          checkOut: true
-        }
+      const weeklyAttendance = await db.attendance.findMany({
+        where: { userId: employeeId, checkIn: { gte: startOfWeek, lt: endOfWeek } },
+        select: { checkIn: true, checkOut: true },
       });
 
-      // Calculate hours this week
       let hoursThisWeek = 0;
-      weeklyAttendance.forEach(attendance => {
-        if (attendance.checkIn && attendance.checkOut) {
-          const checkIn = new Date(attendance.checkIn);
-          const checkOut = new Date(attendance.checkOut);
-          const hours = (checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60);
-          hoursThisWeek += hours;
+      for (const a of weeklyAttendance) {
+        if (a.checkIn && a.checkOut) {
+          hoursThisWeek += (a.checkOut.getTime() - a.checkIn.getTime()) / 3600000;
         }
-      });
+      }
 
-      // Calculate attendance rate for this month
-      const startOfMonth = new Date();
-      startOfMonth.setDate(1);
-      startOfMonth.setHours(0, 0, 0, 0);
-
-      const monthlyAttendance = await prisma.attendance.count({
-        where: {
-          userId: employeeId,
-          checkIn: {
-            gte: startOfMonth
-          }
-        }
-      });
-
-      const workingDaysThisMonth = Math.floor((new Date().getDate() / 7) * 5); // Rough calculation
+      const startOfMonth = new Date(); startOfMonth.setDate(1); startOfMonth.setHours(0, 0, 0, 0);
+      const monthlyAttendance = await db.attendance.count({ where: { userId: employeeId, checkIn: { gte: startOfMonth } } });
+      const workingDaysThisMonth = Math.floor((new Date().getDate() / 7) * 5);
       const attendanceRate = workingDaysThisMonth > 0 ? Math.round((monthlyAttendance / workingDaysThisMonth) * 100) : 0;
 
-      // Get employee's projects
-      const activeProjects = await prisma.project.count({
-        where: {
-          companyId,
-          users: {
-            some: { userId: employeeId }
-          },
-          status: 'IN_PROGRESS'
-        }
-      });
-
-      // Get leave balance (mock for now)
-      const leaveBalance = 12;
+      const activeProjects = await db.project.count({ where: { users: { some: { userId: employeeId } }, status: 'IN_PROGRESS' } });
 
       const stats: DashboardStats = {
-        hoursThisWeek: Math.round(hoursThisWeek * 10) / 10,
-        attendanceRate,
-        activeProjects,
-        leaveBalance,
-        pendingTasks: 3,
-        completedTasks: 15,
-        upcomingDeadlines: 2,
-        performanceScore: 4.3
+        hoursThisWeek: Math.round(hoursThisWeek * 10) / 10, attendanceRate, activeProjects,
+        leaveBalance: 12, pendingTasks: 3, completedTasks: 15, upcomingDeadlines: 2, performanceScore: 4.3,
       };
 
-      const recentActivities = await this.getRecentActivities(companyId, 'employee', employeeId);
-
-      return {
-        stats,
-        recentActivities
-      };
+      return { stats, recentActivities: await this.getRecentActivities('employee', employeeId, db) };
     } catch (error) {
-      console.error('Error getting employee dashboard data:', error);
       throw new Error('Failed to fetch employee dashboard data');
     }
   }
 
-  // Get recent activities based on role
-  private async getRecentActivities(companyId: string, role: string, userId?: string): Promise<DashboardActivity[]> {
+  private async getRecentActivities(role: string, userId: string | undefined, db: PrismaClient): Promise<DashboardActivity[]> {
     try {
       const activities: DashboardActivity[] = [];
 
-      // Get recent leave requests
-      const recentLeaves = await prisma.leaveRequest.findMany({
-        where: {
-          user: { companyId },
-          ...(role === 'manager' && userId ? { user: { managerId: userId } } : {}),
-          ...(role === 'employee' && userId ? { userId: userId } : {})
-        },
-        take: 3,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          user: {
-            select: { firstName: true, lastName: true }
-          }
-        }
-      });
+      const leaveWhere: any = {};
+      if (role === 'manager' && userId) leaveWhere.user = { managerId: userId };
+      if (role === 'employee' && userId) leaveWhere.userId = userId;
 
-      recentLeaves.forEach(leave => {
+      const recentLeaves = await db.leaveRequest.findMany({
+        where: leaveWhere, take: 3, orderBy: { createdAt: 'desc' },
+        include: { user: { select: { firstName: true, lastName: true } } },
+      });
+      for (const leave of recentLeaves) {
         activities.push({
           id: leave.id,
           action: `Leave request ${leave.status.toLowerCase()}`,
           user: `${leave.user.firstName} ${leave.user.lastName}`,
           time: this.getTimeAgo(leave.createdAt),
-          type: leave.status === 'ADMIN_APPROVED' ? 'success' : leave.status === 'REJECTED' ? 'error' : 'info'
+          type: leave.status === 'ADMIN_APPROVED' ? 'success' : leave.status === 'REJECTED' ? 'error' : 'info',
         });
-      });
+      }
 
-      // Get recent attendance records
-      const recentAttendance = await prisma.attendance.findMany({
-        where: {
-          user: { companyId },
-          ...(role === 'manager' && userId ? { user: { managerId: userId } } : {}),
-          ...(role === 'employee' && userId ? { userId: userId } : {})
-        },
-        take: 2,
-        orderBy: { checkIn: 'desc' },
-        include: {
-          user: {
-            select: { firstName: true, lastName: true }
-          }
-        }
-      });
+      const attendanceWhere: any = {};
+      if (role === 'manager' && userId) attendanceWhere.user = { managerId: userId };
+      if (role === 'employee' && userId) attendanceWhere.userId = userId;
 
-      recentAttendance.forEach(attendance => {
+      const recentAttendance = await db.attendance.findMany({
+        where: attendanceWhere, take: 2, orderBy: { checkIn: 'desc' },
+        include: { user: { select: { firstName: true, lastName: true } } },
+      });
+      for (const a of recentAttendance) {
         activities.push({
-          id: attendance.id,
-          action: 'Checked in',
-          user: `${attendance.user.firstName} ${attendance.user.lastName}`,
-          time: this.getTimeAgo(attendance.checkIn!),
-          type: 'success'
+          id: a.id, action: 'Checked in',
+          user: `${a.user.firstName} ${a.user.lastName}`,
+          time: this.getTimeAgo(a.checkIn!), type: 'success',
         });
-      });
+      }
 
-      // Sort by time and return top 5
-      return activities
-        .sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime())
-        .slice(0, 5);
-    } catch (error) {
-      console.error('Error getting recent activities:', error);
+      return activities.slice(0, 5);
+    } catch {
       return [];
     }
   }
 
   private getTimeAgo(date: Date): string {
-    const now = new Date();
-    const diffInMinutes = Math.floor((now.getTime() - date.getTime()) / (1000 * 60));
-
-    if (diffInMinutes < 60) {
-      return `${diffInMinutes} minutes ago`;
-    } else if (diffInMinutes < 1440) {
-      const hours = Math.floor(diffInMinutes / 60);
-      return `${hours} hour${hours > 1 ? 's' : ''} ago`;
-    } else {
-      const days = Math.floor(diffInMinutes / 1440);
-      return `${days} day${days > 1 ? 's' : ''} ago`;
-    }
+    const diffInMinutes = Math.floor((Date.now() - date.getTime()) / 60000);
+    if (diffInMinutes < 60) return `${diffInMinutes} minutes ago`;
+    if (diffInMinutes < 1440) { const h = Math.floor(diffInMinutes / 60); return `${h} hour${h > 1 ? 's' : ''} ago`; }
+    const d = Math.floor(diffInMinutes / 1440); return `${d} day${d > 1 ? 's' : ''} ago`;
   }
 }

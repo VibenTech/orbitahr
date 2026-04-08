@@ -4,8 +4,20 @@ import { redirectToLogin } from './auth-redirect'
 
 // Determine API base URL based on environment
 const getApiBaseUrl = () => {
-  // Default to environment variable or localhost
-  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+  return process.env['NEXT_PUBLIC_API_URL'] || 'http://localhost:3001';
+};
+
+// Get tenant slug from cookie (set at login) or subdomain
+const getTenantSlug = (): string => {
+  if (typeof window === 'undefined') return '';
+  // Check cookie first (for local dev / direct login)
+  const fromCookie = Cookies.get('tenant_slug');
+  if (fromCookie) return fromCookie;
+  // In production: extract from subdomain (e.g. acme.worksyncpro.com → acme)
+  const host = window.location.hostname;
+  const parts = host.split('.');
+  if (parts.length >= 3) return parts[0]!;
+  return '';
 };
 
 const API_BASE_URL = getApiBaseUrl();
@@ -39,7 +51,6 @@ export interface User {
   firstName: string;
   lastName: string;
   role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
-  companyId: string;
   avatar?: string;
   departmentId?: string;
   positionId?: string;
@@ -110,7 +121,6 @@ export interface RegisterRequest {
   firstName: string;
   lastName: string;
   role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
-  companyId: string;
   departmentId?: string;
   positionId?: string;
   phone?: string;
@@ -151,7 +161,6 @@ export interface FilterQuery {
   status?: string;
   role?: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
   departmentId?: string;
-  companyId?: string;
   projectId?: string;
   userId?: string;
   type?: string;
@@ -169,7 +178,6 @@ export interface PublicHoliday {
   date: string;
   description?: string;
   isRecurring: boolean;
-  companyId: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -177,7 +185,6 @@ export interface PublicHoliday {
 // Attendance Rules types
 export interface AttendanceRules {
   id: string;
-  companyId: string;
   standardCheckInTime: string;
   standardCheckOutTime: string;
   lateThreshold: string;
@@ -212,7 +219,6 @@ export interface Position {
   title: string
   description?: string
   departmentId?: string | null
-  companyId: string
   isActive: boolean
   createdAt: Date
   updatedAt: Date
@@ -268,10 +274,13 @@ class ApiClient {
     // Get token from cookies
     const token = typeof window !== 'undefined' ? Cookies.get('auth_token') : null;
     
+    const slug = getTenantSlug();
+
     const config: RequestInit = {
       headers: {
         'Content-Type': 'application/json',
         ...(token && { Authorization: `Bearer ${token}` }),
+        ...(slug && { 'X-Tenant-Slug': slug }),
         ...options.headers,
       },
       ...options,
@@ -928,14 +937,14 @@ class ApiClient {
     return this.request(`/api/departments/${id}`);
   }
 
-  async createDepartment(departmentData: Omit<Department, 'id' | 'createdAt' | 'updatedAt' | 'companyId' | 'manager' | '_count'>): Promise<ApiResponse<Department>> {
+  async createDepartment(departmentData: Omit<Department, 'id' | 'createdAt' | 'updatedAt' | 'manager' | '_count'>): Promise<ApiResponse<Department>> {
     return this.request('/api/departments', {
       method: 'POST',
       body: JSON.stringify(departmentData),
     });
   }
 
-  async updateDepartment(id: string, updates: Partial<Omit<Department, 'id' | 'createdAt' | 'updatedAt' | 'companyId' | 'manager' | '_count'>>): Promise<ApiResponse<Department>> {
+  async updateDepartment(id: string, updates: Partial<Omit<Department, 'id' | 'createdAt' | 'updatedAt' | 'manager' | '_count'>>): Promise<ApiResponse<Department>> {
     return this.request(`/api/departments/${id}`, {
       method: 'PUT',
       body: JSON.stringify(updates),
@@ -1041,14 +1050,14 @@ class ApiClient {
     return this.request(`/api/positions/${id}`);
   }
 
-  async createPosition(positionData: Omit<Position, 'id' | 'createdAt' | 'updatedAt' | 'companyId' | 'department' | '_count'>): Promise<ApiResponse<Position>> {
+  async createPosition(positionData: Omit<Position, 'id' | 'createdAt' | 'updatedAt' | 'department' | '_count'>): Promise<ApiResponse<Position>> {
     return this.request('/api/positions', {
       method: 'POST',
       body: JSON.stringify(positionData),
     });
   }
 
-  async updatePosition(id: string, updates: Partial<Omit<Position, 'id' | 'createdAt' | 'updatedAt' | 'companyId' | 'department' | '_count'>>): Promise<ApiResponse<Position>> {
+  async updatePosition(id: string, updates: Partial<Omit<Position, 'id' | 'createdAt' | 'updatedAt' | 'department' | '_count'>>): Promise<ApiResponse<Position>> {
     return this.request(`/api/positions/${id}`, {
       method: 'PUT',
       body: JSON.stringify(updates),

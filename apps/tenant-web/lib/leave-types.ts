@@ -8,7 +8,6 @@ export interface LeaveType {
   isPaid: boolean
   requiresApproval: boolean
   isActive: boolean
-  companyId: string
   createdAt: string
   updatedAt: string
 }

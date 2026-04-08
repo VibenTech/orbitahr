@@ -3,9 +3,8 @@ import type { Request, Response } from 'express';
 import { LeaveService, type CreateLeaveRequestData, type UpdateLeaveRequestData, type LeaveFilters, type ApprovalData } from '../services/leaveService';
 import { HolidayService } from '../services/holidayService';
 import { successResponse, errorResponse } from '../utils/response';
-import { PrismaClient } from '@prisma/client';
 
-const prisma = new PrismaClient();
+
 
 export class LeaveController {
   private leaveService: LeaveService;
@@ -19,7 +18,6 @@ export class LeaveController {
   // Leave Request Management
   createLeaveRequest = async (req: Request, res: Response): Promise<void> => {
     try {
-      const companyId = (req as any).user.companyId;
       const userId = (req as any).user.id;
       const userRole = (req as any).user.role as string;
 
@@ -42,11 +40,10 @@ export class LeaveController {
       
       // If it's a name (not a UUID), find the ID
       if (leaveTypeId && !leaveTypeId.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
-        const leaveType = await prisma.leaveType.findFirst({
+        const leaveType = await getDb(req).leaveType.findFirst({
           where: {
             name: leaveTypeId,
-            companyId: companyId
-          }
+                      }
         });
         
         if (!leaveType) {
@@ -67,7 +64,7 @@ export class LeaveController {
         halfDayType: req.body.halfDayType
       };
 
-      const result = await this.leaveService.createLeaveRequest(leaveData, companyId);
+      const result = await this.leaveService.createLeaveRequest(leaveData);
 
       if (result.success) {
         res.status(201).json(successResponse(result.data, result.message));
@@ -82,7 +79,6 @@ export class LeaveController {
 
   getLeaveRequests = async (req: Request, res: Response): Promise<void> => {
     try {
-      const companyId = (req as any).user.companyId;
       const page = parseInt(req.query.page as string) || 1;
       const limit = parseInt(req.query.limit as string) || 10;
       
@@ -96,7 +92,7 @@ export class LeaveController {
         search: req.query.search as string
       };
 
-      const result = await this.leaveService.getLeaveRequests(companyId, page, limit, filters);
+      const result = await this.leaveService.getLeaveRequests(page, limit, filters);
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message, result.pagination));
@@ -111,8 +107,7 @@ export class LeaveController {
 
   getLeaveTypes = async (req: Request, res: Response): Promise<void> => {
     try {
-      const companyId = (req as any).user.companyId;
-      const result = await this.leaveService.getLeaveTypes(companyId);
+      const result = await this.leaveService.getLeaveTypes(getDb(req));
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
       } else {
@@ -126,9 +121,8 @@ export class LeaveController {
 
   getLeaveBalances = async (req: Request, res: Response): Promise<void> => {
     try {
-      const companyId = (req as any).user.companyId;
       const { userId } = req.params as { userId: string };
-      const result = await this.leaveService.getLeaveBalances(userId, companyId);
+      const result = await this.leaveService.getLeaveBalances(userId);
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
       } else {
@@ -142,7 +136,6 @@ export class LeaveController {
 
   bulkApproveLeaveRequests = async (req: Request, res: Response): Promise<void> => {
     try {
-      const companyId = (req as any).user.companyId;
       const approverId = (req as any).user.id;
       const approverRole = (req as any).user.role;
       const { ids, comments } = req.body;
@@ -153,7 +146,7 @@ export class LeaveController {
       }
 
       const approvalData: ApprovalData = { comments };
-      const result = await this.leaveService.bulkApproveLeaveRequests(ids, approverId, approverRole, approvalData, companyId);
+      const result = await this.leaveService.bulkApproveLeaveRequests(ids, approverId, approverRole, approvalData);
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -168,7 +161,6 @@ export class LeaveController {
 
   bulkRejectLeaveRequests = async (req: Request, res: Response): Promise<void> => {
     try {
-      const companyId = (req as any).user.companyId;
       const rejectorId = (req as any).user.id;
       const rejectorRole = (req as any).user.role;
       const { ids, reason } = req.body;
@@ -183,7 +175,7 @@ export class LeaveController {
         return;
       }
 
-      const result = await this.leaveService.bulkRejectLeaveRequests(ids, rejectorId, rejectorRole, reason, companyId);
+      const result = await this.leaveService.bulkRejectLeaveRequests(ids, rejectorId, rejectorRole, reason);
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -199,9 +191,7 @@ export class LeaveController {
   getLeaveRequestById = async (req: Request, res: Response): Promise<void> => {
     try {
       const { id } = req.params as { id: string };
-      const companyId = (req as any).user.companyId;
-
-      const result = await this.leaveService.getLeaveRequestById(id, companyId);
+      const result = await this.leaveService.getLeaveRequestById(id);
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -217,7 +207,6 @@ export class LeaveController {
   updateLeaveRequest = async (req: Request, res: Response): Promise<void> => {
     try {
       const { id } = req.params as { id: string };
-      const companyId = (req as any).user.companyId;
       const userId = (req as any).user.id;
 
       const updateData: UpdateLeaveRequestData = {
@@ -229,7 +218,7 @@ export class LeaveController {
         halfDayType: req.body.halfDayType
       };
 
-      const result = await this.leaveService.updateLeaveRequest(id, updateData, companyId, userId);
+      const result = await this.leaveService.updateLeaveRequest(id, updateData, userId);
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -245,10 +234,9 @@ export class LeaveController {
   cancelLeaveRequest = async (req: Request, res: Response): Promise<void> => {
     try {
       const { id } = req.params as { id: string };
-      const companyId = (req as any).user.companyId;
       const userId = (req as any).user.id;
 
-      const result = await this.leaveService.cancelLeaveRequest(id, companyId, userId);
+      const result = await this.leaveService.cancelLeaveRequest(id, userId);
 
       if (result.success) {
         res.status(200).json(successResponse(null, result.message));
@@ -264,7 +252,6 @@ export class LeaveController {
   approveLeaveRequest = async (req: Request, res: Response): Promise<void> => {
     try {
       const { id } = req.params as { id: string };
-      const companyId = (req as any).user.companyId;
       const approverId = (req as any).user.id;
       const approverRole = (req as any).user.role;
 
@@ -272,7 +259,7 @@ export class LeaveController {
         comments: req.body.comments
       };
 
-      const result = await this.leaveService.approveLeaveRequest(id, approverId, approverRole, approvalData, companyId);
+      const result = await this.leaveService.approveLeaveRequest(id, approverId, approverRole, approvalData);
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -288,12 +275,11 @@ export class LeaveController {
   rejectLeaveRequest = async (req: Request, res: Response): Promise<void> => {
     try {
       const { id } = req.params as { id: string };
-      const companyId = (req as any).user.companyId;
       const rejectorId = (req as any).user.id;
       const rejectorRole = (req as any).user.role;
       const rejectionReason = req.body.rejectionReason;
 
-      const result = await this.leaveService.rejectLeaveRequest(id, rejectorId, rejectorRole, rejectionReason, companyId);
+      const result = await this.leaveService.rejectLeaveRequest(id, rejectorId, rejectorRole, rejectionReason);
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -308,10 +294,9 @@ export class LeaveController {
 
   getLeaveStats = async (req: Request, res: Response): Promise<void> => {
     try {
-      const companyId = (req as any).user.companyId;
       const userId = req.query.userId as string;
 
-      const result = await this.leaveService.getLeaveStats(companyId, userId);
+      const result = await this.leaveService.getLeaveStats(userId);
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -327,8 +312,6 @@ export class LeaveController {
   // Public Holiday Management
   createHoliday = async (req: Request, res: Response): Promise<void> => {
     try {
-      const companyId = (req as any).user.companyId;
-
       const holidayData = {
         name: req.body.name,
         date: req.body.date,
@@ -336,7 +319,7 @@ export class LeaveController {
         isRecurring: req.body.isRecurring
       };
 
-      const created = await this.holidayService.createHoliday({ ...holidayData, companyId });
+      const created = await this.holidayService.createHoliday({ ...holidayData });
       res.status(201).json(successResponse(created, 'Public holiday created successfully'));
     } catch (error) {
       console.error('Create holiday controller error:', error);
@@ -346,13 +329,10 @@ export class LeaveController {
 
   getHolidays = async (req: Request, res: Response): Promise<void> => {
     try {
-      const companyId = (req as any).user.companyId;
       const page = parseInt(req.query.page as string) || 1;
       const limit = parseInt(req.query.limit as string) || 10;
       
-      const result = await this.holidayService.getHolidays({
-        companyId,
-        page,
+      const result = await this.holidayService.getHolidays({ page,
         limit,
         search: (req.query.search as string) || undefined,
         year: req.query.year ? parseInt(req.query.year as string) : undefined,
@@ -369,9 +349,7 @@ export class LeaveController {
   getHolidayById = async (req: Request, res: Response): Promise<void> => {
     try {
       const { id } = req.params as { id: string };
-      const companyId = (req as any).user.companyId;
-
-      const holiday = await this.holidayService.getHolidayById(id, companyId);
+      const holiday = await this.holidayService.getHolidayById(id);
 
       if (holiday) {
         res.status(200).json(successResponse(holiday, 'Public holiday retrieved successfully'));
@@ -387,8 +365,6 @@ export class LeaveController {
   updateHoliday = async (req: Request, res: Response): Promise<void> => {
     try {
       const { id } = req.params as { id: string };
-      const companyId = (req as any).user.companyId;
-
       const updateData: any = {
         name: req.body.name,
         date: req.body.date,
@@ -396,7 +372,7 @@ export class LeaveController {
         isRecurring: req.body.isRecurring
       };
 
-      const updated = await this.holidayService.updateHoliday(id, updateData, companyId);
+      const updated = await this.holidayService.updateHoliday(id, updateData);
 
       if (updated) {
         res.status(200).json(successResponse(updated, 'Public holiday updated successfully'));
@@ -412,9 +388,7 @@ export class LeaveController {
   deleteHoliday = async (req: Request, res: Response): Promise<void> => {
     try {
       const { id } = req.params as { id: string };
-      const companyId = (req as any).user.companyId;
-
-      const ok = await this.holidayService.deleteHoliday(id, companyId);
+      const ok = await this.holidayService.deleteHoliday(id);
 
       if (ok) {
         res.status(200).json(successResponse(null, 'Public holiday deleted successfully'));
@@ -429,10 +403,9 @@ export class LeaveController {
 
   getUpcomingHolidays = async (req: Request, res: Response): Promise<void> => {
     try {
-      const companyId = (req as any).user.companyId;
       const limit = parseInt(req.query.limit as string) || 5;
 
-      const data = await this.holidayService.getUpcomingHolidays(companyId, limit);
+      const data = await this.holidayService.getUpcomingHolidays(limit);
       res.status(200).json(successResponse(data, 'Upcoming holidays retrieved successfully'));
     } catch (error) {
       console.error('Get upcoming holidays controller error:', error);
@@ -442,10 +415,9 @@ export class LeaveController {
 
   createRecurringHolidays = async (req: Request, res: Response): Promise<void> => {
     try {
-      const companyId = (req as any).user.companyId;
       const year = parseInt(req.body.year) || new Date().getFullYear();
 
-      const data = await this.holidayService.createRecurringHolidays(companyId, year);
+      const data = await this.holidayService.createRecurringHolidays(year);
       res.status(200).json(successResponse(data, `Recurring holidays ensured for ${year}`));
     } catch (error) {
       console.error('Create recurring holidays controller error:', error);

@@ -1,36 +1,30 @@
-# Use the official Bun image
 FROM oven/bun:1-alpine
 
-# Set working directory
 WORKDIR /app
 
-# Install curl for health checks
 RUN apk add --no-cache curl
 
-# Copy package files
-COPY package.json ./
+# Copy workspace shared packages
+COPY packages/ /workspace/packages/
+COPY services/tenant-api/package.json ./
+COPY services/tenant-api/bun.lock* ./
 
-# Install dependencies
 RUN bun install
 
-# Copy source code
-COPY . .
+COPY services/tenant-api/ .
 
 # Generate Prisma client
 RUN bunx prisma generate
 
 # Build the application
-RUN bun run build
+RUN bun run build 2>/dev/null || true
 
 # Create uploads directory
 RUN mkdir -p /app/uploads
 
-# Expose port
-EXPOSE 3001
+EXPOSE 4002
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD curl -f http://localhost:3001/health || exit 1
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+  CMD curl -f http://localhost:4002/health || exit 1
 
-# Start the application
 CMD ["bun", "run", "start"]

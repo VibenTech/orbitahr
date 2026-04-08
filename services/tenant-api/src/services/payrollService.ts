@@ -1,7 +1,6 @@
 import { PrismaClient, Prisma } from '@prisma/client';
 import type { ApiResponse, PaginatedResponse } from '../types';
 
-const prisma = new PrismaClient();
 
 export interface CreatePayrollData {
   userId: string;
@@ -33,13 +32,12 @@ export interface PayrollFilters {
 }
 
 export class PayrollService {
-  async createPayroll(data: CreatePayrollData, companyId: string): Promise<ApiResponse<any>> {
+  async createPayroll(data: CreatePayrollData, db: PrismaClient): Promise<ApiResponse<any>> {
     try {
       // Check if user exists and belongs to the company
-      const user = await prisma.user.findFirst({
+      const user = await db.user.findFirst({
         where: {
           id: data.userId,
-          companyId
         }
       });
 
@@ -51,7 +49,7 @@ export class PayrollService {
       }
 
       // Check if payroll already exists for this user, month, and year
-      const existingPayroll = await prisma.payroll.findUnique({
+      const existingPayroll = await db.payroll.findUnique({
         where: {
           userId_month_year: {
             userId: data.userId,
@@ -75,7 +73,7 @@ export class PayrollService {
         (data.bonus || 0) - 
         (data.deductions || 0);
 
-      const payroll = await prisma.payroll.create({
+      const payroll = await db.payroll.create({
         data: {
           userId: data.userId,
           month: data.month,
@@ -128,14 +126,13 @@ export class PayrollService {
 
   async getPayrolls(
     filters: PayrollFilters,
-    companyId: string,
+    
     page: number = 1,
     limit: number = 10
   ): Promise<PaginatedResponse<any>> {
     try {
       const where: Prisma.PayrollWhereInput = {
         user: {
-          companyId
         }
       };
 
@@ -168,7 +165,7 @@ export class PayrollService {
       const skip = (page - 1) * limit;
 
       const [payrolls, total] = await Promise.all([
-        prisma.payroll.findMany({
+        db.payroll.findMany({
           where,
           skip,
           take: limit,
@@ -201,7 +198,7 @@ export class PayrollService {
             }
           }
         }),
-        prisma.payroll.count({ where })
+        db.payroll.count({ where })
       ]);
 
       const totalPages = Math.ceil(total / limit);
@@ -234,13 +231,12 @@ export class PayrollService {
     }
   }
 
-  async getPayrollById(payrollId: string, companyId: string): Promise<ApiResponse<any>> {
+  async getPayrollById(payrollId: string): Promise<ApiResponse<any>> {
     try {
-      const payroll = await prisma.payroll.findFirst({
+      const payroll = await db.payroll.findFirst({
         where: {
           id: payrollId,
           user: {
-            companyId
           }
         },
         include: {
@@ -292,15 +288,13 @@ export class PayrollService {
 
   async updatePayroll(
     payrollId: string,
-    data: UpdatePayrollData,
-    companyId: string
+    data: UpdatePayrollData
   ): Promise<ApiResponse<any>> {
     try {
-      const existingPayroll = await prisma.payroll.findFirst({
+      const existingPayroll = await db.payroll.findFirst({
         where: {
           id: payrollId,
           user: {
-            companyId
           }
         }
       });
@@ -341,7 +335,7 @@ export class PayrollService {
         updateData.payDate = new Date();
       }
 
-      const updatedPayroll = await prisma.payroll.update({
+      const updatedPayroll = await db.payroll.update({
         where: { id: payrollId },
         data: updateData,
         include: {
@@ -384,13 +378,12 @@ export class PayrollService {
     }
   }
 
-  async deletePayroll(payrollId: string, companyId: string): Promise<ApiResponse<any>> {
+  async deletePayroll(payrollId: string): Promise<ApiResponse<any>> {
     try {
-      const payroll = await prisma.payroll.findFirst({
+      const payroll = await db.payroll.findFirst({
         where: {
           id: payrollId,
           user: {
-            companyId
           }
         }
       });
@@ -410,7 +403,7 @@ export class PayrollService {
         };
       }
 
-      await prisma.payroll.delete({
+      await db.payroll.delete({
         where: { id: payrollId }
       });
 
@@ -428,11 +421,10 @@ export class PayrollService {
     }
   }
 
-  async getPayrollStats(companyId: string, year?: number): Promise<ApiResponse<any>> {
+  async getPayrollStats(, year?: number): Promise<ApiResponse<any>> {
     try {
       const where: Prisma.PayrollWhereInput = {
         user: {
-          companyId
         }
       };
 
@@ -441,11 +433,11 @@ export class PayrollService {
       }
 
       const [totalPayrolls, pendingPayrolls, processedPayrolls, paidPayrolls, totalAmount] = await Promise.all([
-        prisma.payroll.count({ where }),
-        prisma.payroll.count({ where: { ...where, status: 'PENDING' } }),
-        prisma.payroll.count({ where: { ...where, status: 'PROCESSED' } }),
-        prisma.payroll.count({ where: { ...where, status: 'PAID' } }),
-        prisma.payroll.aggregate({
+        db.payroll.count({ where }),
+        db.payroll.count({ where: { ...where, status: 'PENDING' } }),
+        db.payroll.count({ where: { ...where, status: 'PROCESSED' } }),
+        db.payroll.count({ where: { ...where, status: 'PAID' } }),
+        db.payroll.aggregate({
           where: { ...where, status: 'PAID' },
           _sum: {
             netSalary: true
@@ -454,7 +446,7 @@ export class PayrollService {
       ]);
 
       // Get monthly breakdown
-      const monthlyBreakdown = await prisma.payroll.groupBy({
+      const monthlyBreakdown = await db.payroll.groupBy({
         by: ['month', 'year'],
         where: { ...where, status: 'PAID' },
         _sum: {
@@ -493,17 +485,15 @@ export class PayrollService {
   }
 
   async bulkProcessPayrolls(
-    payrollIds: string[],
-    companyId: string
+    payrollIds: string[]
   ): Promise<ApiResponse<any>> {
     try {
-      const result = await prisma.payroll.updateMany({
+      const result = await db.payroll.updateMany({
         where: {
           id: {
             in: payrollIds
           },
           user: {
-            companyId
           },
           status: 'PENDING'
         },
@@ -529,17 +519,15 @@ export class PayrollService {
   }
 
   async bulkPayPayrolls(
-    payrollIds: string[],
-    companyId: string
+    payrollIds: string[]
   ): Promise<ApiResponse<any>> {
     try {
-      const result = await prisma.payroll.updateMany({
+      const result = await db.payroll.updateMany({
         where: {
           id: {
             in: payrollIds
           },
           user: {
-            companyId
           },
           status: 'PROCESSED'
         },
@@ -564,14 +552,14 @@ export class PayrollService {
     }
   }
 
-  async sendPayrollEmail(payrollId: string, companyId: string): Promise<ApiResponse<any>> {
+  async sendPayrollEmail(payrollId: string): Promise<ApiResponse<any>> {
     try {
       // Get payroll with user details
-      const payroll = await prisma.payroll.findFirst({
+      const payroll = await db.payroll.findFirst({
         where: {
           id: payrollId,
           user: {
-            companyId: companyId
+            
           }
         },
         include: {
@@ -742,19 +730,19 @@ export class PayrollService {
     }
   }
 
-  async generatePayrollsForCompany(companyId: string): Promise<ApiResponse<any>> {
+  async generatePayrollsForCompany(): Promise<ApiResponse<any>> {
     try {
       const now = new Date();
       // Generate payrolls for previous month (international rule)
       const targetMonth = now.getMonth(); // Current month (0-11)
       const targetYear = now.getFullYear();
 
-      console.log(`Generating payrolls for company ${companyId} - Month: ${targetMonth + 1}, Year: ${targetYear}`);
+      console.log(`Generating payrolls for company - Month: ${targetMonth + 1}, Year: ${targetYear}`);
 
       // Get all employees in the company (excluding ADMIN role)
-      const employees = await prisma.user.findMany({
+      const employees = await db.user.findMany({
         where: {
-          companyId: companyId,
+          ,
           role: {
             not: 'ADMIN'
           }
@@ -781,7 +769,7 @@ export class PayrollService {
       for (const employee of employees) {
         try {
           // Check if payroll already exists for this employee and month/year
-          const existingPayroll = await prisma.payroll.findFirst({
+          const existingPayroll = await db.payroll.findFirst({
             where: {
               userId: employee.id,
               month: targetMonth + 1, // Convert to 1-12
@@ -808,7 +796,7 @@ export class PayrollService {
           const netSalary = basicSalary + allowances - deductions;
           
           // Create payroll record
-          const payroll = await prisma.payroll.create({
+          const payroll = await db.payroll.create({
             data: {
               userId: employee.id,
               month: targetMonth + 1, // Convert to 1-12
@@ -861,19 +849,19 @@ export class PayrollService {
     }
   }
 
-  async processPayrollsForCompany(companyId: string): Promise<ApiResponse<any>> {
+  async processPayrollsForCompany(): Promise<ApiResponse<any>> {
     try {
       const now = new Date();
       const targetMonth = now.getMonth() + 1; // Current month (1-12)
       const targetYear = now.getFullYear();
 
-      console.log(`Processing payrolls for company ${companyId} - Month: ${targetMonth}, Year: ${targetYear}`);
+      console.log(`Processing payrolls for company - Month: ${targetMonth}, Year: ${targetYear}`);
 
       // Get all PENDING payrolls for the current month
-      const pendingPayrolls = await prisma.payroll.findMany({
+      const pendingPayrolls = await db.payroll.findMany({
         where: {
           user: {
-            companyId: companyId
+            
           },
           month: targetMonth,
           year: targetYear,
@@ -897,10 +885,10 @@ export class PayrollService {
       }
 
       // Update all payrolls to PROCESSED status
-      await prisma.payroll.updateMany({
+      await db.payroll.updateMany({
         where: {
           user: {
-            companyId: companyId
+            
           },
           month: targetMonth,
           year: targetYear,

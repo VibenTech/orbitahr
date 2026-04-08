@@ -81,9 +81,6 @@ export const validateRegister = [
   body('role')
     .isIn(Object.values(UserRole))
     .withMessage('Valid role is required'),
-  body('companyId')
-    .isUUID()
-    .withMessage('Valid company ID is required'),
   handleValidationErrors,
 ];
 

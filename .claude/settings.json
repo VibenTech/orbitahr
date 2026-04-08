@@ -5,7 +5,14 @@
       "Bash(bunx:*)",
       "Bash(git:*)",
       "Bash(docker:*)",
-      "Bash(docker compose:*)"
+      "Bash(docker compose:*)",
+      "Bash(python3)",
+      "Bash(sed -i -e 's/await this\\\\.getPublicHolidaysInRange\\(companyId, data\\\\.startDate, data\\\\.endDate\\)/await this.getPublicHolidaysInRange\\(data.startDate, data.endDate, db\\)/' -e 's/await this\\\\.approveLeaveRequest\\(leaveRequestId, approverId, approverRole, approvalData, companyId\\)/await this.approveLeaveRequest\\(leaveRequestId, approverId, approverRole, approvalData, db\\)/' -e 's/await this\\\\.rejectLeaveRequest\\(leaveRequestId, rejectorId, rejectorRole, rejectionReason, companyId\\)/await this.rejectLeaveRequest\\(leaveRequestId, rejectorId, rejectorRole, rejectionReason, db\\)/' leaveService.ts)",
+      "Bash(sed -i -e 's/company ${companyId}/company/' payrollService.ts)",
+      "Bash(sed -i -e 's/payrollService\\\\.generatePayrollsForCompany\\(companyId\\)/payrollService.generatePayrollsForCompany\\(getDb\\(req\\)\\)/' -e 's/payrollService\\\\.processPayrollsForCompany\\(companyId\\)/payrollService.processPayrollsForCompany\\(getDb\\(req\\)\\)/' /home/ninja-developer/personal/worksyncpro/services/tenant-api/src/controllers/payrollController.ts)",
+      "Bash(sed -i -e 's/jobService\\\\.getEligibleInterviewers\\(companyId\\)/jobService.getEligibleInterviewers\\(getDb\\(req\\)\\)/' -e 's/jobService\\\\.getJobStats\\(companyId\\)/jobService.getJobStats\\(getDb\\(req\\)\\)/' /home/ninja-developer/personal/worksyncpro/services/tenant-api/src/controllers/jobController.ts)",
+      "Bash(chmod +x /home/ninja-developer/personal/worksyncpro/infra/scripts/deploy.sh /home/ninja-developer/personal/worksyncpro/infra/scripts/backup.sh)",
+      "Bash(ls /home/ninja-developer/personal/worksyncpro/services/*/Dockerfile /home/ninja-developer/personal/worksyncpro/apps/*/Dockerfile)"
     ],
     "deny": [
       "Bash(rm -rf:*)",

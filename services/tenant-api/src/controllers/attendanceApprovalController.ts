@@ -7,24 +7,18 @@ interface AuthRequest extends Request {
   user: {
     id: string;
     email: string;
-    companyId: string;
     role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
   };
 }
 
-export class AttendanceApprovalController {
-  private approvalService: AttendanceApprovalService;
+const approvalService = new AttendanceApprovalService();
 
-  constructor() {
-    const { PrismaClient } = require('@prisma/client');
-    const prisma = new PrismaClient();
-    this.approvalService = new AttendanceApprovalService(prisma);
-  }
+export class AttendanceApprovalController {
 
   // Get pending approvals
   getPendingApprovals = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
-      const { role, id: approverId, companyId } = req.user;
+      const { role, id: approverId } = req.user;
       
       // Check if user has permission to approve
       if (!['ADMIN', 'HR', 'MANAGER'].includes(role)) {
@@ -32,7 +26,7 @@ export class AttendanceApprovalController {
         return;
       }
 
-      const approvals = await this.approvalService.getPendingApprovals(companyId, role, approverId);
+      const approvals = await approvalService.getPendingApprovals(role, getDb(req), approverId);
       
       res.status(200).json(successResponse(approvals, 'Pending approvals retrieved successfully'));
     } catch (error) {
@@ -44,7 +38,7 @@ export class AttendanceApprovalController {
   // Get approval statistics
   getApprovalStats = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
-      const { role, id: approverId, companyId } = req.user;
+      const { role, id: approverId } = req.user;
       
       // Check if user has permission to view stats
       if (!['ADMIN', 'HR', 'MANAGER'].includes(role)) {
@@ -52,7 +46,7 @@ export class AttendanceApprovalController {
         return;
       }
 
-      const stats = await this.approvalService.getApprovalStats(companyId, role, approverId);
+      const stats = await approvalService.getApprovalStats(role, getDb(req), approverId);
       
       res.status(200).json(successResponse(stats, 'Approval statistics retrieved successfully'));
     } catch (error) {
@@ -74,12 +68,7 @@ export class AttendanceApprovalController {
         return;
       }
 
-      const updatedAttendance = await this.approvalService.updateApprovalStatus(
-        attendanceId,
-        approverId,
-        'APPROVED',
-        notes
-      );
+      const updatedAttendance = await approvalService.updateApprovalStatus(attendanceId, approverId, 'APPROVED', getDb(req), notes);
       
       res.status(200).json(successResponse(updatedAttendance, 'Attendance approved successfully'));
     } catch (error) {
@@ -101,12 +90,7 @@ export class AttendanceApprovalController {
         return;
       }
 
-      const updatedAttendance = await this.approvalService.updateApprovalStatus(
-        attendanceId,
-        approverId,
-        'REJECTED',
-        notes
-      );
+      const updatedAttendance = await approvalService.updateApprovalStatus(attendanceId, approverId, 'REJECTED', getDb(req), notes);
       
       res.status(200).json(successResponse(updatedAttendance, 'Attendance rejected successfully'));
     } catch (error) {
@@ -132,12 +116,7 @@ export class AttendanceApprovalController {
         return;
       }
 
-      const result = await this.approvalService.bulkUpdateApprovalStatus(
-        attendanceIds,
-        approverId,
-        'APPROVED',
-        notes
-      );
+      const result = await approvalService.bulkUpdateApprovalStatus(attendanceIds, approverId, 'APPROVED', getDb(req), notes);
       
       res.status(200).json(successResponse(result, `${result.count} attendance records approved successfully`));
     } catch (error) {
@@ -163,12 +142,7 @@ export class AttendanceApprovalController {
         return;
       }
 
-      const result = await this.approvalService.bulkUpdateApprovalStatus(
-        attendanceIds,
-        approverId,
-        'REJECTED',
-        notes
-      );
+      const result = await approvalService.bulkUpdateApprovalStatus(attendanceIds, approverId, 'REJECTED', getDb(req), notes);
       
       res.status(200).json(successResponse(result, `${result.count} attendance records rejected successfully`));
     } catch (error) {
@@ -180,7 +154,7 @@ export class AttendanceApprovalController {
   // Get attendances by approval status
   getAttendancesByStatus = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
-      const { role, id: approverId, companyId } = req.user;
+      const { role, id: approverId } = req.user;
       const { status } = req.params;
       
       // Check if user has permission to view
@@ -194,12 +168,7 @@ export class AttendanceApprovalController {
         return;
       }
 
-      const attendances = await this.approvalService.getAttendancesByApprovalStatus(
-        companyId,
-        status as 'PENDING' | 'APPROVED' | 'REJECTED',
-        role,
-        approverId
-      );
+      const attendances = await approvalService.getAttendancesByApprovalStatus(status as any, role, getDb(req), approverId);
       
       res.status(200).json(successResponse(attendances, `${status} attendances retrieved successfully`));
     } catch (error) {

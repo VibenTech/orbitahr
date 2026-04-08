@@ -38,7 +38,6 @@ export interface User {
   firstName: string;
   lastName: string;
   role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
-  companyId: string;
   avatar?: string;
   departmentId?: string;
   position?: string;
@@ -97,7 +96,6 @@ export interface RegisterRequest {
   firstName: string;
   lastName: string;
   role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
-  companyId: string;
   departmentId?: string;
   position?: string;
   phone?: string;
@@ -258,7 +256,6 @@ export interface Project {
   startDate?: string;
   endDate?: string;
   budget?: number;
-  companyId: string;
   departmentId?: string;
   createdById: string;
   createdAt: string;
@@ -360,7 +357,6 @@ export interface FilterQuery {
   status?: string;
   role?: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
   departmentId?: string;
-  companyId?: string;
   projectId?: string;
   userId?: string;
   type?: string;
@@ -493,7 +489,7 @@ class ApiClient {
   }
 
   // User management endpoints (Admin/HR only)
-  async createUser(userData: Omit<RegisterRequest, 'companyId'>): Promise<ApiResponse<AuthResponse>> {
+  async createUser(userData: RegisterRequest): Promise<ApiResponse<AuthResponse>> {
     return this.request('/api/auth/create-user', {
       method: 'POST',
       body: JSON.stringify(userData),
@@ -703,7 +699,7 @@ class ApiClient {
     return this.request(`/api/employees/${employeeId}`);
   }
 
-  async createEmployee(data: Omit<RegisterRequest, 'companyId'>): Promise<ApiResponse<AuthResponse>> {
+  async createEmployee(data: RegisterRequest): Promise<ApiResponse<AuthResponse>> {
     return this.request('/api/employees', {
       method: 'POST',
       body: JSON.stringify(data),

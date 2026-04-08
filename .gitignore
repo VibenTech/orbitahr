@@ -34,9 +34,17 @@ Thumbs.db
 
 # Uploads (local dev only)
 /data/uploads/
+uploads/
 
 # Tenant secrets (never commit)
 /run/secrets/
+
+# Caddy data (TLS certs etc.)
+caddy_data/
+caddy_config/
+
+# Backup data
+backups/
 
 # Claude Code — personal/local files
 CLAUDE.local.md
