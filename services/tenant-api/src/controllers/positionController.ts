@@ -1,0 +1,69 @@
+import type { Request, Response } from 'express';
+import { PositionService } from '../services/positionService';
+import { successResponse, errorResponse } from '../utils/response';
+import { getDb } from '../utils/getDb';
+
+const positionService = new PositionService();
+
+export class PositionController {
+  getPositions = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { page = '1', limit = '10', search, isActive, departmentId } = req.query;
+      const result = await positionService.getPositions(
+        parseInt(page as string),
+        parseInt(limit as string),
+        { search: search as string, isActive: isActive !== undefined ? isActive === 'true' : undefined, departmentId: departmentId as string },
+        getDb(req),
+      );
+      res.json(successResponse(result.data, result.message, result.pagination));
+    } catch (error) {
+      res.status(500).json(errorResponse('Failed to retrieve positions'));
+    }
+  };
+
+  getPositionById = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const result = await positionService.getPositionById(req.params['id']!, getDb(req));
+      res.status(result.success ? 200 : 404).json(
+        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
+      );
+    } catch (error) {
+      res.status(500).json(errorResponse('Failed to retrieve position'));
+    }
+  };
+
+  createPosition = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { title, description, departmentId } = req.body;
+      const result = await positionService.createPosition({ title, description, departmentId }, getDb(req));
+      res.status(result.success ? 201 : 400).json(
+        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
+      );
+    } catch (error) {
+      res.status(500).json(errorResponse('Failed to create position'));
+    }
+  };
+
+  updatePosition = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { title, description, departmentId, isActive } = req.body;
+      const result = await positionService.updatePosition(req.params['id']!, { title, description, departmentId, isActive }, getDb(req));
+      res.status(result.success ? 200 : 400).json(
+        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
+      );
+    } catch (error) {
+      res.status(500).json(errorResponse('Failed to update position'));
+    }
+  };
+
+  deletePosition = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const result = await positionService.deletePosition(req.params['id']!, getDb(req));
+      res.status(result.success ? 200 : 404).json(
+        result.success ? successResponse(null, result.message) : errorResponse(result.message),
+      );
+    } catch (error) {
+      res.status(500).json(errorResponse('Failed to delete position'));
+    }
+  };
+}

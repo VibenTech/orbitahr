@@ -1,0 +1,316 @@
+import { execSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import { Client as PgClient } from 'pg';
+import { PrismaClient } from '@prisma/master-client';
+import bcrypt from 'bcryptjs';
+
+const masterPrisma = new PrismaClient({
+  datasources: { db: { url: process.env['MASTER_DATABASE_URL'] } },
+});
+
+// ─── Utilities ───────────────────────────────────────────
+
+function generateSecurePassword(length: number): string {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
+  const bytes = require('crypto').randomBytes(length);
+  return Array.from(bytes as Buffer)
+    .map((b: number) => chars[b % chars.length])
+    .join('');
+}
+
+function validateSlug(slug: string): void {
+  if (!/^[a-z0-9-]{3,30}$/.test(slug)) {
+    throw new Error('Slug must be 3-30 chars, lowercase alphanumeric and hyphens only');
+  }
+}
+
+async function pgSuperuserConnect(): Promise<PgClient> {
+  const client = new PgClient({
+    host: process.env['POSTGRES_HOST'] ?? 'postgres',
+    port: 5432,
+    user: process.env['POSTGRES_SUPERUSER'],
+    password: process.env['POSTGRES_SUPERUSER_PASSWORD'],
+    database: 'postgres',
+  });
+  await client.connect();
+  return client;
+}
+
+// ─── Provision ───────────────────────────────────────────
+
+export interface ProvisionInput {
+  slug: string;
+  name: string;
+  adminEmail: string;
+  adminPassword: string;
+  plan: 'FREE' | 'STARTER' | 'GROWTH' | 'ENTERPRISE';
+  features: string[];
+}
+
+export interface ProvisionResult {
+  success: boolean;
+  tenantId?: string;
+  subdomain?: string;
+  adminEmail?: string;
+  error?: string;
+}
+
+export async function provisionTenant(input: ProvisionInput): Promise<ProvisionResult> {
+  const { slug, name, adminEmail, adminPassword, plan, features } = input;
+
+  const dbName = `tenant_${slug}`;
+  const dbUser = `${slug}_user`;
+  const secretsDir = process.env['SECRETS_DIR'] ?? '/run/secrets/tenants';
+  const secretsPath = path.join(secretsDir, `${slug}.env`);
+  const dbPassword = generateSecurePassword(32);
+  const databaseUrl = `postgresql://${dbUser}:${dbPassword}@${process.env['POSTGRES_HOST'] ?? 'postgres'}:5432/${dbName}`;
+
+  let pgClient: PgClient | null = null;
+  let tenantCreated = false;
+
+  try {
+    // ── STEP 1: Validate ──────────────────────────────────
+    validateSlug(slug);
+
+    const existing = await masterPrisma.tenant.findUnique({ where: { slug } });
+    if (existing) throw new Error(`Slug already exists: ${slug}`);
+
+    // Check no existing DB
+    pgClient = await pgSuperuserConnect();
+    const dbCheck = await pgClient.query(
+      `SELECT 1 FROM pg_database WHERE datname = $1`,
+      [dbName],
+    );
+    if ((dbCheck.rowCount ?? 0) > 0) throw new Error(`Database already exists: ${dbName}`);
+
+    // ── STEP 2: Create Postgres DB and user ──────────────
+    await pgClient.query(`CREATE USER "${dbUser}" WITH PASSWORD '${dbPassword}'`);
+    await pgClient.query(`CREATE DATABASE "${dbName}" OWNER "${dbUser}"`);
+    await pgClient.query(`GRANT ALL PRIVILEGES ON DATABASE "${dbName}" TO "${dbUser}"`);
+    await pgClient.end();
+    pgClient = null;
+
+    // ── STEP 3: Write secrets file ────────────────────────
+    fs.mkdirSync(secretsDir, { recursive: true });
+    const secretsContent = [
+      `DATABASE_URL=${databaseUrl}`,
+      `TENANT_SLUG=${slug}`,
+      `TENANT_NAME=${name}`,
+    ].join('\n') + '\n';
+    fs.writeFileSync(secretsPath, secretsContent, { mode: 0o600 });
+
+    // ── STEP 4: Run Prisma migrations ────────────────────
+    const schemaPath =
+      process.env['PRISMA_TENANT_SCHEMA_PATH'] ??
+      '/app/packages/prisma-tenant/schema.prisma';
+    try {
+      execSync(`npx prisma migrate deploy --schema=${schemaPath}`, {
+        env: { ...process.env, DATABASE_URL: databaseUrl },
+        stdio: 'pipe',
+      });
+    } catch (migErr) {
+      throw new Error(`Prisma migration failed: ${(migErr as Error).message}`);
+    }
+
+    // ── STEP 5: Seed default data ─────────────────────────
+    const tenantPrisma = new PrismaClient({
+      datasources: { db: { url: databaseUrl } },
+    });
+    try {
+      await seedTenant(tenantPrisma, adminEmail, adminPassword);
+    } finally {
+      await tenantPrisma.$disconnect();
+    }
+
+    // ── STEP 6: Register in master DB ────────────────────
+    const trialEndsAt =
+      plan === 'FREE' ? new Date(Date.now() + 14 * 24 * 60 * 60 * 1000) : null;
+
+    const tenant = await masterPrisma.tenant.create({
+      data: {
+        slug,
+        name,
+        subdomain: `${slug}.worksyncpro.com`,
+        plan,
+        features,
+        dbName,
+        dbUser,
+        secretsPath,
+        adminEmail,
+        isActive: true,
+        trialEndsAt,
+      },
+    });
+    tenantCreated = true;
+
+    // ── STEP 7: Return success ────────────────────────────
+    return {
+      success: true,
+      tenantId: tenant.id,
+      subdomain: tenant.subdomain,
+      adminEmail: tenant.adminEmail,
+    };
+  } catch (err) {
+    // ── ROLLBACK ─────────────────────────────────────────
+    console.error('[provision] Error — rolling back:', err);
+
+    try {
+      if (tenantCreated) {
+        await masterPrisma.tenant.delete({ where: { slug } }).catch(() => null);
+      }
+      if (fs.existsSync(secretsPath)) {
+        fs.unlinkSync(secretsPath);
+      }
+      const rollbackClient = await pgSuperuserConnect().catch(() => null);
+      if (rollbackClient) {
+        await rollbackClient
+          .query(`DROP DATABASE IF EXISTS "${dbName}"`)
+          .catch(() => null);
+        await rollbackClient
+          .query(`DROP USER IF EXISTS "${dbUser}"`)
+          .catch(() => null);
+        await rollbackClient.end().catch(() => null);
+      }
+    } catch (rollbackErr) {
+      console.error('[provision] Rollback error:', rollbackErr);
+    }
+
+    if (pgClient) await pgClient.end().catch(() => null);
+
+    return {
+      success: false,
+      error: (err as Error).message,
+    };
+  }
+}
+
+// ─── Seed ────────────────────────────────────────────────
+
+async function seedTenant(
+  prisma: PrismaClient,
+  adminEmail: string,
+  adminPassword: string,
+): Promise<void> {
+  const passwordHash = await bcrypt.hash(adminPassword, 12);
+
+  // Admin user
+  await prisma.user.create({
+    data: {
+      email: adminEmail,
+      password: passwordHash,
+      firstName: 'Admin',
+      lastName: 'User',
+      role: 'ADMIN',
+      isActive: true,
+    },
+  });
+
+  // Default departments
+  const deptNames = ['Engineering', 'HR', 'Finance', 'Operations'];
+  for (const name of deptNames) {
+    await prisma.department.create({ data: { name, isActive: true } });
+  }
+
+  // Default leave types
+  await prisma.leaveType.createMany({
+    data: [
+      { name: 'Annual Leave', maxDaysPerYear: 20, isPaid: true, requiresApproval: true, isActive: true },
+      { name: 'Sick Leave', maxDaysPerYear: 10, isPaid: true, requiresApproval: false, isActive: true },
+      { name: 'Unpaid Leave', maxDaysPerYear: 30, isPaid: false, requiresApproval: true, isActive: true },
+    ],
+  });
+
+  // Default attendance rules
+  await prisma.attendanceRules.create({
+    data: {
+      standardCheckInTime: '09:00',
+      standardCheckOutTime: '18:00',
+      lateThreshold: '09:15',
+      halfDayThreshold: '13:00',
+      workingHoursPerDay: 8,
+      breakDurationMinutes: 60,
+      gracePeriodMinutes: 15,
+      weekendWorking: false,
+      holidayWorking: false,
+      flexibleTimings: false,
+      remoteWorkAllowed: true,
+      maxLateArrivalsPerMonth: 3,
+      autoMarkAbsentAfterHours: 2,
+      overtimeThreshold: 8,
+      overtimeMultiplier: 1.5,
+      workingDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
+      workingHoursStart: '09:00',
+      workingHoursEnd: '18:00',
+      requireLocationCheckIn: false,
+      sendLateNotifications: true,
+      sendOvertimeNotifications: true,
+    },
+  });
+
+  // Default payroll settings
+  await prisma.payrollSettings.create({
+    data: {
+      payrollCycle: 'monthly',
+      payrollDay: 28,
+      autoGeneratePayrolls: false,
+      notificationEnabled: true,
+      notificationRoles: ['HR', 'ADMIN'],
+      currency: 'USD',
+    },
+  });
+}
+
+// ─── Deprovision ─────────────────────────────────────────
+
+export interface DeprovisionInput {
+  slug: string;
+}
+
+export interface DeprovisionResult {
+  success: boolean;
+  error?: string;
+}
+
+export async function deprovisionTenant(
+  input: DeprovisionInput,
+): Promise<DeprovisionResult> {
+  const { slug } = input;
+  const dbName = `tenant_${slug}`;
+  const dbUser = `${slug}_user`;
+  const secretsDir = process.env['SECRETS_DIR'] ?? '/run/secrets/tenants';
+  const secretsPath = path.join(secretsDir, `${slug}.env`);
+
+  try {
+    // 1. Mark inactive in master DB
+    await masterPrisma.tenant
+      .update({ where: { slug }, data: { isActive: false } })
+      .catch(() => null);
+
+    // 2. Drop DB and user
+    const pgClient = await pgSuperuserConnect();
+    try {
+      // Terminate active connections first
+      await pgClient.query(
+        `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1`,
+        [dbName],
+      );
+      await pgClient.query(`DROP DATABASE IF EXISTS "${dbName}"`);
+      await pgClient.query(`DROP USER IF EXISTS "${dbUser}"`);
+    } finally {
+      await pgClient.end();
+    }
+
+    // 3. Delete secrets file
+    if (fs.existsSync(secretsPath)) {
+      fs.unlinkSync(secretsPath);
+    }
+
+    // 4. Hard delete from master DB
+    await masterPrisma.tenant.delete({ where: { slug } }).catch(() => null);
+
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: (err as Error).message };
+  }
+}

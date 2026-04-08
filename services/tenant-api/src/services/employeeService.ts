@@ -1,0 +1,241 @@
+import { Prisma } from '@prisma/client';
+import type { PrismaClient } from '@prisma/client';
+import bcrypt from 'bcryptjs';
+import type { ApiResponse, PaginatedResponse } from '../types';
+
+export interface CreateEmployeeData {
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
+  departmentId?: string;
+  positionId?: string;
+  phone?: string;
+  address?: string;
+  city?: string;
+  country?: string;
+  dateOfBirth?: string;
+  hireDate: string;
+  managerId?: string;
+  jobType?: 'ONSITE' | 'REMOTE' | 'HYBRID';
+  workingHours?: number;
+  basicSalary?: number;
+  salary?: number;
+  allowances?: Array<{ name: string; amount: number }>;
+}
+
+export interface UpdateEmployeeData {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  role?: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
+  departmentId?: string;
+  positionId?: string;
+  phone?: string;
+  address?: string;
+  city?: string;
+  country?: string;
+  dateOfBirth?: string;
+  managerId?: string;
+  isActive?: boolean;
+  jobType?: 'ONSITE' | 'REMOTE' | 'HYBRID';
+  workingHours?: number;
+  basicSalary?: number;
+  salary?: number;
+  allowances?: Array<{ name: string; amount: number }>;
+}
+
+export interface EmployeeFilters {
+  departmentId?: string;
+  role?: string;
+  isActive?: boolean;
+  search?: string;
+}
+
+const USER_SELECT = {
+  id: true, email: true, firstName: true, lastName: true,
+  role: true, avatar: true, phone: true, address: true, city: true, country: true,
+  dateOfBirth: true, hireDate: true, isActive: true, positionId: true,
+  jobType: true, workingHours: true, basicSalary: true, salary: true,
+  department: { select: { id: true, name: true } },
+  manager: { select: { id: true, firstName: true, lastName: true, email: true } },
+  salaryAllowances: { where: { isActive: true } },
+};
+
+export class EmployeeService {
+  async createEmployee(data: CreateEmployeeData, db: PrismaClient): Promise<ApiResponse<unknown>> {
+    const existing = await db.user.findUnique({ where: { email: data.email } });
+    if (existing) return { success: false, message: 'User with this email already exists' };
+
+    const defaultPassword = process.env['DEFAULT_EMPLOYEE_PASSWORD'] ?? 'Welcome123!';
+    const hashedPassword = await bcrypt.hash(defaultPassword, 12);
+
+    const user = await db.user.create({
+      data: {
+        email: data.email,
+        password: hashedPassword,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        role: data.role,
+        departmentId: data.departmentId,
+        positionId: data.positionId,
+        phone: data.phone,
+        address: data.address,
+        city: data.city,
+        country: data.country,
+        dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
+        hireDate: new Date(data.hireDate),
+        managerId: data.managerId,
+        jobType: data.jobType ?? 'ONSITE',
+        workingHours: data.workingHours ?? 40,
+        basicSalary: data.basicSalary ? new Prisma.Decimal(data.basicSalary) : null,
+        salary: data.salary ? new Prisma.Decimal(data.salary) : null,
+        isActive: true,
+      },
+      select: USER_SELECT,
+    });
+
+    if (data.allowances?.length) {
+      await db.salaryAllowance.createMany({
+        data: data.allowances.map((a) => ({
+          userId: user.id,
+          name: a.name,
+          amount: new Prisma.Decimal(a.amount),
+          isActive: true,
+        })),
+      });
+    }
+
+    await this.createEmployeeLeaveBalances(user.id, db);
+
+    return { success: true, message: 'Employee created successfully', data: user };
+  }
+
+  async getEmployees(
+    page = 1,
+    limit = 10,
+    filters: EmployeeFilters = {},
+    db: PrismaClient,
+  ): Promise<PaginatedResponse<unknown>> {
+    const where: Prisma.UserWhereInput = {
+      ...(filters.departmentId && { departmentId: filters.departmentId }),
+      ...(filters.role && { role: filters.role as never }),
+      ...(filters.isActive !== undefined && { isActive: filters.isActive }),
+      ...(filters.search && {
+        OR: [
+          { firstName: { contains: filters.search, mode: 'insensitive' } },
+          { lastName: { contains: filters.search, mode: 'insensitive' } },
+          { email: { contains: filters.search, mode: 'insensitive' } },
+        ],
+      }),
+    };
+
+    const skip = (page - 1) * limit;
+    const [data, total] = await Promise.all([
+      db.user.findMany({ where, select: USER_SELECT, orderBy: { createdAt: 'desc' }, skip, take: limit }),
+      db.user.count({ where }),
+    ]);
+
+    return {
+      success: true,
+      message: 'Employees retrieved successfully',
+      data,
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async getEmployeeById(employeeId: string, db: PrismaClient): Promise<ApiResponse<unknown>> {
+    const employee = await db.user.findUnique({ where: { id: employeeId }, select: USER_SELECT });
+    if (!employee) return { success: false, message: 'Employee not found' };
+    return { success: true, message: 'Employee retrieved successfully', data: employee };
+  }
+
+  async updateEmployee(employeeId: string, data: UpdateEmployeeData, db: PrismaClient): Promise<ApiResponse<unknown>> {
+    const existing = await db.user.findUnique({ where: { id: employeeId } });
+    if (!existing) return { success: false, message: 'Employee not found' };
+
+    const updateData: Prisma.UserUpdateInput = {
+      ...(data.firstName !== undefined && { firstName: data.firstName }),
+      ...(data.lastName !== undefined && { lastName: data.lastName }),
+      ...(data.email !== undefined && { email: data.email }),
+      ...(data.role && { role: data.role }),
+      ...(data.departmentId && { departmentId: data.departmentId }),
+      ...(data.positionId && { positionId: data.positionId }),
+      ...(data.phone !== undefined && { phone: data.phone }),
+      ...(data.address !== undefined && { address: data.address }),
+      ...(data.city !== undefined && { city: data.city }),
+      ...(data.country !== undefined && { country: data.country }),
+      ...(data.dateOfBirth && { dateOfBirth: new Date(data.dateOfBirth) }),
+      ...(data.managerId && { managerId: data.managerId }),
+      ...(data.jobType && { jobType: data.jobType }),
+      ...(data.workingHours && { workingHours: data.workingHours }),
+      ...(data.basicSalary && { basicSalary: new Prisma.Decimal(data.basicSalary) }),
+      ...(data.salary && { salary: new Prisma.Decimal(data.salary) }),
+      ...(data.isActive !== undefined && { isActive: data.isActive }),
+    };
+
+    const updated = await db.user.update({ where: { id: employeeId }, data: updateData, select: USER_SELECT });
+
+    if (data.allowances) {
+      await db.salaryAllowance.updateMany({ where: { userId: employeeId }, data: { isActive: false } });
+      if (data.allowances.length) {
+        await db.salaryAllowance.createMany({
+          data: data.allowances.map((a) => ({
+            userId: employeeId,
+            name: a.name,
+            amount: new Prisma.Decimal(a.amount),
+            isActive: true,
+          })),
+        });
+      }
+    }
+
+    return { success: true, message: 'Employee updated successfully', data: updated };
+  }
+
+  async deleteEmployee(employeeId: string, db: PrismaClient): Promise<ApiResponse<null>> {
+    const existing = await db.user.findUnique({ where: { id: employeeId } });
+    if (!existing) return { success: false, message: 'Employee not found' };
+    await db.user.update({ where: { id: employeeId }, data: { isActive: false } });
+    return { success: true, message: 'Employee deleted successfully' };
+  }
+
+  async getDepartments(db: PrismaClient): Promise<ApiResponse<unknown[]>> {
+    const departments = await db.department.findMany({
+      select: { id: true, name: true, description: true },
+      orderBy: { name: 'asc' },
+    });
+    return { success: true, message: 'Departments retrieved successfully', data: departments };
+  }
+
+  async getManagers(db: PrismaClient): Promise<ApiResponse<unknown[]>> {
+    const managers = await db.user.findMany({
+      where: { role: { in: ['ADMIN', 'MANAGER', 'HR'] }, isActive: true },
+      select: {
+        id: true, firstName: true, lastName: true, email: true, role: true,
+        department: { select: { id: true, name: true } },
+      },
+      orderBy: [{ role: 'asc' }, { firstName: 'asc' }],
+    });
+    return { success: true, message: 'Managers retrieved successfully', data: managers };
+  }
+
+  private async createEmployeeLeaveBalances(userId: string, db: PrismaClient): Promise<void> {
+    const leaveTypes = await db.leaveType.findMany({ where: { isActive: true } });
+    if (!leaveTypes.length) return;
+
+    const currentYear = new Date().getFullYear();
+    await db.employeeLeaveBalance.createMany({
+      data: leaveTypes.map((lt) => ({
+        userId,
+        leaveTypeId: lt.id,
+        year: currentYear,
+        totalDays: lt.maxDaysPerYear,
+        usedDays: 0,
+        remainingDays: lt.maxDaysPerYear,
+        isActive: true,
+      })),
+      skipDuplicates: true,
+    });
+  }
+}

@@ -1,0 +1,82 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../node_modules/@prisma/master-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("MASTER_DATABASE_URL")
+}
+
+// ─── Enums ──────────────────────────────────────────────
+
+enum PlanType {
+  FREE
+  STARTER
+  GROWTH
+  ENTERPRISE
+}
+
+enum DemoRequestStatus {
+  NEW
+  CONTACTED
+  APPROVED
+  REJECTED
+  CONVERTED
+}
+
+// ─── Models ─────────────────────────────────────────────
+
+model Tenant {
+  id           String    @id @default(cuid())
+  slug         String    @unique
+  name         String
+  subdomain    String    @unique
+  customDomain String?   @unique
+  plan         PlanType  @default(FREE)
+  isActive     Boolean   @default(true)
+  trialEndsAt  DateTime?
+  dbName       String    @unique
+  dbUser       String    @unique
+  secretsPath  String    @unique
+  features     String[]  @default([])
+  maxUsers     Int       @default(10)
+  billingEmail String?
+  adminEmail   String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model DemoRequest {
+  id                String            @id @default(cuid())
+  companyName       String
+  contactName       String
+  email             String
+  phone             String?
+  companySize       String?
+  message           String?
+  status            DemoRequestStatus @default(NEW)
+  notes             String?
+  convertedTenantId String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+}
+
+model PlatformAdmin {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  name         String
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Plan {
+  id           String   @id @default(cuid())
+  name         PlanType @unique
+  monthlyPrice Float
+  maxUsers     Int
+  features     String[]
+}
