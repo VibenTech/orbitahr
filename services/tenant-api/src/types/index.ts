@@ -11,8 +11,8 @@ import {
   ApplicationStatus,
   InterviewType,
   InterviewStatus,
-} from '@prisma/client';
-import type { PrismaClient } from '@prisma/client';
+} from '@prisma/tenant-client';
+import type { PrismaClient } from '@prisma/tenant-client';
 import type { TenantContext } from '@worksyncpro/shared-types';
 
 // Re-export Prisma enums

@@ -1,5 +1,5 @@
-import { JobStatus, ApplicationStatus, InterviewStatus, UserRole } from '@prisma/client'
-import type { PrismaClient } from '@prisma/client'
+import { JobStatus, ApplicationStatus, InterviewStatus, UserRole } from '@prisma/tenant-client'
+import type { PrismaClient } from '@prisma/tenant-client'
 import  type{ CreateJobDto, UpdateJobDto, CreateJobApplicationDto, UpdateJobApplicationDto, CreateInterviewDto, UpdateInterviewDto } from '../types'
 
 export class JobService {

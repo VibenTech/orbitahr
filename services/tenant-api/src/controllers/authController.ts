@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import type { PrismaClient } from '@prisma/client';
+import type { PrismaClient } from '@prisma/tenant-client';
 import { AuthService } from '../services/authService';
 import type { ApiResponse, LoginRequest, CreateUserRequest } from '../types';
 

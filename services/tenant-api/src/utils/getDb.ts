@@ -1,5 +1,5 @@
 import type { Request } from 'express';
-import type { PrismaClient } from '@prisma/client';
+import type { PrismaClient } from '@prisma/tenant-client';
 
 /**
  * Get the tenant-scoped Prisma client from a request.

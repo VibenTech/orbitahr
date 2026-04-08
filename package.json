@@ -2,6 +2,10 @@
   "name": "worksyncpro",
   "version": "1.0.0",
   "private": true,
+  "overrides": {
+    "react": "^19",
+    "react-dom": "^19"
+  },
   "workspaces": [
     "packages/*",
     "services/*",
@@ -12,6 +16,8 @@
     "build": "docker compose build",
     "up": "docker compose up -d",
     "down": "docker compose down",
-    "logs": "docker compose logs -f"
+    "logs": "docker compose logs -f",
+    "db:generate": "bunx prisma generate --schema=packages/prisma-master/schema.prisma && bunx prisma generate --schema=packages/prisma-tenant/schema.prisma",
+    "postinstall": "bun run db:generate"
   }
 }

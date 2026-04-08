@@ -12,6 +12,11 @@ build/
 
 # Bun
 bun.lockb
+bun.lock
+
+# Prisma generated clients (regenerated via postinstall)
+packages/prisma-master/client/
+packages/prisma-tenant/client/
 
 # Databases
 *.db

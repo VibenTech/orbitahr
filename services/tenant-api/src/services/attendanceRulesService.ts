@@ -1,4 +1,4 @@
-import type { PrismaClient, AttendanceRules } from '@prisma/client';
+import type { PrismaClient, AttendanceRules } from '@prisma/tenant-client';
 
 export class AttendanceRulesService {
   async getAttendanceRules(db: PrismaClient): Promise<AttendanceRules | null> {

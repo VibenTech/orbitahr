@@ -1,4 +1,4 @@
-import type { PrismaClient, Attendance, AttendanceStatus } from '@prisma/client'
+import type { PrismaClient, Attendance, AttendanceStatus } from '@prisma/tenant-client'
 import { AttendanceRulesService } from './attendanceRulesService'
 
 export class EnhancedAttendanceService {

@@ -1,4 +1,4 @@
-import { PrismaClient, UserRole } from '@prisma/client';
+import { PrismaClient, UserRole } from '@prisma/tenant-client';
 import bcrypt from 'bcryptjs';
 import { AttendanceRulesService } from '../services/attendanceRulesService';
 

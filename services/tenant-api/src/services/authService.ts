@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import type { PrismaClient } from '@prisma/client';
-import { UserRole } from '@prisma/client';
+import type { PrismaClient } from '@prisma/tenant-client';
+import { UserRole } from '@prisma/tenant-client';
 import { config } from '../config/server';
 import type {
   LoginRequest,

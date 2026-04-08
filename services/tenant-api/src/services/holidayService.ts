@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { PrismaClient } from '@prisma/tenant-client';
 import type { PaginationQuery, FilterQuery } from '../types';
 
 export interface HolidayQuery extends PaginationQuery, FilterQuery {

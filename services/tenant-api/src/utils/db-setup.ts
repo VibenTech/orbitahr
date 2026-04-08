@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '@prisma/tenant-client';
 import { execSync } from 'child_process';
 import { existsSync } from 'fs';
 import { join } from 'path';

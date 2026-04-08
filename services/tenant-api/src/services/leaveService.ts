@@ -1,4 +1,4 @@
-import { PrismaClient, Prisma, LeaveStatus } from '@prisma/client';
+import { PrismaClient, Prisma, LeaveStatus } from '@prisma/tenant-client';
 import type { ApiResponse, PaginatedResponse } from '../types';
 
 

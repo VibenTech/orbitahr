@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { PrismaClient } from '@prisma/tenant-client';
 import type { ApiResponse } from '../types';
 
 export interface CreateLeaveTypeData {

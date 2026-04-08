@@ -2,7 +2,7 @@ import type { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { config } from '../config/server';
 import { UserRole, type JWTPayload } from '../types';
-import type { PrismaClient } from '@prisma/client';
+import type { PrismaClient } from '@prisma/tenant-client';
 
 // Augment Express Request for tenant-api
 declare global {

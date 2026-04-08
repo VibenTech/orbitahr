@@ -1,4 +1,4 @@
-import { PrismaClient, Prisma } from '@prisma/client';
+import { PrismaClient, Prisma } from '@prisma/tenant-client';
 import type { ApiResponse, PaginatedResponse } from '../types';
 
 
@@ -288,7 +288,8 @@ export class PayrollService {
 
   async updatePayroll(
     payrollId: string,
-    data: UpdatePayrollData
+    data: UpdatePayrollData,
+    db: PrismaClient
   ): Promise<ApiResponse<any>> {
     try {
       const existingPayroll = await db.payroll.findFirst({
@@ -421,7 +422,7 @@ export class PayrollService {
     }
   }
 
-  async getPayrollStats(, year?: number): Promise<ApiResponse<any>> {
+  async getPayrollStats(db: PrismaClient, year?: number): Promise<ApiResponse<any>> {
     try {
       const where: Prisma.PayrollWhereInput = {
         user: {
@@ -742,7 +743,7 @@ export class PayrollService {
       // Get all employees in the company (excluding ADMIN role)
       const employees = await db.user.findMany({
         where: {
-          ,
+          isActive: true,
           role: {
             not: 'ADMIN'
           }

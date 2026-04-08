@@ -1,4 +1,4 @@
-import type { PrismaClient, ApprovalStatus, UserRole } from '@prisma/client'
+import type { PrismaClient, ApprovalStatus, UserRole } from '@prisma/tenant-client'
 
 export class AttendanceApprovalService {
   // Get attendance records requiring approval

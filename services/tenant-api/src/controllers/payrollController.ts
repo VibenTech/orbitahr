@@ -167,7 +167,9 @@ export class PayrollController {
           overtime,
           bonus,
           status
-        },;
+        },
+        getDb(req)
+      );
 
       if (!result.success) {
         return res.status(400).json(errorResponse(result.message));
@@ -217,8 +219,7 @@ export class PayrollController {
 
       const { year } = req.query;
 
-      const result = await payrollService.getPayrollStats(year ? parseInt(year as string) : undefined
-      );
+      const result = await payrollService.getPayrollStats(getDb(req), year ? parseInt(year as string) : undefined);
 
       if (!result.success) {
         return res.status(400).json(errorResponse(result.message));

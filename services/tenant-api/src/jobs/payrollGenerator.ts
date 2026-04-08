@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { PrismaClient } from '@prisma/tenant-client';
 import { PayrollSettingsService } from '../services/payrollSettingsService';
 import { PayrollService } from '../services/payrollService';
 import { Resend } from 'resend';

@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { Client as PgClient } from 'pg';
 import { PrismaClient } from '@prisma/master-client';
+import { PrismaClient as TenantPrismaClient } from '@prisma/tenant-client';
 import bcrypt from 'bcryptjs';
 
 const masterPrisma = new PrismaClient({
@@ -64,7 +65,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
   const secretsDir = process.env['SECRETS_DIR'] ?? '/run/secrets/tenants';
   const secretsPath = path.join(secretsDir, `${slug}.env`);
   const dbPassword = generateSecurePassword(32);
-  const databaseUrl = `postgresql://${dbUser}:${dbPassword}@${process.env['POSTGRES_HOST'] ?? 'postgres'}:5432/${dbName}`;
+  const databaseUrl = `postgresql://${dbUser}:${encodeURIComponent(dbPassword)}@${process.env['POSTGRES_HOST'] ?? 'postgres'}:5432/${dbName}`;
 
   let pgClient: PgClient | null = null;
   let tenantCreated = false;
@@ -105,7 +106,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
       process.env['PRISMA_TENANT_SCHEMA_PATH'] ??
       '/app/packages/prisma-tenant/schema.prisma';
     try {
-      execSync(`npx prisma migrate deploy --schema=${schemaPath}`, {
+      execSync(`bunx prisma db push --schema=${schemaPath} --skip-generate`, {
         env: { ...process.env, DATABASE_URL: databaseUrl },
         stdio: 'pipe',
       });
@@ -114,7 +115,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
     }
 
     // ── STEP 5: Seed default data ─────────────────────────
-    const tenantPrisma = new PrismaClient({
+    const tenantPrisma = new TenantPrismaClient({
       datasources: { db: { url: databaseUrl } },
     });
     try {
@@ -188,7 +189,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
 // ─── Seed ────────────────────────────────────────────────
 
 async function seedTenant(
-  prisma: PrismaClient,
+  prisma: TenantPrismaClient,
   adminEmail: string,
   adminPassword: string,
 ): Promise<void> {

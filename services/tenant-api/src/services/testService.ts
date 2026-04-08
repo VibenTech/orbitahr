@@ -1,5 +1,5 @@
-import { QuestionType, TestStatus, TestAttemptStatus, TestInvitationStatus } from '@prisma/client';
-import type { PrismaClient } from '@prisma/client';
+import { QuestionType, TestStatus, TestAttemptStatus, TestInvitationStatus } from '@prisma/tenant-client';
+import type { PrismaClient } from '@prisma/tenant-client';
 
 export interface CreateTestData {
   title: string;

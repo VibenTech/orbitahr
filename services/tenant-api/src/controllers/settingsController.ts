@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { DepartmentService } from '../services/departmentService';
 import type { CreateDepartmentData, UpdateDepartmentData, DepartmentFilters } from '../services/departmentService';
 import { AttendanceRulesService } from '../services/attendanceRulesService';
-import type { AttendanceRules } from '@prisma/client';
+import type { AttendanceRules } from '@prisma/tenant-client';
 import { successResponse, errorResponse } from '../utils/response';
 import { getDb } from '../utils/getDb';
 

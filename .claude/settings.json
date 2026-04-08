@@ -12,7 +12,22 @@
       "Bash(sed -i -e 's/payrollService\\\\.generatePayrollsForCompany\\(companyId\\)/payrollService.generatePayrollsForCompany\\(getDb\\(req\\)\\)/' -e 's/payrollService\\\\.processPayrollsForCompany\\(companyId\\)/payrollService.processPayrollsForCompany\\(getDb\\(req\\)\\)/' /home/ninja-developer/personal/worksyncpro/services/tenant-api/src/controllers/payrollController.ts)",
       "Bash(sed -i -e 's/jobService\\\\.getEligibleInterviewers\\(companyId\\)/jobService.getEligibleInterviewers\\(getDb\\(req\\)\\)/' -e 's/jobService\\\\.getJobStats\\(companyId\\)/jobService.getJobStats\\(getDb\\(req\\)\\)/' /home/ninja-developer/personal/worksyncpro/services/tenant-api/src/controllers/jobController.ts)",
       "Bash(chmod +x /home/ninja-developer/personal/worksyncpro/infra/scripts/deploy.sh /home/ninja-developer/personal/worksyncpro/infra/scripts/backup.sh)",
-      "Bash(ls /home/ninja-developer/personal/worksyncpro/services/*/Dockerfile /home/ninja-developer/personal/worksyncpro/apps/*/Dockerfile)"
+      "Bash(ls /home/ninja-developer/personal/worksyncpro/services/*/Dockerfile /home/ninja-developer/personal/worksyncpro/apps/*/Dockerfile)",
+      "Bash(grep -rl \"master-client\\\\|tenant-client\" services/*/src/)",
+      "Bash(pg_isready -h localhost -p 5432)",
+      "Bash(pg_isready -h localhost -p 5433)",
+      "Bash(grep -rh \"process\\\\.env\\\\['\\\\|process\\\\.env\\\\.\" services/*/src/ packages/shared-middleware/src/)",
+      "Bash(cat apps/admin-web/postcss.config.*)",
+      "Bash(cat apps/public-web/postcss.config.*)",
+      "Bash(cat apps/tenant-web/postcss.config.*)",
+      "Bash(cat apps/admin-web/tailwind.config.*)",
+      "Bash(grep -rn \"PORT\\\\|port\" apps/*/package.json services/*/package.json)",
+      "Bash(grep -rn \"process\\\\.env.*PORT\\\\|PORT\" services/*/src/index.ts services/*/src/server.ts apps/*/next.config.*)",
+      "Bash(psql \"postgresql://localdb:localdb%401234@localhost:5432/master_db\" -c \"SELECT usename, usesuper, usecreatedb, usecreaterole FROM pg_user;\")",
+      "Bash(psql \"postgresql://localdb:localdb%401234@localhost:5432/master_db\" -c \"SELECT usename, usesuper, usecreatedb FROM pg_user;\")",
+      "Bash(grep -n \"^\\\\s*,$\" services/tenant-api/src/services/payrollService.ts services/tenant-api/src/services/*.ts)",
+      "Bash(cat apps/public-web/tailwind.config.*)",
+      "Bash(ls apps/public-web/postcss.config*)"
     ],
     "deny": [
       "Bash(rm -rf:*)",
