@@ -4,7 +4,7 @@ import Cookies from 'js-cookie'
 // Determine API base URL based on environment
 const getApiBaseUrl = () => {
   // Default to environment variable or localhost
-  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4002';
 };
 
 const API_BASE_URL = getApiBaseUrl();

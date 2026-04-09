@@ -36,12 +36,13 @@ import jobRoutes from './routes/jobs';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
 const redis = process.env['REDIS_URL'] ? new Redis(process.env['REDIS_URL']) : null;
+if (redis) {
+  redis.on('error', (err) => console.warn('[Redis] connection error:', err.message));
+}
 const masterPrisma = new MasterPrismaClient({
   datasources: { db: { url: process.env['MASTER_DATABASE_URL'] } },
 });
-if (redis) {
-  initTenantResolver({ redisClient: redis, prismaClient: masterPrisma });
-}
+initTenantResolver({ redisClient: redis ?? undefined, prismaClient: masterPrisma });
 
 // ── Express app ──────────────────────────────────────────────────────────────
 const app = express();

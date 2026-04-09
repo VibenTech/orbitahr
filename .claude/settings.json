@@ -27,7 +27,12 @@
       "Bash(psql \"postgresql://localdb:localdb%401234@localhost:5432/master_db\" -c \"SELECT usename, usesuper, usecreatedb FROM pg_user;\")",
       "Bash(grep -n \"^\\\\s*,$\" services/tenant-api/src/services/payrollService.ts services/tenant-api/src/services/*.ts)",
       "Bash(cat apps/public-web/tailwind.config.*)",
-      "Bash(ls apps/public-web/postcss.config*)"
+      "Bash(ls apps/public-web/postcss.config*)",
+      "Bash(mkdir -p \"\\(admin\\)\" \"\\(public\\)/demo\")",
+      "Bash(mv login:*)",
+      "Bash(mv dashboard:*)",
+      "Bash(mv tenants:*)",
+      "Bash(mv demo-requests:*)"
     ],
     "deny": [
       "Bash(rm -rf:*)",

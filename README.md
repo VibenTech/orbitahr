@@ -9,24 +9,24 @@ Multi-tenant HRMS SaaS platform. Each tenant gets an isolated PostgreSQL databas
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │                        Caddy (reverse proxy)                    │
-│  worksyncpro.com  →  public-web   (marketing)                   │
-│  admin.*          →  admin-web    (platform admin)              │
-│  <slug>.*         →  tenant-web   (HRMS app)                    │
-│  api.<slug>.*     →  tenant-api   (tenant REST API)             │
-│  api.*            →  public-api   (demo form, slug lookup)      │
-│  platform-api.*   →  platform-api (super-admin API)             │
+│  worksyncpro.com  →  platform-web  (marketing site + /demo)     │
+│  admin.*          →  platform-web  (/login, /dashboard, ...)    │
+│  <slug>.*         →  tenant-web    (HRMS app)                   │
+│  api.<slug>.*     →  tenant-api    (tenant REST API)            │
+│  platform-api.*   →  platform-api  (admin + public API)         │
 └─────────────────────────────────────────────────────────────────┘
 
 Services (backend):
   provisioning-engine  port 5000  — creates/destroys tenant DBs
-  platform-api         port 4001  — tenant management, metrics
-  public-api           port 4000  — demo requests, tenant lookup
+  platform-api         port 4001  — /api/platform/* (admin, metrics, tenants)
+                                  — /api/public/*   (demo form, tenant lookup)
   tenant-api           port 4002  — all HRMS logic (auth, attendance, payroll…)
 
 Apps (frontend):
-  public-web   port 3002  — marketing landing page + demo form
-  admin-web    port 3003  — super-admin dashboard
-  tenant-web   port 3000  — full HRMS UI (login, dashboard, employees…)
+  platform-web   port 3003  — marketing site + platform admin dashboard (merged)
+                               (public)/ → landing page, /demo
+                               (admin)/  → /login, /dashboard, /tenants, /demo-requests
+  tenant-web     port 3000  — full HRMS UI (login, dashboard, employees…)
 
 Data:
   master-db   PostgreSQL 16  — platform metadata (tenants, demo requests, admins)
@@ -38,6 +38,15 @@ Data:
 
 No `companyId` exists anywhere in the tenant-api or tenant schemas. The **database connection IS the tenant boundary**. Caddy extracts the subdomain (`<slug>.worksyncpro.com`) and sets `X-Tenant-Slug` on every request. The `getTenantDbMiddleware` in `packages/shared-middleware` resolves the Prisma client for that slug and attaches it to `req.db`. Every service method accepts `db: PrismaClient` as its last parameter.
 
+### Public vs. platform API routes
+
+Both live in `services/platform-api` on port 4001:
+
+| Prefix | Auth | Rate limit | Purpose |
+|---|---|---|---|
+| `/api/platform/*` | `PLATFORM_JWT_SECRET` bearer token | none | Admin operations (tenants, admins, metrics) |
+| `/api/public/*` | none | 30 req / 15 min | Demo form submissions, tenant slug lookup |
+
 ---
 
 ## Monorepo layout
@@ -46,12 +55,12 @@ No `companyId` exists anywhere in the tenant-api or tenant schemas. The **databa
 worksyncpro/
   apps/
     tenant-web/        Next.js 14 — HRMS app for tenants
-    public-web/        Next.js 15 — public marketing site
-    admin-web/         Next.js 15 — platform super-admin UI
+    admin-web/         Next.js 15 — marketing site + platform admin UI
+                         app/(public)/  → landing page, demo form
+                         app/(admin)/   → login, dashboard, tenants, demo-requests
   services/
     tenant-api/        Bun + Express — all HRMS REST endpoints
-    platform-api/      Bun + Express — tenant management API
-    public-api/        Bun + Express — public endpoints
+    platform-api/      Bun + Express — platform admin + public API
     provisioning-engine/ Bun + Express — DB provisioning
   packages/
     shared-types/      TypeScript types shared across all services
@@ -107,9 +116,9 @@ curl -X POST http://localhost:5000/provision \
   }'
 
 # 6. Access apps
-#   Tenant HRMS:  http://localhost:3000  (use slug "demo" in dev login)
-#   Admin UI:     http://localhost:3003
-#   Public site:  http://localhost:3002
+#   Tenant HRMS:   http://localhost:3000  (use slug "demo" in dev login)
+#   Platform admin: http://localhost:3003/login
+#   Marketing site: http://localhost:3003
 ```
 
 ### Running services individually (without Docker)
@@ -118,11 +127,8 @@ curl -X POST http://localhost:5000/provision \
 # tenant-api
 cd services/tenant-api && bun run dev
 
-# platform-api
+# platform-api  (serves both /api/platform/* and /api/public/*)
 cd services/platform-api && bun src/index.ts
-
-# public-api
-cd services/public-api && bun src/index.ts
 
 # provisioning-engine
 cd services/provisioning-engine && bun src/index.ts
@@ -130,10 +136,7 @@ cd services/provisioning-engine && bun src/index.ts
 # tenant-web
 cd apps/tenant-web && bun run dev        # http://localhost:3000
 
-# public-web
-cd apps/public-web && bun run dev        # http://localhost:3002
-
-# admin-web
+# platform-web  (marketing site + admin dashboard)
 cd apps/admin-web && bun run dev         # http://localhost:3003
 ```
 
@@ -150,18 +153,26 @@ See [.env.example](.env.example) for all variables. Required secrets:
 | `JWT_SECRET` | Signs tenant-api JWTs |
 | `PLATFORM_JWT_SECRET` | Signs platform-api JWTs |
 | `PROVISIONING_SECRET` | Shared secret between platform-api and provisioning-engine |
+| `RESEND_API_KEY` | Resend email API key (demo request notifications) |
+| `PLATFORM_NOTIFY_EMAIL` | Email address to notify on new demo requests |
 
 ---
 
 ## Key flows
 
 ### Tenant provisioning
-1. Admin fills "New Tenant" form in admin-web
-2. `admin-web` → `POST /api/platform/tenants` (platform-api)
+1. Admin fills "New Tenant" form at `platform-web /tenants`
+2. `platform-web` → `POST /api/platform/tenants` (platform-api)
 3. platform-api calls `POST /provision` (provisioning-engine) with the shared secret
 4. provisioning-engine creates a new PostgreSQL database `tenant_<slug>`, runs migrations, seeds an admin user
 5. A `Tenant` record is written to the master DB with the `secretsPath` pointing to the DB credentials
 6. The tenant is immediately reachable at `https://<slug>.worksyncpro.com`
+
+### Demo request flow
+1. Visitor fills the form at `platform-web /demo`
+2. `platform-web` → `POST /api/public/demo` (platform-api, rate-limited)
+3. platform-api creates a `DemoRequest` record and sends email notifications via Resend
+4. Platform admin reviews and acts on it at `/demo-requests` in the admin dashboard
 
 ### Tenant request lifecycle
 1. `GET/POST https://api.<slug>.worksyncpro.com/...`
@@ -209,7 +220,7 @@ docker compose exec provisioning-engine \
 | `MANAGER` | Own department — team, projects, tasks |
 | `EMPLOYEE` | Own profile, attendance, leave, assigned tasks |
 
-Platform super-admins use a separate JWT (`PLATFORM_JWT_SECRET`) and never touch tenant data directly.
+Platform super-admins log in at `/login` on the platform-web and use a separate JWT (`PLATFORM_JWT_SECRET`). They never touch tenant data directly.
 
 ---
 

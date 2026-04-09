@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import rateLimit from 'express-rate-limit';
 import { PrismaClient } from '@prisma/master-client';
 import { bootstrapPlatformAdmin } from './bootstrap';
 import authRoutes from './routes/auth';
@@ -7,6 +8,8 @@ import demoRequestRoutes from './routes/demoRequests';
 import tenantRoutes from './routes/tenants';
 import adminRoutes from './routes/admins';
 import metricsRoutes from './routes/metrics';
+import publicDemoRoutes from './routes/publicDemo';
+import publicTenantLookupRoutes from './routes/publicTenantLookup';
 
 const app = express();
 
@@ -18,11 +21,22 @@ export const masterPrisma = new PrismaClient({
   datasources: { db: { url: process.env['MASTER_DATABASE_URL'] } },
 });
 
+// Platform admin routes (authenticated via PLATFORM_JWT_SECRET)
 app.use('/api/platform/auth', authRoutes);
 app.use('/api/platform/demo-requests', demoRequestRoutes);
 app.use('/api/platform/tenants', tenantRoutes);
 app.use('/api/platform/admins', adminRoutes);
 app.use('/api/platform/metrics', metricsRoutes);
+
+// Public routes — strict rate limit, no auth
+const publicLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use('/api/public/demo', publicLimiter, publicDemoRoutes);
+app.use('/api/public/tenant', publicLimiter, publicTenantLookupRoutes);
 
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });

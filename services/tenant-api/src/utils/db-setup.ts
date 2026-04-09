@@ -1,7 +1,5 @@
 import { PrismaClient } from '@prisma/tenant-client';
 import { execSync } from 'child_process';
-import { existsSync } from 'fs';
-import { join } from 'path';
 
 const prisma = new PrismaClient();
 
@@ -47,7 +45,6 @@ async function checkDatabaseSchema(): Promise<DatabaseStatus> {
     // Check if essential tables exist by trying to query them directly
     // This is the safest approach - no raw SQL, just Prisma operations
     const essentialTables = [
-      { name: 'companies', query: () => prisma.company.count() },
       { name: 'users', query: () => prisma.user.count() },
       { name: 'departments', query: () => prisma.department.count() },
       { name: 'positions', query: () => prisma.position.count() },
@@ -86,7 +83,6 @@ async function checkDatabaseSchema(): Promise<DatabaseStatus> {
 
     // Check for specific tables that should exist based on our schema
     const expectedTables = [
-      'companies',
       'users',
       'departments',
       'positions',
@@ -113,7 +109,7 @@ async function checkDatabaseSchema(): Promise<DatabaseStatus> {
     ];
 
     // Check if we have the essential tables
-    const requiredEssentialTables = ['companies', 'users', 'departments', 'positions', 'attendance'];
+    const requiredEssentialTables = ['users', 'departments', 'positions', 'attendance'];
     const missingEssentialTables = requiredEssentialTables.filter(table => !existingTables.includes(table));
     
     if (missingEssentialTables.length === 0) {
@@ -181,14 +177,6 @@ async function generatePrismaClient(): Promise<boolean> {
  * Check if .env file exists and has DATABASE_URL
  */
 function checkEnvironmentSetup(): boolean {
-  const envPath = join(process.cwd(), '.env');
-  
-  if (!existsSync(envPath)) {
-    console.error('❌ .env file not found');
-    return false;
-  }
-
-  // Check if DATABASE_URL is set
   if (!process.env.DATABASE_URL) {
     console.error('❌ DATABASE_URL not found in environment variables');
     return false;

@@ -96,7 +96,7 @@ export class LeaveService {
       }
 
       // Check if dates fall on public holidays
-      const publicHolidays = await this.getPublicHolidaysInRange(data.startDate, data.endDate, db);
+      const publicHolidays = await this.getPublicHolidaysInRange(db, data.startDate, data.endDate);
       if (publicHolidays.length > 0) {
         return {
           success: false,
@@ -828,7 +828,7 @@ export class LeaveService {
     }
   }
 
-  async getLeaveStats(, userId?: string): Promise<ApiResponse<any>> {
+  async getLeaveStats(db: PrismaClient, userId?: string): Promise<ApiResponse<any>> {
     try {
       const where: Prisma.LeaveRequestWhereInput = {
         user: {
@@ -933,7 +933,7 @@ export class LeaveService {
     }
   }
 
-  private async getPublicHolidaysInRange(, startDate: Date, endDate: Date): Promise<any[]> {
+  private async getPublicHolidaysInRange(db: PrismaClient, startDate: Date, endDate: Date): Promise<any[]> {
     return await db.publicHoliday.findMany({
       where: {
 

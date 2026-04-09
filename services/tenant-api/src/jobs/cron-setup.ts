@@ -1,5 +1,4 @@
 import cron from 'node-cron';
-import { runPayrollGenerationJob } from './payrollGenerator';
 
 export class CronJobManager {
   private jobs: Map<string, cron.ScheduledTask> = new Map();
@@ -7,29 +6,6 @@ export class CronJobManager {
   constructor() {
     // Payroll generation job disabled
     // this.setupPayrollGenerationJob();
-  }
-
-  private setupPayrollGenerationJob(): void {
-    // Payroll generation job disabled
-    console.log('Payroll generation cron job is disabled');
-    return;
-    
-    // Run payroll generation job every hour to check for specific dates
-    // This allows for more precise timing when specific payroll generation dates are set
-    const payrollJob = cron.schedule('0 * * * *', async () => {
-      console.log('Running scheduled payroll generation job...');
-      try {
-        await runPayrollGenerationJob();
-      } catch (error) {
-        console.error('Scheduled payroll generation job failed:', error);
-      }
-    }, {
-      scheduled: false, // Don't start automatically
-      timezone: 'UTC'
-    });
-
-    this.jobs.set('payroll-generation', payrollJob);
-    console.log('Payroll generation cron job configured (hourly to check for specific dates)');
   }
 
   startAllJobs(): void {

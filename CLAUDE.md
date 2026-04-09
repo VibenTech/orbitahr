@@ -6,13 +6,15 @@ WorkSyncPro is a **multi-tenant SaaS HRMS** built as a Bun monorepo. Each tenant
 ```
 apps/
   tenant-web/      Next.js 14 — HRMS UI (shadcn/ui)
-  public-web/      Next.js 15 — marketing site
-  admin-web/       Next.js 15 — platform super-admin UI
+  admin-web/       Next.js 15 — marketing site + platform admin UI (merged)
+                     (public)/ → landing page, /demo
+                     (admin)/  → /login, /dashboard, /tenants, /demo-requests
 
 services/
   tenant-api/      Bun + Express — all HRMS endpoints (port 4002)
-  platform-api/    Bun + Express — tenant management (port 4001)
-  public-api/      Bun + Express — public endpoints (port 4000)
+  platform-api/    Bun + Express — platform admin + public endpoints (port 4001)
+                     /api/platform/* — protected by PLATFORM_JWT_SECRET
+                     /api/public/*   — rate-limited, no auth
   provisioning-engine/ Bun + Express — DB provisioning (port 5000)
 
 packages/
@@ -38,7 +40,7 @@ bun run db:seed      # seed demo data
 bun run db:setup     # full DB setup
 ```
 
-### platform-api / public-api / provisioning-engine
+### platform-api / provisioning-engine
 ```bash
 bun src/index.ts     # run directly
 ```
@@ -102,7 +104,7 @@ res.status(400).json({ success: false, message: "...", errors?: [...] });
 - Always omit `password` from User queries using `select`
 - Use `prisma.$transaction([...])` for multi-step operations
 
-### platform-api / public-api
+### platform-api
 - Use `masterPrisma` (connected to master DB) — not tenant DBs
 - Authentication via `PLATFORM_JWT_SECRET` (separate from tenant JWT)
 - `requirePlatformAuth` middleware protects all non-auth platform routes
@@ -114,23 +116,19 @@ res.status(400).json({ success: false, message: "...", errors?: [...] });
 - `lib/api.ts` — fetch wrapper, auto-injects `X-Tenant-Slug` and `Authorization` headers
 - `lib/stores/auth-store.ts` — Zustand store, persists token in cookie
 
-### Frontend — admin-web
+### Frontend — admin-web (platform-web)
 - No shadcn/ui — plain Tailwind CSS
+- Route groups: `(public)/` for the marketing site, `(admin)/` for the platform dashboard
 - `lib/api.ts` — fetch wrapper, uses `platform_token` cookie
 - `lib/auth-store.ts` — Zustand store, hits `/api/platform/auth/login`
-- `components/shell.tsx` — shared sidebar + topbar layout component
-
-### Frontend — public-web
-- Server Components by default (`"use client"` only when needed)
-- No auth — public-facing only
+- `components/shell.tsx` — shared sidebar + topbar layout component (admin only)
+- Public pages (`/`, `/demo`) use `NEXT_PUBLIC_PLATFORM_API_URL` to reach `/api/public/*`
 
 ## Ports
 | Service | Port |
 |---|---|
 | tenant-web | 3000 |
-| public-web | 3002 |
-| admin-web | 3003 |
-| public-api | 4000 |
+| admin-web (platform-web) | 3003 |
 | platform-api | 4001 |
 | tenant-api | 4002 |
 | provisioning-engine | 5000 |
@@ -146,7 +144,7 @@ res.status(400).json({ success: false, message: "...", errors?: [...] });
 | MANAGER | Own department — team, projects, tasks |
 | EMPLOYEE | Own profile, attendance, leave, assigned tasks |
 
-Platform super-admins log in to admin-web using a separate `PLATFORM_JWT_SECRET`-signed JWT. They never interact with tenant data directly — they manage the Tenant records in the master DB.
+Platform super-admins log in to the admin section of admin-web (/login) using a separate `PLATFORM_JWT_SECRET`-signed JWT. They never interact with tenant data directly — they manage the Tenant records in the master DB.
 
 ## Security Rules
 - Never expose password hashes (`select` to omit in all User queries)

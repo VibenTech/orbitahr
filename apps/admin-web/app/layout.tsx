@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'WorkSyncPro — Platform Admin',
-  description: 'Internal platform administration for WorkSyncPro.',
+  title: 'WorkSyncPro',
+  description: 'WorkSyncPro — Modern HRMS for growing teams.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

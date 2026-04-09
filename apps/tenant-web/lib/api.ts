@@ -4,7 +4,7 @@ import { redirectToLogin } from './auth-redirect'
 
 // Determine API base URL based on environment
 const getApiBaseUrl = () => {
-  return process.env['NEXT_PUBLIC_API_URL'] || 'http://localhost:3001';
+  return process.env['NEXT_PUBLIC_API_URL'] || 'http://localhost:4002';
 };
 
 // Get tenant slug from cookie (set at login) or subdomain
@@ -341,30 +341,10 @@ class ApiClient {
   }
 
   async login(email: string, password: string): Promise<ApiResponse<AuthResponse>> {
-    // Login doesn't require authentication token
-    const url = `${this.baseURL}/api/auth/login`;
-    const config: RequestInit = {
+    return this.request<AuthResponse>('/api/auth/login', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
       body: JSON.stringify({ email, password }),
-    };
-
-    try {
-      console.log('Making login request to:', url);
-      const response = await fetch(url, config);
-      const data = await response.json();
-      
-      if (!response.ok) {
-        throw new Error(data.message || 'Login failed');
-      }
-      
-      return data;
-    } catch (error) {
-      console.error('Login request failed:', error);
-      throw error;
-    }
+    });
   }
 
   async register(userData: RegisterRequest): Promise<ApiResponse<AuthResponse>> {

@@ -6,13 +6,11 @@ version: '3.9'
 # Port layout:
 #   5432  master-db (PostgreSQL)
 #   6379  redis
-#   4000  public-api
-#   4001  platform-api
+#   4001  platform-api  (serves /api/platform/* and /api/public/*)
 #   4002  tenant-api
 #   5000  provisioning-engine
 #   3000  tenant-web
-#   3002  public-web
-#   3003  admin-web
+#   3003  platform-web  (public marketing site + admin dashboard)
 #   80/443 caddy (reverse proxy)
 # ────────────────────────────────────────────────────────────────
 
@@ -127,7 +125,10 @@ services:
       PROVISIONING_URL: http://provisioning-engine:5000
       PROVISIONING_SECRET: ${PROVISIONING_SECRET}
       REDIS_URL: redis://redis:6379
-      CORS_ORIGIN: ${ADMIN_WEB_URL:-http://localhost:3003}
+      CORS_ORIGIN: ${PLATFORM_WEB_URL:-http://localhost:3003}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@worksyncpro.com}
+      PLATFORM_NOTIFY_EMAIL: ${PLATFORM_NOTIFY_EMAIL:-}
     depends_on:
       master-db:
         condition: service_healthy
@@ -137,25 +138,6 @@ services:
         condition: service_healthy
     ports:
       - "4001:4001"
-
-  public-api:
-    <<: *bun-service
-    build:
-      context: .
-      dockerfile: services/public-api/Dockerfile
-    container_name: wsp-public-api
-    environment:
-      PORT: 4000
-      NODE_ENV: ${NODE_ENV:-production}
-      MASTER_DATABASE_URL: postgresql://${MASTER_DB_USER:-wsp}:${MASTER_DB_PASSWORD}@master-db:5432/worksyncpro_master
-      CORS_ORIGIN: ${PUBLIC_WEB_URL:-http://localhost:3002}
-      RESEND_API_KEY: ${RESEND_API_KEY:-}
-      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@worksyncpro.com}
-    depends_on:
-      master-db:
-        condition: service_healthy
-    ports:
-      - "4000:4000"
 
   tenant-api:
     <<: *bun-service
@@ -182,30 +164,14 @@ services:
 
   # ── Frontends ───────────────────────────────────────────────────
 
-  public-web:
-    <<: *next-service
-    build:
-      context: apps/public-web
-      dockerfile: Dockerfile
-      args:
-        NEXT_PUBLIC_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:4000}
-    container_name: wsp-public-web
-    environment:
-      NODE_ENV: ${NODE_ENV:-production}
-      NEXT_PUBLIC_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:4000}
-    depends_on:
-      - public-api
-    ports:
-      - "3002:3002"
-
-  admin-web:
+  platform-web:
     <<: *next-service
     build:
       context: apps/admin-web
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_PLATFORM_API_URL: ${PLATFORM_API_URL:-http://localhost:4001}
-    container_name: wsp-admin-web
+    container_name: wsp-platform-web
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       NEXT_PUBLIC_PLATFORM_API_URL: ${PLATFORM_API_URL:-http://localhost:4001}
@@ -245,10 +211,8 @@ services:
       - caddy_config:/config
     depends_on:
       - tenant-api
-      - public-api
       - platform-api
-      - public-web
-      - admin-web
+      - platform-web
       - tenant-web
 
   # ── Backup Service ──────────────────────────────────────────────
