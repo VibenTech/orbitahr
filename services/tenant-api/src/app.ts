@@ -33,6 +33,7 @@ import attendanceApprovalRoutes from './routes/attendance-approval';
 import payrollRoutes from './routes/payroll';
 import payrollSettingsRoutes from './routes/payroll-settings';
 import jobRoutes from './routes/jobs';
+import tenantContextRoutes from './routes/tenant-context';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
 const redis = process.env['REDIS_URL'] ? new Redis(process.env['REDIS_URL']) : null;
@@ -128,6 +129,7 @@ app.use('/api/positions', positionRoutes);
 app.use('/api/payroll', payrollRoutes);
 app.use('/api/payroll-settings', payrollSettingsRoutes);
 app.use('/api/jobs', jobRoutes);
+app.use('/api/tenant', tenantContextRoutes);
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
 app.use((_req, res) => {

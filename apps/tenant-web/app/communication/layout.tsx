@@ -2,14 +2,14 @@
 
 import type React from "react"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
-import { DashboardLayout } from "@/components/layout/dashboard-layout"
+import { FeatureGuard } from "@/components/feature-guard"
 
 export default function CommunicationLayout({ children }: { children: React.ReactNode }) {
   return (
     <ProtectedRoute>
-      {children}
+      <FeatureGuard feature="communication">
+        {children}
+      </FeatureGuard>
     </ProtectedRoute>
   )
 }
-
-

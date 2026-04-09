@@ -70,6 +70,20 @@ export function hasPermission(userRole: string, permission: string): boolean {
   return permissions ? permissions.includes(permission) : false
 }
 
+// Filter navigation items for a given role down to those allowed by active feature flags.
+// Pass features=null (not yet loaded) to return all role items unfiltered.
+export function getNavigationItemsForRole(
+  role: UserRole,
+  features: string[] | null,
+): Array<{ name: string; href: string }> {
+  const items = ROLE_NAVIGATION_ITEMS[role] ?? []
+  if (features === null) return items
+  return items.filter((item) => {
+    const required = NAV_FEATURE_REQUIREMENTS[item.name]
+    return !required || features.includes(required)
+  })
+}
+
 export function canAccessRoute(userRole: string, route: string): boolean {
   // Define all authenticated routes with their allowed roles
   const routePermissions: Record<string, UserRole[]> = {
@@ -119,6 +133,20 @@ export function canAccessRoute(userRole: string, route: string): boolean {
 
   // All other routes require authentication and proper role
   return false
+}
+
+// Maps a nav item name to the feature flag that must be enabled for it to appear.
+// Items without an entry here are always visible (no feature gate).
+export const NAV_FEATURE_REQUIREMENTS: Record<string, string> = {
+  'Attendance': 'attendance',
+  'My Attendance': 'attendance',
+  'Leave Management': 'leave',
+  'Payroll': 'payroll',
+  'My Payroll': 'payroll',
+  'Jobs': 'recruitment',
+  'Communication': 'communication',
+  'Dev Test': 'dev-test',
+  'Projects': 'projects',
 }
 
 // Navigation items for each role

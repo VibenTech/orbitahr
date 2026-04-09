@@ -14,6 +14,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { NewTenantModal } from './new-tenant-modal';
+import { EditTenantModal } from './edit-tenant-modal';
 
 const planColors: Record<string, string> = {
   STARTER: 'bg-gray-100 text-gray-700',
@@ -24,9 +25,11 @@ const planColors: Record<string, string> = {
 function TenantRow({
   tenant,
   onToggle,
+  onEdit,
 }: {
   tenant: Tenant;
   onToggle: (id: string, active: boolean) => Promise<void>;
+  onEdit: (tenant: Tenant) => void;
 }) {
   const [toggling, setToggling] = useState(false);
 
@@ -86,18 +89,26 @@ function TenantRow({
         {new Date(tenant.createdAt).toLocaleDateString()}
       </td>
       <td className="px-4 py-3">
-        <button
-          onClick={handleToggle}
-          disabled={toggling}
-          className={`text-xs px-3 py-1.5 rounded-lg font-medium transition disabled:opacity-60 flex items-center gap-1 ${
-            tenant.isActive
-              ? 'bg-red-50 text-red-600 hover:bg-red-100'
-              : 'bg-green-50 text-green-700 hover:bg-green-100'
-          }`}
-        >
-          {toggling && <Loader2 className="h-3 w-3 animate-spin" />}
-          {tenant.isActive ? 'Suspend' : 'Activate'}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => onEdit(tenant)}
+            className="text-xs px-3 py-1.5 rounded-lg font-medium border border-gray-300 text-gray-700 hover:bg-gray-50 transition"
+          >
+            Edit
+          </button>
+          <button
+            onClick={handleToggle}
+            disabled={toggling}
+            className={`text-xs px-3 py-1.5 rounded-lg font-medium transition disabled:opacity-60 flex items-center gap-1 ${
+              tenant.isActive
+                ? 'bg-red-50 text-red-600 hover:bg-red-100'
+                : 'bg-green-50 text-green-700 hover:bg-green-100'
+            }`}
+          >
+            {toggling && <Loader2 className="h-3 w-3 animate-spin" />}
+            {tenant.isActive ? 'Suspend' : 'Activate'}
+          </button>
+        </div>
       </td>
     </tr>
   );
@@ -110,6 +121,7 @@ export default function TenantsPage() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'active' | 'suspended'>('all');
   const [showModal, setShowModal] = useState(false);
+  const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -225,7 +237,12 @@ export default function TenantsPage() {
               </thead>
               <tbody>
                 {filtered.map((tenant) => (
-                  <TenantRow key={tenant.id} tenant={tenant} onToggle={handleToggle} />
+                  <TenantRow
+                    key={tenant.id}
+                    tenant={tenant}
+                    onToggle={handleToggle}
+                    onEdit={setEditingTenant}
+                  />
                 ))}
               </tbody>
             </table>
@@ -239,6 +256,17 @@ export default function TenantsPage() {
           onCreated={() => {
             setShowModal(false);
             load();
+          }}
+        />
+      )}
+
+      {editingTenant && (
+        <EditTenantModal
+          tenant={editingTenant}
+          onClose={() => setEditingTenant(null)}
+          onUpdated={(updated) => {
+            setTenants((prev) => prev.map((t) => (t.id === updated.id ? { ...t, ...updated } : t)));
+            setEditingTenant(null);
           }}
         />
       )}

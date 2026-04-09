@@ -1,5 +1,5 @@
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
-
+import { FeatureGuard } from "@/components/feature-guard"
 
 export default function LeaveLayout({
   children,
@@ -8,7 +8,9 @@ export default function LeaveLayout({
 }) {
   return (
     <ProtectedRoute requiredRole={["ADMIN", "HR", "MANAGER", "EMPLOYEE"]}>
-      {children}
+      <FeatureGuard feature="leave">
+        {children}
+      </FeatureGuard>
     </ProtectedRoute>
   )
 }

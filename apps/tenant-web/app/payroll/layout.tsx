@@ -1,6 +1,6 @@
 import type React from "react"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
-import { DashboardLayout } from "@/components/layout/dashboard-layout"
+import { FeatureGuard } from "@/components/feature-guard"
 
 export default function PayrollLayout({
   children,
@@ -8,8 +8,10 @@ export default function PayrollLayout({
   children: React.ReactNode
 }) {
   return (
-    <ProtectedRoute requiredRole={["ADMIN", "HR", "MANAGER", "EMPLOYEE"]}>
-     {children}
+    <ProtectedRoute requiredRole={["ADMIN", "HR", "EMPLOYEE"]}>
+      <FeatureGuard feature="payroll">
+        {children}
+      </FeatureGuard>
     </ProtectedRoute>
   )
 }

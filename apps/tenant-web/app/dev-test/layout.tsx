@@ -1,4 +1,6 @@
-import { DashboardLayout } from '@/components/layout/dashboard-layout'
+import type React from "react"
+import { ProtectedRoute } from "@/components/auth/protected-route-v2"
+import { FeatureGuard } from "@/components/feature-guard"
 
 export default function DevTestLayout({
   children,
@@ -6,9 +8,10 @@ export default function DevTestLayout({
   children: React.ReactNode
 }) {
   return (
-    <>
-      {children}
-    </>
-    
+    <ProtectedRoute requiredRole={["ADMIN", "EMPLOYEE"]}>
+      <FeatureGuard feature="dev-test">
+        {children}
+      </FeatureGuard>
+    </ProtectedRoute>
   )
 }

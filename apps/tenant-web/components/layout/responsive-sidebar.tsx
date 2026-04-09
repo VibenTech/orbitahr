@@ -38,7 +38,8 @@ import {
 } from "lucide-react"
 import { useAuthStore } from "@/lib/stores/auth-store"
 import { useNavigationStore } from "@/lib/stores/navigation-store"
-import { ROLE_NAVIGATION_ITEMS } from "@/lib/role-utils"
+import { getNavigationItemsForRole } from "@/lib/role-utils"
+import { useTenantFeatures } from "@/hooks/use-feature-flag"
 import { NotificationModal, useNotifications } from "@/components/ui/notification-modal"
 
 interface DashboardLayoutProps {
@@ -52,41 +53,37 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const { sidebarOpen, sidebarCollapsed, toggleSidebar, toggleCollapsed } = useNavigationStore()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const { notifications, unreadCount, markAsRead, markAllAsRead, deleteNotification } = useNotifications()
+  const { features, isLoaded } = useTenantFeatures()
 
-  // Get role-based navigation items
-  const getNavigationItems = () => {
+  const iconMap: Record<string, any> = {
+    "Dashboard": BarChart3,
+    "Employees": Users,
+    "Team": Users,
+    "Attendance": Clock,
+    "My Attendance": Clock,
+    "Leave Management": Calendar,
+    "Payroll": DollarSign,
+    "My Payroll": DollarSign,
+    "Jobs": Briefcase,
+    "Projects": FolderKanban,
+    "Communication": MessageSquare,
+    "Dev Test": TestTube,
+    "Settings": Settings,
+    "Profile": User,
+    "Reports": BarChart3,
+  }
+
+  const navigationItems = (() => {
     if (!user) return []
-    
-    // Use user role or fallback to EMPLOYEE for testing
-    const userRole = user.role || 'EMPLOYEE'
-    const roleItems = ROLE_NAVIGATION_ITEMS[userRole as keyof typeof ROLE_NAVIGATION_ITEMS] || []
-    
-    // Map role items to include icons
-    const iconMap: Record<string, any> = {
-      "Dashboard": BarChart3,
-      "Employees": Users,
-      "Team": Users,
-      "Attendance": Clock,
-      "My Attendance": Clock,
-      "Leave Management": Calendar,
-      "Payroll": DollarSign,
-      "My Payroll": DollarSign,
-      "Jobs": Briefcase,
-      "Projects": FolderKanban,
-      "Dev Test": TestTube,
-      "Settings": Settings,
-      "Profile": User,
-      "Reports": BarChart3
-    }
-    
+    const userRole = (user.role || 'EMPLOYEE') as keyof typeof import('@/lib/role-utils').ROLE_NAVIGATION_ITEMS
+    // Pass null until features are loaded so no items are hidden during hydration
+    const roleItems = getNavigationItemsForRole(userRole, isLoaded ? features : null)
     return roleItems.map(item => ({
       ...item,
       label: item.name,
-      icon: iconMap[item.name] || BarChart3
+      icon: iconMap[item.name] || BarChart3,
     }))
-  }
-
-  const navigationItems = getNavigationItems()
+  })()
 
   const handleLogout = () => {
     logout()

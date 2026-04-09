@@ -1,6 +1,6 @@
 import type React from "react"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
-import { DashboardLayout } from "@/components/layout/dashboard-layout"
+import { FeatureGuard } from "@/components/feature-guard"
 
 export default function AttendanceLayout({
   children,
@@ -9,7 +9,9 @@ export default function AttendanceLayout({
 }) {
   return (
     <ProtectedRoute requiredRole={["ADMIN", "HR", "MANAGER", "EMPLOYEE"]}>
-      {children}
+      <FeatureGuard feature="attendance">
+        {children}
+      </FeatureGuard>
     </ProtectedRoute>
   )
 }
