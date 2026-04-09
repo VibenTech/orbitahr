@@ -2,11 +2,10 @@
 # WorkSyncPro — Caddyfile
 #
 # Subdomain routing:
-#   worksyncpro.com             → public-web (marketing)
-#   www.worksyncpro.com         → public-web
-#   admin.worksyncpro.com       → admin-web  (platform admin)
-#   api.worksyncpro.com         → public-api
-#   platform-api.worksyncpro.com → platform-api
+#   worksyncpro.com             → platform-web (marketing site)
+#   www.worksyncpro.com         → platform-web
+#   admin.worksyncpro.com       → platform-web (admin dashboard at /login)
+#   platform-api.worksyncpro.com → platform-api (/api/platform/* and /api/public/*)
 #   *.worksyncpro.com           → tenant-web  (catch-all for tenants)
 #   api.*.worksyncpro.com       → tenant-api  (tenant API calls)
 #
@@ -19,22 +18,12 @@
   # acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
 }
 
-# ── Marketing site ────────────────────────────────────────────────────
-worksyncpro.com, www.worksyncpro.com {
-  reverse_proxy public-web:3002
+# ── Marketing site + platform admin UI ───────────────────────────────
+worksyncpro.com, www.worksyncpro.com, admin.worksyncpro.com {
+  reverse_proxy platform-web:3003
 }
 
-# ── Public API (demo form, tenant lookup) ─────────────────────────────
-api.worksyncpro.com {
-  reverse_proxy public-api:4000
-}
-
-# ── Platform admin UI ────────────────────────────────────────────────
-admin.worksyncpro.com {
-  reverse_proxy admin-web:3003
-}
-
-# ── Platform API (admin API calls) ───────────────────────────────────
+# ── Platform API (admin + public endpoints) ───────────────────────────
 platform-api.worksyncpro.com {
   reverse_proxy platform-api:4001
 }

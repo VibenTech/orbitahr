@@ -34,7 +34,7 @@ if [[ ! -f .env ]]; then
 fi
 
 # Pull updated images
-SERVICES=(tenant-api platform-api public-api provisioning-engine tenant-web public-web admin-web)
+SERVICES=(tenant-api platform-api provisioning-engine tenant-web admin-web)
 
 log "Pulling Docker images…"
 for svc in "${SERVICES[@]}"; do
@@ -51,10 +51,8 @@ done
 if [[ -n "${SHA}" ]]; then
   export TENANT_API_IMAGE="${REGISTRY}/${IMAGE_PREFIX}/tenant-api:${SHA}"
   export PLATFORM_API_IMAGE="${REGISTRY}/${IMAGE_PREFIX}/platform-api:${SHA}"
-  export PUBLIC_API_IMAGE="${REGISTRY}/${IMAGE_PREFIX}/public-api:${SHA}"
   export PROVISIONING_IMAGE="${REGISTRY}/${IMAGE_PREFIX}/provisioning-engine:${SHA}"
   export TENANT_WEB_IMAGE="${REGISTRY}/${IMAGE_PREFIX}/tenant-web:${SHA}"
-  export PUBLIC_WEB_IMAGE="${REGISTRY}/${IMAGE_PREFIX}/public-web:${SHA}"
   export ADMIN_WEB_IMAGE="${REGISTRY}/${IMAGE_PREFIX}/admin-web:${SHA}"
 fi
 
@@ -65,14 +63,14 @@ docker compose --env-file .env run --rm provisioning-engine \
 
 log "Rolling update — backend services first…"
 docker compose --env-file .env up -d --no-deps --pull=always \
-  provisioning-engine platform-api public-api tenant-api
+  provisioning-engine platform-api tenant-api
 
 log "Waiting for backend health checks (30s)…"
 sleep 30
 
 log "Rolling update — frontends…"
 docker compose --env-file .env up -d --no-deps --pull=always \
-  public-web admin-web tenant-web
+  admin-web tenant-web
 
 log "Reloading Caddy config…"
 docker compose --env-file .env exec caddy caddy reload --config /etc/caddy/Caddyfile || true
