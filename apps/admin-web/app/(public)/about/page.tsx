@@ -2,317 +2,173 @@
 
 import { useEffect } from "react"
 import Link from "next/link"
-import { ArrowRight, Users, Target, Heart, Award, Globe, Zap } from "lucide-react"
+import { ArrowRight, Heart, Zap, Shield, Globe } from "lucide-react"
 
-const milestones = [
-  {
-    year: "2020",
-    title: "The Beginning",
-    desc: "WorkSyncPro was founded by a team of HR professionals and engineers frustrated by outdated workforce tools. We set out to build something fundamentally better — powerful yet intuitive.",
-  },
-  {
-    year: "2021–22",
-    title: "Rapid Growth",
-    desc: "Crossed 1,000 organizations. Launched payroll automation, project management, and job listing modules based on real customer feedback. Raised our Series A.",
-  },
-  {
-    year: "2023",
-    title: "Global Scale",
-    desc: "Expanded to 50+ countries. Reached 10,000 organizations and 500,000 employees managed on the platform. Launched enterprise SSO and advanced analytics.",
-  },
-  {
-    year: "2024+",
-    title: "The Future",
-    desc: "Building AI-powered HR insights, predictive workforce analytics, and deeper integrations. Always with our users' success at the center of every decision.",
-  },
-]
+function useScrollReveal() {
+  useEffect(() => {
+    const els = document.querySelectorAll(".reveal,.reveal-scale")
+    const io = new IntersectionObserver(
+      entries => entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add("visible"); io.unobserve(e.target) } }),
+      { threshold: 0.1 }
+    )
+    els.forEach(el => io.observe(el))
+    return () => io.disconnect()
+  })
+}
 
-const values = [
-  {
-    icon: Users,
-    title: "People First",
-    desc: "Technology should enhance human connection — not replace it. Every feature we build starts with the people who will use it.",
-  },
-  {
-    icon: Target,
-    title: "Relentless Innovation",
-    desc: "We push boundaries to deliver solutions that solve real HR challenges before customers even know they need them.",
-  },
-  {
-    icon: Heart,
-    title: "Integrity",
-    desc: "We operate with full transparency. No hidden fees, no dark patterns, no compromises on data privacy.",
-  },
-  {
-    icon: Award,
-    title: "Excellence",
-    desc: "We hold ourselves to the highest standard — from UI polish to uptime SLAs to response times on support tickets.",
-  },
-]
-
-const companyStats = [
-  { value: "2020", label: "Founded" },
-  { value: "10k+", label: "Organizations" },
-  { value: "500k+", label: "Employees Managed" },
-  { value: "50+", label: "Countries" },
-]
+function AnimatedCounter({ to, suffix="", prefix="" }: { to:number; suffix?:string; prefix?:string }) {
+  const ref = require("react").useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const el = ref.current; if(!el) return
+    let started = false
+    const io = new IntersectionObserver(([e]) => {
+      if(!e.isIntersecting||started) return
+      started=true
+      const start=performance.now(); const dur=1800
+      const easeOut=(t:number)=>1-Math.pow(1-t,3)
+      const tick=(now:number)=>{
+        const p=Math.min((now-start)/dur,1)
+        el.textContent=prefix+Math.round(easeOut(p)*to).toLocaleString()+suffix
+        if(p<1) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+    io.observe(el)
+    return ()=>io.disconnect()
+  },[to,suffix,prefix])
+  return <span ref={ref}>{prefix}0{suffix}</span>
+}
 
 export default function AboutPage() {
-  useEffect(() => {
-    const els = document.querySelectorAll(".reveal")
-    const io = new IntersectionObserver(
-      (entries) => entries.forEach((e) => { if (e.isIntersecting) e.target.classList.add("visible") }),
-      { threshold: 0.08, rootMargin: "0px 0px -40px 0px" }
-    )
-    els.forEach((el) => io.observe(el))
-    return () => io.disconnect()
-  }, [])
-
+  useScrollReveal()
   return (
     <>
-      {/* ── HERO ── */}
-      <section className="relative overflow-hidden bg-slate-950 pt-24 pb-24 lg:pt-32 lg:pb-28">
-        <div className="pointer-events-none absolute -top-24 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-emerald-500 opacity-[0.08] blur-3xl" />
-        <div className="pointer-events-none absolute right-0 bottom-0 h-64 w-64 rounded-full bg-teal-500 opacity-[0.05] blur-3xl" />
-
-        <div className="container relative z-10 text-center">
-          <div className="hero-badge mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-4 py-1.5 text-sm font-medium text-emerald-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            Our Story
-          </div>
-          <h1 className="hero-title mx-auto max-w-4xl font-serif text-5xl font-bold leading-tight text-white lg:text-6xl">
-            People at the heart of{" "}
-            <span className="bg-linear-to-r from-emerald-300 via-emerald-400 to-teal-300 bg-clip-text text-transparent">
-              everything we build
-            </span>
-          </h1>
-          <p className="hero-sub mx-auto mt-6 max-w-2xl text-xl leading-relaxed text-slate-400">
-            WorkSyncPro was built on a simple belief — that great companies are made by empowering their people, not drowning them in HR admin.
-          </p>
-        </div>
-      </section>
-
-      {/* ── STATS STRIP ── */}
-      <section className="border-y border-slate-800 bg-slate-900">
-        <div className="container py-10">
-          <div className="reveal grid grid-cols-2 gap-8 lg:grid-cols-4">
-            {companyStats.map(({ value, label }) => (
-              <div key={label} className="text-center">
-                <p className="font-serif text-3xl font-bold text-white lg:text-4xl">{value}</p>
-                <p className="mt-1 text-sm text-slate-400">{label}</p>
-              </div>
-            ))}
+      {/* Hero */}
+      <section style={{ background:"var(--background)",minHeight:"60vh",display:"flex",alignItems:"center",paddingTop:"6rem",paddingBottom:"5rem",position:"relative",overflow:"hidden" }}>
+        <div className="dot-grid"/>
+        <div className="beam" style={{ top:"55%" }}/>
+        <div style={{ position:"absolute",top:"20%",right:"15%",width:"350px",height:"300px",background:"radial-gradient(ellipse, var(--primary-glow) 0%, transparent 70%)",filter:"blur(40px)",pointerEvents:"none" }}/>
+        <div className="container" style={{ position:"relative",zIndex:5,maxWidth:"52rem" }}>
+          <div className="reveal">
+            <span className="section-badge" style={{ marginBottom:"1.25rem" }}>Our story</span>
+            <h1 className="font-serif" style={{ fontSize:"clamp(2.5rem,5vw,4rem)",color:"var(--text-primary)",lineHeight:1.1,marginBottom:"1.5rem" }}>
+              Built by HR people,<br/><span style={{ color:"var(--primary)" }}>for HR people.</span>
+            </h1>
+            <p style={{ fontSize:"1.125rem",color:"var(--text-muted)",lineHeight:1.8,marginBottom:"1rem" }}>
+              WorkSyncPro was born out of frustration. After a decade running HR operations at fast-growing companies, our founders were tired of stitching together eight different tools, exporting CSVs, and explaining to leadership why "the system" didn't match reality.
+            </p>
+            <p style={{ fontSize:"1.125rem",color:"var(--text-muted)",lineHeight:1.8 }}>
+              We built the platform we always wished existed: one that respected the complexity of people operations while being genuinely delightful to use.
+            </p>
           </div>
         </div>
       </section>
 
-      {/* ── MISSION & VISION ── */}
-      <section className="bg-white py-24">
-        <div className="container">
-          <div className="reveal mb-14 text-center">
-            <span className="mb-4 inline-flex rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700">
-              Why we exist
-            </span>
-            <h2 className="font-serif text-4xl font-bold text-gray-900 lg:text-5xl">Mission &amp; Vision</h2>
-          </div>
-          <div className="grid gap-8 md:grid-cols-2">
-            {[
-              {
-                icon: Target,
-                title: "Our Mission",
-                body: "To democratize HR technology — giving organizations of every size the same powerful tools that used to be reserved for Fortune 500 companies. We eliminate administrative burden so HR teams can focus on what actually matters: their people.",
-              },
-              {
-                icon: Globe,
-                title: "Our Vision",
-                body: "A world where every employee feels valued, every manager is empowered with insight, and every HR professional spends their time on strategy — not spreadsheets. We're building the operating system for the modern workplace.",
-              },
-            ].map(({ icon: Icon, title, body }, i) => (
-              <div
-                key={title}
-                className="reveal group rounded-2xl border border-gray-200 bg-white p-8 transition-all duration-300 hover:-translate-y-1 hover:border-emerald-200 hover:shadow-xl hover:shadow-emerald-50"
-                style={{ transitionDelay: `${i * 100}ms` }}
-              >
-                <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 transition-all duration-300 group-hover:bg-emerald-100 group-hover:scale-110">
-                  <Icon className="h-7 w-7 text-emerald-600" />
-                </div>
-                <h3 className="mb-4 font-serif text-2xl font-bold text-gray-900">{title}</h3>
-                <p className="leading-relaxed text-gray-500">{body}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── TIMELINE ── */}
-      <section className="bg-gray-50 py-24">
-        <div className="container">
-          <div className="reveal mb-16 text-center">
-            <span className="mb-4 inline-flex rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700">
-              Our Journey
-            </span>
-            <h2 className="font-serif text-4xl font-bold text-gray-900 lg:text-5xl">From idea to industry leader</h2>
-          </div>
-
-          <div className="mx-auto max-w-3xl">
-            {/* Vertical timeline */}
-            <div className="relative">
-              {/* Line */}
-              <div className="absolute left-6 top-0 bottom-0 w-px bg-emerald-200 md:left-1/2" />
-
-              <div className="space-y-12">
-                {milestones.map((m, i) => {
-                  const isRight = i % 2 === 0
-                  return (
-                    <div
-                      key={m.year}
-                      className="reveal relative flex items-start gap-6 md:gap-0"
-                      style={{ transitionDelay: `${i * 120}ms` }}
-                    >
-                      {/* Mobile dot */}
-                      <div className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-600 shadow-lg shadow-emerald-200 md:hidden">
-                        <span className="text-xs font-bold text-white">{m.year.slice(0, 4)}</span>
-                      </div>
-
-                      {/* Desktop layout */}
-                      <div className={`hidden w-1/2 md:block ${isRight ? "pr-10 text-right" : "pl-10 order-2"}`}>
-                        {isRight && (
-                          <>
-                            <span className="font-serif text-sm font-bold text-emerald-600">{m.year}</span>
-                            <h3 className="mt-1 font-serif text-xl font-bold text-gray-900">{m.title}</h3>
-                            <p className="mt-2 text-sm leading-relaxed text-gray-500">{m.desc}</p>
-                          </>
-                        )}
-                      </div>
-
-                      {/* Center dot (desktop) */}
-                      <div className="relative z-10 mx-auto hidden h-5 w-5 shrink-0 items-center justify-center md:flex">
-                        <div className="h-5 w-5 rounded-full border-4 border-emerald-600 bg-white shadow-md" />
-                      </div>
-
-                      <div className={`hidden w-1/2 md:block ${!isRight ? "pl-10" : "pr-10 order-2"}`}>
-                        {!isRight && (
-                          <>
-                            <span className="font-serif text-sm font-bold text-emerald-600">{m.year}</span>
-                            <h3 className="mt-1 font-serif text-xl font-bold text-gray-900">{m.title}</h3>
-                            <p className="mt-2 text-sm leading-relaxed text-gray-500">{m.desc}</p>
-                          </>
-                        )}
-                      </div>
-
-                      {/* Mobile content */}
-                      <div className="md:hidden">
-                        <span className="font-serif text-sm font-bold text-emerald-600">{m.year}</span>
-                        <h3 className="mt-0.5 font-serif text-lg font-bold text-gray-900">{m.title}</h3>
-                        <p className="mt-1.5 text-sm leading-relaxed text-gray-500">{m.desc}</p>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── VALUES ── */}
-      <section className="bg-white py-24">
-        <div className="container">
-          <div className="reveal mb-16 text-center">
-            <span className="mb-4 inline-flex rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700">
-              Our Values
-            </span>
-            <h2 className="font-serif text-4xl font-bold text-gray-900 lg:text-5xl">
-              Principles, not just posters
+      {/* Mission + values */}
+      <section style={{ background:"var(--surface)",padding:"5rem 0",borderTop:"1px solid var(--border)" }}>
+        <div className="container" style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:"4rem",alignItems:"start" }}>
+          <div className="reveal">
+            <span className="section-badge" style={{ marginBottom:"1.25rem" }}>Mission & vision</span>
+            <h2 className="font-serif" style={{ fontSize:"clamp(1.75rem,3vw,2.5rem)",color:"var(--text-primary)",lineHeight:1.2,marginBottom:"1.25rem" }}>
+              Humanizing the infrastructure of work
             </h2>
-            <p className="mx-auto mt-4 max-w-xl text-xl text-gray-500">
-              These aren&apos;t framed on a wall. They show up in every product decision, support interaction, and hire we make.
+            <p style={{ color:"var(--text-muted)",lineHeight:1.8,marginBottom:"1.25rem" }}>
+              We believe the operational backbone of every company — payroll, attendance, compliance, hiring — shouldn't be a source of stress. It should be invisible. Automated. Trusted.
+            </p>
+            <p style={{ color:"var(--text-muted)",lineHeight:1.8,marginBottom:"1.25rem" }}>
+              Our mission is to free HR teams from repetitive administration so they can do what they actually joined the profession to do: build great cultures, develop people, and make the workplace a place worth being.
+            </p>
+            <p style={{ color:"var(--text-muted)",lineHeight:1.8 }}>
+              Our vision is a world where every company — from a ten-person startup to a 50,000-person enterprise — has access to the same quality of people infrastructure that was previously only available to the Fortune 500.
             </p>
           </div>
-
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-            {values.map((v, i) => (
-              <div
-                key={v.title}
-                className="reveal group cursor-default rounded-2xl border border-gray-200 bg-white p-6 text-center transition-all duration-300 hover:-translate-y-1 hover:border-emerald-200 hover:shadow-xl hover:shadow-emerald-50"
-                style={{ transitionDelay: `${i * 80}ms` }}
-              >
-                <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 transition-all duration-300 group-hover:scale-110 group-hover:bg-emerald-100">
-                  <v.icon className="h-6 w-6 text-emerald-600" />
+          <div>
+            <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:"1rem" }}>
+              {[
+                {icon:Heart,title:"People-first",desc:"Every design decision starts with the question: does this make life better for the employee?"},
+                {icon:Zap,title:"Relentless craft",desc:"We obsess over details. If something feels clunky, we don't ship it until it sings."},
+                {icon:Shield,title:"Trust by default",desc:"We treat security as a product feature, not a checklist. SOC 2 Type II, always."},
+                {icon:Globe,title:"Built for scale",desc:"From 5 to 50,000 employees, WorkSyncPro grows with you without re-implementation."},
+              ].map(({icon:Icon,title,desc},i)=>(
+                <div key={i} className={`reveal card-glow delay-${i+1}`} style={{ background:"var(--background)",border:"1px solid var(--border)",borderRadius:"1rem",padding:"1.25rem" }}>
+                  <div style={{ width:"2.25rem",height:"2.25rem",borderRadius:"0.75rem",background:"var(--primary-glow)",border:"1px solid color-mix(in srgb, var(--primary) 25%, transparent)",display:"flex",alignItems:"center",justifyContent:"center",marginBottom:"0.75rem" }}>
+                    <Icon size={16} color="var(--primary)"/>
+                  </div>
+                  <h3 style={{ fontSize:"0.9375rem",fontWeight:600,color:"var(--text-primary)",marginBottom:"0.375rem" }}>{title}</h3>
+                  <p style={{ fontSize:"0.8125rem",color:"var(--text-muted)",lineHeight:1.65 }}>{desc}</p>
                 </div>
-                <h3 className="mb-2 font-serif font-bold text-gray-900">{v.title}</h3>
-                <p className="text-sm leading-relaxed text-gray-500">{v.desc}</p>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Stats — primary-dark bg */}
+      <section style={{ background:"var(--primary-dark)",padding:"5rem 0" }}>
+        <div className="container">
+          <div style={{ display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:"2rem",textAlign:"center" }}>
+            {[
+              {label:"HR teams worldwide",to:10000,suffix:"+"},
+              {label:"Employees managed",to:500,suffix:"K+"},
+              {label:"Years in operation",to:6,suffix:""},
+              {label:"Customer satisfaction",to:98,suffix:"%"},
+            ].map(({label,to,suffix},i)=>(
+              <div key={i} className={`reveal delay-${i+1}`}>
+                <p className="font-serif" style={{ fontSize:"clamp(2rem,4vw,3.25rem)",color:"#ffffff",lineHeight:1,marginBottom:"0.5rem" }}>
+                  <AnimatedCounter to={to} suffix={suffix}/>
+                </p>
+                <p style={{ fontSize:"0.875rem",color:"rgba(255,255,255,0.65)" }}>{label}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ── CULTURE HIGHLIGHT ── */}
-      <section className="bg-gray-50 py-24">
+      {/* Team */}
+      <section style={{ background:"var(--surface)",padding:"5rem 0",borderTop:"1px solid var(--border)" }}>
         <div className="container">
-          <div className="mx-auto max-w-5xl">
-            <div className="reveal grid gap-12 rounded-2xl border border-gray-200 bg-white p-10 md:grid-cols-2">
-              <div>
-                <span className="mb-4 inline-flex rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700">
-                  How we work
-                </span>
-                <h2 className="mt-4 font-serif text-3xl font-bold text-gray-900">
-                  Remote-first. Outcome-driven. Always growing.
-                </h2>
-                <p className="mt-4 leading-relaxed text-gray-500">
-                  Our team spans 20+ countries. We believe great work happens when talented people have the autonomy to do their best work — wherever they are.
-                </p>
-                <ul className="mt-6 space-y-3">
-                  {[
-                    "Async-first communication",
-                    "Transparent salary bands",
-                    "Unlimited PTO that people actually use",
-                    "Annual learning & development budget",
-                  ].map((item) => (
-                    <li key={item} className="flex items-center gap-3 text-sm text-gray-600">
-                      <Zap className="h-4 w-4 shrink-0 text-emerald-500" />
-                      {item}
-                    </li>
-                  ))}
-                </ul>
+          <div className="reveal" style={{ textAlign:"center",marginBottom:"3rem" }}>
+            <span className="section-badge" style={{ marginBottom:"1rem" }}>The team</span>
+            <h2 className="font-serif" style={{ fontSize:"clamp(1.75rem,3vw,2.5rem)",color:"var(--text-primary)" }}>Meet the people behind WorkSyncPro</h2>
+          </div>
+          <div style={{ display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:"1.25rem" }}>
+            {[
+              {init:"AP",name:"Arjun Patel",title:"Co-founder & CEO",bio:"Former VP People at Stripe. 15 years building HR systems at scale. Believes the best HR tech is the kind employees forget is there."},
+              {init:"LP",name:"Lauren Park",title:"Co-founder & CTO",bio:"Ex-Palantir engineer. Led infrastructure teams at 3 unicorns. Obsessed with distributed systems that never go down."},
+              {init:"DO",name:"David Osei",title:"VP Product",bio:"Product lead at Workday and Rippling. Has shipped HR software used by 2M+ employees worldwide."},
+              {init:"MS",name:"Maria Santos",title:"VP Customer Success",bio:"Former Head of HR at a 10,000-person retail chain. Joined WorkSyncPro to build the support experience she always wanted."},
+            ].map(({init,name,title,bio},i)=>(
+              <div key={i} className={`reveal card-glow delay-${i+1}`} style={{ background:"var(--background)",border:"1px solid var(--border)",borderRadius:"1rem",padding:"1.5rem",transition:"transform 0.3s var(--ease-spring)",cursor:"default" }}
+                onMouseEnter={e=>{(e.currentTarget as HTMLElement).style.transform="perspective(800px) rotateY(3deg)"}}
+                onMouseLeave={e=>{(e.currentTarget as HTMLElement).style.transform=""}}
+              >
+                <div style={{ width:"3.5rem",height:"3.5rem",borderRadius:"1rem",background:"var(--primary-glow)",border:"1px solid color-mix(in srgb, var(--primary) 30%, transparent)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:"1.125rem",fontWeight:700,color:"var(--primary)",marginBottom:"1rem" }}>{init}</div>
+                <p style={{ fontSize:"1rem",fontWeight:600,color:"var(--text-primary)",marginBottom:"0.25rem" }}>{name}</p>
+                <p style={{ fontSize:"0.8125rem",color:"var(--primary)",marginBottom:"0.75rem" }}>{title}</p>
+                <p style={{ fontSize:"0.8125rem",color:"var(--text-muted)",lineHeight:1.65 }}>{bio}</p>
               </div>
-              <div className="flex items-center justify-center rounded-xl bg-linear-to-br from-emerald-50 to-teal-50 p-10">
-                <div className="text-center">
-                  <div className="font-serif text-6xl font-bold text-emerald-600">20+</div>
-                  <div className="mt-2 text-lg font-medium text-gray-600">countries represented</div>
-                  <div className="mt-1 text-sm text-gray-400">across our global team</div>
-                </div>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* ── CTA ── */}
-      <section className="relative overflow-hidden bg-slate-950 py-24">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.12)_0%,transparent_70%)]" />
-        <div className="container relative z-10">
-          <div className="reveal mx-auto max-w-2xl text-center">
-            <h2 className="font-serif text-4xl font-bold text-white lg:text-5xl">Join our mission</h2>
-            <p className="mx-auto mt-6 max-w-xl text-xl text-slate-400">
-              Be part of the future of HR management. Start your journey with WorkSyncPro today.
+      {/* Why we built this */}
+      <section style={{ background:"var(--background)",padding:"6rem 0",borderTop:"1px solid var(--border)" }}>
+        <div className="container" style={{ maxWidth:"48rem",margin:"0 auto",textAlign:"center" }}>
+          <div className="reveal">
+            <span className="section-badge" style={{ marginBottom:"1.5rem" }}>Why we built this</span>
+            <p style={{ fontSize:"clamp(1.125rem,2vw,1.375rem)",color:"var(--text-muted)",lineHeight:1.8,marginBottom:"2rem" }}>
+              We've sat in the HR manager's chair. We've reconciled attendance sheets at midnight before payday. We've onboarded 50 people in a month with nothing but a Google Sheet and sheer determination.
             </p>
-            <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
-              <Link
-                href="/demo"
-                className="group inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-8 py-4 text-lg font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-emerald-400 hover:shadow-2xl hover:shadow-emerald-500/30"
-              >
-                Request a Demo
-                <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-0.5" />
-              </Link>
-              <Link
-                href="/contact"
-                className="inline-flex items-center gap-1.5 text-lg font-semibold text-slate-400 transition-colors hover:text-white"
-              >
-                Get in touch
-              </Link>
-            </div>
+            <blockquote style={{ fontSize:"clamp(1.5rem,3vw,2rem)",color:"var(--primary)",fontFamily:"'DM Serif Display', serif",lineHeight:1.4,marginBottom:"2rem",padding:"0 2rem",position:"relative" }}>
+              "HR doesn't need another tool. It needs a platform that actually understands the work."
+            </blockquote>
+            <p style={{ fontSize:"clamp(1.125rem,2vw,1.375rem)",color:"var(--text-muted)",lineHeight:1.8,marginBottom:"2.5rem" }}>
+              That conviction drives every product decision at WorkSyncPro. We are relentlessly focused on reducing the cognitive overhead of running a people function — so you can spend more time on what matters: your people.
+            </p>
+            <Link href="/demo" className="btn-primary">
+              Experience it yourself <ArrowRight size={16}/>
+            </Link>
           </div>
         </div>
       </section>

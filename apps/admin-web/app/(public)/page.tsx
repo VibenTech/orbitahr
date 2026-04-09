@@ -1,792 +1,1131 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import Link from "next/link"
 import {
   ArrowRight,
   BarChart3,
+  Briefcase,
+  Calendar,
   Check,
   ChevronRight,
   Clock,
+  FileText,
   Globe,
+  Play,
   Shield,
   Star,
+  TrendingUp,
   Users,
   Zap,
-  Mail,
-  Phone,
-  MapPin,
 } from "lucide-react"
+import Link from "next/link"
+import { useEffect, useRef, useState } from "react"
 
-/* ─── Data ──────────────────────────────────────────────── */
-
-const features = [
-  {
-    icon: Users,
-    title: "Employee Management",
-    desc: "Complete employee lifecycle with profiles, org charts, department structure, and role-based access control.",
-  },
-  {
-    icon: Clock,
-    title: "Attendance Tracking",
-    desc: "Real-time check-in/out, GPS tracking, calendar views, and automated attendance reports.",
-  },
-  {
-    icon: BarChart3,
-    title: "Project Management",
-    desc: "Kanban boards, task assignments, milestone tracking, and team collaboration — all in one place.",
-  },
-  {
-    icon: Shield,
-    title: "Payroll & Benefits",
-    desc: "Automated payroll processing, flexible salary structures, tax calculations, and payslip generation.",
-  },
-  {
-    icon: Globe,
-    title: "Job Listing Management",
-    desc: "Post jobs, manage applicants, track hiring pipelines, and automate your recruitment workflow.",
-  },
-  {
-    icon: Zap,
-    title: "Leave Management",
-    desc: "Streamlined leave requests, multi-level approval workflows, and real-time balance tracking.",
-  },
-]
-
-const stats = [
-  { value: "10k+", label: "Organizations" },
-  { value: "500k+", label: "Employees Managed" },
-  { value: "99.9%", label: "Uptime SLA" },
-  { value: "4.9★", label: "Customer Rating" },
-]
-
-const steps = [
-  {
-    num: "01",
-    title: "Set Up Your Workspace",
-    desc: "Create your organization in minutes. Import employees, define departments, and configure roles.",
-  },
-  {
-    num: "02",
-    title: "Configure HR Workflows",
-    desc: "Set attendance rules, payroll settings, leave policies, and approval chains to match your company.",
-  },
-  {
-    num: "03",
-    title: "Empower Your Team",
-    desc: "Employees self-serve on attendance, leaves, and payslips. Managers get real-time insights.",
-  },
-]
-
-const testimonials = [
-  {
-    name: "Sarah Chen",
-    role: "HR Director, TechFlow Inc.",
-    quote:
-      "WorkSyncPro transformed our HR operations completely. What used to take days now takes minutes. The payroll automation alone saves us 40+ hours per month.",
-    stars: 5,
-  },
-  {
-    name: "Marcus Rodriguez",
-    role: "COO, BuildRight Solutions",
-    quote:
-      "We evaluated 12 HRMS tools before choosing WorkSyncPro. Nothing else comes close to this level of functionality and ease of use. ROI was immediate.",
-    stars: 5,
-  },
-  {
-    name: "Priya Nair",
-    role: "People Ops, ScaleUp Corp",
-    quote:
-      "Best HR platform we've ever used. Clean interface, powerful features, and the customer support is exceptional. Highly recommended for any growing team.",
-    stars: 5,
-  },
-]
-
-const pricingPlans = [
-  {
-    name: "Starter",
-    monthly: 29,
-    annual: 23,
-    description: "Perfect for small teams getting started",
-    features: [
-      "Up to 25 employees",
-      "Basic attendance tracking",
-      "Employee directory",
-      "Leave management",
-      "Email support",
-    ],
-    popular: false,
-    cta: "demo",
-  },
-  {
-    name: "Professional",
-    monthly: 79,
-    annual: 63,
-    description: "Ideal for growing businesses",
-    features: [
-      "Up to 100 employees",
-      "Advanced attendance & time tracking",
-      "Project management",
-      "Full payroll processing",
-      "Job listing management",
-      "Custom reports & API access",
-      "Priority support",
-    ],
-    popular: true,
-    cta: "demo",
-  },
-  {
-    name: "Enterprise",
-    monthly: null,
-    annual: null,
-    description: "For large organizations with custom needs",
-    features: [
-      "Unlimited employees",
-      "Advanced analytics & insights",
-      "Custom integrations & SSO",
-      "Dedicated account manager",
-      "24/7 phone support",
-      "SLA guarantee",
-      "White-label options",
-    ],
-    popular: false,
-    cta: "contact",
-  },
-]
-
-/* ─── Component ─────────────────────────────────────────── */
-
-export default function WorkSyncProLanding() {
-  const [annual, setAnnual] = useState(true)
-
-  /* Scroll reveal */
+/* ── #1 Scroll reveal hook ──────────────────────────────────── */
+function useScrollReveal() {
   useEffect(() => {
-    const els = document.querySelectorAll(".reveal")
+    const els = document.querySelectorAll(".reveal,.reveal-scale")
     const io = new IntersectionObserver(
-      (entries) =>
-        entries.forEach((e) => {
-          if (e.isIntersecting) e.target.classList.add("visible")
-        }),
-      { threshold: 0.08, rootMargin: "0px 0px -40px 0px" }
+      entries => entries.forEach(e => {
+        if (e.isIntersecting) { e.target.classList.add("visible"); io.unobserve(e.target) }
+      }),
+      { threshold: 0.1 }
     )
-    els.forEach((el) => io.observe(el))
+    els.forEach(el => io.observe(el))
     return () => io.disconnect()
+  })
+}
+
+/* ── #3 Animated counter ────────────────────────────────────── */
+function AnimatedCounter({ to, suffix = "", prefix = "" }: { to: number; suffix?: string; prefix?: string }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const started = useRef(false)
+  useEffect(() => {
+    const el = ref.current; if (!el) return
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting || started.current) return
+      started.current = true
+      const start = performance.now()
+      const dur = 1800
+      const easeOut = (t: number) => 1 - Math.pow(1 - t, 3)
+      const tick = (now: number) => {
+        const p = Math.min((now - start) / dur, 1)
+        el.textContent = prefix + Math.round(easeOut(p) * to).toLocaleString() + suffix
+        if (p < 1) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [to, suffix, prefix])
+  return <span ref={ref}>{prefix}0{suffix}</span>
+}
+
+/* ── #6 Parallax on scroll ──────────────────────────────────── */
+function useParallax() {
+  useEffect(() => {
+    const orb1 = document.getElementById("orb1")
+    const orb2 = document.getElementById("orb2")
+    const glow = document.getElementById("hero-glow")
+    const onScroll = () => {
+      const y = window.scrollY
+      if (orb1) orb1.style.transform = `translateY(${y * 0.3}px)`
+      if (orb2) orb2.style.transform = `translateY(${y * 0.5}px)`
+      if (glow) glow.style.transform = `translateY(${y * 0.2}px)`
+    }
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [])
+}
+
+/* ── #5 Magnetic buttons ────────────────────────────────────── */
+function useMagneticButtons() {
+  useEffect(() => {
+    const btns = document.querySelectorAll<HTMLElement>(".btn-primary,.btn-magnetic")
+    const cleanups: (() => void)[] = []
+    btns.forEach(el => {
+      const onMove = (e: MouseEvent) => {
+        const r = el.getBoundingClientRect()
+        const x = (e.clientX - r.left - r.width / 2) * 0.15
+        const y = (e.clientY - r.top - r.height / 2) * 0.10
+        el.style.transform = `translate(${x}px,${y}px)`
+      }
+      const onLeave = () => { el.style.transform = "" }
+      el.addEventListener("mousemove", onMove)
+      el.addEventListener("mouseleave", onLeave)
+      cleanups.push(() => { el.removeEventListener("mousemove", onMove); el.removeEventListener("mouseleave", onLeave) })
+    })
+    return () => cleanups.forEach(fn => fn())
+  }, [])
+}
+
+/* ── #13 Spotlight cursor ───────────────────────────────────── */
+function useSpotlight(sectionId: string) {
+  useEffect(() => {
+    const section = document.getElementById(sectionId)
+    const spot = section?.querySelector<HTMLElement>(".spotlight")
+    if (!section || !spot) return
+    const onMove = (e: MouseEvent) => {
+      const r = section.getBoundingClientRect()
+      const x = e.clientX - r.left
+      const y = e.clientY - r.top
+      spot.style.background = `radial-gradient(600px circle at ${x}px ${y}px, var(--spotlight-color), transparent 70%)`
+    }
+    section.addEventListener("mousemove", onMove)
+    return () => section.removeEventListener("mousemove", onMove)
+  }, [sectionId])
+}
+
+/* ── #9 Typewriter ──────────────────────────────────────────── */
+const TW_WORDS = ["Payroll", "Attendance", "Hiring", "Leave", "Compliance"]
+function Typewriter() {
+  const [idx, setIdx] = useState(0)
+  const [phase, setPhase] = useState<"in" | "out">("in")
+  useEffect(() => {
+    if (phase === "in") {
+      const t = setTimeout(() => setPhase("out"), 2200)
+      return () => clearTimeout(t)
+    } else {
+      const t = setTimeout(() => { setIdx(i => (i + 1) % TW_WORDS.length); setPhase("in") }, 350)
+      return () => clearTimeout(t)
+    }
+  }, [phase])
+  return (
+    <span
+      style={{
+        color: "var(--primary)",
+        display: "inline-block",
+        animation: phase === "in" ? "tw-in 0.35s var(--ease-spring) both" : "tw-out 0.3s ease both",
+        minWidth: "8ch",
+        textAlign: "left",
+      }}
+    >
+      {TW_WORDS[idx]}
+    </span>
+  )
+}
+
+/* ── Testimonial card ───────────────────────────────────────── */
+function TestimonialCard({ quote, name, role, company, delay }: { quote: string; name: string; role: string; company: string; delay: string }) {
+  return (
+    <div
+      className="reveal card-glow"
+      style={{
+        background: "var(--surface)",
+        border: "1px solid var(--border)",
+        borderRadius: "1rem",
+        padding: "1.5rem",
+        transitionDelay: delay,
+      }}
+    >
+      <div style={{ display: "flex", gap: "2px", marginBottom: "0.75rem" }}>
+        {Array.from({ length: 5 }).map((_, i) => <Star key={i} size={14} fill="var(--primary)" stroke="none" />)}
+      </div>
+      <p style={{ color: "var(--text-primary)", fontSize: "0.9375rem", lineHeight: 1.65, marginBottom: "1.25rem" }}>
+        "{quote}"
+      </p>
+      <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+        <div style={{
+          width: "2.25rem", height: "2.25rem", borderRadius: "50%",
+          background: "var(--primary-glow)", border: "1px solid color-mix(in srgb, var(--primary) 30%, transparent)",
+          display: "flex", alignItems: "center", justifyContent: "center",
+          fontSize: "0.875rem", fontWeight: 600, color: "var(--primary)",
+        }}>
+          {name[0]}
+        </div>
+        <div>
+          <p style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--text-primary)" }}>{name}</p>
+          <p style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{role} · {company}</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* ═══════════════════════════════════════════════════════════ */
+export default function HomePage() {
+  useScrollReveal()
+  useParallax()
+  useMagneticButtons()
+  useSpotlight("hero")
+  useSpotlight("final-cta")
+
+  /* #2 Pricing toggle */
+  const [annual, setAnnual] = useState(false)
+
+  /* Dashboard tilt on scroll */
+  useEffect(() => {
+    const card = document.querySelector<HTMLElement>(".dashboard-card")
+    if (!card) return
+    const onScroll = () => {
+      const section = document.getElementById("hero")
+      if (!section) return
+      const rect = section.getBoundingClientRect()
+      const progress = Math.max(0, Math.min(1, -rect.top / (rect.height * 0.4)))
+      const angle = 8 - progress * 8
+      card.style.transform = `perspective(1200px) rotateX(${angle}deg) scale(${0.96 + progress * 0.04})`
+    }
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
   }, [])
 
   return (
     <>
-      {/* ═══════════════════════════════════════════════════
+      {/* ══════════════════════════════════════════════════════
           HERO
-      ═══════════════════════════════════════════════════ */}
-      <section className="relative overflow-hidden bg-slate-950 pt-24 pb-28 lg:pt-36 lg:pb-36">
-        {/* Background orbs */}
-        <div className="animate-pulse-glow pointer-events-none absolute -top-32 left-1/2 h-150 w-175 -translate-x-1/2 rounded-full bg-emerald-500 blur-3xl opacity-[0.08]" />
-        <div className="pointer-events-none absolute bottom-0 left-0 h-75 w-100 rounded-full bg-emerald-400 blur-3xl opacity-[0.04]" />
-        <div className="pointer-events-none absolute right-0 top-1/3 h-62.5 w-75 rounded-full bg-teal-500 blur-3xl opacity-[0.04]" />
+      ══════════════════════════════════════════════════════ */}
+      <section
+        id="hero"
+        className="relative overflow-hidden noise"
+        style={{
+          minHeight: "100vh",
+          background: "var(--background)",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          paddingTop: "8rem",
+          paddingBottom: "4rem",
+        }}
+      >
+        {/* #13 Spotlight */}
+        <div className="spotlight" />
 
-        {/* Subtle grid overlay */}
+        {/* #6 Radial glow */}
         <div
-          className="pointer-events-none absolute inset-0 opacity-[0.03]"
+          id="hero-glow"
           style={{
-            backgroundImage:
-              "linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)",
-            backgroundSize: "48px 48px",
+            position: "absolute", top: "10%", left: "50%",
+            transform: "translateX(-50%)",
+            width: "700px", height: "400px",
+            background: "radial-gradient(ellipse, var(--primary-glow) 0%, transparent 70%)",
+            filter: "blur(40px)", pointerEvents: "none",
           }}
         />
 
-        <div className="container relative z-10">
-          <div className="mx-auto max-w-4xl text-center">
-            {/* Badge */}
-            <div className="hero-badge mb-8 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-4 py-1.5 text-sm font-medium text-emerald-400">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-              Trusted by 10,000+ organizations worldwide
-            </div>
+        {/* #6 Orb 1 */}
+        <div
+          id="orb1"
+          className="orb"
+          style={{
+            width: 350, height: 350,
+            background: "var(--primary-glow)",
+            bottom: "10%", left: "-80px",
+          }}
+        />
 
-            {/* Headline */}
-            <h1 className="hero-title mb-6 font-serif text-5xl font-bold leading-tight text-white lg:text-7xl">
-              HR Management
-              <br />
-              <span className="animate-gradient-x bg-linear-to-r from-emerald-300 via-emerald-400 to-teal-300 bg-clip-text text-transparent">
-                Built for Scale
-              </span>
-            </h1>
+        {/* #6 Orb 2 */}
+        <div
+          id="orb2"
+          className="orb"
+          style={{
+            width: 260, height: 260,
+            background: "var(--primary-glow)",
+            top: "20%", right: "-60px",
+            animationDelay: "2s",
+          }}
+        />
 
-            {/* Sub */}
-            <p className="hero-sub mx-auto mb-10 max-w-2xl text-xl leading-relaxed text-slate-400">
-              Comprehensive HRMS for modern businesses. Automate payroll, track attendance, manage projects, and empower your team — all in one powerful platform.
-            </p>
+        {/* #5 Dot grid */}
+        <div className="dot-grid" />
 
-            {/* CTAs */}
-            <div className="hero-cta flex flex-col items-center justify-center gap-4 sm:flex-row">
-              <Link
-                href="/demo"
-                className="group inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-8 py-4 text-lg font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-emerald-400 hover:shadow-2xl hover:shadow-emerald-500/30"
-              >
-                Request a Demo
-                <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-0.5" />
-              </Link>
-              <Link
-                href="/features"
-                className="inline-flex items-center gap-1.5 text-lg font-semibold text-slate-400 transition-colors hover:text-white"
-              >
-                See all features
-                <ChevronRight className="h-5 w-5" />
-              </Link>
-            </div>
+        {/* #10 Beam */}
+        <div className="beam" style={{ top: "38%", zIndex: 3 }} />
 
-            {/* Trust */}
-            <p className="hero-trust mt-10 text-sm text-slate-600">
-              No credit card required &nbsp;·&nbsp; Free 14-day trial &nbsp;·&nbsp; Cancel anytime
-            </p>
+        {/* Content */}
+        <div className="container" style={{ position: "relative", zIndex: 10, textAlign: "center" }}>
+          {/* Badge */}
+          <div className="hero-badge" style={{ marginBottom: "1.5rem", display: "flex", justifyContent: "center" }}>
+            <span className="section-badge shimmer-badge">
+              <span className="pulse-dot" />
+              Now with AI-powered insights →
+            </span>
           </div>
 
-          {/* Dashboard preview card */}
-          <div className="hero-visual mx-auto mt-20 max-w-5xl">
-            <div className="relative rounded-2xl border border-slate-800 bg-slate-900 p-1 shadow-2xl shadow-black/50">
-              {/* Fake browser bar */}
-              <div className="flex items-center gap-2 rounded-xl bg-slate-800 px-4 py-3">
-                <span className="h-3 w-3 rounded-full bg-red-500/70" />
-                <span className="h-3 w-3 rounded-full bg-yellow-500/70" />
-                <span className="h-3 w-3 rounded-full bg-emerald-500/70" />
-                <div className="ml-3 flex-1 rounded-md bg-slate-700 px-3 py-1 text-xs text-slate-400">
-                  app.worksyncpro.com/dashboard
+          {/* Eyebrow */}
+          <p
+            className="hero-eyebrow font-mono"
+            style={{ fontSize: "0.75rem", letterSpacing: "0.15em", color: "var(--text-muted)", marginBottom: "1rem", textTransform: "uppercase" }}
+          >
+            HRMS for modern teams
+          </p>
+
+          {/* H1 */}
+          <h1
+            className="hero-title font-serif"
+            style={{
+              fontSize: "clamp(2.5rem, 6vw, 5rem)",
+              lineHeight: 1.1,
+              fontWeight: 400,
+              marginBottom: "0.75rem",
+              color: "var(--text-primary)",
+            }}
+          >
+            The Operating System
+            <br />
+            <span className="shimmer-text">for Your People</span>
+          </h1>
+
+          {/* #9 Typewriter */}
+          <p
+            className="hero-tw"
+            style={{ fontSize: "clamp(1.1rem, 2.5vw, 1.5rem)", color: "var(--text-muted)", marginBottom: "1.25rem" }}
+          >
+            Automate <Typewriter /> without the spreadsheet chaos.
+          </p>
+
+          {/* Subtext */}
+          <p
+            className="hero-sub"
+            style={{ fontSize: "1rem", color: "var(--text-muted)", maxWidth: "36rem", margin: "0 auto 2rem", lineHeight: 1.7 }}
+          >
+            WorkSyncPro brings every people operation — from onboarding to offboarding — into one beautifully designed platform. Trusted by 10,000+ HR teams worldwide.
+          </p>
+
+          {/* CTAs */}
+          <div
+            className="hero-cta"
+            style={{ display: "flex", gap: "1rem", justifyContent: "center", flexWrap: "wrap", marginBottom: "1.25rem" }}
+          >
+            <Link href="/demo" className="btn-primary">
+              Request a Demo <ArrowRight size={16} />
+            </Link>
+            <button
+              className="btn-ghost"
+              style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}
+            >
+              <div
+                style={{
+                  width: "2rem", height: "2rem", borderRadius: "50%",
+                  background: "color-mix(in srgb, var(--primary) 15%, transparent)",
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                }}
+              >
+                <Play size={10} fill="var(--primary)" stroke="none" />
+              </div>
+              Watch 2-min overview
+            </button>
+          </div>
+
+
+          {/* ── Dashboard mockup ────────────────────────────── */}
+          <div
+            className="hero-visual"
+            style={{ position: "relative", marginTop: "3.5rem", maxWidth: "900px", margin: "3.5rem auto 0" }}
+          >
+            {/* Glow ring behind card */}
+            <div style={{
+              position: "absolute", inset: "-2rem",
+              background: "radial-gradient(ellipse, var(--primary-glow) 0%, transparent 65%)",
+              filter: "blur(30px)", pointerEvents: "none",
+            }} />
+
+            {/* #15 Blob morph behind card */}
+            <div
+              className="blob-morph"
+              style={{
+                position: "absolute", top: "10%", left: "10%", right: "10%", bottom: "10%",
+                background: "var(--primary-glow)", filter: "blur(40px)",
+                pointerEvents: "none", opacity: 0.6,
+              }}
+            />
+
+            {/* Card */}
+            <div
+              className="dashboard-card"
+              style={{
+                position: "relative",
+                background: "var(--surface)",
+                border: "1px solid var(--border)",
+                borderRadius: "1rem",
+                overflow: "hidden",
+                boxShadow: "0 40px 100px rgba(0,0,0,0.5)",
+              }}
+            >
+              {/* Browser bar */}
+              <div style={{
+                display: "flex", alignItems: "center", gap: "0.5rem",
+                padding: "0.75rem 1rem",
+                borderBottom: "1px solid var(--border)",
+                background: "var(--surface-raised)",
+              }}>
+                <div style={{ display: "flex", gap: "5px" }}>
+                  {["#ef4444", "#f59e0b", "#4ade80"].map(c => (
+                    <div key={c} style={{ width: 10, height: 10, borderRadius: "50%", background: c, opacity: 0.7 }} />
+                  ))}
+                </div>
+                <div style={{
+                  flex: 1, maxWidth: 220, height: "1.375rem", borderRadius: "0.375rem",
+                  background: "var(--border)", display: "flex", alignItems: "center",
+                  paddingLeft: "0.5rem", marginLeft: "0.5rem",
+                }}>
+                  <span style={{ fontSize: "0.625rem", color: "var(--text-muted)", fontFamily: "monospace" }}>
+                    app.worksyncpro.com/dashboard
+                  </span>
                 </div>
               </div>
 
-              {/* Dashboard mockup */}
-              <div className="mt-1 rounded-xl bg-slate-900 p-6">
+              {/* Dashboard body */}
+              <div style={{ padding: "1.25rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
                 {/* Stat cards row */}
-                <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "0.75rem" }}>
                   {[
-                    { label: "Total Employees", val: "248", change: "+12%", up: true },
-                    { label: "Present Today", val: "211", change: "85.1%", up: true },
-                    { label: "On Leave", val: "18", change: "-3", up: false },
-                    { label: "Open Positions", val: "7", change: "+2", up: true },
-                  ].map((s) => (
-                    <div key={s.label} className="rounded-xl border border-slate-800 bg-slate-800/60 p-4">
-                      <p className="text-xs text-slate-500">{s.label}</p>
-                      <p className="mt-1 text-2xl font-bold text-white">{s.val}</p>
-                      <p className={`mt-1 text-xs font-medium ${s.up ? "text-emerald-400" : "text-red-400"}`}>
-                        {s.change}
-                      </p>
+                    { label: "Total Employees", value: "1,284", trend: "+12", icon: Users },
+                    { label: "On Leave Today", value: "23", trend: "+3", icon: Calendar },
+                    { label: "Pending Payroll", value: "$284K", trend: "Due Fri", icon: FileText },
+                    { label: "Open Positions", value: "16", trend: "+5 new", icon: Briefcase },
+                  ].map(({ label, value, trend, icon: Icon }, i) => (
+                    <div
+                      key={i}
+                      className={`anim-delay-${i + 1}`}
+                      style={{
+                        background: "var(--background)",
+                        border: "1px solid var(--border)",
+                        borderRadius: "0.625rem",
+                        padding: "0.875rem",
+                        animation: "scale-in 0.5s var(--ease-spring) both",
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                        <p style={{ fontSize: "0.6875rem", color: "var(--text-muted)", marginBottom: "0.375rem" }}>{label}</p>
+                        <Icon size={12} color="var(--primary)" style={{ opacity: 0.7 }} />
+                      </div>
+                      <p style={{ fontSize: "1.25rem", fontWeight: 700, color: "var(--text-primary)", lineHeight: 1 }}>{value}</p>
+                      <p style={{ fontSize: "0.6875rem", color: "var(--primary)", marginTop: "0.25rem" }}>{trend}</p>
                     </div>
                   ))}
                 </div>
 
-                {/* Table skeleton */}
-                <div className="rounded-xl border border-slate-800 bg-slate-800/40 p-4">
-                  <div className="mb-4 flex items-center justify-between">
-                    <div className="h-4 w-28 rounded bg-slate-700" />
-                    <div className="h-7 w-20 rounded-lg bg-emerald-600/40" />
-                  </div>
-                  <div className="space-y-3">
-                    {[85, 72, 60, 90].map((w, i) => (
-                      <div key={i} className="flex items-center gap-4">
-                        <div className="h-8 w-8 rounded-full bg-slate-700 shrink-0" />
-                        <div className="flex-1 space-y-1.5">
-                          <div className="h-2.5 rounded bg-slate-700" style={{ width: `${w}%` }} />
-                          <div className="h-2 rounded bg-slate-800" style={{ width: `${w - 20}%` }} />
-                        </div>
-                        <div className="h-6 w-16 shrink-0 rounded-full bg-emerald-900/50 flex items-center justify-center">
-                          <span className="text-[10px] font-medium text-emerald-400">Active</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Floating stat badges */}
-            <div className="animate-float absolute -left-4 top-1/3 hidden lg:block">
-              <div className="rounded-xl border border-slate-800 bg-slate-900 px-4 py-3 shadow-xl">
-                <p className="text-xs text-slate-500">Payroll Processed</p>
-                <p className="text-lg font-bold text-white">$1.2M</p>
-                <p className="text-xs text-emerald-400">This month</p>
-              </div>
-            </div>
-            <div className="animate-float-slower absolute -right-4 top-1/4 hidden lg:block">
-              <div className="rounded-xl border border-slate-800 bg-slate-900 px-4 py-3 shadow-xl">
-                <p className="text-xs text-slate-500">Attendance Rate</p>
-                <p className="text-lg font-bold text-white">96.4%</p>
-                <p className="text-xs text-emerald-400">↑ 2.1% this week</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════
-          STATS BAR
-      ═══════════════════════════════════════════════════ */}
-      <section className="border-y border-slate-800 bg-slate-900">
-        <div className="container py-10">
-          <div className="reveal grid grid-cols-2 gap-8 lg:grid-cols-4">
-            {stats.map(({ value, label }) => (
-              <div key={label} className="text-center">
-                <p className="font-serif text-3xl font-bold text-white lg:text-4xl">{value}</p>
-                <p className="mt-1 text-sm text-slate-400">{label}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════
-          FEATURES
-      ═══════════════════════════════════════════════════ */}
-      <section id="features" className="bg-white py-28">
-        <div className="container">
-          <div className="reveal mb-16 text-center">
-            <span className="mb-4 inline-flex rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700">
-              Features
-            </span>
-            <h2 className="font-serif text-4xl font-bold text-gray-900 lg:text-5xl">
-              Everything HR, in one place
-            </h2>
-            <p className="mx-auto mt-4 max-w-2xl text-xl text-gray-500">
-              From hiring to retirement — WorkSyncPro covers the full employee lifecycle without switching tools.
-            </p>
-          </div>
-
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {features.map((f, i) => (
-              <div key={f.title} className="reveal" style={{ transitionDelay: `${i * 70}ms` }}>
-                <div className="group h-full cursor-default rounded-2xl border border-gray-200 bg-white p-6 transition-all duration-300 hover:-translate-y-1 hover:border-emerald-200 hover:shadow-xl hover:shadow-emerald-50">
-                  <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 transition-all duration-300 group-hover:scale-110 group-hover:bg-emerald-100">
-                    <f.icon className="h-6 w-6 text-emerald-600" />
-                  </div>
-                  <h3 className="mb-2 text-lg font-semibold text-gray-900">{f.title}</h3>
-                  <p className="text-sm leading-relaxed text-gray-500">{f.desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════
-          HOW IT WORKS
-      ═══════════════════════════════════════════════════ */}
-      <section className="bg-gray-50 py-28">
-        <div className="container">
-          <div className="reveal mb-16 text-center">
-            <span className="mb-4 inline-flex rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700">
-              How it works
-            </span>
-            <h2 className="font-serif text-4xl font-bold text-gray-900 lg:text-5xl">
-              Up and running in minutes
-            </h2>
-            <p className="mx-auto mt-4 max-w-xl text-xl text-gray-500">
-              No lengthy onboarding. No expensive consultants. Just sign up and go.
-            </p>
-          </div>
-
-          <div className="relative mx-auto grid max-w-5xl gap-8 md:grid-cols-3">
-            {/* Connector line */}
-            <div className="absolute left-1/4 right-1/4 top-10 hidden h-px bg-linear-to-r from-transparent via-emerald-300 to-transparent md:block" style={{ left: "calc(16.67% + 40px)", right: "calc(16.67% + 40px)" }} />
-
-            {steps.map((step, i) => (
-              <div
-                key={step.num}
-                className="reveal relative text-center"
-                style={{ transitionDelay: `${i * 130}ms` }}
-              >
-                <div className="relative z-10 mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-2xl bg-emerald-600 shadow-lg shadow-emerald-200">
-                  <span className="font-serif text-2xl font-bold text-white">{step.num}</span>
-                </div>
-                <h3 className="mb-3 text-xl font-semibold text-gray-900">{step.title}</h3>
-                <p className="leading-relaxed text-gray-500">{step.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════
-          TESTIMONIALS
-      ═══════════════════════════════════════════════════ */}
-      <section className="bg-white py-28">
-        <div className="container">
-          <div className="reveal mb-16 text-center">
-            <span className="mb-4 inline-flex rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700">
-              Testimonials
-            </span>
-            <h2 className="font-serif text-4xl font-bold text-gray-900 lg:text-5xl">
-              Loved by HR teams worldwide
-            </h2>
-          </div>
-
-          <div className="grid gap-8 md:grid-cols-3">
-            {testimonials.map((t, i) => (
-              <div
-                key={t.name}
-                className="reveal flex flex-col"
-                style={{ transitionDelay: `${i * 100}ms` }}
-              >
-                <div className="flex flex-1 flex-col rounded-2xl border border-gray-200 bg-gray-50 p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-emerald-50">
-                  <div className="mb-4 flex gap-1">
-                    {Array.from({ length: t.stars }).map((_, s) => (
-                      <Star key={s} className="h-4 w-4 fill-emerald-400 text-emerald-400" />
-                    ))}
-                  </div>
-                  <p className="mb-6 flex-1 leading-relaxed text-gray-700">&ldquo;{t.quote}&rdquo;</p>
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-700">
-                      {t.name[0]}
-                    </div>
-                    <div>
-                      <p className="font-semibold text-gray-900">{t.name}</p>
-                      <p className="text-sm text-gray-500">{t.role}</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════
-          PRICING
-      ═══════════════════════════════════════════════════ */}
-      <section id="pricing" className="bg-gray-50 py-28">
-        <div className="container">
-          <div className="reveal mb-12 text-center">
-            <span className="mb-4 inline-flex rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700">
-              Pricing
-            </span>
-            <h2 className="font-serif text-4xl font-bold text-gray-900 lg:text-5xl">
-              Simple, transparent pricing
-            </h2>
-            <p className="mt-4 text-xl text-gray-500">No hidden fees. Cancel anytime.</p>
-
-            {/* Monthly / Annual toggle */}
-            <div className="mt-8 inline-flex items-center rounded-xl border border-gray-200 bg-white p-1">
-              <button
-                onClick={() => setAnnual(false)}
-                className={`rounded-lg px-5 py-2 text-sm font-medium transition-all duration-200 ${
-                  !annual ? "bg-emerald-600 text-white shadow-sm" : "text-gray-500 hover:text-gray-700"
-                }`}
-              >
-                Monthly
-              </button>
-              <button
-                onClick={() => setAnnual(true)}
-                className={`flex items-center gap-1.5 rounded-lg px-5 py-2 text-sm font-medium transition-all duration-200 ${
-                  annual ? "bg-emerald-600 text-white shadow-sm" : "text-gray-500 hover:text-gray-700"
-                }`}
-              >
-                Annual
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-xs font-semibold ${
-                    annual ? "bg-emerald-500 text-emerald-100" : "bg-emerald-100 text-emerald-700"
-                  }`}
-                >
-                  Save 20%
-                </span>
-              </button>
-            </div>
-          </div>
-
-          <div className="mx-auto grid max-w-5xl items-center gap-8 md:grid-cols-3">
-            {pricingPlans.map((plan, i) => (
-              <div
-                key={plan.name}
-                className="reveal"
-                style={{ transitionDelay: `${i * 100}ms` }}
-              >
-                <div
-                  className={`relative rounded-2xl p-8 transition-all duration-300 ${
-                    plan.popular
-                      ? "scale-105 bg-emerald-600 shadow-2xl shadow-emerald-200"
-                      : "border border-gray-200 bg-white hover:-translate-y-1 hover:shadow-xl hover:shadow-emerald-50"
-                  }`}
-                >
-                  {plan.popular && (
-                    <div className="absolute -top-4 left-1/2 -translate-x-1/2">
-                      <span className="rounded-full bg-slate-900 px-4 py-1.5 text-xs font-bold text-white shadow-lg">
-                        Most Popular
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Plan header */}
-                  <div className="mb-8">
-                    <h3
-                      className={`mb-1 font-serif text-2xl font-bold ${
-                        plan.popular ? "text-white" : "text-gray-900"
-                      }`}
-                    >
-                      {plan.name}
-                    </h3>
-                    <p
-                      className={`mb-5 text-sm ${
-                        plan.popular ? "text-emerald-100" : "text-gray-500"
-                      }`}
-                    >
-                      {plan.description}
-                    </p>
-
-                    {plan.monthly ? (
-                      <div>
-                        <div className="flex items-end gap-1">
-                          <span
-                            className={`font-serif text-5xl font-bold ${
-                              plan.popular ? "text-white" : "text-gray-900"
-                            }`}
-                          >
-                            ${annual ? plan.annual : plan.monthly}
-                          </span>
-                          <span className={`mb-1 text-sm ${plan.popular ? "text-emerald-100" : "text-gray-500"}`}>
-                            /mo
-                          </span>
-                        </div>
-                        {annual && (
-                          <p className={`mt-1 text-xs ${plan.popular ? "text-emerald-200" : "text-emerald-600"}`}>
-                            billed annually
-                          </p>
-                        )}
-                      </div>
-                    ) : (
-                      <span
-                        className={`font-serif text-4xl font-bold ${
-                          plan.popular ? "text-white" : "text-gray-900"
-                        }`}
-                      >
-                        Custom
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Features */}
-                  <ul className="mb-8 space-y-3">
-                    {plan.features.map((feat) => (
-                      <li key={feat} className="flex items-start gap-3">
-                        <Check
-                          className={`mt-0.5 h-4 w-4 shrink-0 ${
-                            plan.popular ? "text-emerald-200" : "text-emerald-600"
-                          }`}
+                {/* Chart + table row */}
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: "0.75rem" }}>
+                  {/* Mini bar chart */}
+                  <div style={{
+                    background: "var(--background)", border: "1px solid var(--border)",
+                    borderRadius: "0.625rem", padding: "0.875rem",
+                  }}>
+                    <p style={{ fontSize: "0.6875rem", color: "var(--text-muted)", marginBottom: "0.75rem" }}>Attendance this week</p>
+                    <div style={{ display: "flex", alignItems: "flex-end", gap: "5px", height: "48px" }}>
+                      {[0.7, 0.9, 0.85, 1, 0.92, 0.88, 0.75].map((h, i) => (
+                        <div
+                          key={i}
+                          style={{
+                            flex: 1,
+                            height: `${h * 100}%`,
+                            background: i === 3
+                              ? "var(--primary)"
+                              : "color-mix(in srgb, var(--primary) 30%, transparent)",
+                            borderRadius: "2px 2px 0 0",
+                            animation: `bar-grow 0.6s var(--ease-spring) ${i * 80}ms both`,
+                            transformOrigin: "bottom",
+                          }}
                         />
-                        <span
-                          className={`text-sm ${
-                            plan.popular ? "text-emerald-50" : "text-gray-600"
-                          }`}
-                        >
-                          {feat}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                      ))}
+                    </div>
+                  </div>
 
-                  {/* CTA */}
-                  {plan.cta === "contact" ? (
-                    <Link
-                      href="/contact"
-                      className={`block w-full rounded-xl py-3 text-center font-semibold transition-all duration-200 ${
-                        plan.popular
-                          ? "bg-white text-emerald-600 hover:bg-emerald-50"
-                          : "border border-gray-300 text-gray-700 hover:border-emerald-400 hover:text-emerald-700"
-                      }`}
-                    >
-                      Contact Sales
-                    </Link>
-                  ) : (
-                    <Link
-                      href="/demo"
-                      className={`block w-full rounded-xl py-3 text-center font-semibold transition-all duration-200 ${
-                        plan.popular
-                          ? "bg-white text-emerald-600 hover:bg-emerald-50"
-                          : "bg-emerald-600 text-white hover:bg-emerald-700"
-                      }`}
-                    >
-                      Request a Demo
-                    </Link>
-                  )}
+                  {/* Employee table */}
+                  <div style={{
+                    background: "var(--background)", border: "1px solid var(--border)",
+                    borderRadius: "0.625rem", padding: "0.875rem",
+                  }}>
+                    <p style={{ fontSize: "0.6875rem", color: "var(--text-muted)", marginBottom: "0.75rem" }}>Recent activity</p>
+                    {[
+                      { name: "Sarah Chen", dept: "Engineering", status: "Active" },
+                      { name: "James Okafor", dept: "Product", status: "On Leave" },
+                      { name: "Maria Santos", dept: "HR", status: "Active" },
+                    ].map(({ name, dept, status }, i) => (
+                      <div
+                        key={i}
+                        style={{
+                          display: "flex", alignItems: "center", gap: "0.625rem",
+                          padding: "0.375rem 0",
+                          borderBottom: i < 2 ? "1px solid var(--border)" : "none",
+                        }}
+                      >
+                        <div style={{
+                          width: "1.5rem", height: "1.5rem", borderRadius: "50%",
+                          background: "var(--primary-glow)", border: "1px solid color-mix(in srgb, var(--primary) 20%, transparent)",
+                          display: "flex", alignItems: "center", justifyContent: "center",
+                          fontSize: "0.5625rem", fontWeight: 600, color: "var(--primary)", flexShrink: 0,
+                        }}>
+                          {name[0]}
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <p style={{ fontSize: "0.6875rem", fontWeight: 500, color: "var(--text-primary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</p>
+                          <p style={{ fontSize: "0.5625rem", color: "var(--text-muted)" }}>{dept}</p>
+                        </div>
+                        <span style={{
+                          fontSize: "0.5625rem", fontWeight: 500, padding: "1px 6px", borderRadius: "999px",
+                          background: status === "Active" ? "color-mix(in srgb, var(--primary) 15%, transparent)" : "color-mix(in srgb, var(--text-muted) 15%, transparent)",
+                          color: status === "Active" ? "var(--primary)" : "var(--text-muted)",
+                        }}>
+                          {status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
+              </div>
+            </div>
+
+            {/* #8 Floating badge 1 */}
+            <div
+              className="hero-badge1 float-1"
+              style={{
+                position: "absolute", left: "-2rem", top: "30%",
+                background: "var(--surface)",
+                border: "1px solid var(--border)",
+                borderRadius: "0.75rem",
+                padding: "0.75rem 1rem",
+                boxShadow: "0 12px 40px rgba(0,0,0,0.3)",
+                display: "flex", alignItems: "center", gap: "0.625rem",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <div style={{ width: "2rem", height: "2rem", borderRadius: "0.5rem", background: "color-mix(in srgb, var(--primary) 15%, transparent)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <TrendingUp size={14} color="var(--primary)" />
+              </div>
+              <div>
+                <p style={{ fontSize: "0.6875rem", color: "var(--text-muted)" }}>Payroll processed</p>
+                <p style={{ fontSize: "0.9375rem", fontWeight: 700, color: "var(--text-primary)" }}>$1.2M <span style={{ fontSize: "0.6875rem", color: "var(--primary)" }}>↑12%</span></p>
+              </div>
+            </div>
+
+            {/* #8 Floating badge 2 */}
+            <div
+              className="hero-badge2 float-2"
+              style={{
+                position: "absolute", right: "-2rem", top: "40%",
+                background: "var(--surface)",
+                border: "1px solid var(--border)",
+                borderRadius: "0.75rem",
+                padding: "0.75rem 1rem",
+                boxShadow: "0 12px 40px rgba(0,0,0,0.3)",
+                display: "flex", alignItems: "center", gap: "0.625rem",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <div style={{ width: "2rem", height: "2rem", borderRadius: "0.5rem", background: "color-mix(in srgb, var(--primary) 15%, transparent)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <Clock size={14} color="var(--primary)" />
+              </div>
+              <div>
+                <p style={{ fontSize: "0.6875rem", color: "var(--text-muted)" }}>Attendance rate</p>
+                <p style={{ fontSize: "0.9375rem", fontWeight: 700, color: "var(--text-primary)" }}>96.4% <span style={{ fontSize: "0.6875rem", color: "var(--primary)" }}>↑2.1%</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ══════════════════════════════════════════════════════
+          #14 TRUST MARQUEE
+      ══════════════════════════════════════════════════════ */}
+      <section style={{ background: "var(--surface)", borderTop: "1px solid var(--border)", borderBottom: "1px solid var(--border)", padding: "1.75rem 0" }}>
+        <div className="marquee-wrap">
+          <div className="marquee-track">
+            {[...Array(2)].flatMap(() =>
+              ["Notion", "Shopify", "Stripe", "Vercel", "Linear", "Figma", "Loom", "Segment", "Intercom", "PostHog", "Retool", "Databricks"].map((name) => (
+                <span
+                  key={name + Math.random()}
+                  className="font-mono"
+                  style={{
+                    padding: "0 2.5rem",
+                    fontSize: "0.875rem",
+                    color: "var(--text-muted)",
+                    letterSpacing: "0.04em",
+                    fontWeight: 500,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {name}
+                </span>
+              ))
+            )}
+          </div>
+        </div>
+
+        {/* Stats row */}
+        <div
+          className="container"
+          style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: "1rem", marginTop: "2.5rem", textAlign: "center" }}
+        >
+          {[
+            { label: "HR teams worldwide", value: 10000, suffix: "+" },
+            { label: "Employees managed", value: 500, suffix: "K+" },
+            { label: "Payroll processed", value: 2.8, suffix: "B", prefix: "$" },
+            { label: "Customer satisfaction", value: 98, suffix: "%" },
+          ].map(({ label, value, suffix, prefix }, i) => (
+            <div key={i} className={`reveal delay-${i + 1}`}>
+              <p className="font-serif" style={{ fontSize: "clamp(1.75rem, 3vw, 2.5rem)", color: "var(--primary)", lineHeight: 1, marginBottom: "0.375rem" }}>
+                <AnimatedCounter to={value} suffix={suffix} prefix={prefix} />
+              </p>
+              <p style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>{label}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ══════════════════════════════════════════════════════
+          FEATURES — Alternating rows
+      ══════════════════════════════════════════════════════ */}
+      <section style={{ background: "var(--background)", padding: "6rem 0" }}>
+        <div className="container">
+          <div className="reveal" style={{ textAlign: "center", marginBottom: "4rem" }}>
+            <span className="section-badge" style={{ marginBottom: "1rem" }}>Platform features</span>
+            <h2 className="font-serif" style={{ fontSize: "clamp(2rem, 4vw, 3rem)", color: "var(--text-primary)", marginBottom: "1rem" }}>
+              Every HR workflow,{" "}
+              <span style={{ color: "var(--primary)" }}>beautifully handled</span>
+            </h2>
+            <p style={{ color: "var(--text-muted)", maxWidth: "36rem", margin: "0 auto", lineHeight: 1.7 }}>
+              From the first offer letter to the final payslip, WorkSyncPro gives your HR team the tools to move fast without breaking things.
+            </p>
+          </div>
+
+          {/* Alternating feature rows */}
+          {[
+            {
+              icon: Users,
+              title: "People Management",
+              desc: "A single source of truth for every employee. Rich profiles, org charts, document storage, and custom fields — all in one place.",
+              bullets: ["Custom employee fields & org structure", "Document vault with e-signature", "Role-based access for every department"],
+              mockupType: "employees",
+              flip: false,
+            },
+            {
+              icon: Clock,
+              title: "Smart Attendance",
+              desc: "Real-time attendance tracking with geofencing, biometric sync, and automatic exception alerts. Zero spreadsheets required.",
+              bullets: ["GPS & biometric clock-in/out", "Automated leave balance calculation", "Shift scheduling with conflict detection"],
+              mockupType: "attendance",
+              flip: true,
+            },
+            {
+              icon: BarChart3,
+              title: "Payroll & Benefits",
+              desc: "Process payroll in minutes, not days. Automated tax calculations, multi-currency support, and direct deposit built in.",
+              bullets: ["One-click payroll with tax compliance", "Multi-currency & statutory deductions", "Instant payslip generation & email delivery"],
+              mockupType: "payroll",
+              flip: false,
+            },
+          ].map(({ icon: Icon, title, desc, bullets, mockupType, flip }, i) => (
+            <div
+              key={i}
+              className="reveal"
+              style={{
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                gap: "4rem",
+                alignItems: "center",
+                marginBottom: "5rem",
+                direction: flip ? "rtl" : "ltr",
+              }}
+            >
+              <div style={{ direction: "ltr" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "1.25rem" }}>
+                  <div style={{
+                    width: "2.5rem", height: "2.5rem", borderRadius: "0.75rem",
+                    background: "var(--primary-glow)",
+                    border: "1px solid color-mix(in srgb, var(--primary) 25%, transparent)",
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                  }}>
+                    <Icon size={18} color="var(--primary)" />
+                  </div>
+                  <span className="font-mono" style={{ fontSize: "0.75rem", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                    {["Core HR", "Attendance", "Payroll"][i]}
+                  </span>
+                </div>
+                <h3 className="font-serif" style={{ fontSize: "clamp(1.5rem, 3vw, 2rem)", color: "var(--text-primary)", marginBottom: "0.875rem", lineHeight: 1.2 }}>
+                  {title}
+                </h3>
+                <p style={{ color: "var(--text-muted)", lineHeight: 1.75, marginBottom: "1.5rem" }}>{desc}</p>
+                <ul style={{ listStyle: "none", padding: 0, display: "flex", flexDirection: "column", gap: "0.625rem", marginBottom: "1.75rem" }}>
+                  {bullets.map((b, bi) => (
+                    <li key={bi} style={{ display: "flex", alignItems: "flex-start", gap: "0.625rem" }}>
+                      <div style={{
+                        width: "1.125rem", height: "1.125rem", borderRadius: "50%",
+                        background: "var(--primary-glow)",
+                        border: "1px solid color-mix(in srgb, var(--primary) 30%, transparent)",
+                        display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: "2px",
+                      }}>
+                        <Check size={9} color="var(--primary)" strokeWidth={3} />
+                      </div>
+                      <span style={{ fontSize: "0.9375rem", color: "var(--text-muted)", lineHeight: 1.6 }}>{b}</span>
+                    </li>
+                  ))}
+                </ul>
+                <Link
+                  href="/features"
+                  style={{ display: "inline-flex", alignItems: "center", gap: "0.375rem", color: "var(--primary)", fontSize: "0.9375rem", fontWeight: 500, textDecoration: "none" }}
+                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.gap = "0.625rem" }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.gap = "0.375rem" }}
+                >
+                  Explore feature <ChevronRight size={16} />
+                </Link>
+              </div>
+
+              {/* CSS mockups */}
+              <div style={{ direction: "ltr" }}>
+                {mockupType === "employees" && (
+                  <div className="card-glow" style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "1rem", padding: "1.25rem" }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1rem" }}>
+                      <p style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--text-primary)" }}>People</p>
+                      <span className="section-badge" style={{ fontSize: "0.6875rem" }}>1,284 employees</span>
+                    </div>
+                    {[
+                      { name: "Sarah Chen", role: "Senior Engineer", dept: "Engineering", img: "SC" },
+                      { name: "James Okafor", role: "Product Manager", dept: "Product", img: "JO" },
+                      { name: "Maria Santos", role: "HR Director", dept: "HR", img: "MS" },
+                      { name: "Alex Kim", role: "Designer", dept: "Design", img: "AK" },
+                    ].map(({ name, role, dept, img }, ri) => (
+                      <div key={ri} style={{
+                        display: "flex", alignItems: "center", gap: "0.75rem",
+                        padding: "0.625rem 0",
+                        borderBottom: ri < 3 ? "1px solid var(--border)" : "none",
+                      }}>
+                        <div style={{
+                          width: "2rem", height: "2rem", borderRadius: "50%",
+                          background: "var(--primary-glow)", border: "1px solid color-mix(in srgb, var(--primary) 20%, transparent)",
+                          display: "flex", alignItems: "center", justifyContent: "center",
+                          fontSize: "0.625rem", fontWeight: 700, color: "var(--primary)", flexShrink: 0,
+                        }}>{img}</div>
+                        <div style={{ flex: 1 }}>
+                          <p style={{ fontSize: "0.8125rem", fontWeight: 500, color: "var(--text-primary)" }}>{name}</p>
+                          <p style={{ fontSize: "0.6875rem", color: "var(--text-muted)" }}>{role}</p>
+                        </div>
+                        <span style={{
+                          fontSize: "0.625rem", padding: "2px 8px", borderRadius: "999px",
+                          background: "color-mix(in srgb, var(--primary) 10%, transparent)",
+                          color: "var(--primary)",
+                        }}>{dept}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {mockupType === "attendance" && (
+                  <div className="card-glow" style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "1rem", padding: "1.25rem" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
+                      <p style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--text-primary)" }}>March 2025</p>
+                      <span style={{ fontSize: "0.75rem", color: "var(--primary)", fontFamily: "monospace" }}>96.4% avg</span>
+                    </div>
+                    {/* Calendar heatmap */}
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: "4px" }}>
+                      {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+                        <div key={i} style={{ textAlign: "center", fontSize: "0.5625rem", color: "var(--text-muted)", paddingBottom: "4px" }}>{d}</div>
+                      ))}
+                      {Array.from({ length: 28 }).map((_, i) => {
+                        const intensity = [0.2, 0.8, 0.9, 1, 0.7, 0.3, 0.1, 0.9, 1, 0.95, 0.8, 0.7, 0.2, 0.15, 1, 1, 0.9, 0.85, 0.6, 0.25, 0.2, 0.75, 0.9, 1, 0.85, 0.7, 0.3, 0.2][i] ?? 0.5
+                        return (
+                          <div key={i} style={{
+                            height: "1.5rem", borderRadius: "3px",
+                            background: `color-mix(in srgb, var(--primary) ${Math.round(intensity * 80)}%, var(--border))`,
+                          }} />
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {mockupType === "payroll" && (
+                  <div className="card-glow" style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "1rem", padding: "1.25rem" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "1.25rem" }}>
+                      <div>
+                        <p style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>March Payroll</p>
+                        <p className="font-serif" style={{ fontSize: "1.75rem", color: "var(--text-primary)", lineHeight: 1 }}>$284,320</p>
+                      </div>
+                      <span style={{
+                        padding: "0.375rem 0.75rem", borderRadius: "0.5rem", fontSize: "0.75rem", fontWeight: 600,
+                        background: "color-mix(in srgb, var(--primary) 15%, transparent)", color: "var(--primary)",
+                        alignSelf: "flex-start",
+                      }}>Processed</span>
+                    </div>
+                    {[
+                      { label: "Base salaries", val: "$241,200", pct: 85 },
+                      { label: "Bonuses & commissions", val: "$28,400", pct: 10 },
+                      { label: "Benefits & deductions", val: "$14,720", pct: 5 },
+                    ].map(({ label, val, pct }, ri) => (
+                      <div key={ri} style={{ marginBottom: "0.75rem" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px" }}>
+                          <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{label}</span>
+                          <span style={{ fontSize: "0.75rem", color: "var(--text-primary)", fontWeight: 500 }}>{val}</span>
+                        </div>
+                        <div style={{ height: "4px", background: "var(--border)", borderRadius: "2px" }}>
+                          <div style={{
+                            height: "100%", borderRadius: "2px",
+                            background: "var(--primary)",
+                            width: `${pct}%`,
+                            animation: "progress-fill 1s var(--ease-spring) both",
+                          }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+
+          {/* Feature card grid */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "1rem", marginTop: "2rem" }}>
+            {[
+              { icon: Shield, title: "Enterprise Security", desc: "SOC 2 Type II certified. Role-based access, SSO, audit logs, and zero-trust architecture." },
+              { icon: Globe, title: "Multi-Country Payroll", desc: "Handle statutory requirements, tax tables, and compliance across 50+ countries out of the box." },
+              { icon: Zap, title: "AI-Powered Insights", desc: "Predictive attrition alerts, headcount planning suggestions, and anomaly detection — powered by GPT-4." },
+            ].map(({ icon: Icon, title, desc }, i) => (
+              <div
+                key={i}
+                className={`reveal card-glow delay-${i + 1}`}
+                style={{
+                  background: "var(--surface)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "1rem",
+                  padding: "1.5rem",
+                }}
+              >
+                <div style={{
+                  width: "2.5rem", height: "2.5rem", borderRadius: "0.75rem",
+                  background: "var(--primary-glow)",
+                  border: "1px solid color-mix(in srgb, var(--primary) 25%, transparent)",
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  marginBottom: "1rem",
+                  transition: "transform 0.3s var(--ease-spring)",
+                }}
+                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.transform = "scale(1.15) rotate(-5deg)" }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.transform = "" }}
+                >
+                  <Icon size={18} color="var(--primary)" />
+                </div>
+                <h4 style={{ fontSize: "1rem", fontWeight: 600, color: "var(--text-primary)", marginBottom: "0.5rem" }}>{title}</h4>
+                <p style={{ fontSize: "0.875rem", color: "var(--text-muted)", lineHeight: 1.65 }}>{desc}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════
-          CONTACT STRIP
-      ═══════════════════════════════════════════════════ */}
-      <section id="contact" className="bg-white py-20">
+      {/* ══════════════════════════════════════════════════════
+          HOW IT WORKS — 3-step timeline
+      ══════════════════════════════════════════════════════ */}
+      <section style={{ background: "var(--surface)", padding: "6rem 0", borderTop: "1px solid var(--border)" }}>
         <div className="container">
-          <div className="mx-auto max-w-5xl">
-            <div className="reveal grid gap-12 rounded-2xl border border-gray-200 bg-gray-50 p-10 lg:grid-cols-2">
-              <div>
-                <h2 className="mb-2 font-serif text-3xl font-bold text-gray-900">Have questions?</h2>
-                <p className="mb-8 text-gray-500">
-                  Our team is ready to help you find the right plan and get started.
-                </p>
-                <div className="space-y-5">
-                  {[
-                    { icon: Mail, label: "Email", value: "hello@worksyncpro.com" },
-                    { icon: Phone, label: "Phone", value: "+1 (555) 123-4567" },
-                    { icon: MapPin, label: "Office", value: "123 Business Ave, San Francisco, CA 94105" },
-                  ].map(({ icon: Icon, label, value }) => (
-                    <div key={label} className="flex items-center gap-4">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50">
-                        <Icon className="h-5 w-5 text-emerald-600" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-medium uppercase tracking-wide text-gray-400">{label}</p>
-                        <p className="text-sm font-medium text-gray-700">{value}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <form className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="mb-1 block text-sm font-medium text-gray-700">First Name</label>
-                    <input
-                      type="text"
-                      placeholder="Jane"
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-sm font-medium text-gray-700">Last Name</label>
-                    <input
-                      type="text"
-                      placeholder="Smith"
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-gray-700">Work Email</label>
-                  <input
-                    type="email"
-                    placeholder="jane@company.com"
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-gray-700">Message</label>
-                  <textarea
-                    rows={3}
-                    placeholder="How can we help you?"
-                    className="w-full resize-none rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="w-full rounded-lg bg-emerald-600 py-2.5 font-semibold text-white transition-colors hover:bg-emerald-700"
-                >
-                  Send Message
-                </button>
-              </form>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════
-          FINAL CTA
-      ═══════════════════════════════════════════════════ */}
-      <section className="relative overflow-hidden bg-slate-950 py-28">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.12)_0%,transparent_70%)]" />
-        <div className="container relative z-10">
-          <div className="reveal mx-auto max-w-3xl text-center">
-            <h2 className="mb-6 font-serif text-4xl font-bold text-white lg:text-5xl">
-              Ready to transform
-              <br />
-              your HR operations?
+          <div className="reveal" style={{ textAlign: "center", marginBottom: "4rem" }}>
+            <span className="section-badge" style={{ marginBottom: "1rem" }}>How it works</span>
+            <h2 className="font-serif" style={{ fontSize: "clamp(2rem, 4vw, 3rem)", color: "var(--text-primary)" }}>
+              Up and running in{" "}
+              <span style={{ color: "var(--primary)" }}>48 hours</span>
             </h2>
-            <p className="mx-auto mb-10 max-w-xl text-xl text-slate-400">
-              Join 10,000+ organizations already using WorkSyncPro. Set up in minutes, not months.
-            </p>
-            <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
-              <Link
-                href="/demo"
-                className="group inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-10 py-4 text-lg font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-emerald-400 hover:shadow-2xl hover:shadow-emerald-500/30"
-              >
-                Request a Demo
-                <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-0.5" />
-              </Link>
-              <Link
-                href="/contact"
-                className="inline-flex items-center gap-1.5 text-lg font-semibold text-slate-400 transition-colors hover:text-white"
-              >
-                Contact Sales
-                <ChevronRight className="h-5 w-5" />
-              </Link>
-            </div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "2rem", position: "relative" }}>
+            {/* Connecting line */}
+            <div style={{
+              position: "absolute", top: "1.75rem", left: "calc(16.67% + 1rem)", right: "calc(16.67% + 1rem)",
+              height: "2px",
+              background: `linear-gradient(90deg, var(--primary) 0%, var(--primary) var(--progress, 0%), var(--border) var(--progress, 0%), var(--border) 100%)`,
+              transition: "background 0.5s ease",
+            }} />
+
+            {[
+              { n: "01", title: "Create your workspace", desc: "Sign up, configure your company details, and import your employee list via CSV or our guided onboarding wizard. Done in under an hour." },
+              { n: "02", title: "Configure your workflows", desc: "Set up attendance rules, payroll cycles, leave policies, and approval chains. Everything adapts to your organization's exact structure." },
+              { n: "03", title: "Empower your team", desc: "Invite employees, managers, and HR staff. Each role gets a tailored view with exactly the permissions they need — nothing more." },
+            ].map(({ n, title, desc }, i) => (
+              <div key={i} className={`reveal delay-${i + 1}`} style={{ textAlign: "center" }}>
+                {/* Node */}
+                <div style={{ display: "flex", justifyContent: "center", marginBottom: "1.5rem", position: "relative" }}>
+                  <div style={{
+                    width: "3.5rem", height: "3.5rem", borderRadius: "50%",
+                    background: "var(--primary)",
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    fontSize: "1.125rem", fontWeight: 700, color: "var(--background)",
+                    fontFamily: "'JetBrains Mono', monospace",
+                    boxShadow: "var(--glow-hover)",
+                    animation: `ripple 2s ease-out ${i * 0.4}s infinite`,
+                  }}>
+                    {n}
+                  </div>
+                </div>
+                <h3 style={{ fontSize: "1.125rem", fontWeight: 600, color: "var(--text-primary)", marginBottom: "0.625rem" }}>{title}</h3>
+                <p style={{ fontSize: "0.875rem", color: "var(--text-muted)", lineHeight: 1.75 }}>{desc}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════
-          FOOTER
-      ═══════════════════════════════════════════════════ */}
-      <footer className="bg-slate-950 border-t border-slate-800/60">
-        <div className="container py-16">
-          <div className="grid gap-12 md:grid-cols-4">
-            {/* Brand */}
-            <div className="md:col-span-2">
-              <span className="font-serif text-xl font-bold text-white">WorkSyncPro</span>
-              <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-400">
-                The most comprehensive HRMS for modern businesses. Streamline your HR operations with a powerful, intuitive platform that scales with you.
-              </p>
-              <p className="mt-6 text-xs text-slate-600">
-                ISO 27001 Certified &nbsp;·&nbsp; SOC 2 Type II &nbsp;·&nbsp; GDPR Compliant
-              </p>
-            </div>
-
-            {/* Product links */}
-            <div>
-              <h4 className="mb-5 text-sm font-semibold uppercase tracking-widest text-slate-400">Product</h4>
-              <ul className="space-y-3 text-sm">
-                {[
-                  { label: "Features", href: "/features" },
-                  { label: "Pricing", href: "/pricing" },
-                  { label: "About", href: "/about" },
-                  { label: "Contact", href: "/contact" },
-                  { label: "Request a Demo", href: "/demo" },
-                ].map(({ label, href }) => (
-                  <li key={label}>
-                    <Link href={href} className="text-slate-500 transition-colors hover:text-emerald-400">
-                      {label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Legal links */}
-            <div>
-              <h4 className="mb-5 text-sm font-semibold uppercase tracking-widest text-slate-400">Legal</h4>
-              <ul className="space-y-3 text-sm">
-                {[
-                  { label: "Privacy Policy", href: "/privacy" },
-                  { label: "Terms of Service", href: "/terms" },
-                ].map(({ label, href }) => (
-                  <li key={label}>
-                    <Link href={href} className="text-slate-500 transition-colors hover:text-emerald-400">
-                      {label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
+      {/* ══════════════════════════════════════════════════════
+          TESTIMONIALS
+      ══════════════════════════════════════════════════════ */}
+      <section style={{ background: "var(--background)", padding: "6rem 0", borderTop: "1px solid var(--border)" }}>
+        <div className="container">
+          <div className="reveal" style={{ textAlign: "center", marginBottom: "4rem" }}>
+            <span className="section-badge" style={{ marginBottom: "1rem" }}>Loved by HR teams</span>
+            <h2 className="font-serif" style={{ fontSize: "clamp(2rem, 4vw, 3rem)", color: "var(--text-primary)" }}>
+              10,000+ teams can't be wrong
+            </h2>
           </div>
 
-          {/* Bottom bar */}
-          <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-slate-800/60 pt-8 sm:flex-row">
-            <p className="text-sm text-slate-600">
-              &copy; {new Date().getFullYear()} WorkSyncPro. All rights reserved.
-            </p>
-            <p className="text-sm text-slate-700">Built for modern HR teams</p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "1.25rem" }}>
+            <TestimonialCard
+              quote="We cut our monthly payroll processing time from two days to under two hours. WorkSyncPro just works — no consultants, no custom dev, no drama."
+              name="Rachel Kim" role="Head of People" company="Axiom Labs"
+              delay="0ms"
+            />
+            <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+              <TestimonialCard
+                quote="The attendance heatmap alone saved us countless hours of back-and-forth with managers. Every HR leader needs this."
+                name="David Osei" role="HR Director" company="Nexus Fintech"
+                delay="60ms"
+              />
+              <TestimonialCard
+                quote="Switching from our legacy system was painless. The migration team was exceptional and the product speaks for itself."
+                name="Priya Sharma" role="VP Operations" company="CloudStack Inc"
+                delay="120ms"
+              />
+            </div>
+            <TestimonialCard
+              quote="Our managers actually like using it. That's the highest praise I can give any HR tool. The self-service features have completely transformed how we work."
+              name="Marcus Webb" role="Chief People Officer" company="Petal Health"
+              delay="180ms"
+            />
           </div>
         </div>
-      </footer>
+      </section>
+
+      {/* ══════════════════════════════════════════════════════
+          PRICING PREVIEW
+      ══════════════════════════════════════════════════════ */}
+      <section style={{ background: "var(--background)", padding: "6rem 0", borderTop: "1px solid var(--border)" }}>
+        <div className="container">
+          <div className="reveal" style={{ textAlign: "center", marginBottom: "3rem" }}>
+            <span className="section-badge" style={{ marginBottom: "1rem" }}>Transparent pricing</span>
+            <h2 className="font-serif" style={{ fontSize: "clamp(2rem, 4vw, 3rem)", color: "var(--text-primary)", marginBottom: "1rem" }}>
+              Simple, predictable plans
+            </h2>
+
+            {/* Toggle */}
+            <div style={{ display: "inline-flex", alignItems: "center", gap: "0.75rem", marginTop: "0.5rem" }}>
+              <span style={{ fontSize: "0.875rem", color: annual ? "var(--text-muted)" : "var(--text-primary)", fontWeight: annual ? 400 : 600 }}>Monthly</span>
+              <button
+                onClick={() => setAnnual(a => !a)}
+                style={{
+                  width: "2.75rem", height: "1.5rem", borderRadius: "999px",
+                  background: annual ? "var(--primary)" : "var(--border)",
+                  border: "none", cursor: "pointer", position: "relative",
+                  transition: "background 0.25s ease",
+                }}
+                aria-label="Toggle billing period"
+              >
+                <span style={{
+                  position: "absolute", top: "3px",
+                  left: annual ? "calc(100% - 18px)" : "3px",
+                  width: "18px", height: "18px", borderRadius: "50%",
+                  background: "white",
+                  transition: "left 0.25s var(--ease-spring)",
+                  boxShadow: "0 1px 4px rgba(0,0,0,0.3)",
+                }} />
+              </button>
+              <span style={{ display: "flex", alignItems: "center", gap: "0.375rem" }}>
+                <span style={{ fontSize: "0.875rem", color: annual ? "var(--text-primary)" : "var(--text-muted)", fontWeight: annual ? 600 : 400 }}>Annual</span>
+                {annual && <span style={{ fontSize: "0.625rem", fontWeight: 600, color: "var(--primary)", background: "var(--primary-glow)", padding: "2px 6px", borderRadius: "4px" }}>SAVE 20%</span>}
+              </span>
+            </div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "1.25rem", alignItems: "center" }}>
+            {[
+              {
+                name: "Starter", price: annual ? 7 : 9, tag: "For small teams",
+                features: ["Up to 50 employees", "Core HR & attendance", "Basic payroll", "Email support"],
+                cta: "Start free trial",
+                featured: false,
+              },
+              {
+                name: "Professional", price: annual ? 20 : 25, tag: "Most popular",
+                features: ["Up to 500 employees", "Full HRMS suite", "Advanced payroll & tax", "AI insights", "Priority support & SLA"],
+                cta: "Start free trial",
+                featured: true,
+              },
+              {
+                name: "Enterprise", price: "Custom", tag: "For large orgs",
+                features: ["Unlimited employees", "Custom integrations", "Dedicated CSM", "SSO & advanced security", "SLA guarantees"],
+                cta: "Contact sales",
+                featured: false,
+              },
+            ].map(({ name, price, tag, features, cta, featured }, i) => (
+              <div
+                key={i}
+                className={`reveal card-glow delay-${i + 1} ${featured ? "conic-border" : ""}`}
+                style={{
+                  background: "var(--surface)",
+                  border: featured ? "none" : "1px solid var(--border)",
+                  borderRadius: "1rem",
+                  padding: "2rem",
+                  position: "relative",
+                  transform: featured ? "scale(1.04)" : undefined,
+                  boxShadow: featured ? "var(--glow-hover)" : undefined,
+                }}
+              >
+                {featured && (
+                  <div style={{
+                    position: "absolute", top: "-0.875rem", left: "50%", transform: "translateX(-50%)",
+                    background: "var(--primary)", color: "var(--background)",
+                    fontSize: "0.6875rem", fontWeight: 700, padding: "0.25rem 0.75rem", borderRadius: "999px",
+                    whiteSpace: "nowrap",
+                  }}
+                    className="shimmer-badge"
+                  >
+                    MOST POPULAR
+                  </div>
+                )}
+                <p style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontFamily: "monospace", marginBottom: "0.5rem", textTransform: "uppercase", letterSpacing: "0.06em" }}>{tag}</p>
+                <p style={{ fontSize: "1.375rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: "0.5rem" }}>{name}</p>
+                <div style={{ marginBottom: "1.5rem" }}>
+                  {typeof price === "number" ? (
+                    <div style={{ display: "flex", alignItems: "baseline", gap: "0.25rem" }}>
+                      <span style={{ fontSize: "0.875rem", color: "var(--text-muted)" }}>$</span>
+                      <span
+                        className="font-serif"
+                        style={{ fontSize: "3rem", color: "var(--text-primary)", lineHeight: 1 }}
+                      >
+                        {price}
+                      </span>
+                      <span style={{ fontSize: "0.875rem", color: "var(--text-muted)" }}>/employee/mo</span>
+                    </div>
+                  ) : (
+                    <p className="font-serif" style={{ fontSize: "2.25rem", color: "var(--text-primary)", lineHeight: 1 }}>{price}</p>
+                  )}
+                </div>
+                <ul style={{ listStyle: "none", padding: 0, marginBottom: "2rem", display: "flex", flexDirection: "column", gap: "0.625rem" }}>
+                  {features.map((f, fi) => (
+                    <li key={fi} style={{ display: "flex", gap: "0.625rem", alignItems: "flex-start" }}>
+                      <Check size={14} color="var(--primary)" style={{ flexShrink: 0, marginTop: "3px" }} />
+                      <span style={{ fontSize: "0.875rem", color: "var(--text-muted)" }}>{f}</span>
+                    </li>
+                  ))}
+                </ul>
+                <Link
+                  href={cta === "Contact sales" ? "/contact" : "/demo"}
+                  className={featured ? "btn-primary w-full justify-center" : "btn-ghost w-full justify-center"}
+                  style={{ width: "100%", justifyContent: "center" }}
+                >
+                  {cta}
+                </Link>
+              </div>
+            ))}
+          </div>
+
+          <p className="reveal" style={{ textAlign: "center", marginTop: "2rem", fontSize: "0.8125rem", color: "var(--text-muted)" }}>
+            All plans include a 14-day free trial. No credit card required.
+          </p>
+        </div>
+      </section>
+
+      {/* ══════════════════════════════════════════════════════
+          FINAL CTA — star field
+      ══════════════════════════════════════════════════════ */}
+      <section
+        id="final-cta"
+        className="noise"
+        style={{
+          background: "var(--background)",
+          padding: "8rem 0",
+          position: "relative",
+          overflow: "hidden",
+          borderTop: "1px solid var(--border)",
+          textAlign: "center",
+        }}
+      >
+        <div className="spotlight" />
+
+        {/* Star field */}
+        {Array.from({ length: 40 }).map((_, i) => (
+          <div
+            key={i}
+            className="star"
+            style={{
+              left: `${(i * 37 + 13) % 100}%`,
+              top: `${(i * 53 + 7) % 100}%`,
+              // @ts-ignore
+              "--dur": `${2 + (i % 5) * 0.6}s`,
+              "--delay": `${(i % 8) * 0.25}s`,
+            } as React.CSSProperties}
+          />
+        ))}
+
+        {/* Radial glow */}
+        <div style={{
+          position: "absolute", top: "50%", left: "50%",
+          transform: "translate(-50%,-50%)",
+          width: "600px", height: "400px",
+          background: "radial-gradient(ellipse, var(--primary-glow) 0%, transparent 70%)",
+          filter: "blur(40px)", pointerEvents: "none",
+        }} />
+
+        <div className="container" style={{ position: "relative", zIndex: 5 }}>
+          <div className="reveal">
+            <span className="section-badge" style={{ marginBottom: "1.5rem" }}>Get started today</span>
+            <h2 className="font-serif" style={{ fontSize: "clamp(2.5rem, 5vw, 3.75rem)", color: "var(--text-primary)", marginBottom: "1.25rem", lineHeight: 1.15 }}>
+              Ready to modernize
+              <br />
+              <span style={{ color: "var(--primary)" }}>your people operations?</span>
+            </h2>
+            <p style={{ color: "var(--text-muted)", maxWidth: "36rem", margin: "0 auto 2.5rem", lineHeight: 1.75 }}>
+              Join 10,000+ HR teams who ditched the spreadsheets and built something better. Start your free trial — no credit card, no commitment.
+            </p>
+            <div style={{ display: "flex", gap: "1rem", justifyContent: "center", flexWrap: "wrap" }}>
+              <Link href="/demo" className="btn-primary">
+                Start free trial <ArrowRight size={16} />
+              </Link>
+              <Link href="/features" className="btn-ghost">
+                Explore all features
+              </Link>
+            </div>
+            <p style={{ marginTop: "1.5rem", fontSize: "0.8125rem", color: "var(--text-muted)" }}>
+              Free 14-day trial · No credit card · SOC 2 certified
+            </p>
+          </div>
+        </div>
+      </section>
     </>
   )
 }

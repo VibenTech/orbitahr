@@ -36,7 +36,8 @@
       "Bash(grep -r \"public-web\\\\|public-api\" /home/ninja-developer/personal/worksyncpro/infra /home/ninja-developer/personal/worksyncpro/docker-compose* /home/ninja-developer/personal/worksyncpro/.github)",
       "Bash(ls /home/ninja-developer/personal/worksyncpro/docker-compose*)",
       "Bash(find /home/ninja-developer/personal/worksyncpro/apps/public-web /home/ninja-developer/personal/worksyncpro/services/public-api -not -path \"*/node_modules/*\" -not -path \"*/.next/*\" -type f -delete)",
-      "Bash(find /home/ninja-developer/personal/worksyncpro/apps/public-web /home/ninja-developer/personal/worksyncpro/services/public-api -not -path \"*/node_modules/*\" -not -path \"*/.next/*\" -type d -empty -delete)"
+      "Bash(find /home/ninja-developer/personal/worksyncpro/apps/public-web /home/ninja-developer/personal/worksyncpro/services/public-api -not -path \"*/node_modules/*\" -not -path \"*/.next/*\" -type d -empty -delete)",
+      "Bash(wc -l /home/ninja-developer/personal/worksyncpro/apps/admin-web/app/\\\\\\(public\\\\\\)/*.tsx /home/ninja-developer/personal/worksyncpro/apps/admin-web/app/\\\\\\(public\\\\\\)/**/*.tsx)"
     ],
     "deny": [
       "Bash(rm -rf:*)",

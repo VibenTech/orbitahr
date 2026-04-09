@@ -1,0 +1,262 @@
+/* ═══════════════════════════════════════════════════════════════
+   WORKSYNCPRO THEME SYSTEM
+   7 palettes · full CSS variable contract
+   Applied via [data-theme="slug"] on <html>
+═══════════════════════════════════════════════════════════════ */
+
+/* ── Smooth theme transition ─────────────────────────────────── */
+html {
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease;
+}
+
+/* ── Palette 1 — forest-ink (DEFAULT) ───────────────────────── */
+[data-theme='forest-ink'] {
+  /* Canonical surface tokens */
+  --background:       #080e0a;
+  --surface:          #0d1810;
+  --surface-raised:   #132010;
+  --border:           #121e15;
+  --border-subtle:    #1a2d1e;
+
+  /* Accent */
+  --primary:          #4ade80;
+  --primary-hover:    #86efac;
+  --primary-dark:     #16a34a;
+  --primary-glow:     rgba(74,222,128,0.12);
+
+  /* Text */
+  --text-primary:     #edf4ef;
+  --text-muted:       #4a6350;
+  --text-faint:       #1e3324;
+
+  /* Glow / FX */
+  --glow-default:     0 0 0px transparent;
+  --glow-hover:       0 0 20px rgba(74,222,128,0.25);
+  --beam-gradient:    linear-gradient(90deg, transparent, #4ade80, #86efac, transparent);
+  --spotlight-color:  rgba(74,222,128,0.06);
+
+  /* Legacy aliases — keeps existing components working */
+  --bg:               #080e0a;
+  --faint:            #1e3324;
+  --glow:             rgba(74,222,128,0.12);
+  --glow-h:           rgba(74,222,128,0.30);
+  --text:             #edf4ef;
+  --muted:            #4a6350;
+  --primary-h:        #86efac;
+  --primary-dk:       #16a34a;
+  --accent:           #4ade80;
+  --accent-hover:     #86efac;
+  --card-bg:          #0d1810;
+}
+
+/* ── Palette 2 — arctic-ink ──────────────────────────────────── */
+[data-theme='arctic-ink'] {
+  --background:       #07090f;
+  --surface:          #0d1117;
+  --surface-raised:   #111822;
+  --border:           #161c24;
+  --border-subtle:    #1e2a38;
+
+  --primary:          #38bdf8;
+  --primary-hover:    #7dd3fc;
+  --primary-dark:     #0284c7;
+  --primary-glow:     rgba(56,189,248,0.12);
+
+  --text-primary:     #e8f4fd;
+  --text-muted:       #3d5a6e;
+  --text-faint:       #1a2d3a;
+
+  --glow-default:     0 0 0px transparent;
+  --glow-hover:       0 0 20px rgba(56,189,248,0.25);
+  --beam-gradient:    linear-gradient(90deg, transparent, #38bdf8, #7dd3fc, transparent);
+  --spotlight-color:  rgba(56,189,248,0.06);
+
+  --bg:               #07090f;
+  --faint:            #1a2d3a;
+  --glow:             rgba(56,189,248,0.12);
+  --glow-h:           rgba(56,189,248,0.30);
+  --text:             #e8f4fd;
+  --muted:            #3d5a6e;
+  --primary-h:        #7dd3fc;
+  --primary-dk:       #0284c7;
+  --accent:           #38bdf8;
+  --accent-hover:     #7dd3fc;
+  --card-bg:          #0d1117;
+}
+
+/* ── Palette 3 — ember-ink ───────────────────────────────────── */
+[data-theme='ember-ink'] {
+  --background:       #0c0a07;
+  --surface:          #141109;
+  --surface-raised:   #1c1710;
+  --border:           #1e1a0e;
+  --border-subtle:    #2a2410;
+
+  --primary:          #fb923c;
+  --primary-hover:    #fdba74;
+  --primary-dark:     #ea580c;
+  --primary-glow:     rgba(251,146,60,0.12);
+
+  --text-primary:     #fdf4ec;
+  --text-muted:       #6b4f35;
+  --text-faint:       #2d1f10;
+
+  --glow-default:     0 0 0px transparent;
+  --glow-hover:       0 0 20px rgba(251,146,60,0.25);
+  --beam-gradient:    linear-gradient(90deg, transparent, #fb923c, #fdba74, transparent);
+  --spotlight-color:  rgba(251,146,60,0.06);
+
+  --bg:               #0c0a07;
+  --faint:            #2d1f10;
+  --glow:             rgba(251,146,60,0.12);
+  --glow-h:           rgba(251,146,60,0.30);
+  --text:             #fdf4ec;
+  --muted:            #6b4f35;
+  --primary-h:        #fdba74;
+  --primary-dk:       #ea580c;
+  --accent:           #fb923c;
+  --accent-hover:     #fdba74;
+  --card-bg:          #141109;
+}
+
+/* ── Palette 4 — violet-ink ──────────────────────────────────── */
+[data-theme='violet-ink'] {
+  --background:       #09070f;
+  --surface:          #100d1a;
+  --surface-raised:   #161224;
+  --border:           #18132a;
+  --border-subtle:    #221a3a;
+
+  --primary:          #a78bfa;
+  --primary-hover:    #c4b5fd;
+  --primary-dark:     #7c3aed;
+  --primary-glow:     rgba(167,139,250,0.12);
+
+  --text-primary:     #f2effe;
+  --text-muted:       #4e3d6b;
+  --text-faint:       #221840;
+
+  --glow-default:     0 0 0px transparent;
+  --glow-hover:       0 0 20px rgba(167,139,250,0.25);
+  --beam-gradient:    linear-gradient(90deg, transparent, #a78bfa, #c4b5fd, transparent);
+  --spotlight-color:  rgba(167,139,250,0.06);
+
+  --bg:               #09070f;
+  --faint:            #221840;
+  --glow:             rgba(167,139,250,0.12);
+  --glow-h:           rgba(167,139,250,0.30);
+  --text:             #f2effe;
+  --muted:            #4e3d6b;
+  --primary-h:        #c4b5fd;
+  --primary-dk:       #7c3aed;
+  --accent:           #a78bfa;
+  --accent-hover:     #c4b5fd;
+  --card-bg:          #100d1a;
+}
+
+/* ── Palette 5 — rose-ink ────────────────────────────────────── */
+[data-theme='rose-ink'] {
+  --background:       #0f0709;
+  --surface:          #180c0f;
+  --surface-raised:   #20101a;
+  --border:           #221018;
+  --border-subtle:    #301828;
+
+  --primary:          #fb7185;
+  --primary-hover:    #fda4af;
+  --primary-dark:     #e11d48;
+  --primary-glow:     rgba(251,113,133,0.12);
+
+  --text-primary:     #fef1f3;
+  --text-muted:       #6b3040;
+  --text-faint:       #2d1018;
+
+  --glow-default:     0 0 0px transparent;
+  --glow-hover:       0 0 20px rgba(251,113,133,0.25);
+  --beam-gradient:    linear-gradient(90deg, transparent, #fb7185, #fda4af, transparent);
+  --spotlight-color:  rgba(251,113,133,0.06);
+
+  --bg:               #0f0709;
+  --faint:            #2d1018;
+  --glow:             rgba(251,113,133,0.12);
+  --glow-h:           rgba(251,113,133,0.30);
+  --text:             #fef1f3;
+  --muted:            #6b3040;
+  --primary-h:        #fda4af;
+  --primary-dk:       #e11d48;
+  --accent:           #fb7185;
+  --accent-hover:     #fda4af;
+  --card-bg:          #180c0f;
+}
+
+/* ── Palette 6 — sage-light ──────────────────────────────────── */
+[data-theme='sage-light'] {
+  --background:       #f4f9f5;
+  --surface:          #ffffff;
+  --surface-raised:   #f9fdf9;
+  --border:           #d8eedc;
+  --border-subtle:    #e8f4ea;
+
+  --primary:          #16a34a;
+  --primary-hover:    #4ade80;
+  --primary-dark:     #15803d;
+  --primary-glow:     rgba(22,163,74,0.12);
+
+  --text-primary:     #080e0a;
+  --text-muted:       #6a8870;
+  --text-faint:       #a0b8a5;
+
+  --glow-default:     0 0 0px transparent;
+  --glow-hover:       0 0 20px rgba(22,163,74,0.20);
+  --beam-gradient:    linear-gradient(90deg, transparent, #16a34a, #4ade80, transparent);
+  --spotlight-color:  rgba(22,163,74,0.05);
+
+  --bg:               #f4f9f5;
+  --faint:            #d8eedc;
+  --glow:             rgba(22,163,74,0.10);
+  --glow-h:           rgba(22,163,74,0.25);
+  --text:             #080e0a;
+  --muted:            #6a8870;
+  --primary-h:        #4ade80;
+  --primary-dk:       #15803d;
+  --accent:           #16a34a;
+  --accent-hover:     #4ade80;
+  --card-bg:          #ffffff;
+}
+
+/* ── Palette 7 — slate-light ─────────────────────────────────── */
+[data-theme='slate-light'] {
+  --background:       #f8f9fc;
+  --surface:          #ffffff;
+  --surface-raised:   #f8fafc;
+  --border:           #e2e8f0;
+  --border-subtle:    #eef2f8;
+
+  --primary:          #4f46e5;
+  --primary-hover:    #818cf8;
+  --primary-dark:     #3730a3;
+  --primary-glow:     rgba(79,70,229,0.12);
+
+  --text-primary:     #0f172a;
+  --text-muted:       #64748b;
+  --text-faint:       #cbd5e1;
+
+  --glow-default:     0 0 0px transparent;
+  --glow-hover:       0 0 20px rgba(79,70,229,0.20);
+  --beam-gradient:    linear-gradient(90deg, transparent, #4f46e5, #818cf8, transparent);
+  --spotlight-color:  rgba(79,70,229,0.05);
+
+  --bg:               #f8f9fc;
+  --faint:            #e2e8f0;
+  --glow:             rgba(79,70,229,0.10);
+  --glow-h:           rgba(79,70,229,0.25);
+  --text:             #0f172a;
+  --muted:            #64748b;
+  --primary-h:        #818cf8;
+  --primary-dk:       #3730a3;
+  --accent:           #4f46e5;
+  --accent-hover:     #818cf8;
+  --card-bg:          #ffffff;
+}

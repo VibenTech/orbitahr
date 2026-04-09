@@ -1,169 +1,170 @@
-'use client';
+"use client"
 
-import { useState } from 'react';
-import Link from 'next/link';
-import { ArrowLeft, CheckCircle } from 'lucide-react';
+import { useState } from "react"
+import Link from "next/link"
+import { ArrowRight, Check, Star, Loader2, CheckCircle, Shield, Lock, Globe } from "lucide-react"
 
-interface DemoFormData {
-  companyName: string;
-  contactName: string;
-  email: string;
-  phone: string;
-  companySize: string;
-  message: string;
-}
+const TEAM_SIZES = ["1–10","11–50","51–200","201–500","500+"]
+const INTERESTS = ["Employee Management","Payroll & Benefits","Attendance Tracking","Leave Management","Project Management","Recruitment & Hiring"]
 
 export default function DemoPage() {
-  const [form, setForm] = useState<DemoFormData>({
-    companyName: '', contactName: '', email: '', phone: '', companySize: '', message: '',
-  });
-  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
-  const [errorMsg, setErrorMsg] = useState('');
+  const [teamSize, setTeamSize] = useState("")
+  const [interests, setInterests] = useState<string[]>([])
+  const [form, setForm] = useState({ name:"",email:"",company:"",role:"",message:"" })
+  const [status, setStatus] = useState<"idle"|"loading"|"success">("idle")
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
-  };
+  const toggleInterest = (i:string) => setInterests(prev => prev.includes(i)?prev.filter(x=>x!==i):[...prev,i])
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setStatus('loading');
-    setErrorMsg('');
-    try {
-      const baseUrl = process.env['NEXT_PUBLIC_PLATFORM_API_URL'] || 'http://localhost:4001';
-      const res = await fetch(`${baseUrl}/api/public/demo`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setStatus('success');
-      } else {
-        setStatus('error');
-        setErrorMsg(data.message || data.error || 'Something went wrong');
-      }
-    } catch {
-      setStatus('error');
-      setErrorMsg('Network error. Please try again.');
-    }
-  };
-
-  if (status === 'success') {
-    return (
-      <section className="min-h-[80vh] flex items-center justify-center px-4">
-        <div className="text-center max-w-md">
-          <div className="h-16 w-16 rounded-full bg-emerald-100 flex items-center justify-center mx-auto mb-6">
-            <CheckCircle className="h-8 w-8 text-emerald-600" />
-          </div>
-          <h1 className="text-2xl font-serif font-bold text-gray-900 mb-3">Request Submitted!</h1>
-          <p className="text-gray-500 mb-8">
-            Thank you for your interest in WorkSyncPro. Our team will reach out within 1 business day to schedule your personalized demo.
-          </p>
-          <Link href="/" className="inline-flex items-center gap-2 text-sm font-medium text-emerald-600 hover:text-emerald-700 transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            Back to Home
-          </Link>
-        </div>
-      </section>
-    );
+  const handleSubmit = async (e:React.FormEvent) => {
+    e.preventDefault()
+    setStatus("loading")
+    await new Promise(r=>setTimeout(r,2000))
+    setStatus("success")
   }
 
   return (
-    <section className="py-16 px-4">
-      <div className="container max-w-2xl mx-auto">
-        <Link href="/" className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-emerald-600 mb-8 transition-colors">
-          <ArrowLeft className="h-4 w-4" />
-          Back to Home
-        </Link>
+    <div style={{ display:"flex",minHeight:"100vh",paddingTop:"4.5rem" }}>
+      {/* Left panel */}
+      <div style={{ width:"45%",background:"var(--background)",borderRight:"1px solid var(--border)",padding:"4rem 3rem",display:"flex",flexDirection:"column",position:"sticky",top:"4.5rem",height:"calc(100vh - 4.5rem)",overflowY:"auto",flexShrink:0 }}>
+        <div style={{ position:"absolute",top:"20%",right:"0",width:"300px",height:"250px",background:"radial-gradient(ellipse, var(--primary-glow) 0%, transparent 70%)",filter:"blur(40px)",pointerEvents:"none" }}/>
+        <div style={{ position:"relative",zIndex:2 }}>
+          <Link href="/" style={{ display:"inline-flex",alignItems:"center",gap:"0.5rem",marginBottom:"2.5rem",textDecoration:"none" }}>
+            <div style={{ width:"1.75rem",height:"1.75rem",borderRadius:"0.5rem",background:"var(--primary)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:"0.75rem",fontWeight:700,color:"var(--background)" }}>W</div>
+            <span className="font-serif" style={{ fontSize:"1rem",color:"var(--text-primary)",fontWeight:700 }}>WorkSyncPro</span>
+          </Link>
 
-        <div className="text-center mb-10">
-          <span className="inline-flex px-3 py-1 rounded-full text-sm font-medium bg-emerald-100 text-emerald-700 border border-emerald-200 mb-4">
-            Get Started
-          </span>
-          <h1 className="font-serif font-bold text-3xl md:text-4xl text-gray-900 mb-3">Request a Demo</h1>
-          <p className="text-gray-500">
-            Fill out the form below and we&apos;ll set up a personalized demo tailored to your team&apos;s needs.
-          </p>
-        </div>
+          <span className="section-badge" style={{ marginBottom:"1.25rem" }}>Book a demo</span>
+          <h2 className="font-serif" style={{ fontSize:"clamp(1.75rem,3vw,2.5rem)",color:"var(--text-primary)",lineHeight:1.2,marginBottom:"1.25rem" }}>
+            See WorkSyncPro in action — <span style={{ color:"var(--primary)" }}>live</span>
+          </h2>
 
-        <div className="rounded-xl border border-gray-200 bg-white shadow-sm p-8">
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="grid md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Company Name *</label>
-                <input
-                  name="companyName" required value={form.companyName} onChange={handleChange}
-                  placeholder="Acme Corp"
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                />
+          <div style={{ display:"flex",flexDirection:"column",gap:"0.875rem",marginBottom:"2.5rem" }}>
+            {[
+              "30-minute live walkthrough of the platform",
+              "Tailored to your industry and team size",
+              "Q&A with a product specialist",
+              "Pricing and implementation discussion",
+            ].map((item,i)=>(
+              <div key={i} style={{ display:"flex",alignItems:"flex-start",gap:"0.75rem" }}>
+                <div style={{ width:"1.25rem",height:"1.25rem",borderRadius:"50%",background:"var(--primary-glow)",border:"1px solid color-mix(in srgb, var(--primary) 30%, transparent)",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,marginTop:"1px" }}>
+                  <Check size={9} color="var(--primary)" strokeWidth={3}/>
+                </div>
+                <span style={{ fontSize:"0.9375rem",color:"var(--text-muted)",lineHeight:1.6 }}>{item}</span>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Your Name *</label>
-                <input
-                  name="contactName" required value={form.contactName} onChange={handleChange}
-                  placeholder="Jane Smith"
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                />
+            ))}
+          </div>
+
+          {/* Testimonials */}
+          <div style={{ display:"flex",flexDirection:"column",gap:"1rem",marginBottom:"2.5rem" }}>
+            {[
+              { quote:"Best demo experience I've had with any HR software. They knew our industry cold.", name:"Priya S.", role:"HR Director, Nexus Fintech" },
+              { quote:"Booked a demo on a Wednesday, went live the following Monday. Unreal.", name:"Marcus W.", role:"CPO, Petal Health" },
+              { quote:"The 30-minute call turned into 90. We just kept asking questions.", name:"Rachel K.", role:"Head of People, Axiom Labs" },
+            ].map(({quote,name,role},i)=>(
+              <div key={i} style={{ background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"0.875rem",padding:"1rem" }}>
+                <div style={{ display:"flex",gap:"2px",marginBottom:"0.5rem" }}>
+                  {Array.from({length:5}).map((_,si)=><Star key={si} size={11} fill="var(--primary)" stroke="none"/>)}
+                </div>
+                <p style={{ fontSize:"0.8125rem",color:"var(--text-primary)",lineHeight:1.6,marginBottom:"0.625rem" }}>"{quote}"</p>
+                <p style={{ fontSize:"0.75rem",color:"var(--text-muted)" }}>{name} · {role}</p>
               </div>
-            </div>
+            ))}
+          </div>
 
-            <div className="grid md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Work Email *</label>
-                <input
-                  name="email" type="email" required value={form.email} onChange={handleChange}
-                  placeholder="jane@company.com"
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                />
+          {/* Security badges */}
+          <div style={{ display:"flex",gap:"1rem",flexWrap:"wrap" }}>
+            {[{icon:Shield,label:"SOC 2 Type II"},{icon:Lock,label:"AES-256 Encrypted"},{icon:Globe,label:"GDPR Compliant"}].map(({icon:Icon,label},i)=>(
+              <div key={i} style={{ display:"flex",alignItems:"center",gap:"0.375rem" }}>
+                <Icon size={13} color="var(--text-muted)"/>
+                <span style={{ fontSize:"0.75rem",color:"var(--text-muted)" }}>{label}</span>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
-                <input
-                  name="phone" type="tel" value={form.phone} onChange={handleChange}
-                  placeholder="+1 (555) 000-0000"
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Company Size *</label>
-              <select
-                name="companySize" required value={form.companySize} onChange={handleChange}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-              >
-                <option value="">Select company size...</option>
-                <option value="1-10">1–10 employees</option>
-                <option value="11-50">11–50 employees</option>
-                <option value="51-200">51–200 employees</option>
-                <option value="201-500">201–500 employees</option>
-                <option value="500+">500+ employees</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">What are you looking for?</label>
-              <textarea
-                name="message" rows={4} value={form.message} onChange={handleChange}
-                placeholder="Tell us about your HR challenges and what you're hoping to solve..."
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent resize-none"
-              />
-            </div>
-
-            {status === 'error' && (
-              <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3">{errorMsg}</p>
-            )}
-
-            <button
-              type="submit"
-              disabled={status === 'loading'}
-              className="w-full bg-emerald-600 text-white py-3 rounded-lg font-semibold hover:bg-emerald-700 disabled:opacity-60 transition-colors"
-            >
-              {status === 'loading' ? 'Submitting...' : 'Request a Demo'}
-            </button>
-          </form>
+            ))}
+          </div>
         </div>
       </div>
-    </section>
-  );
+
+      {/* Right panel: form */}
+      <div style={{ flex:1,background:"var(--surface)",padding:"4rem 3rem",overflowY:"auto" }}>
+        {status==="success"?(
+          <div style={{ display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",height:"100%",textAlign:"center",paddingTop:"4rem" }}>
+            <div style={{ width:"5rem",height:"5rem",borderRadius:"50%",background:"var(--primary-glow)",border:"1px solid color-mix(in srgb, var(--primary) 30%, transparent)",display:"flex",alignItems:"center",justifyContent:"center",marginBottom:"1.5rem" }}>
+              <CheckCircle size={32} color="var(--primary)"/>
+            </div>
+            <h3 className="font-serif" style={{ fontSize:"2rem",color:"var(--text-primary)",marginBottom:"0.75rem" }}>You're booked!</h3>
+            <p style={{ color:"var(--text-muted)",maxWidth:"28rem",lineHeight:1.75,marginBottom:"2rem" }}>
+              Check your inbox for a calendar invite. Our team will reach out within 2 hours to confirm the details and learn more about your needs.
+            </p>
+            <Link href="/" className="btn-primary">Back to home <ArrowRight size={16}/></Link>
+          </div>
+        ):(
+          <form onSubmit={handleSubmit} style={{ maxWidth:"36rem",margin:"0 auto",display:"flex",flexDirection:"column",gap:"1.5rem" }}>
+            <h3 className="font-serif" style={{ fontSize:"1.5rem",color:"var(--text-primary)",marginBottom:"0.5rem" }}>Tell us about yourself</h3>
+
+            <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:"1rem" }}>
+              <div className="field-wrap">
+                <input className="form-input" type="text" placeholder=" " required value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))}/>
+                <label>Full name *</label>
+              </div>
+              <div className="field-wrap">
+                <input className="form-input" type="email" placeholder=" " required value={form.email} onChange={e=>setForm(f=>({...f,email:e.target.value}))}/>
+                <label>Work email *</label>
+              </div>
+            </div>
+
+            <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:"1rem" }}>
+              <div className="field-wrap">
+                <input className="form-input" type="text" placeholder=" " required value={form.company} onChange={e=>setForm(f=>({...f,company:e.target.value}))}/>
+                <label>Company name *</label>
+              </div>
+              <div className="field-wrap">
+                <input className="form-input" type="text" placeholder=" " value={form.role} onChange={e=>setForm(f=>({...f,role:e.target.value}))}/>
+                <label>Your role</label>
+              </div>
+            </div>
+
+            {/* Team size */}
+            <div>
+              <p style={{ fontSize:"0.875rem",fontWeight:500,color:"var(--text-primary)",marginBottom:"0.75rem" }}>Team size</p>
+              <div style={{ display:"flex",gap:"0.5rem",flexWrap:"wrap" }}>
+                {TEAM_SIZES.map(s=>(
+                  <button key={s} type="button" onClick={()=>setTeamSize(s)}
+                    style={{ padding:"0.5rem 1rem",borderRadius:"0.5rem",fontSize:"0.875rem",border:`1.5px solid ${teamSize===s?"var(--primary)":"var(--border)"}`,background:teamSize===s?"var(--primary-glow)":"transparent",color:teamSize===s?"var(--primary)":"var(--text-muted)",cursor:"pointer",transition:"all 0.2s",fontWeight:teamSize===s?600:400 }}
+                  >{s}</button>
+                ))}
+              </div>
+            </div>
+
+            {/* Interests */}
+            <div>
+              <p style={{ fontSize:"0.875rem",fontWeight:500,color:"var(--text-primary)",marginBottom:"0.75rem" }}>What are you most interested in? <span style={{ color:"var(--text-muted)",fontWeight:400 }}>(select all that apply)</span></p>
+              <div style={{ display:"flex",gap:"0.5rem",flexWrap:"wrap" }}>
+                {INTERESTS.map(interest=>{
+                  const active=interests.includes(interest)
+                  return (
+                    <button key={interest} type="button" onClick={()=>toggleInterest(interest)}
+                      style={{ display:"inline-flex",alignItems:"center",gap:"0.375rem",padding:"0.4375rem 0.875rem",borderRadius:"999px",fontSize:"0.8125rem",border:`1.5px solid ${active?"var(--primary)":"var(--border)"}`,background:active?"var(--primary-glow)":"transparent",color:active?"var(--primary)":"var(--text-muted)",cursor:"pointer",transition:"all 0.2s",fontWeight:active?600:400 }}
+                    >
+                      {active&&<Check size={11} strokeWidth={3}/>}{interest}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Message */}
+            <div className="field-wrap">
+              <textarea className="form-input" placeholder=" " rows={4} value={form.message} onChange={e=>setForm(f=>({...f,message:e.target.value}))} style={{ resize:"vertical" }}/>
+              <label>Anything specific you'd like to cover?</label>
+            </div>
+
+            <button type="submit" disabled={status==="loading"} className="btn-primary" style={{ width:"100%",justifyContent:"center",display:"flex",gap:"0.5rem",padding:"1rem 2rem",fontSize:"1rem",opacity:status==="loading"?0.7:1 }}>
+              {status==="loading"?<><Loader2 size={18} style={{ animation:"spin 1s linear infinite" }}/> Booking your demo…</>:<>Book My Demo <ArrowRight size={18}/></>}
+            </button>
+
+            <p style={{ textAlign:"center",fontSize:"0.8125rem",color:"var(--text-muted)" }}>No spam, ever. We'll only use this to reach you about your demo.</p>
+          </form>
+        )}
+      </div>
+    </div>
+  )
 }

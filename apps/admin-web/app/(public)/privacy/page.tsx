@@ -1,189 +1,70 @@
-import Link from "next/link"
-import { ArrowLeft } from "lucide-react"
+"use client"
 
-export default function PrivacyPolicyPage() {
-  const sections = [
-    {
-      title: "1. Information We Collect",
-      content: (
-        <>
-          <p className="text-gray-600">We collect information you provide directly to us, such as when you create an account, use our services, or contact us for support.</p>
-          <h4 className="font-semibold text-gray-900 mt-4">Personal Information:</h4>
-          <ul className="list-disc list-inside space-y-1 ml-4 text-gray-600">
-            <li>Name, email address, and contact information</li>
-            <li>Company information and job title</li>
-            <li>Profile information and preferences</li>
-            <li>Payment and billing information</li>
-          </ul>
-          <h4 className="font-semibold text-gray-900 mt-4">Usage Information:</h4>
-          <ul className="list-disc list-inside space-y-1 ml-4 text-gray-600">
-            <li>Log data (IP address, browser type, pages visited)</li>
-            <li>Device information and operating system</li>
-            <li>Cookies and similar tracking technologies</li>
-            <li>Attendance and work-related data</li>
-          </ul>
-        </>
-      ),
-    },
-    {
-      title: "2. How We Use Your Information",
-      content: (
-        <>
-          <p className="text-gray-600">We use the information we collect to:</p>
-          <ul className="list-disc list-inside space-y-1 ml-4 mt-2 text-gray-600">
-            <li>Provide, maintain, and improve our services</li>
-            <li>Process transactions and send related information</li>
-            <li>Send technical notices, updates, and support messages</li>
-            <li>Respond to your comments and questions</li>
-            <li>Monitor and analyze trends and usage</li>
-            <li>Personalize and improve your experience</li>
-            <li>Detect, investigate, and prevent security incidents</li>
-            <li>Comply with legal obligations</li>
-          </ul>
-        </>
-      ),
-    },
-    {
-      title: "3. Information Sharing and Disclosure",
-      content: (
-        <>
-          <p className="text-gray-600">We may share your information in the following circumstances:</p>
-          <ul className="list-disc list-inside space-y-1 ml-4 mt-2 text-gray-600">
-            <li><strong>With your consent:</strong> When you explicitly agree to share information</li>
-            <li><strong>Service providers:</strong> Third-party companies that help us operate our service</li>
-            <li><strong>Legal requirements:</strong> When required by law or to protect our rights</li>
-            <li><strong>Business transfers:</strong> In connection with mergers, acquisitions, or asset sales</li>
-            <li><strong>Safety and security:</strong> To protect the safety of our users and the public</li>
-          </ul>
-          <p className="text-gray-600 mt-4">We do not sell, trade, or otherwise transfer your personal information to third parties without your consent, except as described in this policy.</p>
-        </>
-      ),
-    },
-    {
-      title: "4. Data Security",
-      content: (
-        <>
-          <p className="text-gray-600">We implement appropriate technical and organizational measures to protect your personal information. These measures include:</p>
-          <ul className="list-disc list-inside space-y-1 ml-4 mt-2 text-gray-600">
-            <li>Encryption of data in transit and at rest</li>
-            <li>Regular security assessments and updates</li>
-            <li>Access controls and authentication</li>
-            <li>Employee training on data protection</li>
-            <li>Incident response procedures</li>
-          </ul>
-        </>
-      ),
-    },
-    {
-      title: "5. Data Retention",
-      content: <p className="text-gray-600">We retain your personal information for as long as necessary to provide our services and fulfill the purposes outlined in this policy, unless a longer retention period is required by law. When we no longer need your information, we will securely delete or anonymize it.</p>,
-    },
-    {
-      title: "6. Your Rights and Choices",
-      content: (
-        <>
-          <p className="text-gray-600">You have the following rights regarding your personal information:</p>
-          <ul className="list-disc list-inside space-y-1 ml-4 mt-2 text-gray-600">
-            <li><strong>Access:</strong> Request access to your personal information</li>
-            <li><strong>Correction:</strong> Request correction of inaccurate information</li>
-            <li><strong>Deletion:</strong> Request deletion of your personal information</li>
-            <li><strong>Portability:</strong> Request a copy of your data in a portable format</li>
-            <li><strong>Objection:</strong> Object to certain uses of your information</li>
-            <li><strong>Withdrawal:</strong> Withdraw consent where applicable</li>
-          </ul>
-          <p className="text-gray-600 mt-4">To exercise these rights, please contact us using the information in the &quot;Contact Us&quot; section.</p>
-        </>
-      ),
-    },
-    {
-      title: "7. Cookies and Tracking Technologies",
-      content: (
-        <>
-          <p className="text-gray-600">We use cookies and similar tracking technologies to enhance your experience and analyze usage patterns. You can control cookie settings through your browser preferences.</p>
-          <h4 className="font-semibold text-gray-900 mt-4">Types of cookies we use:</h4>
-          <ul className="list-disc list-inside space-y-1 ml-4 mt-2 text-gray-600">
-            <li><strong>Essential cookies:</strong> Necessary for basic functionality</li>
-            <li><strong>Analytics cookies:</strong> Help us understand how you use our service</li>
-            <li><strong>Preference cookies:</strong> Remember your settings and preferences</li>
-            <li><strong>Marketing cookies:</strong> Used for targeted advertising (with consent)</li>
-          </ul>
-        </>
-      ),
-    },
-    {
-      title: "8. International Data Transfers",
-      content: <p className="text-gray-600">Your information may be transferred to and processed in countries other than your own. We ensure that such transfers comply with applicable data protection laws and implement appropriate safeguards.</p>,
-    },
-    {
-      title: "9. Children&apos;s Privacy",
-      content: <p className="text-gray-600">Our service is not intended for children under 13 years of age. We do not knowingly collect personal information from children under 13. If we become aware that we have collected such information, we will take steps to delete it.</p>,
-    },
-    {
-      title: "10. Changes to This Policy",
-      content: <p className="text-gray-600">We may update this Privacy Policy from time to time. We will notify you of any changes by posting the new Privacy Policy on this page and updating the &quot;Last updated&quot; date.</p>,
-    },
-    {
-      title: "11. Contact Us",
-      content: (
-        <>
-          <p className="text-gray-600">If you have any questions about this Privacy Policy, please contact us:</p>
-          <div className="ml-4 mt-2 space-y-1 text-gray-600">
-            <p><strong>Email:</strong> privacy@worksyncpro.com</p>
-            <p><strong>Address:</strong> 123 Business St, Tech City, TC 12345</p>
-            <p><strong>Phone:</strong> +1-555-0123</p>
-          </div>
-        </>
-      ),
-    },
-  ]
+import { useState, useEffect } from "react"
+
+const sections = [
+  { id:"introduction",      title:"Introduction" },
+  { id:"data-collected",    title:"Data We Collect" },
+  { id:"how-we-use",        title:"How We Use Data" },
+  { id:"sharing",           title:"Data Sharing" },
+  { id:"retention",         title:"Data Retention" },
+  { id:"security",          title:"Security" },
+  { id:"your-rights",       title:"Your Rights" },
+  { id:"cookies",           title:"Cookies" },
+  { id:"contact",           title:"Contact Us" },
+]
+
+export default function PrivacyPage() {
+  const [active, setActive] = useState("introduction")
+
+  useEffect(() => {
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => { if(e.isIntersecting) setActive(e.target.id) })
+    }, { rootMargin:"-40% 0px -55% 0px" })
+    sections.forEach(({ id }) => {
+      const el = document.getElementById(id)
+      if(el) io.observe(el)
+    })
+    return () => io.disconnect()
+  }, [])
 
   return (
-    <div className="min-h-screen bg-white">
-      {/* Header */}
-      <div className="border-b border-gray-200 bg-white/95 backdrop-blur">
-        <div className="container mx-auto px-4 lg:px-6">
-          <div className="flex h-16 items-center justify-between">
-            <Link href="/" className="flex items-center space-x-2">
-              <span className="font-bold text-xl text-emerald-600 font-serif">WorkSyncPro</span>
-            </Link>
-            <Link href="/" className="text-sm font-medium text-gray-600 px-4 py-2 rounded-lg hover:bg-gray-100 transition-colors">
-              Back to Home
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* Content */}
-      <div className="container mx-auto px-4 lg:px-6 py-12">
-        <div className="max-w-4xl mx-auto">
-          <div className="mb-8">
-            <Link href="/signup" className="inline-flex items-center text-sm text-gray-500 hover:text-emerald-600 mb-4 transition-colors">
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Back to Signup
-            </Link>
-            <h1 className="text-4xl font-bold mb-4 text-gray-900">Privacy Policy</h1>
-            <p className="text-gray-500 text-lg">
-              Last updated: {new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}
-            </p>
-          </div>
-
-          <div className="space-y-6">
-            {sections.map(({ title, content }) => (
-              <div key={title} className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
-                <div className="px-6 py-4 border-b border-gray-100">
-                  <h2 className="text-lg font-semibold text-gray-900">{title}</h2>
-                </div>
-                <div className="px-6 py-4 space-y-3">{content}</div>
-              </div>
+    <div style={{ background:"var(--surface)",paddingTop:"5rem",minHeight:"100vh" }}>
+      <div className="container" style={{ display:"grid",gridTemplateColumns:"240px 1fr",gap:"4rem",alignItems:"start",paddingTop:"3rem",paddingBottom:"5rem" }}>
+        {/* Sticky TOC */}
+        <nav style={{ position:"sticky",top:"6rem" }}>
+          <p style={{ fontSize:"0.6875rem",fontWeight:700,textTransform:"uppercase",letterSpacing:"0.1em",color:"var(--text-muted)",fontFamily:"monospace",marginBottom:"1rem" }}>Contents</p>
+          <ul style={{ listStyle:"none",padding:0,display:"flex",flexDirection:"column",gap:"2px" }}>
+            {sections.map(({id,title})=>(
+              <li key={id}>
+                <a href={`#${id}`} style={{ display:"block",padding:"0.4375rem 0.75rem",fontSize:"0.875rem",borderRadius:"0.375rem",textDecoration:"none",borderLeft:`2px solid ${active===id?"var(--primary)":"transparent"}`,color:active===id?"var(--primary)":"var(--text-muted)",fontWeight:active===id?600:400,transition:"all 0.2s",background:active===id?"var(--primary-glow)":"transparent" }}>{title}</a>
+              </li>
             ))}
-          </div>
+          </ul>
+        </nav>
 
-          <div className="mt-8 text-center">
-            <Link href="/signup" className="inline-flex items-center justify-center px-8 py-3 bg-emerald-600 text-white rounded-lg font-semibold hover:bg-emerald-700 transition-colors">
-              I Understand — Continue to Signup
-            </Link>
-          </div>
-        </div>
+        {/* Content */}
+        <article style={{ maxWidth:"48rem" }}>
+          <h1 className="font-serif" style={{ fontSize:"clamp(2rem,4vw,3rem)",color:"var(--text-primary)",marginBottom:"0.5rem" }}>Privacy Policy</h1>
+          <p style={{ fontSize:"0.875rem",color:"var(--text-muted)",marginBottom:"3rem",fontFamily:"monospace" }}>Last updated: January 15, 2025</p>
+
+          {[
+            { id:"introduction", title:"Introduction", body:"WorkSyncPro, Inc. ('WorkSyncPro', 'we', 'us', or 'our') operates the WorkSyncPro HRMS platform (the 'Service'). This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our Service. Please read this policy carefully. If you disagree with its terms, please discontinue use of the Service. We reserve the right to make changes to this policy at any time. We will alert you about any changes by updating the 'Last updated' date." },
+            { id:"data-collected", title:"Data We Collect", body:"We collect information you provide directly to us, such as when you create an account, import employee data, or contact support. This includes: personal identifiers (name, email, employee ID); employment data (department, role, salary, attendance records); device and usage data (IP address, browser type, pages visited); and communication data (support tickets, chat messages). We do not sell personal data to third parties under any circumstances." },
+            { id:"how-we-use", title:"How We Use Data", body:"We use the information we collect to: provide, maintain, and improve the Service; process payroll and HR transactions on your behalf; send transactional and service communications; enforce our terms and policies; comply with legal obligations; and generate aggregated, anonymized analytics that cannot identify individual users. We process tenant employee data solely as a data processor acting on your instructions as data controller." },
+            { id:"sharing", title:"Data Sharing", body:"We may share your information with: service providers who assist in our operations (AWS, Stripe, SendGrid) under strict data processing agreements; professional advisors (lawyers, accountants) under confidentiality obligations; law enforcement or government bodies when required by valid legal process; and successors in a merger or acquisition, with advance notice to you. We never share personally identifiable employee data for advertising or marketing purposes." },
+            { id:"retention", title:"Data Retention", body:"We retain account data for the duration of your subscription plus 90 days after cancellation, during which you may export your data. After this period, we permanently delete all workspace data from our systems within 30 days. Backup copies may persist for up to an additional 60 days in encrypted form. You may request earlier deletion by contacting privacy@worksyncpro.com." },
+            { id:"security", title:"Security", body:"WorkSyncPro is SOC 2 Type II certified. We implement AES-256 encryption at rest, TLS 1.3 in transit, role-based access controls, multi-factor authentication options, continuous intrusion monitoring, and annual third-party penetration tests. Our security status page is publicly available. In the event of a data breach affecting your workspace, we will notify you within 72 hours as required by GDPR and applicable laws." },
+            { id:"your-rights", title:"Your Rights", body:"Depending on your jurisdiction, you may have the right to: access the personal data we hold about you; correct inaccurate data; request deletion ('right to be forgotten'); restrict or object to processing; data portability (receive your data in a machine-readable format); and withdraw consent at any time. To exercise these rights, contact privacy@worksyncpro.com. We will respond within 30 days. EU residents may also lodge a complaint with their local supervisory authority." },
+            { id:"cookies", title:"Cookies", body:"We use essential cookies to authenticate sessions and remember preferences. We use analytics cookies (with your consent) to understand how the Service is used. We do not use advertising cookies. You can control cookie preferences in your browser settings or through our cookie consent banner. Disabling essential cookies may affect Service functionality." },
+            { id:"contact", title:"Contact Us", body:"If you have questions about this Privacy Policy or our data practices, please contact our Data Protection Officer at: privacy@worksyncpro.com. WorkSyncPro, Inc., 340 Pine Street, San Francisco, CA 94104, United States. For EU/EEA inquiries, you may also contact our EU Representative at eu-privacy@worksyncpro.com." },
+          ].map(({id,title,body})=>(
+            <section key={id} id={id} style={{ marginBottom:"3rem",scrollMarginTop:"5rem" }}>
+              <h2 style={{ fontSize:"1.375rem",fontWeight:600,color:"var(--text-primary)",marginBottom:"1rem",paddingBottom:"0.75rem",borderBottom:"1px solid var(--border)" }}>{title}</h2>
+              <p style={{ fontSize:"0.9375rem",color:"var(--text-muted)",lineHeight:1.85 }}>{body}</p>
+            </section>
+          ))}
+        </article>
       </div>
     </div>
   )
