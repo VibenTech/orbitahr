@@ -8,38 +8,51 @@ import {
   useCallback,
   type ReactNode,
 } from 'react'
-import { type ThemeId, DEFAULT_THEME, THEME_STORAGE_KEY, VALID_THEMES } from '@/lib/themes'
+import {
+  type ThemeId,
+  type ThemeMode,
+  DEFAULT_THEME,
+  DEFAULT_MODE,
+  THEME_STORAGE_KEY,
+  MODE_STORAGE_KEY,
+  VALID_THEMES,
+} from '@/lib/themes'
 
 interface ThemeContextValue {
   theme: ThemeId
+  mode: ThemeMode
   setTheme: (id: ThemeId) => void
+  setMode: (mode: ThemeMode) => void
 }
 
 export const ThemeContext = createContext<ThemeContextValue>({
   theme: DEFAULT_THEME,
+  mode: DEFAULT_MODE,
   setTheme: () => {},
+  setMode: () => {},
 })
 
 export function useTheme() {
   return useContext(ThemeContext)
 }
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
-  /* Read the theme already set by the anti-flicker script — avoids a second flash */
-  const [theme, setThemeState] = useState<ThemeId>(() => {
-    if (typeof document !== 'undefined') {
-      const attr = document.documentElement.getAttribute('data-theme') as ThemeId | null
-      if (attr && VALID_THEMES.includes(attr)) return attr
-    }
-    return DEFAULT_THEME
-  })
+function readInitialState(): { theme: ThemeId; mode: ThemeMode } {
+  if (typeof document === 'undefined') return { theme: DEFAULT_THEME, mode: DEFAULT_MODE }
+  const attr = document.documentElement.getAttribute('data-theme') as ThemeId | null
+  const theme = attr && VALID_THEMES.includes(attr) ? attr : DEFAULT_THEME
+  const mode: ThemeMode = document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+  return { theme, mode }
+}
 
-  /* Sync on mount in case the inline script ran before React */
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const [theme, setThemeState] = useState<ThemeId>(() => readInitialState().theme)
+  const [mode, setModeState] = useState<ThemeMode>(() => readInitialState().mode)
+
+  /* Sync on mount in case inline script ran before React hydration */
   useEffect(() => {
-    const attr = document.documentElement.getAttribute('data-theme') as ThemeId | null
-    if (attr && VALID_THEMES.includes(attr) && attr !== theme) {
-      setThemeState(attr)
-    }
+    const { theme: t, mode: m } = readInitialState()
+    if (t !== theme) setThemeState(t)
+    if (m !== mode) setModeState(m)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -49,12 +62,22 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     try { localStorage.setItem(THEME_STORAGE_KEY, id) } catch { /* ignore */ }
   }, [])
 
+  const setMode = useCallback((m: ThemeMode) => {
+    setModeState(m)
+    if (m === 'dark') {
+      document.documentElement.classList.add('dark')
+    } else {
+      document.documentElement.classList.remove('dark')
+    }
+    try { localStorage.setItem(MODE_STORAGE_KEY, m) } catch { /* ignore */ }
+  }, [])
+
   return (
-    <ThemeContext.Provider value={{ theme, setTheme }}>
+    <ThemeContext.Provider value={{ theme, mode, setTheme, setMode }}>
       {children}
     </ThemeContext.Provider>
   )
 }
 
-/** Injected into <head> before any stylesheet — eliminates theme flash */
-export const themeInitScript = `(function(){try{var t=localStorage.getItem('app-theme');var v=['forest-ink','arctic-ink','ember-ink','violet-ink','rose-ink','sage-light','slate-light'];document.documentElement.setAttribute('data-theme',v.includes(t)?t:'forest-ink');}catch(e){document.documentElement.setAttribute('data-theme','forest-ink');}})();`
+/** Injected into <head> before any stylesheet — eliminates theme + mode flash */
+export const themeInitScript = `(function(){try{var t=localStorage.getItem('app-theme');var m=localStorage.getItem('app-mode');var v=['electric-indigo','obsidian-gold','midnight-rose','carbon-cyan','volcanic-slate','forest-ink','titanium-pearl'];document.documentElement.setAttribute('data-theme',v.includes(t)?t:'forest-ink');if(m==='light'){document.documentElement.classList.remove('dark');}else{document.documentElement.classList.add('dark');}}catch(e){document.documentElement.setAttribute('data-theme','forest-ink');document.documentElement.classList.add('dark');}})();`

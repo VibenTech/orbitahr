@@ -1,14 +1,17 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { Palette, Check } from 'lucide-react'
+import { Palette, Check, Moon, Sun } from 'lucide-react'
 import { themes } from '@/lib/themes'
 import { useTheme } from './theme-provider'
 
 export function ThemeSwitcher() {
-  const { theme, setTheme } = useTheme()
+  const { theme, mode, setTheme, setMode } = useTheme()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+
+  const active = themes.find(t => t.id === theme)
+  const activePreview = active?.preview[mode]
 
   useEffect(() => {
     if (!open) return
@@ -21,7 +24,9 @@ export function ThemeSwitcher() {
     return () => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', key) }
   }, [open])
 
-  const active = themes.find(t => t.id === theme)
+  function toggleMode() {
+    setMode(mode === 'dark' ? 'light' : 'dark')
+  }
 
   return (
     <div ref={ref} style={{ position: 'fixed', bottom: '1.5rem', right: '1.5rem', zIndex: 9999 }}>
@@ -39,17 +44,55 @@ export function ThemeSwitcher() {
           }}
           role="dialog" aria-label="Theme picker"
         >
-          <p style={{
-            fontSize: '0.6875rem', fontWeight: 600, letterSpacing: '0.08em',
-            textTransform: 'uppercase', color: 'var(--text-muted)',
-            fontFamily: "'JetBrains Mono', monospace", marginBottom: '0.75rem',
-          }}>
-            Theme
-          </p>
+          {/* Header: label + dark/light toggle */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+            <p style={{
+              fontSize: '0.6875rem', fontWeight: 600, letterSpacing: '0.08em',
+              textTransform: 'uppercase', color: 'var(--text-muted)',
+              fontFamily: "'JetBrains Mono', monospace", margin: 0,
+            }}>
+              Theme
+            </p>
 
+            {/* Mode toggle pill */}
+            <button
+              onClick={toggleMode}
+              aria-label={`Switch to ${mode === 'dark' ? 'light' : 'dark'} mode`}
+              style={{
+                display: 'flex', alignItems: 'center', gap: '0.3rem',
+                padding: '0.25rem 0.625rem',
+                borderRadius: '999px',
+                border: '1px solid var(--border)',
+                background: 'var(--surface)',
+                color: 'var(--text-muted)',
+                cursor: 'pointer', outline: 'none',
+                fontSize: '0.6875rem', fontWeight: 500,
+                fontFamily: "'JetBrains Mono', monospace",
+                transition: 'color 0.2s, border-color 0.2s',
+              }}
+              onMouseEnter={e => {
+                const el = e.currentTarget as HTMLElement
+                el.style.color = 'var(--primary)'
+                el.style.borderColor = 'var(--primary)'
+              }}
+              onMouseLeave={e => {
+                const el = e.currentTarget as HTMLElement
+                el.style.color = 'var(--text-muted)'
+                el.style.borderColor = 'var(--border)'
+              }}
+            >
+              {mode === 'dark'
+                ? <><Moon size={11} /><span>Dark</span></>
+                : <><Sun size={11} /><span>Light</span></>
+              }
+            </button>
+          </div>
+
+          {/* Theme grid — all 7 palettes, preview reflects current mode */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.5rem' }}>
             {themes.map(t => {
               const isActive = t.id === theme
+              const p = t.preview[mode]
               return (
                 <button
                   key={t.id}
@@ -66,12 +109,12 @@ export function ThemeSwitcher() {
                   onMouseEnter={e => { (e.currentTarget as HTMLElement).style.transform = 'scale(1.05)' }}
                   onMouseLeave={e => { (e.currentTarget as HTMLElement).style.transform = '' }}
                 >
-                  {/* Background swatch — top 60% */}
-                  <div style={{ height: '2.25rem', background: t.preview.background }} />
-                  {/* Two bars — bottom 40% */}
-                  <div style={{ height: '1.25rem', background: t.preview.surface, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '2px', padding: '0 4px' }}>
-                    <div style={{ height: '3px', borderRadius: '2px', background: t.preview.surface, border: '1px solid rgba(255,255,255,0.1)' }} />
-                    <div style={{ height: '3px', borderRadius: '2px', background: t.preview.primary }} />
+                  {/* Background swatch */}
+                  <div style={{ height: '2.25rem', background: p.background }} />
+                  {/* Surface + accent bars */}
+                  <div style={{ height: '1.25rem', background: p.surface, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '2px', padding: '0 4px' }}>
+                    <div style={{ height: '3px', borderRadius: '2px', background: p.surface, border: '1px solid rgba(128,128,128,0.15)' }} />
+                    <div style={{ height: '3px', borderRadius: '2px', background: p.primary }} />
                   </div>
                   {/* Active check */}
                   {isActive && (
@@ -81,7 +124,7 @@ export function ThemeSwitcher() {
                       background: 'var(--primary)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
                     }}>
-                      <Check size={8} color={t.preview.background} strokeWidth={3} />
+                      <Check size={8} color={activePreview?.background ?? '#000'} strokeWidth={3} />
                     </span>
                   )}
                 </button>

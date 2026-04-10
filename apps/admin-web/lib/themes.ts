@@ -1,61 +1,84 @@
 export type ThemeId =
+  | 'electric-indigo'
+  | 'obsidian-gold'
+  | 'midnight-rose'
+  | 'carbon-cyan'
+  | 'volcanic-slate'
   | 'forest-ink'
-  | 'arctic-ink'
-  | 'ember-ink'
-  | 'violet-ink'
-  | 'rose-ink'
-  | 'sage-light'
-  | 'slate-light'
+  | 'titanium-pearl'
+
+export type ThemeMode = 'dark' | 'light'
 
 export interface ThemeConfig {
   id: ThemeId
   name: string
   preview: {
-    background: string
-    surface: string
-    primary: string
-    text: string
+    dark:  { background: string; surface: string; primary: string; text: string }
+    light: { background: string; surface: string; primary: string; text: string }
   }
 }
 
 export const themes: ThemeConfig[] = [
   {
+    id: 'electric-indigo',
+    name: 'Electric Indigo',
+    preview: {
+      dark:  { background: '#0a0f1e', surface: '#0f1629', primary: '#818cf8', text: '#e8edf8' },
+      light: { background: '#f7f8fc', surface: '#ffffff', primary: '#6366f1', text: '#0a0f1e' },
+    },
+  },
+  {
+    id: 'obsidian-gold',
+    name: 'Obsidian Gold',
+    preview: {
+      dark:  { background: '#0c0c0e', surface: '#141418', primary: '#f59e0b', text: '#f0ede8' },
+      light: { background: '#faf8f4', surface: '#ffffff', primary: '#d97706', text: '#0c0c0e' },
+    },
+  },
+  {
+    id: 'midnight-rose',
+    name: 'Midnight Rose',
+    preview: {
+      dark:  { background: '#0d0810', surface: '#150f1a', primary: '#e879a0', text: '#f2edf5' },
+      light: { background: '#fdf6f9', surface: '#ffffff', primary: '#be185d', text: '#0d0810' },
+    },
+  },
+  {
+    id: 'carbon-cyan',
+    name: 'Carbon Cyan',
+    preview: {
+      dark:  { background: '#080c10', surface: '#0d1520', primary: '#22d3ee', text: '#e8f4f8' },
+      light: { background: '#f4f8fa', surface: '#ffffff', primary: '#0891b2', text: '#080c10' },
+    },
+  },
+  {
+    id: 'volcanic-slate',
+    name: 'Volcanic Slate',
+    preview: {
+      dark:  { background: '#0e0c0b', surface: '#161310', primary: '#fb923c', text: '#f5f0eb' },
+      light: { background: '#f9f6f2', surface: '#ffffff', primary: '#ea580c', text: '#0e0c0b' },
+    },
+  },
+  {
     id: 'forest-ink',
     name: 'Forest Ink',
-    preview: { background: '#080e0a', surface: '#0d1810', primary: '#4ade80', text: '#edf4ef' },
+    preview: {
+      dark:  { background: '#080e0a', surface: '#0d1810', primary: '#4ade80', text: '#edf4ef' },
+      light: { background: '#f4f9f5', surface: '#ffffff', primary: '#16a34a', text: '#080e0a' },
+    },
   },
   {
-    id: 'arctic-ink',
-    name: 'Arctic Ink',
-    preview: { background: '#07090f', surface: '#0d1117', primary: '#38bdf8', text: '#e8f4fd' },
-  },
-  {
-    id: 'ember-ink',
-    name: 'Ember Ink',
-    preview: { background: '#0c0a07', surface: '#141109', primary: '#fb923c', text: '#fdf4ec' },
-  },
-  {
-    id: 'violet-ink',
-    name: 'Violet Ink',
-    preview: { background: '#09070f', surface: '#100d1a', primary: '#a78bfa', text: '#f2effe' },
-  },
-  {
-    id: 'rose-ink',
-    name: 'Rose Ink',
-    preview: { background: '#0f0709', surface: '#180c0f', primary: '#fb7185', text: '#fef1f3' },
-  },
-  {
-    id: 'sage-light',
-    name: 'Sage Light',
-    preview: { background: '#f4f9f5', surface: '#ffffff', primary: '#16a34a', text: '#080e0a' },
-  },
-  {
-    id: 'slate-light',
-    name: 'Slate Light',
-    preview: { background: '#f8f9fc', surface: '#ffffff', primary: '#4f46e5', text: '#0f172a' },
+    id: 'titanium-pearl',
+    name: 'Titanium Pearl',
+    preview: {
+      dark:  { background: '#09090f', surface: '#101018', primary: '#e2e8f0', text: '#f0f0f8' },
+      light: { background: '#f8f9fb', surface: '#ffffff', primary: '#1e293b', text: '#09090f' },
+    },
   },
 ]
 
 export const DEFAULT_THEME: ThemeId = 'forest-ink'
+export const DEFAULT_MODE: ThemeMode = 'dark'
 export const THEME_STORAGE_KEY = 'app-theme'
+export const MODE_STORAGE_KEY  = 'app-mode'
 export const VALID_THEMES: ThemeId[] = themes.map(t => t.id)
