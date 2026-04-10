@@ -5,6 +5,8 @@ import { StoreProvider } from "@/components/providers/store-provider"
 import { QueryProvider } from "@/components/providers/query-provider"
 import { ConditionalDashboardLayout } from "@/components/layout/conditional-dashboard-layout"
 import { Toaster } from "@/components/ui/toaster"
+import { ThemeProvider, themeInitScript } from "@/components/theme/theme-provider"
+import { ThemeSwitcher } from "@/components/theme/theme-switcher"
 
 export const metadata: Metadata = {
   title: "WorkSyncPro - Modern HRMS Solution",
@@ -40,15 +42,19 @@ export default function RootLayout({
   return (
     <html lang="en" className="antialiased">
       <head>
-        <meta name="theme-color" content="#059669" />
+        {/* Anti-flicker: applies saved theme + mode before first paint */}
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="font-sans">
         <QueryProvider>
           <StoreProvider>
-            <ConditionalDashboardLayout>
-              {children}
-            </ConditionalDashboardLayout>
-            <Toaster />
+            <ThemeProvider>
+              <ConditionalDashboardLayout>
+                {children}
+              </ConditionalDashboardLayout>
+              <ThemeSwitcher />
+              <Toaster />
+            </ThemeProvider>
           </StoreProvider>
         </QueryProvider>
       </body>

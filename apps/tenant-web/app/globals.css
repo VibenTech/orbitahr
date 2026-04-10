@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "../styles/themes.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -215,78 +216,15 @@ textarea.force-break {
 }
 
 :root {
-  /* Updated color tokens to match exact WorkSyncPro color scheme */
-  --background: #ffffff;
-  --foreground: #111827;
-  --card: #ffffff;
-  --card-foreground: #111827;
-  --popover: #ffffff;
-  --popover-foreground: #111827;
-  --primary: #32c069;
-  --primary-foreground: #ffffff;
-  --secondary: #ffffff;
-  --secondary-foreground: #037e32;
-  --muted: #f9fafb;
-  --muted-foreground: #6b7280;
-  --accent: #10b981;
-  --accent-foreground: #ffffff;
-  --destructive: #ef4444;
-  --destructive-foreground: #ffffff;
-  --border: #e5e7eb;
-  --input: #f9fafb;
-  --ring: #1d4ed8;
+  /* Non-color tokens (colors are set per-theme in styles/themes.css) */
+  --radius: 0.5rem;
   --chart-1: #1d4ed8;
   --chart-2: #10b981;
   --chart-3: #3b82f6;
   --chart-4: #f59e0b;
   --chart-5: #8b5cf6;
-  --radius: 0.5rem;
-  --sidebar: #f9fafb;
-  --sidebar-foreground: #111827;
-  --sidebar-primary: #1d4ed8;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #10b981;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #e5e7eb;
-  --sidebar-ring: #1d4ed8;
   --font-open-sans: "Open Sans", sans-serif;
   --font-work-sans: "Work Sans", serif;
-}
-
-.dark {
-  /* Updated dark mode tokens to match WorkSyncPro dark theme */
-  --background: #0f172a;
-  --foreground: #f9fafb;
-  --card: #1e293b;
-  --card-foreground: #f9fafb;
-  --popover: #0f172a;
-  --popover-foreground: #f9fafb;
-  --primary: #3b82f6;
-  --primary-foreground: #0f172a;
-  --secondary: #6366f1;
-  --secondary-foreground: #f9fafb;
-  --muted: #1e293b;
-  --muted-foreground: #9ca3af;
-  --accent: #34d399;
-  --accent-foreground: #0f172a;
-  --destructive: #ef4444;
-  --destructive-foreground: #f9fafb;
-  --border: #334155;
-  --input: #1e293b;
-  --ring: #3b82f6;
-  --chart-1: #3b82f6;
-  --chart-2: #34d399;
-  --chart-3: #6366f1;
-  --chart-4: #fbbf24;
-  --chart-5: #a78bfa;
-  --sidebar: #1e293b;
-  --sidebar-foreground: #f9fafb;
-  --sidebar-primary: #3b82f6;
-  --sidebar-primary-foreground: #0f172a;
-  --sidebar-accent: #34d399;
-  --sidebar-accent-foreground: #0f172a;
-  --sidebar-border: #334155;
-  --sidebar-ring: #3b82f6;
 }
 
 @theme inline {
