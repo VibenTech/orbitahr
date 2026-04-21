@@ -1,16 +1,30 @@
 FROM oven/bun:1-alpine
 
-WORKDIR /app
+WORKDIR /workspace
 
 RUN apk add --no-cache curl postgresql-client
 
-# Copy workspace shared packages first
-COPY packages/ /workspace/packages/
-COPY services/provisioning-engine/package.json ./
+# Root package.json defines workspaces — required for local package resolution
+COPY package.json ./
 
+# Shared workspace packages
+COPY packages/ ./packages/
+
+# Service source
+COPY services/provisioning-engine/ ./services/provisioning-engine/
+
+# Patch root package.json: remove postinstall (runs bunx prisma which fetches incompatible v7)
+# and pin prisma at the root so Bun hoists it to node_modules/.bin regardless of workspace conflicts
+RUN bun -e "const f='package.json',p=JSON.parse(require('fs').readFileSync(f,'utf8'));delete p.scripts.postinstall;p.dependencies=p.dependencies||{};p.dependencies.prisma='^6.15.0';p.dependencies['@prisma/client']='^6.15.0';require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
+
+# Install from workspace root so @prisma/* packages resolve locally
 RUN bun install
 
-COPY services/provisioning-engine/ .
+# Generate both Prisma clients using the root-hoisted binary (pinned v6, compatible with url datasource)
+RUN node_modules/.bin/prisma generate --schema=packages/prisma-master/schema.prisma && \
+    node_modules/.bin/prisma generate --schema=packages/prisma-tenant/schema.prisma
+
+WORKDIR /workspace/services/provisioning-engine
 
 EXPOSE 5000
 

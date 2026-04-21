@@ -6,6 +6,8 @@
   "types": "src/index.ts",
   "dependencies": {
     "@worksyncpro/shared-types": "*",
+    "@prisma/master-client": "*",
+    "@prisma/tenant-client": "*",
     "jsonwebtoken": "^9.0.0"
   },
   "devDependencies": {

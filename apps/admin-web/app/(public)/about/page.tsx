@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import Link from "next/link"
 import { ArrowRight, Heart, Zap, Shield, Globe } from "lucide-react"
 
@@ -17,7 +17,7 @@ function useScrollReveal() {
 }
 
 function AnimatedCounter({ to, suffix="", prefix="" }: { to:number; suffix?:string; prefix?:string }) {
-  const ref = require("react").useRef<HTMLSpanElement>(null)
+  const ref = useRef<HTMLSpanElement>(null)
   useEffect(() => {
     const el = ref.current; if(!el) return
     let started = false
