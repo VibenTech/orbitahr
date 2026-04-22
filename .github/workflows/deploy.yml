@@ -202,7 +202,7 @@ jobs:
 
             export IMAGE_TAG="${SHA}"
             export REGISTRY="ghcr.io"
-            export IMAGE_PREFIX="${REPO_OWNER}/worksyncpro"
+            export IMAGE_PREFIX="$(echo "${REPO_OWNER}/worksyncpro" | tr '[:upper:]' '[:lower:]')"
 
             echo "[deploy] Pulling images (tag=${SHA})…"
             docker compose --env-file .env pull
