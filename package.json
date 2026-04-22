@@ -19,5 +19,8 @@
     "logs": "docker compose logs -f",
     "db:generate": "bunx prisma generate --schema=packages/prisma-master/schema.prisma && bunx prisma generate --schema=packages/prisma-tenant/schema.prisma",
     "postinstall": "bun run db:generate"
+  },
+  "devDependencies": {
+    "prisma": "^6.15.0"
   }
 }
