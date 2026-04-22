@@ -1,0 +1,101 @@
+version: '3.9'
+
+# ────────────────────────────────────────────────────────────────────
+# WorkSyncPro — Infrastructure Stack
+#
+# Start ONCE on the VPS:  docker compose -f docker-compose.infra.yml up -d
+# Never touched by CI/CD deploys.  Data lives in named volumes.
+#
+# To upgrade Postgres:  pull new image, restart this file only.
+# ────────────────────────────────────────────────────────────────────
+
+services:
+
+  master-db:
+    image: postgres:16-alpine
+    container_name: wsp-master-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: worksyncpro_master
+      POSTGRES_USER: ${MASTER_DB_USER:-wsp}
+      POSTGRES_PASSWORD: ${MASTER_DB_PASSWORD:?MASTER_DB_PASSWORD is required}
+    volumes:
+      - master_db_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - worksyncpro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${MASTER_DB_USER:-wsp} -d worksyncpro_master"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  tenant-db:
+    image: postgres:16-alpine
+    container_name: wsp-tenant-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tenant_default
+      POSTGRES_USER: ${TENANT_DB_USER:-wsp_tenant}
+      POSTGRES_PASSWORD: ${TENANT_DB_PASSWORD:?TENANT_DB_PASSWORD is required}
+    volumes:
+      - tenant_db_data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    networks:
+      - worksyncpro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${TENANT_DB_USER:-wsp_tenant}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: wsp-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - worksyncpro
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backup:
+    image: postgres:16-alpine
+    container_name: wsp-backup
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${MASTER_DB_PASSWORD}
+      BACKUP_SCHEDULE: ${BACKUP_SCHEDULE:-0 2 * * *}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+      MASTER_DB_HOST: master-db
+      MASTER_DB_USER: ${MASTER_DB_USER:-wsp}
+      MASTER_DB_NAME: worksyncpro_master
+    volumes:
+      - backup_data:/backups
+      - ./infra/scripts/backup.sh:/backup.sh:ro
+    entrypoint: ["sh", "-c", "crond -f -d 8 & sh /backup.sh"]
+    networks:
+      - worksyncpro
+    depends_on:
+      master-db:
+        condition: service_healthy
+
+volumes:
+  master_db_data:
+  tenant_db_data:
+  redis_data:
+  backup_data:
+
+networks:
+  worksyncpro:
+    driver: bridge
+    name: worksyncpro

@@ -1,93 +1,29 @@
 version: '3.9'
 
-# ────────────────────────────────────────────────────────────────
-# WorkSyncPro — Multi-Tenant SaaS
+# ────────────────────────────────────────────────────────────────────
+# WorkSyncPro — Application Stack
 #
-# Port layout:
-#   5432  master-db (PostgreSQL)
-#   6379  redis
-#   4001  platform-api  (serves /api/platform/* and /api/public/*)
-#   4002  tenant-api
-#   5000  provisioning-engine
-#   3000  tenant-web
-#   3003  platform-web  (public marketing site + admin dashboard)
-#   80/443 caddy (reverse proxy)
-# ────────────────────────────────────────────────────────────────
+# Rebuilt and redeployed on every CI/CD push.
+# Databases and Redis live in docker-compose.infra.yml (never rebuilt).
+#
+# The `worksyncpro` network is created by docker-compose.infra.yml.
+# Start infra first:  docker compose -f docker-compose.infra.yml up -d
+# ────────────────────────────────────────────────────────────────────
 
-x-bun-service: &bun-service
+x-app-service: &app-service
   restart: unless-stopped
   networks:
     - worksyncpro
-
-x-next-service: &next-service
-  restart: unless-stopped
-  networks:
-    - worksyncpro
+  env_file:
+    - .env
 
 services:
 
-  # ── Databases ──────────────────────────────────────────────────
-
-  master-db:
-    <<: *bun-service
-    image: postgres:16-alpine
-    container_name: wsp-master-db
-    environment:
-      POSTGRES_DB: worksyncpro_master
-      POSTGRES_USER: ${MASTER_DB_USER:-wsp}
-      POSTGRES_PASSWORD: ${MASTER_DB_PASSWORD:?MASTER_DB_PASSWORD is required}
-    volumes:
-      - master_db_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${MASTER_DB_USER:-wsp} -d worksyncpro_master"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  tenant-db:
-    <<: *bun-service
-    image: postgres:16-alpine
-    container_name: wsp-tenant-db
-    environment:
-      POSTGRES_DB: tenant_default
-      POSTGRES_USER: ${TENANT_DB_USER:-wsp_tenant}
-      POSTGRES_PASSWORD: ${TENANT_DB_PASSWORD:?TENANT_DB_PASSWORD is required}
-    volumes:
-      - tenant_db_data:/var/lib/postgresql/data
-    ports:
-      - "5433:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${TENANT_DB_USER:-wsp_tenant}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  # ── Redis ───────────────────────────────────────────────────────
-
-  redis:
-    <<: *bun-service
-    image: redis:7-alpine
-    container_name: wsp-redis
-    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
-    volumes:
-      - redis_data:/data
-    ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  # ── Backend Services ────────────────────────────────────────────
+  # ── Backend Services ──────────────────────────────────────────────
 
   provisioning-engine:
-    <<: *bun-service
-    build:
-      context: .
-      dockerfile: services/provisioning-engine/Dockerfile
+    <<: *app-service
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-worksyncpro/worksyncpro}/provisioning-engine:${IMAGE_TAG:-latest}
     container_name: wsp-provisioning
     environment:
       PORT: 5000
@@ -97,30 +33,23 @@ services:
       TENANT_DB_PORT: 5432
       TENANT_DB_USER: ${TENANT_DB_USER:-wsp_tenant}
       TENANT_DB_PASSWORD: ${TENANT_DB_PASSWORD}
-      PROVISIONING_SECRET: ${PROVISIONING_SECRET:?PROVISIONING_SECRET is required}
+      PROVISIONING_SECRET: ${PROVISIONING_SECRET}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@worksyncpro.com}
-      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      JWT_SECRET: ${JWT_SECRET}
       BASE_DOMAIN: ${BASE_DOMAIN:-worksyncpro.com}
-    depends_on:
-      master-db:
-        condition: service_healthy
-      tenant-db:
-        condition: service_healthy
     ports:
       - "5000:5000"
 
   platform-api:
-    <<: *bun-service
-    build:
-      context: .
-      dockerfile: services/platform-api/Dockerfile
+    <<: *app-service
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-worksyncpro/worksyncpro}/platform-api:${IMAGE_TAG:-latest}
     container_name: wsp-platform-api
     environment:
       PORT: 4001
       NODE_ENV: ${NODE_ENV:-production}
       MASTER_DATABASE_URL: postgresql://${MASTER_DB_USER:-wsp}:${MASTER_DB_PASSWORD}@master-db:5432/worksyncpro_master
-      PLATFORM_JWT_SECRET: ${PLATFORM_JWT_SECRET:?PLATFORM_JWT_SECRET is required}
+      PLATFORM_JWT_SECRET: ${PLATFORM_JWT_SECRET}
       JWT_SECRET: ${JWT_SECRET}
       PROVISIONING_URL: http://provisioning-engine:5000
       PROVISIONING_SECRET: ${PROVISIONING_SECRET}
@@ -129,21 +58,18 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@worksyncpro.com}
       PLATFORM_NOTIFY_EMAIL: ${PLATFORM_NOTIFY_EMAIL:-}
-    depends_on:
-      master-db:
-        condition: service_healthy
-      provisioning-engine:
-        condition: service_started
-      redis:
-        condition: service_healthy
     ports:
       - "4001:4001"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:4001/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 
   tenant-api:
-    <<: *bun-service
-    build:
-      context: .
-      dockerfile: services/tenant-api/Dockerfile
+    <<: *app-service
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-worksyncpro/worksyncpro}/tenant-api:${IMAGE_TAG:-latest}
     container_name: wsp-tenant-api
     environment:
       PORT: 4002
@@ -154,54 +80,45 @@ services:
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@worksyncpro.com}
-    depends_on:
-      master-db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
     ports:
       - "4002:4002"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:4002/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 
-  # ── Frontends ───────────────────────────────────────────────────
+  # ── Frontends ─────────────────────────────────────────────────────
 
   platform-web:
-    <<: *next-service
-    build:
-      context: apps/admin-web
-      dockerfile: Dockerfile
-      args:
-        NEXT_PUBLIC_PLATFORM_API_URL: ${PLATFORM_API_URL:-http://localhost:4001}
+    <<: *app-service
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-worksyncpro/worksyncpro}/platform-web:${IMAGE_TAG:-latest}
     container_name: wsp-platform-web
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       NEXT_PUBLIC_PLATFORM_API_URL: ${PLATFORM_API_URL:-http://localhost:4001}
-    depends_on:
-      - platform-api
     ports:
       - "3003:3003"
 
   tenant-web:
-    <<: *next-service
-    build:
-      context: apps/tenant-web
-      dockerfile: Dockerfile
-      args:
-        NEXT_PUBLIC_API_URL: ${TENANT_API_URL:-http://localhost:4002}
+    <<: *app-service
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-worksyncpro/worksyncpro}/tenant-web:${IMAGE_TAG:-latest}
     container_name: wsp-tenant-web
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       NEXT_PUBLIC_API_URL: ${TENANT_API_URL:-http://localhost:4002}
-    depends_on:
-      - tenant-api
     ports:
       - "3000:3000"
 
-  # ── Reverse Proxy ───────────────────────────────────────────────
+  # ── Reverse Proxy ─────────────────────────────────────────────────
 
   caddy:
-    <<: *bun-service
     image: caddy:2-alpine
     container_name: wsp-caddy
+    restart: unless-stopped
+    networks:
+      - worksyncpro
     ports:
       - "80:80"
       - "443:443"
@@ -209,41 +126,12 @@ services:
       - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
-    depends_on:
-      - tenant-api
-      - platform-api
-      - platform-web
-      - tenant-web
-
-  # ── Backup Service ──────────────────────────────────────────────
-
-  backup:
-    <<: *bun-service
-    image: postgres:16-alpine
-    container_name: wsp-backup
-    environment:
-      PGPASSWORD: ${MASTER_DB_PASSWORD}
-      BACKUP_SCHEDULE: ${BACKUP_SCHEDULE:-0 2 * * *}
-      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
-      MASTER_DB_HOST: master-db
-      MASTER_DB_USER: ${MASTER_DB_USER:-wsp}
-      MASTER_DB_NAME: worksyncpro_master
-    volumes:
-      - backup_data:/backups
-      - ./infra/scripts/backup.sh:/backup.sh:ro
-    entrypoint: ["sh", "-c", "crond -f -d 8 & sh /backup.sh"]
-    depends_on:
-      master-db:
-        condition: service_healthy
 
 volumes:
-  master_db_data:
-  tenant_db_data:
-  redis_data:
   caddy_data:
   caddy_config:
-  backup_data:
 
 networks:
   worksyncpro:
-    driver: bridge
+    external: true
+    name: worksyncpro

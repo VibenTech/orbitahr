@@ -1,0 +1,73 @@
+name: Run Database Migrations
+
+# Triggers ONLY when migration files are added or changed.
+# This runs independently of the main deploy workflow so you can
+# apply schema changes without a full app redeploy.
+#
+# Also runs on workflow_dispatch so you can trigger it manually
+# from the GitHub Actions UI at any time.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/prisma-master/migrations/**'
+      - 'packages/prisma-tenant/migrations/**'
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: 'Reason for manual migration run'
+        required: false
+        type: string
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  migrate:
+    name: Apply Migrations
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: production-migrate
+      cancel-in-progress: false   # never cancel a running migration
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show changed migration files
+        run: |
+          echo "=== Changed migration files ==="
+          git diff --name-only HEAD~1 HEAD -- \
+            'packages/prisma-master/migrations/**' \
+            'packages/prisma-tenant/migrations/**' \
+            2>/dev/null || git show --name-only HEAD -- \
+            'packages/prisma-master/migrations' \
+            'packages/prisma-tenant/migrations' \
+            2>/dev/null || echo "(manual trigger or initial commit)"
+
+      - name: Run migrations via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          command_timeout: 30m
+          script: |
+            set -euo pipefail
+            cd /opt/worksyncpro
+
+            echo "=== Pulling latest migration files ==="
+            git fetch origin main
+            git reset --hard origin/main
+
+            echo "=== Running migrations ==="
+            bash infra/scripts/migrate.sh
+
+            echo "=== Migration job complete ==="
+
+      - name: Notify on failure
+        if: failure()
+        run: |
+          echo "::error::Migration failed! Check VPS logs: /var/log/worksyncpro-migrate.log"
+          echo "To investigate: ssh ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }} 'tail -100 /var/log/worksyncpro-migrate.log'"
