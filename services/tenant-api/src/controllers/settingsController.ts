@@ -1,10 +1,10 @@
-import type { Request, Response } from 'express';
-import { DepartmentService } from '../services/departmentService';
-import type { CreateDepartmentData, UpdateDepartmentData, DepartmentFilters } from '../services/departmentService';
-import { AttendanceRulesService } from '../services/attendanceRulesService';
 import type { AttendanceRules } from '@prisma/tenant-client';
-import { successResponse, errorResponse } from '../utils/response';
+import type { Request, Response } from 'express';
+import { AttendanceRulesService } from '../services/attendanceRulesService';
+import type { CreateDepartmentData, DepartmentFilters, UpdateDepartmentData } from '../services/departmentService';
+import { DepartmentService } from '../services/departmentService';
 import { getDb } from '../utils/getDb';
+import { errorResponse, successResponse } from '../utils/response';
 
 const departmentService = new DepartmentService();
 const attendanceRulesService = new AttendanceRulesService();
@@ -42,7 +42,7 @@ export class SettingsController {
 
   getDepartmentById = async (req: Request, res: Response): Promise<void> => {
     try {
-      const result = await departmentService.getDepartmentById(req.params['id']!, getDb(req));
+      const result = await departmentService.getDepartmentById(req.params['id'] as string, getDb(req));
       res.status(result.success ? 200 : 404).json(
         result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
       );
@@ -59,7 +59,7 @@ export class SettingsController {
         managerId: req.body.managerId,
         isActive: req.body.isActive,
       };
-      const result = await departmentService.updateDepartment(req.params['id']!, updateData, getDb(req));
+      const result = await departmentService.updateDepartment(req.params['id'] as string, updateData, getDb(req));
       res.status(result.success ? 200 : 400).json(
         result.success ? successResponse(result.data, result.message) : errorResponse(result.message, result.error),
       );
@@ -70,7 +70,7 @@ export class SettingsController {
 
   deleteDepartment = async (req: Request, res: Response): Promise<void> => {
     try {
-      const result = await departmentService.deleteDepartment(req.params['id']!, getDb(req));
+      const result = await departmentService.deleteDepartment(req.params['id'] as string, getDb(req));
       res.status(result.success ? 200 : 400).json(
         result.success ? successResponse(null, result.message) : errorResponse(result.message),
       );

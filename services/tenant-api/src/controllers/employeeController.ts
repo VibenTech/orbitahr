@@ -50,7 +50,7 @@ export class EmployeeController {
   getEmployeeById = async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const result = await employeeService.getEmployeeById(req.params['id']!, db);
+      const result = await employeeService.getEmployeeById(req.params['id'] as string, db);
       res.status(result.success ? 200 : 404).json(
         result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
       );
@@ -62,7 +62,7 @@ export class EmployeeController {
   updateEmployee = async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const result = await employeeService.updateEmployee(req.params['id']!, req.body as UpdateEmployeeData, db);
+      const result = await employeeService.updateEmployee(req.params['id'] as string, req.body as UpdateEmployeeData, db);
       res.status(result.success ? 200 : 400).json(
         result.success ? successResponse(result.data, result.message) : errorResponse(result.message, result.error),
       );
@@ -74,7 +74,7 @@ export class EmployeeController {
   deleteEmployee = async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const result = await employeeService.deleteEmployee(req.params['id']!, db);
+      const result = await employeeService.deleteEmployee(req.params['id'] as string, db);
       res.status(result.success ? 200 : 404).json(
         result.success ? successResponse(null, result.message) : errorResponse(result.message),
       );

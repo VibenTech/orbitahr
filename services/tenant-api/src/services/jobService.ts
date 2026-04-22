@@ -19,12 +19,6 @@ export class JobService {
             email: true,
           },
         },
-        company: {
-          select: {
-            id: true,
-            name: true,
-          },
-        },
         _count: {
           select: {
             applications: true,
@@ -84,12 +78,6 @@ export class JobService {
             firstName: true,
             lastName: true,
             email: true,
-          },
-        },
-        company: {
-          select: {
-            id: true,
-            name: true,
           },
         },
         applications: {
@@ -205,12 +193,6 @@ export class JobService {
             id: true,
             title: true,
             department: true,
-            company: {
-              select: {
-                id: true,
-                name: true,
-              },
-            },
           },
         },
       },

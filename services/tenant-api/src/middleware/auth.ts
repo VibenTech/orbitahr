@@ -1,22 +1,8 @@
-import type { Request, Response, NextFunction } from 'express';
+import type { PrismaClient } from '@prisma/tenant-client';
+import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { config } from '../config/server';
 import { UserRole, type JWTPayload } from '../types';
-import type { PrismaClient } from '@prisma/tenant-client';
-
-// Augment Express Request for tenant-api
-declare global {
-  namespace Express {
-    interface Request {
-      user?: {
-        id: string;
-        email: string;
-        role: UserRole;
-        tenantSlug: string;
-      };
-    }
-  }
-}
 
 function getDb(req: Request): PrismaClient {
   if (!req.db) throw new Error('Tenant DB not initialized — resolveTenantMiddleware must run first');
@@ -52,7 +38,7 @@ export const authenticateToken = async (
     }
 
     req.user = {
-      id: user.id,
+      userId: user.id,
       email: user.email,
       role: user.role,
       tenantSlug: decoded.tenantSlug,
@@ -108,7 +94,7 @@ export const requireDepartmentAccess = async (
   if (departmentId) {
     const db = getDb(req);
     const user = await db.user.findUnique({
-      where: { id: req.user.id },
+      where: { id: req.user.userId },
       select: { departmentId: true },
     });
     if (user?.departmentId !== departmentId) {
@@ -129,8 +115,8 @@ export const requireSelfOrManagerAccess = async (
     return;
   }
 
-  const targetUserId = req.params['userId'] ?? req.params['id'];
-  if (!targetUserId || req.user.id === targetUserId || req.user.role === UserRole.ADMIN) {
+  const targetUserId = (req.params['userId'] ?? req.params['id']) as string | undefined;
+  if (!targetUserId || req.user.userId === targetUserId || req.user.role === UserRole.ADMIN) {
     next(); return;
   }
 
@@ -147,7 +133,7 @@ export const requireSelfOrManagerAccess = async (
       where: { id: targetUserId },
       select: { managerId: true },
     });
-    if (targetUser?.managerId === req.user.id) { next(); return; }
+    if (targetUser?.managerId === req.user.userId) { next(); return; }
   }
 
   res.status(403).json({ success: false, message: 'Access denied: Insufficient permissions' });

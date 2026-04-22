@@ -126,9 +126,9 @@ export class PayrollService {
 
   async getPayrolls(
     filters: PayrollFilters,
-    
     page: number = 1,
-    limit: number = 10
+    limit: number = 10,
+    db: PrismaClient
   ): Promise<PaginatedResponse<any>> {
     try {
       const where: Prisma.PayrollWhereInput = {
@@ -231,7 +231,7 @@ export class PayrollService {
     }
   }
 
-  async getPayrollById(payrollId: string): Promise<ApiResponse<any>> {
+  async getPayrollById(payrollId: string, db: PrismaClient): Promise<ApiResponse<any>> {
     try {
       const payroll = await db.payroll.findFirst({
         where: {
@@ -379,7 +379,7 @@ export class PayrollService {
     }
   }
 
-  async deletePayroll(payrollId: string): Promise<ApiResponse<any>> {
+  async deletePayroll(payrollId: string, db: PrismaClient): Promise<ApiResponse<any>> {
     try {
       const payroll = await db.payroll.findFirst({
         where: {
@@ -486,7 +486,8 @@ export class PayrollService {
   }
 
   async bulkProcessPayrolls(
-    payrollIds: string[]
+    payrollIds: string[],
+    db: PrismaClient
   ): Promise<ApiResponse<any>> {
     try {
       const result = await db.payroll.updateMany({
@@ -520,7 +521,8 @@ export class PayrollService {
   }
 
   async bulkPayPayrolls(
-    payrollIds: string[]
+    payrollIds: string[],
+    db: PrismaClient
   ): Promise<ApiResponse<any>> {
     try {
       const result = await db.payroll.updateMany({
@@ -553,7 +555,7 @@ export class PayrollService {
     }
   }
 
-  async sendPayrollEmail(payrollId: string): Promise<ApiResponse<any>> {
+  async sendPayrollEmail(payrollId: string, db: PrismaClient): Promise<ApiResponse<any>> {
     try {
       // Get payroll with user details
       const payroll = await db.payroll.findFirst({
@@ -731,7 +733,7 @@ export class PayrollService {
     }
   }
 
-  async generatePayrollsForCompany(): Promise<ApiResponse<any>> {
+  async generatePayrollsForCompany(db: PrismaClient): Promise<ApiResponse<any>> {
     try {
       const now = new Date();
       // Generate payrolls for previous month (international rule)
@@ -850,7 +852,7 @@ export class PayrollService {
     }
   }
 
-  async processPayrollsForCompany(): Promise<ApiResponse<any>> {
+  async processPayrollsForCompany(db: PrismaClient): Promise<ApiResponse<any>> {
     try {
       const now = new Date();
       const targetMonth = now.getMonth() + 1; // Current month (1-12)

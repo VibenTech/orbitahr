@@ -90,7 +90,7 @@ export class LeaveService {
       }
 
       // Check if employee has sufficient leave balance
-      const balanceCheck = await this.checkLeaveBalance(data.userId, data.leaveTypeId, daysRequested);
+      const balanceCheck = await this.checkLeaveBalance(data.userId, data.leaveTypeId, daysRequested, db);
       if (!balanceCheck.success) {
         return balanceCheck;
       }
@@ -154,10 +154,10 @@ export class LeaveService {
   }
 
   async getLeaveRequests(
-    
     page: number = 1,
     limit: number = 10,
-    filters: LeaveFilters = {}
+    filters: LeaveFilters = {},
+    db: PrismaClient
   ): Promise<PaginatedResponse<any>> {
     try {
       const where: Prisma.LeaveRequestWhereInput = {
@@ -302,7 +302,7 @@ export class LeaveService {
     }
   }
 
-  async getLeaveTypes(): Promise<ApiResponse<any[]>> {
+  async getLeaveTypes(db: PrismaClient): Promise<ApiResponse<any[]>> {
     try {
       const leaveTypes = await db.leaveType.findMany({
         where: { 
@@ -334,7 +334,7 @@ export class LeaveService {
     }
   }
 
-  async getLeaveBalances(userId: string): Promise<ApiResponse<any>> {
+  async getLeaveBalances(userId: string, db: PrismaClient): Promise<ApiResponse<any>> {
     try {
       // Validate user exists and belongs to company
       const user = await db.user.findFirst({
@@ -407,7 +407,7 @@ export class LeaveService {
     }
   }
 
-  async getLeaveRequestById(leaveRequestId: string): Promise<ApiResponse<any>> {
+  async getLeaveRequestById(leaveRequestId: string, db: PrismaClient): Promise<ApiResponse<any>> {
     try {
       const leaveRequest = await db.leaveRequest.findFirst({
         where: {
@@ -512,8 +512,8 @@ export class LeaveService {
   async updateLeaveRequest(
     leaveRequestId: string,
     data: UpdateLeaveRequestData,
-    
-    userId: string
+    userId: string,
+    db: PrismaClient
   ): Promise<ApiResponse<any>> {
     try {
       // Check if leave request exists and user can modify it
@@ -580,7 +580,7 @@ export class LeaveService {
     }
   }
 
-  async cancelLeaveRequest(leaveRequestId: string, userId: string): Promise<ApiResponse<null>> {
+  async cancelLeaveRequest(leaveRequestId: string, userId: string, db: PrismaClient): Promise<ApiResponse<null>> {
     try {
       const leaveRequest = await db.leaveRequest.findFirst({
         where: {
@@ -627,7 +627,8 @@ export class LeaveService {
     leaveRequestId: string,
     approverId: string,
     approverRole: string,
-    approvalData: ApprovalData
+    approvalData: ApprovalData,
+    db: PrismaClient
   ): Promise<ApiResponse<any>> {
     try {
       const leaveRequest = await db.leaveRequest.findFirst({
@@ -724,7 +725,8 @@ export class LeaveService {
           leaveRequest.userId,
           leaveRequest.leaveTypeId,
           leaveRequest.daysRequested,
-          'deduct'
+          'deduct',
+          db
         );
       }
 
@@ -747,7 +749,8 @@ export class LeaveService {
     leaveRequestId: string,
     rejectorId: string,
     rejectorRole: string,
-    rejectionReason: string
+    rejectionReason: string,
+    db: PrismaClient
   ): Promise<ApiResponse<any>> {
     try {
       const leaveRequest = await db.leaveRequest.findFirst({
@@ -809,7 +812,8 @@ export class LeaveService {
           leaveRequest.userId,
           leaveRequest.leaveTypeId,
           leaveRequest.daysRequested,
-          'restore'
+          'restore',
+          db
         );
       }
 
@@ -949,7 +953,8 @@ export class LeaveService {
     leaveRequestIds: string[],
     approverId: string,
     approverRole: string,
-    approvalData: ApprovalData
+    approvalData: ApprovalData,
+    db: PrismaClient
   ): Promise<ApiResponse<any>> {
     try {
       const results = [];
@@ -957,6 +962,7 @@ export class LeaveService {
 
       for (const leaveRequestId of leaveRequestIds) {
         const result = await this.approveLeaveRequest(leaveRequestId, approverId, approverRole, approvalData, db);
+
         if (result.success) {
           results.push(result.data);
         } else {
@@ -983,7 +989,8 @@ export class LeaveService {
     leaveRequestIds: string[],
     rejectorId: string,
     rejectorRole: string,
-    rejectionReason: string
+    rejectionReason: string,
+    db: PrismaClient
   ): Promise<ApiResponse<any>> {
     try {
       const results = [];
@@ -1017,7 +1024,8 @@ export class LeaveService {
   private async checkLeaveBalance(
     userId: string,
     leaveTypeId: string,
-    daysRequested: number
+    daysRequested: number,
+    db: PrismaClient
   ): Promise<ApiResponse<any>> {
     try {
       // Validate inputs
@@ -1080,7 +1088,8 @@ export class LeaveService {
     userId: string,
     leaveTypeId: string,
     days: number,
-    operation: 'deduct' | 'restore'
+    operation: 'deduct' | 'restore',
+    db: PrismaClient
   ): Promise<void> {
     try {
       const currentYear = new Date().getFullYear();

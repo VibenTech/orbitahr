@@ -1,11 +1,11 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { AuthController } from '../controllers/authController';
 import { authenticateToken, requireHR } from '../middleware/auth';
-import {
-  validateLogin,
-  validateCreateUser
-} from '../middleware/validation';
 import { authLimiter } from '../middleware/rateLimiting';
+import {
+    validateCreateUser,
+    validateLogin
+} from '../middleware/validation';
 
 /**
  * @swagger
@@ -51,7 +51,7 @@ const authController = new AuthController();
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
-router.post('/login', authLimiter, validateLogin, authController.login);
+router.post('/login', authLimiter as unknown as RequestHandler, validateLogin, authController.login);
 
 /**
  * @swagger

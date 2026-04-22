@@ -89,7 +89,7 @@ export class LeaveTypeService {
     const leaveTypes = await db.leaveType.findMany({
       include: {
         leaveRequests: {
-          where: { status: 'ADMIN_APPROVED' },
+          where: { status: 'APPROVED' },
           select: { daysRequested: true, startDate: true },
         },
       },

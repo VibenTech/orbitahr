@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { PositionService } from '../services/positionService';
-import { successResponse, errorResponse } from '../utils/response';
 import { getDb } from '../utils/getDb';
+import { errorResponse, successResponse } from '../utils/response';
 
 const positionService = new PositionService();
 
@@ -23,7 +23,7 @@ export class PositionController {
 
   getPositionById = async (req: Request, res: Response): Promise<void> => {
     try {
-      const result = await positionService.getPositionById(req.params['id']!, getDb(req));
+      const result = await positionService.getPositionById(req.params['id'] as string, getDb(req));
       res.status(result.success ? 200 : 404).json(
         result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
       );
@@ -47,7 +47,7 @@ export class PositionController {
   updatePosition = async (req: Request, res: Response): Promise<void> => {
     try {
       const { title, description, departmentId, isActive } = req.body;
-      const result = await positionService.updatePosition(req.params['id']!, { title, description, departmentId, isActive }, getDb(req));
+      const result = await positionService.updatePosition(req.params['id'] as string, { title, description, departmentId, isActive }, getDb(req));
       res.status(result.success ? 200 : 400).json(
         result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
       );
@@ -58,7 +58,7 @@ export class PositionController {
 
   deletePosition = async (req: Request, res: Response): Promise<void> => {
     try {
-      const result = await positionService.deletePosition(req.params['id']!, getDb(req));
+      const result = await positionService.deletePosition(req.params['id'] as string, getDb(req));
       res.status(result.success ? 200 : 404).json(
         result.success ? successResponse(null, result.message) : errorResponse(result.message),
       );

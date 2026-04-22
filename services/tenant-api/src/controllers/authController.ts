@@ -39,7 +39,7 @@ export class AuthController {
   // GET /api/auth/profile
   async getProfile(req: Request, res: Response): Promise<void> {
     try {
-      const profile = await authService.getUserProfile(req.user!.id, getDb(req));
+      const profile = await authService.getUserProfile(req.user!.userId, getDb(req));
       res.json({ success: true, message: 'Profile retrieved successfully', data: profile });
     } catch (error) {
       res.status(404).json({ success: false, message: error instanceof Error ? error.message : 'Failed to retrieve profile' });
@@ -49,7 +49,7 @@ export class AuthController {
   // PUT /api/auth/profile
   async updateProfile(req: Request, res: Response): Promise<void> {
     try {
-      const profile = await authService.updateUserProfile(req.user!.id, req.body, getDb(req));
+      const profile = await authService.updateUserProfile(req.user!.userId, req.body, getDb(req));
       res.json({ success: true, message: 'Profile updated successfully', data: profile });
     } catch (error) {
       res.status(400).json({ success: false, message: error instanceof Error ? error.message : 'Failed to update profile' });
@@ -60,7 +60,7 @@ export class AuthController {
   async changePassword(req: Request, res: Response): Promise<void> {
     try {
       const { currentPassword, newPassword } = req.body;
-      await authService.changePassword(req.user!.id, currentPassword, newPassword, getDb(req));
+      await authService.changePassword(req.user!.userId, currentPassword, newPassword, getDb(req));
       res.json({ success: true, message: 'Password changed successfully' });
     } catch (error) {
       res.status(400).json({ success: false, message: error instanceof Error ? error.message : 'Failed to change password' });

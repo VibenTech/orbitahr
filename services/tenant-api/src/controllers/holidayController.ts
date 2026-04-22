@@ -26,7 +26,7 @@ export class HolidayController {
 
   getHolidayById = async (req: Request, res: Response): Promise<void> => {
     try {
-      const holiday = await holidayService.getHolidayById(req.params['id']!, getDb(req));
+      const holiday = await holidayService.getHolidayById(req.params['id'] as string, getDb(req));
       if (!holiday) {
         res.status(404).json({ success: false, message: 'Holiday not found' });
         return;
@@ -49,7 +49,7 @@ export class HolidayController {
 
   updateHoliday = async (req: Request, res: Response): Promise<void> => {
     try {
-      const holiday = await holidayService.updateHoliday(req.params['id']!, req.body, getDb(req));
+      const holiday = await holidayService.updateHoliday(req.params['id'] as string, req.body, getDb(req));
       if (!holiday) {
         res.status(404).json({ success: false, message: 'Holiday not found' });
         return;
@@ -62,7 +62,7 @@ export class HolidayController {
 
   deleteHoliday = async (req: Request, res: Response): Promise<void> => {
     try {
-      const deleted = await holidayService.deleteHoliday(req.params['id']!, getDb(req));
+      const deleted = await holidayService.deleteHoliday(req.params['id'] as string, getDb(req));
       if (!deleted) {
         res.status(404).json({ success: false, message: 'Holiday not found' });
         return;

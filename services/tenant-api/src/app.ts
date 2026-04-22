@@ -1,39 +1,39 @@
-import express from 'express';
-import cors from 'cors';
-import helmet from 'helmet';
-import morgan from 'morgan';
-import Redis from 'ioredis';
 import { PrismaClient as MasterPrismaClient } from '@prisma/master-client';
 import {
-  initTenantResolver,
-  resolveTenantMiddleware,
-  getTenantDbMiddleware,
-  requireActiveTenant,
+    getTenantDbMiddleware,
+    initTenantResolver,
+    requireActiveTenant,
+    resolveTenantMiddleware,
 } from '@worksyncpro/shared-middleware';
+import cors from 'cors';
+import express from 'express';
+import helmet from 'helmet';
+import Redis from 'ioredis';
+import morgan from 'morgan';
 import { config } from './config/server';
 import { setupSwagger } from './config/swagger';
 import { checkDatabaseSchema } from './utils/db-setup';
 
 // Routes
-import authRoutes from './routes/auth';
-import employeeRoutes from './routes/employees';
+import attendanceApprovalRoutes from './routes/attendance-approval';
 import attendanceCrudRoutes from './routes/attendance-crud';
-import enhancedAttendanceRoutes from './routes/enhanced-attendance';
-import settingsRoutes from './routes/settings';
-import leaveRoutes from './routes/leave';
-import leaveTypeRoutes from './routes/leave-types';
-import testRoutes from './routes/tests';
+import attendanceRulesRoutes from './routes/attendance-rules';
+import authRoutes from './routes/auth';
 import dashboardRoutes from './routes/dashboard';
 import departmentRoutes from './routes/departments';
+import employeeRoutes from './routes/employees';
+import enhancedAttendanceRoutes from './routes/enhanced-attendance';
 import holidayRoutes from './routes/holidays';
+import jobRoutes from './routes/jobs';
+import leaveRoutes from './routes/leave';
+import leaveTypeRoutes from './routes/leave-types';
 import managerRoutes from './routes/managers';
-import attendanceRulesRoutes from './routes/attendance-rules';
-import positionRoutes from './routes/positions';
-import attendanceApprovalRoutes from './routes/attendance-approval';
 import payrollRoutes from './routes/payroll';
 import payrollSettingsRoutes from './routes/payroll-settings';
-import jobRoutes from './routes/jobs';
+import positionRoutes from './routes/positions';
+import settingsRoutes from './routes/settings';
 import tenantContextRoutes from './routes/tenant-context';
+import testRoutes from './routes/tests';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
 const redis = process.env['REDIS_URL'] ? new Redis(process.env['REDIS_URL']) : null;
@@ -71,9 +71,9 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // ── Tenant middleware (all /api/* routes) ─────────────────────────────────────
 // Caddy reverse-proxy sets X-Tenant-Slug from the incoming subdomain.
-app.use('/api', resolveTenantMiddleware);
-app.use('/api', getTenantDbMiddleware);
-app.use('/api', requireActiveTenant);
+app.use('/api', resolveTenantMiddleware as unknown as express.RequestHandler);
+app.use('/api', getTenantDbMiddleware as unknown as express.RequestHandler);
+app.use('/api', requireActiveTenant as unknown as express.RequestHandler);
 
 // ── Health (no tenant context needed) ────────────────────────────────────────
 app.get('/health', async (_req, res) => {

@@ -3,22 +3,14 @@ import type { Request, Response } from 'express';
 import { AttendanceApprovalService } from '../services/attendanceApprovalService';
 import { successResponse, errorResponse } from '../utils/response';
 
-interface AuthRequest extends Request {
-  user: {
-    id: string;
-    email: string;
-    role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
-  };
-}
-
 const approvalService = new AttendanceApprovalService();
 
 export class AttendanceApprovalController {
 
   // Get pending approvals
-  getPendingApprovals = async (req: AuthRequest, res: Response): Promise<void> => {
+  getPendingApprovals = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { role, id: approverId } = req.user;
+      const { role, userId: approverId } = req.user!;
       
       // Check if user has permission to approve
       if (!['ADMIN', 'HR', 'MANAGER'].includes(role)) {
@@ -36,9 +28,9 @@ export class AttendanceApprovalController {
   };
 
   // Get approval statistics
-  getApprovalStats = async (req: AuthRequest, res: Response): Promise<void> => {
+  getApprovalStats = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { role, id: approverId } = req.user;
+      const { role, userId: approverId } = req.user!;
       
       // Check if user has permission to view stats
       if (!['ADMIN', 'HR', 'MANAGER'].includes(role)) {
@@ -56,10 +48,10 @@ export class AttendanceApprovalController {
   };
 
   // Approve attendance
-  approveAttendance = async (req: AuthRequest, res: Response): Promise<void> => {
+  approveAttendance = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { role, id: approverId } = req.user;
-      const { attendanceId } = req.params;
+      const { role, userId: approverId } = req.user!;
+      const attendanceId = req.params.attendanceId as string;
       const { notes } = req.body;
       
       // Check if user has permission to approve
@@ -78,10 +70,10 @@ export class AttendanceApprovalController {
   };
 
   // Reject attendance
-  rejectAttendance = async (req: AuthRequest, res: Response): Promise<void> => {
+  rejectAttendance = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { role, id: approverId } = req.user;
-      const { attendanceId } = req.params;
+      const { role, userId: approverId } = req.user!;
+      const attendanceId = req.params.attendanceId as string;
       const { notes } = req.body;
       
       // Check if user has permission to reject
@@ -100,9 +92,9 @@ export class AttendanceApprovalController {
   };
 
   // Bulk approve
-  bulkApprove = async (req: AuthRequest, res: Response): Promise<void> => {
+  bulkApprove = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { role, id: approverId } = req.user;
+      const { role, userId: approverId } = req.user!;
       const { attendanceIds, notes } = req.body;
       
       // Check if user has permission to approve
@@ -126,9 +118,9 @@ export class AttendanceApprovalController {
   };
 
   // Bulk reject
-  bulkReject = async (req: AuthRequest, res: Response): Promise<void> => {
+  bulkReject = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { role, id: approverId } = req.user;
+      const { role, userId: approverId } = req.user!;
       const { attendanceIds, notes } = req.body;
       
       // Check if user has permission to reject
@@ -152,10 +144,10 @@ export class AttendanceApprovalController {
   };
 
   // Get attendances by approval status
-  getAttendancesByStatus = async (req: AuthRequest, res: Response): Promise<void> => {
+  getAttendancesByStatus = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { role, id: approverId } = req.user;
-      const { status } = req.params;
+      const { role, userId: approverId } = req.user!;
+      const status = req.params.status as string;
       
       // Check if user has permission to view
       if (!['ADMIN', 'HR', 'MANAGER'].includes(role)) {

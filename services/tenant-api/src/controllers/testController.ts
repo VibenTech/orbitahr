@@ -1,8 +1,8 @@
-import { getDb } from '../utils/getDb';
-import type{ Request, Response } from 'express';
+import type { Request, Response } from 'express';
 import { TestService } from '../services/testService';
-import { sendResponse } from '../utils/response';
+import { getDb } from '../utils/getDb';
 import { getPaginationParams } from '../utils/pagination';
+import { sendResponse } from '../utils/response';
 
 export class TestController {
   private testService: TestService;
@@ -33,7 +33,7 @@ export class TestController {
     try {
       const testData = {
         ...req.body,
-        createdById: req.user?.id,
+        createdById: req.user?.userId,
       };
 
       const test = await this.testService.createTest(testData, getDb(req));
@@ -46,11 +46,11 @@ export class TestController {
 
   public getTestById = async (req: Request, res: Response) => {
     try {
-      const { id } = req.params;
-      const userId = req.user?.id;
-      const userRole = req.user?.role;
+      const id = req.params.id as string;
+      const userId = req.user!.userId;
+      const userRole = req.user!.role;
 
-      const test = await this.testService.getTestById(id, userId, userRole);
+      const test = await this.testService.getTestById(id, userId, userRole, getDb(req));
       sendResponse(res, 200, 'Test retrieved successfully', test);
     } catch (error) {
       console.error('Error getting test:', error);
@@ -64,11 +64,11 @@ export class TestController {
 
   public updateTest = async (req: Request, res: Response) => {
     try {
-      const { id } = req.params;
+      const id = req.params.id as string;
       const updateData = req.body;
-      const userId = req.user?.id;
+      const userId = req.user!.userId;
 
-      const test = await this.testService.updateTest(id, updateData, userId);
+      const test = await this.testService.updateTest(id, updateData, userId, getDb(req));
       sendResponse(res, 200, 'Test updated successfully', test);
     } catch (error) {
       console.error('Error updating test:', error);
@@ -84,10 +84,10 @@ export class TestController {
 
   public deleteTest = async (req: Request, res: Response) => {
     try {
-      const { id } = req.params;
-      const userId = req.user?.id;
+      const id = req.params.id as string;
+      const userId = req.user!.userId;
 
-      await this.testService.deleteTest(id, userId);
+      await this.testService.deleteTest(id, userId, getDb(req));
       sendResponse(res, 200, 'Test deleted successfully');
     } catch (error) {
       console.error('Error deleting test:', error);
@@ -104,11 +104,11 @@ export class TestController {
   // Question management routes
   public addQuestion = async (req: Request, res: Response) => {
     try {
-      const { testId } = req.params;
+      const testId = req.params.testId as string;
       const questionData = req.body;
-      const userId = req.user?.id;
+      const userId = req.user!.userId;
 
-      const question = await this.testService.addQuestion(testId, questionData, userId);
+      const question = await this.testService.addQuestion(testId, questionData, userId, getDb(req));
       sendResponse(res, 201, 'Question added successfully', question);
     } catch (error) {
       console.error('Error adding question:', error);
@@ -124,11 +124,12 @@ export class TestController {
 
   public updateQuestion = async (req: Request, res: Response) => {
     try {
-      const { testId, questionId } = req.params;
+      const testId = req.params.testId as string;
+      const questionId = req.params.questionId as string;
       const updateData = req.body;
-      const userId = req.user?.id;
+      const userId = req.user!.userId;
 
-      const question = await this.testService.updateQuestion(testId, questionId, updateData, userId);
+      const question = await this.testService.updateQuestion(testId, questionId, updateData, userId, getDb(req));
       sendResponse(res, 200, 'Question updated successfully', question);
     } catch (error) {
       console.error('Error updating question:', error);
@@ -144,10 +145,11 @@ export class TestController {
 
   public deleteQuestion = async (req: Request, res: Response) => {
     try {
-      const { testId, questionId } = req.params;
-      const userId = req.user?.id;
+      const testId = req.params.testId as string;
+      const questionId = req.params.questionId as string;
+      const userId = req.user!.userId;
 
-      await this.testService.deleteQuestion(testId, questionId, userId);
+      await this.testService.deleteQuestion(testId, questionId, userId, getDb(req));
       sendResponse(res, 200, 'Question deleted successfully');
     } catch (error) {
       console.error('Error deleting question:', error);
@@ -164,11 +166,11 @@ export class TestController {
   // Test invitation routes
   public inviteUser = async (req: Request, res: Response) => {
     try {
-      const { testId } = req.params;
+      const testId = req.params.testId as string;
       const { userId, message, expiresAt } = req.body;
-      const invitedBy = req.user?.id;
+      const invitedBy = req.user!.userId;
 
-      const invitation = await this.testService.inviteUser(testId, userId, invitedBy, message, expiresAt);
+      const invitation = await this.testService.inviteUser(testId, userId, invitedBy!, message, expiresAt);
       sendResponse(res, 201, 'User invited successfully', invitation);
     } catch (error) {
       console.error('Error inviting user:', error);
@@ -186,8 +188,8 @@ export class TestController {
 
   public getUserInvitations = async (req: Request, res: Response) => {
     try {
-      const userId = req.user?.id;
-      const invitations = await this.testService.getUserInvitations(userId);
+      const userId = req.user!.userId;
+      const invitations = await this.testService.getUserInvitations(userId, getDb(req));
       sendResponse(res, 200, 'Invitations retrieved successfully', invitations);
     } catch (error) {
       console.error('Error getting invitations:', error);
@@ -197,10 +199,10 @@ export class TestController {
 
   public acceptInvitation = async (req: Request, res: Response) => {
     try {
-      const { invitationId } = req.params;
-      const userId = req.user?.id;
+      const invitationId = req.params.invitationId as string;
+      const userId = req.user!.userId;
 
-      await this.testService.acceptInvitation(invitationId, userId);
+      await this.testService.acceptInvitation(invitationId, userId, getDb(req));
       sendResponse(res, 200, 'Invitation accepted successfully');
     } catch (error) {
       console.error('Error accepting invitation:', error);
@@ -218,10 +220,10 @@ export class TestController {
 
   public declineInvitation = async (req: Request, res: Response) => {
     try {
-      const { invitationId } = req.params;
-      const userId = req.user?.id;
+      const invitationId = req.params.invitationId as string;
+      const userId = req.user!.userId;
 
-      await this.testService.declineInvitation(invitationId, userId);
+      await this.testService.declineInvitation(invitationId, userId, getDb(req));
       sendResponse(res, 200, 'Invitation declined successfully');
     } catch (error) {
       console.error('Error declining invitation:', error);
@@ -238,10 +240,10 @@ export class TestController {
   // Test taking routes
   public startTest = async (req: Request, res: Response) => {
     try {
-      const { testId } = req.params;
-      const userId = req.user?.id;
+      const testId = req.params.testId as string;
+      const userId = req.user!.userId;
 
-      const attempt = await this.testService.startTest(testId, userId);
+      const attempt = await this.testService.startTest(testId, userId, getDb(req));
       sendResponse(res, 201, 'Test started successfully', attempt);
     } catch (error) {
       console.error('Error starting test:', error);
@@ -259,11 +261,11 @@ export class TestController {
 
   public submitAnswer = async (req: Request, res: Response) => {
     try {
-      const { testId } = req.params;
+      const testId = req.params.testId as string;
       const { questionId, answer, timeSpent } = req.body;
-      const userId = req.user?.id;
+      const userId = req.user!.userId;
 
-      await this.testService.submitAnswer(testId, questionId, answer, timeSpent, userId);
+      await this.testService.submitAnswer(testId, questionId, answer, timeSpent, userId, getDb(req));
       sendResponse(res, 200, 'Answer submitted successfully');
     } catch (error) {
       console.error('Error submitting answer:', error);
@@ -279,10 +281,10 @@ export class TestController {
 
   public submitTest = async (req: Request, res: Response) => {
     try {
-      const { testId } = req.params;
-      const userId = req.user?.id;
+      const testId = req.params.testId as string;
+      const userId = req.user!.userId;
 
-      const attempt = await this.testService.submitTest(testId, userId);
+      const attempt = await this.testService.submitTest(testId, userId, getDb(req));
       sendResponse(res, 200, 'Test submitted successfully', attempt);
     } catch (error) {
       console.error('Error submitting test:', error);
@@ -300,9 +302,9 @@ export class TestController {
     try {
       const { page, limit } = req.query;
       const pagination = getPaginationParams(page as string, limit as string);
-      const userId = req.user?.id;
+      const userId = req.user!.userId;
 
-      const result = await this.testService.getUserAttempts(userId, pagination);
+      const result = await this.testService.getUserAttempts(userId, pagination, getDb(req));
       sendResponse(res, 200, 'Test attempts retrieved successfully', result);
     } catch (error) {
       console.error('Error getting user attempts:', error);
@@ -312,10 +314,10 @@ export class TestController {
 
   public getAttemptDetails = async (req: Request, res: Response) => {
     try {
-      const { attemptId } = req.params;
-      const userId = req.user?.id;
+      const attemptId = req.params.attemptId as string;
+      const userId = req.user!.userId;
 
-      const attempt = await this.testService.getAttemptDetails(attemptId, userId);
+      const attempt = await this.testService.getAttemptDetails(attemptId, userId, getDb(req));
       sendResponse(res, 200, 'Test attempt retrieved successfully', attempt);
     } catch (error) {
       console.error('Error getting attempt details:', error);

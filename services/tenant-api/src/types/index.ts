@@ -119,3 +119,112 @@ export interface CreateUserRequest {
   address?: string;
   dateOfBirth?: string;
 }
+
+// Pagination and filter query helpers
+export interface PaginationQuery {
+  page?: number;
+  limit?: number;
+}
+
+export interface FilterQuery {
+  search?: string;
+}
+
+// Job DTOs
+export interface CreateJobDto {
+  title: string;
+  description: string;
+  department: string;
+  location?: string;
+  type: JobTypeEnum;
+  salaryMin?: number;
+  salaryMax?: number;
+  salaryRange?: string;
+  status?: JobStatus;
+  postedDate?: Date;
+  deadline?: Date;
+  requirements?: string;
+  benefits?: string;
+  experienceLevel?: string;
+  isRemote?: boolean;
+  isActive?: boolean;
+}
+
+export interface UpdateJobDto {
+  title?: string;
+  description?: string;
+  department?: string;
+  location?: string;
+  type?: JobTypeEnum;
+  salaryMin?: number;
+  salaryMax?: number;
+  salaryRange?: string;
+  status?: JobStatus;
+  postedDate?: Date;
+  deadline?: Date;
+  requirements?: string;
+  benefits?: string;
+  experienceLevel?: string;
+  isRemote?: boolean;
+  isActive?: boolean;
+}
+
+// Job Application DTOs
+export interface CreateJobApplicationDto {
+  jobId: string;
+  candidateName: string;
+  candidateEmail: string;
+  candidatePhone?: string;
+  resume?: string;
+  coverLetter?: string;
+  experience?: string;
+  status?: ApplicationStatus;
+}
+
+export interface UpdateJobApplicationDto {
+  candidateName?: string;
+  candidateEmail?: string;
+  candidatePhone?: string;
+  resume?: string;
+  coverLetter?: string;
+  experience?: string;
+  status?: ApplicationStatus;
+  rating?: number;
+  notes?: string;
+  reviewedBy?: string;
+  shortlistedBy?: string;
+  rejectedBy?: string;
+  rejectionReason?: string;
+}
+
+// Interview DTOs
+export interface CreateInterviewDto {
+  jobId: string;
+  applicationId: string;
+  scheduledDate: Date;
+  scheduledTime: string;
+  type?: InterviewType;
+  status?: InterviewStatus;
+  interviewer: string;
+  interviewerId?: string;
+  location?: string;
+  meetingLink?: string;
+  notes?: string;
+  duration?: number;
+}
+
+export interface UpdateInterviewDto {
+  scheduledDate?: Date;
+  scheduledTime?: string;
+  type?: InterviewType;
+  status?: InterviewStatus;
+  interviewer?: string;
+  interviewerId?: string;
+  location?: string;
+  meetingLink?: string;
+  notes?: string;
+  feedback?: string;
+  rating?: number;
+  duration?: number;
+  conductedAt?: Date;
+}

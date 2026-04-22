@@ -1,8 +1,8 @@
 import type { Request, Response } from 'express';
+import type { CreateLeaveTypeData, LeaveTypeFilters, UpdateLeaveTypeData } from '../services/leaveTypeService';
 import { LeaveTypeService } from '../services/leaveTypeService';
-import type { CreateLeaveTypeData, UpdateLeaveTypeData, LeaveTypeFilters } from '../services/leaveTypeService';
-import { successResponse, errorResponse } from '../utils/response';
 import { getDb } from '../utils/getDb';
+import { errorResponse, successResponse } from '../utils/response';
 
 const leaveTypeService = new LeaveTypeService();
 
@@ -63,7 +63,7 @@ export class LeaveTypeController {
         return;
       }
 
-      const result = await leaveTypeService.getLeaveTypeById(req.params['id']!, getDb(req));
+      const result = await leaveTypeService.getLeaveTypeById(req.params['id'] as string, getDb(req));
       res.status(result.success ? 200 : 404).json(
         result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
       );
@@ -89,7 +89,7 @@ export class LeaveTypeController {
         isActive: req.body.isActive,
       };
 
-      const result = await leaveTypeService.updateLeaveType(req.params['id']!, updateData, getDb(req));
+      const result = await leaveTypeService.updateLeaveType(req.params['id'] as string, updateData, getDb(req));
       res.status(result.success ? 200 : 400).json(
         result.success ? successResponse(result.data, result.message) : errorResponse(result.message, result.error),
       );
@@ -106,7 +106,7 @@ export class LeaveTypeController {
         return;
       }
 
-      const result = await leaveTypeService.deleteLeaveType(req.params['id']!, getDb(req));
+      const result = await leaveTypeService.deleteLeaveType(req.params['id'] as string, getDb(req));
       res.status(result.success ? 200 : 400).json(
         result.success ? successResponse(null, result.message) : errorResponse(result.message, result.error),
       );

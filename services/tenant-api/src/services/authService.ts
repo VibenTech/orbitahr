@@ -1,13 +1,12 @@
+import type { PrismaClient } from '@prisma/tenant-client';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import type { PrismaClient } from '@prisma/tenant-client';
-import { UserRole } from '@prisma/tenant-client';
 import { config } from '../config/server';
 import type {
-  LoginRequest,
-  CreateUserRequest,
-  AuthResponse,
-  JWTPayload,
+    AuthResponse,
+    CreateUserRequest,
+    JWTPayload,
+    LoginRequest,
 } from '../types';
 
 export class AuthService {
@@ -15,7 +14,8 @@ export class AuthService {
 
   generateToken(payload: JWTPayload): string {
     if (!config.jwtSecret) throw new Error('JWT secret is not configured');
-    return jwt.sign(payload, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return jwt.sign(payload, config.jwtSecret, { expiresIn: config.jwtExpiresIn as any });
   }
 
   private async hashPassword(password: string): Promise<string> {

@@ -22,7 +22,7 @@ export class AttendanceController {
         isManual
       } = req.body;
 
-      const createdBy = (req as any).user.id;
+      const createdBy = req.user!.userId;
 
       const attendanceData: CreateAttendanceData = {
         userId,
@@ -34,7 +34,7 @@ export class AttendanceController {
         isManual
       };
 
-      const result = await this.attendanceService.createAttendance(attendanceData, createdBy);
+      const result = await this.attendanceService.createAttendance(attendanceData, createdBy, getDb(req));
 
       if (result.success) {
         res.status(201).json(successResponse(result.data, result.message));
@@ -51,7 +51,7 @@ export class AttendanceController {
     try {
       const page = parseInt(req.query.page as string) || 1;
       const limit = parseInt(req.query.limit as string) || 10;
-      
+
       const filters: AttendanceFilters = {
         userId: req.query.userId as string,
         departmentId: req.query.departmentId as string,
@@ -61,7 +61,7 @@ export class AttendanceController {
         search: req.query.search as string
       };
 
-      const result = await this.attendanceService.getAttendance(page, limit, filters);
+      const result = await this.attendanceService.getAttendance(page, limit, filters, getDb(req));
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message, result.pagination));
@@ -76,11 +76,11 @@ export class AttendanceController {
 
   getAttendanceById = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { id } = req.params;
+      const id = req.params.id as string;
       if (!id) {
          res.status(400).json(errorResponse('Attendance ID is required'));
       }
-      const result = await this.attendanceService.getAttendanceById(id);
+      const result = await this.attendanceService.getAttendanceById(id, getDb(req));
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -95,7 +95,7 @@ export class AttendanceController {
 
   updateAttendance = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { id } = req.params;
+      const id = req.params.id as string;
       const updateData: UpdateAttendanceData = {
         checkIn: req.body.checkIn,
         checkOut: req.body.checkOut,
@@ -103,7 +103,7 @@ export class AttendanceController {
         notes: req.body.notes
       };
 
-      const result = await this.attendanceService.updateAttendance(id, updateData);
+      const result = await this.attendanceService.updateAttendance(id, updateData, getDb(req));
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -118,8 +118,8 @@ export class AttendanceController {
 
   deleteAttendance = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { id } = req.params;
-      const result = await this.attendanceService.deleteAttendance(id);
+      const id = req.params.id as string;
+      const result = await this.attendanceService.deleteAttendance(id, getDb(req));
 
       if (result.success) {
         res.status(200).json(successResponse(null, result.message));
@@ -134,8 +134,8 @@ export class AttendanceController {
 
   checkIn = async (req: Request, res: Response): Promise<void> => {
     try {
-      const userId = (req as any).user.id;
-      const result = await this.attendanceService.checkIn(userId);
+      const userId = req.user!.userId;
+      const result = await this.attendanceService.checkIn(userId, getDb(req));
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -150,8 +150,8 @@ export class AttendanceController {
 
   checkOut = async (req: Request, res: Response): Promise<void> => {
     try {
-      const userId = (req as any).user.id;
-      const result = await this.attendanceService.checkOut(userId);
+      const userId = req.user!.userId;
+      const result = await this.attendanceService.checkOut(userId, getDb(req));
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -166,8 +166,8 @@ export class AttendanceController {
 
   getTodayAttendance = async (req: Request, res: Response): Promise<void> => {
     try {
-      const userId = (req as any).user.id;
-      const result = await this.attendanceService.getTodayAttendance(userId);
+      const userId = req.user!.userId;
+      const result = await this.attendanceService.getTodayAttendance(userId, getDb(req));
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -185,7 +185,7 @@ export class AttendanceController {
       const dateFrom = req.query.dateFrom as string;
       const dateTo = req.query.dateTo as string;
 
-      const result = await this.attendanceService.getAttendanceStats(dateFrom, dateTo);
+      const result = await this.attendanceService.getAttendanceStats(dateFrom, dateTo, getDb(req));
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -201,8 +201,8 @@ export class AttendanceController {
   // Admin/HR can check in/out for other users
   checkInForUser = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { userId } = req.params;
-      const result = await this.attendanceService.checkIn(userId);
+      const userId = req.params.userId as string;
+      const result = await this.attendanceService.checkIn(userId, getDb(req));
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -217,8 +217,8 @@ export class AttendanceController {
 
   checkOutForUser = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { userId } = req.params;
-      const result = await this.attendanceService.checkOut(userId);
+      const userId = req.params.userId as string;
+      const result = await this.attendanceService.checkOut(userId, getDb(req));
 
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));

@@ -26,7 +26,7 @@ export class DashboardController {
 
   getManagerDashboard = async (req: Request, res: Response): Promise<void> => {
     try {
-      const managerId = req.user?.id;
+      const managerId = req.user?.userId;
       if (!managerId) { sendResponse(res, 400, 'Manager ID is required'); return; }
       const data = await dashboardService.getManagerDashboard(managerId, getDb(req));
       sendResponse(res, 200, 'Manager dashboard data retrieved successfully', data);
@@ -37,7 +37,7 @@ export class DashboardController {
 
   getEmployeeDashboard = async (req: Request, res: Response): Promise<void> => {
     try {
-      const employeeId = req.user?.id;
+      const employeeId = req.user?.userId;
       if (!employeeId) { sendResponse(res, 400, 'Employee ID is required'); return; }
       const data = await dashboardService.getEmployeeDashboard(employeeId, getDb(req));
       sendResponse(res, 200, 'Employee dashboard data retrieved successfully', data);
@@ -49,7 +49,7 @@ export class DashboardController {
   getDashboard = async (req: Request, res: Response): Promise<void> => {
     try {
       const userRole = req.user?.role;
-      const userId = req.user?.id;
+      const userId = req.user?.userId;
       const db = getDb(req);
 
       let data;

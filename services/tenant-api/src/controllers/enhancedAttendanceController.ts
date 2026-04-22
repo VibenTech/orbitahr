@@ -1,17 +1,9 @@
-import { getDb } from '../utils/getDb';
 import type { Request, Response } from 'express';
-import { EnhancedAttendanceService } from '../services/enhancedAttendanceService';
+import type { Prisma } from '@prisma/tenant-client';
 import { AttendanceRulesService } from '../services/attendanceRulesService';
-import { successResponse, errorResponse } from '../utils/response';
-
-interface AuthRequest extends Request {
-  user: {
-    id: string;
-    email: string;
-    
-    role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
-  };
-}
+import { EnhancedAttendanceService } from '../services/enhancedAttendanceService';
+import { getDb } from '../utils/getDb';
+import { errorResponse, successResponse } from '../utils/response';
 
 const attendanceServiceInstance = new EnhancedAttendanceService();
 const rulesServiceInstance = new AttendanceRulesService();
@@ -21,13 +13,15 @@ export class EnhancedAttendanceController {
   private rulesService = rulesServiceInstance;
 
   // Check in with rules validation
-  checkIn = async (req: AuthRequest, res: Response): Promise<void> => {
+  checkIn = async (req: Request, res: Response): Promise<void> => {
     try {
       const { location, latitude, longitude, notes, locationValidation } = req.body;
-      const userId = req.user.id;
+      const userId = req.user!.userId;
+      const db = getDb(req);
       const result = await this.attendanceService.checkIn(
         userId,
         new Date(),
+        db,
         location,
         latitude,
         longitude,
@@ -50,13 +44,15 @@ export class EnhancedAttendanceController {
   };
 
   // Check out with rules validation and overtime calculation
-  checkOut = async (req: AuthRequest, res: Response): Promise<void> => {
+  checkOut = async (req: Request, res: Response): Promise<void> => {
     try {
       const { location, latitude, longitude, notes } = req.body;
-      const userId = req.user.id;
+      const userId = req.user!.userId;
+      const db = getDb(req);
       const result = await this.attendanceService.checkOut(
         userId,
         new Date(),
+        db,
         location,
         latitude,
         longitude,
@@ -79,15 +75,16 @@ export class EnhancedAttendanceController {
   };
 
   // Get today's attendance status
-  getTodayAttendance = async (req: AuthRequest, res: Response): Promise<void> => {
+  getTodayAttendance = async (req: Request, res: Response): Promise<void> => {
     try {
-      const userId = req.user.id;
+      const userId = req.user!.userId;
+      const db = getDb(req);
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const tomorrow = new Date(today);
       tomorrow.setDate(tomorrow.getDate() + 1);
 
-      const attendance = await this.attendanceService['prisma'].attendance.findFirst({
+      const attendance = await db.attendance.findFirst({
         where: {
           userId,
           date: {
@@ -127,10 +124,11 @@ export class EnhancedAttendanceController {
   };
 
   // Get attendance summary with rules validation
-  getAttendanceSummary = async (req: AuthRequest, res: Response): Promise<void> => {
+  getAttendanceSummary = async (req: Request, res: Response): Promise<void> => {
     try {
-      const userId = req.user.id;
+      const userId = req.user!.userId;
       const { startDate, endDate } = req.query;
+      const db = getDb(req);
 
       const start = startDate ? new Date(startDate as string) : new Date();
       const end = endDate ? new Date(endDate as string) : new Date();
@@ -138,7 +136,8 @@ export class EnhancedAttendanceController {
       const summary = await this.attendanceService.getAttendanceSummary(
         userId,
         start,
-        end
+        end,
+        db
       );
 
       res.status(200).json(successResponse(summary));
@@ -149,10 +148,11 @@ export class EnhancedAttendanceController {
   };
 
   // Get overtime calculation for payroll
-  getOvertimeCalculation = async (req: AuthRequest, res: Response): Promise<void> => {
+  getOvertimeCalculation = async (req: Request, res: Response): Promise<void> => {
     try {
-      const userId = req.user.id;
+      const userId = req.user!.userId;
       const { startDate, endDate, hourlyRate } = req.query;
+      const db = getDb(req);
 
       if (!hourlyRate) {
         res.status(400).json(errorResponse('Hourly rate is required'));
@@ -166,7 +166,8 @@ export class EnhancedAttendanceController {
         userId,
         start,
         end,
-        parseFloat(hourlyRate as string)
+        parseFloat(hourlyRate as string),
+        db
       );
 
       res.status(200).json(successResponse(calculation));
@@ -177,7 +178,7 @@ export class EnhancedAttendanceController {
   };
 
   // Get attendance rules
-  getAttendanceRules = async (req: AuthRequest, res: Response): Promise<void> => {
+  getAttendanceRules = async (req: Request, res: Response): Promise<void> => {
     try {
       const rules = await this.rulesService.getAttendanceRules(getDb(req));
 
@@ -196,11 +197,12 @@ export class EnhancedAttendanceController {
   };
 
   // Update attendance rules
-  updateAttendanceRules = async (req: AuthRequest, res: Response): Promise<void> => {
+  updateAttendanceRules = async (req: Request, res: Response): Promise<void> => {
     try {
       const rulesData = req.body;
+      const db = getDb(req);
 
-      const rules = await this.rulesService.upsertAttendanceRules(rulesData);
+      const rules = await this.rulesService.upsertAttendanceRules(rulesData, db);
 
       res.status(200).json(successResponse(rules, 'Attendance rules updated successfully'));
     } catch (error) {
@@ -210,18 +212,20 @@ export class EnhancedAttendanceController {
   };
 
   // Get attendance records with rules validation
-  getAttendanceRecords = async (req: AuthRequest, res: Response): Promise<void> => {
+  getAttendanceRecords = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { 
-        userId, 
-        startDate, 
+      const {
+        userId,
+        startDate,
         endDate,
         dateFrom,
         dateTo,
-        status, 
-        page = 1, 
-        limit = 10 
+        status,
+        page = 1,
+        limit = 10
       } = req.query;
+
+      const db = getDb(req);
 
       // Support both parameter names for backward compatibility
       const fromDate = startDate || dateFrom;
@@ -230,53 +234,35 @@ export class EnhancedAttendanceController {
       const skip = (parseInt(page as string) - 1) * parseInt(limit as string);
       const take = parseInt(limit as string);
 
-      const where: any = {};
+      const where: Record<string, unknown> = {};
 
       if (userId) {
-        where.userId = userId;
-      } else {
-        // If no specific userId, filter by users in the same company
-        where.user = {
-                  };
+        where['userId'] = userId;
       }
 
       if (fromDate && toDate) {
-        // Create date range that includes the entire day
-        const startDate = new Date(fromDate as string);
-        startDate.setHours(0, 0, 0, 0);
-        
-        const endDate = new Date(toDate as string);
-        endDate.setHours(23, 59, 59, 999);
-        
-        where.date = {
-          gte: startDate,
-          lte: endDate
-        };
+        const sd = new Date(fromDate as string);
+        sd.setHours(0, 0, 0, 0);
+        const ed = new Date(toDate as string);
+        ed.setHours(23, 59, 59, 999);
+        where['date'] = { gte: sd, lte: ed };
       } else if (fromDate) {
-        // If only fromDate is provided, filter from that date onwards
-        const startDate = new Date(fromDate as string);
-        startDate.setHours(0, 0, 0, 0);
-        
-        where.date = {
-          gte: startDate
-        };
+        const sd = new Date(fromDate as string);
+        sd.setHours(0, 0, 0, 0);
+        where['date'] = { gte: sd };
       } else if (toDate) {
-        // If only toDate is provided, filter up to that date
-        const endDate = new Date(toDate as string);
-        endDate.setHours(23, 59, 59, 999);
-        
-        where.date = {
-          lte: endDate
-        };
+        const ed = new Date(toDate as string);
+        ed.setHours(23, 59, 59, 999);
+        where['date'] = { lte: ed };
       }
 
       if (status) {
-        where.status = status;
+        where['status'] = status;
       }
 
       const [attendances, total] = await Promise.all([
-        this.attendanceService['prisma'].attendance.findMany({
-          where,
+        db.attendance.findMany({
+          where: where as Prisma.AttendanceWhereInput,
           skip,
           take,
           include: {
@@ -286,18 +272,15 @@ export class EnhancedAttendanceController {
                 firstName: true,
                 lastName: true,
                 email: true,
-                
                 department: {
-                  select: {
-                    name: true
-                  }
+                  select: { name: true }
                 }
               }
             }
           },
           orderBy: { date: 'desc' }
         }),
-        this.attendanceService['prisma'].attendance.count({ where })
+        db.attendance.count({ where: where as Prisma.AttendanceWhereInput })
       ]);
 
       if (attendances.length === 0) {
@@ -328,45 +311,33 @@ export class EnhancedAttendanceController {
   };
 
   // Get attendance statistics
-  getAttendanceStats = async (req: AuthRequest, res: Response): Promise<void> => {
+  getAttendanceStats = async (req: Request, res: Response): Promise<void> => {
     try {
       const { startDate, endDate } = req.query;
+      const db = getDb(req);
 
       const start = startDate ? new Date(startDate as string) : new Date();
       const end = endDate ? new Date(endDate as string) : new Date();
 
-      const stats = await this.attendanceService['prisma'].attendance.groupBy({
+      const stats = await db.attendance.groupBy({
         by: ['status'],
-        where: { date: {
-            gte: start,
-            lte: end
-          }
+        where: {
+          date: { gte: start, lte: end }
         },
-        _count: {
-          status: true
-        }
+        _count: { status: true }
       });
 
-      const totalEmployees = await this.attendanceService['prisma'].user.count({
-        where: {}
+      const totalEmployees = await db.user.count({ where: {} });
+
+      const todayStart = new Date(new Date().setHours(0, 0, 0, 0));
+      const todayEnd = new Date(new Date().setHours(23, 59, 59, 999));
+
+      const presentToday = await db.attendance.count({
+        where: { date: { gte: todayStart, lt: todayEnd }, status: 'PRESENT' }
       });
 
-      const presentToday = await this.attendanceService['prisma'].attendance.count({
-        where: { date: {
-            gte: new Date(new Date().setHours(0, 0, 0, 0)),
-            lt: new Date(new Date().setHours(23, 59, 59, 999))
-          },
-          status: 'PRESENT'
-        }
-      });
-
-      const lateToday = await this.attendanceService['prisma'].attendance.count({
-        where: { date: {
-            gte: new Date(new Date().setHours(0, 0, 0, 0)),
-            lt: new Date(new Date().setHours(23, 59, 59, 999))
-          },
-          status: 'LATE'
-        }
+      const lateToday = await db.attendance.count({
+        where: { date: { gte: todayStart, lt: todayEnd }, status: 'LATE' }
       });
 
       const absentToday = totalEmployees - presentToday - lateToday;
@@ -377,11 +348,11 @@ export class EnhancedAttendanceController {
         lateToday,
         absentToday,
         attendanceRate: totalEmployees > 0 ? ((presentToday + lateToday) / totalEmployees) * 100 : 0,
-        lateArrivals: stats.find(s => s.status === 'LATE')?._count.status || 0,
-        byStatus: stats.reduce((acc, stat) => {
+        lateArrivals: stats.find((s) => s.status === 'LATE')?._count.status ?? 0,
+        byStatus: stats.reduce<Record<string, number>>((acc, stat) => {
           acc[stat.status] = stat._count.status;
           return acc;
-        }, {} as Record<string, number>)
+        }, {})
       }));
     } catch (error) {
       console.error('Get attendance stats controller error:', error);

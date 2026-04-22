@@ -173,7 +173,7 @@ export class DashboardService {
           action: `Leave request ${leave.status.toLowerCase()}`,
           user: `${leave.user.firstName} ${leave.user.lastName}`,
           time: this.getTimeAgo(leave.createdAt),
-          type: leave.status === 'ADMIN_APPROVED' ? 'success' : leave.status === 'REJECTED' ? 'error' : 'info',
+          type: leave.status === 'APPROVED' ? 'success' : leave.status === 'REJECTED' ? 'error' : 'info',
         });
       }
 

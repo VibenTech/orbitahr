@@ -28,7 +28,7 @@ export class PayrollController {
         deductions,
         overtime,
         bonus
-      });
+      }, getDb(req));
 
       if (!result.success) {
         return res.status(400).json(errorResponse(result.message));
@@ -56,7 +56,7 @@ export class PayrollController {
 
       // Role-based access control
       const userRole = req.user?.role;
-      const currentUserId = req.user?.id;
+      const currentUserId = req.user?.userId;
 
       let filters: any = {
         month: month ? parseInt(month as string) : undefined,
@@ -85,7 +85,8 @@ export class PayrollController {
       const result = await payrollService.getPayrolls(
         filters,
         parseInt(page as string),
-        parseInt(limit as string)
+        parseInt(limit as string),
+        getDb(req)
       );
 
       if (!result.success) {
@@ -101,15 +102,15 @@ export class PayrollController {
 
   async getPayrollById(req: Request, res: Response) {
     try {
-      const { id } = req.params;
+      const id = req.params['id'] as string;
       const userRole = req.user?.role;
-      const currentUserId = req.user?.id;
+      const currentUserId = req.user?.userId;
 
       if (!id) {
         return res.status(400).json(errorResponse('ID is required'));
       }
 
-      const result = await payrollService.getPayrollById(id);
+      const result = await payrollService.getPayrollById(id, getDb(req));
 
       if (!result.success) {
         return res.status(404).json(errorResponse(result.message));
@@ -122,7 +123,7 @@ export class PayrollController {
 
       if (userRole === 'MANAGER') {
         // Check if the employee is under this manager
-        const employee = await payrollService.getPayrollById(id);
+        const employee = await payrollService.getPayrollById(id, getDb(req));
         if (!employee.success || employee.data.user.managerId !== currentUserId) {
           return res.status(403).json(errorResponse('Access denied'));
         }
@@ -137,7 +138,7 @@ export class PayrollController {
 
   async updatePayroll(req: Request, res: Response) {
     try {
-      const { id } = req.params;
+      const id = req.params['id'] as string;
       const userRole = req.user?.role;
 
       // Only HR and Admin can update payrolls
@@ -184,7 +185,7 @@ export class PayrollController {
 
   async deletePayroll(req: Request, res: Response) {
     try {
-      const { id } = req.params;
+      const id = req.params['id'] as string;
       const userRole = req.user?.role;
 
       // Only HR and Admin can delete payrolls
@@ -195,7 +196,7 @@ export class PayrollController {
         return res.status(400).json(errorResponse('ID is required'));
       }
 
-      const result = await payrollService.deletePayroll(id);
+      const result = await payrollService.deletePayroll(id, getDb(req));
 
       if (!result.success) {
         return res.status(400).json(errorResponse(result.message));
@@ -247,7 +248,7 @@ export class PayrollController {
         return res.status(400).json(errorResponse('Payroll IDs array is required'));
       }
 
-      const result = await payrollService.bulkProcessPayrolls(payrollIds);
+      const result = await payrollService.bulkProcessPayrolls(payrollIds, getDb(req));
 
       if (!result.success) {
         return res.status(400).json(errorResponse(result.message));
@@ -275,7 +276,7 @@ export class PayrollController {
         return res.status(400).json(errorResponse('Payroll IDs array is required'));
       }
 
-      const result = await payrollService.bulkPayPayrolls(payrollIds);
+      const result = await payrollService.bulkPayPayrolls(payrollIds, getDb(req));
 
       if (!result.success) {
         return res.status(400).json(errorResponse(result.message));
@@ -297,12 +298,12 @@ export class PayrollController {
         return res.status(403).json(errorResponse('Access denied. Only HR and Admin can send payroll emails'));
       }
 
-      const { id } = req.params;
+      const id = req.params['id'] as string;
       if (!id) {
         return res.status(400).json(errorResponse('ID is required'));
       }
 
-      const result = await payrollService.sendPayrollEmail(id);
+      const result = await payrollService.sendPayrollEmail(id, getDb(req));
 
       if (!result.success) {
         return res.status(400).json(errorResponse(result.message));
