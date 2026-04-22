@@ -41,7 +41,6 @@ jobs:
       packages: write
     env:
       REGISTRY: ghcr.io
-      IMAGE_PREFIX: ${{ github.repository_owner }}/worksyncpro
 
     steps:
       - uses: actions/checkout@v4
@@ -56,9 +55,11 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Extract short SHA
+      - name: Extract short SHA and image prefix
         id: meta
-        run: echo "sha=${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+        run: |
+          echo "sha=${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+          echo "image_prefix=$(echo '${{ github.repository_owner }}/worksyncpro' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_OUTPUT
 
       # ── Build each service ──────────────────────────────────────
       - name: Build tenant-api
@@ -69,8 +70,8 @@ jobs:
           file: services/tenant-api/Dockerfile
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/tenant-api:latest
-            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/tenant-api:${{ steps.meta.outputs.sha }}
+            ${{ env.REGISTRY }}/${{ steps.meta.outputs.image_prefix }}/tenant-api:latest
+            ${{ env.REGISTRY }}/${{ steps.meta.outputs.image_prefix }}/tenant-api:${{ steps.meta.outputs.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -82,8 +83,8 @@ jobs:
           file: services/platform-api/Dockerfile
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/platform-api:latest
-            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/platform-api:${{ steps.meta.outputs.sha }}
+            ${{ env.REGISTRY }}/${{ steps.meta.outputs.image_prefix }}/platform-api:latest
+            ${{ env.REGISTRY }}/${{ steps.meta.outputs.image_prefix }}/platform-api:${{ steps.meta.outputs.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -95,8 +96,8 @@ jobs:
           file: services/provisioning-engine/Dockerfile
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/provisioning-engine:latest
-            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/provisioning-engine:${{ steps.meta.outputs.sha }}
+            ${{ env.REGISTRY }}/${{ steps.meta.outputs.image_prefix }}/provisioning-engine:latest
+            ${{ env.REGISTRY }}/${{ steps.meta.outputs.image_prefix }}/provisioning-engine:${{ steps.meta.outputs.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -108,8 +109,8 @@ jobs:
           file: apps/tenant-web/Dockerfile
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/tenant-web:latest
-            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/tenant-web:${{ steps.meta.outputs.sha }}
+            ${{ env.REGISTRY }}/${{ steps.meta.outputs.image_prefix }}/tenant-web:latest
+            ${{ env.REGISTRY }}/${{ steps.meta.outputs.image_prefix }}/tenant-web:${{ steps.meta.outputs.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -121,8 +122,8 @@ jobs:
           file: apps/admin-web/Dockerfile
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/platform-web:latest
-            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/platform-web:${{ steps.meta.outputs.sha }}
+            ${{ env.REGISTRY }}/${{ steps.meta.outputs.image_prefix }}/platform-web:latest
+            ${{ env.REGISTRY }}/${{ steps.meta.outputs.image_prefix }}/platform-web:${{ steps.meta.outputs.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -139,9 +140,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Extract short SHA
+      - name: Extract short SHA and image prefix
         id: meta
-        run: echo "sha=${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+        run: |
+          echo "sha=${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+          echo "image_prefix=$(echo '${{ github.repository_owner }}/worksyncpro' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_OUTPUT
 
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1
@@ -152,4 +155,4 @@ jobs:
           port: 2222
           script: |
             cd /opt/worksyncpro
-            bash infra/scripts/deploy.sh "${{ steps.meta.outputs.sha }}" "${{ github.repository_owner }}/worksyncpro"
+            bash infra/scripts/deploy.sh "${{ steps.meta.outputs.sha }}" "${{ steps.meta.outputs.image_prefix }}"
