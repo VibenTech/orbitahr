@@ -139,6 +139,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Extract short SHA
+        id: meta
+        run: echo "sha=${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1
         with:
@@ -148,4 +152,4 @@ jobs:
           port: 2222
           script: |
             cd /opt/worksyncpro
-            bash infra/scripts/deploy.sh "${{ github.sha }}"
+            bash infra/scripts/deploy.sh "${{ steps.meta.outputs.sha }}" "${{ github.repository_owner }}/worksyncpro"

@@ -2,7 +2,7 @@
 # ─────────────────────────────────────────────────────────────────
 # WorkSyncPro — Application Deploy Script
 #
-# Usage: ./infra/scripts/deploy.sh [GIT_SHA]
+# Usage: ./infra/scripts/deploy.sh [GIT_SHA] [IMAGE_PREFIX]
 #
 # What this script does:
 #   1. Pulls latest code from git
@@ -24,7 +24,7 @@ set -euo pipefail
 DEPLOY_DIR="/opt/worksyncpro"
 SHA="${1:-}"
 REGISTRY="ghcr.io"
-IMAGE_PREFIX="$(grep -oP '(?<=GHCR_IMAGE_PREFIX=).+' "${DEPLOY_DIR}/.env" 2>/dev/null || echo 'worksyncpro/worksyncpro')"
+IMAGE_PREFIX="${2:-$(grep -oP '(?<=GHCR_IMAGE_PREFIX=).+' "${DEPLOY_DIR}/.env" 2>/dev/null || echo 'muhammadumerasif/worksyncpro')}"
 IMAGE_TAG="${SHA:-latest}"
 LOG_FILE="/var/log/worksyncpro-deploy.log"
 

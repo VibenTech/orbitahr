@@ -17,7 +17,7 @@
 set -euo pipefail
 
 DEPLOY_DIR="/opt/worksyncpro"
-REPO_URL="${REPO_URL:-https://github.com/YOUR_ORG/worksyncpro.git}"
+REPO_URL="${REPO_URL:-https://github.com/MuhammadUmerAsif/worksyncpro.git}"
 
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"; }
 die() { log "ERROR: $*"; exit 1; }
