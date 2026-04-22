@@ -148,11 +148,81 @@ jobs:
 
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          SHA: ${{ steps.meta.outputs.sha }}
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           port: 2222
+          envs: GH_TOKEN,REPO,REPO_OWNER,SHA
           script: |
-            cd /opt/worksyncpro
-            bash infra/scripts/deploy.sh "${{ steps.meta.outputs.sha }}" "${{ steps.meta.outputs.image_prefix }}"
+            set -euo pipefail
+            DEPLOY_DIR="/opt/worksyncpro"
+
+            # ── Bootstrap: clone repo if not present ─────────────────────
+            if [ ! -d "${DEPLOY_DIR}/.git" ]; then
+              echo "[bootstrap] Cloning repo to ${DEPLOY_DIR}…"
+              sudo git clone "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "${DEPLOY_DIR}"
+              sudo chown -R "$(id -u):$(id -g)" "${DEPLOY_DIR}"
+              echo "[bootstrap] Clone complete."
+            fi
+
+            # ── Bootstrap: deploy log file ────────────────────────────────
+            if [ ! -f /var/log/worksyncpro-deploy.log ]; then
+              sudo touch /var/log/worksyncpro-deploy.log
+              sudo chown "$(id -u):$(id -g)" /var/log/worksyncpro-deploy.log
+            fi
+
+            # ── Bootstrap: require .env (can't auto-generate secrets) ─────
+            if [ ! -f "${DEPLOY_DIR}/.env" ]; then
+              echo "ERROR: ${DEPLOY_DIR}/.env is missing."
+              echo "       SSH into the server, copy .env.example → .env, fill in secrets, then re-run."
+              exit 1
+            fi
+
+            # ── Bootstrap: GHCR login ─────────────────────────────────────
+            if ! grep -q "ghcr.io" "${HOME}/.docker/config.json" 2>/dev/null; then
+              echo "[bootstrap] Logging in to GHCR…"
+              echo "${GH_TOKEN}" | docker login ghcr.io -u "${REPO_OWNER}" --password-stdin
+            fi
+
+            # ── Bootstrap: start infra if DBs are not running ─────────────
+            if ! docker inspect wsp-master-db --format '{{.State.Status}}' 2>/dev/null | grep -q running; then
+              echo "[bootstrap] Starting infra (DBs + Redis)…"
+              docker compose -f "${DEPLOY_DIR}/docker-compose.infra.yml" \
+                --env-file "${DEPLOY_DIR}/.env" up -d
+              echo "[bootstrap] Waiting 20s for DBs to initialise…"
+              sleep 20
+            fi
+
+            # ── Deploy ────────────────────────────────────────────────────
+            cd "${DEPLOY_DIR}"
+
+            export IMAGE_TAG="${SHA}"
+            export REGISTRY="ghcr.io"
+            export IMAGE_PREFIX="${REPO_OWNER}/worksyncpro"
+
+            echo "[deploy] Pulling images (tag=${SHA})…"
+            docker compose --env-file .env pull
+
+            echo "[deploy] Restarting backends…"
+            docker compose --env-file .env up -d --no-deps \
+              provisioning-engine platform-api tenant-api
+
+            echo "[deploy] Waiting 15s for backends to become healthy…"
+            sleep 15
+
+            echo "[deploy] Restarting frontends…"
+            docker compose --env-file .env up -d --no-deps \
+              platform-web tenant-web
+
+            echo "[deploy] Reloading Caddy…"
+            docker compose --env-file .env exec -T caddy caddy reload \
+              --config /etc/caddy/Caddyfile 2>/dev/null || true
+
+            echo "[deploy] Done."
+            docker compose --env-file .env ps
