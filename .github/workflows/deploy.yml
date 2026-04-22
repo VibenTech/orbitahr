@@ -268,6 +268,11 @@ jobs:
             # ── GHCR login (always refresh — GITHUB_TOKEN is short-lived) ──
             echo "${GH_TOKEN}" | docker login ghcr.io -u "${REPO_OWNER}" --password-stdin
 
+            # ── Pull latest repo files onto VPS ──────────────────────────
+            cd "${DEPLOY_DIR}"
+            git fetch origin main
+            git reset --hard origin/main
+
             # ── Bootstrap: start infra if DBs are not running ─────────────
             if ! docker inspect wsp-master-db --format '{{.State.Status}}' 2>/dev/null | grep -q running; then
               echo "[bootstrap] Starting infra (DBs + Redis)…"
@@ -284,8 +289,9 @@ jobs:
             export REGISTRY="ghcr.io"
             export IMAGE_PREFIX="$(echo "${REPO_OWNER}/worksyncpro" | tr '[:upper:]' '[:lower:]')"
 
-            echo "[deploy] Pulling images (tag=latest)…"
-            docker compose --env-file .env pull
+            echo "[deploy] Pulling app images (tag=latest)…"
+            docker compose --env-file .env pull \
+              provisioning-engine platform-api tenant-api platform-web tenant-web
 
             echo "[deploy] Restarting backends…"
             docker compose --env-file .env up -d --no-deps \
@@ -298,9 +304,9 @@ jobs:
             docker compose --env-file .env up -d --no-deps \
               platform-web tenant-web
 
-            echo "[deploy] Reloading Caddy…"
-            docker compose --env-file .env exec -T caddy caddy reload \
-              --config /etc/caddy/Caddyfile 2>/dev/null || true
+            echo "[deploy] Rebuilding and restarting Caddy…"
+            docker compose --env-file .env build caddy
+            docker compose --env-file .env up -d --no-deps caddy
 
             echo "[deploy] Done."
             docker compose --env-file .env ps
