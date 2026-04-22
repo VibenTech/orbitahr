@@ -182,11 +182,8 @@ jobs:
               exit 1
             fi
 
-            # ── Bootstrap: GHCR login ─────────────────────────────────────
-            if ! grep -q "ghcr.io" "${HOME}/.docker/config.json" 2>/dev/null; then
-              echo "[bootstrap] Logging in to GHCR…"
-              echo "${GH_TOKEN}" | docker login ghcr.io -u "${REPO_OWNER}" --password-stdin
-            fi
+            # ── GHCR login (always refresh — GITHUB_TOKEN is short-lived) ──
+            echo "${GH_TOKEN}" | docker login ghcr.io -u "${REPO_OWNER}" --password-stdin
 
             # ── Bootstrap: start infra if DBs are not running ─────────────
             if ! docker inspect wsp-master-db --format '{{.State.Status}}' 2>/dev/null | grep -q running; then
