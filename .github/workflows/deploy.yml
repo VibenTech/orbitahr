@@ -161,20 +161,18 @@ jobs:
           envs: GH_TOKEN,REPO,REPO_OWNER,SHA
           script: |
             set -euo pipefail
-            DEPLOY_DIR="/opt/worksyncpro"
+            DEPLOY_DIR="${HOME}/worksyncpro"
 
             # ── Bootstrap: clone repo if not present ─────────────────────
             if [ ! -d "${DEPLOY_DIR}/.git" ]; then
               echo "[bootstrap] Cloning repo to ${DEPLOY_DIR}…"
-              sudo git clone "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "${DEPLOY_DIR}"
-              sudo chown -R "$(id -u):$(id -g)" "${DEPLOY_DIR}"
+              git clone "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "${DEPLOY_DIR}"
               echo "[bootstrap] Clone complete."
             fi
 
             # ── Bootstrap: deploy log file ────────────────────────────────
-            if [ ! -f /var/log/worksyncpro-deploy.log ]; then
-              sudo touch /var/log/worksyncpro-deploy.log
-              sudo chown "$(id -u):$(id -g)" /var/log/worksyncpro-deploy.log
+            if [ ! -f "${DEPLOY_DIR}/deploy.log" ]; then
+              touch "${DEPLOY_DIR}/deploy.log"
             fi
 
             # ── Bootstrap: require .env (can't auto-generate secrets) ─────
