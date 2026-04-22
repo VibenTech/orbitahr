@@ -114,7 +114,9 @@ services:
   # ── Reverse Proxy ─────────────────────────────────────────────────
 
   caddy:
-    image: caddy:2-alpine
+    build:
+      context: ./infra/caddy
+      dockerfile: Dockerfile
     container_name: wsp-caddy
     restart: unless-stopped
     networks:
@@ -122,6 +124,9 @@ services:
     ports:
       - "80:80"
       - "443:443"
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN}
     volumes:
       - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
