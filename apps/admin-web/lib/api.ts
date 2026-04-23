@@ -1,13 +1,20 @@
-import Cookies from 'js-cookie';
-
 const BASE_URL =
-  (typeof window !== 'undefined'
-    ? (window as unknown as { __ENV?: { PLATFORM_API_URL?: string } }).__ENV?.PLATFORM_API_URL
-    : process.env['PLATFORM_API_URL']) || 'http://localhost:4001';
+  (window as unknown as { __ENV?: { PLATFORM_API_URL?: string } }).__ENV?.PLATFORM_API_URL
+  || 'http://localhost:4001';
+
+function getCookie(name: string): string | undefined {
+  return document.cookie
+    .split('; ')
+    .find(row => row.startsWith(`${name}=`))
+    ?.split('=')[1];
+}
+
+function deleteCookie(name: string): void {
+  document.cookie = `${name}=; Max-Age=0; path=/`;
+}
 
 function getToken(): string | undefined {
-  if (typeof window === 'undefined') return undefined;
-  return Cookies.get('platform_token');
+  return getCookie('platform_token');
 }
 
 async function request<T>(
@@ -25,7 +32,7 @@ async function request<T>(
   });
 
   if (res.status === 401) {
-    Cookies.remove('platform_token');
+    deleteCookie('platform_token');
     if (typeof window !== 'undefined') {
       window.location.href = '/login';
     }
