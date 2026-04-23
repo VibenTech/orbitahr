@@ -13,7 +13,8 @@ version: '3.9'
 x-app-service: &app-service
   restart: unless-stopped
   networks:
-    - worksyncpro
+    - worksyncpro  # internal: DB + Redis
+    - vibentech    # external: reachable by central Caddy
   env_file:
     - .env
 
@@ -38,8 +39,7 @@ services:
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@worksyncpro.com}
       JWT_SECRET: ${JWT_SECRET}
       BASE_DOMAIN: ${BASE_DOMAIN:-worksyncpro.com}
-    ports:
-      - "5000:5000"
+    # ports: ["5000:5000"]  # uncomment for local debugging
 
   platform-api:
     <<: *app-service
@@ -58,8 +58,7 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@worksyncpro.com}
       PLATFORM_NOTIFY_EMAIL: ${PLATFORM_NOTIFY_EMAIL:-}
-    ports:
-      - "4001:4001"
+    # ports: ["4001:4001"]  # uncomment for local debugging
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:4001/health || exit 1"]
       interval: 15s
@@ -80,8 +79,7 @@ services:
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@worksyncpro.com}
-    ports:
-      - "4002:4002"
+    # ports: ["4002:4002"]  # uncomment for local debugging
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:4002/health || exit 1"]
       interval: 15s
@@ -98,8 +96,7 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       NEXT_PUBLIC_PLATFORM_API_URL: ${PLATFORM_API_URL:-http://localhost:4001}
-    ports:
-      - "3003:3003"
+    # ports: ["3003:3003"]  # uncomment for local debugging
 
   tenant-web:
     <<: *app-service
@@ -108,35 +105,14 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       NEXT_PUBLIC_API_URL: ${TENANT_API_URL:-http://localhost:4002}
-    ports:
-      - "3000:3000"
+    # ports: ["3000:3000"]  # uncomment for local debugging
 
-  # ── Reverse Proxy ─────────────────────────────────────────────────
-
-  caddy:
-    build:
-      context: ./infra/caddy
-      dockerfile: Dockerfile
-    container_name: wsp-caddy
-    restart: unless-stopped
-    networks:
-      - worksyncpro
-    ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      ACME_EMAIL: ${ACME_EMAIL}
-      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN}
-    volumes:
-      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-
-volumes:
-  caddy_data:
-  caddy_config:
+  # ── Reverse proxy removed — traffic now routed by central vbt-caddy ──────
 
 networks:
   worksyncpro:
     external: true
     name: worksyncpro
+  vibentech:
+    external: true
+    name: vibentech
