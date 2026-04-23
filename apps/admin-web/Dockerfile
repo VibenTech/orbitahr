@@ -7,7 +7,9 @@ FROM oven/bun:1-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN bun run build
+RUN bun run build && \
+    mkdir -p public && \
+    echo 'window.__ENV = { PLATFORM_API_URL: "http://localhost:4001" };' > public/__ENV.js
 
 FROM oven/bun:1-alpine AS runner
 WORKDIR /app
