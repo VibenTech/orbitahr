@@ -46,13 +46,15 @@ platform-api.worksyncpro.vibentech.com {
 # X-Tenant-Slug before forwarding to tenant-api.
 api.*.worksyncpro.vibentech.com {
   import cloudflare_tls
-  header_up X-Tenant-Slug {http.request.host.labels.3}
-  reverse_proxy tenant-api:4002
+  reverse_proxy tenant-api:4002 {
+    header_up X-Tenant-Slug {http.request.host.labels.3}
+  }
 }
 
 # ── Tenant web app — <slug>.worksyncpro.vibentech.com ────────────────
 *.worksyncpro.vibentech.com {
   import cloudflare_tls
-  header_up X-Tenant-Slug {http.request.host.labels.3}
-  reverse_proxy tenant-web:3000
+  reverse_proxy tenant-web:3000 {
+    header_up X-Tenant-Slug {http.request.host.labels.3}
+  }
 }
