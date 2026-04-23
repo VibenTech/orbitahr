@@ -1,7 +1,9 @@
 import Cookies from 'js-cookie';
 
 const BASE_URL =
-  process.env['NEXT_PUBLIC_PLATFORM_API_URL'] || 'http://localhost:4001';
+  (typeof window !== 'undefined'
+    ? (window as unknown as { __ENV?: { PLATFORM_API_URL?: string } }).__ENV?.PLATFORM_API_URL
+    : process.env['PLATFORM_API_URL']) || 'http://localhost:4001';
 
 function getToken(): string | undefined {
   if (typeof window === 'undefined') return undefined;
