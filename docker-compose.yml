@@ -93,6 +93,7 @@ services:
     container_name: wsp-platform-web
     environment:
       NODE_ENV: ${NODE_ENV:-production}
+      HOSTNAME: "0.0.0.0"
       NEXT_PUBLIC_PLATFORM_API_URL: ${PLATFORM_API_URL:-http://localhost:4001}
     # ports: ["3003:3003"]  # uncomment for local debugging
 
@@ -102,6 +103,7 @@ services:
     container_name: wsp-tenant-web
     environment:
       NODE_ENV: ${NODE_ENV:-production}
+      HOSTNAME: "0.0.0.0"
       NEXT_PUBLIC_API_URL: ${TENANT_API_URL:-http://localhost:4002}
     # ports: ["3000:3000"]  # uncomment for local debugging
 
