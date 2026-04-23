@@ -18,8 +18,32 @@ export default function DemoPage() {
   const handleSubmit = async (e:React.FormEvent) => {
     e.preventDefault()
     setStatus("loading")
-    await new Promise(r=>setTimeout(r,2000))
-    setStatus("success")
+    try {
+      const baseUrl = (window as unknown as { __ENV?: { PLATFORM_API_URL?: string } }).__ENV?.PLATFORM_API_URL || 'http://localhost:4001'
+      const res = await fetch(`${baseUrl}/api/public/demo`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contactName: form.name,
+          email: form.email,
+          companyName: form.company,
+          companySize: teamSize || undefined,
+          message: [
+            form.role ? `Role: ${form.role}` : "",
+            interests.length ? `Interests: ${interests.join(", ")}` : "",
+            form.message,
+          ].filter(Boolean).join("\n") || undefined,
+        }),
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error((data as any).error || "Something went wrong")
+      }
+      setStatus("success")
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Something went wrong. Please try again.")
+      setStatus("idle")
+    }
   }
 
   return (
