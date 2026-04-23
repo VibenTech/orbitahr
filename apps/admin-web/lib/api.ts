@@ -1,6 +1,8 @@
-const BASE_URL =
-  (window as unknown as { __ENV?: { PLATFORM_API_URL?: string } }).__ENV?.PLATFORM_API_URL
-  || 'http://localhost:4001';
+function getBaseUrl(): string {
+  if (typeof window === 'undefined') return 'http://localhost:4001';
+  return (window as unknown as { __ENV?: { PLATFORM_API_URL?: string } }).__ENV?.PLATFORM_API_URL
+    || 'http://localhost:4001';
+}
 
 function getCookie(name: string): string | undefined {
   return document.cookie
@@ -22,7 +24,7 @@ async function request<T>(
   options: RequestInit = {},
 ): Promise<T> {
   const token = getToken();
-  const res = await fetch(`${BASE_URL}${path}`, {
+  const res = await fetch(`${getBaseUrl()}${path}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
