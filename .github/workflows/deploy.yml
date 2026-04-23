@@ -289,24 +289,22 @@ jobs:
             export REGISTRY="ghcr.io"
             export IMAGE_PREFIX="$(echo "${REPO_OWNER}/worksyncpro" | tr '[:upper:]' '[:lower:]')"
 
+            COMPOSE="docker compose -f docker-compose.yml -f docker-compose.infra.yml --env-file .env"
+
             echo "[deploy] Pulling app images (tag=latest)…"
-            docker compose --env-file .env pull \
+            $COMPOSE pull \
               provisioning-engine platform-api tenant-api platform-web tenant-web
 
             echo "[deploy] Restarting backends…"
-            docker compose --env-file .env up -d --no-deps \
+            $COMPOSE up -d --no-deps \
               provisioning-engine platform-api tenant-api
 
             echo "[deploy] Waiting 15s for backends to become healthy…"
             sleep 15
 
             echo "[deploy] Restarting frontends…"
-            docker compose --env-file .env up -d --no-deps \
+            $COMPOSE up -d --no-deps \
               platform-web tenant-web
 
-            echo "[deploy] Rebuilding and restarting Caddy…"
-            docker compose --env-file .env build caddy
-            docker compose --env-file .env up -d --no-deps caddy
-
             echo "[deploy] Done."
-            docker compose --env-file .env ps
+            $COMPOSE ps
