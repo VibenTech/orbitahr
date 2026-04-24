@@ -25,7 +25,7 @@ export default function PublicFooter() {
   return (
     <footer style={{ background:"var(--background)", borderTop:"1px solid var(--border)", padding:"4rem 0 2rem" }}>
       <div className="container">
-        <div style={{ display:"grid", gridTemplateColumns:"2fr repeat(2,1fr)", gap:"3rem", marginBottom:"3rem" }}>
+        <div className="grid-footer" style={{ gap:"3rem", marginBottom:"3rem" }}>
           {/* Brand */}
           <div>
             <Link href="/" style={{ display:"inline-flex", alignItems:"center", gap:"0.625rem", textDecoration:"none", marginBottom:"1rem" }}>

@@ -47,9 +47,9 @@ export default function DemoPage() {
   }
 
   return (
-    <div style={{ display:"flex",minHeight:"100vh",paddingTop:"4.5rem" }}>
+    <div className="demo-layout" style={{ display:"flex",minHeight:"100vh",paddingTop:"4.5rem" }}>
       {/* Left panel */}
-      <div style={{ width:"45%",background:"var(--background)",borderRight:"1px solid var(--border)",padding:"4rem 3rem",display:"flex",flexDirection:"column",position:"sticky",top:"4.5rem",height:"calc(100vh - 4.5rem)",overflowY:"auto",flexShrink:0 }}>
+      <div className="demo-left" style={{ width:"45%",background:"var(--background)",borderRight:"1px solid var(--border)",padding:"4rem 3rem",display:"flex",flexDirection:"column",position:"sticky",top:"4.5rem",height:"calc(100vh - 4.5rem)",overflowY:"auto",flexShrink:0 }}>
         <div style={{ position:"absolute",top:"20%",right:"0",width:"300px",height:"250px",background:"radial-gradient(ellipse, var(--primary-glow) 0%, transparent 70%)",filter:"blur(40px)",pointerEvents:"none" }}/>
         <div style={{ position:"relative",zIndex:2 }}>
           <Link href="/" style={{ display:"inline-flex",alignItems:"center",gap:"0.5rem",marginBottom:"2.5rem",textDecoration:"none" }}>
@@ -108,7 +108,7 @@ export default function DemoPage() {
       </div>
 
       {/* Right panel: form */}
-      <div style={{ flex:1,background:"var(--surface)",padding:"4rem 3rem",overflowY:"auto" }}>
+      <div className="demo-right" style={{ flex:1,background:"var(--surface)",padding:"4rem 3rem",overflowY:"auto" }}>
         {status==="success"?(
           <div style={{ display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",height:"100%",textAlign:"center",paddingTop:"4rem" }}>
             <div style={{ width:"5rem",height:"5rem",borderRadius:"50%",background:"var(--primary-glow)",border:"1px solid color-mix(in srgb, var(--primary) 30%, transparent)",display:"flex",alignItems:"center",justifyContent:"center",marginBottom:"1.5rem" }}>
@@ -124,7 +124,7 @@ export default function DemoPage() {
           <form onSubmit={handleSubmit} style={{ maxWidth:"36rem",margin:"0 auto",display:"flex",flexDirection:"column",gap:"1.5rem" }}>
             <h3 className="font-serif" style={{ fontSize:"1.5rem",color:"var(--text-primary)",marginBottom:"0.5rem" }}>Tell us about yourself</h3>
 
-            <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:"1rem" }}>
+            <div className="grid-form-2col" style={{ gap:"1rem" }}>
               <div className="field-wrap">
                 <input className="form-input" type="text" placeholder=" " required value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))}/>
                 <label>Full name *</label>
@@ -135,7 +135,7 @@ export default function DemoPage() {
               </div>
             </div>
 
-            <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:"1rem" }}>
+            <div className="grid-form-2col" style={{ gap:"1rem" }}>
               <div className="field-wrap">
                 <input className="form-input" type="text" placeholder=" " required value={form.company} onChange={e=>setForm(f=>({...f,company:e.target.value}))}/>
                 <label>Company name *</label>

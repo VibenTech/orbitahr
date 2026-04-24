@@ -407,7 +407,7 @@ export default function HomePage() {
               {/* Dashboard body */}
               <div style={{ padding: "1.25rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
                 {/* Stat cards row */}
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "0.75rem" }}>
+                <div className="grid-stats" style={{ gap: "0.75rem" }}>
                   {[
                     { label: "Total Employees", value: "1,284", trend: "+12", icon: Users },
                     { label: "On Leave Today", value: "23", trend: "+3", icon: Calendar },
@@ -436,7 +436,7 @@ export default function HomePage() {
                 </div>
 
                 {/* Chart + table row */}
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: "0.75rem" }}>
+                <div className="grid-chart-table" style={{ gap: "0.75rem" }}>
                   {/* Mini bar chart */}
                   <div style={{
                     background: "var(--background)", border: "1px solid var(--border)",
@@ -585,8 +585,8 @@ export default function HomePage() {
 
         {/* Stats row */}
         <div
-          className="container"
-          style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: "1rem", marginTop: "2.5rem", textAlign: "center" }}
+          className="container grid-stats"
+          style={{ gap: "1rem", marginTop: "2.5rem", textAlign: "center" }}
         >
           {[
             { label: "HR teams worldwide", value: 10000, suffix: "+" },
@@ -607,7 +607,7 @@ export default function HomePage() {
       {/* ══════════════════════════════════════════════════════
           FEATURES — Alternating rows
       ══════════════════════════════════════════════════════ */}
-      <section style={{ background: "var(--background)", padding: "6rem 0" }}>
+      <section className="section-responsive" style={{ background: "var(--background)", padding: "6rem 0" }}>
         <div className="container">
           <div className="reveal" style={{ textAlign: "center", marginBottom: "4rem" }}>
             <span className="section-badge" style={{ marginBottom: "1rem" }}>Platform features</span>
@@ -649,12 +649,9 @@ export default function HomePage() {
           ].map(({ icon: Icon, title, desc, bullets, mockupType, flip }, i) => (
             <div
               key={i}
-              className="reveal"
+              className="reveal grid-feature-row"
               style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr",
                 gap: "4rem",
-                alignItems: "center",
                 marginBottom: "5rem",
                 direction: flip ? "rtl" : "ltr",
               }}
@@ -805,7 +802,7 @@ export default function HomePage() {
           ))}
 
           {/* Feature card grid */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "1rem", marginTop: "2rem" }}>
+          <div className="grid-3col" style={{ gap: "1rem", marginTop: "2rem" }}>
             {[
               { icon: Shield, title: "Enterprise Security", desc: "SOC 2 Type II certified. Role-based access, SSO, audit logs, and zero-trust architecture." },
               { icon: Globe, title: "Multi-Country Payroll", desc: "Handle statutory requirements, tax tables, and compliance across 50+ countries out of the box." },
@@ -845,7 +842,7 @@ export default function HomePage() {
       {/* ══════════════════════════════════════════════════════
           HOW IT WORKS — 3-step timeline
       ══════════════════════════════════════════════════════ */}
-      <section style={{ background: "var(--surface)", padding: "6rem 0", borderTop: "1px solid var(--border)" }}>
+      <section className="section-responsive" style={{ background: "var(--surface)", padding: "6rem 0", borderTop: "1px solid var(--border)" }}>
         <div className="container">
           <div className="reveal" style={{ textAlign: "center", marginBottom: "4rem" }}>
             <span className="section-badge" style={{ marginBottom: "1rem" }}>How it works</span>
@@ -855,9 +852,9 @@ export default function HomePage() {
             </h2>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "2rem", position: "relative" }}>
+          <div className="grid-3col" style={{ gap: "2rem", position: "relative" }}>
             {/* Connecting line */}
-            <div style={{
+            <div className="steps-connector" style={{
               position: "absolute", top: "1.75rem", left: "calc(16.67% + 1rem)", right: "calc(16.67% + 1rem)",
               height: "2px",
               background: `linear-gradient(90deg, var(--primary) 0%, var(--primary) var(--progress, 0%), var(--border) var(--progress, 0%), var(--border) 100%)`,
@@ -895,7 +892,7 @@ export default function HomePage() {
       {/* ══════════════════════════════════════════════════════
           TESTIMONIALS
       ══════════════════════════════════════════════════════ */}
-      <section style={{ background: "var(--background)", padding: "6rem 0", borderTop: "1px solid var(--border)" }}>
+      <section className="section-responsive" style={{ background: "var(--background)", padding: "6rem 0", borderTop: "1px solid var(--border)" }}>
         <div className="container">
           <div className="reveal" style={{ textAlign: "center", marginBottom: "4rem" }}>
             <span className="section-badge" style={{ marginBottom: "1rem" }}>Loved by HR teams</span>
@@ -904,7 +901,7 @@ export default function HomePage() {
             </h2>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "1.25rem" }}>
+          <div className="grid-testimonials" style={{ gap: "1.25rem" }}>
             <TestimonialCard
               quote="We cut our monthly payroll processing time from two days to under two hours. WorkSyncPro just works — no consultants, no custom dev, no drama."
               name="Rachel Kim" role="Head of People" company="Axiom Labs"
@@ -934,7 +931,7 @@ export default function HomePage() {
       {/* ══════════════════════════════════════════════════════
           PRICING PREVIEW
       ══════════════════════════════════════════════════════ */}
-      <section style={{ background: "var(--background)", padding: "6rem 0", borderTop: "1px solid var(--border)" }}>
+      <section className="section-responsive" style={{ background: "var(--background)", padding: "6rem 0", borderTop: "1px solid var(--border)" }}>
         <div className="container">
           <div className="reveal" style={{ textAlign: "center", marginBottom: "3rem" }}>
             <span className="section-badge" style={{ marginBottom: "1rem" }}>Transparent pricing</span>
@@ -971,7 +968,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "1.25rem", alignItems: "center" }}>
+          <div className="grid-pricing" style={{ gap: "1.25rem" }}>
             {[
               {
                 name: "Starter", price: annual ? 7 : 9, tag: "For small teams",

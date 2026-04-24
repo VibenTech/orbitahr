@@ -237,7 +237,7 @@ export default function FeaturesPage() {
       {/* Feature sections */}
       {features.map(({id,icon:Icon,label,title,subtitle,desc,bullets,mockup,flip},i)=>(
         <section key={id} id={id} style={{ background:i%2===0?"var(--background)":"var(--surface)",padding:"5rem 0",borderTop:"1px solid var(--border)" }}>
-          <div className="container" style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:"4rem",alignItems:"center",direction:flip?"rtl":"ltr" }}>
+          <div className="container grid-feature-row" style={{ gap:"4rem",direction:flip?"rtl":"ltr" }}>
             <div className="reveal delay-1" style={{ direction:"ltr" }}>
               <div style={{ display:"flex",alignItems:"center",gap:"0.75rem",marginBottom:"1.25rem" }}>
                 <div style={{ width:"3rem",height:"3rem",borderRadius:"1rem",background:"var(--primary-glow)",border:"1px solid color-mix(in srgb, var(--primary) 25%, transparent)",display:"flex",alignItems:"center",justifyContent:"center",transition:"transform 0.4s var(--ease-spring),box-shadow 0.3s" }}

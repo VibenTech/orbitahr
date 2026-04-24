@@ -66,7 +66,7 @@ export default function AboutPage() {
 
       {/* Mission + values */}
       <section style={{ background:"var(--surface)",padding:"5rem 0",borderTop:"1px solid var(--border)" }}>
-        <div className="container" style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:"4rem",alignItems:"start" }}>
+        <div className="container grid-2col" style={{ gap:"4rem",alignItems:"start" }}>
           <div className="reveal">
             <span className="section-badge" style={{ marginBottom:"1.25rem" }}>Mission & vision</span>
             <h2 className="font-serif" style={{ fontSize:"clamp(1.75rem,3vw,2.5rem)",color:"var(--text-primary)",lineHeight:1.2,marginBottom:"1.25rem" }}>
@@ -83,7 +83,7 @@ export default function AboutPage() {
             </p>
           </div>
           <div>
-            <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:"1rem" }}>
+            <div className="grid-2col-sm" style={{ gap:"1rem" }}>
               {[
                 {icon:Heart,title:"People-first",desc:"Every design decision starts with the question: does this make life better for the employee?"},
                 {icon:Zap,title:"Relentless craft",desc:"We obsess over details. If something feels clunky, we don't ship it until it sings."},
@@ -106,7 +106,7 @@ export default function AboutPage() {
       {/* Stats — primary-dark bg */}
       <section style={{ background:"var(--primary-dark)",padding:"5rem 0" }}>
         <div className="container">
-          <div style={{ display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:"2rem",textAlign:"center" }}>
+          <div className="grid-4col" style={{ gap:"2rem",textAlign:"center" }}>
             {[
               {label:"HR teams worldwide",to:10000,suffix:"+"},
               {label:"Employees managed",to:500,suffix:"K+"},
@@ -131,7 +131,7 @@ export default function AboutPage() {
             <span className="section-badge" style={{ marginBottom:"1rem" }}>The team</span>
             <h2 className="font-serif" style={{ fontSize:"clamp(1.75rem,3vw,2.5rem)",color:"var(--text-primary)" }}>Meet the people behind WorkSyncPro</h2>
           </div>
-          <div style={{ display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:"1.25rem" }}>
+          <div className="grid-4col" style={{ gap:"1.25rem" }}>
             {[
               {init:"AP",name:"Arjun Patel",title:"Co-founder & CEO",bio:"Former VP People at Stripe. 15 years building HR systems at scale. Believes the best HR tech is the kind employees forget is there."},
               {init:"LP",name:"Lauren Park",title:"Co-founder & CTO",bio:"Ex-Palantir engineer. Led infrastructure teams at 3 unicorns. Obsessed with distributed systems that never go down."},

@@ -30,9 +30,9 @@ export default function PrivacyPage() {
 
   return (
     <div style={{ background:"var(--surface)",paddingTop:"5rem",minHeight:"100vh" }}>
-      <div className="container" style={{ display:"grid",gridTemplateColumns:"240px 1fr",gap:"4rem",alignItems:"start",paddingTop:"3rem",paddingBottom:"5rem" }}>
+      <div className="container grid-legal" style={{ gap:"4rem",paddingTop:"3rem",paddingBottom:"5rem" }}>
         {/* Sticky TOC */}
-        <nav style={{ position:"sticky",top:"6rem" }}>
+        <nav className="legal-toc" style={{ position:"sticky",top:"6rem" }}>
           <p style={{ fontSize:"0.6875rem",fontWeight:700,textTransform:"uppercase",letterSpacing:"0.1em",color:"var(--text-muted)",fontFamily:"monospace",marginBottom:"1rem" }}>Contents</p>
           <ul style={{ listStyle:"none",padding:0,display:"flex",flexDirection:"column",gap:"2px" }}>
             {sections.map(({id,title})=>(

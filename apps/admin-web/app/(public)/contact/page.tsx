@@ -50,7 +50,7 @@ export default function ContactPage() {
       {/* Two-column layout */}
       <section style={{ background:"var(--surface)",padding:"4rem 0 6rem",borderTop:"1px solid var(--border)" }}>
         <div className="container">
-          <div style={{ display:"grid",gridTemplateColumns:"2fr 3fr",gap:"4rem",alignItems:"start" }}>
+          <div className="grid-contact" style={{ gap:"4rem" }}>
             {/* Left: contact info */}
             <div className="reveal">
               <h2 className="font-serif" style={{ fontSize:"1.5rem",color:"var(--text-primary)",marginBottom:"2rem" }}>Contact information</h2>
@@ -109,7 +109,7 @@ export default function ContactPage() {
                   </div>
                 ):(
                   <form onSubmit={handleSubmit} style={{ display:"flex",flexDirection:"column",gap:"1.25rem" }}>
-                    <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:"1rem" }}>
+                    <div className="grid-form-2col" style={{ gap:"1rem" }}>
                       <div className="field-wrap">
                         <input className="form-input" type="text" placeholder=" " required value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))}/>
                         <label>Full name</label>

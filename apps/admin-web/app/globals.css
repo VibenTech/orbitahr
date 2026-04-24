@@ -506,6 +506,184 @@ body {
   outline-offset: 3px;
 }
 
+/* ─── Responsive grid utilities ──────────────────────────────── */
+
+/* 4-col stat grid → 2-col on mobile */
+.grid-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+@media (max-width: 640px) {
+  .grid-stats { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* Mini chart | table row → stacked on mobile */
+.grid-chart-table {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+}
+@media (max-width: 640px) {
+  .grid-chart-table { grid-template-columns: 1fr; }
+}
+
+/* Feature alternating rows: text | mockup → stacked on mobile */
+.grid-feature-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+}
+@media (max-width: 768px) {
+  .grid-feature-row {
+    grid-template-columns: 1fr;
+    gap: 2rem !important;
+  }
+}
+
+/* Generic 3-col grid → 1-col on mobile */
+.grid-3col {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+@media (max-width: 768px) {
+  .grid-3col { grid-template-columns: 1fr; }
+}
+
+/* Testimonials 3-col → 1-col on mobile */
+.grid-testimonials {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+@media (max-width: 768px) {
+  .grid-testimonials { grid-template-columns: 1fr; }
+}
+
+/* Pricing 3-col → centered single column on mobile */
+.grid-pricing {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+}
+@media (max-width: 768px) {
+  .grid-pricing {
+    grid-template-columns: 1fr;
+    max-width: 26rem;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+/* Footer: brand + 2 nav cols → stacked on mobile */
+.grid-footer {
+  display: grid;
+  grid-template-columns: 2fr repeat(2, 1fr);
+}
+@media (max-width: 640px) {
+  .grid-footer { grid-template-columns: 1fr; gap: 2rem !important; }
+}
+
+/* Hero floating badges overflow on narrow viewports — hide them */
+@media (max-width: 768px) {
+  .hero-badge1,
+  .hero-badge2 { display: none !important; }
+}
+
+/* Steps connecting line doesn't make sense in single-column layout */
+@media (max-width: 768px) {
+  .steps-connector { display: none; }
+}
+
+/* Section vertical padding on mobile */
+@media (max-width: 640px) {
+  .section-responsive { padding-top: 3.5rem !important; padding-bottom: 3.5rem !important; }
+}
+
+/* ─── Additional responsive grids ───────────────────────────── */
+
+/* Generic 2-col → 1-col on ≤768px */
+.grid-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+@media (max-width: 768px) {
+  .grid-2col { grid-template-columns: 1fr; }
+}
+
+/* Compact 2-col (value/stat cards) → 1-col on ≤640px */
+.grid-2col-sm {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+@media (max-width: 640px) {
+  .grid-2col-sm { grid-template-columns: 1fr; }
+}
+
+/* 4-col → 2-col on ≤1024px → 1-col on ≤640px */
+.grid-4col {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+@media (max-width: 1024px) {
+  .grid-4col { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 640px) {
+  .grid-4col { grid-template-columns: 1fr; }
+}
+
+/* Contact: 2fr 3fr → 1-col on ≤768px */
+.grid-contact {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  align-items: start;
+}
+@media (max-width: 768px) {
+  .grid-contact { grid-template-columns: 1fr; }
+}
+
+/* Inline form field pair → stacked on ≤640px */
+.grid-form-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+@media (max-width: 640px) {
+  .grid-form-2col { grid-template-columns: 1fr; }
+}
+
+/* Legal pages: sticky TOC + article → TOC hidden on mobile */
+.grid-legal {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  align-items: start;
+}
+@media (max-width: 768px) {
+  .grid-legal { grid-template-columns: 1fr; }
+  .legal-toc { display: none; }
+}
+
+/* Demo page: 2-panel side-by-side → stacked on mobile */
+@media (max-width: 768px) {
+  .demo-layout { flex-direction: column !important; }
+  .demo-left {
+    width: 100% !important;
+    position: static !important;
+    height: auto !important;
+    padding: 2rem 1.25rem !important;
+    border-right: none !important;
+    border-bottom: 1px solid var(--border) !important;
+  }
+  .demo-right { padding: 2rem 1.25rem !important; }
+}
+
+/* Pricing: reset card scale transforms in single-column layout */
+@media (max-width: 768px) {
+  .grid-pricing { align-items: start !important; }
+  .grid-pricing > * { transform: none !important; }
+}
+
+/* iOS Safari: prevent zoom on input focus (requires ≥16px font) */
+@media (max-width: 640px) {
+  .form-input { font-size: 1rem; }
+}
+
 /* ─── Reduced motion ─────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

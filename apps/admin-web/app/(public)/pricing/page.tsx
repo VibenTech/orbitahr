@@ -112,7 +112,7 @@ export default function PricingPage() {
       {/* ── Pricing cards ────────────────────────────────── */}
       <section style={{ background:"var(--surface)",padding:"3rem 0 5rem",borderTop:"1px solid var(--border)" }}>
         <div className="container">
-          <div style={{ display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:"1.5rem",alignItems:"center" }}>
+          <div className="grid-pricing" style={{ gap:"1.5rem" }}>
             {plans.map(({name,monthlyPrice,annualPrice,tag,featured,cta,href},i)=>(
               <div key={i} className={`reveal card-glow delay-${i+1} ${featured?"conic-border":""}`}
                 style={{ background:"var(--surface)",border:featured?"none":"1px solid var(--border)",borderRadius:"1.125rem",padding:"2.25rem",position:"relative",transform:featured?"scale(1.05)":undefined,boxShadow:featured?"var(--glow-hover)":undefined }}>
@@ -226,7 +226,7 @@ export default function PricingPage() {
       {/* ── Trust strip ──────────────────────────────────── */}
       <section style={{ background:"var(--background)",padding:"4rem 0",borderTop:"1px solid var(--border)" }}>
         <div className="container">
-          <div style={{ display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:"2rem" }}>
+          <div className="grid-3col" style={{ gap:"2rem" }}>
             {[
               {icon:RefreshCw,title:"Cancel anytime",desc:"No long-term contracts. Cancel or downgrade at any point — your data stays yours."},
               {icon:Shield,title:"No hidden fees",desc:"The price you see is the price you pay. No setup fees, no per-module charges."},
