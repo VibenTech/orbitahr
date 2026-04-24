@@ -5,12 +5,12 @@ import { redirectToLogin } from './auth-redirect'
 function getBaseUrl(): string {
   if (typeof window === 'undefined') return 'http://localhost:4002';
 
-  const { protocol, hostname } = window.location;
+  const { hostname } = window.location;
   const parts = hostname.split('.');
 
-  // Production: acme.worksyncpro.vibentech.com → https://api.acme.worksyncpro.vibentech.com
+  // Production: same origin — Caddy routes /api/* to tenant-api
   if (parts.length >= 3) {
-    return `${protocol}//api.${hostname}`;
+    return window.location.origin;
   }
 
   // Local dev fallback
