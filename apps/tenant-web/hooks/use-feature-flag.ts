@@ -1,10 +1,9 @@
 'use client'
 
 import { useEffect } from 'react'
+import Cookies from 'js-cookie'
 import { useFeatureStore } from '@/lib/stores/feature-store'
 import { useAuthStore } from '@/lib/stores/auth-store'
-
-const API_BASE_URL = process.env['NEXT_PUBLIC_API_URL'] || 'http://localhost:4002'
 
 // Loads tenant features from the API (once per session) and exposes helpers.
 export function useTenantFeatures() {
@@ -17,18 +16,18 @@ export function useTenantFeatures() {
     const token = getToken()
     if (!token) return
 
-    // Determine tenant slug the same way api.ts does
-    let tenantSlug = ''
-    if (typeof window !== 'undefined') {
-      const { default: Cookies } = require('js-cookie') as typeof import('js-cookie')
-      tenantSlug = Cookies.get('tenant_slug') || ''
-      if (!tenantSlug) {
-        const parts = window.location.hostname.split('.')
-        if (parts.length >= 3) tenantSlug = parts[0]!
-      }
+    // Mirror the same slug + base-URL logic as api.ts so the request goes to the right origin
+    let tenantSlug = Cookies.get('tenant_slug') || ''
+    if (!tenantSlug) {
+      const parts = window.location.hostname.split('.')
+      if (parts.length >= 3) tenantSlug = parts[0]!
     }
 
-    fetch(`${API_BASE_URL}/api/tenant/features`, {
+    const apiBase = window.location.hostname.split('.').length >= 3
+      ? window.location.origin
+      : (process.env['NEXT_PUBLIC_API_URL'] || 'http://localhost:4002')
+
+    fetch(`${apiBase}/api/tenant/features`, {
       headers: {
         Authorization: `Bearer ${token}`,
         ...(tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : {}),
