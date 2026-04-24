@@ -12,7 +12,6 @@ import Redis from 'ioredis';
 import morgan from 'morgan';
 import { config } from './config/server';
 import { setupSwagger } from './config/swagger';
-import { checkDatabaseSchema } from './utils/db-setup';
 
 // Routes
 import attendanceApprovalRoutes from './routes/attendance-approval';
@@ -78,19 +77,12 @@ app.use('/api', requireActiveTenant as unknown as express.RequestHandler);
 // ── Health (no tenant context needed) ────────────────────────────────────────
 app.get('/health', async (_req, res) => {
   try {
-    const dbStatus = await checkDatabaseSchema();
-    const healthy = dbStatus.isConnected && dbStatus.hasSchema && dbStatus.tablesExist;
-    res.status(healthy ? 200 : 503).json({
-      success: healthy,
-      message: healthy ? 'WorkSyncPro Tenant API is running' : 'Database issues detected',
+    await masterPrisma.$queryRaw`SELECT 1`;
+    res.status(200).json({
+      success: true,
+      message: 'WorkSyncPro Tenant API is running',
       timestamp: new Date().toISOString(),
       environment: config.nodeEnv,
-      database: {
-        connected: dbStatus.isConnected,
-        schema_ready: dbStatus.hasSchema,
-        tables_exist: dbStatus.tablesExist,
-        error: dbStatus.error ?? null,
-      },
     });
   } catch (err) {
     res.status(503).json({
@@ -101,12 +93,6 @@ app.get('/health', async (_req, res) => {
   }
 });
 
-if (config.isDevelopment) {
-  app.get('/dev/db-status', async (_req, res) => {
-    const dbStatus = await checkDatabaseSchema();
-    res.json({ success: true, database: dbStatus });
-  });
-}
 
 setupSwagger(app);
 
