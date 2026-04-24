@@ -52,137 +52,128 @@ export function NewTenantModal({ onClose, onCreated }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between px-6 py-4 border-b">
-          <h2 className="text-lg font-semibold text-gray-900">Provision New Tenant</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-700">
-            <X className="h-5 w-5" />
+    <div className="admin-modal-overlay">
+      <div className="admin-modal">
+        <div className="admin-modal-header">
+          <div>
+            <div className="admin-modal-title">Provision New Tenant</div>
+            <div className="admin-modal-subtitle">Creates isolated database & admin account</div>
+          </div>
+          <button onClick={onClose} className="admin-modal-close">
+            <X size={18} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+        <form onSubmit={handleSubmit}>
+          <div className="admin-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.875rem' }}>
+              <div>
+                <label className="admin-label">Company Name *</label>
+                <input
+                  required
+                  value={form.name}
+                  onChange={(e) => set('name', e.target.value)}
+                  className="admin-input"
+                  placeholder="Acme Corp"
+                />
+              </div>
+              <div>
+                <label className="admin-label">Slug * <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(subdomain)</span></label>
+                <input
+                  required
+                  pattern="[a-z0-9-]+"
+                  value={form.slug}
+                  onChange={(e) => set('slug', e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+                  className="admin-input"
+                  placeholder="acme"
+                  style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.875rem' }}
+                />
+              </div>
+            </div>
+
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">
-                Company Name *
-              </label>
+              <label className="admin-label">Admin Email *</label>
               <input
                 required
-                value={form.name}
-                onChange={(e) => set('name', e.target.value)}
-                className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="Acme Corp"
+                type="email"
+                value={form.adminEmail}
+                onChange={(e) => set('adminEmail', e.target.value)}
+                className="admin-input"
+                placeholder="admin@acme.com"
               />
             </div>
+
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">
-                Slug * <span className="text-gray-400">(subdomain)</span>
-              </label>
+              <label className="admin-label">Admin Password *</label>
               <input
                 required
-                pattern="[a-z0-9-]+"
-                value={form.slug}
-                onChange={(e) =>
-                  set('slug', e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))
-                }
-                className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="acme"
+                type="password"
+                minLength={8}
+                value={form.adminPassword}
+                onChange={(e) => set('adminPassword', e.target.value)}
+                className="admin-input"
+                placeholder="Min. 8 characters"
               />
             </div>
-          </div>
 
-          <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">
-              Admin Email *
-            </label>
-            <input
-              required
-              type="email"
-              value={form.adminEmail}
-              onChange={(e) => set('adminEmail', e.target.value)}
-              className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="admin@acme.com"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">
-              Admin Password *
-            </label>
-            <input
-              required
-              type="password"
-              minLength={8}
-              value={form.adminPassword}
-              onChange={(e) => set('adminPassword', e.target.value)}
-              className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Plan</label>
-              <select
-                value={form.plan}
-                onChange={(e) => set('plan', e.target.value)}
-                className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                {PLANS.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Max Users</label>
-              <input
-                type="number"
-                min={1}
-                value={form.maxUsers}
-                onChange={(e) => set('maxUsers', parseInt(e.target.value))}
-                className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-gray-700 mb-2">Features</label>
-            <div className="flex flex-wrap gap-2">
-              {FEATURES.map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => toggleFeature(f)}
-                  className={`px-3 py-1 rounded-full text-xs font-medium border transition ${
-                    form.features.includes(f)
-                      ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-white text-gray-600 border-gray-300 hover:border-blue-400'
-                  }`}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.875rem' }}>
+              <div>
+                <label className="admin-label">Plan</label>
+                <select
+                  value={form.plan}
+                  onChange={(e) => set('plan', e.target.value)}
+                  className="admin-select"
                 >
-                  {f}
-                </button>
-              ))}
+                  {PLANS.map((p) => <option key={p} value={p}>{p}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="admin-label">Max Users</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={form.maxUsers}
+                  onChange={(e) => set('maxUsers', parseInt(e.target.value))}
+                  className="admin-input"
+                />
+              </div>
             </div>
+
+            <div>
+              <label className="admin-label">Features</label>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.125rem' }}>
+                {FEATURES.map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => toggleFeature(f)}
+                    className={`admin-chip${form.features.includes(f) ? ' active' : ''}`}
+                  >
+                    {f}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {error && (
+              <div className="admin-alert-error">
+                <span>⚠</span>
+                {error}
+              </div>
+            )}
           </div>
 
-          {error && <p className="text-red-600 text-sm">{error}</p>}
-
-          <div className="flex gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 border border-gray-300 py-2.5 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
-            >
+          <div className="admin-modal-footer">
+            <button type="button" onClick={onClose} className="admin-btn admin-btn-ghost" style={{ flex: 1 }}>
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="flex-1 bg-blue-600 text-white py-2.5 rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-60 transition flex items-center justify-center gap-2"
+              className="admin-btn admin-btn-primary"
+              style={{ flex: 1 }}
             >
-              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+              {loading && <Loader2 size={15} style={{ animation: 'spin 0.75s linear infinite' }} />}
               {loading ? 'Provisioning…' : 'Create Tenant'}
             </button>
           </div>

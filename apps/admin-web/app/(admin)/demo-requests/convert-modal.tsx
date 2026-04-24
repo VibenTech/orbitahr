@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { api, type DemoRequest } from '@/lib/api';
-import { X, Loader2 } from 'lucide-react';
+import { X, Loader2, Mail, User } from 'lucide-react';
 
 const PLANS = ['STARTER', 'GROWTH', 'ENTERPRISE'];
 const FEATURES = ['attendance', 'payroll', 'leave', 'recruitment', 'communication', 'dev-test'];
@@ -54,111 +54,107 @@ export function ConvertModal({ demoRequest, onClose, onConverted }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between px-6 py-4 border-b">
+    <div className="admin-modal-overlay">
+      <div className="admin-modal">
+        <div className="admin-modal-header">
           <div>
-            <h2 className="text-lg font-semibold text-gray-900">Convert to Tenant</h2>
-            <p className="text-sm text-gray-500 mt-0.5">{demoRequest.companyName}</p>
+            <div className="admin-modal-title">Convert to Tenant</div>
+            <div className="admin-modal-subtitle">{demoRequest.companyName}</div>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-700">
-            <X className="h-5 w-5" />
+          <button onClick={onClose} className="admin-modal-close">
+            <X size={18} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
-          <div className="bg-gray-50 rounded-lg p-3 text-sm space-y-1">
+        <form onSubmit={handleSubmit}>
+          <div className="admin-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            {/* Lead info */}
+            <div className="admin-info-block">
+              <div className="admin-info-row">
+                <Mail size={14} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                <span className="admin-info-key">Admin email:</span>
+                <span className="admin-info-val">{demoRequest.email}</span>
+              </div>
+              <div className="admin-info-row">
+                <User size={14} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                <span className="admin-info-key">Contact:</span>
+                <span className="admin-info-val">{demoRequest.contactName}</span>
+              </div>
+            </div>
+
             <div>
-              <span className="text-gray-500">Admin Email: </span>
-              <span className="font-medium">{demoRequest.email}</span>
+              <label className="admin-label">
+                Tenant Slug * <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(subdomain)</span>
+              </label>
+              <input
+                required
+                pattern="[a-z0-9-]+"
+                value={form.slug}
+                onChange={(e) => set('slug', e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+                className="admin-input"
+                style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.875rem' }}
+              />
             </div>
+
             <div>
-              <span className="text-gray-500">Contact: </span>
-              <span className="font-medium">{demoRequest.contactName}</span>
+              <label className="admin-label">Admin Password *</label>
+              <input
+                required
+                type="password"
+                minLength={8}
+                value={form.adminPassword}
+                onChange={(e) => set('adminPassword', e.target.value)}
+                className="admin-input"
+                placeholder="Min. 8 characters"
+              />
             </div>
-          </div>
 
-          <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">
-              Tenant Slug * <span className="text-gray-400">(subdomain)</span>
-            </label>
-            <input
-              required
-              pattern="[a-z0-9-]+"
-              value={form.slug}
-              onChange={(e) =>
-                set('slug', e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))
-              }
-              className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">
-              Admin Password *
-            </label>
-            <input
-              required
-              type="password"
-              minLength={8}
-              value={form.adminPassword}
-              onChange={(e) => set('adminPassword', e.target.value)}
-              className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="Minimum 8 characters"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">Plan</label>
-            <select
-              value={form.plan}
-              onChange={(e) => set('plan', e.target.value)}
-              className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              {PLANS.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-gray-700 mb-2">Features</label>
-            <div className="flex flex-wrap gap-2">
-              {FEATURES.map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => toggleFeature(f)}
-                  className={`px-3 py-1 rounded-full text-xs font-medium border transition ${
-                    form.features.includes(f)
-                      ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-white text-gray-600 border-gray-300 hover:border-blue-400'
-                  }`}
-                >
-                  {f}
-                </button>
-              ))}
+            <div>
+              <label className="admin-label">Plan</label>
+              <select
+                value={form.plan}
+                onChange={(e) => set('plan', e.target.value)}
+                className="admin-select"
+              >
+                {PLANS.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
             </div>
+
+            <div>
+              <label className="admin-label">Features</label>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.125rem' }}>
+                {FEATURES.map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => toggleFeature(f)}
+                    className={`admin-chip${form.features.includes(f) ? ' active' : ''}`}
+                  >
+                    {f}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {error && (
+              <div className="admin-alert-error">
+                <span>⚠</span>
+                {error}
+              </div>
+            )}
           </div>
 
-          {error && <p className="text-red-600 text-sm">{error}</p>}
-
-          <div className="flex gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 border border-gray-300 py-2.5 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
-            >
+          <div className="admin-modal-footer">
+            <button type="button" onClick={onClose} className="admin-btn admin-btn-ghost" style={{ flex: 1 }}>
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="flex-1 bg-green-600 text-white py-2.5 rounded-lg text-sm font-semibold hover:bg-green-700 disabled:opacity-60 transition flex items-center justify-center gap-2"
+              className="admin-btn admin-btn-success"
+              style={{ flex: 1, fontWeight: 700 }}
             >
-              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+              {loading && <Loader2 size={15} style={{ animation: 'spin 0.75s linear infinite' }} />}
               {loading ? 'Converting…' : 'Convert & Provision'}
             </button>
           </div>

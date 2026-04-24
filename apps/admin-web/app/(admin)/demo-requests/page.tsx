@@ -5,26 +5,34 @@ import { Shell } from '@/components/shell';
 import { api, type DemoRequest } from '@/lib/api';
 import {
   Search,
-  ChevronDown,
   AlertTriangle,
   Mail,
   Building2,
   User,
   Phone,
   ArrowRight,
+  Loader2,
 } from 'lucide-react';
 import { ConvertModal } from './convert-modal';
 
-const STATUS_COLORS: Record<DemoRequest['status'], string> = {
-  NEW: 'bg-blue-100 text-blue-700',
-  CONTACTED: 'bg-yellow-100 text-yellow-700',
-  SCHEDULED: 'bg-purple-100 text-purple-700',
-  CONVERTED: 'bg-green-100 text-green-700',
-  REJECTED: 'bg-red-100 text-red-600',
+const STATUS_BADGE: Record<DemoRequest['status'], string> = {
+  NEW: 'badge-demo-new',
+  CONTACTED: 'badge-demo-contacted',
+  SCHEDULED: 'badge-demo-scheduled',
+  CONVERTED: 'badge-demo-converted',
+  REJECTED: 'badge-demo-rejected',
 };
 
-const STATUS_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: '', label: 'All Statuses' },
+const STATUS_LABELS: Record<DemoRequest['status'], string> = {
+  NEW: 'New',
+  CONTACTED: 'Contacted',
+  SCHEDULED: 'Scheduled',
+  CONVERTED: 'Converted',
+  REJECTED: 'Rejected',
+};
+
+const STATUS_OPTIONS = [
+  { value: '', label: 'All statuses' },
   { value: 'NEW', label: 'New' },
   { value: 'CONTACTED', label: 'Contacted' },
   { value: 'SCHEDULED', label: 'Scheduled' },
@@ -49,74 +57,77 @@ function DemoCard({
     setUpdating(false);
   };
 
+  const canAct = req.status !== 'CONVERTED' && req.status !== 'REJECTED';
+
   return (
-    <div className="bg-white rounded-xl border p-5 space-y-4">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h3 className="font-semibold text-gray-900">{req.companyName}</h3>
-            <span
-              className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLORS[req.status]}`}
-            >
-              {req.status}
+    <div className="admin-demo-card">
+      {/* Header row */}
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.875rem' }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <span style={{ fontWeight: 700, fontSize: '0.9375rem', color: 'var(--text-primary)' }}>
+              {req.companyName}
+            </span>
+            <span className={`admin-badge ${STATUS_BADGE[req.status]}`}>
+              {STATUS_LABELS[req.status]}
             </span>
           </div>
-          <div className="text-xs text-gray-400 mt-0.5">
+          <div className="admin-demo-meta" style={{ marginTop: '0.25rem' }}>
             {new Date(req.createdAt).toLocaleDateString(undefined, {
-              year: 'numeric',
-              month: 'short',
-              day: 'numeric',
+              year: 'numeric', month: 'short', day: 'numeric',
             })}
           </div>
         </div>
-        {req.status !== 'CONVERTED' && req.status !== 'REJECTED' && (
+        {canAct && (
           <button
             onClick={() => onConvert(req)}
-            className="flex items-center gap-1.5 text-xs bg-green-50 text-green-700 px-3 py-1.5 rounded-lg font-medium hover:bg-green-100 transition flex-shrink-0"
+            className="admin-btn admin-btn-success admin-btn-sm"
+            style={{ flexShrink: 0 }}
           >
             Convert
-            <ArrowRight className="h-3 w-3" />
+            <ArrowRight size={12} />
           </button>
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 text-sm">
-        <div className="flex items-center gap-2 text-gray-600">
-          <User className="h-4 w-4 text-gray-400 flex-shrink-0" />
-          {req.contactName}
+      {/* Info grid */}
+      <div className="admin-demo-info-grid">
+        <div className="admin-demo-info-item">
+          <User size={14} style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
+          <span>{req.contactName}</span>
         </div>
-        <div className="flex items-center gap-2 text-gray-600">
-          <Building2 className="h-4 w-4 text-gray-400 flex-shrink-0" />
-          {req.companySize} employees
+        <div className="admin-demo-info-item">
+          <Building2 size={14} style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
+          <span>{req.companySize} employees</span>
         </div>
-        <div className="flex items-center gap-2 text-gray-600">
-          <Mail className="h-4 w-4 text-gray-400 flex-shrink-0" />
-          <a href={`mailto:${req.email}`} className="hover:text-blue-600 hover:underline truncate">
-            {req.email}
-          </a>
+        <div className="admin-demo-info-item">
+          <Mail size={14} style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
+          <a href={`mailto:${req.email}`}>{req.email}</a>
         </div>
         {req.phone && (
-          <div className="flex items-center gap-2 text-gray-600">
-            <Phone className="h-4 w-4 text-gray-400 flex-shrink-0" />
-            {req.phone}
+          <div className="admin-demo-info-item">
+            <Phone size={14} style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
+            <span>{req.phone}</span>
           </div>
         )}
       </div>
 
+      {/* Message */}
       {req.message && (
-        <p className="text-sm text-gray-600 bg-gray-50 rounded-lg p-3 italic">{req.message}</p>
+        <div className="admin-demo-note">{req.message}</div>
       )}
 
+      {/* Notes */}
       {req.notes && (
-        <p className="text-sm text-blue-700 bg-blue-50 rounded-lg p-3">
-          <span className="font-medium">Notes: </span>
-          {req.notes}
-        </p>
+        <div className="admin-demo-admin-note">
+          <strong>Note: </strong>{req.notes}
+        </div>
       )}
 
-      {req.status !== 'CONVERTED' && req.status !== 'REJECTED' && (
-        <div className="flex items-center gap-2 pt-1 border-t">
-          <span className="text-xs text-gray-500">Move to:</span>
+      {/* Pipeline actions */}
+      {canAct && (
+        <div className="admin-demo-actions">
+          <span className="admin-demo-actions-label">Move to:</span>
           {(['CONTACTED', 'SCHEDULED', 'REJECTED'] as const)
             .filter((s) => s !== req.status)
             .map((s) => (
@@ -124,9 +135,11 @@ function DemoCard({
                 key={s}
                 onClick={() => handleStatus(s)}
                 disabled={updating}
-                className="text-xs px-2.5 py-1 rounded-lg border border-gray-200 text-gray-600 hover:border-gray-400 hover:bg-gray-50 transition disabled:opacity-50"
+                className={`admin-badge ${STATUS_BADGE[s]}`}
+                style={{ cursor: 'pointer', border: 'none', background: 'none', padding: '0.25rem 0.625rem' }}
               >
-                {s}
+                {updating && s === req.status && <Loader2 size={10} />}
+                {STATUS_LABELS[s]}
               </button>
             ))}
         </div>
@@ -167,15 +180,11 @@ export default function DemoRequestsPage() {
     }
   }, [page, statusFilter]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(() => { load(); }, [load]);
 
   const handleStatusChange = async (id: string, status: string) => {
     await api.put(`/api/platform/demo-requests/${id}`, { status });
-    setItems((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, status: status as DemoRequest['status'] } : r)),
-    );
+    setItems((prev) => prev.map((r) => (r.id === id ? { ...r, status: status as DemoRequest['status'] } : r)));
   };
 
   const filtered = items.filter(
@@ -189,62 +198,65 @@ export default function DemoRequestsPage() {
 
   return (
     <Shell>
-      <div className="max-w-4xl mx-auto space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Demo Requests</h1>
-          <p className="text-sm text-gray-500 mt-1">{total} total requests</p>
+      <div style={{ maxWidth: '52rem', margin: '0 auto' }}>
+        {/* Header */}
+        <div className="admin-page-header">
+          <div>
+            <h1 className="admin-page-title">Demo Requests</h1>
+            <p className="admin-page-sub">{total} total requests</p>
+          </div>
         </div>
 
-        {/* Filters */}
-        <div className="flex items-center gap-3">
-          <div className="relative flex-1 max-w-xs">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+        {/* Filter bar */}
+        <div className="admin-filter-bar">
+          <div className="admin-search-wrap">
+            <Search size={14} className="admin-search-icon" />
             <input
               type="text"
               placeholder="Search by company, email…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="admin-search-input"
             />
           </div>
-          <div className="relative">
-            <select
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setPage(1);
-              }}
-              className="appearance-none border rounded-lg px-3 py-2 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              {STATUS_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
-          </div>
+          <select
+            value={statusFilter}
+            onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+            className="admin-filter-select"
+          >
+            {STATUS_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
         </div>
 
+        {/* Error */}
         {error && (
-          <div className="flex items-center gap-2 text-red-600 text-sm bg-red-50 border border-red-200 rounded-lg p-4">
-            <AlertTriangle className="h-4 w-4" />
+          <div className="admin-alert-error" style={{ marginBottom: '1.25rem' }}>
+            <AlertTriangle size={16} />
             {error}
           </div>
         )}
 
+        {/* Cards */}
         {loading ? (
-          <div className="space-y-4">
-            {[...Array(3)].map((_, i) => (
-              <div key={i} className="bg-white rounded-xl border p-5 h-40 animate-pulse" />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="admin-card" style={{ padding: '1.25rem', height: 140 }}>
+                <div className="admin-skeleton" style={{ height: '100%', borderRadius: 8 }} />
+              </div>
             ))}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="bg-white rounded-xl border p-10 text-center text-gray-400 text-sm">
-            {search || statusFilter ? 'No requests match your filters.' : 'No demo requests yet.'}
+          <div className="admin-card">
+            <div className="admin-empty">
+              {search || statusFilter
+                ? 'No requests match your filters.'
+                : 'No demo requests yet. Share your demo page to start receiving leads.'}
+            </div>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
             {filtered.map((req) => (
               <DemoCard
                 key={req.id}
@@ -258,21 +270,21 @@ export default function DemoRequestsPage() {
 
         {/* Pagination */}
         {totalPages > 1 && (
-          <div className="flex items-center justify-center gap-3">
+          <div className="admin-pagination">
             <button
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page === 1}
-              className="px-3 py-1.5 border rounded-lg text-sm disabled:opacity-40 hover:bg-gray-50"
+              className="admin-btn admin-btn-ghost admin-btn-sm"
             >
               Previous
             </button>
-            <span className="text-sm text-gray-500">
-              Page {page} of {totalPages}
+            <span className="admin-pagination-info">
+              {page} / {totalPages}
             </span>
             <button
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page === totalPages}
-              className="px-3 py-1.5 border rounded-lg text-sm disabled:opacity-40 hover:bg-gray-50"
+              className="admin-btn admin-btn-ghost admin-btn-sm"
             >
               Next
             </button>
@@ -284,10 +296,7 @@ export default function DemoRequestsPage() {
         <ConvertModal
           demoRequest={convertTarget}
           onClose={() => setConvertTarget(null)}
-          onConverted={() => {
-            setConvertTarget(null);
-            load();
-          }}
+          onConverted={() => { setConvertTarget(null); load(); }}
         />
       )}
     </Shell>

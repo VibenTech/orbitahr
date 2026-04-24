@@ -11,6 +11,8 @@ import {
   LogOut,
   Menu,
   X,
+  Zap,
+  ChevronRight,
 } from 'lucide-react';
 
 const navItems = [
@@ -18,6 +20,10 @@ const navItems = [
   { href: '/tenants', label: 'Tenants', icon: Building2 },
   { href: '/demo-requests', label: 'Demo Requests', icon: InboxIcon },
 ];
+
+function getInitials(str: string) {
+  return str.slice(0, 2).toUpperCase();
+}
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -31,41 +37,44 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }, [restore]);
 
   useEffect(() => {
-    if (ready && !isAuthenticated) {
-      router.replace('/login');
-    }
+    if (ready && !isAuthenticated) router.replace('/login');
   }, [ready, isAuthenticated, router]);
 
   if (!ready || !isAuthenticated) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-pulse text-gray-400 text-sm">Loading…</div>
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--background)' }}>
+        <div className="admin-spinner" />
       </div>
     );
   }
 
+  const currentNav = navItems.find((n) => pathname.startsWith(n.href));
+
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="admin-shell">
       {/* Sidebar */}
-      <aside
-        className={`fixed inset-y-0 left-0 z-50 w-60 bg-gray-900 text-white flex flex-col transition-transform duration-200 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        } lg:relative lg:translate-x-0`}
-      >
+      <aside className={`admin-sidebar${sidebarOpen ? ' open' : ''}`}>
         {/* Logo */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-800">
-          <span className="text-lg font-bold text-blue-400">WorkSyncPro</span>
-          <span className="text-xs bg-gray-700 px-2 py-0.5 rounded text-gray-300">Platform</span>
+        <div className="admin-sidebar-logo">
+          <div className="admin-logo-mark">
+            <Zap size={14} strokeWidth={2.5} />
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="admin-logo-name">WorkSyncPro</div>
+            <div className="admin-logo-badge">Platform</div>
+          </div>
           <button
-            className="lg:hidden text-gray-400 hover:text-white"
+            className="admin-sidebar-close lg:hidden"
             onClick={() => setSidebarOpen(false)}
+            aria-label="Close sidebar"
           >
-            <X className="h-4 w-4" />
+            <X size={16} />
           </button>
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 py-4 px-3 space-y-1">
+        <nav className="admin-nav">
+          <div className="admin-nav-section">Navigation</div>
           {navItems.map(({ href, label, icon: Icon }) => {
             const active = pathname.startsWith(href);
             return (
@@ -73,56 +82,67 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 key={href}
                 href={href}
                 onClick={() => setSidebarOpen(false)}
-                className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  active
-                    ? 'bg-blue-600 text-white'
-                    : 'text-gray-300 hover:bg-gray-800 hover:text-white'
-                }`}
+                className={`admin-nav-item${active ? ' active' : ''}`}
               >
-                <Icon className="h-4 w-4 flex-shrink-0" />
-                {label}
+                <Icon size={16} strokeWidth={active ? 2 : 1.75} />
+                <span>{label}</span>
+                {active && <ChevronRight size={12} className="admin-nav-chevron" />}
               </Link>
             );
           })}
         </nav>
 
-        {/* Bottom user area */}
-        <div className="px-3 py-4 border-t border-gray-800">
-          <div className="text-xs text-gray-400 px-3 mb-2 truncate">{admin?.email}</div>
-          <button
-            onClick={logout}
-            className="flex items-center gap-3 w-full px-3 py-2 rounded-lg text-sm text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
-          >
-            <LogOut className="h-4 w-4" />
-            Sign Out
+        {/* User */}
+        <div className="admin-sidebar-user">
+          <div className="admin-user-avatar">
+            {getInitials(admin?.name || admin?.email || 'AD')}
+          </div>
+          <div className="admin-user-info">
+            <div className="admin-user-name">{admin?.name || 'Admin'}</div>
+            <div className="admin-user-email">{admin?.email}</div>
+          </div>
+          <button onClick={logout} className="admin-logout-btn" title="Sign out">
+            <LogOut size={15} />
           </button>
         </div>
       </aside>
 
-      {/* Overlay for mobile */}
+      {/* Mobile overlay */}
       {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
+        <div className="admin-overlay" onClick={() => setSidebarOpen(false)} />
       )}
 
       {/* Main */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="admin-main">
         {/* Topbar */}
-        <header className="bg-white border-b px-4 py-3 flex items-center gap-3">
+        <header className="admin-topbar">
           <button
-            className="lg:hidden text-gray-500 hover:text-gray-900"
+            className="admin-menu-btn"
             onClick={() => setSidebarOpen(true)}
+            aria-label="Open sidebar"
           >
-            <Menu className="h-5 w-5" />
+            <Menu size={18} />
           </button>
-          <span className="text-sm text-gray-500">
-            {navItems.find((n) => pathname.startsWith(n.href))?.label ?? 'Platform Admin'}
-          </span>
+
+          <div className="admin-breadcrumb">
+            <span className="admin-breadcrumb-root">Platform</span>
+            {currentNav && (
+              <>
+                <ChevronRight size={12} className="admin-breadcrumb-sep" />
+                <span className="admin-breadcrumb-current">{currentNav.label}</span>
+              </>
+            )}
+          </div>
+
+          <div className="admin-topbar-right">
+            <div className="admin-topbar-pill">
+              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e', display: 'inline-block', flexShrink: 0 }} />
+              Live
+            </div>
+          </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-6">{children}</main>
+        <main className="admin-content">{children}</main>
       </div>
     </div>
   );

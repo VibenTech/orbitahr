@@ -5,15 +5,7 @@ import { api, type Tenant } from '@/lib/api';
 import { X, Loader2 } from 'lucide-react';
 
 const PLANS = ['STARTER', 'GROWTH', 'ENTERPRISE'];
-const FEATURES = [
-  'attendance',
-  'payroll',
-  'leave',
-  'recruitment',
-  'communication',
-  'dev-test',
-  'projects',
-];
+const FEATURES = ['attendance', 'payroll', 'leave', 'recruitment', 'communication', 'dev-test', 'projects'];
 
 interface Props {
   tenant: Tenant;
@@ -53,9 +45,7 @@ export function EditTenantModal({ tenant, onClose, onUpdated }: Props) {
         maxUsers: form.maxUsers,
         features: form.features,
       };
-      if (form.customDomain.trim()) {
-        payload['customDomain'] = form.customDomain.trim();
-      }
+      if (form.customDomain.trim()) payload['customDomain'] = form.customDomain.trim();
       const updated = await api.put<Tenant>(`/api/platform/tenants/${tenant.id}`, payload);
       onUpdated(updated);
     } catch (err) {
@@ -66,98 +56,95 @@ export function EditTenantModal({ tenant, onClose, onUpdated }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between px-6 py-4 border-b">
+    <div className="admin-modal-overlay">
+      <div className="admin-modal">
+        <div className="admin-modal-header">
           <div>
-            <h2 className="text-lg font-semibold text-gray-900">Edit Tenant</h2>
-            <p className="text-xs text-gray-400 mt-0.5">{tenant.slug}</p>
+            <div className="admin-modal-title">Edit Tenant</div>
+            <div className="admin-modal-subtitle">{tenant.name} · {tenant.slug}</div>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-700">
-            <X className="h-5 w-5" />
+          <button onClick={onClose} className="admin-modal-close">
+            <X size={18} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Plan</label>
-              <select
-                value={form.plan}
-                onChange={(e) => set('plan', e.target.value)}
-                className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                {PLANS.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
+        <form onSubmit={handleSubmit}>
+          <div className="admin-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.875rem' }}>
+              <div>
+                <label className="admin-label">Plan</label>
+                <select
+                  value={form.plan}
+                  onChange={(e) => set('plan', e.target.value)}
+                  className="admin-select"
+                >
+                  {PLANS.map((p) => <option key={p} value={p}>{p}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="admin-label">Max Users</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={form.maxUsers}
+                  onChange={(e) => set('maxUsers', parseInt(e.target.value))}
+                  className="admin-input"
+                />
+              </div>
             </div>
+
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Max Users</label>
+              <label className="admin-label">
+                Custom Domain <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(optional)</span>
+              </label>
               <input
-                type="number"
-                min={1}
-                value={form.maxUsers}
-                onChange={(e) => set('maxUsers', parseInt(e.target.value))}
-                className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                type="text"
+                value={form.customDomain}
+                onChange={(e) => set('customDomain', e.target.value)}
+                placeholder="hrm.acmecorp.com"
+                className="admin-input"
+                style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.875rem' }}
               />
             </div>
-          </div>
 
-          <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">
-              Custom Domain <span className="text-gray-400">(optional)</span>
-            </label>
-            <input
-              type="text"
-              value={form.customDomain}
-              onChange={(e) => set('customDomain', e.target.value)}
-              placeholder="hrm.acmecorp.com"
-              className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-gray-700 mb-2">Features</label>
-            <div className="flex flex-wrap gap-2">
-              {FEATURES.map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => toggleFeature(f)}
-                  className={`px-3 py-1 rounded-full text-xs font-medium border transition ${
-                    form.features.includes(f)
-                      ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-white text-gray-600 border-gray-300 hover:border-blue-400'
-                  }`}
-                >
-                  {f}
-                </button>
-              ))}
+            <div>
+              <label className="admin-label">Features</label>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.125rem' }}>
+                {FEATURES.map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => toggleFeature(f)}
+                    className={`admin-chip${form.features.includes(f) ? ' active' : ''}`}
+                  >
+                    {f}
+                  </button>
+                ))}
+              </div>
+              <p style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', marginTop: '0.5rem', fontFamily: 'JetBrains Mono, monospace' }}>
+                {form.features.length} feature{form.features.length !== 1 ? 's' : ''} enabled
+              </p>
             </div>
-            <p className="text-xs text-gray-400 mt-1.5">
-              {form.features.length} feature{form.features.length !== 1 ? 's' : ''} enabled
-            </p>
+
+            {error && (
+              <div className="admin-alert-error">
+                <span>⚠</span>
+                {error}
+              </div>
+            )}
           </div>
 
-          {error && <p className="text-red-600 text-sm">{error}</p>}
-
-          <div className="flex gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 border border-gray-300 py-2.5 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
-            >
+          <div className="admin-modal-footer">
+            <button type="button" onClick={onClose} className="admin-btn admin-btn-ghost" style={{ flex: 1 }}>
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="flex-1 bg-blue-600 text-white py-2.5 rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-60 transition flex items-center justify-center gap-2"
+              className="admin-btn admin-btn-primary"
+              style={{ flex: 1 }}
             >
-              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+              {loading && <Loader2 size={15} style={{ animation: 'spin 0.75s linear infinite' }} />}
               {loading ? 'Saving…' : 'Save Changes'}
             </button>
           </div>
