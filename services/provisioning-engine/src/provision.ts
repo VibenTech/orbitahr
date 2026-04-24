@@ -28,10 +28,10 @@ function validateSlug(slug: string): void {
 
 async function pgSuperuserConnect(): Promise<PgClient> {
   const client = new PgClient({
-    host: process.env['POSTGRES_HOST'] ?? 'postgres',
-    port: 5432,
-    user: process.env['POSTGRES_SUPERUSER'],
-    password: process.env['POSTGRES_SUPERUSER_PASSWORD'],
+    host: process.env['TENANT_DB_HOST'] ?? 'tenant-db',
+    port: parseInt(process.env['TENANT_DB_PORT'] ?? '5432'),
+    user: process.env['TENANT_DB_USER'],
+    password: process.env['TENANT_DB_PASSWORD'],
     database: 'postgres',
   });
   await client.connect();
@@ -65,7 +65,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
   const secretsDir = process.env['SECRETS_DIR'] ?? '/run/secrets/tenants';
   const secretsPath = path.join(secretsDir, `${slug}.env`);
   const dbPassword = generateSecurePassword(32);
-  const databaseUrl = `postgresql://${dbUser}:${encodeURIComponent(dbPassword)}@${process.env['POSTGRES_HOST'] ?? 'postgres'}:5432/${dbName}`;
+  const databaseUrl = `postgresql://${dbUser}:${encodeURIComponent(dbPassword)}@${process.env['TENANT_DB_HOST'] ?? 'tenant-db'}:${process.env['TENANT_DB_PORT'] ?? '5432'}/${dbName}`;
 
   let pgClient: PgClient | null = null;
   let tenantCreated = false;
