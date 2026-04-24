@@ -1,34 +1,35 @@
-FROM oven/bun:1-alpine
-
+FROM oven/bun:1-alpine AS deps
 WORKDIR /app
-
-
-RUN apk add --no-cache libc6-compat
-
-# Copy package files
-COPY package.json ./
+COPY package.json bun.lock* ./
 RUN bun install
 
-
-# Copy source code
+FROM oven/bun:1-alpine AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+RUN bun run build && \
+    mkdir -p public && \
+    echo 'window.__ENV = { TENANT_API_URL: "http://localhost:4002" };' > public/__ENV.js
 
-# Accept build arguments for environment variables
-ARG NEXT_PUBLIC_API_URL
-ARG NEXT_PUBLIC_APP_URL
+FROM oven/bun:1-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
 
-# Set environment variables for build time
-ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
-ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 nextjs
 
-# Build the Next.js app (environment variables will be available at build time)
-RUN bun run build
-# Expose port
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --chown=nextjs:nodejs docker-entrypoint.sh ./docker-entrypoint.sh
+RUN chmod +x ./docker-entrypoint.sh
+
+USER nextjs
 EXPOSE 3000
+ENV PORT=3000
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD curl -f http://localhost:3000 || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- http://localhost:3000/ || exit 1
 
-# Start the application
-CMD ["bun", "run", "start"]
+ENTRYPOINT ["./docker-entrypoint.sh"]
+CMD ["node", "server.js"]

@@ -2,10 +2,12 @@
 import Cookies from 'js-cookie'
 import { redirectToLogin } from './auth-redirect'
 
-// Determine API base URL based on environment
-const getApiBaseUrl = () => {
-  return process.env['NEXT_PUBLIC_API_URL'] || 'http://localhost:4002';
-};
+function getBaseUrl(): string {
+  if (typeof window === 'undefined') return 'http://localhost:4002';
+  return (window as unknown as { __ENV?: { TENANT_API_URL?: string } }).__ENV?.TENANT_API_URL
+    || process.env['NEXT_PUBLIC_API_URL']
+    || 'http://localhost:4002';
+}
 
 // Get tenant slug from cookie (set at login) or subdomain
 const getTenantSlug = (): string => {
@@ -20,7 +22,6 @@ const getTenantSlug = (): string => {
   return '';
 };
 
-const API_BASE_URL = getApiBaseUrl();
 
 export interface ApiResponse<T = any> {
   success: boolean;
@@ -259,17 +260,11 @@ export interface Manager {
 }
 
 class ApiClient {
-  private baseURL: string;
-
-  constructor(baseURL: string) {
-    this.baseURL = baseURL;
-  }
-
   private async request<T>(
     endpoint: string,
     options: RequestInit = {}
   ): Promise<ApiResponse<T>> {
-    const url = `${this.baseURL}${endpoint}`;
+    const url = `${getBaseUrl()}${endpoint}`;
     
     // Get token from cookies
     const token = typeof window !== 'undefined' ? Cookies.get('auth_token') : null;
@@ -349,7 +344,7 @@ class ApiClient {
 
   async register(userData: RegisterRequest): Promise<ApiResponse<AuthResponse>> {
     // Register doesn't require authentication token
-    const url = `${this.baseURL}/api/auth/register`;
+    const url = `${getBaseUrl()}/api/auth/register`;
     const config: RequestInit = {
       method: 'POST',
       headers: {
@@ -1393,7 +1388,7 @@ class ApiClient {
 }
 
 // Create and export API client instance
-export const apiClient = new ApiClient(API_BASE_URL);
+export const apiClient = new ApiClient();
 
 // Helper function to handle API errors
 export function handleApiError(error: any): string {
