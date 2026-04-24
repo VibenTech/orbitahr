@@ -39,6 +39,8 @@ services:
       BASE_DOMAIN: ${BASE_DOMAIN:-worksyncpro.com}
       PRISMA_TENANT_SCHEMA_PATH: /workspace/packages/prisma-tenant/schema.prisma
       PRISMA_SCHEMA_ENGINE_BINARY: /workspace/node_modules/.bun/@prisma+engines@6.19.3/node_modules/@prisma/engines/schema-engine-linux-musl-openssl-3.0.x
+    volumes:
+      - tenant-secrets:/run/secrets/tenants
     # ports: ["5000:5000"]  # uncomment for local debugging
 
   platform-api:
@@ -79,6 +81,8 @@ services:
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@worksyncpro.com}
+    volumes:
+      - tenant-secrets:/run/secrets/tenants:ro
     # ports: ["4002:4002"]  # uncomment for local debugging
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:4002/health || exit 1"]
@@ -118,3 +122,6 @@ networks:
   vibentech:
     external: true
     name: vibentech
+
+volumes:
+  tenant-secrets:
