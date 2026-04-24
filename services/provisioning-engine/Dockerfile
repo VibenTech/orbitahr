@@ -15,9 +15,8 @@ COPY packages/ ./packages/
 # Service source
 COPY services/provisioning-engine/ ./services/provisioning-engine/
 
-# Patch root package.json: remove postinstall (runs bunx prisma which fetches incompatible v7)
-# and pin prisma at the root so Bun hoists it to node_modules/.bin regardless of workspace conflicts
-RUN bun -e "const f='package.json',p=JSON.parse(require('fs').readFileSync(f,'utf8'));delete p.scripts.postinstall;p.dependencies=p.dependencies||{};p.dependencies.prisma='^6.15.0';p.dependencies['@prisma/client']='^6.15.0';require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
+# Patch root package.json: remove postinstall (runs bunx prisma which may fetch incompatible version)
+RUN bun -e "const f='package.json',p=JSON.parse(require('fs').readFileSync(f,'utf8'));delete p.scripts.postinstall;require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
 
 # Install from workspace root so @prisma/* packages resolve locally
 RUN bun install
