@@ -4,8 +4,17 @@ import { redirectToLogin } from './auth-redirect'
 
 function getBaseUrl(): string {
   if (typeof window === 'undefined') return 'http://localhost:4002';
+
+  const { protocol, hostname } = window.location;
+  const parts = hostname.split('.');
+
+  // Production: acme.worksyncpro.vibentech.com → https://api.acme.worksyncpro.vibentech.com
+  if (parts.length >= 3) {
+    return `${protocol}//api.${hostname}`;
+  }
+
+  // Local dev fallback
   return (window as unknown as { __ENV?: { TENANT_API_URL?: string } }).__ENV?.TENANT_API_URL
-    || process.env['NEXT_PUBLIC_API_URL']
     || 'http://localhost:4002';
 }
 
