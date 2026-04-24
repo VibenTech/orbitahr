@@ -2,7 +2,9 @@ FROM oven/bun:1-alpine
 
 WORKDIR /workspace
 
-RUN apk add --no-cache curl postgresql-client
+RUN apk add --no-cache curl postgresql-client openssl
+
+ENV PRISMA_TENANT_SCHEMA_PATH=/workspace/packages/prisma-tenant/schema.prisma
 
 # Root package.json defines workspaces — required for local package resolution
 COPY package.json ./

@@ -37,6 +37,8 @@ services:
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@worksyncpro.com}
       JWT_SECRET: ${JWT_SECRET}
       BASE_DOMAIN: ${BASE_DOMAIN:-worksyncpro.com}
+      PRISMA_TENANT_SCHEMA_PATH: /workspace/packages/prisma-tenant/schema.prisma
+      PRISMA_SCHEMA_ENGINE_BINARY: /workspace/node_modules/.bun/@prisma+engines@6.19.3/node_modules/@prisma/engines/schema-engine-linux-musl-openssl-3.0.x
     # ports: ["5000:5000"]  # uncomment for local debugging
 
   platform-api:
