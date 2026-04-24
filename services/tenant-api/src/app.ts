@@ -54,6 +54,7 @@ app.use(cors({
     if (!origin) return callback(null, true);
     const allowed = [
       /^https?:\/\/[a-z0-9-]+\.worksyncpro\.com$/,
+      /^https?:\/\/[a-z0-9-]+\.worksyncpro\.vibentech\.com$/,
       /^http:\/\/localhost:\d+$/,
     ];
     if (allowed.some((r) => r.test(origin))) return callback(null, true);
