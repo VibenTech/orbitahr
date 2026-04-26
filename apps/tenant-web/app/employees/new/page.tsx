@@ -49,6 +49,7 @@ interface FormData {
   
   // Additional
   notes: string
+  password: string
 }
 
 const initialFormData: FormData = {
@@ -70,7 +71,8 @@ const initialFormData: FormData = {
   basicSalary: 0,
   salary: 0,
   allowances: [],
-  notes: ""
+  notes: "",
+  password: ""
 }
 
 export default function NewEmployeePage() {
@@ -196,6 +198,7 @@ export default function NewEmployeePage() {
         salary: calculateTotalSalary(),
         allowances: formData.allowances,
         notes: formData.notes,
+        password: formData.password || undefined,
         // Additional fields that might be needed
         isActive: true,
         companyId: currentUser?.companyId || '',
@@ -781,17 +784,20 @@ export default function NewEmployeePage() {
                 </div>
               )}
 
-              {/* Password Information */}
-              <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
-                <div className="flex items-start space-x-3">
-                  <Clock className="h-5 w-5 text-blue-600 mt-0.5" />
-                  <div>
-                    <h4 className="font-medium text-blue-900">Default Password</h4>
-                    <p className="text-sm text-blue-700 mt-1">
-                      A default password will be generated for this employee. They will be required to change it on their first login.
-                    </p>
-                  </div>
-                </div>
+              {/* Password */}
+              <div className="space-y-2">
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  value={formData.password}
+                  onChange={(e) => handleInputChange('password', e.target.value)}
+                  placeholder="Leave blank to use default (Welcome123!)"
+                  minLength={8}
+                />
+                <p className="text-xs text-muted-foreground">
+                  If left blank, the default password <span className="font-mono">Welcome123!</span> will be used.
+                </p>
               </div>
             </CardContent>
           </Card>

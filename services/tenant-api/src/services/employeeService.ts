@@ -5,6 +5,7 @@ import type { ApiResponse, PaginatedResponse } from '../types';
 
 export interface CreateEmployeeData {
   email: string;
+  password?: string;
   firstName: string;
   lastName: string;
   role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
@@ -67,8 +68,8 @@ export class EmployeeService {
     const existing = await db.user.findUnique({ where: { email: data.email } });
     if (existing) return { success: false, message: 'User with this email already exists' };
 
-    const defaultPassword = process.env['DEFAULT_EMPLOYEE_PASSWORD'] ?? 'Welcome123!';
-    const hashedPassword = await bcrypt.hash(defaultPassword, 12);
+    const plainPassword = data.password?.trim() || process.env['DEFAULT_EMPLOYEE_PASSWORD'] || 'Welcome123!';
+    const hashedPassword = await bcrypt.hash(plainPassword, 12);
 
     const user = await db.user.create({
       data: {

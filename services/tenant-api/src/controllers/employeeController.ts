@@ -10,12 +10,12 @@ export class EmployeeController {
   createEmployee = async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const { email, firstName, lastName, role, departmentId, positionId,
+      const { email, password, firstName, lastName, role, departmentId, positionId,
         phone, address, city, country, dateOfBirth, hireDate,
         managerId, jobType, workingHours, basicSalary, salary, allowances } = req.body;
 
       const result = await employeeService.createEmployee(
-        { email, firstName, lastName, role, departmentId, positionId,
+        { email, password, firstName, lastName, role, departmentId, positionId,
           phone, address, city, country, dateOfBirth, hireDate,
           managerId, jobType, workingHours, basicSalary, salary, allowances } as CreateEmployeeData,
         db,
