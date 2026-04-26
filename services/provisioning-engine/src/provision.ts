@@ -132,7 +132,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
       data: {
         slug,
         name,
-        subdomain: `${slug}.worksyncpro.com`,
+        subdomain: `${slug}.worksyncpro.vibentech.com`,
         plan,
         features,
         dbName,

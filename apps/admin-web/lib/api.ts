@@ -72,6 +72,9 @@ export interface Tenant {
   maxUsers: number;
   trialEndsAt: string | null;
   createdAt: string;
+  updatedAt?: string;
+  adminEmail: string;
+  billingEmail?: string | null;
   userCount?: number;
   departmentCount?: number;
 }

@@ -1,0 +1,332 @@
+'use client';
+
+import { useEffect, useState, useCallback } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { Shell } from '@/components/shell';
+import { api, type Tenant } from '@/lib/api';
+import {
+  ArrowLeft,
+  ExternalLink,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  AlertTriangle,
+  Loader2,
+  Building2,
+  Users,
+  Mail,
+  Calendar,
+  Globe,
+  Shield,
+  KeyRound,
+  UserCog,
+} from 'lucide-react';
+import { ResetPasswordModal } from './reset-password-modal';
+import { EditTenantModal } from '../edit-tenant-modal';
+
+const PLAN_BADGE: Record<string, string> = {
+  STARTER: 'badge-plan-starter',
+  GROWTH: 'badge-plan-growth',
+  ENTERPRISE: 'badge-plan-enterprise',
+};
+
+function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem', padding: '0.75rem 0', borderBottom: '1px solid var(--border)' }}>
+      <span style={{ minWidth: '10rem', fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 500 }}>{label}</span>
+      <span style={{ fontSize: '0.875rem', color: 'var(--text-primary)' }}>{children}</span>
+    </div>
+  );
+}
+
+function Section({ title, icon: Icon, children }: { title: string; icon: React.ElementType; children: React.ReactNode }) {
+  return (
+    <div className="admin-card" style={{ padding: '1.5rem', marginBottom: '1.25rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', marginBottom: '1rem' }}>
+        <Icon size={16} strokeWidth={1.75} style={{ color: 'var(--primary)' }} />
+        <h2 style={{ fontSize: '0.9375rem', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>{title}</h2>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export default function TenantDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const [tenant, setTenant] = useState<Tenant | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [showResetPw, setShowResetPw] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
+  const [toggling, setToggling] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await api.get<Tenant>(`/api/platform/tenants/${id}`);
+      setTenant(data);
+    } catch {
+      setError('Failed to load tenant.');
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const handleToggle = async () => {
+    if (!tenant) return;
+    setToggling(true);
+    try {
+      const endpoint = tenant.isActive
+        ? `/api/platform/tenants/${tenant.id}/suspend`
+        : `/api/platform/tenants/${tenant.id}/activate`;
+      await api.post(endpoint);
+      setTenant((prev) => prev ? { ...prev, isActive: !prev.isActive } : prev);
+    } finally {
+      setToggling(false);
+    }
+  };
+
+  const handleImpersonate = async () => {
+    if (!tenant) return;
+    try {
+      const result = await api.post<{ token: string; tenantUrl: string; adminEmail: string }>(
+        `/api/platform/tenants/${tenant.id}/impersonate`,
+      );
+      window.open(`${result.tenantUrl}/login?impersonate=${result.token}`, '_blank');
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Impersonation failed.');
+    }
+  };
+
+  const trialDaysLeft = tenant?.trialEndsAt
+    ? Math.ceil((new Date(tenant.trialEndsAt).getTime() - Date.now()) / 86_400_000)
+    : null;
+  const trialExpired = tenant?.trialEndsAt ? new Date(tenant.trialEndsAt) < new Date() : false;
+
+  if (loading) {
+    return (
+      <Shell>
+        <div className="admin-empty" style={{ padding: '4rem' }}>
+          <div className="admin-spinner" style={{ margin: '0 auto' }} />
+        </div>
+      </Shell>
+    );
+  }
+
+  if (error || !tenant) {
+    return (
+      <Shell>
+        <div style={{ maxWidth: '40rem', margin: '2rem auto' }}>
+          <div className="admin-alert-error" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <AlertTriangle size={16} /> {error || 'Tenant not found.'}
+          </div>
+          <button onClick={() => router.push('/tenants')} className="admin-btn admin-btn-ghost" style={{ marginTop: '1rem' }}>
+            <ArrowLeft size={14} /> Back to Tenants
+          </button>
+        </div>
+      </Shell>
+    );
+  }
+
+  return (
+    <Shell>
+      <div style={{ maxWidth: '56rem', margin: '0 auto' }}>
+        {/* Breadcrumb */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.5rem' }}>
+          <Link href="/tenants" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.8125rem', color: 'var(--text-muted)', textDecoration: 'none' }}
+            onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = 'var(--primary)')}
+            onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = 'var(--text-muted)')}
+          >
+            <ArrowLeft size={13} /> Tenants
+          </Link>
+          <span style={{ color: 'var(--border)', fontSize: '0.75rem' }}>/</span>
+          <span style={{ fontSize: '0.8125rem', color: 'var(--text-primary)', fontWeight: 500 }}>{tenant.name}</span>
+        </div>
+
+        {/* Header */}
+        <div className="admin-page-header" style={{ marginBottom: '1.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+            <div style={{ width: 44, height: 44, borderRadius: 12, background: 'var(--primary-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Building2 size={22} strokeWidth={1.5} style={{ color: 'var(--primary)' }} />
+            </div>
+            <div>
+              <h1 className="admin-page-title" style={{ margin: 0 }}>{tenant.name}</h1>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', marginTop: '0.25rem' }}>
+                <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.75rem', color: 'var(--text-muted)' }}>{tenant.slug}</span>
+                <span className={`admin-badge ${PLAN_BADGE[tenant.plan] ?? 'badge-plan-starter'}`}>{tenant.plan}</span>
+                {tenant.isActive ? (
+                  <span className="admin-badge badge-active"><CheckCircle2 size={10} strokeWidth={2.5} /> Active</span>
+                ) : (
+                  <span className="admin-badge badge-suspended"><XCircle size={10} strokeWidth={2.5} /> Suspended</span>
+                )}
+                {tenant.trialEndsAt && (
+                  trialExpired ? (
+                    <span className="admin-badge badge-trial"><Clock size={10} /> Trial expired</span>
+                  ) : trialDaysLeft !== null && trialDaysLeft <= 7 ? (
+                    <span className="admin-badge badge-trial"><Clock size={10} /> {trialDaysLeft}d left</span>
+                  ) : null
+                )}
+              </div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            <button onClick={() => setShowResetPw(true)} className="admin-btn admin-btn-ghost" style={{ gap: '0.375rem' }}>
+              <KeyRound size={14} /> Reset Password
+            </button>
+            <button onClick={handleImpersonate} className="admin-btn admin-btn-ghost" style={{ gap: '0.375rem' }}>
+              <UserCog size={14} /> Impersonate
+            </button>
+            <button onClick={() => setShowEdit(true)} className="admin-btn admin-btn-ghost">
+              Edit
+            </button>
+            <button
+              onClick={handleToggle}
+              disabled={toggling}
+              className={`admin-btn admin-btn-sm ${tenant.isActive ? 'admin-btn-danger' : 'admin-btn-success'}`}
+            >
+              {toggling && <Loader2 size={13} style={{ animation: 'spin 0.75s linear infinite' }} />}
+              {tenant.isActive ? 'Suspend' : 'Activate'}
+            </button>
+          </div>
+        </div>
+
+        {/* Details */}
+        <Section title="Tenant Info" icon={Building2}>
+          <DetailRow label="Name">{tenant.name}</DetailRow>
+          <DetailRow label="Slug">
+            <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.8125rem' }}>{tenant.slug}</span>
+          </DetailRow>
+          <DetailRow label="Subdomain">
+            <a
+              href={`https://${tenant.subdomain}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', color: 'var(--primary)', fontFamily: 'JetBrains Mono, monospace', fontSize: '0.8125rem', textDecoration: 'none' }}
+            >
+              {tenant.subdomain} <ExternalLink size={11} />
+            </a>
+          </DetailRow>
+          {tenant.customDomain && (
+            <DetailRow label="Custom Domain">
+              <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.8125rem' }}>{tenant.customDomain}</span>
+            </DetailRow>
+          )}
+          <DetailRow label="Admin Email">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem' }}>
+              <Mail size={13} style={{ color: 'var(--text-muted)' }} />
+              {tenant.adminEmail}
+            </span>
+          </DetailRow>
+          {tenant.billingEmail && (
+            <DetailRow label="Billing Email">{tenant.billingEmail}</DetailRow>
+          )}
+          <DetailRow label="Created">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem' }}>
+              <Calendar size={13} style={{ color: 'var(--text-muted)' }} />
+              {new Date(tenant.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
+            </span>
+          </DetailRow>
+          {tenant.updatedAt && (
+            <DetailRow label="Last Updated">
+              {new Date(tenant.updatedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
+            </DetailRow>
+          )}
+          {tenant.trialEndsAt && (
+            <DetailRow label="Trial Ends">
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', color: trialExpired ? 'var(--danger)' : trialDaysLeft !== null && trialDaysLeft <= 7 ? 'var(--warning)' : 'inherit' }}>
+                <Clock size={13} />
+                {new Date(tenant.trialEndsAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
+                {trialExpired ? ' (expired)' : trialDaysLeft !== null ? ` (${trialDaysLeft} days left)` : ''}
+              </span>
+            </DetailRow>
+          )}
+        </Section>
+
+        {/* Plan & Usage */}
+        <Section title="Plan & Usage" icon={Users}>
+          <DetailRow label="Plan">
+            <span className={`admin-badge ${PLAN_BADGE[tenant.plan] ?? 'badge-plan-starter'}`}>{tenant.plan}</span>
+          </DetailRow>
+          <DetailRow label="Users">
+            <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.875rem' }}>
+              {tenant.userCount ?? 0}
+              <span style={{ color: 'var(--text-muted)' }}> / {tenant.maxUsers}</span>
+            </span>
+          </DetailRow>
+          {tenant.departmentCount !== undefined && (
+            <DetailRow label="Departments">
+              <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.875rem' }}>{tenant.departmentCount}</span>
+            </DetailRow>
+          )}
+        </Section>
+
+        {/* Features */}
+        <Section title="Features" icon={Shield}>
+          {tenant.features.length === 0 ? (
+            <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', margin: 0 }}>No features enabled.</p>
+          ) : (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+              {tenant.features.map((f) => (
+                <span key={f} className="admin-chip active" style={{ cursor: 'default' }}>{f}</span>
+              ))}
+            </div>
+          )}
+        </Section>
+
+        {/* Access */}
+        <Section title="Access & Domain" icon={Globe}>
+          <DetailRow label="Tenant URL">
+            <a
+              href={`https://${tenant.subdomain}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', color: 'var(--primary)', fontSize: '0.875rem', textDecoration: 'none' }}
+            >
+              https://{tenant.subdomain} <ExternalLink size={12} />
+            </a>
+          </DetailRow>
+          <DetailRow label="Status">
+            {tenant.isActive ? (
+              <span className="admin-badge badge-active"><CheckCircle2 size={10} strokeWidth={2.5} /> Active</span>
+            ) : (
+              <span className="admin-badge badge-suspended"><XCircle size={10} strokeWidth={2.5} /> Suspended</span>
+            )}
+          </DetailRow>
+          <DetailRow label="Admin Password">
+            <button
+              onClick={() => setShowResetPw(true)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary)', fontSize: '0.875rem', padding: 0 }}
+            >
+              <KeyRound size={13} /> Reset admin password
+            </button>
+          </DetailRow>
+        </Section>
+      </div>
+
+      {showResetPw && (
+        <ResetPasswordModal
+          tenantId={tenant.id}
+          tenantName={tenant.name}
+          adminEmail={tenant.adminEmail}
+          onClose={() => setShowResetPw(false)}
+        />
+      )}
+
+      {showEdit && (
+        <EditTenantModal
+          tenant={tenant}
+          onClose={() => setShowEdit(false)}
+          onUpdated={(updated) => {
+            setTenant((prev) => prev ? { ...prev, ...updated } : prev);
+            setShowEdit(false);
+          }}
+        />
+      )}
+    </Shell>
+  );
+}

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
+import bcrypt from 'bcryptjs';
 import { masterPrisma } from '../index';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
 import { getTenantDb, disconnectTenantDb, invalidateTenantCache } from '@worksyncpro/shared-middleware';
@@ -142,6 +143,27 @@ router.delete('/:id', async (req, res) => {
   });
 
   res.json({ success: true });
+});
+
+// POST /api/platform/tenants/:id/reset-password
+router.post('/:id/reset-password', async (req, res) => {
+  const { newPassword } = req.body as { newPassword: string };
+  if (!newPassword || newPassword.length < 8) {
+    res.status(400).json({ error: 'Password must be at least 8 characters' });
+    return;
+  }
+
+  const tenant = await masterPrisma.tenant.findUnique({ where: { id: req.params['id'] } });
+  if (!tenant) { res.status(404).json({ error: 'Not found' }); return; }
+
+  const db = await getTenantDb(tenant.slug, tenant.secretsPath);
+  const adminUser = await db.user.findFirst({ where: { role: 'ADMIN', isActive: true } });
+  if (!adminUser) { res.status(404).json({ error: 'No admin user found in tenant' }); return; }
+
+  const hashed = await bcrypt.hash(newPassword, 12);
+  await db.user.update({ where: { id: adminUser.id }, data: { password: hashed } });
+
+  res.json({ success: true, message: `Password updated for ${adminUser.email}` });
 });
 
 // POST /api/platform/tenants/:id/impersonate

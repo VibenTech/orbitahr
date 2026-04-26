@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import Link from 'next/link';
 import { Shell } from '@/components/shell';
 import { api, type Tenant } from '@/lib/api';
 import {
@@ -111,6 +112,9 @@ function TenantRow({
       </td>
       <td>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <Link href={`/tenants/${tenant.id}`} className="admin-btn admin-btn-ghost admin-btn-sm">
+            View
+          </Link>
           <button
             onClick={() => onEdit(tenant)}
             className="admin-btn admin-btn-ghost admin-btn-sm"
