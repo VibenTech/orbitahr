@@ -60,6 +60,8 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@worksyncpro.com}
       PLATFORM_NOTIFY_EMAIL: ${PLATFORM_NOTIFY_EMAIL:-}
+    volumes:
+      - tenant-secrets:/run/secrets/tenants:ro
     # ports: ["4001:4001"]  # uncomment for local debugging
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:4001/health || exit 1"]
