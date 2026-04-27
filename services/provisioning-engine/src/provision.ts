@@ -106,7 +106,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
       process.env['PRISMA_TENANT_SCHEMA_PATH'] ??
       '/app/packages/prisma-tenant/schema.prisma';
     try {
-      execSync(`/workspace/node_modules/.bin/prisma db push --schema=${schemaPath} --skip-generate`, {
+      execSync(`/workspace/node_modules/.bin/prisma migrate deploy --schema=${schemaPath}`, {
         env: { ...process.env, DATABASE_URL: databaseUrl },
         stdio: 'pipe',
       });
