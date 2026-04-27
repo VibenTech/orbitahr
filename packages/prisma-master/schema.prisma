@@ -32,20 +32,21 @@ model Tenant {
   id           String    @id @default(cuid())
   slug         String    @unique
   name         String
-  subdomain    String    @unique
+  subdomain    String?   @unique
   customDomain String?   @unique
   plan         PlanType  @default(FREE)
   isActive     Boolean   @default(true)
   trialEndsAt  DateTime?
-  dbName       String    @unique
-  dbUser       String    @unique
-  secretsPath  String    @unique
+  dbName       String?   @unique
+  dbUser       String?   @unique
+  secretsPath  String?   @unique
   features     String[]  @default([])
   maxUsers     Int       @default(10)
   billingEmail String?
   adminEmail   String
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
 }
 
 model DemoRequest {

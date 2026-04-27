@@ -277,21 +277,19 @@ export async function deprovisionTenant(
   input: DeprovisionInput,
 ): Promise<DeprovisionResult> {
   const { slug } = input;
-  const dbName = `tenant_${slug}`;
-  const dbUser = `${slug}_user`;
-  const secretsDir = process.env['SECRETS_DIR'] ?? '/run/secrets/tenants';
-  const secretsPath = path.join(secretsDir, `${slug}.env`);
 
   try {
-    // 1. Mark inactive in master DB
-    await masterPrisma.tenant
-      .update({ where: { slug }, data: { isActive: false } })
-      .catch(() => null);
+    const tenant = await masterPrisma.tenant.findUnique({ where: { slug } });
+    if (!tenant) throw new Error(`Tenant not found: ${slug}`);
+    if (tenant.deletedAt) throw new Error(`Tenant already deleted: ${slug}`);
 
-    // 2. Drop DB and user
+    const dbName = tenant.dbName ?? `tenant_${slug}`;
+    const dbUser = tenant.dbUser ?? `${slug}_user`;
+    const secretsPath = tenant.secretsPath;
+
+    // 1. Drop DB and user
     const pgClient = await pgSuperuserConnect();
     try {
-      // Terminate active connections first
       await pgClient.query(
         `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1`,
         [dbName],
@@ -302,13 +300,24 @@ export async function deprovisionTenant(
       await pgClient.end();
     }
 
-    // 3. Delete secrets file
-    if (fs.existsSync(secretsPath)) {
+    // 2. Delete secrets file
+    if (secretsPath && fs.existsSync(secretsPath)) {
       fs.unlinkSync(secretsPath);
     }
 
-    // 4. Hard delete from master DB
-    await masterPrisma.tenant.delete({ where: { slug } }).catch(() => null);
+    // 3. Soft-delete in master DB — clear infra fields to free unique constraints
+    await masterPrisma.tenant.update({
+      where: { slug },
+      data: {
+        isActive: false,
+        deletedAt: new Date(),
+        subdomain: null,
+        dbName: null,
+        dbUser: null,
+        secretsPath: null,
+        customDomain: null,
+      },
+    });
 
     return { success: true };
   } catch (err) {

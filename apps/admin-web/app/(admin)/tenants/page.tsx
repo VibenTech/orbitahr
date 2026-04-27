@@ -13,9 +13,11 @@ import {
   AlertTriangle,
   Loader2,
   Clock,
+  Trash2,
 } from 'lucide-react';
 import { NewTenantModal } from './new-tenant-modal';
 import { EditTenantModal } from './edit-tenant-modal';
+import { DeleteTenantModal } from './delete-tenant-modal';
 
 const PLAN_BADGE: Record<string, string> = {
   STARTER: 'badge-plan-starter',
@@ -27,12 +29,15 @@ function TenantRow({
   tenant,
   onToggle,
   onEdit,
+  onDelete,
 }: {
   tenant: Tenant;
   onToggle: (id: string, active: boolean) => Promise<void>;
   onEdit: (tenant: Tenant) => void;
+  onDelete: (tenant: Tenant) => void;
 }) {
   const [toggling, setToggling] = useState(false);
+  const isDeleted = !!tenant.deletedAt;
 
   const handleToggle = async () => {
     setToggling(true);
@@ -46,7 +51,7 @@ function TenantRow({
     : null;
 
   return (
-    <tr>
+    <tr style={isDeleted ? { opacity: 0.6 } : undefined}>
       <td>
         <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.875rem' }}>
           {tenant.name}
@@ -56,17 +61,21 @@ function TenantRow({
         </div>
       </td>
       <td>
-        <a
-          href={`https://${tenant.subdomain}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'JetBrains Mono, monospace', textDecoration: 'none' }}
-          onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = 'var(--primary)')}
-          onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = 'var(--text-muted)')}
-        >
-          {tenant.subdomain}
-          <ExternalLink size={11} />
-        </a>
+        {isDeleted ? (
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>—</span>
+        ) : (
+          <a
+            href={`https://${tenant.subdomain}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'JetBrains Mono, monospace', textDecoration: 'none' }}
+            onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = 'var(--primary)')}
+            onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = 'var(--text-muted)')}
+          >
+            {tenant.subdomain}
+            <ExternalLink size={11} />
+          </a>
+        )}
       </td>
       <td>
         <span className={`admin-badge ${PLAN_BADGE[tenant.plan] ?? 'badge-plan-starter'}`}>
@@ -74,16 +83,26 @@ function TenantRow({
         </span>
       </td>
       <td>
-        <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.8125rem', color: 'var(--text-primary)' }}>
-          {tenant.userCount ?? 0}
-        </span>
-        <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
-          {' '}/ {tenant.maxUsers}
-        </span>
+        {isDeleted ? (
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>—</span>
+        ) : (
+          <>
+            <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.8125rem', color: 'var(--text-primary)' }}>
+              {tenant.userCount ?? 0}
+            </span>
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
+              {' '}/ {tenant.maxUsers}
+            </span>
+          </>
+        )}
       </td>
       <td>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-          {tenant.isActive ? (
+          {isDeleted ? (
+            <span className="admin-badge badge-deleted" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+              <Trash2 size={10} strokeWidth={2.5} /> Deleted
+            </span>
+          ) : tenant.isActive ? (
             <span className="admin-badge badge-active">
               <CheckCircle2 size={10} strokeWidth={2.5} /> Active
             </span>
@@ -92,7 +111,7 @@ function TenantRow({
               <XCircle size={10} strokeWidth={2.5} /> Suspended
             </span>
           )}
-          {tenant.trialEndsAt && tenant.isActive && (
+          {!isDeleted && tenant.trialEndsAt && tenant.isActive && (
             trialExpired ? (
               <span className="admin-badge badge-trial">
                 <Clock size={10} /> Trial expired
@@ -107,7 +126,9 @@ function TenantRow({
       </td>
       <td>
         <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          {new Date(tenant.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+          {isDeleted
+            ? new Date(tenant.deletedAt!).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+            : new Date(tenant.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
         </span>
       </td>
       <td>
@@ -115,20 +136,32 @@ function TenantRow({
           <Link href={`/tenants/${tenant.id}`} className="admin-btn admin-btn-ghost admin-btn-sm">
             View
           </Link>
-          <button
-            onClick={() => onEdit(tenant)}
-            className="admin-btn admin-btn-ghost admin-btn-sm"
-          >
-            Edit
-          </button>
-          <button
-            onClick={handleToggle}
-            disabled={toggling}
-            className={`admin-btn admin-btn-sm ${tenant.isActive ? 'admin-btn-danger' : 'admin-btn-success'}`}
-          >
-            {toggling && <Loader2 size={12} style={{ animation: 'spin 0.75s linear infinite' }} />}
-            {tenant.isActive ? 'Suspend' : 'Activate'}
-          </button>
+          {!isDeleted && (
+            <>
+              <button
+                onClick={() => onEdit(tenant)}
+                className="admin-btn admin-btn-ghost admin-btn-sm"
+              >
+                Edit
+              </button>
+              <button
+                onClick={handleToggle}
+                disabled={toggling}
+                className={`admin-btn admin-btn-sm ${tenant.isActive ? 'admin-btn-danger' : 'admin-btn-success'}`}
+              >
+                {toggling && <Loader2 size={12} style={{ animation: 'spin 0.75s linear infinite' }} />}
+                {tenant.isActive ? 'Suspend' : 'Activate'}
+              </button>
+              <button
+                onClick={() => onDelete(tenant)}
+                className="admin-btn admin-btn-ghost admin-btn-sm"
+                title="Delete tenant"
+                style={{ color: '#ef4444' }}
+              >
+                <Trash2 size={13} />
+              </button>
+            </>
+          )}
         </div>
       </td>
     </tr>
@@ -140,9 +173,10 @@ export default function TenantsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<'all' | 'active' | 'suspended'>('all');
+  const [filter, setFilter] = useState<'all' | 'active' | 'suspended' | 'deleted'>('all');
   const [showModal, setShowModal] = useState(false);
   const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
+  const [deletingTenant, setDeletingTenant] = useState<Tenant | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -168,17 +202,20 @@ export default function TenantsPage() {
   };
 
   const filtered = tenants.filter((t) => {
+    const isDeleted = !!t.deletedAt;
     const matchSearch =
       t.name.toLowerCase().includes(search.toLowerCase()) ||
       t.slug.toLowerCase().includes(search.toLowerCase());
     const matchFilter =
       filter === 'all' ||
-      (filter === 'active' && t.isActive) ||
-      (filter === 'suspended' && !t.isActive);
+      (filter === 'active' && t.isActive && !isDeleted) ||
+      (filter === 'suspended' && !t.isActive && !isDeleted) ||
+      (filter === 'deleted' && isDeleted);
     return matchSearch && matchFilter;
   });
 
-  const activeCount = tenants.filter((t) => t.isActive).length;
+  const activeCount = tenants.filter((t) => t.isActive && !t.deletedAt).length;
+  const deletedCount = tenants.filter((t) => !!t.deletedAt).length;
 
   return (
     <Shell>
@@ -189,6 +226,7 @@ export default function TenantsPage() {
             <h1 className="admin-page-title">Tenants</h1>
             <p className="admin-page-sub">
               {tenants.length} total · {activeCount} active
+              {deletedCount > 0 && ` · ${deletedCount} deleted`}
             </p>
           </div>
           <button
@@ -220,6 +258,7 @@ export default function TenantsPage() {
             <option value="all">All statuses</option>
             <option value="active">Active</option>
             <option value="suspended">Suspended</option>
+            <option value="deleted">Deleted</option>
           </select>
         </div>
 
@@ -252,7 +291,7 @@ export default function TenantsPage() {
                   <th>Plan</th>
                   <th>Users</th>
                   <th>Status</th>
-                  <th>Created</th>
+                  <th>Date</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -263,6 +302,7 @@ export default function TenantsPage() {
                     tenant={tenant}
                     onToggle={handleToggle}
                     onEdit={setEditingTenant}
+                    onDelete={setDeletingTenant}
                   />
                 ))}
               </tbody>
@@ -285,6 +325,17 @@ export default function TenantsPage() {
           onUpdated={(updated) => {
             setTenants((prev) => prev.map((t) => (t.id === updated.id ? { ...t, ...updated } : t)));
             setEditingTenant(null);
+          }}
+        />
+      )}
+
+      {deletingTenant && (
+        <DeleteTenantModal
+          tenant={deletingTenant}
+          onClose={() => setDeletingTenant(null)}
+          onDeleted={() => {
+            setDeletingTenant(null);
+            load();
           }}
         />
       )}

@@ -14,15 +14,17 @@ router.use(requirePlatformAuth);
 router.get('/', async (_req, res) => {
   const tenants = await masterPrisma.tenant.findMany({ orderBy: { createdAt: 'desc' } });
 
-  // Fetch user counts from each tenant DB
+  // Fetch user counts from each active tenant DB (deleted tenants have no DB)
   const enriched = await Promise.all(
     tenants.map(async (t) => {
       let userCount = 0;
-      try {
-        const db = await getTenantDb(t.slug, t.secretsPath);
-        userCount = await db.user.count({ where: { isActive: true } });
-      } catch {
-        // tenant DB may be unavailable — skip count
+      if (!t.deletedAt && t.secretsPath) {
+        try {
+          const db = await getTenantDb(t.slug, t.secretsPath);
+          userCount = await db.user.count({ where: { isActive: true } });
+        } catch {
+          // tenant DB may be unavailable — skip count
+        }
       }
       return { ...t, userCount };
     }),
@@ -37,15 +39,17 @@ router.get('/:id', async (req, res) => {
   if (!tenant) { res.status(404).json({ error: 'Not found' }); return; }
 
   let stats = { userCount: 0, departmentCount: 0 };
-  try {
-    const db = await getTenantDb(tenant.slug, tenant.secretsPath);
-    const [users, depts] = await Promise.all([
-      db.user.count({ where: { isActive: true } }),
-      db.department.count({ where: { isActive: true } }),
-    ]);
-    stats = { userCount: users, departmentCount: depts };
-  } catch {
-    // DB unavailable
+  if (!tenant.deletedAt && tenant.secretsPath) {
+    try {
+      const db = await getTenantDb(tenant.slug, tenant.secretsPath);
+      const [users, depts] = await Promise.all([
+        db.user.count({ where: { isActive: true } }),
+        db.department.count({ where: { isActive: true } }),
+      ]);
+      stats = { userCount: users, departmentCount: depts };
+    } catch {
+      // DB unavailable
+    }
   }
 
   res.json({ ...tenant, ...stats });
@@ -113,6 +117,7 @@ router.put('/:id', async (req, res) => {
 router.post('/:id/suspend', async (req, res) => {
   const tenant = await masterPrisma.tenant.findUnique({ where: { id: req.params['id'] } });
   if (!tenant) { res.status(404).json({ error: 'Not found' }); return; }
+  if (tenant.deletedAt) { res.status(409).json({ error: 'Tenant is deleted' }); return; }
 
   await disconnectTenantDb(tenant.slug);
   await invalidateTenantCache(tenant.slug);
@@ -125,6 +130,7 @@ router.post('/:id/suspend', async (req, res) => {
 router.post('/:id/activate', async (req, res) => {
   const tenant = await masterPrisma.tenant.findUnique({ where: { id: req.params['id'] } });
   if (!tenant) { res.status(404).json({ error: 'Not found' }); return; }
+  if (tenant.deletedAt) { res.status(409).json({ error: 'Tenant is deleted' }); return; }
 
   await masterPrisma.tenant.update({ where: { id: tenant.id }, data: { isActive: true } });
   await invalidateTenantCache(tenant.slug);
@@ -134,13 +140,34 @@ router.post('/:id/activate', async (req, res) => {
 
 // DELETE /api/platform/tenants/:id
 router.delete('/:id', async (req, res) => {
+  const { password } = req.body as { password?: string };
+  if (!password) { res.status(400).json({ error: 'Admin password is required' }); return; }
+
+  // Verify the calling admin's password before allowing deletion
+  const adminPayload = req.platformAdmin as PlatformJwtPayload;
+  const admin = await masterPrisma.platformAdmin.findUnique({ where: { id: adminPayload.adminId } });
+  if (!admin) { res.status(401).json({ error: 'Admin not found' }); return; }
+
+  const passwordValid = await bcrypt.compare(password, admin.passwordHash);
+  if (!passwordValid) { res.status(401).json({ error: 'Incorrect password' }); return; }
+
   const tenant = await masterPrisma.tenant.findUnique({ where: { id: req.params['id'] } });
   if (!tenant) { res.status(404).json({ error: 'Not found' }); return; }
+  if (tenant.deletedAt) { res.status(409).json({ error: 'Tenant already deleted' }); return; }
+
+  // Disconnect client + invalidate cache before DB is dropped
+  await disconnectTenantDb(tenant.slug);
+  await invalidateTenantCache(tenant.slug);
 
   const deprovisionUrl = `${process.env['PROVISIONING_URL']}/deprovision`;
-  await axios.post(deprovisionUrl, { slug: tenant.slug }, {
+  const result = await axios.post(deprovisionUrl, { slug: tenant.slug }, {
     headers: { 'x-provisioning-secret': process.env['PROVISIONING_SECRET'] },
   });
+
+  if (!result.data.success) {
+    res.status(500).json({ error: result.data.error ?? 'Deprovision failed' });
+    return;
+  }
 
   res.json({ success: true });
 });

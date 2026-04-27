@@ -21,9 +21,11 @@ import {
   Shield,
   KeyRound,
   UserCog,
+  Trash2,
 } from 'lucide-react';
 import { ResetPasswordModal } from './reset-password-modal';
 import { EditTenantModal } from '../edit-tenant-modal';
+import { DeleteTenantModal } from '../delete-tenant-modal';
 
 const PLAN_BADGE: Record<string, string> = {
   STARTER: 'badge-plan-starter',
@@ -60,6 +62,7 @@ export default function TenantDetailPage() {
   const [error, setError] = useState('');
   const [showResetPw, setShowResetPw] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
+  const [showDelete, setShowDelete] = useState(false);
   const [toggling, setToggling] = useState(false);
 
   const load = useCallback(async () => {
@@ -107,6 +110,7 @@ export default function TenantDetailPage() {
     ? Math.ceil((new Date(tenant.trialEndsAt).getTime() - Date.now()) / 86_400_000)
     : null;
   const trialExpired = tenant?.trialEndsAt ? new Date(tenant.trialEndsAt) < new Date() : false;
+  const isDeleted = !!tenant?.deletedAt;
 
   if (loading) {
     return (
@@ -148,10 +152,22 @@ export default function TenantDetailPage() {
           <span style={{ fontSize: '0.8125rem', color: 'var(--text-primary)', fontWeight: 500 }}>{tenant.name}</span>
         </div>
 
+        {/* Deleted banner */}
+        {isDeleted && (
+          <div className="admin-alert-error" style={{ marginBottom: '1.25rem', fontSize: '0.8125rem' }}>
+            <Trash2 size={14} style={{ flexShrink: 0 }} />
+            <span>
+              This tenant was deleted on{' '}
+              <strong>{new Date(tenant.deletedAt!).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</strong>.
+              Its database and subdomain have been permanently removed.
+            </span>
+          </div>
+        )}
+
         {/* Header */}
         <div className="admin-page-header" style={{ marginBottom: '1.5rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <div style={{ width: 44, height: 44, borderRadius: 12, background: 'var(--primary-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: 44, height: 44, borderRadius: 12, background: 'var(--primary-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: isDeleted ? 0.5 : 1 }}>
               <Building2 size={22} strokeWidth={1.5} style={{ color: 'var(--primary)' }} />
             </div>
             <div>
@@ -159,12 +175,16 @@ export default function TenantDetailPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', marginTop: '0.25rem' }}>
                 <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.75rem', color: 'var(--text-muted)' }}>{tenant.slug}</span>
                 <span className={`admin-badge ${PLAN_BADGE[tenant.plan] ?? 'badge-plan-starter'}`}>{tenant.plan}</span>
-                {tenant.isActive ? (
+                {isDeleted ? (
+                  <span className="admin-badge badge-deleted" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                    <Trash2 size={10} strokeWidth={2.5} /> Deleted
+                  </span>
+                ) : tenant.isActive ? (
                   <span className="admin-badge badge-active"><CheckCircle2 size={10} strokeWidth={2.5} /> Active</span>
                 ) : (
                   <span className="admin-badge badge-suspended"><XCircle size={10} strokeWidth={2.5} /> Suspended</span>
                 )}
-                {tenant.trialEndsAt && (
+                {!isDeleted && tenant.trialEndsAt && (
                   trialExpired ? (
                     <span className="admin-badge badge-trial"><Clock size={10} /> Trial expired</span>
                   ) : trialDaysLeft !== null && trialDaysLeft <= 7 ? (
@@ -175,23 +195,34 @@ export default function TenantDetailPage() {
             </div>
           </div>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            <button onClick={() => setShowResetPw(true)} className="admin-btn admin-btn-ghost" style={{ gap: '0.375rem' }}>
-              <KeyRound size={14} /> Reset Password
-            </button>
-            <button onClick={handleImpersonate} className="admin-btn admin-btn-ghost" style={{ gap: '0.375rem' }}>
-              <UserCog size={14} /> Impersonate
-            </button>
-            <button onClick={() => setShowEdit(true)} className="admin-btn admin-btn-ghost">
-              Edit
-            </button>
-            <button
-              onClick={handleToggle}
-              disabled={toggling}
-              className={`admin-btn admin-btn-sm ${tenant.isActive ? 'admin-btn-danger' : 'admin-btn-success'}`}
-            >
-              {toggling && <Loader2 size={13} style={{ animation: 'spin 0.75s linear infinite' }} />}
-              {tenant.isActive ? 'Suspend' : 'Activate'}
-            </button>
+            {!isDeleted && (
+              <>
+                <button onClick={() => setShowResetPw(true)} className="admin-btn admin-btn-ghost" style={{ gap: '0.375rem' }}>
+                  <KeyRound size={14} /> Reset Password
+                </button>
+                <button onClick={handleImpersonate} className="admin-btn admin-btn-ghost" style={{ gap: '0.375rem' }}>
+                  <UserCog size={14} /> Impersonate
+                </button>
+                <button onClick={() => setShowEdit(true)} className="admin-btn admin-btn-ghost">
+                  Edit
+                </button>
+                <button
+                  onClick={handleToggle}
+                  disabled={toggling}
+                  className={`admin-btn admin-btn-sm ${tenant.isActive ? 'admin-btn-danger' : 'admin-btn-success'}`}
+                >
+                  {toggling && <Loader2 size={13} style={{ animation: 'spin 0.75s linear infinite' }} />}
+                  {tenant.isActive ? 'Suspend' : 'Activate'}
+                </button>
+                <button
+                  onClick={() => setShowDelete(true)}
+                  className="admin-btn admin-btn-danger admin-btn-sm"
+                  style={{ gap: '0.375rem' }}
+                >
+                  <Trash2 size={13} /> Delete
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -202,16 +233,20 @@ export default function TenantDetailPage() {
             <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.8125rem' }}>{tenant.slug}</span>
           </DetailRow>
           <DetailRow label="Subdomain">
-            <a
-              href={`https://${tenant.subdomain}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', color: 'var(--primary)', fontFamily: 'JetBrains Mono, monospace', fontSize: '0.8125rem', textDecoration: 'none' }}
-            >
-              {tenant.subdomain} <ExternalLink size={11} />
-            </a>
+            {isDeleted ? (
+              <span style={{ color: 'var(--text-muted)', fontStyle: 'italic', fontSize: '0.8125rem' }}>Removed</span>
+            ) : (
+              <a
+                href={`https://${tenant.subdomain}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', color: 'var(--primary)', fontFamily: 'JetBrains Mono, monospace', fontSize: '0.8125rem', textDecoration: 'none' }}
+              >
+                {tenant.subdomain} <ExternalLink size={11} />
+              </a>
+            )}
           </DetailRow>
-          {tenant.customDomain && (
+          {!isDeleted && tenant.customDomain && (
             <DetailRow label="Custom Domain">
               <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.8125rem' }}>{tenant.customDomain}</span>
             </DetailRow>
@@ -231,12 +266,15 @@ export default function TenantDetailPage() {
               {new Date(tenant.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
             </span>
           </DetailRow>
-          {tenant.updatedAt && (
-            <DetailRow label="Last Updated">
-              {new Date(tenant.updatedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
+          {isDeleted && tenant.deletedAt && (
+            <DetailRow label="Deleted On">
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', color: '#ef4444' }}>
+                <Trash2 size={13} />
+                {new Date(tenant.deletedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
+              </span>
             </DetailRow>
           )}
-          {tenant.trialEndsAt && (
+          {!isDeleted && tenant.trialEndsAt && (
             <DetailRow label="Trial Ends">
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', color: trialExpired ? 'var(--danger)' : trialDaysLeft !== null && trialDaysLeft <= 7 ? 'var(--warning)' : 'inherit' }}>
                 <Clock size={13} />
@@ -248,22 +286,24 @@ export default function TenantDetailPage() {
         </Section>
 
         {/* Plan & Usage */}
-        <Section title="Plan & Usage" icon={Users}>
-          <DetailRow label="Plan">
-            <span className={`admin-badge ${PLAN_BADGE[tenant.plan] ?? 'badge-plan-starter'}`}>{tenant.plan}</span>
-          </DetailRow>
-          <DetailRow label="Users">
-            <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.875rem' }}>
-              {tenant.userCount ?? 0}
-              <span style={{ color: 'var(--text-muted)' }}> / {tenant.maxUsers}</span>
-            </span>
-          </DetailRow>
-          {tenant.departmentCount !== undefined && (
-            <DetailRow label="Departments">
-              <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.875rem' }}>{tenant.departmentCount}</span>
+        {!isDeleted && (
+          <Section title="Plan & Usage" icon={Users}>
+            <DetailRow label="Plan">
+              <span className={`admin-badge ${PLAN_BADGE[tenant.plan] ?? 'badge-plan-starter'}`}>{tenant.plan}</span>
             </DetailRow>
-          )}
-        </Section>
+            <DetailRow label="Users">
+              <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.875rem' }}>
+                {tenant.userCount ?? 0}
+                <span style={{ color: 'var(--text-muted)' }}> / {tenant.maxUsers}</span>
+              </span>
+            </DetailRow>
+            {tenant.departmentCount !== undefined && (
+              <DetailRow label="Departments">
+                <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '0.875rem' }}>{tenant.departmentCount}</span>
+              </DetailRow>
+            )}
+          </Section>
+        )}
 
         {/* Features */}
         <Section title="Features" icon={Shield}>
@@ -279,33 +319,35 @@ export default function TenantDetailPage() {
         </Section>
 
         {/* Access */}
-        <Section title="Access & Domain" icon={Globe}>
-          <DetailRow label="Tenant URL">
-            <a
-              href={`https://${tenant.subdomain}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', color: 'var(--primary)', fontSize: '0.875rem', textDecoration: 'none' }}
-            >
-              https://{tenant.subdomain} <ExternalLink size={12} />
-            </a>
-          </DetailRow>
-          <DetailRow label="Status">
-            {tenant.isActive ? (
-              <span className="admin-badge badge-active"><CheckCircle2 size={10} strokeWidth={2.5} /> Active</span>
-            ) : (
-              <span className="admin-badge badge-suspended"><XCircle size={10} strokeWidth={2.5} /> Suspended</span>
-            )}
-          </DetailRow>
-          <DetailRow label="Admin Password">
-            <button
-              onClick={() => setShowResetPw(true)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary)', fontSize: '0.875rem', padding: 0 }}
-            >
-              <KeyRound size={13} /> Reset admin password
-            </button>
-          </DetailRow>
-        </Section>
+        {!isDeleted && (
+          <Section title="Access & Domain" icon={Globe}>
+            <DetailRow label="Tenant URL">
+              <a
+                href={`https://${tenant.subdomain}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', color: 'var(--primary)', fontSize: '0.875rem', textDecoration: 'none' }}
+              >
+                https://{tenant.subdomain} <ExternalLink size={12} />
+              </a>
+            </DetailRow>
+            <DetailRow label="Status">
+              {tenant.isActive ? (
+                <span className="admin-badge badge-active"><CheckCircle2 size={10} strokeWidth={2.5} /> Active</span>
+              ) : (
+                <span className="admin-badge badge-suspended"><XCircle size={10} strokeWidth={2.5} /> Suspended</span>
+              )}
+            </DetailRow>
+            <DetailRow label="Admin Password">
+              <button
+                onClick={() => setShowResetPw(true)}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary)', fontSize: '0.875rem', padding: 0 }}
+              >
+                <KeyRound size={13} /> Reset admin password
+              </button>
+            </DetailRow>
+          </Section>
+        )}
       </div>
 
       {showResetPw && (
@@ -324,6 +366,16 @@ export default function TenantDetailPage() {
           onUpdated={(updated) => {
             setTenant((prev) => prev ? { ...prev, ...updated } : prev);
             setShowEdit(false);
+          }}
+        />
+      )}
+
+      {showDelete && (
+        <DeleteTenantModal
+          tenant={tenant}
+          onClose={() => setShowDelete(false)}
+          onDeleted={() => {
+            router.push('/tenants');
           }}
         />
       )}
