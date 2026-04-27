@@ -96,6 +96,32 @@ while IFS= read -r DB_NAME; do
   log "  [${DB_NAME}] Running migrations..."
   DATABASE_URL="postgresql://${TENANT_DB_USER}:${TENANT_DB_PASSWORD}@tenant-db:5432/${DB_NAME}"
 
+  # DBs provisioned with `db push` have no _prisma_migrations table — baseline them
+  # before running migrate deploy so Prisma doesn't reject the non-empty schema.
+  MIGRATION_TABLE=$(docker exec -e PGPASSWORD="${TENANT_DB_PASSWORD}" wsp-tenant-db psql \
+    -U "${TENANT_DB_USER}" \
+    -d "${DB_NAME}" \
+    -tAc "SELECT to_regclass('_prisma_migrations')" 2>/dev/null || echo "")
+
+  if [[ -z "${MIGRATION_TABLE}" || "${MIGRATION_TABLE}" == "NULL" ]]; then
+    log "  [${DB_NAME}] No migration history — baselining existing migrations..."
+    MIGRATIONS=$(ls -1 "${DEPLOY_DIR}/packages/prisma-tenant/migrations/" \
+      | grep -v 'migration_lock' | sort | tr '\n' ' ')
+
+    docker compose --env-file .env run --rm --no-deps \
+      -e DATABASE_URL="${DATABASE_URL}" \
+      -e MIGRATIONS="${MIGRATIONS}" \
+      -v "${DEPLOY_DIR}/packages/prisma-tenant/migrations:/workspace/packages/prisma-tenant/migrations:ro" \
+      -v "${DEPLOY_DIR}/packages/prisma-tenant/schema.prisma:/workspace/packages/prisma-tenant/schema.prisma:ro" \
+      tenant-api \
+      sh -c 'for m in $MIGRATIONS; do
+        bunx prisma migrate resolve --applied "$m" --schema=/workspace/packages/prisma-tenant/schema.prisma
+      done' \
+      2>&1 | tee -a "${LOG_FILE}" \
+      && log "  [${DB_NAME}] Baseline complete." \
+      || { warn "[${DB_NAME}] Baseline FAILED — skipping migrate deploy."; FAILED=$((FAILED + 1)); FAILED_TENANTS+=("${DB_NAME}"); continue; }
+  fi
+
   if docker compose --env-file .env run --rm --no-deps \
       -e DATABASE_URL="${DATABASE_URL}" \
       -v "${DEPLOY_DIR}/packages/prisma-tenant/migrations:/workspace/packages/prisma-tenant/migrations:ro" \
