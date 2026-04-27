@@ -20,9 +20,6 @@ on:
         required: false
         type: string
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
 jobs:
   migrate:
     name: Apply Migrations
@@ -33,7 +30,7 @@ jobs:
       cancel-in-progress: false   # never cancel a running migration
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Show changed migration files
         run: |

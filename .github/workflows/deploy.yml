@@ -1,8 +1,5 @@
 name: Deploy WorkSyncPro
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
 on:
   push:
     branches: [main]
@@ -19,7 +16,7 @@ jobs:
     name: Type-check & Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -43,8 +40,8 @@ jobs:
       platform-web: ${{ steps.filter.outputs.platform-web }}
       master-migrations: ${{ steps.filter.outputs.master-migrations }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
+      - uses: actions/checkout@v6
+      - uses: dorny/paths-filter@v4
         id: filter
         with:
           filters: |
@@ -77,17 +74,17 @@ jobs:
       REGISTRY: ghcr.io
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Extract short SHA and image prefix
         id: meta
@@ -100,7 +97,7 @@ jobs:
         if: |
           ${{ (!inputs.service || inputs.service == 'tenant-api') &&
               (github.event_name == 'workflow_dispatch' || needs.changes.outputs.tenant-api == 'true') }}
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: services/tenant-api/Dockerfile
@@ -115,7 +112,7 @@ jobs:
         if: |
           ${{ (!inputs.service || inputs.service == 'platform-api') &&
               (github.event_name == 'workflow_dispatch' || needs.changes.outputs.platform-api == 'true') }}
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: services/platform-api/Dockerfile
@@ -130,7 +127,7 @@ jobs:
         if: |
           ${{ (!inputs.service || inputs.service == 'provisioning-engine') &&
               (github.event_name == 'workflow_dispatch' || needs.changes.outputs.provisioning-engine == 'true') }}
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: services/provisioning-engine/Dockerfile
@@ -145,7 +142,7 @@ jobs:
         if: |
           ${{ (!inputs.service || inputs.service == 'tenant-web') &&
               (github.event_name == 'workflow_dispatch' || needs.changes.outputs.tenant-web == 'true') }}
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: apps/tenant-web
           file: apps/tenant-web/Dockerfile
@@ -160,7 +157,7 @@ jobs:
         if: |
           ${{ (!inputs.service || inputs.service == 'platform-web') &&
               (github.event_name == 'workflow_dispatch' || needs.changes.outputs.platform-web == 'true') }}
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: apps/admin-web
           file: apps/admin-web/Dockerfile
@@ -183,7 +180,7 @@ jobs:
       cancel-in-progress: false
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Extract short SHA and image prefix
         id: meta
