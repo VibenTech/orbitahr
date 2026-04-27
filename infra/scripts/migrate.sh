@@ -56,8 +56,13 @@ MASTER_DB_USER="${MASTER_DB_USER:-wsp}"
 TENANT_DB_USER="${TENANT_DB_USER:-wsp_tenant}"
 
 # ── Step 1: Master DB migration ───────────────────────────────────
+# Mount migration files from the VPS git checkout so the container always
+# sees the latest migrations even before a new image has been built/deployed.
 log "Running master DB migrations..."
-docker compose --env-file .env run --rm --no-deps provisioning-engine \
+docker compose --env-file .env run --rm --no-deps \
+  -v "${DEPLOY_DIR}/packages/prisma-master/migrations:/workspace/packages/prisma-master/migrations:ro" \
+  -v "${DEPLOY_DIR}/packages/prisma-master/schema.prisma:/workspace/packages/prisma-master/schema.prisma:ro" \
+  provisioning-engine \
   sh -c 'bunx prisma migrate deploy --schema=/workspace/packages/prisma-master/schema.prisma' \
   && log "Master DB: up to date." \
   || die "Master DB migration failed. Aborting — no tenant migrations run."
@@ -92,6 +97,8 @@ while IFS= read -r DB_NAME; do
 
   if docker compose --env-file .env run --rm --no-deps \
       -e DATABASE_URL="${DATABASE_URL}" \
+      -v "${DEPLOY_DIR}/packages/prisma-tenant/migrations:/workspace/packages/prisma-tenant/migrations:ro" \
+      -v "${DEPLOY_DIR}/packages/prisma-tenant/schema.prisma:/workspace/packages/prisma-tenant/schema.prisma:ro" \
       tenant-api \
       sh -c 'bunx prisma migrate deploy --schema=/workspace/packages/prisma-tenant/schema.prisma' \
       2>&1 | tee -a "${LOG_FILE}"; then
