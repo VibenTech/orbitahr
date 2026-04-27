@@ -23,7 +23,8 @@
 set -euo pipefail
 
 DEPLOY_DIR="${HOME}/worksyncpro"
-LOG_FILE="/var/log/worksyncpro-migrate.log"
+LOG_FILE="${DEPLOY_DIR}/logs/migrate.log"
+mkdir -p "${DEPLOY_DIR}/logs"
 
 log()  { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "${LOG_FILE}"; }
 die()  { log "ERROR: $*"; exit 1; }
