@@ -17,7 +17,7 @@
 # ─────────────────────────────────────────────────────────────────
 set -euo pipefail
 
-DEPLOY_DIR="/opt/worksyncpro"
+DEPLOY_DIR="${HOME}/worksyncpro"
 INIT_MIGRATION="20250101000000_init"
 LOG_FILE="/var/log/worksyncpro-migrate.log"
 

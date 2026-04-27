@@ -6,7 +6,7 @@
 # Safe to re-run — it's idempotent.
 #
 # What it does:
-#   1. Creates /opt/worksyncpro and clones the repo
+#   1. Creates ~/worksyncpro and clones the repo
 #   2. Checks .env exists (you must place it manually)
 #   3. Starts the infra stack (master-db, tenant-db, redis, backup)
 #   4. Waits for databases to be healthy
@@ -16,7 +16,7 @@
 # ─────────────────────────────────────────────────────────────────
 set -euo pipefail
 
-DEPLOY_DIR="/opt/worksyncpro"
+DEPLOY_DIR="${HOME}/worksyncpro"
 REPO_URL="${REPO_URL:-https://github.com/MuhammadUmerAsif/worksyncpro.git}"
 
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"; }
@@ -49,7 +49,7 @@ if [[ ! -f .env ]]; then
   ┌─────────────────────────────────────────────────────┐
   │  .env file not found!                               │
   │                                                     │
-  │  Create /opt/worksyncpro/.env with your secrets:   │
+  │  Create ~/worksyncpro/.env with your secrets:       │
   │    MASTER_DB_PASSWORD=...                           │
   │    MASTER_DB_USER=wsp                               │
   │    TENANT_DB_PASSWORD=...                           │
@@ -119,6 +119,6 @@ cat <<'MSG'
   2. Push to main — GitHub Actions will build images and call deploy.sh.
 
   3. Or deploy manually:
-       bash /opt/worksyncpro/infra/scripts/deploy.sh
+       bash ~/worksyncpro/infra/scripts/deploy.sh
 
 MSG

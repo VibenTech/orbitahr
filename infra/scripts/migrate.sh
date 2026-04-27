@@ -22,7 +22,7 @@
 # ─────────────────────────────────────────────────────────────────
 set -euo pipefail
 
-DEPLOY_DIR="/opt/worksyncpro"
+DEPLOY_DIR="${HOME}/worksyncpro"
 LOG_FILE="/var/log/worksyncpro-migrate.log"
 
 log()  { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "${LOG_FILE}"; }

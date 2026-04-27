@@ -16,12 +16,12 @@
 #   - Named volumes (data is always safe)
 #
 # Prerequisites on VPS:
-#   - /opt/worksyncpro/.env with all secrets
+#   - ~/worksyncpro/.env with all secrets
 #   - Infra already running: docker compose -f docker-compose.infra.yml up -d
 # ─────────────────────────────────────────────────────────────────
 set -euo pipefail
 
-DEPLOY_DIR="/opt/worksyncpro"
+DEPLOY_DIR="${HOME}/worksyncpro"
 SHA="${1:-}"
 REGISTRY="ghcr.io"
 IMAGE_PREFIX="${2:-$(grep -oP '(?<=GHCR_IMAGE_PREFIX=).+' "${DEPLOY_DIR}/.env" 2>/dev/null || echo 'muhammadumerasif/worksyncpro')}"

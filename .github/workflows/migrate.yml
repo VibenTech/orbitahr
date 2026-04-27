@@ -56,7 +56,7 @@ jobs:
           command_timeout: 30m
           script: |
             set -euo pipefail
-            cd /opt/worksyncpro
+            cd "${HOME}/worksyncpro"
 
             echo "=== Pulling latest migration files ==="
             git fetch origin main
