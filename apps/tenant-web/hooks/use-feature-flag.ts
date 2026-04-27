@@ -1,49 +1,76 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useCallback, useRef } from 'react'
 import Cookies from 'js-cookie'
 import { useFeatureStore } from '@/lib/stores/feature-store'
 import { useAuthStore } from '@/lib/stores/auth-store'
 
-// Loads tenant features from the API (once per session) and exposes helpers.
+// Matches the Redis cache TTL in tenantResolver — ensures we always get fresh
+// features within one TTL window after an admin changes them.
+const REFRESH_INTERVAL_MS = 5 * 60 * 1000
+
 export function useTenantFeatures() {
   const { features, isLoaded, setFeatures } = useFeatureStore()
   const { isAuthenticated, getToken } = useAuthStore()
 
-  useEffect(() => {
-    if (!isAuthenticated || isLoaded) return
+  // Ref so the fetch callback can check isLoaded without becoming a dependency
+  const isLoadedRef = useRef(isLoaded)
+  isLoadedRef.current = isLoaded
 
+  const refresh = useCallback(async () => {
+    if (!isAuthenticated) return
     const token = getToken()
     if (!token) return
 
-    // Mirror the same slug + base-URL logic as api.ts so the request goes to the right origin
     let tenantSlug = Cookies.get('tenant_slug') || ''
     if (!tenantSlug) {
       const parts = window.location.hostname.split('.')
       if (parts.length >= 3) tenantSlug = parts[0]!
     }
 
-    const apiBase = window.location.hostname.split('.').length >= 3
-      ? window.location.origin
-      : (process.env['NEXT_PUBLIC_API_URL'] || 'http://localhost:4002')
+    const apiBase =
+      window.location.hostname.split('.').length >= 3
+        ? window.location.origin
+        : process.env['NEXT_PUBLIC_API_URL'] || 'http://localhost:4002'
 
-    fetch(`${apiBase}/api/tenant/features`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        ...(tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : {}),
-      },
-    })
-      .then((r) => r.json())
-      .then((json) => {
-        if (json.success && Array.isArray(json.data?.features)) {
-          setFeatures(json.data.features)
-        }
+    try {
+      const res = await fetch(`${apiBase}/api/tenant/features`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : {}),
+        },
       })
-      .catch(() => {
-        // Fail silently — features default to empty (all gated features hidden)
-        setFeatures([])
-      })
-  }, [isAuthenticated, isLoaded, getToken, setFeatures])
+      const json = await res.json()
+      if (json.success && Array.isArray(json.data?.features)) {
+        setFeatures(json.data.features)
+      }
+    } catch {
+      // On initial load failure mark as loaded with empty features so UI
+      // doesn't stay in a perpetual loading state.
+      if (!isLoadedRef.current) setFeatures([])
+    }
+  }, [isAuthenticated, getToken, setFeatures])
+
+  useEffect(() => {
+    if (!isAuthenticated) return
+
+    // Initial fetch
+    if (!isLoaded) refresh()
+
+    // Poll every 5 min to pick up admin feature changes within one Redis TTL
+    const interval = setInterval(refresh, REFRESH_INTERVAL_MS)
+
+    // Immediate refresh when user switches back to this tab
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') refresh()
+    }
+    document.addEventListener('visibilitychange', handleVisibility)
+
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
+  }, [isAuthenticated, isLoaded, refresh])
 
   return { features, isLoaded }
 }
