@@ -1,7 +1,7 @@
 "use client"
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { apiClient } from "@/lib/api"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 // Query Keys
@@ -265,4 +265,34 @@ export function useInvalidateDashboard() {
   return () => {
     queryClient.invalidateQueries({ queryKey: dashboardKeys.all })
   }
+}
+
+// My Tasks hook (tasks assigned to the current employee)
+export function useMyTasks(status?: string) {
+  return useQuery({
+    queryKey: ['my-tasks', status],
+    queryFn: async () => {
+      const response = await apiClient.getMyTasks({ status, limit: 10 })
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch tasks')
+      }
+      return (response.data as any[]) || []
+    },
+    staleTime: 2 * 60 * 1000,
+  })
+}
+
+// Upcoming public holidays hook
+export function useUpcomingHolidays(limit = 5) {
+  return useQuery({
+    queryKey: ['upcoming-holidays', limit],
+    queryFn: async () => {
+      const response = await apiClient.getUpcomingHolidays(limit)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch upcoming holidays')
+      }
+      return (response.data as any[]) || []
+    },
+    staleTime: 60 * 60 * 1000, // 1 hour — holidays don't change often
+  })
 }

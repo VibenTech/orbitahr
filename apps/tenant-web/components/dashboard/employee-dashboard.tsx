@@ -1,18 +1,20 @@
 "use client"
 
-import { useUser } from "@/lib/stores/auth-store"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { getRoleDisplayName, getRoleBadgeColor, hasPermission } from "@/lib/role-utils"
-import { useEmployeeDashboard } from "@/lib/hooks/use-dashboard"
-import { Clock, FolderKanban, User, Calendar, CheckCircle, DollarSign, FileText, MessageSquare, Target, TrendingUp, AlertCircle, RefreshCw } from "lucide-react"
-import Link from "next/link"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { useEmployeeDashboard, useMyTasks, useUpcomingHolidays } from "@/lib/hooks/use-dashboard"
+import { getRoleBadgeColor, getRoleDisplayName } from "@/lib/role-utils"
+import { useUser } from "@/lib/stores/auth-store"
+import { AlertCircle, Calendar, CheckCircle, Clock, FolderKanban, PartyPopper, RefreshCw, Target, TrendingUp } from "lucide-react"
+import Link from "next/link"
 
 export function EmployeeDashboard() {
   const user = useUser()
   const { data: dashboardData, isLoading: loading, error, refetch } = useEmployeeDashboard()
+  const { data: myTasks = [], isLoading: tasksLoading } = useMyTasks()
+  const { data: upcomingHolidays = [], isLoading: holidaysLoading } = useUpcomingHolidays(5)
 
   if (!user) return null
 
@@ -21,7 +23,6 @@ export function EmployeeDashboard() {
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center space-y-4">
           <div className="flex items-center justify-center gap-3">
-            {/* Brand spinner component */}
             <BrandSpinner />
           </div>
           <p className="text-muted-foreground">Loading dashboard...</p>
@@ -47,47 +48,35 @@ export function EmployeeDashboard() {
 
   const stats = dashboardData?.stats || {}
 
-  // Mock data for tasks and events (these would come from separate APIs)
-  const recentTasks = [
-    { id: 1, title: "Complete user authentication", project: "Mobile App Project", status: "in_progress", dueDate: "Today", priority: "high" },
-    { id: 2, title: "Review design mockups", project: "Website Redesign", status: "pending", dueDate: "Tomorrow", priority: "medium" },
-    { id: 3, title: "Update documentation", project: "API Documentation", status: "completed", dueDate: "This Week", priority: "low" },
-    { id: 4, title: "Code review for payment module", project: "E-commerce Platform", status: "in_progress", dueDate: "Friday", priority: "high" }
-  ]
-
-  const upcomingEvents = [
-    { id: 1, title: "Team Standup", description: "Daily sync meeting", time: "9:00 AM", type: "meeting" },
-    { id: 2, title: "Performance Review", description: "Q4 evaluation with manager", time: "Friday", type: "review" },
-    { id: 3, title: "Company All-Hands", description: "Monthly company meeting", time: "Next Week", type: "company" },
-    { id: 4, title: "Project Deadline", description: "Mobile App Phase 1", time: "Next Friday", type: "deadline" }
-  ]
-
-  const getStatusBadge = (status: string) => {
+  const getTaskStatusBadge = (status: string) => {
     switch (status) {
-      case 'completed': return <Badge className="bg-green-100 text-green-800">Completed</Badge>
-      case 'in_progress': return <Badge className="bg-blue-100 text-blue-800">In Progress</Badge>
-      case 'pending': return <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>
-      default: return <Badge variant="secondary">Unknown</Badge>
+      case 'COMPLETED': return <Badge className="bg-green-100 text-green-800">Completed</Badge>
+      case 'IN_PROGRESS': return <Badge className="bg-blue-100 text-blue-800">In Progress</Badge>
+      case 'TODO': return <Badge className="bg-yellow-100 text-yellow-800">To Do</Badge>
+      case 'REVIEW': return <Badge className="bg-purple-100 text-purple-800">In Review</Badge>
+      case 'CANCELLED': return <Badge variant="secondary">Cancelled</Badge>
+      default: return <Badge variant="secondary">{status}</Badge>
     }
   }
 
-  const getPriorityBadge = (priority: string) => {
+  const getTaskPriorityBadge = (priority: string) => {
     switch (priority) {
-      case 'high': return <Badge variant="destructive">High</Badge>
-      case 'medium': return <Badge className="bg-yellow-100 text-yellow-800">Medium</Badge>
-      case 'low': return <Badge variant="secondary">Low</Badge>
-      default: return <Badge variant="outline">Normal</Badge>
+      case 'HIGH':
+      case 'URGENT': return <Badge variant="destructive">{priority.charAt(0) + priority.slice(1).toLowerCase()}</Badge>
+      case 'MEDIUM': return <Badge className="bg-yellow-100 text-yellow-800">Medium</Badge>
+      case 'LOW': return <Badge variant="secondary">Low</Badge>
+      default: return <Badge variant="outline">{priority}</Badge>
     }
   }
 
-  const getEventIcon = (type: string) => {
-    switch (type) {
-      case 'meeting': return <Calendar className="h-4 w-4 text-blue-600" />
-      case 'review': return <User className="h-4 w-4 text-green-600" />
-      case 'company': return <MessageSquare className="h-4 w-4 text-purple-600" />
-      case 'deadline': return <Target className="h-4 w-4 text-red-600" />
-      default: return <Calendar className="h-4 w-4 text-gray-600" />
-    }
+  const formatHolidayDate = (dateStr: string) => {
+    const date = new Date(dateStr)
+    const today = new Date()
+    const diffDays = Math.ceil((date.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
+    if (diffDays === 0) return 'Today'
+    if (diffDays === 1) return 'Tomorrow'
+    if (diffDays <= 7) return `In ${diffDays} days`
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
   }
 
   return (
@@ -95,9 +84,7 @@ export function EmployeeDashboard() {
       {/* Header */}
       <div className="flex flex-col space-y-4 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-            My Dashboard
-          </h1>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">My Dashboard</h1>
           <p className="text-muted-foreground mt-1">
             Welcome back, {user.firstName}! Here's your personal overview.
           </p>
@@ -115,10 +102,8 @@ export function EmployeeDashboard() {
             <Clock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-xl sm:text-2xl font-bold">{stats.hoursThisWeek}</div>
-            <p className="text-xs sm:text-sm text-muted-foreground">
-              <span className="text-green-600">+2.5</span> from last week
-            </p>
+            <div className="text-xl sm:text-2xl font-bold">{stats.hoursThisWeek ?? 0}</div>
+            <p className="text-xs sm:text-sm text-muted-foreground">Tracked this week</p>
           </CardContent>
         </Card>
 
@@ -128,7 +113,7 @@ export function EmployeeDashboard() {
             <CheckCircle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-xl sm:text-2xl font-bold">{stats.attendanceRate}%</div>
+            <div className="text-xl sm:text-2xl font-bold">{stats.attendanceRate ?? 0}%</div>
             <p className="text-xs sm:text-sm text-muted-foreground">This month</p>
           </CardContent>
         </Card>
@@ -139,9 +124,9 @@ export function EmployeeDashboard() {
             <FolderKanban className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-xl sm:text-2xl font-bold">{stats.activeProjects}</div>
+            <div className="text-xl sm:text-2xl font-bold">{stats.activeProjects ?? 0}</div>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              <span className="text-blue-600">{stats.upcomingDeadlines}</span> due this week
+              <span className="text-blue-600">{stats.upcomingDeadlines ?? 0}</span> due this week
             </p>
           </CardContent>
         </Card>
@@ -152,62 +137,84 @@ export function EmployeeDashboard() {
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-xl sm:text-2xl font-bold">{stats.leaveBalance}</div>
+            <div className="text-xl sm:text-2xl font-bold">{stats.leaveBalance ?? 0}</div>
             <p className="text-xs sm:text-sm text-muted-foreground">days remaining</p>
           </CardContent>
         </Card>
       </div>
 
-
-      {/* Recent Activity & Upcoming */}
+      {/* Tasks & Upcoming Holidays */}
       <div className="grid lg:grid-cols-2 gap-6">
+        {/* My Tasks */}
         <Card>
-          <CardHeader>
+          <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="flex items-center gap-2">
               <Target className="h-5 w-5 text-primary" />
               My Tasks
             </CardTitle>
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/projects">View all</Link>
+            </Button>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
-              {recentTasks.map((task) => (
-                <div key={task.id} className="flex items-center justify-between">
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium truncate">{task.title}</p>
-                    <p className="text-sm text-muted-foreground">{task.project}</p>
+            {tasksLoading ? (
+              <div className="flex items-center justify-center py-8">
+                <BrandSpinner />
+              </div>
+            ) : myTasks.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-8">No tasks assigned to you</p>
+            ) : (
+              <div className="space-y-4">
+                {myTasks.slice(0, 5).map((task: any) => (
+                  <div key={task.id} className="flex items-center justify-between gap-2">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">{task.title}</p>
+                      <p className="text-sm text-muted-foreground truncate">{task.project?.name}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {getTaskStatusBadge(task.status)}
+                      {getTaskPriorityBadge(task.priority)}
+                    </div>
                   </div>
-                  <div className="flex items-center space-x-2 ml-2">
-                    {getStatusBadge(task.status)}
-                    {getPriorityBadge(task.priority)}
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
 
+        {/* Upcoming Holidays */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Calendar className="h-5 w-5 text-primary" />
-              Upcoming Events
+              <PartyPopper className="h-5 w-5 text-primary" />
+              Upcoming Holidays
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
-              {upcomingEvents.map((event) => (
-                <div key={event.id} className="flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
-                    {getEventIcon(event.type)}
-                    <div>
-                      <p className="font-medium">{event.title}</p>
-                      <p className="text-sm text-muted-foreground">{event.description}</p>
+            {holidaysLoading ? (
+              <div className="flex items-center justify-center py-8">
+                <BrandSpinner />
+              </div>
+            ) : upcomingHolidays.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-8">No upcoming holidays</p>
+            ) : (
+              <div className="space-y-4">
+                {upcomingHolidays.map((holiday: any) => (
+                  <div key={holiday.id} className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <Calendar className="h-4 w-4 text-primary shrink-0" />
+                      <div>
+                        <p className="font-medium">{holiday.name}</p>
+                        {holiday.description && (
+                          <p className="text-sm text-muted-foreground">{holiday.description}</p>
+                        )}
+                      </div>
                     </div>
+                    <Badge variant="outline">{formatHolidayDate(holiday.date)}</Badge>
                   </div>
-                  <Badge variant="outline">{event.time}</Badge>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -221,37 +228,26 @@ export function EmployeeDashboard() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div className="text-center">
               <div className="text-2xl font-bold text-primary">{stats.completedTasks ?? 0}</div>
               <p className="text-sm text-muted-foreground">Tasks Completed</p>
               <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
-                <div 
-                  className="bg-primary h-2 rounded-full" 
-                  style={{ width: `${Math.min(((stats.completedTasks ?? 0) / 20) * 100, 100)}%` }}
-                ></div>
+                <div
+                  className="bg-primary h-2 rounded-full transition-all"
+                  style={{ width: `${Math.min(((stats.completedTasks ?? 0) / Math.max((stats.completedTasks ?? 0) + (stats.pendingTasks ?? 0), 1)) * 100, 100)}%` }}
+                />
               </div>
             </div>
-            
-            <div className="text-center">
-              <div className="text-2xl font-bold text-green-600">{stats.performanceScore ?? 0}/5</div>
-              <p className="text-sm text-muted-foreground">Performance Score</p>
-              <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
-                <div 
-                  className="bg-green-600 h-2 rounded-full" 
-                  style={{ width: `${((stats.performanceScore ?? 0) / 5) * 100}%` }}
-                ></div>
-              </div>
-            </div>
-            
+
             <div className="text-center">
               <div className="text-2xl font-bold text-orange-600">{stats.pendingTasks ?? 0}</div>
               <p className="text-sm text-muted-foreground">Pending Tasks</p>
               <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
-                <div 
-                  className="bg-orange-600 h-2 rounded-full" 
-                  style={{ width: `${Math.min(((stats.pendingTasks ?? 0) / 10) * 100, 100)}%` }}
-                ></div>
+                <div
+                  className="bg-orange-600 h-2 rounded-full transition-all"
+                  style={{ width: `${Math.min(((stats.pendingTasks ?? 0) / Math.max((stats.completedTasks ?? 0) + (stats.pendingTasks ?? 0), 1)) * 100, 100)}%` }}
+                />
               </div>
             </div>
           </div>

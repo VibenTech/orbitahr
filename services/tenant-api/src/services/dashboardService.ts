@@ -146,9 +146,39 @@ export class DashboardService {
 
       const activeProjects = await db.project.count({ where: { users: { some: { userId: employeeId } }, status: 'ACTIVE' } });
 
+      // Real task counts
+      const pendingTasks = await db.task.count({
+        where: { users: { some: { userId: employeeId } }, status: { in: ['TODO', 'IN_PROGRESS'] } },
+      });
+      const completedTasks = await db.task.count({
+        where: { users: { some: { userId: employeeId } }, status: 'COMPLETED' },
+      });
+
+      // Upcoming task deadlines (tasks due within next 7 days)
+      const upcomingDeadlines = await db.task.count({
+        where: {
+          users: { some: { userId: employeeId } },
+          status: { notIn: ['COMPLETED', 'CANCELLED'] },
+          dueDate: { gte: new Date(), lte: endOfWeek },
+        },
+      });
+
+      // Real leave balance — sum remaining days across all leave types for current year
+      const currentYear = new Date().getFullYear();
+      const leaveBalances = await db.employeeLeaveBalance.aggregate({
+        where: { userId: employeeId, year: currentYear },
+        _sum: { remainingDays: true },
+      });
+      const leaveBalance = leaveBalances._sum.remainingDays ?? 0;
+
       const stats: DashboardStats = {
-        hoursThisWeek: Math.round(hoursThisWeek * 10) / 10, attendanceRate, activeProjects,
-        leaveBalance: 12, pendingTasks: 3, completedTasks: 15, upcomingDeadlines: 2, performanceScore: 4.3,
+        hoursThisWeek: Math.round(hoursThisWeek * 10) / 10,
+        attendanceRate,
+        activeProjects,
+        leaveBalance,
+        pendingTasks,
+        completedTasks,
+        upcomingDeadlines,
       };
 
       return { stats, recentActivities: await this.getRecentActivities('employee', employeeId, db) };

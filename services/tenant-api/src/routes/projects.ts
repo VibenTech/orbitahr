@@ -1,7 +1,7 @@
 import { Router } from 'express';
+import { body, param } from 'express-validator';
 import { ProjectController } from '../controllers/projectController';
 import { authenticateToken, requireManagerOrAdmin } from '../middleware/auth';
-import { body, param } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 
 const router = Router();
@@ -34,6 +34,7 @@ const validateId = [
   validateRequest,
 ];
 
+router.get('/my-tasks', authenticateToken, projectController.getMyTasks);
 router.get('/', authenticateToken, projectController.getProjects);
 router.post('/', authenticateToken, requireManagerOrAdmin, validateCreate, projectController.createProject);
 router.get('/:id', authenticateToken, validateId, projectController.getProjectById);

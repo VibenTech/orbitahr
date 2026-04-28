@@ -72,4 +72,14 @@ export class HolidayController {
       res.status(500).json({ success: false, message: 'Failed to delete holiday' });
     }
   };
+
+  getUpcomingHolidays = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const limit = req.query['limit'] ? parseInt(req.query['limit'] as string) : 5;
+      const holidays = await holidayService.getUpcomingHolidays(limit, getDb(req));
+      res.json({ success: true, message: 'Upcoming holidays retrieved successfully', data: holidays });
+    } catch (error) {
+      res.status(500).json({ success: false, message: 'Failed to retrieve upcoming holidays' });
+    }
+  };
 }

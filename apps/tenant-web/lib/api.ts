@@ -1,6 +1,6 @@
 // API client for WorkSyncPro backend
-import Cookies from 'js-cookie'
-import { redirectToLogin } from './auth-redirect'
+import Cookies from 'js-cookie';
+import { redirectToLogin } from './auth-redirect';
 
 function getBaseUrl(): string {
   if (typeof window === 'undefined') return 'http://localhost:4002';
@@ -1446,6 +1446,25 @@ class ApiClient {
     return this.request(`/api/projects/${id}`, {
       method: 'DELETE',
     });
+  }
+
+  // My Tasks (tasks assigned to the current user)
+  async getMyTasks(query: {
+    status?: string;
+    page?: number;
+    limit?: number;
+  } = {}): Promise<ApiResponse<any[]>> {
+    const params = new URLSearchParams();
+    if (query.status) params.append('status', query.status);
+    if (query.page) params.append('page', query.page.toString());
+    if (query.limit) params.append('limit', query.limit.toString());
+    const qs = params.toString();
+    return this.request(`/api/projects/my-tasks${qs ? `?${qs}` : ''}`);
+  }
+
+  // Upcoming public holidays
+  async getUpcomingHolidays(limit = 5): Promise<ApiResponse<PublicHoliday[]>> {
+    return this.request(`/api/holidays/upcoming?limit=${limit}`);
   }
 
   // Health check

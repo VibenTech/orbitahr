@@ -1,7 +1,7 @@
 import { Router } from 'express';
+import { body, param } from 'express-validator';
 import { HolidayController } from '../controllers/holidayController';
 import { authenticateToken, requireHR } from '../middleware/auth';
-import { body, param, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 
 const router = Router();
@@ -102,6 +102,7 @@ const validateHolidayId = [
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
+router.get('/upcoming', authenticateToken, holidayController.getUpcomingHolidays);
 router.get('/', authenticateToken, holidayController.getHolidays);
 
 /**
