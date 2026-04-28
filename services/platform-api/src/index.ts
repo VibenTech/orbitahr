@@ -2,6 +2,8 @@ import express, { type Request, type Response, type NextFunction } from 'express
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import { PrismaClient } from '@prisma/master-client';
+import Redis from 'ioredis';
+import { initTenantResolver } from '@worksyncpro/shared-middleware';
 import { bootstrapPlatformAdmin } from './bootstrap';
 import authRoutes from './routes/auth';
 import demoRequestRoutes from './routes/demoRequests';
@@ -16,10 +18,15 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Attach master Prisma to app locals so routes can access it
 export const masterPrisma = new PrismaClient({
   datasources: { db: { url: process.env['MASTER_DATABASE_URL'] } },
 });
+
+const redis = process.env['REDIS_URL'] ? new Redis(process.env['REDIS_URL']) : null;
+if (redis) {
+  redis.on('error', (err) => console.warn('[Redis] connection error:', err.message));
+}
+initTenantResolver({ redisClient: redis ?? undefined, prismaClient: masterPrisma });
 
 // Platform admin routes (authenticated via PLATFORM_JWT_SECRET)
 app.use('/api/platform/auth', authRoutes);
