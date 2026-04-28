@@ -1390,6 +1390,64 @@ class ApiClient {
     return this.request('/api/jobs/stats/overview');
   }
 
+  // Project endpoints
+  async getProjects(query: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    status?: string;
+    departmentId?: string;
+  } = {}): Promise<ApiResponse<any[]>> {
+    const params = new URLSearchParams();
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params.append(key, value.toString());
+      }
+    });
+    const queryString = params.toString();
+    return this.request(`/api/projects${queryString ? `?${queryString}` : ''}`);
+  }
+
+  async getProject(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/projects/${id}`);
+  }
+
+  async createProject(data: {
+    name: string;
+    description?: string;
+    status?: string;
+    departmentId?: string;
+    startDate?: string;
+    endDate?: string;
+    budget?: number;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/projects', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateProject(id: string, data: {
+    name?: string;
+    description?: string;
+    status?: string;
+    departmentId?: string;
+    startDate?: string;
+    endDate?: string;
+    budget?: number;
+  }): Promise<ApiResponse<any>> {
+    return this.request(`/api/projects/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteProject(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/projects/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
   // Health check
   async healthCheck(): Promise<ApiResponse<any>> {
     return this.request('/health');

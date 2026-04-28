@@ -30,6 +30,7 @@ import managerRoutes from './routes/managers';
 import payrollRoutes from './routes/payroll';
 import payrollSettingsRoutes from './routes/payroll-settings';
 import positionRoutes from './routes/positions';
+import projectRoutes from './routes/projects';
 import settingsRoutes from './routes/settings';
 import tenantContextRoutes from './routes/tenant-context';
 import testRoutes from './routes/tests';
@@ -116,6 +117,7 @@ app.use('/api/positions', positionRoutes);
 app.use('/api/payroll', payrollRoutes);
 app.use('/api/payroll-settings', payrollSettingsRoutes);
 app.use('/api/jobs', jobRoutes);
+app.use('/api/projects', projectRoutes);
 app.use('/api/tenant', tenantContextRoutes);
 
 // ── 404 ───────────────────────────────────────────────────────────────────────

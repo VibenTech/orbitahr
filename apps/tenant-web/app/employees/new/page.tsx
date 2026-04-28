@@ -177,7 +177,12 @@ export default function NewEmployeePage() {
   }
 
   const handleSubmit = async () => {
-    if (!validateStep(4)) return
+    const step1Valid = validateStep(1)
+    const step2Valid = validateStep(2)
+    const step3Valid = validateStep(3)
+    if (!step1Valid) { setCurrentStep(1); return }
+    if (!step2Valid) { setCurrentStep(2); return }
+    if (!step3Valid) { setCurrentStep(3); return }
 
     try {
       const employeeData = {
@@ -343,6 +348,8 @@ export default function NewEmployeePage() {
                   <Label htmlFor="phone">Phone *</Label>
                   <Input
                     id="phone"
+                    type="tel"
+                    placeholder="+1 234 567 8900"
                     value={formData.phone}
                     onChange={(e) => handleInputChange('phone', e.target.value)}
                     className={errors.phone ? 'border-red-500' : ''}

@@ -1,11 +1,22 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { use } from "react"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import {
   ArrowLeft,
   Edit,
@@ -14,40 +25,36 @@ import {
   Calendar,
   Users,
   Target,
-  MoreHorizontal,
   Share2,
   Download,
   Star,
+  Trash2,
 } from "lucide-react"
 import Link from "next/link"
 import { OverviewTab } from "./components/OverviewTab"
 import { KanbanTab } from "./components/KanbanTab"
 import { ListViewTab } from "./components/ListViewTab"
 import { CalendarTab } from "./components/CalendarTab"
+import { apiClient } from "@/lib/api"
 
-// Mock data for project
-const projectData = {
-  id: 1,
-  name: "WorkSync Pro Development",
-  description: "A comprehensive project management and team collaboration platform with modern design and advanced features",
-  space: "Engineering",
-  status: "In Progress",
-  progress: 65,
-  startDate: "2024-01-15",
-  endDate: "2024-04-15",
-  priority: "High",
-  budget: 25000,
-  actualCost: 15000,
-  totalTasks: 24,
-  completedTasks: 16,
-  pendingTasks: 5,
-  overdueTasks: 3,
-  team: [
-    { id: "1", name: "John Doe", role: "Project Manager", avatar: "JD" },
-    { id: "2", name: "Jane Smith", role: "Lead Developer", avatar: "JS" },
-    { id: "3", name: "Mike Johnson", role: "UI/UX Designer", avatar: "MJ" },
-    { id: "4", name: "Sarah Wilson", role: "QA Engineer", avatar: "SW" },
-  ],
+// Local-only task/kanban data (task API not yet implemented)
+const defaultProjectData = {
+  id: "",
+  name: "",
+  description: "",
+  space: "",
+  status: "Planning",
+  progress: 0,
+  startDate: "",
+  endDate: "",
+  priority: "Medium",
+  budget: 0,
+  actualCost: 0,
+  totalTasks: 0,
+  completedTasks: 0,
+  pendingTasks: 0,
+  overdueTasks: 0,
+  team: [],
   recentActivity: [
     { id: "1", type: "task_completed", message: "Homepage design completed", user: "Jane Smith", time: "2 hours ago" },
     { id: "2", type: "comment_added", message: "Added feedback on authentication flow", user: "John Doe", time: "4 hours ago" },
@@ -316,10 +323,114 @@ const projectData = {
   ],
 }
 
+const STATUS_MAP: Record<string, string> = {
+  PLANNING: "Planning",
+  ACTIVE: "In Progress",
+  ON_HOLD: "On Hold",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+}
+
 export default function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
+  const router = useRouter()
   const [selectedView, setSelectedView] = useState("overview")
-  const [project, setProject] = useState(projectData)
+  const [project, setProject] = useState(defaultProjectData)
+  const [loading, setLoading] = useState(true)
+
+  const [showEditProject, setShowEditProject] = useState(false)
+  const [editName, setEditName] = useState("")
+  const [editDescription, setEditDescription] = useState("")
+  const [editStatus, setEditStatus] = useState("")
+  const [editStartDate, setEditStartDate] = useState("")
+  const [editEndDate, setEditEndDate] = useState("")
+  const [isSaving, setIsSaving] = useState(false)
+  const [editError, setEditError] = useState("")
+
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+
+  useEffect(() => {
+    apiClient.getProject(id).then((res) => {
+      if (res.success && res.data) {
+        const p = res.data as any
+        setProject((prev) => ({
+          ...prev,
+          id: p.id,
+          name: p.name,
+          description: p.description ?? "",
+          space: p.department?.name ?? "",
+          status: STATUS_MAP[p.status] ?? p.status,
+          startDate: p.startDate ? p.startDate.slice(0, 10) : "",
+          endDate: p.endDate ? p.endDate.slice(0, 10) : "",
+        }))
+      }
+      setLoading(false)
+    })
+  }, [id])
+
+  const openEditDialog = () => {
+    setEditName(project.name)
+    setEditDescription(project.description)
+    // Convert display status back to API status
+    const apiStatus = Object.entries(STATUS_MAP).find(([, v]) => v === project.status)?.[0] ?? "PLANNING"
+    setEditStatus(apiStatus)
+    setEditStartDate(project.startDate)
+    setEditEndDate(project.endDate)
+    setEditError("")
+    setShowEditProject(true)
+  }
+
+  const handleSaveProject = async () => {
+    if (!editName.trim()) return
+    setIsSaving(true)
+    setEditError("")
+    try {
+      const res = await apiClient.updateProject(id, {
+        name: editName.trim(),
+        description: editDescription.trim() || undefined,
+        status: editStatus as any,
+        startDate: editStartDate || undefined,
+        endDate: editEndDate || undefined,
+      })
+      if (!res.success) {
+        setEditError(res.message || "Failed to save")
+        return
+      }
+      setProject((prev) => ({
+        ...prev,
+        name: editName.trim(),
+        description: editDescription.trim(),
+        status: STATUS_MAP[editStatus] ?? editStatus,
+        startDate: editStartDate,
+        endDate: editEndDate,
+      }))
+      setShowEditProject(false)
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : "Failed to save")
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  const handleDeleteProject = async () => {
+    setIsDeleting(true)
+    try {
+      await apiClient.deleteProject(id)
+      router.push("/projects")
+    } catch {
+      setIsDeleting(false)
+      setShowDeleteConfirm(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64 text-muted-foreground">
+        Loading project...
+      </div>
+    )
+  }
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -509,10 +620,15 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                 <span className="hidden sm:inline">Export</span>
                 <span className="sm:hidden">Export</span>
               </Button>
-              <Button variant="outline" className="border-gray-300 hover:bg-gray-50 w-full sm:w-auto" size="sm">
+              <Button variant="outline" className="border-gray-300 hover:bg-gray-50 w-full sm:w-auto" size="sm" onClick={openEditDialog}>
                 <Edit className="w-4 h-4 mr-2" />
                 <span className="hidden sm:inline">Edit Project</span>
                 <span className="sm:hidden">Edit</span>
+              </Button>
+              <Button variant="outline" className="border-red-200 text-red-600 hover:bg-red-50 w-full sm:w-auto" size="sm" onClick={() => setShowDeleteConfirm(true)}>
+                <Trash2 className="w-4 h-4 mr-2" />
+                <span className="hidden sm:inline">Delete</span>
+                <span className="sm:hidden">Delete</span>
               </Button>
               <Button className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 border-0 shadow-lg w-full sm:w-auto" size="sm">
                 <Plus className="w-4 h-4 mr-2" />
@@ -584,9 +700,105 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
           <TabsContent value="calendar">
             <CalendarTab projectData={project} />
           </TabsContent>
-         
+
         </Tabs>
       </div>
+
+      {/* Edit Project Dialog */}
+      <Dialog open={showEditProject} onOpenChange={(open) => { if (!isSaving) setShowEditProject(open) }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Project</DialogTitle>
+            <DialogDescription>Update the details for this project.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-name">Project Name</Label>
+              <Input
+                id="edit-name"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder="Enter project name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-description">Description</Label>
+              <Textarea
+                id="edit-description"
+                value={editDescription}
+                onChange={(e) => setEditDescription(e.target.value)}
+                placeholder="Describe your project"
+                rows={3}
+                className="resize-none"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-status">Status</Label>
+              <Select value={editStatus} onValueChange={setEditStatus}>
+                <SelectTrigger id="edit-status">
+                  <SelectValue placeholder="Select status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="PLANNING">Planning</SelectItem>
+                  <SelectItem value="ACTIVE">Active</SelectItem>
+                  <SelectItem value="ON_HOLD">On Hold</SelectItem>
+                  <SelectItem value="COMPLETED">Completed</SelectItem>
+                  <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-start-date">Start Date</Label>
+                <Input
+                  id="edit-start-date"
+                  type="date"
+                  value={editStartDate}
+                  onChange={(e) => setEditStartDate(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-end-date">End Date</Label>
+                <Input
+                  id="edit-end-date"
+                  type="date"
+                  value={editEndDate}
+                  onChange={(e) => setEditEndDate(e.target.value)}
+                />
+              </div>
+            </div>
+            {editError && <p className="text-sm text-red-600">{editError}</p>}
+            <div className="flex gap-3 pt-2">
+              <Button variant="outline" onClick={() => setShowEditProject(false)} disabled={isSaving} className="flex-1">
+                Cancel
+              </Button>
+              <Button onClick={handleSaveProject} disabled={!editName.trim() || isSaving} className="flex-1">
+                {isSaving ? "Saving..." : "Save Changes"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirm Dialog */}
+      <Dialog open={showDeleteConfirm} onOpenChange={(open) => { if (!isDeleting) setShowDeleteConfirm(open) }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Delete Project</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete &quot;{project.name}&quot;? This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex gap-3 pt-2">
+            <Button variant="outline" onClick={() => setShowDeleteConfirm(false)} disabled={isDeleting} className="flex-1">
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleDeleteProject} disabled={isDeleting} className="flex-1">
+              {isDeleting ? "Deleting..." : "Delete Project"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

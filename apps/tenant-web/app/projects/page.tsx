@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -35,13 +35,17 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useUser } from "@/lib/stores/auth-store"
-import {
-  mockDepartments,
-  mockProjects,
-  getProjectsByDepartment,
-  canUserAccessProject,
-  type Department,
-} from "@/lib/project-management"
+import { apiClient, type Department } from "@/lib/api"
+
+interface Project {
+  id: string
+  name: string
+  description?: string
+  status: string
+  departmentId?: string
+  department?: { id: string; name: string }
+  _count?: { tasks: number; users: number }
+}
 
 export default function ProjectsPage() {
   const user = useUser()
@@ -50,15 +54,28 @@ export default function ProjectsPage() {
   const [createName, setCreateName] = useState("")
   const [createDepartment, setCreateDepartment] = useState("")
   const [createDescription, setCreateDescription] = useState("")
-  const [createPriority, setCreatePriority] = useState<"low" | "medium" | "high" | "urgent">("medium")
   const [createDueDate, setCreateDueDate] = useState("")
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState("")
+
+  const [departments, setDepartments] = useState<Department[]>([])
+  const [projects, setProjects] = useState<Project[]>([])
+
+  useEffect(() => {
+    apiClient.getDepartments().then((res) => {
+      if (res.success && res.data) setDepartments(res.data)
+    })
+    apiClient.getProjects({ limit: 100 }).then((res) => {
+      if (res.success && res.data) setProjects(res.data as Project[])
+    })
+  }, [])
 
   const accessibleDepartments = user
-    ? mockDepartments.filter(
+    ? departments.filter(
         (dept) =>
           user.role === "ADMIN" ||
           user.role === "HR" ||
-          user.department === dept.name
+          user.department?.name === dept.name
       )
     : []
 
@@ -66,22 +83,38 @@ export default function ProjectsPage() {
     dept.name.toLowerCase().includes(searchQuery.toLowerCase())
   )
 
-  const filteredProjects = mockProjects.filter(
-    (project) =>
-      (project.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        project.department.toLowerCase().includes(searchQuery.toLowerCase())) &&
-      canUserAccessProject(user!, project)
-  )
+  const getProjectsForDept = (deptId: string) =>
+    projects.filter((p) => p.departmentId === deptId)
 
-  const handleCreateProject = () => {
+  const handleCreateProject = async () => {
     if (!createName.trim()) return
-    // In a real app this would call an API; for now just close the dialog
-    setCreateName("")
-    setCreateDepartment("")
-    setCreateDescription("")
-    setCreatePriority("medium")
-    setCreateDueDate("")
-    setShowCreateProject(false)
+    setIsSubmitting(true)
+    setError("")
+    try {
+      const res = await apiClient.createProject({
+        name: createName.trim(),
+        description: createDescription.trim() || undefined,
+        departmentId: createDepartment || undefined,
+        endDate: createDueDate || undefined,
+        status: "PLANNING",
+      })
+      if (!res.success) {
+        setError(res.message || "Failed to create project")
+        return
+      }
+      // Refresh projects list
+      const updated = await apiClient.getProjects({ limit: 100 })
+      if (updated.success && updated.data) setProjects(updated.data as Project[])
+      setCreateName("")
+      setCreateDepartment("")
+      setCreateDescription("")
+      setCreateDueDate("")
+      setShowCreateProject(false)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create project")
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -120,7 +153,7 @@ export default function ProjectsPage() {
       <div className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
           {filteredDepartments.map((dept) => {
-            const deptProjects = getProjectsByDepartment(dept.name)
+            const deptProjects = getProjectsForDept(dept.id)
             return (
               <Card key={dept.id} className="hover:shadow-lg transition-shadow cursor-pointer w-full">
                 <CardHeader className="pb-3">
@@ -173,7 +206,7 @@ export default function ProjectsPage() {
                       </span>
                       <span className="flex items-center gap-1">
                         <Users className="w-4 h-4 shrink-0" />
-                        <span className="wrap-break-word">{dept.employees.length} employees</span>
+                        <span className="wrap-break-word">{dept._count?.users ?? 0} employees</span>
                       </span>
                     </div>
                   </div>
@@ -199,7 +232,12 @@ export default function ProjectsPage() {
       </div>
 
       {/* Create Project Dialog */}
-      <Dialog open={showCreateProject} onOpenChange={setShowCreateProject}>
+      <Dialog open={showCreateProject} onOpenChange={(open) => {
+        if (!isSubmitting) {
+          setShowCreateProject(open)
+          if (!open) setError("")
+        }
+      }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Create New Project</DialogTitle>
@@ -244,23 +282,6 @@ export default function ProjectsPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="project-priority">Priority</Label>
-              <Select
-                value={createPriority}
-                onValueChange={(v) => setCreatePriority(v as "low" | "medium" | "high" | "urgent")}
-              >
-                <SelectTrigger id="project-priority">
-                  <SelectValue placeholder="Select priority" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="low">Low</SelectItem>
-                  <SelectItem value="medium">Medium</SelectItem>
-                  <SelectItem value="high">High</SelectItem>
-                  <SelectItem value="urgent">Urgent</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
               <Label htmlFor="project-due-date">Due Date</Label>
               <Input
                 id="project-due-date"
@@ -269,20 +290,24 @@ export default function ProjectsPage() {
                 onChange={(e) => setCreateDueDate(e.target.value)}
               />
             </div>
+            {error && (
+              <p className="text-sm text-red-600">{error}</p>
+            )}
             <div className="flex gap-3 pt-2">
               <Button
                 variant="outline"
-                onClick={() => setShowCreateProject(false)}
+                onClick={() => { setShowCreateProject(false); setError("") }}
+                disabled={isSubmitting}
                 className="flex-1 h-10"
               >
                 Cancel
               </Button>
               <Button
                 onClick={handleCreateProject}
-                disabled={!createName.trim()}
+                disabled={!createName.trim() || isSubmitting}
                 className="flex-1 h-10 bg-green-600 hover:bg-green-700"
               >
-                Create Project
+                {isSubmitting ? "Creating..." : "Create Project"}
               </Button>
             </div>
           </div>
