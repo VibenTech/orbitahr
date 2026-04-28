@@ -4,6 +4,7 @@ import Cookies from 'js-cookie'
 import { User } from '@/lib/api'
 import { apiClient } from '@/lib/api'
 import { redirectToLogin } from '@/lib/auth-redirect'
+import { useFeatureStore } from '@/lib/stores/feature-store'
 
 interface AuthState {
   // State
@@ -106,7 +107,10 @@ export const useAuthStore = create<AuthState>()(
           if (typeof window !== 'undefined') {
             Cookies.remove('auth_token')
           }
-          
+
+          // Reset feature store so stale flags don't carry over to the next login
+          useFeatureStore.getState().reset()
+
           // Clear state regardless of API call success
           set({
             user: null,
