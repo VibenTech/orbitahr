@@ -1,20 +1,19 @@
+import { ROLE_NAVIGATION_ITEMS, UserRole } from '@/lib/role-utils'
+import {
+    BarChart3,
+    Briefcase,
+    ClipboardCheck,
+    Clock,
+    DollarSign,
+    FileText,
+    FolderKanban,
+    Home,
+    Settings,
+    User,
+    Users
+} from 'lucide-react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { UserRole, ROLE_NAVIGATION_ITEMS } from '@/lib/role-utils'
-import {
-  Home,
-  Users,
-  Clock,
-  DollarSign,
-  Briefcase,
-  FolderKanban,
-  MessageSquare,
-  Settings,
-  BarChart3,
-  User,
-  FileText,
-  ClipboardCheck
-} from 'lucide-react'
 
 export interface NavigationItem {
   name: string
@@ -138,6 +137,9 @@ const ROUTE_PERMISSIONS: Record<string, string[]> = {
   
   // Project management routes
   "/projects": ["ADMIN", "MANAGER", "EMPLOYEE"],
+
+  // Communication routes
+  "/communication": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
 
   // Dev Test routes
   "/dev-test": ["ADMIN", "EMPLOYEE"],

@@ -1,6 +1,7 @@
 'use client'
 
 import { useFeatureFlag, useTenantFeatures } from '@/hooks/use-feature-flag'
+import { Loader2 } from 'lucide-react'
 
 interface FeatureGuardProps {
   feature: string
@@ -14,8 +15,14 @@ export function FeatureGuard({ feature, children, fallback }: FeatureGuardProps)
   const { isLoaded } = useTenantFeatures()
   const enabled = useFeatureFlag(feature)
 
-  // While loading, render nothing to avoid flash
-  if (!isLoaded) return null
+  // While loading, show a spinner instead of nothing to avoid blank flash
+  if (!isLoaded) {
+    return (
+      <div className="flex items-center justify-center min-h-[40vh]">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    )
+  }
 
   if (!enabled) {
     return (
