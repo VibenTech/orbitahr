@@ -13,7 +13,6 @@ import { Combobox, ComboboxOption } from "@/components/ui/combobox"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ArrowLeft, Save, User, Building, MapPin, Users, ChevronRight, ChevronLeft, DollarSign, Clock, RefreshCw, Plus, Trash2 } from "lucide-react"
 import Link from "next/link"
-import { useUser } from "@/lib/stores/auth-store"
 import { useCreateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeeManagers } from "@/lib/hooks/use-employees"
 import { toast } from "sonner"
 
@@ -77,7 +76,6 @@ const initialFormData: FormData = {
 
 export default function NewEmployeePage() {
   const router = useRouter()
-  const currentUser = useUser()
   const [currentStep, setCurrentStep] = useState(1)
   const [formData, setFormData] = useState<FormData>(initialFormData)
   const [errors, setErrors] = useState<Partial<Record<keyof FormData, string>>>({})
@@ -89,6 +87,7 @@ export default function NewEmployeePage() {
   const { data: managers = [], isLoading: managersLoading } = useEmployeeManagers()
 
   const totalSteps = 4
+  const stepLabels = ['Basic Info', 'Employment', 'Salary', 'Review']
 
   // Calculate total salary
   const calculateTotalSalary = () => {
@@ -139,6 +138,7 @@ export default function NewEmployeePage() {
         if (!formData.email.trim()) newErrors.email = "Email is required"
         else if (!/\S+@\S+\.\S+/.test(formData.email)) newErrors.email = "Email is invalid"
         if (!formData.phone.trim()) newErrors.phone = "Phone is required"
+        else if (!/^\+?[\d\s\-\(\)\.]{7,20}$/.test(formData.phone)) newErrors.phone = "Enter a valid phone number (e.g. +1 234 567 8900)"
         if (!formData.dateOfBirth) newErrors.dateOfBirth = "Date of birth is required"
         if (!formData.address.trim()) newErrors.address = "Address is required"
         if (!formData.city.trim()) newErrors.city = "City is required"
@@ -185,23 +185,21 @@ export default function NewEmployeePage() {
         lastName: formData.lastName,
         email: formData.email,
         phone: formData.phone,
-        dateOfBirth: formData.dateOfBirth,
+        dateOfBirth: formData.dateOfBirth || undefined,
         role: formData.role as 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE',
         departmentId: formData.departmentId || undefined,
         positionId: formData.positionId || undefined,
         managerId: formData.managerId === "none" ? undefined : formData.managerId || undefined,
         hireDate: formData.hireDate,
+        jobType: formData.jobType as 'ONSITE' | 'REMOTE' | 'HYBRID',
+        workingHours: formData.workingHours,
         address: formData.address,
         city: formData.city,
         country: formData.country,
         basicSalary: formData.basicSalary,
         salary: calculateTotalSalary(),
         allowances: formData.allowances,
-        notes: formData.notes,
         password: formData.password || undefined,
-        // Additional fields that might be needed
-        isActive: true,
-        companyId: currentUser?.companyId || '',
       }
 
       await createEmployeeMutation.mutateAsync(employeeData)
@@ -254,16 +252,23 @@ export default function NewEmployeePage() {
         <CardContent className="pt-6">
           <div className="flex items-center justify-between">
             {Array.from({ length: totalSteps }, (_, i) => i + 1).map((step) => (
-              <div key={step} className="flex items-center">
-                <div className={`flex items-center justify-center w-8 h-8 rounded-full border-2 ${
-                  step <= currentStep 
-                    ? 'bg-emerald-600 border-emerald-600 text-white' 
-                    : 'border-gray-300 text-gray-500'
-                }`}>
-                  {step < currentStep ? '✓' : step}
+              <div key={step} className="flex items-start">
+                <div className="flex flex-col items-center">
+                  <div className={`flex items-center justify-center w-8 h-8 rounded-full border-2 ${
+                    step <= currentStep
+                      ? 'bg-emerald-600 border-emerald-600 text-white'
+                      : 'border-gray-300 text-gray-500'
+                  }`}>
+                    {step < currentStep ? '✓' : step}
+                  </div>
+                  <span className={`text-xs mt-1 font-medium whitespace-nowrap ${
+                    step <= currentStep ? 'text-emerald-600' : 'text-gray-400'
+                  }`}>
+                    {stepLabels[step - 1]}
+                  </span>
                 </div>
                 {step < totalSteps && (
-                  <div className={`w-16 h-0.5 mx-2 ${
+                  <div className={`w-16 h-0.5 mx-2 mt-4 ${
                     step < currentStep ? 'bg-emerald-600' : 'bg-gray-300'
                   }`} />
                 )}

@@ -16,37 +16,34 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   Plus,
   Search,
-  Filter,
-  Grid3X3,
-  List,
-  Kanban,
-  Calendar,
-  BarChart3,
   Settings,
   Users,
   Clock,
   CheckCircle,
   MoreHorizontal,
-  Star,
-  Edit,
-  Trash2,
-  Copy,
-  Archive,
+  Calendar,
   ArrowLeft,
   FolderOpen,
-  FileText,
   Target,
   TrendingUp,
   Eye,
+  Edit,
+  Trash2,
+  Archive,
 } from "lucide-react"
 import Link from "next/link"
 
-// Mock data for the space
 const spaceData = {
   id: 1,
   name: "Product Development",
@@ -58,8 +55,22 @@ const spaceData = {
   isStarred: true,
 }
 
-// Mock data for projects in this space
-const projects = [
+interface Project {
+  id: number
+  name: string
+  description: string
+  status: string
+  progress: number
+  dueDate: string
+  assignees: string[]
+  priority: string
+  viewType: string
+  taskCount: number
+  completedTasks: number
+  tags: string[]
+}
+
+const initialProjects: Project[] = [
   {
     id: 1,
     name: "Website Redesign",
@@ -132,7 +143,6 @@ const projects = [
   },
 ]
 
-// Mock data for space statistics
 const spaceStats = {
   totalTasks: 77,
   completedTasks: 45,
@@ -144,20 +154,34 @@ const spaceStats = {
 
 export default function SpaceDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
-  console.log("SpaceDetailPage rendered with id:", id)
-  
+
+  const [projects, setProjects] = useState<Project[]>(initialProjects)
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedView, setSelectedView] = useState("projects")
-  const [showCreateProject, setShowCreateProject] = useState(false)
   const [filterStatus, setFilterStatus] = useState("all")
   const [filterPriority, setFilterPriority] = useState("all")
+
+  // Create state
+  const [showCreateProject, setShowCreateProject] = useState(false)
+  const [createName, setCreateName] = useState("")
+  const [createDescription, setCreateDescription] = useState("")
+  const [createPriority, setCreatePriority] = useState("medium")
+  const [createDueDate, setCreateDueDate] = useState("")
+
+  // Edit state
+  const [showEditProject, setShowEditProject] = useState(false)
+  const [editingProject, setEditingProject] = useState<Project | null>(null)
+  const [editName, setEditName] = useState("")
+  const [editDescription, setEditDescription] = useState("")
+  const [editPriority, setEditPriority] = useState("medium")
+  const [editDueDate, setEditDueDate] = useState("")
+  const [editStatus, setEditStatus] = useState("")
 
   const filteredProjects = projects.filter(project => {
     const matchesSearch = project.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          project.description.toLowerCase().includes(searchQuery.toLowerCase())
     const matchesStatus = filterStatus === "all" || project.status.toLowerCase() === filterStatus
     const matchesPriority = filterPriority === "all" || project.priority === filterPriority
-    
     return matchesSearch && matchesStatus && matchesPriority
   })
 
@@ -180,6 +204,57 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
     }
   }
 
+  const handleCreateProject = () => {
+    if (!createName.trim()) return
+    const newProject: Project = {
+      id: Date.now(),
+      name: createName.trim(),
+      description: createDescription.trim(),
+      status: "Planning",
+      progress: 0,
+      dueDate: createDueDate || "",
+      assignees: [],
+      priority: createPriority,
+      viewType: "kanban",
+      taskCount: 0,
+      completedTasks: 0,
+      tags: [],
+    }
+    setProjects(prev => [newProject, ...prev])
+    setCreateName("")
+    setCreateDescription("")
+    setCreatePriority("medium")
+    setCreateDueDate("")
+    setShowCreateProject(false)
+  }
+
+  const openEditDialog = (project: Project) => {
+    setEditingProject(project)
+    setEditName(project.name)
+    setEditDescription(project.description)
+    setEditPriority(project.priority)
+    setEditDueDate(project.dueDate)
+    setEditStatus(project.status)
+    setShowEditProject(true)
+  }
+
+  const handleEditProject = () => {
+    if (!editingProject || !editName.trim()) return
+    setProjects(prev =>
+      prev.map(p =>
+        p.id === editingProject.id
+          ? { ...p, name: editName.trim(), description: editDescription.trim(), priority: editPriority, dueDate: editDueDate, status: editStatus }
+          : p
+      )
+    )
+    setShowEditProject(false)
+    setEditingProject(null)
+  }
+
+  const handleDeleteProject = (projectId: number) => {
+    setProjects(prev => prev.filter(p => p.id !== projectId))
+  }
+
   return (
     <div className="mx-auto space-y-6">
       {/* Header */}
@@ -196,7 +271,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
           <div className="flex items-center gap-3">
             <div className={`w-6 h-6 rounded-full ${spaceData.color}`} />
             <div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">{spaceData.name} - ID: {id}</h1>
+              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">{spaceData.name}</h1>
               <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400">{spaceData.description}</p>
             </div>
           </div>
@@ -316,23 +391,45 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
         <TabsContent value="projects" className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredProjects.map((project) => (
-              <Card key={project.id} className="hover:shadow-lg transition-shadow cursor-pointer">
+              <Card key={project.id} className="hover:shadow-lg transition-shadow cursor-pointer flex flex-col">
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between">
                     <Badge className={getPriorityColor(project.priority)}>
                       {project.priority}
                     </Badge>
-                    <Button variant="ghost" size="sm">
-                      <MoreHorizontal className="w-4 h-4" />
-                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="sm">
+                          <MoreHorizontal className="w-4 h-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => openEditDialog(project)}>
+                          <Edit className="w-4 h-4 mr-2" />
+                          Edit
+                        </DropdownMenuItem>
+                        <DropdownMenuItem>
+                          <Archive className="w-4 h-4 mr-2" />
+                          Archive
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          className="text-red-600"
+                          onClick={() => handleDeleteProject(project.id)}
+                        >
+                          <Trash2 className="w-4 h-4 mr-2" />
+                          Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                   <CardTitle className="text-lg">{project.name}</CardTitle>
                   <CardDescription className="text-sm line-clamp-2">
                     {project.description}
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="pt-0">
-                  <div className="space-y-3">
+                <CardContent className="pt-0 flex flex-col flex-1">
+                  <div className="space-y-3 flex-1">
                     <div className="flex items-center justify-between text-sm">
                       <span>Progress</span>
                       <span className="font-medium">{project.progress}%</span>
@@ -346,7 +443,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                     <div className="flex items-center justify-between text-sm text-gray-600 dark:text-gray-400">
                       <span className="flex items-center gap-1">
                         <Calendar className="w-4 h-4" />
-                        Due {project.dueDate}
+                        {project.dueDate ? `Due ${project.dueDate}` : "No due date"}
                       </span>
                       <Badge className={getStatusColor(project.status)}>
                         {project.status}
@@ -362,7 +459,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                         {project.completedTasks}/{project.taskCount}
                       </span>
                     </div>
-                    <div className="flex flex-wrap gap-1">
+                    <div className="flex flex-wrap gap-1 min-h-6">
                       {project.tags.map((tag) => (
                         <Badge key={tag} variant="outline" className="text-xs">
                           {tag}
@@ -377,7 +474,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                         View Project
                       </Link>
                     </Button>
-                    <Button variant="outline" size="sm">
+                    <Button variant="outline" size="sm" onClick={() => openEditDialog(project)}>
                       <Edit className="w-4 h-4" />
                     </Button>
                   </div>
@@ -386,7 +483,6 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
             ))}
           </div>
         </TabsContent>
-
       </Tabs>
 
       {/* Create Project Dialog */}
@@ -398,64 +494,149 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
               Create a new project within the {spaceData.name} space.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-6">
+          <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="project-name" className="text-sm font-medium text-gray-700">
-                Project Name
-              </Label>
-              <Input 
-                id="project-name" 
+              <Label htmlFor="create-project-name">Project Name</Label>
+              <Input
+                id="create-project-name"
                 placeholder="Enter project name"
-                className="w-full"
+                value={createName}
+                onChange={(e) => setCreateName(e.target.value)}
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="project-space" className="text-sm font-medium text-gray-700">
-                Space
-              </Label>
-              <Select>
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Choose a space" />
+              <Label htmlFor="create-project-description">Description</Label>
+              <Textarea
+                id="create-project-description"
+                placeholder="Describe your project"
+                rows={3}
+                className="resize-none"
+                value={createDescription}
+                onChange={(e) => setCreateDescription(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="create-project-priority">Priority</Label>
+              <Select value={createPriority} onValueChange={setCreatePriority}>
+                <SelectTrigger id="create-project-priority">
+                  <SelectValue placeholder="Select priority" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="current">{spaceData.name}</SelectItem>
-                  <SelectItem value="marketing">Marketing</SelectItem>
-                  <SelectItem value="development">Development</SelectItem>
-                  <SelectItem value="design">Design</SelectItem>
+                  <SelectItem value="low">Low</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="high">High</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="project-description" className="text-sm font-medium text-gray-700">
-                Description
-              </Label>
-              <Textarea
-                id="project-description"
-                placeholder="Describe your project"
-                rows={3}
-                className="w-full resize-none"
+              <Label htmlFor="create-project-due-date">Due Date</Label>
+              <Input
+                id="create-project-due-date"
+                type="date"
+                value={createDueDate}
+                onChange={(e) => setCreateDueDate(e.target.value)}
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="project-due-date" className="text-sm font-medium text-gray-700">
-                Due Date
-              </Label>
-              <Input 
-                id="project-due-date" 
-                type="date" 
-                className="w-full"
-              />
-            </div>
-            <div className="flex gap-3 pt-4">
-              <Button 
-                variant="outline" 
-                onClick={() => setShowCreateProject(false)} 
-                className="flex-1 h-10"
+            <div className="flex gap-3 pt-2">
+              <Button
+                variant="outline"
+                onClick={() => setShowCreateProject(false)}
+                className="flex-1"
               >
                 Cancel
               </Button>
-              <Button className="flex-1 h-10 bg-green-600 hover:bg-green-700">
+              <Button
+                onClick={handleCreateProject}
+                disabled={!createName.trim()}
+                className="flex-1 bg-green-600 hover:bg-green-700"
+              >
                 Create Project
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Project Dialog */}
+      <Dialog open={showEditProject} onOpenChange={setShowEditProject}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Project</DialogTitle>
+            <DialogDescription>
+              Update the details for {editingProject?.name}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-project-name">Project Name</Label>
+              <Input
+                id="edit-project-name"
+                placeholder="Enter project name"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-project-description">Description</Label>
+              <Textarea
+                id="edit-project-description"
+                placeholder="Describe your project"
+                rows={3}
+                className="resize-none"
+                value={editDescription}
+                onChange={(e) => setEditDescription(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-project-status">Status</Label>
+              <Select value={editStatus} onValueChange={setEditStatus}>
+                <SelectTrigger id="edit-project-status">
+                  <SelectValue placeholder="Select status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Planning">Planning</SelectItem>
+                  <SelectItem value="In Progress">In Progress</SelectItem>
+                  <SelectItem value="Testing">Testing</SelectItem>
+                  <SelectItem value="Completed">Completed</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-project-priority">Priority</Label>
+              <Select value={editPriority} onValueChange={setEditPriority}>
+                <SelectTrigger id="edit-project-priority">
+                  <SelectValue placeholder="Select priority" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="low">Low</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="high">High</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-project-due-date">Due Date</Label>
+              <Input
+                id="edit-project-due-date"
+                type="date"
+                value={editDueDate}
+                onChange={(e) => setEditDueDate(e.target.value)}
+              />
+            </div>
+            <div className="flex gap-3 pt-2">
+              <Button
+                variant="outline"
+                onClick={() => setShowEditProject(false)}
+                className="flex-1"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleEditProject}
+                disabled={!editName.trim()}
+                className="flex-1"
+              >
+                Save Changes
               </Button>
             </div>
           </div>
