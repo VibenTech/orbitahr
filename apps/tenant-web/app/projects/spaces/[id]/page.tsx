@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { use } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -8,7 +8,6 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
   Dialog,
@@ -29,230 +28,188 @@ import {
   Search,
   Settings,
   Users,
-  Clock,
   CheckCircle,
   MoreHorizontal,
   Calendar,
   ArrowLeft,
   FolderOpen,
   Target,
-  TrendingUp,
   Eye,
   Edit,
   Trash2,
   Archive,
 } from "lucide-react"
 import Link from "next/link"
-
-const spaceData = {
-  id: 1,
-  name: "Product Development",
-  description: "Main workspace for product development projects",
-  color: "bg-blue-500",
-  memberCount: 12,
-  projectCount: 8,
-  lastActive: "2 hours ago",
-  isStarred: true,
-}
+import { apiClient, type Department } from "@/lib/api"
 
 interface Project {
-  id: number
+  id: string
   name: string
-  description: string
+  description?: string
   status: string
-  progress: number
-  dueDate: string
-  assignees: string[]
-  priority: string
-  viewType: string
-  taskCount: number
-  completedTasks: number
-  tags: string[]
+  endDate?: string
+  departmentId?: string
+  _count?: { tasks: number; users: number }
 }
 
-const initialProjects: Project[] = [
-  {
-    id: 1,
-    name: "Website Redesign",
-    description: "Complete overhaul of the company website with modern design and improved UX",
-    status: "In Progress",
-    progress: 65,
-    dueDate: "2024-03-15",
-    assignees: ["John Doe", "Jane Smith"],
-    priority: "high",
-    viewType: "kanban",
-    taskCount: 24,
-    completedTasks: 16,
-    tags: ["Design", "Frontend", "UX"],
-  },
-  {
-    id: 2,
-    name: "Mobile App Development",
-    description: "Native mobile app for iOS and Android platforms",
-    status: "Planning",
-    progress: 25,
-    dueDate: "2024-04-30",
-    assignees: ["Mike Johnson", "Alex Chen"],
-    priority: "medium",
-    viewType: "list",
-    taskCount: 18,
-    completedTasks: 4,
-    tags: ["Mobile", "iOS", "Android"],
-  },
-  {
-    id: 3,
-    name: "API Integration",
-    description: "Integration with third-party APIs for payment and authentication",
-    status: "Testing",
-    progress: 85,
-    dueDate: "2024-02-20",
-    assignees: ["Alex Chen", "Sarah Wilson"],
-    priority: "high",
-    viewType: "kanban",
-    taskCount: 12,
-    completedTasks: 10,
-    tags: ["Backend", "API", "Integration"],
-  },
-  {
-    id: 4,
-    name: "User Research",
-    description: "Conduct user interviews and surveys to improve product features",
-    status: "Completed",
-    progress: 100,
-    dueDate: "2024-01-30",
-    assignees: ["Jane Smith", "David Brown"],
-    priority: "low",
-    viewType: "list",
-    taskCount: 8,
-    completedTasks: 8,
-    tags: ["Research", "UX", "User Testing"],
-  },
-  {
-    id: 5,
-    name: "Performance Optimization",
-    description: "Optimize website and app performance for better user experience",
-    status: "In Progress",
-    progress: 45,
-    dueDate: "2024-03-01",
-    assignees: ["John Doe", "Mike Johnson"],
-    priority: "medium",
-    viewType: "kanban",
-    taskCount: 15,
-    completedTasks: 7,
-    tags: ["Performance", "Optimization", "Frontend"],
-  },
-]
+const STATUS_MAP: Record<string, string> = {
+  PLANNING: "Planning",
+  ACTIVE: "Active",
+  ON_HOLD: "On Hold",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+}
 
-const spaceStats = {
-  totalTasks: 77,
-  completedTasks: 45,
-  overdueTasks: 3,
-  upcomingDeadlines: 5,
-  teamProductivity: 78,
-  averageTaskCompletion: 2.3,
+const STATUS_COLOR: Record<string, string> = {
+  Planning: "bg-yellow-100 text-yellow-800",
+  Active: "bg-blue-100 text-blue-800",
+  "On Hold": "bg-orange-100 text-orange-800",
+  Completed: "bg-green-100 text-green-800",
+  Cancelled: "bg-gray-100 text-gray-800",
 }
 
 export default function SpaceDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
 
-  const [projects, setProjects] = useState<Project[]>(initialProjects)
+  const [department, setDepartment] = useState<Department | null>(null)
+  const [projects, setProjects] = useState<Project[]>([])
+  const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
-  const [selectedView, setSelectedView] = useState("projects")
   const [filterStatus, setFilterStatus] = useState("all")
-  const [filterPriority, setFilterPriority] = useState("all")
 
   // Create state
   const [showCreateProject, setShowCreateProject] = useState(false)
   const [createName, setCreateName] = useState("")
   const [createDescription, setCreateDescription] = useState("")
-  const [createPriority, setCreatePriority] = useState("medium")
   const [createDueDate, setCreateDueDate] = useState("")
+  const [isCreating, setIsCreating] = useState(false)
+  const [createError, setCreateError] = useState("")
 
   // Edit state
   const [showEditProject, setShowEditProject] = useState(false)
   const [editingProject, setEditingProject] = useState<Project | null>(null)
   const [editName, setEditName] = useState("")
   const [editDescription, setEditDescription] = useState("")
-  const [editPriority, setEditPriority] = useState("medium")
-  const [editDueDate, setEditDueDate] = useState("")
   const [editStatus, setEditStatus] = useState("")
+  const [editDueDate, setEditDueDate] = useState("")
+  const [isSaving, setIsSaving] = useState(false)
+  const [editError, setEditError] = useState("")
 
-  const filteredProjects = projects.filter(project => {
-    const matchesSearch = project.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         project.description.toLowerCase().includes(searchQuery.toLowerCase())
-    const matchesStatus = filterStatus === "all" || project.status.toLowerCase() === filterStatus
-    const matchesPriority = filterPriority === "all" || project.priority === filterPriority
-    return matchesSearch && matchesStatus && matchesPriority
+  // Delete state
+  const [deletingProject, setDeletingProject] = useState<Project | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+
+  const loadProjects = async () => {
+    const res = await apiClient.getProjects({ departmentId: id, limit: 100 })
+    if (res.success && res.data) setProjects(res.data as Project[])
+  }
+
+  useEffect(() => {
+    Promise.all([
+      apiClient.getDepartment(id),
+      apiClient.getProjects({ departmentId: id, limit: 100 }),
+    ]).then(([deptRes, projRes]) => {
+      if (deptRes.success && deptRes.data) setDepartment(deptRes.data)
+      if (projRes.success && projRes.data) setProjects(projRes.data as Project[])
+      setLoading(false)
+    })
+  }, [id])
+
+  const filteredProjects = projects.filter((p) => {
+    const displayStatus = STATUS_MAP[p.status] ?? p.status
+    const matchesSearch =
+      p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (p.description ?? "").toLowerCase().includes(searchQuery.toLowerCase())
+    const matchesStatus = filterStatus === "all" || displayStatus.toLowerCase() === filterStatus
+    return matchesSearch && matchesStatus
   })
 
-  const getStatusColor = (status: string) => {
-    switch (status.toLowerCase()) {
-      case "completed": return "bg-green-100 text-green-800"
-      case "in progress": return "bg-blue-100 text-blue-800"
-      case "planning": return "bg-yellow-100 text-yellow-800"
-      case "testing": return "bg-purple-100 text-purple-800"
-      default: return "bg-gray-100 text-gray-800"
-    }
-  }
-
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case "high": return "bg-red-100 text-red-800"
-      case "medium": return "bg-yellow-100 text-yellow-800"
-      case "low": return "bg-green-100 text-green-800"
-      default: return "bg-gray-100 text-gray-800"
-    }
-  }
-
-  const handleCreateProject = () => {
+  const handleCreateProject = async () => {
     if (!createName.trim()) return
-    const newProject: Project = {
-      id: Date.now(),
-      name: createName.trim(),
-      description: createDescription.trim(),
-      status: "Planning",
-      progress: 0,
-      dueDate: createDueDate || "",
-      assignees: [],
-      priority: createPriority,
-      viewType: "kanban",
-      taskCount: 0,
-      completedTasks: 0,
-      tags: [],
+    setIsCreating(true)
+    setCreateError("")
+    try {
+      const res = await apiClient.createProject({
+        name: createName.trim(),
+        description: createDescription.trim() || undefined,
+        departmentId: id,
+        endDate: createDueDate || undefined,
+        status: "PLANNING",
+      })
+      if (!res.success) { setCreateError(res.message || "Failed to create"); return }
+      await loadProjects()
+      setCreateName("")
+      setCreateDescription("")
+      setCreateDueDate("")
+      setShowCreateProject(false)
+    } catch (err) {
+      setCreateError(err instanceof Error ? err.message : "Failed to create")
+    } finally {
+      setIsCreating(false)
     }
-    setProjects(prev => [newProject, ...prev])
-    setCreateName("")
-    setCreateDescription("")
-    setCreatePriority("medium")
-    setCreateDueDate("")
-    setShowCreateProject(false)
   }
 
   const openEditDialog = (project: Project) => {
     setEditingProject(project)
     setEditName(project.name)
-    setEditDescription(project.description)
-    setEditPriority(project.priority)
-    setEditDueDate(project.dueDate)
+    setEditDescription(project.description ?? "")
     setEditStatus(project.status)
+    setEditDueDate(project.endDate ? project.endDate.slice(0, 10) : "")
+    setEditError("")
     setShowEditProject(true)
   }
 
-  const handleEditProject = () => {
+  const handleEditProject = async () => {
     if (!editingProject || !editName.trim()) return
-    setProjects(prev =>
-      prev.map(p =>
-        p.id === editingProject.id
-          ? { ...p, name: editName.trim(), description: editDescription.trim(), priority: editPriority, dueDate: editDueDate, status: editStatus }
-          : p
+    setIsSaving(true)
+    setEditError("")
+    try {
+      const res = await apiClient.updateProject(editingProject.id, {
+        name: editName.trim(),
+        description: editDescription.trim() || undefined,
+        status: editStatus,
+        endDate: editDueDate || undefined,
+      })
+      if (!res.success) { setEditError(res.message || "Failed to save"); return }
+      setProjects((prev) =>
+        prev.map((p) =>
+          p.id === editingProject.id
+            ? { ...p, name: editName.trim(), description: editDescription.trim(), status: editStatus, endDate: editDueDate }
+            : p
+        )
       )
-    )
-    setShowEditProject(false)
-    setEditingProject(null)
+      setShowEditProject(false)
+      setEditingProject(null)
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : "Failed to save")
+    } finally {
+      setIsSaving(false)
+    }
   }
 
-  const handleDeleteProject = (projectId: number) => {
-    setProjects(prev => prev.filter(p => p.id !== projectId))
+  const handleDeleteProject = async () => {
+    if (!deletingProject) return
+    setIsDeleting(true)
+    try {
+      await apiClient.deleteProject(deletingProject.id)
+      setProjects((prev) => prev.filter((p) => p.id !== deletingProject.id))
+      setDeletingProject(null)
+    } catch {
+      // keep dialog open on error
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
+  const activeCount = projects.filter((p) => p.status === "ACTIVE").length
+  const completedCount = projects.filter((p) => p.status === "COMPLETED").length
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64 text-muted-foreground">
+        Loading...
+      </div>
+    )
   }
 
   return (
@@ -269,10 +226,14 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
         </div>
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div className="flex items-center gap-3">
-            <div className={`w-6 h-6 rounded-full ${spaceData.color}`} />
+            <div className="w-6 h-6 rounded-full bg-blue-500" />
             <div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">{spaceData.name}</h1>
-              <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400">{spaceData.description}</p>
+              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">
+                {department?.name ?? "Department"}
+              </h1>
+              <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400">
+                {department?.description ?? ""}
+              </p>
             </div>
           </div>
           <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
@@ -280,7 +241,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
               <Settings className="w-4 h-4 mr-2" />
               Space Settings
             </Button>
-            <Button onClick={() => setShowCreateProject(true)} className="w-full sm:w-auto">
+            <Button onClick={() => { setCreateError(""); setShowCreateProject(true) }} className="w-full sm:w-auto">
               <Plus className="w-4 h-4 mr-2" />
               New Project
             </Button>
@@ -288,8 +249,8 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
         </div>
       </div>
 
-      {/* Space Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Stats */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
@@ -297,8 +258,8 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                 <Target className="w-5 h-5 text-blue-600" />
               </div>
               <div>
-                <p className="text-sm text-gray-600 dark:text-gray-400">Total Tasks</p>
-                <p className="text-2xl font-bold">{spaceStats.totalTasks}</p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">Total Projects</p>
+                <p className="text-2xl font-bold">{projects.length}</p>
               </div>
             </div>
           </CardContent>
@@ -311,20 +272,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
               </div>
               <div>
                 <p className="text-sm text-gray-600 dark:text-gray-400">Completed</p>
-                <p className="text-2xl font-bold">{spaceStats.completedTasks}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center">
-                <Clock className="w-5 h-5 text-red-600" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600 dark:text-gray-400">Overdue</p>
-                <p className="text-2xl font-bold">{spaceStats.overdueTasks}</p>
+                <p className="text-2xl font-bold">{completedCount}</p>
               </div>
             </div>
           </CardContent>
@@ -333,11 +281,24 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
-                <TrendingUp className="w-5 h-5 text-purple-600" />
+                <FolderOpen className="w-5 h-5 text-purple-600" />
               </div>
               <div>
-                <p className="text-sm text-gray-600 dark:text-gray-400">Productivity</p>
-                <p className="text-2xl font-bold">{spaceStats.teamProductivity}%</p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">Active</p>
+                <p className="text-2xl font-bold">{activeCount}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center">
+                <Users className="w-5 h-5 text-indigo-600" />
+              </div>
+              <div>
+                <p className="text-sm text-gray-600 dark:text-gray-400">Members</p>
+                <p className="text-2xl font-bold">{department?._count?.users ?? 0}</p>
               </div>
             </div>
           </CardContent>
@@ -345,7 +306,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
       </div>
 
       {/* Search and Filters */}
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
           <Input
@@ -355,48 +316,38 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
             className="pl-10 w-full"
           />
         </div>
-        <div className="flex flex-col sm:flex-row gap-2">
-          <Select value={filterStatus} onValueChange={setFilterStatus}>
-            <SelectTrigger className="w-full sm:w-32">
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Status</SelectItem>
-              <SelectItem value="planning">Planning</SelectItem>
-              <SelectItem value="in progress">In Progress</SelectItem>
-              <SelectItem value="testing">Testing</SelectItem>
-              <SelectItem value="completed">Completed</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={filterPriority} onValueChange={setFilterPriority}>
-            <SelectTrigger className="w-full sm:w-32">
-              <SelectValue placeholder="Priority" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Priority</SelectItem>
-              <SelectItem value="high">High</SelectItem>
-              <SelectItem value="medium">Medium</SelectItem>
-              <SelectItem value="low">Low</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        <Select value={filterStatus} onValueChange={setFilterStatus}>
+          <SelectTrigger className="w-full sm:w-40">
+            <SelectValue placeholder="Status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Status</SelectItem>
+            <SelectItem value="planning">Planning</SelectItem>
+            <SelectItem value="active">Active</SelectItem>
+            <SelectItem value="on hold">On Hold</SelectItem>
+            <SelectItem value="completed">Completed</SelectItem>
+            <SelectItem value="cancelled">Cancelled</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
-      {/* Main Content */}
-      <Tabs value={selectedView} onValueChange={setSelectedView} className="space-y-6">
-        <TabsList>
-          <TabsTrigger value="projects">Projects</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="projects" className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredProjects.map((project) => (
-              <Card key={project.id} className="hover:shadow-lg transition-shadow cursor-pointer flex flex-col">
+      {/* Projects Grid */}
+      {filteredProjects.length === 0 ? (
+        <div className="text-center py-16 text-muted-foreground">
+          <FolderOpen className="w-12 h-12 mx-auto mb-3 opacity-30" />
+          <p className="text-lg font-medium">No projects yet</p>
+          <p className="text-sm mt-1">Create your first project to get started.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredProjects.map((project) => {
+            const displayStatus = STATUS_MAP[project.status] ?? project.status
+            const statusColor = STATUS_COLOR[displayStatus] ?? "bg-gray-100 text-gray-800"
+            return (
+              <Card key={project.id} className="hover:shadow-lg transition-shadow flex flex-col">
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between">
-                    <Badge className={getPriorityColor(project.priority)}>
-                      {project.priority}
-                    </Badge>
+                    <Badge className={statusColor}>{displayStatus}</Badge>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="sm">
@@ -415,7 +366,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                           className="text-red-600"
-                          onClick={() => handleDeleteProject(project.id)}
+                          onClick={() => setDeletingProject(project)}
                         >
                           <Trash2 className="w-4 h-4 mr-2" />
                           Delete
@@ -423,48 +374,24 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
-                  <CardTitle className="text-lg">{project.name}</CardTitle>
-                  <CardDescription className="text-sm line-clamp-2">
-                    {project.description}
-                  </CardDescription>
+                  <CardTitle className="text-lg mt-2">{project.name}</CardTitle>
+                  {project.description && (
+                    <CardDescription className="text-sm line-clamp-2">
+                      {project.description}
+                    </CardDescription>
+                  )}
                 </CardHeader>
                 <CardContent className="pt-0 flex flex-col flex-1">
-                  <div className="space-y-3 flex-1">
-                    <div className="flex items-center justify-between text-sm">
-                      <span>Progress</span>
-                      <span className="font-medium">{project.progress}%</span>
-                    </div>
-                    <div className="w-full bg-gray-200 rounded-full h-2">
-                      <div
-                        className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                        style={{ width: `${project.progress}%` }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between text-sm text-gray-600 dark:text-gray-400">
-                      <span className="flex items-center gap-1">
+                  <div className="space-y-2 flex-1">
+                    {project.endDate && (
+                      <div className="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
                         <Calendar className="w-4 h-4" />
-                        {project.dueDate ? `Due ${project.dueDate}` : "No due date"}
-                      </span>
-                      <Badge className={getStatusColor(project.status)}>
-                        {project.status}
-                      </Badge>
-                    </div>
-                    <div className="flex items-center justify-between text-sm text-gray-600 dark:text-gray-400">
-                      <span className="flex items-center gap-1">
-                        <Users className="w-4 h-4" />
-                        {project.assignees.length} assignees
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <CheckCircle className="w-4 h-4" />
-                        {project.completedTasks}/{project.taskCount}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-1 min-h-6">
-                      {project.tags.map((tag) => (
-                        <Badge key={tag} variant="outline" className="text-xs">
-                          {tag}
-                        </Badge>
-                      ))}
+                        <span>Due {project.endDate.slice(0, 10)}</span>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
+                      <CheckCircle className="w-4 h-4" />
+                      <span>{project._count?.tasks ?? 0} tasks</span>
                     </div>
                   </div>
                   <div className="flex gap-2 mt-4">
@@ -480,18 +407,18 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                   </div>
                 </CardContent>
               </Card>
-            ))}
-          </div>
-        </TabsContent>
-      </Tabs>
+            )
+          })}
+        </div>
+      )}
 
       {/* Create Project Dialog */}
-      <Dialog open={showCreateProject} onOpenChange={setShowCreateProject}>
+      <Dialog open={showCreateProject} onOpenChange={(open) => { if (!isCreating) { setShowCreateProject(open); if (!open) setCreateError("") } }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Create New Project</DialogTitle>
             <DialogDescription>
-              Create a new project within the {spaceData.name} space.
+              Create a new project within the {department?.name ?? "this"} space.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -516,19 +443,6 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="create-project-priority">Priority</Label>
-              <Select value={createPriority} onValueChange={setCreatePriority}>
-                <SelectTrigger id="create-project-priority">
-                  <SelectValue placeholder="Select priority" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="low">Low</SelectItem>
-                  <SelectItem value="medium">Medium</SelectItem>
-                  <SelectItem value="high">High</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
               <Label htmlFor="create-project-due-date">Due Date</Label>
               <Input
                 id="create-project-due-date"
@@ -537,20 +451,13 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                 onChange={(e) => setCreateDueDate(e.target.value)}
               />
             </div>
+            {createError && <p className="text-sm text-red-600">{createError}</p>}
             <div className="flex gap-3 pt-2">
-              <Button
-                variant="outline"
-                onClick={() => setShowCreateProject(false)}
-                className="flex-1"
-              >
+              <Button variant="outline" onClick={() => setShowCreateProject(false)} disabled={isCreating} className="flex-1">
                 Cancel
               </Button>
-              <Button
-                onClick={handleCreateProject}
-                disabled={!createName.trim()}
-                className="flex-1 bg-green-600 hover:bg-green-700"
-              >
-                Create Project
+              <Button onClick={handleCreateProject} disabled={!createName.trim() || isCreating} className="flex-1 bg-green-600 hover:bg-green-700">
+                {isCreating ? "Creating..." : "Create Project"}
               </Button>
             </div>
           </div>
@@ -558,13 +465,11 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
       </Dialog>
 
       {/* Edit Project Dialog */}
-      <Dialog open={showEditProject} onOpenChange={setShowEditProject}>
+      <Dialog open={showEditProject} onOpenChange={(open) => { if (!isSaving) { setShowEditProject(open); if (!open) setEditingProject(null) } }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Edit Project</DialogTitle>
-            <DialogDescription>
-              Update the details for {editingProject?.name}.
-            </DialogDescription>
+            <DialogDescription>Update the details for {editingProject?.name}.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
@@ -594,23 +499,11 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                   <SelectValue placeholder="Select status" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Planning">Planning</SelectItem>
-                  <SelectItem value="In Progress">In Progress</SelectItem>
-                  <SelectItem value="Testing">Testing</SelectItem>
-                  <SelectItem value="Completed">Completed</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-project-priority">Priority</Label>
-              <Select value={editPriority} onValueChange={setEditPriority}>
-                <SelectTrigger id="edit-project-priority">
-                  <SelectValue placeholder="Select priority" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="low">Low</SelectItem>
-                  <SelectItem value="medium">Medium</SelectItem>
-                  <SelectItem value="high">High</SelectItem>
+                  <SelectItem value="PLANNING">Planning</SelectItem>
+                  <SelectItem value="ACTIVE">Active</SelectItem>
+                  <SelectItem value="ON_HOLD">On Hold</SelectItem>
+                  <SelectItem value="COMPLETED">Completed</SelectItem>
+                  <SelectItem value="CANCELLED">Cancelled</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -623,22 +516,35 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                 onChange={(e) => setEditDueDate(e.target.value)}
               />
             </div>
+            {editError && <p className="text-sm text-red-600">{editError}</p>}
             <div className="flex gap-3 pt-2">
-              <Button
-                variant="outline"
-                onClick={() => setShowEditProject(false)}
-                className="flex-1"
-              >
+              <Button variant="outline" onClick={() => setShowEditProject(false)} disabled={isSaving} className="flex-1">
                 Cancel
               </Button>
-              <Button
-                onClick={handleEditProject}
-                disabled={!editName.trim()}
-                className="flex-1"
-              >
-                Save Changes
+              <Button onClick={handleEditProject} disabled={!editName.trim() || isSaving} className="flex-1">
+                {isSaving ? "Saving..." : "Save Changes"}
               </Button>
             </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirm Dialog */}
+      <Dialog open={!!deletingProject} onOpenChange={(open) => { if (!isDeleting && !open) setDeletingProject(null) }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Delete Project</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete &quot;{deletingProject?.name}&quot;? This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex gap-3 pt-2">
+            <Button variant="outline" onClick={() => setDeletingProject(null)} disabled={isDeleting} className="flex-1">
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleDeleteProject} disabled={isDeleting} className="flex-1">
+              {isDeleting ? "Deleting..." : "Delete Project"}
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
