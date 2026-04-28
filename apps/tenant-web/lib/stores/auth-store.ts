@@ -57,6 +57,11 @@ export const useAuthStore = create<AuthState>()(
           if (response.success && response.data) {
             const { user, token } = response.data
 
+            // Clear any stale feature flags from a previous session so they
+            // don't bleed into this user's sidebar before the fresh fetch lands
+            useFeatureStore.getState().reset()
+            useFeatureStore.persist.clearStorage()
+
             if (typeof window !== 'undefined') {
               Cookies.set('auth_token', token, {
                 expires: 7,
@@ -108,8 +113,11 @@ export const useAuthStore = create<AuthState>()(
             Cookies.remove('auth_token')
           }
 
-          // Reset feature store so stale flags don't carry over to the next login
+          // Reset feature store and wipe localStorage so stale flags don't carry
+          // over to the next login and don't re-persist isLoaded:false (which
+          // would re-trigger the sidebar flicker on next page load)
           useFeatureStore.getState().reset()
+          useFeatureStore.persist.clearStorage()
 
           // Clear state regardless of API call success
           set({

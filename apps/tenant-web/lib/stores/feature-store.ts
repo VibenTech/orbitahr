@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { persist, createJSONStorage } from 'zustand/middleware'
 
 interface FeatureState {
   features: string[]
@@ -8,13 +9,21 @@ interface FeatureState {
   reset: () => void
 }
 
-export const useFeatureStore = create<FeatureState>((set, get) => ({
-  features: [],
-  isLoaded: false,
+export const useFeatureStore = create<FeatureState>()(
+  persist(
+    (set, get) => ({
+      features: [],
+      isLoaded: false,
 
-  setFeatures: (features: string[]) => set({ features, isLoaded: true }),
+      setFeatures: (features: string[]) => set({ features, isLoaded: true }),
 
-  hasFeature: (name: string) => get().features.includes(name),
+      hasFeature: (name: string) => get().features.includes(name),
 
-  reset: () => set({ features: [], isLoaded: false }),
-}))
+      reset: () => set({ features: [], isLoaded: false }),
+    }),
+    {
+      name: 'tenant-features',
+      storage: createJSONStorage(() => localStorage),
+    }
+  )
+)

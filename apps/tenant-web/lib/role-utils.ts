@@ -163,6 +163,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Payroll", href: "/payroll" },
     { name: "Jobs", href: "/jobs" },
     { name: "Projects", href: "/projects" },
+    { name: "Communication", href: "/communication" },
     { name: "Settings", href: "/settings" }
   ],
   MANAGER: [
@@ -171,6 +172,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Attendance", href: "/attendance" },
     { name: "Leave Management", href: "/leave" },
     { name: "Projects", href: "/projects" },
+    { name: "Communication", href: "/communication" },
     { name: "Reports", href: "/reports" }
   ],
   HR: [
@@ -179,7 +181,8 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Attendance", href: "/attendance" },
     { name: "Leave Management", href: "/leave" },
     { name: "Payroll", href: "/payroll" },
-    { name: "Jobs", href: "/jobs" }
+    { name: "Jobs", href: "/jobs" },
+    { name: "Communication", href: "/communication" }
   ],
   EMPLOYEE: [
     { name: "Dashboard", href: "/dashboard" },
@@ -187,6 +190,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Leave Management", href: "/leave" },
     { name: "My Payroll", href: "/payroll" },
     { name: "Projects", href: "/projects" },
+    { name: "Communication", href: "/communication" },
     { name: "Profile", href: "/dashboard/employee/profile" }
   ]
 }
