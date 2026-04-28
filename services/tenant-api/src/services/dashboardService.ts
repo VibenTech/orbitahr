@@ -58,7 +58,7 @@ export class DashboardService {
 
       const todayAttendance = await db.attendance.count({ where: { checkIn: { gte: today, lt: tomorrow } } });
       const pendingRequests = await db.leaveRequest.count({ where: { status: 'PENDING' } });
-      const activeProjects = await db.project.count({ where: { status: 'IN_PROGRESS' } });
+      const activeProjects = await db.project.count({ where: { status: 'ACTIVE' } });
       const totalDepartments = await db.department.count();
       const newHires = await db.user.count({ where: { createdAt: { gte: oneMonthAgo } } });
 
@@ -144,7 +144,7 @@ export class DashboardService {
       const workingDaysThisMonth = Math.floor((new Date().getDate() / 7) * 5);
       const attendanceRate = workingDaysThisMonth > 0 ? Math.round((monthlyAttendance / workingDaysThisMonth) * 100) : 0;
 
-      const activeProjects = await db.project.count({ where: { users: { some: { userId: employeeId } }, status: 'IN_PROGRESS' } });
+      const activeProjects = await db.project.count({ where: { users: { some: { userId: employeeId } }, status: 'ACTIVE' } });
 
       const stats: DashboardStats = {
         hoursThisWeek: Math.round(hoursThisWeek * 10) / 10, attendanceRate, activeProjects,

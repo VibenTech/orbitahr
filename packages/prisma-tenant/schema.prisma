@@ -57,7 +57,7 @@ enum PayrollStatus {
 
 enum ProjectStatus {
   PLANNING
-  IN_PROGRESS
+  ACTIVE
   ON_HOLD
   COMPLETED
   CANCELLED
