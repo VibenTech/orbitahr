@@ -356,10 +356,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold flex items-center gap-2">
-            <BarChart3 className="h-6 w-6" />
-            Admin Leave Management
-          </h2>
+          <h1 className="text-3xl font-bold tracking-tight">Leave Management</h1>
           <p className="text-muted-foreground">Manage all company leave requests and analytics</p>
         </div>
         <div className="flex items-center gap-2">

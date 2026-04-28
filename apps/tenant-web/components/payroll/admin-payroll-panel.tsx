@@ -91,6 +91,7 @@ export function AdminPayrollPanel() {
     allowances: "",
     deductions: "",
   })
+  const [formErrors, setFormErrors] = useState<{ userId?: string; baseSalary?: string; year?: string }>({})
 
   // Fetch data
   const { data: payrollsData, isLoading: payrollsLoading, refetch: refetchPayrolls } = usePayrolls({
@@ -145,15 +146,34 @@ export function AdminPayrollPanel() {
   // Handle create payroll
   const handleCreatePayroll = async (e: React.FormEvent) => {
     e.preventDefault()
+
+    const errors: { userId?: string; baseSalary?: string; year?: string } = {}
+    if (!newPayroll.userId) {
+      errors.userId = "Please select an employee"
+    }
+    const salary = parseFloat(newPayroll.baseSalary)
+    if (!newPayroll.baseSalary || isNaN(salary) || salary <= 0) {
+      errors.baseSalary = "Base salary must be a positive number"
+    }
+    if (newPayroll.year < 2020 || newPayroll.year > 2030) {
+      errors.year = "Year must be between 2020 and 2030"
+    }
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors)
+      return
+    }
+    setFormErrors({})
+
     try {
       await createPayrollMutation.mutateAsync({
         userId: newPayroll.userId,
         month: newPayroll.month,
         year: newPayroll.year,
-        baseSalary: parseFloat(newPayroll.baseSalary),
+        baseSalary: salary,
         allowances: parseFloat(newPayroll.allowances || "0"),
         deductions: parseFloat(newPayroll.deductions || "0"),
       })
+      toast.success("Payroll record created successfully")
       setShowCreateModal(false)
       setNewPayroll({
         userId: "",
@@ -164,6 +184,7 @@ export function AdminPayrollPanel() {
         deductions: "",
       })
     } catch (error) {
+      toast.error("Failed to create payroll")
       console.error('Error creating payroll:', error)
     }
   }
@@ -171,6 +192,12 @@ export function AdminPayrollPanel() {
   // Handle edit payroll
   const handleEditPayroll = (payroll: Payroll) => {
     setEditingPayroll(payroll)
+    setNewPayroll(prev => ({
+      ...prev,
+      baseSalary: payroll.baseSalary.toString(),
+      allowances: payroll.allowances.toString(),
+      deductions: payroll.deductions.toString(),
+    }))
     setShowEditModal(true)
   }
 
@@ -439,7 +466,7 @@ export function AdminPayrollPanel() {
                   />
                 </div>
                 <div className="flex gap-2">
-                  <Dialog open={showCreateModal} onOpenChange={setShowCreateModal}>
+                  <Dialog open={showCreateModal} onOpenChange={(open) => { setShowCreateModal(open); if (!open) setFormErrors({}) }}>
                     <DialogTrigger asChild>
                       <Button size="sm">
                         <Plus className="h-4 w-4 mr-2" />
@@ -454,9 +481,9 @@ export function AdminPayrollPanel() {
                       <form onSubmit={handleCreatePayroll} className="space-y-4">
                         <div className="grid md:grid-cols-2 gap-4">
                           <div className="space-y-2">
-                            <Label htmlFor="userId">Employee</Label>
-                            <Select value={newPayroll.userId} onValueChange={(value) => setNewPayroll(prev => ({ ...prev, userId: value }))}>
-                              <SelectTrigger>
+                            <Label htmlFor="userId">Employee <span className="text-destructive">*</span></Label>
+                            <Select value={newPayroll.userId} onValueChange={(value) => { setNewPayroll(prev => ({ ...prev, userId: value })); setFormErrors(prev => ({ ...prev, userId: undefined })) }}>
+                              <SelectTrigger className={formErrors.userId ? "border-destructive" : ""}>
                                 <SelectValue placeholder="Select employee" />
                               </SelectTrigger>
                               <SelectContent>
@@ -467,6 +494,7 @@ export function AdminPayrollPanel() {
                                 ))}
                               </SelectContent>
                             </Select>
+                            {formErrors.userId && <p className="text-sm text-destructive">{formErrors.userId}</p>}
                           </div>
                           <div className="space-y-2">
                             <Label htmlFor="month">Month</Label>
@@ -486,24 +514,29 @@ export function AdminPayrollPanel() {
                         </div>
                         <div className="grid md:grid-cols-2 gap-4">
                           <div className="space-y-2">
-                            <Label htmlFor="year">Year</Label>
+                            <Label htmlFor="year">Year <span className="text-destructive">*</span></Label>
                             <Input
                               type="number"
                               value={newPayroll.year}
-                              onChange={(e) => setNewPayroll(prev => ({ ...prev, year: parseInt(e.target.value) }))}
+                              onChange={(e) => { setNewPayroll(prev => ({ ...prev, year: parseInt(e.target.value) })); setFormErrors(prev => ({ ...prev, year: undefined })) }}
                               min="2020"
                               max="2030"
+                              className={formErrors.year ? "border-destructive" : ""}
                             />
+                            {formErrors.year && <p className="text-sm text-destructive">{formErrors.year}</p>}
                           </div>
                           <div className="space-y-2">
-                            <Label htmlFor="baseSalary">Base Salary ($)</Label>
+                            <Label htmlFor="baseSalary">Base Salary ($) <span className="text-destructive">*</span></Label>
                             <Input
                               type="number"
                               value={newPayroll.baseSalary}
-                              onChange={(e) => setNewPayroll(prev => ({ ...prev, baseSalary: e.target.value }))}
-                              placeholder="0"
-                              required
+                              onChange={(e) => { setNewPayroll(prev => ({ ...prev, baseSalary: e.target.value })); setFormErrors(prev => ({ ...prev, baseSalary: undefined })) }}
+                              placeholder="0.00"
+                              min="0.01"
+                              step="0.01"
+                              className={formErrors.baseSalary ? "border-destructive" : ""}
                             />
+                            {formErrors.baseSalary && <p className="text-sm text-destructive">{formErrors.baseSalary}</p>}
                           </div>
                         </div>
                         <div className="grid md:grid-cols-2 gap-4">
