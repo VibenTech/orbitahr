@@ -298,6 +298,28 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
     return request.approvedAt
   }
 
+  const handleExport = () => {
+    const headers = ['Employee', 'Email', 'Department', 'Leave Type', 'Status', 'Start Date', 'End Date', 'Days', 'Reason']
+    const rows = filteredRequests.map((r: LeaveRequest) => [
+      `${r.employee?.firstName ?? ''} ${r.employee?.lastName ?? ''}`.trim(),
+      r.employee?.email ?? '',
+      r.employee?.department?.name ?? '',
+      r.leaveType?.name ?? '',
+      r.status,
+      formatDate(r.startDate),
+      formatDate(r.endDate),
+      calculateDays(r.startDate, r.endDate),
+      `"${(r.reason ?? '').replace(/"/g, '""')}"`,
+    ])
+    const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n')
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `leave-requests-${new Date().toISOString().slice(0, 10)}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
   // Get tab label for dropdown
   const getTabLabel = (tabValue: string) => {
     switch (tabValue) {
@@ -341,7 +363,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
           <p className="text-muted-foreground">Manage all company leave requests and analytics</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm">
+          <Button variant="outline" size="sm" onClick={handleExport}>
             <Download className="mr-2 h-4 w-4" />
             Export
           </Button>
@@ -612,6 +634,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                         <TableHead className="w-12">
                           <input
                             type="checkbox"
+                            className="cursor-pointer"
                             checked={selectedRequests.length === filteredRequests.length}
                             onChange={(e) => {
                               if (e.target.checked) {
@@ -637,6 +660,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                           <TableCell>
                             <input
                               type="checkbox"
+                              className="cursor-pointer"
                               checked={selectedRequests.includes(request.id)}
                               onChange={(e) => {
                                 if (e.target.checked) {

@@ -54,15 +54,17 @@ export class DashboardService {
 
       const today = new Date(); today.setHours(0, 0, 0, 0);
       const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
+      const oneMonthAgo = new Date(); oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
 
       const todayAttendance = await db.attendance.count({ where: { checkIn: { gte: today, lt: tomorrow } } });
       const pendingRequests = await db.leaveRequest.count({ where: { status: 'PENDING' } });
       const activeProjects = await db.project.count({ where: { status: 'IN_PROGRESS' } });
       const totalDepartments = await db.department.count();
+      const newHires = await db.user.count({ where: { createdAt: { gte: oneMonthAgo } } });
 
       const stats: DashboardStats = {
         totalEmployees, todayAttendance, pendingRequests, activeProjects, totalDepartments,
-        monthlyRevenue: 125000, upcomingHolidays: 3, systemAlerts: 2,
+        newHires, monthlyRevenue: 125000, upcomingHolidays: 3, systemAlerts: 2,
       };
 
       return { stats, recentActivities: await this.getRecentActivities('admin', undefined, db) };

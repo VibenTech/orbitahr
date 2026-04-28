@@ -98,7 +98,11 @@ export function AdminDashboard() {
           <CardContent>
             <div className="text-xl sm:text-2xl font-bold">{stats.totalEmployees}</div>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              +5 from last month
+              {stats.newHires != null
+                ? stats.newHires > 0
+                  ? `+${stats.newHires} new this month`
+                  : 'No new hires this month'
+                : 'No new hires this month'}
             </p>
           </CardContent>
         </Card>

@@ -25,10 +25,17 @@ export function useEmployees(query: {
   role?: string
   status?: string
 } = {}) {
+  const { status, department, ...rest } = query
+  const apiQuery = {
+    ...rest,
+    ...(department && { departmentId: department }),
+    ...(status === 'active' && { isActive: true }),
+    ...(status === 'inactive' && { isActive: false }),
+  }
   return useQuery({
     queryKey: employeeKeys.list(query),
     queryFn: async () => {
-      const response = await apiClient.getEmployees(query)
+      const response = await apiClient.getEmployees(apiQuery)
       if (!response.success) {
         throw new Error(response.message || 'Failed to fetch employees')
       }
