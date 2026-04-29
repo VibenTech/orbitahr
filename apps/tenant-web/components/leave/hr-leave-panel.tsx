@@ -37,6 +37,7 @@ import { useLeaveRequests, useLeaveStats, useBulkApproveLeaveRequests, useBulkRe
 import { useUser } from "@/lib/stores/auth-store"
 import { LeaveRequestModal } from "./leave-request-modal"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
+import Link from "next/link"
 
 interface LeaveRequest {
   id: string
@@ -353,9 +354,11 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
             <Download className="mr-2 h-4 w-4" />
             Export
           </Button>
-          <Button size="sm">
-            <UserPlus className="mr-2 h-4 w-4" />
-            Manage Leave Types
+          <Button size="sm" asChild>
+            <Link href="/settings?section=leave-settings">
+              <UserPlus className="mr-2 h-4 w-4" />
+              Manage Leave Types
+            </Link>
           </Button>
         </div>
       </div>

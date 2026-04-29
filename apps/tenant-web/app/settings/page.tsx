@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { useSearchParams } from "next/navigation"
 import { useUser } from "@/lib/stores/auth-store"
 import { useDepartments, useManagers, useHolidays, usePositions, useAttendanceRules } from "@/lib/hooks/use-settings"
 // import { PayrollSettings } from "@/components/settings/payroll-settings"
@@ -41,7 +42,15 @@ import { LeaveSettings } from "@/components/settings/leave-settings"
 
 export default function SettingsPage() {
   const user = useUser()
+  const searchParams = useSearchParams()
   const [activeTab, setActiveTab] = useState("profile")
+
+  useEffect(() => {
+    const section = searchParams.get("section")
+    if (section) {
+      setActiveTab(section)
+    }
+  }, [searchParams])
   
   // React Query hooks for data fetching
   const { data: departments = [], isLoading: departmentsLoading, error: departmentsError } = useDepartments()

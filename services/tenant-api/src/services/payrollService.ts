@@ -396,14 +396,6 @@ export class PayrollService {
         };
       }
 
-      // Only allow deletion of PENDING payrolls
-      if (payroll.status !== 'PENDING') {
-        return {
-          success: false,
-          message: 'Only pending payrolls can be deleted'
-        };
-      }
-
       await db.payroll.delete({
         where: { id: payrollId }
       });

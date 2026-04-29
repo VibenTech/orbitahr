@@ -54,7 +54,8 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
   const { 
     data: attendanceStats, 
     isLoading: statsLoading,
-    error: statsError 
+    error: statsError,
+    refetch: refetchStats
   } = useAttendanceStats()
 
   const getStatusBadge = (status: string) => {
@@ -94,12 +95,45 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
     return matchesSearch
   }) || []
 
-  const handleExport = () => {
-    toast.info("Export functionality will be implemented soon")
+  const escapeCsvValue = (value: unknown) => {
+    const text = value === null || value === undefined ? "" : String(value)
+    return `"${text.replace(/"/g, '""')}"`
   }
 
-  const handleRefresh = () => {
-    refetchRecords()
+  const handleExport = () => {
+    if (filteredRecords.length === 0) {
+      toast.error("No attendance records to export")
+      return
+    }
+
+    const headers = ["Employee", "Email", "Department", "Date", "Check In", "Check Out", "Status"]
+    const rows = filteredRecords.map((record: any) => [
+      `${record.user?.firstName || ""} ${record.user?.lastName || ""}`.trim(),
+      record.user?.email || "",
+      record.user?.department?.name || "No Department",
+      record.date ? new Date(record.date).toLocaleDateString() : "",
+      record.checkIn ? new Date(record.checkIn).toLocaleTimeString() : "",
+      record.checkOut ? new Date(record.checkOut).toLocaleTimeString() : "",
+      record.status || "",
+    ])
+
+    const csv = [headers, ...rows]
+      .map((row) => row.map(escapeCsvValue).join(","))
+      .join("\n")
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = `attendance-${new Date().toISOString().split("T")[0]}.csv`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+    toast.success("Attendance records exported")
+  }
+
+  const handleRefresh = async () => {
+    await Promise.all([refetchRecords(), refetchStats()])
     toast.success("Records refreshed")
   }
 
