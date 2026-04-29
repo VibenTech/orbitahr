@@ -20,6 +20,16 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import {
   DollarSign,
   Users,
   TrendingUp,
@@ -82,6 +92,7 @@ export function HRPayrollPanel() {
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
   const [editingPayroll, setEditingPayroll] = useState<Payroll | null>(null)
+  const [payrollToDelete, setPayrollToDelete] = useState<Payroll | null>(null)
   const [newPayroll, setNewPayroll] = useState({
     userId: "",
     month: new Date().getMonth() + 1,
@@ -201,13 +212,14 @@ export function HRPayrollPanel() {
   }
 
   // Handle delete payroll
-  const handleDeletePayroll = async (payrollId: string) => {
-    if (confirm('Are you sure you want to delete this payroll?')) {
-      try {
-        await deletePayrollMutation.mutateAsync(payrollId)
-      } catch (error) {
-        console.error('Error deleting payroll:', error)
-      }
+  const handleDeletePayroll = async () => {
+    if (!payrollToDelete) return
+
+    try {
+      await deletePayrollMutation.mutateAsync(payrollToDelete.id)
+      setPayrollToDelete(null)
+    } catch (error) {
+      console.error('Error deleting payroll:', error)
     }
   }
 
@@ -661,7 +673,7 @@ export function HRPayrollPanel() {
                                 variant="ghost" 
                                 size="sm" 
                                 className="text-destructive hover:text-destructive"
-                                onClick={() => handleDeletePayroll(payroll.id)}
+                                onClick={() => setPayrollToDelete(payroll)}
                               >
                                 <Trash2 className="h-4 w-4" />
                               </Button>
@@ -746,6 +758,31 @@ export function HRPayrollPanel() {
           )}
         </DialogContent>
       </Dialog>
+      <AlertDialog open={!!payrollToDelete} onOpenChange={(open) => !open && setPayrollToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete payroll?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the payroll record for{" "}
+              {payrollToDelete?.user?.firstName} {payrollToDelete?.user?.lastName}
+              {payrollToDelete ? ` (${getMonthName(payrollToDelete.month)} ${payrollToDelete.year})` : ""}.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletePayrollMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault()
+                handleDeletePayroll()
+              }}
+              disabled={deletePayrollMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deletePayrollMutation.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

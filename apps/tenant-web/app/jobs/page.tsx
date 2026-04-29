@@ -7,6 +7,16 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { 
   Plus, 
   Search, 
@@ -33,6 +43,7 @@ export default function JobsPage() {
   const [statusFilter, setStatusFilter] = useState("all")
   const [typeFilter, setTypeFilter] = useState("all")
   const [activeTab, setActiveTab] = useState("all")
+  const [jobToDelete, setJobToDelete] = useState<{ id: string; title: string } | null>(null)
 
   // Fetch jobs with filters
   const { data: jobs = [], isLoading: jobsLoading, error: jobsError } = useJobs({
@@ -58,14 +69,15 @@ export default function JobsPage() {
   const draftJobs = filteredJobs.filter(job => job.status === 'DRAFT')
   const closedJobs = filteredJobs.filter(job => job.status === 'CLOSED')
 
-  const handleDeleteJob = async (jobId: string, jobTitle: string) => {
-    if (window.confirm(`Are you sure you want to delete the job "${jobTitle}"?`)) {
-      try {
-        await deleteJobMutation.mutateAsync(jobId)
-        toast.success("Job deleted successfully")
-      } catch (error) {
-        toast.error("Failed to delete job")
-      }
+  const handleDeleteJob = async () => {
+    if (!jobToDelete) return
+
+    try {
+      await deleteJobMutation.mutateAsync(jobToDelete.id)
+      toast.success("Job deleted successfully")
+      setJobToDelete(null)
+    } catch (error) {
+      toast.error("Failed to delete job")
     }
   }
 
@@ -323,7 +335,7 @@ export default function JobsPage() {
                                 <Button
                                   variant="outline"
                                   size="sm"
-                                  onClick={() => handleDeleteJob(job.id, job.title)}
+                                  onClick={() => setJobToDelete({ id: job.id, title: job.title })}
                                   disabled={deleteJobMutation.isPending}
                                 >
                                   <Trash2 className="mr-2 h-3 w-3" />
@@ -508,6 +520,29 @@ export default function JobsPage() {
           </Card>
         </TabsContent>
       </Tabs>
+      <AlertDialog open={!!jobToDelete} onOpenChange={(open) => !open && setJobToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete job?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete "{jobToDelete?.title}" and its related hiring data.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteJobMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault()
+                handleDeleteJob()
+              }}
+              disabled={deleteJobMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteJobMutation.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

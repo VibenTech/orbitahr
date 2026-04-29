@@ -8,6 +8,16 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { 
   ArrowLeft, 
   Edit, 
@@ -45,16 +55,16 @@ export default function JobDetailPage() {
   const updateApplicationMutation = useUpdateJobApplication()
 
   const [activeTab, setActiveTab] = useState("overview")
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
 
   const handleDeleteJob = async () => {
-    if (window.confirm(`Are you sure you want to delete the job "${job?.title}"?`)) {
-      try {
-        await deleteJobMutation.mutateAsync(jobId)
-        toast.success("Job deleted successfully")
-        router.push("/jobs")
-      } catch (error) {
-        toast.error("Failed to delete job")
-      }
+    try {
+      await deleteJobMutation.mutateAsync(jobId)
+      toast.success("Job deleted successfully")
+      setShowDeleteDialog(false)
+      router.push("/jobs")
+    } catch (error) {
+      toast.error("Failed to delete job")
     }
   }
 
@@ -196,7 +206,7 @@ export default function JobDetailPage() {
               </Link>
               <Button
                 variant="outline"
-                onClick={handleDeleteJob}
+                onClick={() => setShowDeleteDialog(true)}
                 disabled={deleteJobMutation.isPending}
               >
                 <Trash2 className="mr-2 h-4 w-4" />
@@ -561,6 +571,29 @@ export default function JobDetailPage() {
           </Card>
         </TabsContent>
       </Tabs>
+      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete job?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete "{job.title}" and its related hiring data.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteJobMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault()
+                handleDeleteJob()
+              }}
+              disabled={deleteJobMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteJobMutation.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
