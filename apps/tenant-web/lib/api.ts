@@ -296,27 +296,27 @@ class ApiClient {
       
       // Check if response is ok before trying to parse JSON
       if (!response.ok) {
-        // Handle authentication errors
-        if (response.status === 401) {
-          // Clear invalid token from cookies
-          if (typeof window !== 'undefined') {
-            Cookies.remove('auth_token');
-          }
-          // Redirect to login page
-          redirectToLogin();
-          throw new Error('Authentication failed. Please login again.');
-        }
-
-        // Try to get error message from response
+        // Try to get error message from response body first
         let errorMessage = `HTTP error! status: ${response.status}`;
         try {
           const errorData = await response.json();
           errorMessage = errorData.message || errorMessage;
         } catch {
-          // If we can't parse JSON, use the status text
           errorMessage = response.statusText || errorMessage;
         }
-        
+
+        // Handle authentication errors — only redirect if we had a token
+        // (session expired). For fresh login attempts (no token), just throw
+        // so the login page can show the correct error toast.
+        if (response.status === 401) {
+          if (typeof window !== 'undefined') {
+            Cookies.remove('auth_token');
+          }
+          if (token) {
+            redirectToLogin();
+          }
+        }
+
         throw new Error(errorMessage);
       }
 
@@ -1012,7 +1012,7 @@ class ApiClient {
   }
 
   async resetAttendanceRules(): Promise<ApiResponse<AttendanceRules>> {
-    return this.request('/api/attendance/enhanced/rules/reset', {
+    return this.request('/api/attendance-rules/reset', {
       method: 'POST',
     });
   }

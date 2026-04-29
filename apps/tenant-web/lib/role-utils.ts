@@ -191,6 +191,6 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "My Payroll", href: "/payroll" },
     { name: "Projects", href: "/projects" },
     { name: "Communication", href: "/communication" },
-    { name: "Profile", href: "/dashboard/employee/profile" }
+    { name: "Profile", href: "/profile" }
   ]
 }

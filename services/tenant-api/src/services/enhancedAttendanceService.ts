@@ -32,13 +32,10 @@ export class EnhancedAttendanceService {
     message: string
   }> {
     try {
-      // Get attendance rules
-      const rules = await this.rulesService.getAttendanceRules(db)
+      // Get attendance rules, auto-creating defaults if none exist yet
+      let rules = await this.rulesService.getAttendanceRules(db)
       if (!rules) {
-        return {
-          success: false,
-          message: 'Attendance rules not configured for this company'
-        }
+        rules = await this.rulesService.upsertAttendanceRules({}, db)
       }
 
       // Check if already checked in today
@@ -188,13 +185,10 @@ export class EnhancedAttendanceService {
     message: string
   }> {
     try {
-      // Get attendance rules
-      const rules = await this.rulesService.getAttendanceRules(db)
+      // Get attendance rules, auto-creating defaults if none exist yet
+      let rules = await this.rulesService.getAttendanceRules(db)
       if (!rules) {
-        return {
-          success: false,
-          message: 'Attendance rules not configured for this company'
-        }
+        rules = await this.rulesService.upsertAttendanceRules({}, db)
       }
 
       // Find today's attendance record
