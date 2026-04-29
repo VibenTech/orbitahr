@@ -27,7 +27,6 @@ import {
   FolderOpen,
   Users,
   MoreHorizontal,
-  Settings,
   Building2,
   Edit,
   Archive,
@@ -35,6 +34,7 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useUser } from "@/lib/stores/auth-store"
+import { useRouter } from "next/navigation"
 import { apiClient, type Department } from "@/lib/api"
 
 interface Project {
@@ -49,6 +49,7 @@ interface Project {
 
 export default function ProjectsPage() {
   const user = useUser()
+  const router = useRouter()
   const [searchQuery, setSearchQuery] = useState("")
   const [showCreateProject, setShowCreateProject] = useState(false)
   const [createName, setCreateName] = useState("")
@@ -70,16 +71,7 @@ export default function ProjectsPage() {
     })
   }, [])
 
-  const accessibleDepartments = user
-    ? departments.filter(
-        (dept) =>
-          user.role === "ADMIN" ||
-          user.role === "HR" ||
-          user.department?.name === dept.name
-      )
-    : []
-
-  const filteredDepartments = accessibleDepartments.filter((dept) =>
+  const filteredDepartments = departments.filter((dept) =>
     dept.name.toLowerCase().includes(searchQuery.toLowerCase())
   )
 
@@ -155,13 +147,17 @@ export default function ProjectsPage() {
           {filteredDepartments.map((dept) => {
             const deptProjects = getProjectsForDept(dept.id)
             return (
-              <Card key={dept.id} className="hover:shadow-lg transition-shadow cursor-pointer w-full">
+              <Card
+                key={dept.id}
+                className="hover:shadow-lg transition-shadow cursor-pointer w-full"
+                onClick={() => router.push(`/projects/spaces/${dept.id}`)}
+              >
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between min-w-0">
                     <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center shrink-0">
                       <Building2 className="w-5 h-5 text-blue-600" />
                     </div>
-                    <div className="flex items-center gap-2 shrink-0 ml-2">
+                    <div className="flex items-center gap-2 shrink-0 ml-2" onClick={(e) => e.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="sm">
@@ -198,7 +194,7 @@ export default function ProjectsPage() {
                   </div>
                 </CardHeader>
                 <CardContent className="pt-0">
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-sm text-gray-600 dark:text-gray-400 mb-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
                     <div className="flex items-center gap-4">
                       <span className="flex items-center gap-1">
                         <FolderOpen className="w-4 h-4 shrink-0" />
@@ -209,20 +205,6 @@ export default function ProjectsPage() {
                         <span className="wrap-break-word">{dept._count?.users ?? 0} employees</span>
                       </span>
                     </div>
-                  </div>
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <Button asChild variant="outline" className="flex-1 w-full sm:w-auto">
-                      <Link href={`/projects/spaces/${dept.id}`}>
-                        <FolderOpen className="w-4 h-4 mr-2" />
-                        <span className="hidden sm:inline">View Department</span>
-                        <span className="sm:hidden">View</span>
-                      </Link>
-                    </Button>
-                    <Button asChild variant="outline" size="sm" className="w-full sm:w-auto">
-                      <Link href={`/projects/spaces/${dept.id}`}>
-                        <Settings className="w-4 h-4" />
-                      </Link>
-                    </Button>
                   </div>
                 </CardContent>
               </Card>
@@ -262,7 +244,7 @@ export default function ProjectsPage() {
                   <SelectValue placeholder="Choose a department" />
                 </SelectTrigger>
                 <SelectContent>
-                  {accessibleDepartments.map((dept) => (
+                  {departments.map((dept) => (
                     <SelectItem key={dept.id} value={dept.id}>
                       {dept.name}
                     </SelectItem>

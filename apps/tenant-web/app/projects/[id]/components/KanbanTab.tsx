@@ -21,10 +21,12 @@ import { useQueryClient } from "@tanstack/react-query"
 import {
   KanbanColumn,
   useCreateTask,
+  useDeleteTask,
   useUpdateKanbanColumns,
   useUpdateTask,
 } from "@/lib/hooks/use-tasks"
 import { SortableTaskCard } from "./SortableTaskCard"
+import { TaskDetailModal } from "./TaskDetailModal"
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -71,7 +73,7 @@ function normalizeTask(t: any) {
 
 // ── Droppable column body ────────────────────────────────────────────────────
 
-function ColumnBody({ column, tasks }: { column: KanbanColumn; tasks: any[] }) {
+function ColumnBody({ column, tasks, onTaskClick }: { column: KanbanColumn; tasks: any[]; onTaskClick: (task: any) => void }) {
   const { setNodeRef, isOver } = useDroppable({ id: column.id })
   return (
     <div
@@ -83,7 +85,7 @@ function ColumnBody({ column, tasks }: { column: KanbanColumn; tasks: any[] }) {
       <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
         <div className="space-y-2">
           {tasks.map((task) => (
-            <SortableTaskCard key={task.id} task={normalizeTask(task)} columnId={column.id} />
+            <SortableTaskCard key={task.id} task={normalizeTask(task)} columnId={column.id} onTaskClick={() => onTaskClick(task)} />
           ))}
           {tasks.length === 0 && (
             <div className="border-2 border-dashed border-gray-200 rounded-lg h-14 flex items-center justify-center text-xs text-gray-400 select-none">
@@ -131,9 +133,13 @@ export function KanbanTab({ projectId, tasks, tasksLoading }: Props) {
   const updateColumns = useUpdateKanbanColumns(projectId)
   const updateTask = useUpdateTask(projectId)
   const createTask = useCreateTask(projectId)
+  const deleteTask = useDeleteTask(projectId)
 
   // DnD
   const [activeTask, setActiveTask] = useState<any | null>(null)
+
+  // Task detail modal
+  const [selectedTask, setSelectedTask] = useState<any | null>(null)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
 
   // Column management state
@@ -357,7 +363,7 @@ export function KanbanTab({ projectId, tasks, tasksLoading }: Props) {
                 </div>
 
                 {/* Tasks */}
-                <ColumnBody column={col} tasks={colTasks} />
+                <ColumnBody column={col} tasks={colTasks} onTaskClick={setSelectedTask} />
 
                 {/* Add task inline */}
                 {addingInColumn === col.id ? (
@@ -427,6 +433,18 @@ export function KanbanTab({ projectId, tasks, tasksLoading }: Props) {
           )}
         </DragOverlay>
       </DndContext>
+
+      <TaskDetailModal
+        task={selectedTask ? normalizeTask(selectedTask) : null}
+        isOpen={!!selectedTask}
+        onClose={() => setSelectedTask(null)}
+        availableStatuses={columns.map((c) => ({ id: c.id, label: c.label }))}
+        projectId={projectId}
+        onDelete={(taskId) => {
+          deleteTask.mutate(taskId)
+          setSelectedTask(null)
+        }}
+      />
     </div>
   )
 }

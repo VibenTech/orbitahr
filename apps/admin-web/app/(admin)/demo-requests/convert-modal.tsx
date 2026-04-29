@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { api, type DemoRequest } from '@/lib/api';
-import { X, Loader2, Mail, User } from 'lucide-react';
+import { X, Loader2, Mail, User, Eye, EyeOff } from 'lucide-react';
 
 const PLANS = ['STARTER', 'GROWTH', 'ENTERPRISE'];
 const FEATURES = ['attendance', 'payroll', 'leave', 'recruitment', 'communication', 'dev-test'];
@@ -27,6 +27,7 @@ export function ConvertModal({ demoRequest, onClose, onConverted }: Props) {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   const set = (key: string, value: unknown) =>
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -98,15 +99,38 @@ export function ConvertModal({ demoRequest, onClose, onConverted }: Props) {
 
             <div>
               <label className="admin-label">Admin Password *</label>
-              <input
-                required
-                type="password"
-                minLength={8}
-                value={form.adminPassword}
-                onChange={(e) => set('adminPassword', e.target.value)}
-                className="admin-input"
-                placeholder="Min. 8 characters"
-              />
+              <div style={{ position: 'relative' }}>
+                <input
+                  required
+                  type={showPassword ? 'text' : 'password'}
+                  minLength={8}
+                  value={form.adminPassword}
+                  onChange={(e) => set('adminPassword', e.target.value)}
+                  className="admin-input"
+                  placeholder="Min. 8 characters"
+                  style={{ paddingRight: '2.5rem' }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  style={{
+                    position: 'absolute',
+                    right: '0.75rem',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    padding: 0,
+                    color: 'var(--text-muted)',
+                    display: 'flex',
+                    alignItems: 'center',
+                  }}
+                  tabIndex={-1}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
             </div>
 
             <div>
