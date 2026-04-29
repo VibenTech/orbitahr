@@ -61,17 +61,7 @@ export function HRDashboard() {
   const stats = dashboardData?.stats || {}
   const recentHRActivities = dashboardData?.recentActivities || []
 
-  // Mock data for department stats (this would come from a separate API)
-  const departmentStats = [
-    { name: "Engineering", employees: 45, attendance: 96.5, projects: 8 },
-    { name: "Marketing", employees: 22, attendance: 92.1, projects: 5 },
-    { name: "Sales", employees: 28, attendance: 89.3, projects: 6 },
-    { name: "HR", employees: 8, attendance: 98.7, projects: 2 },
-    { name: "Finance", employees: 12, attendance: 95.2, projects: 3 },
-    { name: "Operations", employees: 18, attendance: 91.8, projects: 4 },
-    { name: "Design", employees: 15, attendance: 93.4, projects: 7 },
-    { name: "Support", employees: 8, attendance: 90.5, projects: 1 }
-  ]
+  const departmentStats = dashboardData?.additionalData?.departmentStats || []
 
   const getActivityIcon = (type: string) => {
     switch (type) {
@@ -190,7 +180,9 @@ export function HRDashboard() {
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              {departmentStats.slice(0, 6).map((dept, index) => (
+              {departmentStats.length === 0 ? (
+                <div className="text-sm text-muted-foreground">No department data available</div>
+              ) : departmentStats.slice(0, 6).map((dept: any, index: number) => (
                 <div key={index} className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-medium">{dept.name}</p>

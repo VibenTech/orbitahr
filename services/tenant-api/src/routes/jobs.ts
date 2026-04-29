@@ -41,44 +41,11 @@ router.get(
   jobController.getJobs
 )
 
-router.get(
-  '/:id',
-  [
-    param('id').isUUID().withMessage('Invalid job ID'),
-  ],
-  validateRequest,
-  jobController.getJobById
-)
+// Utility routes must be registered before /:id so they are not treated as job IDs.
+router.get('/interviewers/eligible', jobController.getEligibleInterviewers)
+router.get('/stats/overview', jobController.getJobStats)
 
-router.put(
-  '/:id',
-  [
-    param('id').isUUID().withMessage('Invalid job ID'),
-    body('title').optional().notEmpty().withMessage('Title cannot be empty'),
-    body('description').optional().notEmpty().withMessage('Description cannot be empty'),
-    body('department').optional().notEmpty().withMessage('Department cannot be empty'),
-    body('type').optional().isIn(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERNSHIP', 'FREELANCE']).withMessage('Invalid job type'),
-    body('salaryMin').optional().isNumeric().withMessage('Salary min must be a number'),
-    body('salaryMax').optional().isNumeric().withMessage('Salary max must be a number'),
-    body('status').optional().isIn(['DRAFT', 'PUBLISHED', 'CLOSED', 'CANCELLED']).withMessage('Invalid job status'),
-    body('experienceLevel').optional().isString(),
-    body('isRemote').optional().isBoolean(),
-    body('isActive').optional().isBoolean(),
-  ],
-  validateRequest,
-  jobController.updateJob
-)
-
-router.delete(
-  '/:id',
-  [
-    param('id').isUUID().withMessage('Invalid job ID'),
-  ],
-  validateRequest,
-  jobController.deleteJob
-)
-
-// Job Application routes
+// Collection routes must be registered before /:id so fixed paths are not treated as job IDs.
 router.post(
   '/applications',
   [
@@ -95,16 +62,6 @@ router.post(
   ],
   validateRequest,
   jobController.createJobApplication
-)
-
-router.get(
-  '/:jobId/applications',
-  [
-    param('jobId').isUUID().withMessage('Invalid job ID'),
-    query('status').optional().isIn(['APPLIED', 'REVIEWED', 'SHORTLISTED', 'INTERVIEW_SCHEDULED', 'INTERVIEWED', 'OFFERED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN']).withMessage('Invalid application status'),
-  ],
-  validateRequest,
-  jobController.getJobApplications
 )
 
 router.put(
@@ -126,7 +83,6 @@ router.put(
   jobController.updateJobApplication
 )
 
-// Interview routes
 router.post(
   '/interviews',
   [
@@ -190,9 +146,51 @@ router.delete(
   jobController.deleteInterview
 )
 
-// Utility routes
-router.get('/interviewers/eligible', authenticateToken, jobController.getEligibleInterviewers)
-router.get('/stats/overview', authenticateToken, jobController.getJobStats)
+router.get(
+  '/:id',
+  [
+    param('id').isUUID().withMessage('Invalid job ID'),
+  ],
+  validateRequest,
+  jobController.getJobById
+)
+
+router.put(
+  '/:id',
+  [
+    param('id').isUUID().withMessage('Invalid job ID'),
+    body('title').optional().notEmpty().withMessage('Title cannot be empty'),
+    body('description').optional().notEmpty().withMessage('Description cannot be empty'),
+    body('department').optional().notEmpty().withMessage('Department cannot be empty'),
+    body('type').optional().isIn(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERNSHIP', 'FREELANCE']).withMessage('Invalid job type'),
+    body('salaryMin').optional().isNumeric().withMessage('Salary min must be a number'),
+    body('salaryMax').optional().isNumeric().withMessage('Salary max must be a number'),
+    body('status').optional().isIn(['DRAFT', 'PUBLISHED', 'CLOSED', 'CANCELLED']).withMessage('Invalid job status'),
+    body('experienceLevel').optional().isString(),
+    body('isRemote').optional().isBoolean(),
+    body('isActive').optional().isBoolean(),
+  ],
+  validateRequest,
+  jobController.updateJob
+)
+
+router.delete(
+  '/:id',
+  [
+    param('id').isUUID().withMessage('Invalid job ID'),
+  ],
+  validateRequest,
+  jobController.deleteJob
+)
+
+router.get(
+  '/:jobId/applications',
+  [
+    param('jobId').isUUID().withMessage('Invalid job ID'),
+    query('status').optional().isIn(['APPLIED', 'REVIEWED', 'SHORTLISTED', 'INTERVIEW_SCHEDULED', 'INTERVIEWED', 'OFFERED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN']).withMessage('Invalid application status'),
+  ],
+  validateRequest,
+  jobController.getJobApplications
+)
 
 export default router
-

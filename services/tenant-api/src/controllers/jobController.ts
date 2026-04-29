@@ -42,7 +42,7 @@ export class JobController {
         isActive: isActive === 'true' ? true : isActive === 'false' ? false : undefined,
       }
 
-      const jobs = await jobService.getJobs(filters)
+      const jobs = await jobService.getJobs(filters, getDb(req))
       res.json(successResponse(jobs, 'Jobs retrieved successfully'))
     } catch (error) {
       console.error('Error fetching jobs:', error)
@@ -147,7 +147,7 @@ export class JobController {
         status: status as any,
       }
 
-      const applications = await jobService.getJobApplications(jobId as string, filters)
+      const applications = await jobService.getJobApplications(jobId as string, filters, getDb(req))
       res.json(successResponse(applications, 'Applications retrieved successfully'))
     } catch (error) {
       console.error('Error fetching job applications:', error)
@@ -218,7 +218,7 @@ export class JobController {
         jobId: jobId as string,
       }
 
-      const interviews = await jobService.getInterviews(filters)
+      const interviews = await jobService.getInterviews(filters, getDb(req))
       res.json(successResponse(interviews, 'Interviews retrieved successfully'))
     } catch (error) {
       console.error('Error fetching interviews:', error)
@@ -301,4 +301,3 @@ export class JobController {
     }
   }
 }
-

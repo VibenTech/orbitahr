@@ -44,7 +44,14 @@ export interface DashboardData {
   stats: DashboardStats;
   recentActivities: DashboardActivity[];
   quickActions?: any[];
-  additionalData?: any;
+  additionalData?: {
+    departmentStats?: Array<{
+      name: string;
+      employees: number;
+      attendance: number;
+      projects: number;
+    }>;
+  };
 }
 
 export class DashboardService {
@@ -79,18 +86,64 @@ export class DashboardService {
       const newHires = await db.user.count({ where: { createdAt: { gte: new Date(new Date().setMonth(new Date().getMonth() - 1)) } } });
       const pendingLeaves = await db.leaveRequest.count({ where: { status: 'PENDING' } });
       const activeJobPostings = await db.job.count({ where: { isActive: true } });
+      const departmentCount = await db.department.count({ where: { isActive: true } });
 
       const today = new Date(); today.setHours(0, 0, 0, 0);
       const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
       const todayAttendance = await db.attendance.count({ where: { checkIn: { gte: today, lt: tomorrow } } });
       const attendanceRate = totalEmployees > 0 ? Math.round((todayAttendance / totalEmployees) * 100) : 0;
 
+      const now = new Date();
+      const currentMonth = now.getMonth() + 1;
+      const currentYear = now.getFullYear();
+      const [currentPayrolls, processedPayrolls] = await Promise.all([
+        db.payroll.count({ where: { month: currentMonth, year: currentYear } }),
+        db.payroll.count({ where: { month: currentMonth, year: currentYear, status: { in: ['PROCESSED', 'PAID'] } } }),
+      ]);
+      const payrollProcessed = currentPayrolls > 0 ? Math.round((processedPayrolls / currentPayrolls) * 100) : 0;
+
+      const departments = await db.department.findMany({
+        where: { isActive: true },
+        select: {
+          id: true,
+          name: true,
+          _count: {
+            select: {
+              users: true,
+              projects: true,
+            },
+          },
+        },
+        orderBy: { name: 'asc' },
+      });
+
+      const departmentStats = await Promise.all(departments.map(async (department) => {
+        const presentToday = await db.attendance.count({
+          where: {
+            checkIn: { gte: today, lt: tomorrow },
+            user: { departmentId: department.id },
+          },
+        });
+        const employees = department._count.users;
+
+        return {
+          name: department.name,
+          employees,
+          attendance: employees > 0 ? Math.round((presentToday / employees) * 1000) / 10 : 0,
+          projects: department._count.projects,
+        };
+      }));
+
       const stats: DashboardStats = {
         totalEmployees, newHires, pendingLeaves, activeJobPostings, attendanceRate,
-        payrollProcessed: 98, upcomingReviews: 15, departmentCount: 8,
+        payrollProcessed, upcomingReviews: 0, departmentCount,
       };
 
-      return { stats, recentActivities: await this.getRecentActivities('hr', undefined, db) };
+      return {
+        stats,
+        recentActivities: await this.getRecentActivities('hr', undefined, db),
+        additionalData: { departmentStats },
+      };
     } catch (error) {
       throw new Error('Failed to fetch HR dashboard data');
     }

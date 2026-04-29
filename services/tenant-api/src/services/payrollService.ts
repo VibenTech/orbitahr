@@ -887,7 +887,7 @@ export class PayrollService {
         };
       }
 
-      // Update all payrolls to PROCESSED status
+      // Update all payrolls to PROCESSED status. Marking as PAID is a separate payment action.
       await db.payroll.updateMany({
         where: {
           user: {
@@ -898,7 +898,7 @@ export class PayrollService {
           status: 'PENDING'
         },
         data: {
-          status: 'PAID',
+          status: 'PROCESSED',
           processedAt: new Date()
         }
       });
