@@ -1,92 +1,168 @@
 "use client"
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Calendar, Plus } from "lucide-react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Calendar, ChevronLeft, ChevronRight } from "lucide-react"
+import { useState } from "react"
 
-interface Task {
+interface ApiTask {
   id: string
   title: string
   status: string
   priority: string
-  assignee: string
-  dueDate: string
-}
-
-interface ProjectData {
-  tasks: Task[]
+  dueDate?: string
 }
 
 interface CalendarTabProps {
-  projectData: ProjectData
+  tasks: ApiTask[]
 }
 
-export function CalendarTab({ projectData }: CalendarTabProps) {
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "completed": return "bg-green-100 text-green-800 border-green-200"
-      case "in-progress": return "bg-blue-100 text-blue-800 border-blue-200"
-      case "pending": return "bg-yellow-100 text-yellow-800 border-yellow-200"
-      case "overdue": return "bg-red-100 text-red-800 border-red-200"
-      default: return "bg-gray-100 text-gray-800 border-gray-200"
-    }
+const PRIORITY_COLOR: Record<string, string> = {
+  LOW: "bg-green-100 text-green-800",
+  MEDIUM: "bg-yellow-100 text-yellow-800",
+  HIGH: "bg-red-100 text-red-800",
+  URGENT: "bg-purple-100 text-purple-800",
+}
+
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+const MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+]
+
+export function CalendarTab({ tasks }: CalendarTabProps) {
+  const today = new Date()
+  const [viewDate, setViewDate] = useState(new Date(today.getFullYear(), today.getMonth(), 1))
+
+  const year = viewDate.getFullYear()
+  const month = viewDate.getMonth()
+
+  const firstDay = new Date(year, month, 1).getDay()
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+
+  const prevMonth = () => setViewDate(new Date(year, month - 1, 1))
+  const nextMonth = () => setViewDate(new Date(year, month + 1, 1))
+
+  // Map tasks by due date (YYYY-MM-DD)
+  const tasksByDate: Record<string, ApiTask[]> = {}
+  for (const task of tasks) {
+    if (!task.dueDate) continue
+    const key = task.dueDate.slice(0, 10)
+    if (!tasksByDate[key]) tasksByDate[key] = []
+    tasksByDate[key].push(task)
   }
 
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case "high": return "bg-red-100 text-red-800 border-red-200"
-      case "medium": return "bg-yellow-100 text-yellow-800 border-yellow-200"
-      case "low": return "bg-green-100 text-green-800 border-green-200"
-      default: return "bg-gray-100 text-gray-800 border-gray-200"
-    }
-  }
+  const cells: (number | null)[] = [
+    ...Array(firstDay).fill(null),
+    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+  ]
+
+  // Pad to full weeks
+  while (cells.length % 7 !== 0) cells.push(null)
+
+  const isToday = (day: number) =>
+    day === today.getDate() && month === today.getMonth() && year === today.getFullYear()
+
+  const dateKey = (day: number) =>
+    `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`
+
+  // Tasks with no due date
+  const noDueDateTasks = tasks.filter((t) => !t.dueDate)
 
   return (
-    <div className="space-y-6">      
-      <Card>
+    <div className="space-y-6">
+      <Card className="border-0 shadow-lg">
         <CardHeader className="pb-4">
-          <div className="flex flex-col space-y-3 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
-            <div className="min-w-0 flex-1">
-              <CardTitle className="text-xl sm:text-2xl">Task Deadlines & Milestones</CardTitle>
-              <CardDescription className="text-sm sm:text-base mt-1">
-                View all project tasks and important dates
-              </CardDescription>
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <Calendar className="w-5 h-5 text-primary" />
+              {MONTHS[month]} {year}
+            </CardTitle>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={prevMonth}>
+                <ChevronLeft className="w-4 h-4" />
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setViewDate(new Date(today.getFullYear(), today.getMonth(), 1))}>
+                Today
+              </Button>
+              <Button variant="outline" size="sm" onClick={nextMonth}>
+                <ChevronRight className="w-4 h-4" />
+              </Button>
             </div>
-            <Button className="w-fit self-start sm:self-center">
-              <Plus className="w-4 h-4 mr-2" />
-              Add Task
-            </Button>
           </div>
         </CardHeader>
-        <CardContent className="pt-0">
-          <div className="space-y-3">
-            {projectData.tasks.map((task) => (
-              <div key={task.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                    <Calendar className="w-5 h-5 text-blue-600" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h4 className="font-medium text-sm sm:text-base truncate">{task.title}</h4>
-                    <p className="text-xs sm:text-sm text-gray-600 mt-1">Due: {task.dueDate}</p>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between sm:justify-end gap-2 mt-3 sm:mt-0">
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline" className={`text-xs sm:text-sm ${getStatusColor(task.status)}`}>
-                      {task.status}
-                    </Badge>
-                    <Badge variant="outline" className={`text-xs sm:text-sm ${getPriorityColor(task.priority)}`}>
-                      {task.priority}
-                    </Badge>
-                  </div>
-                </div>
+        <CardContent>
+          {/* Day headers */}
+          <div className="grid grid-cols-7 mb-2">
+            {DAYS.map((d) => (
+              <div key={d} className="text-center text-xs font-semibold text-gray-500 py-2">
+                {d}
               </div>
             ))}
           </div>
+
+          {/* Calendar grid */}
+          <div className="grid grid-cols-7 border-l border-t border-gray-200">
+            {cells.map((day, idx) => {
+              const key = day ? dateKey(day) : ""
+              const dayTasks = day ? (tasksByDate[key] ?? []) : []
+              return (
+                <div
+                  key={idx}
+                  className={`min-h-[90px] border-r border-b border-gray-200 p-1.5 ${!day ? "bg-gray-50" : "bg-white hover:bg-gray-50"
+                    }`}
+                >
+                  {day && (
+                    <>
+                      <div
+                        className={`w-6 h-6 flex items-center justify-center text-xs font-medium rounded-full mb-1 ${isToday(day)
+                            ? "bg-blue-600 text-white"
+                            : "text-gray-700"
+                          }`}
+                      >
+                        {day}
+                      </div>
+                      <div className="space-y-0.5">
+                        {dayTasks.slice(0, 3).map((task) => (
+                          <div
+                            key={task.id}
+                            className={`text-[10px] px-1.5 py-0.5 rounded truncate font-medium ${PRIORITY_COLOR[task.priority]}`}
+                            title={task.title}
+                          >
+                            {task.title}
+                          </div>
+                        ))}
+                        {dayTasks.length > 3 && (
+                          <div className="text-[10px] text-gray-500 px-1">+{dayTasks.length - 3} more</div>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )
+            })}
+          </div>
         </CardContent>
       </Card>
+
+      {/* Tasks without due dates */}
+      {noDueDateTasks.length > 0 && (
+        <Card className="border-0 shadow-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm text-gray-600">Tasks without due dates ({noDueDateTasks.length})</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-2">
+              {noDueDateTasks.map((task) => (
+                <Badge key={task.id} variant="outline" className="text-xs">
+                  {task.title}
+                </Badge>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   )
 }

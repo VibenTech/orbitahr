@@ -1,917 +1,432 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { 
-  Plus, 
-  MoreHorizontal, 
-  Users, 
-  Edit2, 
-  Trash2, 
-  Settings, 
-  Palette,
-  GripVertical,
-  X,
-  Calendar,
-  Target,
-  MessageSquare,
-  Paperclip,
-  Star,
-  Share2,
-  Edit,
-  Copy,
-  CheckCircle,
-  Clock,
-  FileText,
-  Sparkles,
-  Search,
-  Bell,
-  Filter,
-  Heart,
-  Smile,
-  Send
-} from "lucide-react"
 import {
   DndContext,
-  closestCenter,
-  KeyboardSensor,
+  DragEndEvent,
+  DragOverlay,
+  DragStartEvent,
   PointerSensor,
+  closestCenter,
+  useDroppable,
   useSensor,
   useSensors,
-  DragEndEvent,
-  DragOverEvent,
-  DragStartEvent,
-  DragOverlay,
 } from "@dnd-kit/core"
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
+import { Check, Loader2, Pencil, Plus, Settings2, Trash2, X } from "lucide-react"
+import { useState } from "react"
+import { toast } from "sonner"
+import { useQueryClient } from "@tanstack/react-query"
 import {
-  arrayMove,
-  SortableContext,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-  horizontalListSortingStrategy,
-} from "@dnd-kit/sortable"
+  KanbanColumn,
+  useCreateTask,
+  useUpdateKanbanColumns,
+  useUpdateTask,
+} from "@/lib/hooks/use-tasks"
 import { SortableTaskCard } from "./SortableTaskCard"
-import { TaskDetailModal } from "./TaskDetailModal"
-import { useDroppable } from "@dnd-kit/core"
-import { useSortable } from "@dnd-kit/sortable"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 
-interface Task {
-  id: string
-  title: string
-  description?: string
-  status: string
-  priority: string
-  assignee: string
-  assignees?: string[]
-  dueDate: string
-  startDate?: string
-  timeEstimate?: string
-  trackedTime?: string
-  tags?: string[]
-  customFields?: { [key: string]: any }
-  subtasks?: Task[]
-  relationships?: { type: string; taskId: string }[]
-  comments?: { id: string; user: string; message: string; timestamp: string; reactions?: { user: string; type: string }[] }[]
-  attachments?: { id: string; name: string; url: string; type: string }[]
-  watchers?: string[]
-  createdAt: string
-  updatedAt: string
+// ── Constants ────────────────────────────────────────────────────────────────
+
+const COLOR_OPTIONS = ["gray", "blue", "yellow", "green", "red", "purple", "orange", "pink"] as const
+
+const HEADER_CLS: Record<string, string> = {
+  gray:   "bg-gray-100 text-gray-700",
+  blue:   "bg-blue-100 text-blue-700",
+  yellow: "bg-yellow-100 text-yellow-700",
+  green:  "bg-green-100 text-green-700",
+  red:    "bg-red-100 text-red-700",
+  purple: "bg-purple-100 text-purple-700",
+  orange: "bg-orange-100 text-orange-700",
+  pink:   "bg-pink-100 text-pink-700",
 }
 
-interface KanbanColumn {
-  id: string
-  title: string
-  tasks: string[]
-  color?: string
-  icon?: string
-  isDefault?: boolean
+const DOT_CLS: Record<string, string> = {
+  gray:   "bg-gray-400",
+  blue:   "bg-blue-500",
+  yellow: "bg-yellow-400",
+  green:  "bg-green-500",
+  red:    "bg-red-500",
+  purple: "bg-purple-500",
+  orange: "bg-orange-500",
+  pink:   "bg-pink-500",
 }
 
-interface ProjectData {
-  tasks: Task[]
-  kanbanColumns: KanbanColumn[]
-}
+// ── Task normalizer ──────────────────────────────────────────────────────────
 
-interface KanbanTabProps {
-  projectData: ProjectData
-  onTaskMove?: (taskId: string, fromColumn: string, toColumn: string) => void
-  onColumnsUpdate?: (columns: KanbanColumn[]) => void
-  onAddTask?: (
-    columnId: string,
-    task: { title: string; priority: string; assignee: string; dueDate: string }
-  ) => void
-}
-
-export function KanbanTab({ projectData, onTaskMove, onColumnsUpdate, onAddTask }: KanbanTabProps) {
-  const [columns, setColumns] = useState(projectData.kanbanColumns)
-  const [activeId, setActiveId] = useState<string | null>(null)
-  const [isDraggingColumn, setIsDraggingColumn] = useState(false)
-  
-  // Column management state
-  const [isAddColumnOpen, setIsAddColumnOpen] = useState(false)
-  const [isEditColumnOpen, setIsEditColumnOpen] = useState(false)
-  const [editingColumn, setEditingColumn] = useState<KanbanColumn | null>(null)
-  const [newColumnTitle, setNewColumnTitle] = useState("")
-  const [newColumnColor, setNewColumnColor] = useState("gray")
-
-  // Add Task state
-  const [isAddTaskOpen, setIsAddTaskOpen] = useState(false)
-  const [addTaskColumnId, setAddTaskColumnId] = useState<string>("")
-  const [taskTitle, setTaskTitle] = useState("")
-  const [taskPriority, setTaskPriority] = useState("medium")
-  const [taskAssignee, setTaskAssignee] = useState("")
-  const [taskDueDate, setTaskDueDate] = useState("")
-  const [selectedTask, setSelectedTask] = useState<Task | null>(null)
-  
-  // Debug selectedTask changes
-  useEffect(() => {
-    console.log('selectedTask changed:', selectedTask);
-  }, [selectedTask]);
-
-
-  // Handle task save
-  const handleTaskSave = (updatedTask: Task) => {
-    console.log('Saving task:', updatedTask);
-    // Here you would typically save to your backend
-    // For now, we'll just update the local state
-    setSelectedTask(updatedTask);
-  };
-
-  // Handle task delete
-  const handleTaskDelete = (taskId: string) => {
-    console.log('Deleting task:', taskId);
-    // Here you would typically delete from your backend
-    // For now, we'll just close the modal
-    setSelectedTask(null);
-  };
-  
-  // Available colors for columns (ClickUp style)
-  const columnColors = [
-    { name: "gray", class: "bg-gray-100", hex: "#f3f4f6", label: "Gray" },
-    { name: "red", class: "bg-red-100", hex: "#fecaca", label: "Red" },
-    { name: "orange", class: "bg-orange-100", hex: "#fed7aa", label: "Orange" },
-    { name: "yellow", class: "bg-yellow-100", hex: "#fef3c7", label: "Yellow" },
-    { name: "green", class: "bg-green-100", hex: "#dcfce7", label: "Green" },
-    { name: "blue", class: "bg-blue-100", hex: "#dbeafe", label: "Blue" },
-    { name: "purple", class: "bg-purple-100", hex: "#e9d5ff", label: "Purple" },
-    { name: "pink", class: "bg-pink-100", hex: "#fce7f3", label: "Pink" }
-  ]
-
-  // Priority color function
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case "high": return "bg-red-100 text-red-800"
-      case "medium": return "bg-yellow-100 text-yellow-800"
-      case "low": return "bg-green-100 text-green-800"
-      default: return "bg-gray-100 text-gray-800"
-    }
+function normalizeTask(t: any) {
+  const firstUser = t.users?.[0]?.user
+  return {
+    ...t,
+    assignee: firstUser ? `${firstUser.firstName} ${firstUser.lastName}` : "Unassigned",
+    priority: (t.priority as string)?.toLowerCase() ?? "medium",
+    dueDate: t.dueDate ? t.dueDate.slice(0, 10) : "",
+    assignees: (t.users ?? []).map((u: any) => `${u.user.firstName} ${u.user.lastName}`),
+    comments: t.comments ?? [],
+    tags: [],
+    createdAt: t.createdAt ?? "",
+    updatedAt: t.updatedAt ?? "",
   }
-  
-  // Update local columns when projectData changes
-  useEffect(() => {
-    setColumns(projectData.kanbanColumns)
-  }, [projectData.kanbanColumns])
-  
-  const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 8,
-      },
-    }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    })
+}
+
+// ── Droppable column body ────────────────────────────────────────────────────
+
+function ColumnBody({ column, tasks }: { column: KanbanColumn; tasks: any[] }) {
+  const { setNodeRef, isOver } = useDroppable({ id: column.id })
+  return (
+    <div
+      ref={setNodeRef}
+      className={`flex-1 rounded-lg p-1 transition-colors min-h-20 ${
+        isOver ? "ring-2 ring-blue-400 bg-blue-50/40" : ""
+      }`}
+    >
+      <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+        <div className="space-y-2">
+          {tasks.map((task) => (
+            <SortableTaskCard key={task.id} task={normalizeTask(task)} columnId={column.id} />
+          ))}
+          {tasks.length === 0 && (
+            <div className="border-2 border-dashed border-gray-200 rounded-lg h-14 flex items-center justify-center text-xs text-gray-400 select-none">
+              No tasks
+            </div>
+          )}
+        </div>
+      </SortableContext>
+    </div>
   )
+}
 
-  const getTaskById = (taskId: string) => {
-    const task = projectData.tasks.find(task => task.id === taskId)
-    if (!task) return null
-    
-    // Ensure all required fields are present
-    return {
-      ...task,
-      createdAt: task.createdAt || "2024-01-01T00:00:00Z",
-      updatedAt: task.updatedAt || "2024-01-01T00:00:00Z",
-      description: task.description || "",
-      assignees: task.assignees || [task.assignee],
-      startDate: task.startDate || task.dueDate,
-      timeEstimate: task.timeEstimate || "0h",
-      trackedTime: task.trackedTime || "0h",
-      tags: task.tags || [],
-      customFields: task.customFields || {},
-      subtasks: task.subtasks || [],
-      relationships: task.relationships || [],
-      comments: task.comments || [],
-      attachments: task.attachments || [],
-      watchers: task.watchers || []
-    }
-  }
+// ── Color swatch picker ──────────────────────────────────────────────────────
 
-  const getColumnColor = (column: KanbanColumn) => {
-    if (column.color) {
-      const colorConfig = columnColors.find(c => c.name === column.color)
-      return colorConfig?.class || "bg-gray-100"
-    }
-    // Fallback for legacy columns
-    switch (column.id) {
-      case "todo": return "bg-gray-100"
-      case "in-progress": return "bg-blue-100"
-      case "review": return "bg-yellow-100"
-      case "done": return "bg-green-100"
-      default: return "bg-gray-100"
-    }
-  }
+function ColorPicker({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+  return (
+    <div className="flex gap-1">
+      {COLOR_OPTIONS.map((c) => (
+        <button
+          key={c}
+          type="button"
+          onClick={() => onChange(c)}
+          className={`w-4 h-4 rounded-full ${DOT_CLS[c]} transition-transform ${
+            value === c ? "ring-2 ring-offset-1 ring-gray-900 scale-110" : "hover:scale-110"
+          }`}
+        />
+      ))}
+    </div>
+  )
+}
 
-  // Column management functions
+// ── Main component ───────────────────────────────────────────────────────────
+
+interface Props {
+  projectId: string
+  tasks: any[]
+  tasksLoading: boolean
+}
+
+export function KanbanTab({ projectId, tasks, tasksLoading }: Props) {
+  const queryClient = useQueryClient()
+  const project = queryClient.getQueryData<any>(["project", projectId])
+  const columns: KanbanColumn[] = project?.kanbanColumns ?? []
+
+  const updateColumns = useUpdateKanbanColumns(projectId)
+  const updateTask = useUpdateTask(projectId)
+  const createTask = useCreateTask(projectId)
+
+  // DnD
+  const [activeTask, setActiveTask] = useState<any | null>(null)
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
+
+  // Column management state
+  const [showAddColumn, setShowAddColumn] = useState(false)
+  const [newLabel, setNewLabel] = useState("")
+  const [newColor, setNewColor] = useState("gray")
+
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editLabel, setEditLabel] = useState("")
+  const [editColor, setEditColor] = useState("gray")
+
+  // Inline task-add state
+  const [addingInColumn, setAddingInColumn] = useState<string | null>(null)
+  const [newTaskTitle, setNewTaskTitle] = useState("")
+
+  // ── Column helpers ───────────────────────────────────────────────────────
+
+  const saveColumns = (next: KanbanColumn[]) =>
+    updateColumns.mutate(next.map((c, i) => ({ ...c, position: i })))
+
   const handleAddColumn = () => {
-    if (!newColumnTitle.trim()) return
-    
-    const newColumn: KanbanColumn = {
-      id: `column-${Date.now()}`,
-      title: newColumnTitle,
-      tasks: [],
-      color: newColumnColor,
-      isDefault: false
+    const label = newLabel.trim()
+    if (!label) return
+    const id = label.toUpperCase().replace(/\s+/g, "_").replace(/[^A-Z0-9_]/g, "")
+    if (!id || columns.some((c) => c.id === id)) {
+      toast.error("A column with that name already exists")
+      return
     }
-    
-    const updatedColumns = [...columns, newColumn]
-    setColumns(updatedColumns)
-    onColumnsUpdate?.(updatedColumns)
-    
-    // Reset form
-    setNewColumnTitle("")
-    setNewColumnColor("gray")
-    setIsAddColumnOpen(false)
+    saveColumns([...columns, { id, label, color: newColor, position: columns.length }])
+    setNewLabel("")
+    setNewColor("gray")
+    setShowAddColumn(false)
   }
-  
-  const handleEditColumn = (column: KanbanColumn) => {
-    setEditingColumn(column)
-    setNewColumnTitle(column.title)
-    setNewColumnColor(column.color || "gray")
-    setIsEditColumnOpen(true)
+
+  const handleDeleteColumn = (id: string) => {
+    if (tasks.some((t) => t.status === id)) {
+      toast.error("Move or delete all tasks in this column first")
+      return
+    }
+    saveColumns(columns.filter((c) => c.id !== id))
   }
-  
-  const handleUpdateColumn = () => {
-    if (!editingColumn || !newColumnTitle.trim()) return
-    
-    const updatedColumns = columns.map(col => 
-      col.id === editingColumn.id 
-        ? { ...col, title: newColumnTitle, color: newColumnColor }
-        : col
+
+  const startEdit = (col: KanbanColumn) => {
+    setEditingId(col.id)
+    setEditLabel(col.label)
+    setEditColor(col.color)
+  }
+
+  const commitEdit = () => {
+    const label = editLabel.trim()
+    if (!label || !editingId) return
+    saveColumns(columns.map((c) => (c.id === editingId ? { ...c, label, color: editColor } : c)))
+    setEditingId(null)
+  }
+
+  // ── DnD handlers ─────────────────────────────────────────────────────────
+
+  const handleDragStart = ({ active }: DragStartEvent) =>
+    setActiveTask(tasks.find((t) => t.id === active.id) ?? null)
+
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    setActiveTask(null)
+    if (!over) return
+
+    // `over.id` is a column droppable id or another task id
+    const targetColumnId =
+      columns.find((c) => c.id === over.id)?.id ??
+      tasks.find((t) => t.id === over.id)?.status
+
+    if (!targetColumnId || targetColumnId === activeTask?.status) return
+    updateTask.mutate({ taskId: active.id as string, data: { status: targetColumnId } })
+  }
+
+  // ── Inline task creation ──────────────────────────────────────────────────
+
+  const handleCreateTask = (columnId: string) => {
+    const title = newTaskTitle.trim()
+    if (!title) return
+    createTask.mutate({ title, status: columnId })
+    setNewTaskTitle("")
+    setAddingInColumn(null)
+  }
+
+  // ── Render ───────────────────────────────────────────────────────────────
+
+  if (tasksLoading) {
+    return (
+      <div className="flex items-center justify-center h-64 text-muted-foreground gap-2">
+        <Loader2 className="h-5 w-5 animate-spin" /> Loading tasks…
+      </div>
     )
-    
-    setColumns(updatedColumns)
-    onColumnsUpdate?.(updatedColumns)
-    
-    // Reset form
-    setEditingColumn(null)
-    setNewColumnTitle("")
-    setNewColumnColor("gray")
-    setIsEditColumnOpen(false)
-  }
-  
-  const handleDeleteColumn = (columnId: string) => {
-    const columnToDelete = columns.find(col => col.id === columnId)
-    if (!columnToDelete || columnToDelete.isDefault) return
-    
-    // Move tasks from deleted column to first available column
-    const firstColumn = columns.find(col => col.id !== columnId)
-    if (firstColumn && columnToDelete.tasks.length > 0) {
-      const updatedColumns = columns.map(col => {
-        if (col.id === firstColumn.id) {
-          return { ...col, tasks: [...col.tasks, ...columnToDelete.tasks] }
-        }
-        return col
-      }).filter(col => col.id !== columnId)
-      
-      setColumns(updatedColumns)
-      onColumnsUpdate?.(updatedColumns)
-    } else {
-      const updatedColumns = columns.filter(col => col.id !== columnId)
-      setColumns(updatedColumns)
-      onColumnsUpdate?.(updatedColumns)
-    }
-  }
-
-  const handleDragStart = (event: DragStartEvent) => {
-    setActiveId(event.active.id as string)
-    setIsDraggingColumn(event.active.data.current?.type === 'column')
-  }
-
-  const handleDragOver = (event: DragOverEvent) => {
-    const { active, over } = event
-    if (!over) return
-
-    const activeId = active.id as string
-    const overId = over.id as string
-
-    console.log(`Drag over: ${activeId} over ${overId}`)
-
-    // Skip if we're dragging a column
-    if (active.data.current?.type === 'column') {
-      return
-    }
-
-    // Check if we're dragging over a column (not a task)
-    const targetColumn = columns.find(col => col.id === overId)
-    if (!targetColumn) {
-      console.log('Not dragging over a valid column')
-      return
-    }
-
-    // Find the source column from the current state
-    const sourceColumn = columns.find(col => col.tasks.includes(activeId))
-    if (!sourceColumn) {
-      console.log('Source column not found for task:', activeId)
-      return
-    }
-
-    if (sourceColumn.id === targetColumn.id) {
-      console.log('Same column, no need to move')
-      return
-    }
-
-    console.log(`Moving task ${activeId} from ${sourceColumn.id} to ${targetColumn.id}`)
-
-    // Update columns state for visual feedback
-    setColumns(prevColumns => {
-      const newColumns = prevColumns.map(col => {
-        if (col.id === sourceColumn.id) {
-          return {
-            ...col,
-            tasks: col.tasks.filter(id => id !== activeId)
-          }
-        }
-        if (col.id === targetColumn.id) {
-          return {
-            ...col,
-            tasks: [...col.tasks, activeId]
-          }
-        }
-        return col
-      })
-      return newColumns
-    })
-  }
-
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event
-    setActiveId(null)
-    setIsDraggingColumn(false)
-
-    if (!over) return
-
-    const activeId = active.id as string
-    const overId = over.id as string
-
-    // Handle column reordering
-    if (active.data.current?.type === 'column') {
-      if (over.data.current?.type === 'column') {
-        const oldIndex = columns.findIndex(col => col.id === activeId)
-        const newIndex = columns.findIndex(col => col.id === overId)
-
-        if (oldIndex !== newIndex) {
-          const reorderedColumns = arrayMove(columns, oldIndex, newIndex)
-          setColumns(reorderedColumns)
-          onColumnsUpdate?.(reorderedColumns)
-        }
-      }
-      return
-    }
-
-    // Handle task movement
-    const taskId = activeId
-    let targetColumnId = overId
-
-    console.log(`Drag end: task ${taskId} over ${targetColumnId}`)
-
-    // If we're dropping on a task, get the column that contains that task
-    if (!columns.find(col => col.id === targetColumnId)) {
-      // Find which column contains the target task
-      const targetColumn = columns.find(col => col.tasks.includes(targetColumnId))
-      if (targetColumn) {
-        targetColumnId = targetColumn.id
-      } else {
-        console.log('Could not find target column for:', targetColumnId)
-        return
-      }
-    }
-
-    // Verify this is a valid column
-    const targetColumn = columns.find(col => col.id === targetColumnId)
-    if (!targetColumn) {
-      console.log('Invalid target column:', targetColumnId)
-      return
-    }
-
-    // Find the source column from the current columns state
-    const sourceColumn = columns.find(col => col.tasks.includes(taskId))
-    if (!sourceColumn) {
-      console.log('Source column not found for task:', taskId)
-      return
-    }
-
-    if (sourceColumn.id === targetColumnId) {
-      console.log('Same column, no move needed')
-      return
-    }
-
-    console.log(`Task ${taskId} moved from ${sourceColumn.id} to ${targetColumnId}`)
-
-    // Call parent callback to update task status
-    if (onTaskMove) {
-      onTaskMove(taskId, sourceColumn.id, targetColumnId)
-    }
-  }
-
-  // Get task counts for each column
-  const getColumnTaskCount = (columnId: string) => {
-    return columns.find(col => col.id === columnId)?.tasks.length || 0
-  }
-
-  // Get tasks for a specific column
-  const getColumnTasks = (columnId: string) => {
-    const column = columns.find(col => col.id === columnId)
-    if (!column) return []
-    
-    return column.tasks.map(taskId => getTaskById(taskId)).filter(Boolean) as Task[]
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-4">
-          <h1 className="text-2xl font-semibold text-gray-900">Board</h1>
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm" className="text-gray-600 hover:text-gray-900">
-              <Settings className="w-4 h-4" />
-            </Button>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <Dialog open={isAddColumnOpen} onOpenChange={setIsAddColumnOpen}>
-            <DialogTrigger asChild>
-              <Button variant="ghost" size="sm" className="text-gray-600 hover:text-gray-900 border border-dashed border-gray-300 hover:border-gray-400">
-                <Plus className="w-4 h-4 mr-1" />
-                Add status
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-md">
-              <DialogHeader>
-                <DialogTitle>Add Status</DialogTitle>
-              </DialogHeader>
-              <div className="space-y-4">
-                <div>
-                  <Label htmlFor="column-title" className="text-sm font-medium">Status name</Label>
-                  <Input
-                    id="column-title"
-                    value={newColumnTitle}
-                    onChange={(e) => setNewColumnTitle(e.target.value)}
-                    placeholder="Enter status name..."
-                    className="mt-1"
-                  />
-                </div>
-                <div>
-                  <Label className="text-sm font-medium">Color</Label>
-                  <div className="grid grid-cols-8 gap-2 mt-2">
-                    {columnColors.map((color) => (
-                      <button
-                        key={color.name}
-                        className={`w-8 h-8 rounded-full border-2 hover:scale-110 transition-transform ${
-                          newColumnColor === color.name ? 'ring-2 ring-gray-900 ring-offset-2' : 'border-gray-200'
-                        }`}
-                        style={{ backgroundColor: color.hex }}
-                        onClick={() => setNewColumnColor(color.name)}
-                        title={color.label}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setIsAddColumnOpen(false)}>
-                  Cancel
-                </Button>
-                <Button onClick={handleAddColumn} className="bg-purple-600 hover:bg-purple-700">
-                  Create Status
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        </div>
+    <div className="space-y-4">
+      {/* Toolbar */}
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">
+          {tasks.length} task{tasks.length !== 1 ? "s" : ""} · {columns.length} column{columns.length !== 1 ? "s" : ""}
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          onClick={() => {
+            setShowAddColumn((v) => !v)
+            setNewLabel("")
+            setNewColor("gray")
+          }}
+        >
+          <Settings2 className="h-3.5 w-3.5" />
+          Manage Columns
+        </Button>
       </div>
-      
+
+      {/* Add column form */}
+      {showAddColumn && (
+        <div className="flex flex-wrap items-center gap-2 p-3 bg-gray-50 border border-gray-200 rounded-lg">
+          <Input
+            placeholder="Column name"
+            value={newLabel}
+            onChange={(e) => setNewLabel(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") handleAddColumn()
+              if (e.key === "Escape") setShowAddColumn(false)
+            }}
+            className="h-8 text-sm w-44"
+            autoFocus
+          />
+          <ColorPicker value={newColor} onChange={setNewColor} />
+          <Button
+            size="sm"
+            className="h-8"
+            onClick={handleAddColumn}
+            disabled={!newLabel.trim() || updateColumns.isPending}
+          >
+            <Plus className="h-3.5 w-3.5 mr-1" /> Add
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-8 px-2"
+            onClick={() => setShowAddColumn(false)}
+          >
+            <X className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      )}
+
+      {/* Board */}
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
         onDragStart={handleDragStart}
-        onDragOver={handleDragOver}
         onDragEnd={handleDragEnd}
       >
-        <SortableContext items={columns.map(col => col.id)} strategy={horizontalListSortingStrategy}>
-          {/* Desktop Kanban View */}
-          <div className="hidden md:flex gap-4 overflow-x-auto pb-6">
-            {columns.map((column) => (
-              <SortableColumn
-                key={column.id}
-                column={column}
-                getColumnColor={getColumnColor}
-                getColumnTaskCount={getColumnTaskCount}
-                getColumnTasks={getColumnTasks}
-                onEditColumn={handleEditColumn}
-                onDeleteColumn={handleDeleteColumn}
-                isDragging={isDraggingColumn}
-                onOpenAddTask={(id: string) => { setAddTaskColumnId(id); setIsAddTaskOpen(true) }}
-                onTaskClick={(task) => {
-                  console.log('Task clicked in SortableColumn:', task);
-                  setSelectedTask(task);
-                }}
-              />
-            ))}
-          </div>
-          
-          {/* Mobile List View */}
-          <div className="md:hidden space-y-6">
-            {columns.map((column) => (
-              <div key={column.id} className="space-y-4">
-                <div className="flex items-center gap-2 mb-4">
-                  <div className={`w-3 h-3 rounded-full ${getColumnColor(column)}`} />
-                  <h3 className="font-semibold text-gray-900 dark:text-white">{column.title}</h3>
-                  <Badge variant="secondary" className="ml-auto">
-                    {getColumnTaskCount(column.id)}
-                  </Badge>
+        <div className="flex gap-4 overflow-x-auto pb-4 items-start">
+          {columns.map((col) => {
+            const colTasks = tasks.filter((t) => t.status === col.id)
+            const isEditing = editingId === col.id
+            const headerCls = HEADER_CLS[col.color] ?? HEADER_CLS["gray"]
+            const dotCls = DOT_CLS[col.color] ?? DOT_CLS["gray"]
+
+            return (
+              <div key={col.id} className="group/col shrink-0 w-72 flex flex-col gap-2">
+                {/* Column header */}
+                <div className={`rounded-lg px-3 py-2 ${headerCls}`}>
+                  {isEditing ? (
+                    <div className="flex items-center gap-1.5">
+                      <Input
+                        value={editLabel}
+                        onChange={(e) => setEditLabel(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") commitEdit()
+                          if (e.key === "Escape") setEditingId(null)
+                        }}
+                        className="h-6 text-xs font-semibold bg-white/80 px-1.5 py-0 flex-1"
+                        autoFocus
+                      />
+                      <ColorPicker value={editColor} onChange={setEditColor} />
+                      <button
+                        type="button"
+                        onClick={commitEdit}
+                        className="opacity-70 hover:opacity-100"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingId(null)}
+                        className="opacity-70 hover:opacity-100"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5">
+                        <span className={`w-2 h-2 rounded-full ${dotCls}`} />
+                        <span className="text-sm font-semibold">{col.label}</span>
+                        <span className="text-xs opacity-60">{colTasks.length}</span>
+                      </div>
+                      <div className="flex gap-0.5 opacity-0 group-hover/col:opacity-100 transition-opacity">
+                        <button
+                          type="button"
+                          onClick={() => startEdit(col)}
+                          className="p-0.5 hover:bg-black/10 rounded"
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteColumn(col.id)}
+                          className="p-0.5 hover:bg-red-200 rounded text-red-600"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
-                
-                <div className="space-y-3">
-                  {getColumnTasks(column.id).map((task) => (
-                    <Card key={task.id} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => {
-                      console.log('Task clicked:', task);
-                      setSelectedTask(task);
-                    }}>
-                      <CardContent className="p-4">
-                        <div className="space-y-3">
-                          <div className="flex items-start justify-between">
-                            <Badge className={getPriorityColor(task.priority)}>
-                              {task.priority}
-                            </Badge>
-                            <Button variant="ghost" size="sm">
-                              <MoreHorizontal className="w-4 h-4" />
-                            </Button>
-                          </div>
-                          
-                          <div>
-                            <h4 className="font-medium text-gray-900 dark:text-white mb-1">
-                              {task.title}
-                            </h4>
-                            <p className="text-sm text-gray-600 dark:text-gray-400">
-                              Status: {task.status}
-                            </p>
-                          </div>
-                          
-                          <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-                            <Users className="w-4 h-4" />
-                            <span>{task.assignee}</span>
-                          </div>
-                          
-                          <div className="flex items-center justify-between text-sm">
-                            <div className="flex items-center gap-1 text-gray-600 dark:text-gray-400">
-                              <Calendar className="w-4 h-4" />
-                              <span>{task.dueDate}</span>
-                            </div>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                  
+
+                {/* Tasks */}
+                <ColumnBody column={col} tasks={colTasks} />
+
+                {/* Add task inline */}
+                {addingInColumn === col.id ? (
+                  <div className="flex gap-1">
+                    <Input
+                      placeholder="Task title…"
+                      value={newTaskTitle}
+                      onChange={(e) => setNewTaskTitle(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") handleCreateTask(col.id)
+                        if (e.key === "Escape") {
+                          setAddingInColumn(null)
+                          setNewTaskTitle("")
+                        }
+                      }}
+                      className="h-7 text-xs"
+                      autoFocus
+                    />
+                    <Button
+                      size="sm"
+                      className="h-7 px-2"
+                      onClick={() => handleCreateTask(col.id)}
+                      disabled={!newTaskTitle.trim() || createTask.isPending}
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2"
+                      onClick={() => {
+                        setAddingInColumn(null)
+                        setNewTaskTitle("")
+                      }}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ) : (
                   <Button
-                    variant="outline"
-                    className="w-full h-16 border-dashed border-2 border-gray-300 hover:border-gray-400"
-                    onClick={() => { setAddTaskColumnId(column.id); setIsAddTaskOpen(true) }}
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 justify-start text-xs text-muted-foreground hover:text-foreground gap-1"
+                    onClick={() => {
+                      setAddingInColumn(col.id)
+                      setNewTaskTitle("")
+                    }}
                   >
-                    <Plus className="w-4 h-4 mr-2" />
-                    Add Task to {column.title}
+                    <Plus className="h-3 w-3" />
+                    Add task
                   </Button>
-                </div>
+                )}
               </div>
-            ))}
-          </div>
-        </SortableContext>
-        
-        <DragOverlay>
-          {activeId ? (
-            <div className="opacity-80">
-              {isDraggingColumn ? (
-                <div className="w-80">
-                  <Card className="border-2 border-gray-300 shadow-lg">
-                    <CardHeader>
-                      <CardTitle>Column</CardTitle>
-                    </CardHeader>
-                  </Card>
-                </div>
-              ) : (
-                <SortableTaskCard
-                  task={getTaskById(activeId)!}
-                  columnId=""
-                  onTaskClick={(task) => {
-                    console.log('Task clicked in drag overlay:', task);
-                    setSelectedTask(task);
-                  }}
-                />
-              )}
+            )
+          })}
+
+          {columns.length === 0 && !showAddColumn && (
+            <div className="flex-1 flex items-center justify-center h-48 text-muted-foreground text-sm border-2 border-dashed border-gray-200 rounded-xl">
+              No columns yet — click Manage Columns to add one
             </div>
-          ) : null}
+          )}
+        </div>
+
+        <DragOverlay>
+          {activeTask && (
+            <SortableTaskCard task={normalizeTask(activeTask)} columnId={activeTask.status} />
+          )}
         </DragOverlay>
       </DndContext>
-
-      {/* Edit Column Dialog */}
-      <Dialog open={isEditColumnOpen} onOpenChange={setIsEditColumnOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Edit Status</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="edit-column-title" className="text-sm font-medium">Status name</Label>
-              <Input
-                id="edit-column-title"
-                value={newColumnTitle}
-                onChange={(e) => setNewColumnTitle(e.target.value)}
-                placeholder="Enter status name..."
-                className="mt-1"
-              />
-            </div>
-            <div>
-              <Label className="text-sm font-medium">Color</Label>
-              <div className="grid grid-cols-8 gap-2 mt-2">
-                {columnColors.map((color) => (
-                  <button
-                    key={color.name}
-                    className={`w-8 h-8 rounded-full border-2 hover:scale-110 transition-transform ${
-                      newColumnColor === color.name ? 'ring-2 ring-gray-900 ring-offset-2' : 'border-gray-200'
-                    }`}
-                    style={{ backgroundColor: color.hex }}
-                    onClick={() => setNewColumnColor(color.name)}
-                    title={color.label}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsEditColumnOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleUpdateColumn} className="bg-purple-600 hover:bg-purple-700">
-              Update Status
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Add Task Dialog */}
-      <Dialog open={isAddTaskOpen} onOpenChange={setIsAddTaskOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Add Task</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="task-title" className="text-sm font-medium">Title</Label>
-              <Input id="task-title" value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} placeholder="Task title" className="mt-1" />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label className="text-sm font-medium">Priority</Label>
-                <Select value={taskPriority} onValueChange={setTaskPriority}>
-                  <SelectTrigger className="mt-1"><SelectValue placeholder="Priority" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="low">Low</SelectItem>
-                    <SelectItem value="medium">Medium</SelectItem>
-                    <SelectItem value="high">High</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label htmlFor="due" className="text-sm font-medium">Due date</Label>
-                <Input id="due" type="date" value={taskDueDate} onChange={(e) => setTaskDueDate(e.target.value)} className="mt-1" />
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="assignee" className="text-sm font-medium">Assignee</Label>
-              <Input id="assignee" value={taskAssignee} onChange={(e) => setTaskAssignee(e.target.value)} placeholder="Assignee name" className="mt-1" />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsAddTaskOpen(false)}>Cancel</Button>
-            <Button onClick={() => {
-              if (!taskTitle.trim() || !addTaskColumnId) return
-              onAddTask?.(addTaskColumnId, { title: taskTitle.trim(), priority: taskPriority, assignee: taskAssignee || "Unassigned", dueDate: taskDueDate || new Date().toISOString().slice(0,10) })
-              setTaskTitle("")
-              setTaskAssignee("")
-              setTaskDueDate("")
-              setTaskPriority("medium")
-              setIsAddTaskOpen(false)
-            }} className="bg-purple-600 hover:bg-purple-700">Create Task</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Task Detail Modal */}
-      <TaskDetailModal
-        task={selectedTask}
-        isOpen={!!selectedTask}
-        onClose={() => setSelectedTask(null)}
-        onSave={handleTaskSave}
-        onDelete={handleTaskDelete}
-      />
-    </div>
-  )
-}
-
-// Sortable Column Component with Edit/Delete functionality
-function SortableColumn({ 
-  column, 
-  getColumnColor, 
-  getColumnTaskCount,
-  getColumnTasks,
-  onEditColumn,
-  onDeleteColumn,
-  isDragging,
-  onOpenAddTask,
-  onTaskClick
-}: { 
-  column: KanbanColumn
-  getColumnColor: (column: KanbanColumn) => string
-  getColumnTaskCount: (columnId: string) => number
-  getColumnTasks: (columnId: string) => Task[]
-  onEditColumn: (column: KanbanColumn) => void
-  onDeleteColumn: (columnId: string) => void
-  isDragging: boolean
-  onOpenAddTask: (columnId: string) => void
-  onTaskClick: (task: Task) => void
-}) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef: setSortableNodeRef,
-    transform,
-    transition,
-    isDragging: isColumnDragging,
-  } = useSortable({ 
-    id: column.id,
-    data: {
-      type: 'column',
-      column
-    }
-  })
-
-  const style = {
-    transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
-    transition,
-    opacity: isColumnDragging ? 0.5 : 1,
-  }
-
-  return (
-    <div 
-      ref={setSortableNodeRef}
-      style={style}
-      className="w-72 flex-shrink-0"
-    >
-      <div className={`bg-white rounded-md border border-gray-200 ${isColumnDragging ? 'rotate-3' : ''}`}>
-        <div className="px-3 py-2 border-b border-gray-200">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div 
-                {...attributes}
-                {...listeners}
-                className="cursor-grab active:cursor-grabbing p-1 hover:bg-gray-200/50 rounded"
-              >
-                <GripVertical className="w-3 h-3 text-gray-400" />
-              </div>
-              <span className="text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                {column.title}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500 bg-white px-2 py-1 rounded-full font-medium border border-gray-200">
-                {getColumnTaskCount(column.id)}
-              </span>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="h-6 w-6 p-0 hover:bg-gray-200/50">
-                    <MoreHorizontal className="w-3 h-3 text-gray-400" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => onEditColumn(column)}>
-                    <Edit2 className="w-4 h-4 mr-2" />
-                    Edit status
-                  </DropdownMenuItem>
-                  {!column.isDefault && (
-                    <DropdownMenuItem 
-                      onClick={() => onDeleteColumn(column.id)}
-                      className="text-red-600"
-                    >
-                      <Trash2 className="w-4 h-4 mr-2" />
-                      Delete status
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-        </div>
-        <div className="p-3">
-          <DroppableTaskArea 
-            column={column}
-            getColumnTasks={getColumnTasks}
-            getColumnTaskCount={getColumnTaskCount}
-            onOpenAddTask={onOpenAddTask}
-            onTaskClick={onTaskClick}
-          />
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// Separate droppable area for tasks
-function DroppableTaskArea({
-  column,
-  getColumnTasks,
-  getColumnTaskCount,
-  onOpenAddTask,
-  onTaskClick
-}: {
-  column: KanbanColumn
-  getColumnTasks: (columnId: string) => Task[]
-  getColumnTaskCount: (columnId: string) => number
-  onOpenAddTask: (columnId: string) => void
-  onTaskClick: (task: Task) => void
-}) {
-  const { setNodeRef, isOver } = useDroppable({
-    id: column.id,
-    data: {
-      type: 'column',
-      column
-    }
-  })
-
-  return (
-    <div 
-      ref={setNodeRef}
-      className="space-y-2 transition-colors"
-      style={{
-        backgroundColor: isOver ? 'rgba(59, 130, 246, 0.06)' : 'transparent'
-      }}
-    >
-      <SortableContext
-        items={column.tasks}
-        strategy={verticalListSortingStrategy}
-      >
-        {getColumnTasks(column.id).map((task) => (
-          <SortableTaskCard
-            key={task.id}
-            task={task}
-            columnId={column.id}
-            onTaskClick={(task) => {
-              console.log('Task clicked in DroppableTaskArea:', task);
-              onTaskClick(task);
-            }}
-          />
-        ))}
-      </SortableContext>
-      
-      {getColumnTaskCount(column.id) === 0 && (
-        <div className="flex flex-col items-center justify-center py-6 text-gray-400">
-          <p className="text-sm text-gray-500">Drop here</p>
-        </div>
-      )}
-      
-      <Button 
-        variant="ghost" 
-        size="sm"
-        className="w-full justify-start text-gray-600 hover:text-gray-900 px-2 py-2"
-        onClick={() => onOpenAddTask(column.id)}
-      >
-        <Plus className="w-4 h-4 mr-1" />
-        Add Task
-      </Button>
     </div>
   )
 }

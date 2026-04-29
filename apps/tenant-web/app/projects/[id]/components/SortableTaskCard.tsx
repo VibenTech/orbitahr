@@ -60,7 +60,8 @@ export function SortableTaskCard({ task, columnId, onTaskClick }: SortableTaskCa
   }
 
   const getPriorityColor = (priority: string) => {
-    switch (priority) {
+    switch (priority.toLowerCase()) {
+      case "urgent": return "bg-red-200 text-red-800 border-red-300"
       case "high": return "bg-red-100 text-red-700 border-red-200"
       case "medium": return "bg-yellow-100 text-yellow-700 border-yellow-200"
       case "low": return "bg-green-100 text-green-700 border-green-200"

@@ -39,6 +39,7 @@ router.get('/', authenticateToken, projectController.getProjects);
 router.post('/', authenticateToken, requireManagerOrAdmin, validateCreate, projectController.createProject);
 router.get('/:id', authenticateToken, validateId, projectController.getProjectById);
 router.put('/:id', authenticateToken, requireManagerOrAdmin, validateId, validateUpdate, projectController.updateProject);
+router.patch('/:id/kanban-columns', authenticateToken, requireManagerOrAdmin, validateId, projectController.updateKanbanColumns);
 router.delete('/:id', authenticateToken, requireManagerOrAdmin, validateId, projectController.deleteProject);
 
 export default router;

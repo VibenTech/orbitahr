@@ -16,7 +16,7 @@ export const authenticateToken = async (
 ): Promise<void> => {
   try {
     const authHeader = req.headers.authorization;
-    const token = authHeader?.split(' ')[1];
+    const token = authHeader?.split(' ')[1] ?? (req.query['token'] as string | undefined);
 
     if (!token) {
       res.status(401).json({ success: false, message: 'Access token required' });

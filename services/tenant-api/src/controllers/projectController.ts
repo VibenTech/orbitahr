@@ -4,6 +4,13 @@ import { getDb } from '../utils/getDb';
 
 const projectService = new ProjectService();
 
+// Re-use the SSE broadcast from taskController so column changes also push to Kanban clients
+// We import lazily to avoid circular deps — the broadcast function is module-level in taskController
+let _broadcastTaskUpdate: ((projectId: string, event: string, data: unknown) => void) | null = null;
+export function setBroadcast(fn: (projectId: string, event: string, data: unknown) => void) {
+  _broadcastTaskUpdate = fn;
+}
+
 export class ProjectController {
   getMyTasks = async (req: Request, res: Response): Promise<void> => {
     try {
@@ -79,6 +86,28 @@ export class ProjectController {
   updateProject = async (req: Request, res: Response): Promise<void> => {
     try {
       const result = await projectService.updateProject(req.params['id'] as string, req.body, getDb(req));
+      res.status(result.success ? 200 : 404).json(result);
+    } catch (err) {
+      res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+    }
+  };
+
+  // PATCH /api/projects/:id/kanban-columns
+  // Saves the full ordered column array and broadcasts to all SSE clients on this project
+  updateKanbanColumns = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const projectId = req.params['id'] as string;
+      const { kanbanColumns } = req.body as { kanbanColumns: any[] };
+
+      if (!Array.isArray(kanbanColumns)) {
+        res.status(400).json({ success: false, message: 'kanbanColumns must be an array' });
+        return;
+      }
+
+      const result = await projectService.updateProject(projectId, { kanbanColumns }, getDb(req));
+      if (result.success) {
+        _broadcastTaskUpdate?.(projectId, 'columns_updated', (result.data as any).kanbanColumns);
+      }
       res.status(result.success ? 200 : 404).json(result);
     } catch (err) {
       res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });

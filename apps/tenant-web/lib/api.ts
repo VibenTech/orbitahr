@@ -1442,6 +1442,16 @@ class ApiClient {
     });
   }
 
+  async updateProjectKanbanColumns(
+    id: string,
+    kanbanColumns: { id: string; label: string; color: string; position: number }[],
+  ): Promise<ApiResponse<any>> {
+    return this.request(`/api/projects/${id}/kanban-columns`, {
+      method: 'PATCH',
+      body: JSON.stringify({ kanbanColumns }),
+    });
+  }
+
   async deleteProject(id: string): Promise<ApiResponse<any>> {
     return this.request(`/api/projects/${id}`, {
       method: 'DELETE',
@@ -1465,6 +1475,62 @@ class ApiClient {
   // Upcoming public holidays
   async getUpcomingHolidays(limit = 5): Promise<ApiResponse<PublicHoliday[]>> {
     return this.request(`/api/holidays/upcoming?limit=${limit}`);
+  }
+
+  // ── Task endpoints ────────────────────────────────────────────────────────
+  async getTasksByProject(projectId: string): Promise<ApiResponse<any[]>> {
+    return this.request(`/api/tasks/project/${projectId}`);
+  }
+
+  async getTask(taskId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/tasks/${taskId}`);
+  }
+
+  async createTask(data: {
+    title: string;
+    description?: string;
+    status?: string;
+    priority?: string;
+    dueDate?: string;
+    projectId: string;
+    assignedUserIds?: string[];
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/tasks', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateTask(
+    taskId: string,
+    data: {
+      title?: string;
+      description?: string;
+      status?: string;
+      priority?: string;
+      dueDate?: string | null;
+      assignedUserIds?: string[];
+    },
+  ): Promise<ApiResponse<any>> {
+    return this.request(`/api/tasks/${taskId}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteTask(taskId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/tasks/${taskId}`, { method: 'DELETE' });
+  }
+
+  async addTaskComment(taskId: string, content: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/tasks/${taskId}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ content }),
+    });
+  }
+
+  async deleteTaskComment(taskId: string, commentId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/tasks/${taskId}/comments/${commentId}`, { method: 'DELETE' });
   }
 
   // Health check

@@ -13,6 +13,10 @@ import morgan from 'morgan';
 import { config } from './config/server';
 import { setupSwagger } from './config/swagger';
 
+// Controllers (for cross-controller wiring)
+import { setBroadcast } from './controllers/projectController';
+import { broadcastTaskUpdate } from './controllers/taskController';
+
 // Routes
 import attendanceApprovalRoutes from './routes/attendance-approval';
 import attendanceCrudRoutes from './routes/attendance-crud';
@@ -32,6 +36,7 @@ import payrollSettingsRoutes from './routes/payroll-settings';
 import positionRoutes from './routes/positions';
 import projectRoutes from './routes/projects';
 import settingsRoutes from './routes/settings';
+import taskRoutes from './routes/tasks';
 import tenantContextRoutes from './routes/tenant-context';
 import testRoutes from './routes/tests';
 
@@ -118,7 +123,11 @@ app.use('/api/payroll', payrollRoutes);
 app.use('/api/payroll-settings', payrollSettingsRoutes);
 app.use('/api/jobs', jobRoutes);
 app.use('/api/projects', projectRoutes);
+app.use('/api/tasks', taskRoutes);
 app.use('/api/tenant', tenantContextRoutes);
+
+// Wire project controller broadcast to task SSE
+setBroadcast(broadcastTaskUpdate);
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
 app.use((_req, res) => {

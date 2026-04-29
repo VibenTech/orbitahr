@@ -1,6 +1,20 @@
 import type { PrismaClient } from '@prisma/tenant-client';
 import type { ApiResponse, PaginatedResponse } from '../types';
 
+export interface KanbanColumn {
+  id: string;       // unique slug used as task.status value
+  label: string;    // display name
+  color: string;    // tailwind color name: gray | blue | yellow | green | red | purple | orange | pink
+  position: number; // sort order
+}
+
+const DEFAULT_COLUMNS: KanbanColumn[] = [
+  { id: 'TODO',        label: 'To Do',       color: 'gray',   position: 0 },
+  { id: 'IN_PROGRESS', label: 'In Progress', color: 'blue',   position: 1 },
+  { id: 'REVIEW',      label: 'Review',      color: 'yellow', position: 2 },
+  { id: 'COMPLETED',   label: 'Done',        color: 'green',  position: 3 },
+];
+
 export interface CreateProjectData {
   name: string;
   description?: string;
@@ -19,6 +33,7 @@ export interface UpdateProjectData {
   endDate?: string;
   budget?: number;
   departmentId?: string;
+  kanbanColumns?: KanbanColumn[];
 }
 
 export interface ProjectFilters {
@@ -33,9 +48,14 @@ const PROJECT_INCLUDE = {
   _count: { select: { tasks: true, users: true } },
 } as const;
 
+function parseColumns(raw: unknown): KanbanColumn[] {
+  if (Array.isArray(raw) && raw.length > 0) return raw as KanbanColumn[];
+  return DEFAULT_COLUMNS;
+}
+
 export class ProjectService {
   async createProject(data: CreateProjectData, createdById: string, db: PrismaClient): Promise<ApiResponse<unknown>> {
-    const project = await db.project.create({
+    const project = await (db.project as any).create({
       data: {
         name: data.name,
         description: data.description,
@@ -45,10 +65,11 @@ export class ProjectService {
         budget: data.budget ?? null,
         departmentId: data.departmentId ?? null,
         createdById,
+        kanbanColumns: DEFAULT_COLUMNS as any,
       },
       include: PROJECT_INCLUDE as any,
     });
-    return { success: true, message: 'Project created successfully', data: project };
+    return { success: true, message: 'Project created successfully', data: { ...project, kanbanColumns: parseColumns(project.kanbanColumns) } };
   }
 
   async getProjects(page = 1, limit = 20, filters: ProjectFilters = {}, db: PrismaClient): Promise<PaginatedResponse<unknown>> {
@@ -63,10 +84,11 @@ export class ProjectService {
     if (filters.departmentId) where.departmentId = filters.departmentId;
 
     const skip = (page - 1) * limit;
-    const [data, total] = await Promise.all([
-      db.project.findMany({ where, include: PROJECT_INCLUDE as any, orderBy: { createdAt: 'desc' }, skip, take: limit }),
+    const [rows, total] = await Promise.all([
+      (db.project as any).findMany({ where, include: PROJECT_INCLUDE as any, orderBy: { createdAt: 'desc' }, skip, take: limit }),
       db.project.count({ where }),
     ]);
+    const data = rows.map((p: any) => ({ ...p, kanbanColumns: parseColumns(p.kanbanColumns) }));
     return {
       success: true,
       message: 'Projects retrieved successfully',
@@ -76,11 +98,11 @@ export class ProjectService {
   }
 
   async getProjectById(projectId: string, db: PrismaClient): Promise<ApiResponse<unknown>> {
-    const project = await db.project.findUnique({
+    const project = await (db.project as any).findUnique({
       where: { id: projectId },
       include: {
         ...PROJECT_INCLUDE,
-        tasks: { orderBy: { createdAt: 'desc' }, take: 50 },
+        tasks: { orderBy: { createdAt: 'asc' } },
         users: {
           include: {
             user: { select: { id: true, firstName: true, lastName: true, email: true, role: true } },
@@ -89,14 +111,18 @@ export class ProjectService {
       } as any,
     });
     if (!project) return { success: false, message: 'Project not found' };
-    return { success: true, message: 'Project retrieved successfully', data: project };
+    return {
+      success: true,
+      message: 'Project retrieved successfully',
+      data: { ...project, kanbanColumns: parseColumns(project.kanbanColumns) },
+    };
   }
 
   async updateProject(projectId: string, data: UpdateProjectData, db: PrismaClient): Promise<ApiResponse<unknown>> {
     const existing = await db.project.findUnique({ where: { id: projectId } });
     if (!existing) return { success: false, message: 'Project not found' };
 
-    const updated = await db.project.update({
+    const updated = await (db.project as any).update({
       where: { id: projectId },
       data: {
         ...(data.name && { name: data.name }),
@@ -106,10 +132,15 @@ export class ProjectService {
         ...(data.endDate !== undefined && { endDate: data.endDate ? new Date(data.endDate) : null }),
         ...(data.budget !== undefined && { budget: data.budget ?? null }),
         ...(data.departmentId !== undefined && { departmentId: data.departmentId ?? null }),
+        ...(data.kanbanColumns !== undefined && { kanbanColumns: data.kanbanColumns as any }),
       },
       include: PROJECT_INCLUDE as any,
     });
-    return { success: true, message: 'Project updated successfully', data: updated };
+    return {
+      success: true,
+      message: 'Project updated successfully',
+      data: { ...updated, kanbanColumns: parseColumns(updated.kanbanColumns) },
+    };
   }
 
   async deleteProject(projectId: string, db: PrismaClient): Promise<ApiResponse<null>> {

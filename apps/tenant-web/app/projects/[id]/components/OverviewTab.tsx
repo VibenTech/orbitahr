@@ -1,143 +1,141 @@
 "use client"
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
-import { CheckCircle, AlertCircle, Target, TrendingUp, MessageSquare, Users, Calendar, DollarSign } from "lucide-react"
+import { AlertCircle, Calendar, CheckCircle, Clock, DollarSign, Target, Users } from "lucide-react"
+
+interface ApiTask {
+  id: string
+  status: string
+  priority: string
+  dueDate?: string
+  title: string
+}
 
 interface TeamMember {
-  id: string
-  name: string
+  user: { id: string; firstName: string; lastName: string; email: string; role: string }
   role: string
-  avatar: string
-}
-
-interface RecentActivity {
-  id: string
-  type: string
-  message: string
-  user: string
-  time: string
-}
-
-interface ProjectData {
-  name: string
-  status: string
-  progress: number
-  startDate: string
-  endDate: string
-  priority: string
-  budget: number
-  totalTasks: number
-  completedTasks: number
-  pendingTasks: number
-  overdueTasks: number
-  team: TeamMember[]
-  recentActivity: RecentActivity[]
 }
 
 interface OverviewTabProps {
-  projectData: ProjectData
+  project: any
+  tasks: ApiTask[]
+  teamMembers: TeamMember[]
+  progress: number
+  totalTasks: number
+  completedTasks: number
+  overdueTasks: number
 }
 
-export function OverviewTab({ projectData }: OverviewTabProps) {
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "completed": return "bg-green-100 text-green-800 border-green-200"
-      case "in-progress": return "bg-blue-100 text-blue-800 border-blue-200"
-      case "pending": return "bg-yellow-100 text-yellow-800 border-yellow-200"
-      case "overdue": return "bg-red-100 text-red-800 border-red-200"
-      default: return "bg-gray-100 text-gray-800 border-gray-200"
-    }
-  }
+const STATUS_COLOR: Record<string, string> = {
+  PLANNING: "bg-gray-100 text-gray-800",
+  ACTIVE: "bg-blue-100 text-blue-800",
+  ON_HOLD: "bg-yellow-100 text-yellow-800",
+  COMPLETED: "bg-green-100 text-green-800",
+  CANCELLED: "bg-red-100 text-red-800",
+}
 
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case "high": return "bg-red-100 text-red-800 border-red-200"
-      case "medium": return "bg-yellow-100 text-yellow-800 border-yellow-200"
-      case "low": return "bg-green-100 text-green-800 border-green-200"
-      default: return "bg-gray-100 text-gray-800 border-gray-200"
-    }
-  }
+const STATUS_LABEL: Record<string, string> = {
+  PLANNING: "Planning",
+  ACTIVE: "Active",
+  ON_HOLD: "On Hold",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+}
 
-  const getActivityIcon = (type: string) => {
-    switch (type) {
-      case "task_completed": return <CheckCircle className="w-4 h-4 text-green-600" />
-      case "comment_added": return <MessageSquare className="w-4 h-4 text-blue-600" />
-      case "task_assigned": return <Users className="w-4 h-4 text-purple-600" />
-      default: return <MessageSquare className="w-4 h-4 text-gray-600" />
-    }
+const PRIORITY_COLOR: Record<string, string> = {
+  LOW: "bg-green-100 text-green-800",
+  MEDIUM: "bg-yellow-100 text-yellow-800",
+  HIGH: "bg-red-100 text-red-800",
+  URGENT: "bg-purple-100 text-purple-800",
+}
+
+export function OverviewTab({
+  project,
+  tasks,
+  teamMembers,
+  progress,
+  totalTasks,
+  completedTasks,
+  overdueTasks,
+}: OverviewTabProps) {
+  const pendingTasks = tasks.filter((t) => t.status === "TODO" || t.status === "IN_PROGRESS").length
+
+  // Task breakdown by status
+  const statusCounts = {
+    TODO: tasks.filter((t) => t.status === "TODO").length,
+    IN_PROGRESS: tasks.filter((t) => t.status === "IN_PROGRESS").length,
+    REVIEW: tasks.filter((t) => t.status === "REVIEW").length,
+    COMPLETED: completedTasks,
   }
 
   return (
     <div className="space-y-8">
-      {/* Key Metrics - Enhanced Cards */}
+      {/* Key Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <Card className="relative overflow-hidden border-0 shadow-lg bg-gradient-to-br from-blue-50 to-blue-100 hover:shadow-xl transition-all duration-300">
+        <Card className="relative overflow-hidden border-0 shadow-lg bg-gradient-to-br from-blue-50 to-blue-100">
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-blue-700 mb-2">Progress</p>
-                <p className="text-3xl font-bold text-blue-900">{projectData.progress}%</p>
+                <p className="text-3xl font-bold text-blue-900">{progress}%</p>
               </div>
               <div className="w-12 h-12 bg-blue-200 rounded-xl flex items-center justify-center">
                 <Target className="w-6 h-6 text-blue-600" />
               </div>
             </div>
-            <Progress value={projectData.progress} className="mt-4 h-2 bg-blue-200" />
-            <div className="absolute top-0 right-0 w-20 h-20 bg-blue-200 rounded-full -translate-y-10 translate-x-10 opacity-20"></div>
+            <Progress value={progress} className="mt-4 h-2 bg-blue-200" />
           </CardContent>
         </Card>
 
-        <Card className="relative overflow-hidden border-0 shadow-lg bg-gradient-to-br from-green-50 to-green-100 hover:shadow-xl transition-all duration-300">
+        <Card className="relative overflow-hidden border-0 shadow-lg bg-gradient-to-br from-green-50 to-green-100">
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-green-700 mb-2">Completed Tasks</p>
-                <p className="text-3xl font-bold text-green-900">{projectData.completedTasks}/{projectData.totalTasks}</p>
+                <p className="text-sm font-medium text-green-700 mb-2">Completed</p>
+                <p className="text-3xl font-bold text-green-900">{completedTasks}/{totalTasks}</p>
               </div>
               <div className="w-12 h-12 bg-green-200 rounded-xl flex items-center justify-center">
                 <CheckCircle className="w-6 h-6 text-green-600" />
               </div>
             </div>
-            <div className="absolute top-0 right-0 w-20 h-20 bg-green-200 rounded-full -translate-y-10 translate-x-10 opacity-20"></div>
           </CardContent>
         </Card>
 
-        <Card className="relative overflow-hidden border-0 shadow-lg bg-gradient-to-br from-red-50 to-red-100 hover:shadow-xl transition-all duration-300">
+        <Card className="relative overflow-hidden border-0 shadow-lg bg-gradient-to-br from-red-50 to-red-100">
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-red-700 mb-2">Overdue Tasks</p>
-                <p className="text-3xl font-bold text-red-900">{projectData.overdueTasks}</p>
+                <p className="text-sm font-medium text-red-700 mb-2">Overdue</p>
+                <p className="text-3xl font-bold text-red-900">{overdueTasks}</p>
               </div>
               <div className="w-12 h-12 bg-red-200 rounded-xl flex items-center justify-center">
                 <AlertCircle className="w-6 h-6 text-red-600" />
               </div>
             </div>
-            <div className="absolute top-0 right-0 w-20 h-20 bg-red-200 rounded-full -translate-y-10 translate-x-10 opacity-20"></div>
           </CardContent>
         </Card>
 
-        <Card className="relative overflow-hidden border-0 shadow-lg bg-gradient-to-br from-purple-50 to-purple-100 hover:shadow-xl transition-all duration-300">
+        <Card className="relative overflow-hidden border-0 shadow-lg bg-gradient-to-br from-purple-50 to-purple-100">
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-purple-700 mb-2">Team Members</p>
-                <p className="text-3xl font-bold text-purple-900">{projectData.team.length}</p>
+                <p className="text-3xl font-bold text-purple-900">{teamMembers.length}</p>
               </div>
               <div className="w-12 h-12 bg-purple-200 rounded-xl flex items-center justify-center">
-                <TrendingUp className="w-6 h-6 text-purple-600" />
+                <Users className="w-6 h-6 text-purple-600" />
               </div>
             </div>
-            <div className="absolute top-0 right-0 w-20 h-20 bg-purple-200 rounded-full -translate-y-10 translate-x-10 opacity-20"></div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Project Details & Team - Enhanced Layout */}
+      {/* Details + Team + Task Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <Card className="border-0 shadow-lg hover:shadow-xl transition-all duration-300">
+        {/* Project Info */}
+        <Card className="border-0 shadow-lg">
           <CardHeader className="pb-4">
             <CardTitle className="flex items-center gap-2 text-lg">
               <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
@@ -148,44 +146,49 @@ export function OverviewTab({ projectData }: OverviewTabProps) {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-gray-600">Status</p>
-                <Badge className={`${getStatusColor(projectData.status)} border`}>
-                  {projectData.status}
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-gray-500">Status</p>
+                <Badge className={STATUS_COLOR[project.status] ?? "bg-gray-100 text-gray-800"}>
+                  {STATUS_LABEL[project.status] ?? project.status}
                 </Badge>
               </div>
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-gray-600">Priority</p>
-                <Badge className={`${getPriorityColor(projectData.priority)} border`}>
-                  {projectData.priority}
-                </Badge>
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-gray-500">Department</p>
+                <p className="text-sm font-medium">{project.department?.name ?? "—"}</p>
               </div>
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-gray-600">Start Date</p>
-                <div className="flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-gray-400" />
-                  <p className="font-medium">{projectData.startDate}</p>
+              {project.startDate && (
+                <div className="space-y-1">
+                  <p className="text-xs font-medium text-gray-500">Start Date</p>
+                  <div className="flex items-center gap-1">
+                    <Calendar className="w-3.5 h-3.5 text-gray-400" />
+                    <p className="text-sm">{project.startDate.slice(0, 10)}</p>
+                  </div>
+                </div>
+              )}
+              {project.endDate && (
+                <div className="space-y-1">
+                  <p className="text-xs font-medium text-gray-500">End Date</p>
+                  <div className="flex items-center gap-1">
+                    <Calendar className="w-3.5 h-3.5 text-gray-400" />
+                    <p className="text-sm">{project.endDate.slice(0, 10)}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+            {project.budget && (
+              <div className="pt-3 border-t border-gray-100">
+                <p className="text-xs font-medium text-gray-500 mb-1">Budget</p>
+                <div className="flex items-center gap-1">
+                  <DollarSign className="w-4 h-4 text-green-600" />
+                  <p className="text-lg font-bold text-green-700">${Number(project.budget).toLocaleString()}</p>
                 </div>
               </div>
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-gray-600">End Date</p>
-                <div className="flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-gray-400" />
-                  <p className="font-medium">{projectData.endDate}</p>
-                </div>
-              </div>
-            </div>
-            <div className="pt-4 border-t border-gray-100">
-              <p className="text-sm font-medium text-gray-600 mb-2">Budget</p>
-              <div className="flex items-center gap-2">
-                <DollarSign className="w-4 h-4 text-green-600" />
-                <p className="text-lg font-bold text-green-700">${projectData.budget.toLocaleString()}</p>
-              </div>
-            </div>
+            )}
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-lg hover:shadow-xl transition-all duration-300">
+        {/* Team Members */}
+        <Card className="border-0 shadow-lg">
           <CardHeader className="pb-4">
             <CardTitle className="flex items-center gap-2 text-lg">
               <div className="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center">
@@ -195,50 +198,55 @@ export function OverviewTab({ projectData }: OverviewTabProps) {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
-              {projectData.team.map((member, index) => (
-                <div key={member.id} className="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 transition-colors">
-                  <div className="relative">
-                    <div className="w-10 h-10 bg-gradient-to-br from-blue-400 to-purple-500 rounded-full flex items-center justify-center text-white font-semibold">
-                      {member.avatar}
+            {teamMembers.length === 0 ? (
+              <p className="text-sm text-gray-400 text-center py-4">No members assigned</p>
+            ) : (
+              <div className="space-y-3">
+                {teamMembers.map((m) => (
+                  <div key={m.user.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-50">
+                    <div className="w-9 h-9 bg-gradient-to-br from-blue-400 to-purple-500 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0">
+                      {m.user.firstName[0]}{m.user.lastName[0]}
                     </div>
-                    {index === 0 && (
-                      <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white"></div>
-                    )}
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-gray-900 truncate">
+                        {m.user.firstName} {m.user.lastName}
+                      </p>
+                      <p className="text-xs text-gray-500 truncate">{m.user.role}</p>
+                    </div>
                   </div>
-                  <div className="flex-1">
-                    <p className="font-medium text-gray-900">{member.name}</p>
-                    <p className="text-sm text-gray-600">{member.role}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-lg hover:shadow-xl transition-all duration-300">
+        {/* Task Breakdown */}
+        <Card className="border-0 shadow-lg">
           <CardHeader className="pb-4">
             <CardTitle className="flex items-center gap-2 text-lg">
               <div className="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center">
-                <MessageSquare className="w-4 h-4 text-orange-600" />
+                <Clock className="w-4 h-4 text-orange-600" />
               </div>
-              Recent Activity
+              Task Breakdown
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
-              {projectData.recentActivity.map((activity) => (
-                <div key={activity.id} className="flex items-start gap-3 p-3 rounded-lg hover:bg-gray-50 transition-colors">
-                  <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center mt-1">
-                    {getActivityIcon(activity.type)}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm text-gray-900 leading-relaxed">{activity.message}</p>
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className="text-xs font-medium text-gray-600">{activity.user}</span>
-                      <span className="text-xs text-gray-400">•</span>
-                      <span className="text-xs text-gray-400">{activity.time}</span>
-                    </div>
+            <div className="space-y-3">
+              {[
+                { label: "To Do", count: statusCounts.TODO, color: "bg-gray-400" },
+                { label: "In Progress", count: statusCounts.IN_PROGRESS, color: "bg-blue-500" },
+                { label: "In Review", count: statusCounts.REVIEW, color: "bg-yellow-500" },
+                { label: "Completed", count: statusCounts.COMPLETED, color: "bg-green-500" },
+              ].map((row) => (
+                <div key={row.label} className="flex items-center gap-3">
+                  <div className={`w-2.5 h-2.5 rounded-full ${row.color} shrink-0`} />
+                  <span className="text-sm text-gray-700 flex-1">{row.label}</span>
+                  <span className="text-sm font-semibold text-gray-900">{row.count}</span>
+                  <div className="w-20 bg-gray-100 rounded-full h-1.5">
+                    <div
+                      className={`h-1.5 rounded-full ${row.color}`}
+                      style={{ width: totalTasks > 0 ? `${(row.count / totalTasks) * 100}%` : "0%" }}
+                    />
                   </div>
                 </div>
               ))}

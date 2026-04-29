@@ -1,0 +1,63 @@
+import { Router } from 'express';
+import { body, param } from 'express-validator';
+import { TaskController } from '../controllers/taskController';
+import { authenticateToken } from '../middleware/auth';
+import { validateRequest } from '../middleware/validation';
+
+const router = Router();
+const taskController = new TaskController();
+
+const validateTaskId = [
+  param('id').isUUID().withMessage('Valid task ID is required'),
+  validateRequest,
+];
+
+const validateCreate = [
+  body('title').trim().notEmpty().isLength({ max: 200 }).withMessage('Title is required'),
+  body('description').optional().trim().isLength({ max: 2000 }),
+  body('status').optional().isString().trim().isLength({ max: 50 }),
+  body('priority').optional().isIn(['LOW', 'MEDIUM', 'HIGH', 'URGENT']),
+  body('dueDate').optional().isISO8601(),
+  body('projectId').isUUID().withMessage('Valid project ID is required'),
+  body('assignedUserIds').optional().isArray(),
+  validateRequest,
+];
+
+const validateUpdate = [
+  body('title').optional().trim().notEmpty().isLength({ max: 200 }),
+  body('description').optional().trim().isLength({ max: 2000 }),
+  body('status').optional().isString().trim().isLength({ max: 50 }),
+  body('priority').optional().isIn(['LOW', 'MEDIUM', 'HIGH', 'URGENT']),
+  body('dueDate').optional(),
+  body('assignedUserIds').optional().isArray(),
+  validateRequest,
+];
+
+// SSE stream — must be before /:id routes
+router.get('/project/:projectId/stream', authenticateToken, taskController.streamProjectTasks);
+
+// Task CRUD
+router.get('/project/:projectId', authenticateToken, taskController.getTasksByProject);
+router.get('/:id', authenticateToken, validateTaskId, taskController.getTaskById);
+router.post('/', authenticateToken, validateCreate, taskController.createTask);
+router.put('/:id', authenticateToken, validateTaskId, validateUpdate, taskController.updateTask);
+router.delete('/:id', authenticateToken, validateTaskId, taskController.deleteTask);
+
+// Comments
+router.post(
+  '/:id/comments',
+  authenticateToken,
+  [
+    param('id').isUUID(),
+    body('content').trim().notEmpty().isLength({ max: 2000 }),
+    validateRequest,
+  ],
+  taskController.addComment,
+);
+router.delete(
+  '/:id/comments/:commentId',
+  authenticateToken,
+  taskController.deleteComment,
+);
+
+export default router;
