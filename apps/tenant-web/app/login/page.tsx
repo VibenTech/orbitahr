@@ -68,8 +68,8 @@ function LoginForm() {
       }
     } catch (error) {
       toast({
-        title: "Login Error",
-        description: "An error occurred during login. Please try again.",
+        title: "Login Failed",
+        description: error instanceof Error ? error.message : "An error occurred during login. Please try again.",
         variant: "destructive",
       })
     }

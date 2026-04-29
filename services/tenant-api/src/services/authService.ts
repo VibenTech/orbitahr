@@ -39,7 +39,7 @@ export class AuthService {
       },
     });
 
-    if (!user) throw new Error('Invalid email or password');
+    if (!user) throw new Error('User not found');
     if (!user.isActive) throw new Error('Account is deactivated');
 
     const valid = await this.verifyPassword(password, user.password);

@@ -83,7 +83,7 @@ export const useAuthStore = create<AuthState>()(
               isLoading: false,
               isAuthenticated: false,
             })
-            return false
+            throw new Error(response.message || 'Login failed')
           }
         } catch (error) {
           console.error('Login failed:', error)
@@ -92,7 +92,10 @@ export const useAuthStore = create<AuthState>()(
             isLoading: false,
             isAuthenticated: false,
           })
-          return false
+          if (error instanceof Error) {
+            throw error
+          }
+          throw new Error('Login failed')
         }
       },
 
