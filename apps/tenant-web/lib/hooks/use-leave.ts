@@ -401,21 +401,14 @@ export function useCancelLeaveRequest() {
       id: string
       reason?: string
     }) => {
-      const response = await apiClient.updateLeaveRequest(id, {
-        status: 'CANCELLED',
-        notes: reason
-      })
+      const response = await apiClient.cancelLeaveRequest(id, reason)
       if (!response.success) {
         throw new Error(response.message || 'Failed to cancel leave request')
       }
       return response.data
     },
     onSuccess: () => {
-      // Invalidate all leave request queries
-      queryClient.invalidateQueries({ queryKey: leaveKeys.requests() })
-      queryClient.invalidateQueries({ queryKey: leaveKeys.stats() })
-      queryClient.invalidateQueries({ queryKey: leaveKeys.userRequests('') })
-      queryClient.invalidateQueries({ queryKey: leaveKeys.teamRequests('') })
+      queryClient.invalidateQueries({ queryKey: leaveKeys.all })
       toast.success('Leave request cancelled successfully!')
     },
     onError: (error: Error) => {
@@ -473,4 +466,3 @@ export function useLeaveAnalytics(query: {
     staleTime: 10 * 60 * 1000, // 10 minutes
   })
 }
-

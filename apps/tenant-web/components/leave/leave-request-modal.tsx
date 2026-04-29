@@ -45,6 +45,7 @@ interface LeaveRequest {
     firstName: string
     lastName: string
     email: string
+    managerId?: string | null
     department?: {
       name: string
     }
@@ -127,10 +128,16 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
     }
   }
 
+  const hasAssignedManager = Boolean(leaveRequest.employee?.managerId)
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'PENDING':
-        return <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">Pending Manager Approval</Badge>
+        return (
+          <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">
+            {hasAssignedManager ? 'Pending Manager Approval' : 'Pending HR Approval'}
+          </Badge>
+        )
       case 'MANAGER_APPROVED':
         return <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">Pending HR Approval</Badge>
       case 'HR_APPROVED':
@@ -179,7 +186,7 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
     // Sequential approval flow
     switch (leaveRequest.status) {
       case 'PENDING':
-        return user.role === 'MANAGER' // Only manager can approve first
+        return hasAssignedManager ? user.role === 'MANAGER' : user.role === 'HR'
       case 'MANAGER_APPROVED':
         return user.role === 'HR' // Only HR can approve after manager
       case 'HR_APPROVED':
@@ -378,7 +385,7 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
                     <p className="text-sm text-gray-600">
                       {leaveRequest.status === 'MANAGER_APPROVED' || leaveRequest.status === 'HR_APPROVED' || leaveRequest.status === 'APPROVED' ? 
                         `Approved by ${leaveRequest.managerApprover?.firstName || 'Manager'} ${leaveRequest.managerApprover?.lastName || ''}` :
-                        leaveRequest.status === 'PENDING' ? 'Pending approval' : 'Not started'
+                        leaveRequest.status === 'PENDING' ? (hasAssignedManager ? 'Pending approval' : 'Skipped because no manager is assigned') : 'Not started'
                       }
                     </p>
                     {leaveRequest.managerComments && (
@@ -390,7 +397,7 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
                 {/* HR Approval Step */}
                 <div className="flex items-center gap-4 p-4 rounded-lg border">
                   <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
-                    leaveRequest.status === 'MANAGER_APPROVED' ? 'bg-blue-100 text-blue-600' : 
+                    leaveRequest.status === 'MANAGER_APPROVED' || (!hasAssignedManager && leaveRequest.status === 'PENDING') ? 'bg-blue-100 text-blue-600' : 
                     leaveRequest.status === 'HR_APPROVED' || leaveRequest.status === 'APPROVED' ? 'bg-green-100 text-green-600' : 
                     'bg-gray-100 text-gray-400'
                   }`}>
@@ -405,7 +412,7 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
                     <p className="text-sm text-gray-600">
                       {leaveRequest.status === 'HR_APPROVED' || leaveRequest.status === 'APPROVED' ? 
                         `Approved by ${leaveRequest.hrApprover?.firstName || 'HR'} ${leaveRequest.hrApprover?.lastName || ''}` :
-                        leaveRequest.status === 'MANAGER_APPROVED' ? 'Pending approval' : 'Waiting for manager approval'
+                        leaveRequest.status === 'MANAGER_APPROVED' || (!hasAssignedManager && leaveRequest.status === 'PENDING') ? 'Pending approval' : 'Waiting for manager approval'
                       }
                     </p>
                     {leaveRequest.hrComments && (
@@ -448,7 +455,7 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
                   <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
                   <p className="text-sm font-medium text-blue-800">
                     <strong>Current Status:</strong> {
-                      leaveRequest.status === 'PENDING' ? 'Waiting for Manager approval' :
+                      leaveRequest.status === 'PENDING' ? (hasAssignedManager ? 'Waiting for Manager approval' : 'Waiting for HR approval') :
                       leaveRequest.status === 'MANAGER_APPROVED' ? 'Waiting for HR approval' :
                       leaveRequest.status === 'HR_APPROVED' ? 'Waiting for Admin approval' :
                       leaveRequest.status === 'APPROVED' ? 'Fully approved' :

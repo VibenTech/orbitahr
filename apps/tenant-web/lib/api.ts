@@ -696,6 +696,13 @@ class ApiClient {
     });
   }
 
+  async cancelLeaveRequest(id: string, reason?: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/leave/requests/${id}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
+  }
+
   async deleteLeaveRequest(id: string): Promise<ApiResponse<any>> {
     return this.request(`/api/leave/requests/${id}`, {
       method: 'DELETE',

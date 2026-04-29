@@ -235,8 +235,9 @@ export class LeaveController {
     try {
       const { id } = req.params as { id: string };
       const userId = req.user!.userId;
+      const reason = req.body.reason || req.body.notes;
 
-      const result = await this.leaveService.cancelLeaveRequest(id, userId, getDb(req));
+      const result = await this.leaveService.cancelLeaveRequest(id, userId, getDb(req), reason);
 
       if (result.success) {
         res.status(200).json(successResponse(null, result.message));

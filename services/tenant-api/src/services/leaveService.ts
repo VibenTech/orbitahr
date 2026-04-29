@@ -203,6 +203,7 @@ export class LeaveService {
                 lastName: true,
                 email: true,
                 role: true,
+                managerId: true,
                 department: {
                   select: {
                     id: true,
@@ -423,6 +424,7 @@ export class LeaveService {
               lastName: true,
               email: true,
               role: true,
+              managerId: true,
               department: {
                 select: {
                   id: true,
@@ -580,7 +582,7 @@ export class LeaveService {
     }
   }
 
-  async cancelLeaveRequest(leaveRequestId: string, userId: string, db: PrismaClient): Promise<ApiResponse<null>> {
+  async cancelLeaveRequest(leaveRequestId: string, userId: string, db: PrismaClient, reason?: string): Promise<ApiResponse<null>> {
     try {
       const leaveRequest = await db.leaveRequest.findFirst({
         where: {
@@ -605,6 +607,7 @@ export class LeaveService {
         where: { id: leaveRequestId },
         data: {
           status: 'CANCELLED',
+          ...(reason && { notes: reason }),
           updatedAt: new Date()
         }
       });
@@ -650,7 +653,8 @@ export class LeaveService {
       }
 
       // Check if approver has permission to approve at current level
-      const canApprove = this.canApproveAtLevel(leaveRequest.status, approverRole);
+      const employeeHasManager = Boolean(leaveRequest.user.managerId);
+      const canApprove = this.canApproveAtLevel(leaveRequest.status, approverRole, employeeHasManager);
       if (!canApprove) {
         return {
           success: false,
@@ -659,7 +663,7 @@ export class LeaveService {
       }
 
       // Determine next status and update fields
-      const nextStatus = this.getNextApprovalStatus(leaveRequest.status, approverRole);
+      const nextStatus = this.getNextApprovalStatus(leaveRequest.status, approverRole, employeeHasManager);
       const updateData: Prisma.LeaveRequestUpdateInput = {
         status: nextStatus,
         ...(approverRole === 'MANAGER' && {
@@ -893,10 +897,10 @@ export class LeaveService {
     return daysDiff;
   }
 
-  private canApproveAtLevel(currentStatus: LeaveStatus, approverRole: string): boolean {
+  private canApproveAtLevel(currentStatus: LeaveStatus, approverRole: string, employeeHasManager: boolean): boolean {
     switch (currentStatus) {
       case 'PENDING':
-        return approverRole === 'MANAGER'; // Only manager can approve first
+        return employeeHasManager ? approverRole === 'MANAGER' : approverRole === 'HR';
       case 'MANAGER_APPROVED':
         return approverRole === 'HR'; // Only HR can approve after manager
       case 'HR_APPROVED':
@@ -919,11 +923,11 @@ export class LeaveService {
     }
   }
 
-  private getNextApprovalStatus(currentStatus: LeaveStatus, approverRole: string): LeaveStatus {
+  private getNextApprovalStatus(currentStatus: LeaveStatus, approverRole: string, employeeHasManager: boolean): LeaveStatus {
     switch (currentStatus) {
       case 'PENDING':
         if (approverRole === 'MANAGER') return 'MANAGER_APPROVED';
-        // HR and Admin cannot skip manager approval
+        if (!employeeHasManager && approverRole === 'HR') return 'HR_APPROVED';
         return currentStatus;
       case 'MANAGER_APPROVED':
         if (approverRole === 'HR') return 'HR_APPROVED';
