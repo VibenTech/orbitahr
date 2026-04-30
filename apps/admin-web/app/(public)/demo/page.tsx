@@ -19,8 +19,7 @@ export default function DemoPage() {
     e.preventDefault()
     setStatus("loading")
     try {
-      const baseUrl = (window as unknown as { __ENV?: { PLATFORM_API_URL?: string } }).__ENV?.PLATFORM_API_URL || 'http://localhost:4001'
-      const res = await fetch(`${baseUrl}/api/public/demo`, {
+      const res = await fetch(`/api/public/demo`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

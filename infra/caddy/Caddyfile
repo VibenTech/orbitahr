@@ -5,9 +5,14 @@
 #   worksyncpro.vibentech.com              → platform-web (marketing site)
 #   www.worksyncpro.vibentech.com          → platform-web
 #   admin.worksyncpro.vibentech.com        → platform-web (admin dashboard at /login)
-#   platform-api.worksyncpro.vibentech.com → platform-api (/api/platform/* and /api/public/*)
-#   *.worksyncpro.vibentech.com/api/*      → tenant-api  (path-based split within tenant subdomain)
-#   *.worksyncpro.vibentech.com            → tenant-web  (catch-all for tenants)
+#   *.worksyncpro.vibentech.com            → tenant-web (BFF — proxies /api/* to tenant-api server-side)
+#
+# Architecture: All browser traffic terminates at the Next.js BFF. The Next
+# server-side proxy (app/api/[...path]/route.ts) forwards API calls to the
+# backend services on the internal Docker network. The backend services
+# (platform-api, tenant-api) are NOT exposed via Caddy — there is no public
+# hostname that reaches them directly. This eliminates direct backend
+# probing, cross-origin concerns, and JS-readable JWT tokens.
 #
 # Label index reference (Caddy counts from right, 0 = TLD):
 #   acme.worksyncpro.vibentech.com  → labels: 0=com 1=vibentech 2=worksyncpro 3=acme
@@ -28,33 +33,33 @@
   }
 }
 
+(security_headers) {
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "DENY"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
+    -Server
+  }
+}
+
 # ── Marketing site + platform admin UI ───────────────────────────────
 worksyncpro.vibentech.com, www.worksyncpro.vibentech.com, admin.worksyncpro.vibentech.com {
   import cloudflare_tls
+  import security_headers
   reverse_proxy platform-web:3003
 }
 
-# ── Platform API (admin + public endpoints) ───────────────────────────
-platform-api.worksyncpro.vibentech.com {
-  import cloudflare_tls
-  reverse_proxy platform-api:4001
-}
-
 # ── Tenant apps — <slug>.worksyncpro.vibentech.com ───────────────────
-# /api/* → tenant-api; everything else → tenant-web.
-# X-Tenant-Slug is extracted from labels.3 (the slug portion of the host).
+# All traffic — including /api/* — goes to the Next.js BFF on tenant-web.
+# X-Tenant-Slug is extracted from labels.3 (the slug portion of the host)
+# and the BFF reads it from x-forwarded-host as defense in depth.
 *.worksyncpro.vibentech.com {
   import cloudflare_tls
+  import security_headers
 
-  handle /api/* {
-    reverse_proxy tenant-api:4002 {
-      header_up X-Tenant-Slug {http.request.host.labels.3}
-    }
-  }
-
-  handle {
-    reverse_proxy tenant-web:3000 {
-      header_up X-Tenant-Slug {http.request.host.labels.3}
-    }
+  reverse_proxy tenant-web:3000 {
+    header_up X-Tenant-Slug {http.request.host.labels.3}
   }
 }

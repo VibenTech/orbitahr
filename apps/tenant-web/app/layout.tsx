@@ -42,7 +42,6 @@ export default function RootLayout({
   return (
     <html lang="en" className="antialiased">
       <head>
-        <script src="/__ENV.js" />
         {/* Anti-flicker: applies saved theme + mode before first paint */}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>

@@ -1,36 +1,11 @@
 // API client for WorkSyncPro backend
-import Cookies from 'js-cookie';
+//
+// All requests are made to relative paths and routed through the Next.js BFF
+// proxy at /api/[...path]/route.ts. The proxy injects the auth token (read
+// from an httpOnly cookie) and X-Tenant-Slug (derived from subdomain or a
+// server-set cookie) before forwarding to tenant-api. The browser never sees
+// the backend URL, the token, or the slug.
 import { redirectToLogin } from './auth-redirect';
-
-function getBaseUrl(): string {
-  if (typeof window === 'undefined') return 'http://localhost:4002';
-
-  const { hostname } = window.location;
-  const parts = hostname.split('.');
-
-  // Production: same origin — Caddy routes /api/* to tenant-api
-  if (parts.length >= 3) {
-    return window.location.origin;
-  }
-
-  // Local dev fallback
-  return (window as unknown as { __ENV?: { TENANT_API_URL?: string } }).__ENV?.TENANT_API_URL
-    || 'http://localhost:4002';
-}
-
-// Get tenant slug from cookie (set at login) or subdomain
-const getTenantSlug = (): string => {
-  if (typeof window === 'undefined') return '';
-  // Check cookie first (for local dev / direct login)
-  const fromCookie = Cookies.get('tenant_slug');
-  if (fromCookie) return fromCookie;
-  // In production: extract from subdomain (e.g. acme.worksyncpro.com → acme)
-  const host = window.location.hostname;
-  const parts = host.split('.');
-  if (parts.length >= 3) return parts[0]!;
-  return '';
-};
-
 
 export interface ApiResponse<T = any> {
   success: boolean;
@@ -274,30 +249,19 @@ class ApiClient {
     endpoint: string,
     options: RequestInit = {}
   ): Promise<ApiResponse<T>> {
-    const url = `${getBaseUrl()}${endpoint}`;
-    
-    // Get token from cookies
-    const token = typeof window !== 'undefined' ? Cookies.get('auth_token') : null;
-    
-    const slug = getTenantSlug();
-
     const config: RequestInit = {
+      ...options,
+      credentials: 'same-origin',
       headers: {
         'Content-Type': 'application/json',
-        ...(token && { Authorization: `Bearer ${token}` }),
-        ...(slug && { 'X-Tenant-Slug': slug }),
         ...options.headers,
       },
-      ...options,
     };
 
     try {
-      console.log('Making API request to:', url);
-      const response = await fetch(url, config);
-      
-      // Check if response is ok before trying to parse JSON
+      const response = await fetch(endpoint, config);
+
       if (!response.ok) {
-        // Try to get error message from response body first
         let errorMessage = `HTTP error! status: ${response.status}`;
         try {
           const errorData = await response.json();
@@ -306,14 +270,11 @@ class ApiClient {
           errorMessage = response.statusText || errorMessage;
         }
 
-        // Handle authentication errors — only redirect if we had a token
-        // (session expired). For fresh login attempts (no token), just throw
-        // so the login page can show the correct error toast.
+        // 401 means session expired or never authenticated. The proxy returns
+        // 401 in both cases — only redirect when we're not already on /login
+        // (so failed login attempts surface their error in the form instead).
         if (response.status === 401) {
-          if (typeof window !== 'undefined') {
-            Cookies.remove('auth_token');
-          }
-          if (token) {
+          if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
             redirectToLogin();
           }
         }
@@ -325,9 +286,8 @@ class ApiClient {
       return data;
     } catch (error) {
       console.error('API request failed:', error);
-      
+
       if (error instanceof Error) {
-        // Check for specific network errors
         if (error.message.includes('Failed to fetch')) {
           throw new Error('Unable to connect to server. Please check your internet connection and try again.');
         }
@@ -345,38 +305,18 @@ class ApiClient {
     });
   }
 
-  async login(email: string, password: string): Promise<ApiResponse<AuthResponse>> {
+  async login(email: string, password: string, slug?: string): Promise<ApiResponse<AuthResponse>> {
     return this.request<AuthResponse>('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, slug }),
     });
   }
 
   async register(userData: RegisterRequest): Promise<ApiResponse<AuthResponse>> {
-    // Register doesn't require authentication token
-    const url = `${getBaseUrl()}/api/auth/register`;
-    const config: RequestInit = {
+    return this.request<AuthResponse>('/api/auth/register', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
       body: JSON.stringify(userData),
-    };
-
-    try {
-      console.log('Making register request to:', url);
-      const response = await fetch(url, config);
-      const data = await response.json();
-      
-      if (!response.ok) {
-        throw new Error(data.message || 'Registration failed');
-      }
-      
-      return data;
-    } catch (error) {
-      console.error('Register request failed:', error);
-      throw error;
-    }
+    });
   }
 
   async getProfile(): Promise<ApiResponse<User>> {

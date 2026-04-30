@@ -1,7 +1,7 @@
 "use client"
 
 import { apiClient } from "@/lib/api"
-import { useAuthStore } from "@/lib/stores/auth-store"
+import { useIsAuthenticated } from "@/lib/stores/auth-store"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef } from "react"
 import { toast } from "sonner"
@@ -31,27 +31,18 @@ export function useProjectTasks(projectId: string) {
 
 export function useTaskStream(projectId: string) {
   const queryClient = useQueryClient()
-  const { getToken } = useAuthStore()
+  const isAuthenticated = useIsAuthenticated()
   const esRef = useRef<EventSource | null>(null)
 
   useEffect(() => {
-    if (!projectId) return
+    if (!projectId || !isAuthenticated) return
 
-    const token = getToken()
-    if (!token) return
+    // Same-origin SSE through the BFF proxy. The browser sends the httpOnly
+    // auth_token cookie automatically; the proxy injects Authorization +
+    // X-Tenant-Slug headers before streaming from tenant-api.
+    const url = `/api/tasks/project/${projectId}/stream`
 
-    // Build SSE URL — same base-URL logic as ApiClient
-    const hostname = typeof window !== "undefined" ? window.location.hostname : ""
-    const parts = hostname.split(".")
-    const apiBase =
-      parts.length >= 3
-        ? window.location.origin
-        : process.env["NEXT_PUBLIC_API_URL"] || "http://localhost:4002"
-
-    // We can't set Authorization header on EventSource, so pass token as query param
-    const url = `${apiBase}/api/tasks/project/${projectId}/stream?token=${encodeURIComponent(token)}`
-
-    const es = new EventSource(url)
+    const es = new EventSource(url, { withCredentials: true })
     esRef.current = es
 
     const invalidate = () =>
@@ -77,7 +68,7 @@ export function useTaskStream(projectId: string) {
       es.close()
       esRef.current = null
     }
-  }, [projectId, getToken, queryClient])
+  }, [projectId, isAuthenticated, queryClient])
 }
 
 // ── Mutations ────────────────────────────────────────────────────────────────
