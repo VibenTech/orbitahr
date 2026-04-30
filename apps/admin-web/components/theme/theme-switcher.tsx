@@ -1,8 +1,8 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
-import { Palette, Check, Moon, Sun } from 'lucide-react'
 import { themes } from '@/lib/themes'
+import { Check, Moon, Palette, Sun } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useTheme } from './theme-provider'
 
 export function ThemeSwitcher() {
@@ -51,7 +51,7 @@ export function ThemeSwitcher() {
             style={{
               position: 'absolute', top: 0, left: '1rem', right: '1rem',
               height: '1.5px',
-              background: 'var(--beam-gradient)',
+              backgroundImage: 'var(--beam-gradient)',
               backgroundSize: '200% 100%',
               animation: 'color-flow 6s ease-in-out infinite',
               borderRadius: '999px',
@@ -166,7 +166,7 @@ export function ThemeSwitcher() {
                       style={{
                         height: '3px',
                         borderRadius: '2px',
-                        background: `linear-gradient(90deg, ${p.primary}, ${p.text})`,
+                        backgroundImage: `linear-gradient(90deg, ${p.primary}, ${p.text})`,
                         backgroundSize: '200% 100%',
                       }}
                     />

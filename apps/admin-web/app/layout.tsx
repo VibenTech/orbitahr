@@ -1,7 +1,7 @@
-import type { Metadata } from 'next'
-import './globals.css'
 import { ThemeProvider, themeInitScript } from '@/components/theme/theme-provider'
 import { ThemeSwitcher } from '@/components/theme/theme-switcher'
+import type { Metadata } from 'next'
+import './globals.css'
 
 export const metadata: Metadata = {
   title: { default: 'WorkSyncPro — HRMS for Modern Teams', template: '%s | WorkSyncPro' },
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="scroll-smooth">
+    <html lang="en" className="scroll-smooth" suppressHydrationWarning data-theme="electric-indigo">
       <head>
         {/* Anti-flicker: applies saved theme before first paint */}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
