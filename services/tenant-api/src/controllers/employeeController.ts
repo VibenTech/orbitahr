@@ -39,6 +39,7 @@ export class EmployeeController {
         role: req.query['role'] as string | undefined,
         isActive: req.query['isActive'] !== undefined ? req.query['isActive'] === 'true' : undefined,
         search: req.query['search'] as string | undefined,
+        managerId: req.query['managerId'] as string | undefined,
       };
       const result = await employeeService.getEmployees(page, limit, filters, db);
       res.json(successResponse(result.data, result.message, result.pagination));

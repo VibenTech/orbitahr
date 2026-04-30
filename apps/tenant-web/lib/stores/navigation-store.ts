@@ -131,9 +131,11 @@ const ROUTE_PERMISSIONS: Record<string, string[]> = {
   "/employees": ["ADMIN", "HR"],
   "/attendance": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
   "/leave": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
-  "/payroll": ["ADMIN", "HR", "EMPLOYEE"],
+  "/payroll": ["ADMIN", "HR", "EMPLOYEE", "MANAGER"],
   "/jobs": ["ADMIN", "HR"],
   "/settings": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/profile": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/team": ["MANAGER", "ADMIN"],
   
   // Project management routes
   "/projects": ["ADMIN", "MANAGER", "EMPLOYEE"],

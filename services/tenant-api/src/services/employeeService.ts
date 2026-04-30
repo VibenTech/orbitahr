@@ -51,6 +51,7 @@ export interface EmployeeFilters {
   role?: string;
   isActive?: boolean;
   search?: string;
+  managerId?: string;
 }
 
 const USER_SELECT = {
@@ -119,9 +120,10 @@ export class EmployeeService {
     db: PrismaClient,
   ): Promise<PaginatedResponse<unknown>> {
     const where: Prisma.UserWhereInput = {
+      isActive: filters.isActive !== undefined ? filters.isActive : true,
       ...(filters.departmentId && { departmentId: filters.departmentId }),
       ...(filters.role && { role: filters.role as never }),
-      ...(filters.isActive !== undefined && { isActive: filters.isActive }),
+      ...(filters.managerId && { managerId: filters.managerId }),
       ...(filters.search && {
         OR: [
           { firstName: { contains: filters.search, mode: 'insensitive' } },

@@ -173,6 +173,7 @@ export interface FilterQuery {
   departmentId?: string;
   projectId?: string;
   userId?: string;
+  managerId?: string;
   type?: string;
   dateFrom?: string;
   dateTo?: string;

@@ -57,7 +57,7 @@ export interface DashboardData {
 export class DashboardService {
   async getAdminDashboard(db: PrismaClient): Promise<DashboardData> {
     try {
-      const totalEmployees = await db.user.count();
+      const totalEmployees = await db.user.count({ where: { isActive: true } });
 
       const today = new Date(); today.setHours(0, 0, 0, 0);
       const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
@@ -67,7 +67,7 @@ export class DashboardService {
       const pendingRequests = await db.leaveRequest.count({ where: { status: 'PENDING' } });
       const activeProjects = await db.project.count({ where: { status: 'ACTIVE' } });
       const totalDepartments = await db.department.count();
-      const newHires = await db.user.count({ where: { createdAt: { gte: oneMonthAgo } } });
+      const newHires = await db.user.count({ where: { isActive: true, createdAt: { gte: oneMonthAgo } } });
 
       const stats: DashboardStats = {
         totalEmployees, todayAttendance, pendingRequests, activeProjects, totalDepartments,
@@ -82,8 +82,8 @@ export class DashboardService {
 
   async getHRDashboard(db: PrismaClient): Promise<DashboardData> {
     try {
-      const totalEmployees = await db.user.count();
-      const newHires = await db.user.count({ where: { createdAt: { gte: new Date(new Date().setMonth(new Date().getMonth() - 1)) } } });
+      const totalEmployees = await db.user.count({ where: { isActive: true } });
+      const newHires = await db.user.count({ where: { isActive: true, createdAt: { gte: new Date(new Date().setMonth(new Date().getMonth() - 1)) } } });
       const pendingLeaves = await db.leaveRequest.count({ where: { status: 'PENDING' } });
       const activeJobPostings = await db.job.count({ where: { isActive: true } });
       const departmentCount = await db.department.count({ where: { isActive: true } });
