@@ -7,6 +7,7 @@ FROM oven/bun:1-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+RUN mkdir -p public
 RUN bun run build
 
 FROM oven/bun:1-alpine AS runner
