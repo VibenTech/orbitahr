@@ -227,7 +227,7 @@ export default function FeaturesPage() {
               Six purpose-built modules that work independently or as a unified platform. From day-one onboarding to final payslip — WorkSyncPro has you covered.
             </p>
             <div className="hero-cta" style={{ display:"flex",gap:"1rem",flexWrap:"wrap" }}>
-              <Link href="/demo" className="btn-primary">Start free trial <ArrowRight size={16} /></Link>
+              <Link href="/demo" className="btn-primary">Book a demo <ArrowRight size={16} /></Link>
               <Link href="/pricing" className="btn-ghost">View pricing</Link>
             </div>
           </div>

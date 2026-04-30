@@ -104,8 +104,8 @@ export const themes: ThemeConfig[] = [
   },
 ]
 
-export const DEFAULT_THEME: ThemeId = 'forest-ink'
-export const DEFAULT_MODE: ThemeMode = 'dark'
+export const DEFAULT_THEME: ThemeId = 'electric-indigo'
+export const DEFAULT_MODE: ThemeMode = 'light'
 export const THEME_STORAGE_KEY = 'app-theme'
 export const MODE_STORAGE_KEY  = 'app-mode'
 export const VALID_THEMES: ThemeId[] = themes.map(t => t.id)

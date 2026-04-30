@@ -1114,7 +1114,7 @@ export default function HomePage() {
                 perAnnualMo: 7,
                 maxSeats: 50,
                 features: ["Core HR & employee profiles", "Basic attendance tracking", "Standard payroll (1 country)", "Email support", "50GB document storage"],
-                cta: "Start free trial",
+                cta: "Book a demo",
                 href: "/demo",
                 featured: false,
               },
@@ -1125,7 +1125,7 @@ export default function HomePage() {
                 perAnnualMo: 20,
                 maxSeats: 500,
                 features: ["Everything in Starter", "Advanced payroll (10 countries)", "GPS & biometric attendance", "AI-powered insights", "Priority support & 99.9% SLA", "Slack & Teams integrations"],
-                cta: "Start free trial",
+                cta: "Book a demo",
                 href: "/demo",
                 featured: true,
               },
@@ -1477,7 +1477,6 @@ export default function HomePage() {
             }}
           >
             {[
-              { icon: Check, label: "14-day free trial" },
               { icon: Shield, label: "No credit card required" },
               { icon: Zap, label: "Setup in 48 hours" },
               { icon: TrendingUp, label: "Cancel anytime" },
@@ -1562,18 +1561,18 @@ export default function HomePage() {
               <span style={{ color: "var(--primary)" }}>your people operations?</span>
             </h2>
             <p style={{ color: "var(--text-muted)", maxWidth: "36rem", margin: "0 auto 2.5rem", lineHeight: 1.75 }}>
-              Join 10,000+ HR teams who ditched the spreadsheets and built something better. Start your free trial — no credit card, no commitment.
+              Join 10,000+ HR teams who ditched the spreadsheets and built something better. Book a demo and see the platform in action.
             </p>
             <div style={{ display: "flex", gap: "1rem", justifyContent: "center", flexWrap: "wrap" }}>
               <Link href="/demo" className="btn-primary">
-                Start free trial <ArrowRight size={16} />
+                Book a demo <ArrowRight size={16} />
               </Link>
               <Link href="/features" className="btn-ghost">
                 Explore all features
               </Link>
             </div>
             <p style={{ marginTop: "1.5rem", fontSize: "0.8125rem", color: "var(--text-muted)" }}>
-              Free 14-day trial · No credit card · SOC 2 certified
+              No credit card required · SOC 2 certified
             </p>
           </div>
         </div>

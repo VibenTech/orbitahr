@@ -51,7 +51,7 @@ const featureRows = [
 ]
 
 const faqs = [
-  { q: "How does the 14-day free trial work?", a: "Sign up with your email — no credit card required. You get full access to the Professional plan for 14 days. At the end, choose the plan that fits or cancel with no charge." },
+  { q: "How do I get started?", a: "Book a demo with our team and we'll walk you through the platform, answer your questions, and set up your workspace — all in under an hour." },
   { q: "Can I switch plans later?", a: "Absolutely. You can upgrade or downgrade at any time from your workspace settings. Billing is prorated automatically." },
   { q: "What counts as an 'employee' for billing?", a: "Any active user in your workspace — employees, managers, and HR admins. Deactivated accounts don't count toward your seat limit." },
   { q: "Do you offer discounts for non-profits or startups?", a: "Yes — we have a 50% non-profit discount and a startup program for companies under Series A with fewer than 50 employees. Contact us to apply." },
@@ -75,7 +75,7 @@ const plans = [
     perAnnualMo: 7,
     maxSeats: 50,
     features: ["Core HR & employee profiles", "Basic attendance tracking", "Standard payroll (1 country)", "Email support", "50GB document storage"],
-    cta: "Start free trial",
+    cta: "Book a demo",
     href: "/demo",
     featured: false,
   },
@@ -86,7 +86,7 @@ const plans = [
     perAnnualMo: 20,
     maxSeats: 500,
     features: ["Everything in Starter", "Advanced payroll (10 countries)", "GPS & biometric attendance", "AI-powered insights", "Priority support & 99.9% SLA", "Slack & Teams integrations"],
-    cta: "Start free trial",
+    cta: "Book a demo",
     href: "/demo",
     featured: true,
   },
@@ -338,7 +338,6 @@ export default function PricingPage() {
           {/* Inline trust strip */}
           <div className="reveal" style={{ marginTop:"2.5rem",display:"flex",flexWrap:"wrap",justifyContent:"center",alignItems:"center",gap:"1.75rem",fontSize:"0.8125rem",color:"var(--text-muted)" }}>
             {[
-              { icon: Check,       label: "14-day free trial" },
               { icon: Shield,      label: "No credit card required" },
               { icon: Zap,         label: "Setup in 48 hours" },
               { icon: TrendingUp,  label: "Cancel anytime" },
