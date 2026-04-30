@@ -81,17 +81,25 @@ export default function PricingPage() {
   return (
     <>
       {/* ── Hero ──────────────────────────────────────────── */}
-      <section style={{ background:"var(--background)",paddingTop:"6rem",paddingBottom:"4rem",textAlign:"center",position:"relative",overflow:"hidden" }}>
+      <section className="noise" style={{ background:"var(--background)",paddingTop:"6rem",paddingBottom:"4rem",textAlign:"center",position:"relative",overflow:"hidden" }}>
+        <div className="spotlight" />
         <div className="dot-grid" />
         <div className="beam" style={{ top:"50%" }} />
+        <div className="orb" style={{ width:380,height:380,top:"10%",left:"-100px",background:"var(--primary-glow)" }} />
+        <div className="orb" style={{ width:300,height:300,bottom:"-10%",right:"-80px",background:"var(--primary-glow)",animationDelay:"2.5s" }} />
         <div style={{ position:"absolute",top:"30%",left:"50%",transform:"translateX(-50%)",width:"600px",height:"300px",background:"radial-gradient(ellipse, var(--primary-glow) 0%, transparent 70%)",filter:"blur(40px)",pointerEvents:"none" }} />
         <div className="container" style={{ position:"relative",zIndex:5 }}>
-          <div className="reveal">
-            <span className="section-badge" style={{ marginBottom:"1.25rem" }}>Transparent pricing</span>
-            <h1 className="font-serif" style={{ fontSize:"clamp(2.5rem, 5vw, 4rem)",color:"var(--text-primary)",lineHeight:1.1,marginBottom:"1rem" }}>
-              Simple pricing,<br /><span style={{ color:"var(--primary)" }}>no surprises</span>
+          <div>
+            <div className="hero-eyebrow" style={{ marginBottom:"1.25rem" }}>
+              <span className="section-badge shimmer-badge">
+                <span className="pulse-dot" />
+                Transparent pricing
+              </span>
+            </div>
+            <h1 className="hero-title font-serif" style={{ fontSize:"clamp(2.5rem, 5vw, 4rem)",color:"var(--text-primary)",lineHeight:1.1,marginBottom:"1rem" }}>
+              Simple pricing,<br /><span className="shimmer-text">no surprises</span>
             </h1>
-            <p style={{ fontSize:"1.125rem",color:"var(--text-muted)",maxWidth:"36rem",margin:"0 auto 2rem",lineHeight:1.75 }}>
+            <p className="hero-sub" style={{ fontSize:"1.125rem",color:"var(--text-muted)",maxWidth:"36rem",margin:"0 auto 2rem",lineHeight:1.75 }}>
               Every plan includes a 14-day free trial. Pick the tier that fits your team, switch any time.
             </p>
             {/* Billing toggle */}
@@ -114,7 +122,7 @@ export default function PricingPage() {
         <div className="container">
           <div className="grid-pricing" style={{ gap:"1.5rem" }}>
             {plans.map(({name,monthlyPrice,annualPrice,tag,featured,cta,href},i)=>(
-              <div key={i} className={`reveal card-glow delay-${i+1} ${featured?"conic-border":""}`}
+              <div key={i} className={`reveal card-glow sheen delay-${i+1} ${featured?"conic-border":"lift"}`}
                 style={{ background:"var(--surface)",border:featured?"none":"1px solid var(--border)",borderRadius:"1.125rem",padding:"2.25rem",position:"relative",transform:featured?"scale(1.05)":undefined,boxShadow:featured?"var(--glow-hover)":undefined }}>
                 {featured&&(
                   <div className="shimmer-badge" style={{ position:"absolute",top:"-1rem",left:"50%",transform:"translateX(-50%)",background:"var(--primary)",color:"var(--background)",fontSize:"0.6875rem",fontWeight:700,padding:"0.3125rem 0.875rem",borderRadius:"999px",whiteSpace:"nowrap" }}>
@@ -160,7 +168,9 @@ export default function PricingPage() {
       <section style={{ background:"var(--background)",padding:"5rem 0",borderTop:"1px solid var(--border)" }}>
         <div className="container">
           <div className="reveal" style={{ textAlign:"center",marginBottom:"3rem" }}>
-            <h2 className="font-serif" style={{ fontSize:"clamp(1.75rem,3vw,2.5rem)",color:"var(--text-primary)" }}>Compare plans in detail</h2>
+            <h2 className="font-serif" style={{ fontSize:"clamp(1.75rem,3vw,2.5rem)",color:"var(--text-primary)" }}>
+              Compare <span className="shimmer-text">plans</span> in detail
+            </h2>
           </div>
           <div style={{ overflowX:"auto" }}>
             <table style={{ width:"100%",borderCollapse:"collapse" }}>
@@ -204,8 +214,10 @@ export default function PricingPage() {
       <section style={{ background:"var(--surface)",padding:"5rem 0",borderTop:"1px solid var(--border)" }}>
         <div className="container" style={{ maxWidth:"52rem",margin:"0 auto" }}>
           <div className="reveal" style={{ textAlign:"center",marginBottom:"3rem" }}>
-            <span className="section-badge" style={{ marginBottom:"1rem" }}>FAQ</span>
-            <h2 className="font-serif" style={{ fontSize:"clamp(1.75rem,3vw,2.5rem)",color:"var(--text-primary)" }}>Frequently asked questions</h2>
+            <span className="section-badge shimmer-badge" style={{ marginBottom:"1rem" }}>FAQ</span>
+            <h2 className="font-serif" style={{ fontSize:"clamp(1.75rem,3vw,2.5rem)",color:"var(--text-primary)" }}>
+              Frequently asked <span className="shimmer-text">questions</span>
+            </h2>
           </div>
           <div style={{ display:"flex",flexDirection:"column",gap:"0" }}>
             {faqs.map(({q,a},i)=>(
@@ -232,8 +244,8 @@ export default function PricingPage() {
               {icon:Shield,title:"No hidden fees",desc:"The price you see is the price you pay. No setup fees, no per-module charges."},
               {icon:Award,title:"SOC 2 Certified",desc:"WorkSyncPro is independently audited and certified to the highest security standards."},
             ].map(({icon:Icon,title,desc},i)=>(
-              <div key={i} className={`reveal delay-${i+1}`} style={{ textAlign:"center" }}>
-                <div style={{ width:"3rem",height:"3rem",borderRadius:"1rem",background:"var(--primary-glow)",border:"1px solid color-mix(in srgb, var(--primary) 25%, transparent)",display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 1rem" }}>
+              <div key={i} className={`reveal sheen lift delay-${i+1}`} style={{ textAlign:"center",padding:"1.5rem 1rem",borderRadius:"1rem",border:"1px solid var(--border)",background:"var(--surface)" }}>
+                <div style={{ width:"3rem",height:"3rem",borderRadius:"1rem",background:"linear-gradient(135deg, var(--primary-glow), color-mix(in srgb, var(--accent-secondary, var(--primary-hover)) 12%, transparent))",border:"1px solid color-mix(in srgb, var(--primary) 25%, transparent)",display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 1rem",transition:"transform 0.3s var(--ease-spring)" }}>
                   <Icon size={20} color="var(--primary)"/>
                 </div>
                 <h3 style={{ fontSize:"1rem",fontWeight:600,color:"var(--text-primary)",marginBottom:"0.375rem" }}>{title}</h3>

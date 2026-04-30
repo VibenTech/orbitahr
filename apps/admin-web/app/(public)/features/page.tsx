@@ -72,7 +72,7 @@ const features = [
 
 function FeatureMockup({ type }: { type: string }) {
   if (type === "employees") return (
-    <div className="card-glow" style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "1rem", padding: "1.25rem" }}>
+    <div className="card-glow sheen lift" style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "1rem", padding: "1.25rem" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
         <p style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--text-primary)" }}>People directory</p>
         <span style={{ fontSize: "0.6875rem", fontFamily: "monospace", color: "var(--text-muted)" }}>1,284 total</span>
@@ -90,7 +90,7 @@ function FeatureMockup({ type }: { type: string }) {
     </div>
   )
   if (type === "attendance") return (
-    <div className="card-glow" style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "1rem", padding: "1.25rem" }}>
+    <div className="card-glow sheen lift" style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "1rem", padding: "1.25rem" }}>
       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "1rem" }}>
         <p style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--text-primary)" }}>Attendance — March</p>
         <span style={{ fontSize: "0.75rem", color: "var(--primary)" }}>96.4% avg</span>
@@ -112,7 +112,7 @@ function FeatureMockup({ type }: { type: string }) {
     </div>
   )
   if (type === "payroll") return (
-    <div className="card-glow" style={{ background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"1rem",padding:"1.25rem" }}>
+    <div className="card-glow sheen lift" style={{ background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"1rem",padding:"1.25rem" }}>
       <div style={{ display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:"1.25rem" }}>
         <div>
           <p style={{ fontSize:"0.6875rem",color:"var(--text-muted)",marginBottom:"0.25rem" }}>March 2025 Payroll</p>
@@ -134,7 +134,7 @@ function FeatureMockup({ type }: { type: string }) {
     </div>
   )
   if (type === "kanban") return (
-    <div className="card-glow" style={{ background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"1rem",padding:"1.25rem" }}>
+    <div className="card-glow sheen lift" style={{ background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"1rem",padding:"1.25rem" }}>
       <p style={{ fontSize:"0.8125rem",fontWeight:600,color:"var(--text-primary)",marginBottom:"1rem" }}>Q2 Hiring Sprint</p>
       <div style={{ display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:"0.625rem" }}>
         {[
@@ -153,7 +153,7 @@ function FeatureMockup({ type }: { type: string }) {
     </div>
   )
   if (type === "leave") return (
-    <div className="card-glow" style={{ background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"1rem",padding:"1.25rem" }}>
+    <div className="card-glow sheen lift" style={{ background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"1rem",padding:"1.25rem" }}>
       <p style={{ fontSize:"0.8125rem",fontWeight:600,color:"var(--text-primary)",marginBottom:"1rem" }}>Leave balances — Sarah Chen</p>
       {[["Annual Leave",8,20],["Sick Leave",2,10],["Parental Leave",0,90],["Study Leave",3,5]].map(([lt,used,total],i)=>(
         <div key={i} style={{ marginBottom:"0.875rem" }}>
@@ -169,7 +169,7 @@ function FeatureMockup({ type }: { type: string }) {
     </div>
   )
   return (
-    <div className="card-glow" style={{ background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"1rem",padding:"1.25rem" }}>
+    <div className="card-glow sheen lift" style={{ background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"1rem",padding:"1.25rem" }}>
       <div style={{ background:"var(--background)",border:"1px solid var(--border)",borderRadius:"0.75rem",padding:"1rem",marginBottom:"1rem" }}>
         <div style={{ display:"flex",justifyContent:"space-between",alignItems:"flex-start" }}>
           <div>
@@ -205,20 +205,28 @@ export default function FeaturesPage() {
   return (
     <>
       {/* Hero */}
-      <section style={{ background:"var(--background)",minHeight:"60vh",display:"flex",alignItems:"center",paddingTop:"6rem",paddingBottom:"5rem",position:"relative",overflow:"hidden" }}>
+      <section className="noise" style={{ background:"var(--background)",minHeight:"60vh",display:"flex",alignItems:"center",paddingTop:"6rem",paddingBottom:"5rem",position:"relative",overflow:"hidden" }}>
+        <div className="spotlight" />
         <div className="dot-grid" />
         <div className="beam" style={{ top:"50%" }} />
+        <div className="orb" style={{ width:400,height:400,top:"15%",right:"-80px",background:"var(--primary-glow)" }} />
+        <div className="orb" style={{ width:280,height:280,bottom:"5%",left:"-40px",background:"var(--primary-glow)",animationDelay:"2s" }} />
         <div style={{ position:"absolute",top:"20%",right:"10%",width:"400px",height:"300px",background:"radial-gradient(ellipse, var(--primary-glow) 0%, transparent 70%)",filter:"blur(40px)",pointerEvents:"none" }} />
         <div className="container" style={{ position:"relative",zIndex:5 }}>
-          <div className="reveal" style={{ maxWidth:"48rem" }}>
-            <span className="section-badge" style={{ marginBottom:"1.25rem" }}>Platform features</span>
-            <h1 className="font-serif" style={{ fontSize:"clamp(2.5rem, 5vw, 4rem)",color:"var(--text-primary)",lineHeight:1.1,marginBottom:"1.25rem" }}>
-              Every HR workflow,<br /><span style={{ color:"var(--primary)" }}>built for scale</span>
+          <div style={{ maxWidth:"48rem" }}>
+            <div className="hero-eyebrow" style={{ marginBottom:"1.25rem" }}>
+              <span className="section-badge shimmer-badge">
+                <span className="pulse-dot" />
+                Platform features
+              </span>
+            </div>
+            <h1 className="hero-title font-serif" style={{ fontSize:"clamp(2.5rem, 5vw, 4rem)",color:"var(--text-primary)",lineHeight:1.1,marginBottom:"1.25rem" }}>
+              Every HR workflow,<br /><span className="shimmer-text">built for scale</span>
             </h1>
-            <p style={{ fontSize:"1.125rem",color:"var(--text-muted)",lineHeight:1.75,maxWidth:"38rem",marginBottom:"2rem" }}>
+            <p className="hero-sub" style={{ fontSize:"1.125rem",color:"var(--text-muted)",lineHeight:1.75,maxWidth:"38rem",marginBottom:"2rem" }}>
               Six purpose-built modules that work independently or as a unified platform. From day-one onboarding to final payslip — WorkSyncPro has you covered.
             </p>
-            <div style={{ display:"flex",gap:"1rem",flexWrap:"wrap" }}>
+            <div className="hero-cta" style={{ display:"flex",gap:"1rem",flexWrap:"wrap" }}>
               <Link href="/demo" className="btn-primary">Start free trial <ArrowRight size={16} /></Link>
               <Link href="/pricing" className="btn-ghost">View pricing</Link>
             </div>

@@ -31,6 +31,23 @@ export default function TermsPage() {
 
   return (
     <div style={{ background:"var(--surface)",paddingTop:"5rem",minHeight:"100vh" }}>
+      {/* Hero strip */}
+      <section className="noise" style={{ background:"var(--background)",borderBottom:"1px solid var(--border)",padding:"3rem 0",position:"relative",overflow:"hidden",textAlign:"center" }}>
+        <div className="dot-grid"/>
+        <div className="beam" style={{ top:"60%" }}/>
+        <div className="orb" style={{ width:280,height:280,top:"-40%",left:"50%",transform:"translateX(-50%)",background:"var(--primary-glow)" }}/>
+        <div className="container" style={{ position:"relative",zIndex:5 }}>
+          <span className="section-badge shimmer-badge" style={{ marginBottom:"1rem" }}>
+            <span className="pulse-dot"/>
+            Legal
+          </span>
+          <h1 className="font-serif" style={{ fontSize:"clamp(2rem,4vw,3rem)",color:"var(--text-primary)",marginBottom:"0.375rem" }}>
+            <span className="shimmer-text">Terms</span> of Service
+          </h1>
+          <p style={{ fontSize:"0.875rem",color:"var(--text-muted)",fontFamily:"monospace" }}>Last updated: January 15, 2025</p>
+        </div>
+      </section>
+
       <div className="container grid-legal" style={{ gap:"4rem",paddingTop:"3rem",paddingBottom:"5rem" }}>
         {/* Sticky TOC */}
         <nav className="legal-toc" style={{ position:"sticky",top:"6rem" }}>
@@ -46,9 +63,6 @@ export default function TermsPage() {
 
         {/* Content */}
         <article style={{ maxWidth:"48rem" }}>
-          <h1 className="font-serif" style={{ fontSize:"clamp(2rem,4vw,3rem)",color:"var(--text-primary)",marginBottom:"0.5rem" }}>Terms of Service</h1>
-          <p style={{ fontSize:"0.875rem",color:"var(--text-muted)",marginBottom:"3rem",fontFamily:"monospace" }}>Last updated: January 15, 2025</p>
-
           {[
             { id:"acceptance", title:"Acceptance of Terms", body:"By accessing or using the WorkSyncPro platform, you agree to be bound by these Terms of Service and our Privacy Policy. If you do not agree to these terms, you may not use the Service. These terms apply to all users, including Workspace Administrators, HR Managers, and Employees. If you are accepting these terms on behalf of a company, you represent that you have the authority to bind that company to these terms." },
             { id:"description", title:"Service Description", body:"WorkSyncPro provides a cloud-based Human Resource Management System (HRMS) that enables organizations to manage employee records, attendance, payroll, leave, projects, and recruitment. The Service is provided 'as-is' and 'as-available'. We reserve the right to modify, suspend, or discontinue any part of the Service with reasonable notice. We will use commercially reasonable efforts to maintain 99.9% uptime, as defined in our SLA." },

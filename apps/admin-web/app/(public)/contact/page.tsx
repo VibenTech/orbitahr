@@ -30,17 +30,25 @@ export default function ContactPage() {
   return (
     <>
       {/* Hero */}
-      <section style={{ background:"var(--background)",paddingTop:"6rem",paddingBottom:"3rem",textAlign:"center",position:"relative",overflow:"hidden" }}>
+      <section className="noise" style={{ background:"var(--background)",paddingTop:"6rem",paddingBottom:"3rem",textAlign:"center",position:"relative",overflow:"hidden" }}>
+        <div className="spotlight"/>
         <div className="dot-grid"/>
         <div className="beam" style={{ top:"60%" }}/>
+        <div className="orb" style={{ width:340,height:340,top:"10%",left:"-80px",background:"var(--primary-glow)" }}/>
+        <div className="orb" style={{ width:260,height:260,bottom:"-10%",right:"-60px",background:"var(--primary-glow)",animationDelay:"2s" }}/>
         <div style={{ position:"absolute",top:"30%",left:"50%",transform:"translateX(-50%)",width:"500px",height:"250px",background:"radial-gradient(ellipse, var(--primary-glow) 0%, transparent 70%)",filter:"blur(40px)",pointerEvents:"none" }}/>
         <div className="container" style={{ position:"relative",zIndex:5,maxWidth:"36rem",margin:"0 auto" }}>
-          <div className="reveal">
-            <span className="section-badge" style={{ marginBottom:"1.25rem" }}>Get in touch</span>
-            <h1 className="font-serif" style={{ fontSize:"clamp(2.5rem,5vw,4rem)",color:"var(--text-primary)",lineHeight:1.1,marginBottom:"1rem" }}>
-              Let's <span style={{ color:"var(--primary)" }}>talk.</span>
+          <div>
+            <div className="hero-eyebrow" style={{ marginBottom:"1.25rem" }}>
+              <span className="section-badge shimmer-badge">
+                <span className="pulse-dot"/>
+                Get in touch
+              </span>
+            </div>
+            <h1 className="hero-title font-serif" style={{ fontSize:"clamp(2.5rem,5vw,4rem)",color:"var(--text-primary)",lineHeight:1.1,marginBottom:"1rem" }}>
+              Let's <span className="shimmer-text">talk.</span>
             </h1>
-            <p style={{ fontSize:"1.0625rem",color:"var(--text-muted)",lineHeight:1.75 }}>
+            <p className="hero-sub" style={{ fontSize:"1.0625rem",color:"var(--text-muted)",lineHeight:1.75 }}>
               Questions about pricing, implementation, or security? Our team responds to every message within one business day.
             </p>
           </div>
@@ -76,7 +84,7 @@ export default function ContactPage() {
               </div>
 
               {/* Office hours */}
-              <div style={{ background:"var(--background)",border:"1px solid var(--border)",borderRadius:"1rem",padding:"1.25rem",marginBottom:"1.5rem" }}>
+              <div className="sheen lift" style={{ background:"var(--background)",border:"1px solid var(--border)",borderRadius:"1rem",padding:"1.25rem",marginBottom:"1.5rem" }}>
                 <div style={{ display:"flex",alignItems:"center",gap:"0.625rem",marginBottom:"0.875rem" }}>
                   <Clock size={15} color="var(--primary)"/>
                   <p style={{ fontSize:"0.875rem",fontWeight:600,color:"var(--text-primary)" }}>Support hours</p>
@@ -100,7 +108,7 @@ export default function ContactPage() {
 
             {/* Right: form */}
             <div className="reveal reveal-scale">
-              <div style={{ background:"var(--background)",border:"1px solid var(--border)",borderRadius:"1.25rem",padding:"2.5rem" }}>
+              <div className="sheen accent-top" style={{ background:"var(--background)",border:"1px solid var(--border)",borderRadius:"1.25rem",padding:"2.5rem" }}>
                 {status==="success"?(
                   <div style={{ textAlign:"center",padding:"3rem 0" }}>
                     <CheckCircle size={48} color="var(--primary)" style={{ margin:"0 auto 1.25rem" }}/>

@@ -102,11 +102,13 @@ export default function DashboardPage() {
 
   return (
     <Shell>
-      <div style={{ maxWidth: '68rem', margin: '0 auto' }}>
+      <div className="admin-aurora admin-aurora-soft" style={{ maxWidth: '68rem', margin: '0 auto' }}>
         {/* Page header */}
         <div className="admin-page-header">
           <div>
-            <h1 className="admin-page-title">Platform Overview</h1>
+            <h1 className="admin-page-title">
+              <span className="admin-page-title-gradient">Platform Overview</span>
+            </h1>
             <p className="admin-page-sub">Real-time metrics across all tenants</p>
           </div>
         </div>
@@ -289,22 +291,13 @@ export default function DashboardPage() {
                 style={{ textDecoration: 'none' }}
               >
                 <div
-                  className="admin-card"
+                  className="admin-card admin-interactive admin-sheen"
                   style={{
                     padding: '1rem 1.25rem',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.875rem',
-                    transition: 'border-color 0.2s, box-shadow 0.2s',
                     cursor: 'pointer',
-                  }}
-                  onMouseEnter={(e) => {
-                    (e.currentTarget as HTMLElement).style.borderColor = 'color-mix(in srgb, var(--primary) 30%, transparent)';
-                    (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 16px rgba(0,0,0,0.06)';
-                  }}
-                  onMouseLeave={(e) => {
-                    (e.currentTarget as HTMLElement).style.borderColor = 'var(--border)';
-                    (e.currentTarget as HTMLElement).style.boxShadow = 'none';
                   }}
                 >
                   <div className="admin-stat-icon" style={{ flexShrink: 0 }}>

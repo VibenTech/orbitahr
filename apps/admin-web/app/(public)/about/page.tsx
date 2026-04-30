@@ -44,20 +44,28 @@ export default function AboutPage() {
   return (
     <>
       {/* Hero */}
-      <section style={{ background:"var(--background)",minHeight:"60vh",display:"flex",alignItems:"center",paddingTop:"6rem",paddingBottom:"5rem",position:"relative",overflow:"hidden" }}>
+      <section className="noise" style={{ background:"var(--background)",minHeight:"60vh",display:"flex",alignItems:"center",paddingTop:"6rem",paddingBottom:"5rem",position:"relative",overflow:"hidden" }}>
+        <div className="spotlight"/>
         <div className="dot-grid"/>
         <div className="beam" style={{ top:"55%" }}/>
+        <div className="orb" style={{ width:380,height:380,top:"10%",right:"-100px",background:"var(--primary-glow)" }}/>
+        <div className="orb" style={{ width:260,height:260,bottom:"5%",left:"-40px",background:"var(--primary-glow)",animationDelay:"2s" }}/>
         <div style={{ position:"absolute",top:"20%",right:"15%",width:"350px",height:"300px",background:"radial-gradient(ellipse, var(--primary-glow) 0%, transparent 70%)",filter:"blur(40px)",pointerEvents:"none" }}/>
         <div className="container" style={{ position:"relative",zIndex:5,maxWidth:"52rem" }}>
-          <div className="reveal">
-            <span className="section-badge" style={{ marginBottom:"1.25rem" }}>Our story</span>
-            <h1 className="font-serif" style={{ fontSize:"clamp(2.5rem,5vw,4rem)",color:"var(--text-primary)",lineHeight:1.1,marginBottom:"1.5rem" }}>
-              Built by HR people,<br/><span style={{ color:"var(--primary)" }}>for HR people.</span>
+          <div>
+            <div className="hero-eyebrow" style={{ marginBottom:"1.25rem" }}>
+              <span className="section-badge shimmer-badge">
+                <span className="pulse-dot"/>
+                Our story
+              </span>
+            </div>
+            <h1 className="hero-title font-serif" style={{ fontSize:"clamp(2.5rem,5vw,4rem)",color:"var(--text-primary)",lineHeight:1.1,marginBottom:"1.5rem" }}>
+              Built by HR people,<br/><span className="shimmer-text">for HR people.</span>
             </h1>
-            <p style={{ fontSize:"1.125rem",color:"var(--text-muted)",lineHeight:1.8,marginBottom:"1rem" }}>
+            <p className="hero-sub" style={{ fontSize:"1.125rem",color:"var(--text-muted)",lineHeight:1.8,marginBottom:"1rem" }}>
               WorkSyncPro was born out of frustration. After a decade running HR operations at fast-growing companies, our founders were tired of stitching together eight different tools, exporting CSVs, and explaining to leadership why "the system" didn't match reality.
             </p>
-            <p style={{ fontSize:"1.125rem",color:"var(--text-muted)",lineHeight:1.8 }}>
+            <p className="hero-cta" style={{ fontSize:"1.125rem",color:"var(--text-muted)",lineHeight:1.8 }}>
               We built the platform we always wished existed: one that respected the complexity of people operations while being genuinely delightful to use.
             </p>
           </div>
@@ -90,7 +98,7 @@ export default function AboutPage() {
                 {icon:Shield,title:"Trust by default",desc:"We treat security as a product feature, not a checklist. SOC 2 Type II, always."},
                 {icon:Globe,title:"Built for scale",desc:"From 5 to 50,000 employees, WorkSyncPro grows with you without re-implementation."},
               ].map(({icon:Icon,title,desc},i)=>(
-                <div key={i} className={`reveal card-glow delay-${i+1}`} style={{ background:"var(--background)",border:"1px solid var(--border)",borderRadius:"1rem",padding:"1.25rem" }}>
+                <div key={i} className={`reveal card-glow sheen lift delay-${i+1}`} style={{ background:"var(--background)",border:"1px solid var(--border)",borderRadius:"1rem",padding:"1.25rem" }}>
                   <div style={{ width:"2.25rem",height:"2.25rem",borderRadius:"0.75rem",background:"var(--primary-glow)",border:"1px solid color-mix(in srgb, var(--primary) 25%, transparent)",display:"flex",alignItems:"center",justifyContent:"center",marginBottom:"0.75rem" }}>
                     <Icon size={16} color="var(--primary)"/>
                   </div>
@@ -129,7 +137,9 @@ export default function AboutPage() {
         <div className="container">
           <div className="reveal" style={{ textAlign:"center",marginBottom:"3rem" }}>
             <span className="section-badge" style={{ marginBottom:"1rem" }}>The team</span>
-            <h2 className="font-serif" style={{ fontSize:"clamp(1.75rem,3vw,2.5rem)",color:"var(--text-primary)" }}>Meet the people behind WorkSyncPro</h2>
+            <h2 className="font-serif" style={{ fontSize:"clamp(1.75rem,3vw,2.5rem)",color:"var(--text-primary)" }}>
+              Meet the <span className="shimmer-text">people</span> behind WorkSyncPro
+            </h2>
           </div>
           <div className="grid-4col" style={{ gap:"1.25rem" }}>
             {[
@@ -138,7 +148,7 @@ export default function AboutPage() {
               {init:"DO",name:"David Osei",title:"VP Product",bio:"Product lead at Workday and Rippling. Has shipped HR software used by 2M+ employees worldwide."},
               {init:"MS",name:"Maria Santos",title:"VP Customer Success",bio:"Former Head of HR at a 10,000-person retail chain. Joined WorkSyncPro to build the support experience she always wanted."},
             ].map(({init,name,title,bio},i)=>(
-              <div key={i} className={`reveal card-glow delay-${i+1}`} style={{ background:"var(--background)",border:"1px solid var(--border)",borderRadius:"1rem",padding:"1.5rem",transition:"transform 0.3s var(--ease-spring)",cursor:"default" }}
+              <div key={i} className={`reveal card-glow sheen lift delay-${i+1}`} style={{ background:"var(--background)",border:"1px solid var(--border)",borderRadius:"1rem",padding:"1.5rem",transition:"transform 0.3s var(--ease-spring)",cursor:"default" }}
                 onMouseEnter={e=>{(e.currentTarget as HTMLElement).style.transform="perspective(800px) rotateY(3deg)"}}
                 onMouseLeave={e=>{(e.currentTarget as HTMLElement).style.transform=""}}
               >

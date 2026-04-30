@@ -136,7 +136,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
           <div className="admin-topbar-right">
             <div className="admin-topbar-pill">
-              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e', display: 'inline-block', flexShrink: 0 }} />
+              <span className="admin-live-dot" />
               Live
             </div>
           </div>

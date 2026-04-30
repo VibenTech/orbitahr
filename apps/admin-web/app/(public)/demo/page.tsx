@@ -48,17 +48,21 @@ export default function DemoPage() {
   return (
     <div className="demo-layout" style={{ display:"flex",minHeight:"100vh",paddingTop:"4.5rem" }}>
       {/* Left panel */}
-      <div className="demo-left" style={{ width:"45%",background:"var(--background)",borderRight:"1px solid var(--border)",padding:"4rem 3rem",display:"flex",flexDirection:"column",position:"sticky",top:"4.5rem",height:"calc(100vh - 4.5rem)",overflowY:"auto",flexShrink:0 }}>
+      <div className="demo-left aurora aurora-soft noise" style={{ width:"45%",background:"var(--background)",borderRight:"1px solid var(--border)",padding:"4rem 3rem",display:"flex",flexDirection:"column",position:"sticky",top:"4.5rem",height:"calc(100vh - 4.5rem)",overflowY:"auto",flexShrink:0 }}>
+        <div className="dot-grid"/>
         <div style={{ position:"absolute",top:"20%",right:"0",width:"300px",height:"250px",background:"radial-gradient(ellipse, var(--primary-glow) 0%, transparent 70%)",filter:"blur(40px)",pointerEvents:"none" }}/>
         <div style={{ position:"relative",zIndex:2 }}>
           <Link href="/" style={{ display:"inline-flex",alignItems:"center",gap:"0.5rem",marginBottom:"2.5rem",textDecoration:"none" }}>
-            <div style={{ width:"1.75rem",height:"1.75rem",borderRadius:"0.5rem",background:"var(--primary)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:"0.75rem",fontWeight:700,color:"var(--background)" }}>W</div>
-            <span className="font-serif" style={{ fontSize:"1rem",color:"var(--text-primary)",fontWeight:700 }}>WorkSyncPro</span>
+            <div style={{ width:"1.75rem",height:"1.75rem",borderRadius:"0.5rem",background:"linear-gradient(135deg, var(--primary), var(--accent-secondary, var(--primary-hover)))",display:"flex",alignItems:"center",justifyContent:"center",fontSize:"0.75rem",fontWeight:700,color:"var(--background)",boxShadow:"0 0 16px var(--primary-glow)" }}>W</div>
+            <span className="font-serif gradient-text" style={{ fontSize:"1rem",fontWeight:700 }}>WorkSyncPro</span>
           </Link>
 
-          <span className="section-badge" style={{ marginBottom:"1.25rem" }}>Book a demo</span>
+          <span className="section-badge shimmer-badge" style={{ marginBottom:"1.25rem" }}>
+            <span className="pulse-dot"/>
+            Book a demo
+          </span>
           <h2 className="font-serif" style={{ fontSize:"clamp(1.75rem,3vw,2.5rem)",color:"var(--text-primary)",lineHeight:1.2,marginBottom:"1.25rem" }}>
-            See WorkSyncPro in action — <span style={{ color:"var(--primary)" }}>live</span>
+            See WorkSyncPro in action — <span className="shimmer-text">live</span>
           </h2>
 
           <div style={{ display:"flex",flexDirection:"column",gap:"0.875rem",marginBottom:"2.5rem" }}>
@@ -84,7 +88,7 @@ export default function DemoPage() {
               { quote:"Booked a demo on a Wednesday, went live the following Monday. Unreal.", name:"Marcus W.", role:"CPO, Petal Health" },
               { quote:"The 30-minute call turned into 90. We just kept asking questions.", name:"Rachel K.", role:"Head of People, Axiom Labs" },
             ].map(({quote,name,role},i)=>(
-              <div key={i} style={{ background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"0.875rem",padding:"1rem" }}>
+              <div key={i} className="sheen lift" style={{ background:"var(--surface)",border:"1px solid var(--border)",borderRadius:"0.875rem",padding:"1rem" }}>
                 <div style={{ display:"flex",gap:"2px",marginBottom:"0.5rem" }}>
                   {Array.from({length:5}).map((_,si)=><Star key={si} size={11} fill="var(--primary)" stroke="none"/>)}
                 </div>

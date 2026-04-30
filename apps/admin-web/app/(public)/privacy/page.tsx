@@ -30,6 +30,23 @@ export default function PrivacyPage() {
 
   return (
     <div style={{ background:"var(--surface)",paddingTop:"5rem",minHeight:"100vh" }}>
+      {/* Hero strip */}
+      <section className="noise" style={{ background:"var(--background)",borderBottom:"1px solid var(--border)",padding:"3rem 0",position:"relative",overflow:"hidden",textAlign:"center" }}>
+        <div className="dot-grid"/>
+        <div className="beam" style={{ top:"60%" }}/>
+        <div className="orb" style={{ width:280,height:280,top:"-40%",left:"50%",transform:"translateX(-50%)",background:"var(--primary-glow)" }}/>
+        <div className="container" style={{ position:"relative",zIndex:5 }}>
+          <span className="section-badge shimmer-badge" style={{ marginBottom:"1rem" }}>
+            <span className="pulse-dot"/>
+            Legal
+          </span>
+          <h1 className="font-serif" style={{ fontSize:"clamp(2rem,4vw,3rem)",color:"var(--text-primary)",marginBottom:"0.375rem" }}>
+            <span className="shimmer-text">Privacy</span> Policy
+          </h1>
+          <p style={{ fontSize:"0.875rem",color:"var(--text-muted)",fontFamily:"monospace" }}>Last updated: January 15, 2025</p>
+        </div>
+      </section>
+
       <div className="container grid-legal" style={{ gap:"4rem",paddingTop:"3rem",paddingBottom:"5rem" }}>
         {/* Sticky TOC */}
         <nav className="legal-toc" style={{ position:"sticky",top:"6rem" }}>
@@ -45,9 +62,6 @@ export default function PrivacyPage() {
 
         {/* Content */}
         <article style={{ maxWidth:"48rem" }}>
-          <h1 className="font-serif" style={{ fontSize:"clamp(2rem,4vw,3rem)",color:"var(--text-primary)",marginBottom:"0.5rem" }}>Privacy Policy</h1>
-          <p style={{ fontSize:"0.875rem",color:"var(--text-muted)",marginBottom:"3rem",fontFamily:"monospace" }}>Last updated: January 15, 2025</p>
-
           {[
             { id:"introduction", title:"Introduction", body:"WorkSyncPro, Inc. ('WorkSyncPro', 'we', 'us', or 'our') operates the WorkSyncPro HRMS platform (the 'Service'). This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our Service. Please read this policy carefully. If you disagree with its terms, please discontinue use of the Service. We reserve the right to make changes to this policy at any time. We will alert you about any changes by updating the 'Last updated' date." },
             { id:"data-collected", title:"Data We Collect", body:"We collect information you provide directly to us, such as when you create an account, import employee data, or contact support. This includes: personal identifiers (name, email, employee ID); employment data (department, role, salary, attendance records); device and usage data (IP address, browser type, pages visited); and communication data (support tickets, chat messages). We do not sell personal data to third parties under any circumstances." },
