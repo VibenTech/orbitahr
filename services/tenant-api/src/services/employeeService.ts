@@ -199,6 +199,12 @@ export class EmployeeService {
   async deleteEmployee(employeeId: string, db: PrismaClient): Promise<ApiResponse<null>> {
     const existing = await db.user.findUnique({ where: { id: employeeId } });
     if (!existing) return { success: false, message: 'Employee not found' };
+    if (existing.role === 'ADMIN') {
+      const adminCount = await db.user.count({ where: { role: 'ADMIN', isActive: true } });
+      if (adminCount <= 1) {
+        return { success: false, message: 'Cannot delete the last admin. At least one admin must remain.' };
+      }
+    }
     await db.user.update({ where: { id: employeeId }, data: { isActive: false } });
     return { success: true, message: 'Employee deleted successfully' };
   }

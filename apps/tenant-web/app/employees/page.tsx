@@ -36,6 +36,7 @@ export default function EmployeesPage() {
   const { data: departments = [], isLoading: departmentsLoading } = useEmployeeDepartments()
   const { data: stats, isLoading: statsLoading } = useEmployeeStats()
   const deleteEmployeeMutation = useDeleteEmployee()
+  const { data: activeAdmins = [] } = useEmployees({ role: 'ADMIN', status: 'active', limit: 200 })
 
   // Handle employee deletion
   const handleDeleteEmployee = async (employeeId: string, employeeName: string) => {
@@ -374,7 +375,8 @@ export default function EmployeesPage() {
                             variant="outline"
                             size="sm"
                             onClick={() => handleDeleteEmployee(employee.id, `${employee.firstName} ${employee.lastName}`)}
-                            disabled={deleteEmployeeMutation.isPending}
+                            disabled={deleteEmployeeMutation.isPending || (employee.role === 'ADMIN' && activeAdmins.length <= 1)}
+                            title={employee.role === 'ADMIN' && activeAdmins.length <= 1 ? 'Cannot delete the last admin' : undefined}
                           >
                             {deleteEmployeeMutation.isPending ? (
                               <RefreshCw className="h-3 w-3 animate-spin" />

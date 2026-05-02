@@ -36,7 +36,7 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useUser } from "@/lib/stores/auth-store"
-import { useEmployee, useDeleteEmployee, useUpdateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeeManagers } from "@/lib/hooks/use-employees"
+import { useEmployees, useEmployee, useDeleteEmployee, useUpdateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeeManagers } from "@/lib/hooks/use-employees"
 import { toast } from "sonner"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 
@@ -55,6 +55,8 @@ export default function EmployeeProfilePage() {
   const { data: employee, isLoading, error } = useEmployee(employeeId)
   const deleteEmployeeMutation = useDeleteEmployee()
   const updateEmployeeMutation = useUpdateEmployee()
+  const { data: activeAdmins = [] } = useEmployees({ role: 'ADMIN', status: 'active', limit: 200 })
+  const isLastAdmin = employee?.role === 'ADMIN' && activeAdmins.length <= 1
   const { data: departments = [] } = useEmployeeDepartments()
   const { data: positions = [], isLoading: positionsLoading } = useEmployeePositionsByDepartment(formData.departmentId)
   const { data: managers = [] } = useEmployeeManagers()
@@ -383,10 +385,11 @@ export default function EmployeeProfilePage() {
               </Button>
             </div>
           )}
-          <Button 
-            variant="destructive" 
+          <Button
+            variant="destructive"
             onClick={() => setShowDeleteModal(true)}
-            disabled={deleteEmployeeMutation.isPending}
+            disabled={deleteEmployeeMutation.isPending || isLastAdmin}
+            title={isLastAdmin ? 'Cannot delete the last admin' : undefined}
           >
             {deleteEmployeeMutation.isPending ? (
               <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
