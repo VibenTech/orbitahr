@@ -68,7 +68,7 @@ export function useEmployeeDepartments() {
   return useQuery({
     queryKey: employeeKeys.departments(),
     queryFn: async () => {
-      const response = await apiClient.getDepartments()
+      const response = await apiClient.getDepartments({ isActive: true })
       if (!response.success) {
         throw new Error(response.message || 'Failed to fetch departments')
       }

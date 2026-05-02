@@ -861,8 +861,11 @@ class ApiClient {
   }
 
   // Department endpoints
-  async getDepartments(): Promise<ApiResponse<Department[]>> {
-    return this.request('/api/departments');
+  async getDepartments(query: { isActive?: boolean } = {}): Promise<ApiResponse<Department[]>> {
+    const params = new URLSearchParams();
+    if (query.isActive !== undefined) params.append('isActive', query.isActive.toString());
+    const qs = params.toString();
+    return this.request(`/api/departments${qs ? `?${qs}` : ''}`);
   }
 
   async getDepartment(id: string): Promise<ApiResponse<Department>> {
