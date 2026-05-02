@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { apiClient, User, Department, Position } from "@/lib/api"
+import { dashboardKeys } from "@/lib/hooks/use-dashboard"
 import { toast } from "sonner"
 
 // Query Keys
@@ -139,8 +140,8 @@ export function useCreateEmployee() {
       return response.data
     },
     onSuccess: () => {
-      // Invalidate all employee lists
       queryClient.invalidateQueries({ queryKey: employeeKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.admin() })
       toast.success('Employee created successfully!')
     },
     onError: (error: Error) => {

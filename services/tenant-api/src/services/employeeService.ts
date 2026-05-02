@@ -59,6 +59,7 @@ const USER_SELECT = {
   role: true, avatar: true, phone: true, address: true, city: true, country: true,
   dateOfBirth: true, hireDate: true, isActive: true, positionId: true,
   jobType: true, workingHours: true, basicSalary: true, salary: true,
+  createdAt: true, updatedAt: true,
   department: { select: { id: true, name: true } },
   manager: { select: { id: true, firstName: true, lastName: true, email: true } },
   salaryAllowances: { where: { isActive: true } },
