@@ -313,12 +313,16 @@ export function useEmployeeStats() {
       }
       
       const employees = response.data || []
-      
+
+      const now = new Date()
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
+
       // Calculate stats from employee data
       const stats = {
         total: employees.length,
-        active: employees.filter((emp: User) => emp.status === 'ACTIVE').length,
-        inactive: employees.filter((emp: User) => emp.status === 'INACTIVE').length,
+        active: employees.filter((emp: User) => emp.isActive === true).length,
+        inactive: employees.filter((emp: User) => emp.isActive === false).length,
+        newThisMonth: employees.filter((emp: User) => emp.hireDate && new Date(emp.hireDate) >= monthStart).length,
         byRole: {
           ADMIN: employees.filter((emp: User) => emp.role === 'ADMIN').length,
           MANAGER: employees.filter((emp: User) => emp.role === 'MANAGER').length,

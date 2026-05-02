@@ -212,6 +212,7 @@ export class EmployeeService {
 
   async getDepartments(db: PrismaClient): Promise<ApiResponse<unknown[]>> {
     const departments = await db.department.findMany({
+      where: { isActive: true },
       select: { id: true, name: true, description: true },
       orderBy: { name: 'asc' },
     });
