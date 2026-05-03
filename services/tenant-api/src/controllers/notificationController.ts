@@ -9,6 +9,11 @@ function getDb(req: Request): PrismaClient {
   return req.db as PrismaClient;
 }
 
+function paramString(v: string | string[] | undefined): string | undefined {
+  if (v === undefined) return undefined;
+  return Array.isArray(v) ? v[0] : v;
+}
+
 export class NotificationController {
   list = async (req: Request, res: Response): Promise<void> => {
     try {
@@ -31,7 +36,7 @@ export class NotificationController {
   markRead = async (req: Request, res: Response): Promise<void> => {
     try {
       const userId = req.user?.userId;
-      const { id } = req.params;
+      const id = paramString(req.params['id']);
       if (!userId || !id) {
         sendResponse(res, 400, 'Missing notification id');
         return;
@@ -65,7 +70,7 @@ export class NotificationController {
   remove = async (req: Request, res: Response): Promise<void> => {
     try {
       const userId = req.user?.userId;
-      const { id } = req.params;
+      const id = paramString(req.params['id']);
       if (!userId || !id) {
         sendResponse(res, 400, 'Missing notification id');
         return;

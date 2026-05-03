@@ -21,9 +21,11 @@ import {
   Shield,
   KeyRound,
   UserCog,
+  UserPlus,
   Trash2,
 } from 'lucide-react';
 import { ResetPasswordModal } from './reset-password-modal';
+import { CreateAdminUserModal } from './create-admin-user-modal';
 import { EditTenantModal } from '../edit-tenant-modal';
 import { DeleteTenantModal } from '../delete-tenant-modal';
 
@@ -61,6 +63,7 @@ export default function TenantDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showResetPw, setShowResetPw] = useState(false);
+  const [showCreateAdmin, setShowCreateAdmin] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
   const [toggling, setToggling] = useState(false);
@@ -197,6 +200,9 @@ export default function TenantDetailPage() {
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
             {!isDeleted && (
               <>
+                <button onClick={() => setShowCreateAdmin(true)} className="admin-btn admin-btn-ghost" style={{ gap: '0.375rem' }}>
+                  <UserPlus size={14} /> Create Admin User
+                </button>
                 <button onClick={() => setShowResetPw(true)} className="admin-btn admin-btn-ghost" style={{ gap: '0.375rem' }}>
                   <KeyRound size={14} /> Reset Password
                 </button>
@@ -338,13 +344,23 @@ export default function TenantDetailPage() {
                 <span className="admin-badge badge-suspended"><XCircle size={10} strokeWidth={2.5} /> Suspended</span>
               )}
             </DetailRow>
-            <DetailRow label="Admin Password">
-              <button
-                onClick={() => setShowResetPw(true)}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary)', fontSize: '0.875rem', padding: 0 }}
-              >
-                <KeyRound size={13} /> Reset admin password
-              </button>
+            <DetailRow label="Admin users">
+              <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowCreateAdmin(true)}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary)', fontSize: '0.875rem', padding: 0 }}
+                >
+                  <UserPlus size={13} /> Create admin in tenant
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowResetPw(true)}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary)', fontSize: '0.875rem', padding: 0 }}
+                >
+                  <KeyRound size={13} /> Reset admin password
+                </button>
+              </span>
             </DetailRow>
           </Section>
         )}
@@ -356,6 +372,21 @@ export default function TenantDetailPage() {
           tenantName={tenant.name}
           adminEmail={tenant.adminEmail}
           onClose={() => setShowResetPw(false)}
+        />
+      )}
+
+      {showCreateAdmin && (
+        <CreateAdminUserModal
+          tenantId={tenant.id}
+          tenantName={tenant.name}
+          onClose={() => setShowCreateAdmin(false)}
+          onCreated={({ adminEmail }) => {
+            setTenant((prev) => (prev ? {
+              ...prev,
+              ...(adminEmail && { adminEmail }),
+              userCount: (prev.userCount ?? 0) + 1,
+            } : prev));
+          }}
         />
       )}
 

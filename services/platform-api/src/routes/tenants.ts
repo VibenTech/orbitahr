@@ -207,6 +207,77 @@ router.delete('/:id', async (req: Request, res: Response, next: NextFunction) =>
   }
 });
 
+// POST /api/platform/tenants/:id/admin-user
+router.post('/:id/admin-user', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { email, password, firstName, lastName } = req.body as {
+      email: string;
+      password: string;
+      firstName?: string;
+      lastName?: string;
+    };
+
+    const trimmedEmail = typeof email === 'string' ? email.trim() : '';
+    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+      res.status(400).json({ error: 'Valid email is required' });
+      return;
+    }
+    if (!password || password.length < 8) {
+      res.status(400).json({ error: 'Password must be at least 8 characters' });
+      return;
+    }
+
+    const tenant = await masterPrisma.tenant.findUnique({ where: { id: req.params['id'] } });
+    if (!tenant) { res.status(404).json({ error: 'Not found' }); return; }
+    if (tenant.deletedAt) { res.status(409).json({ error: 'Tenant is deleted' }); return; }
+    if (!tenant.secretsPath) {
+      res.status(400).json({ error: 'Tenant has no database configuration' });
+      return;
+    }
+
+    const db = await getTenantDb(tenant.slug, tenant.secretsPath);
+
+    const existing = await db.user.findUnique({ where: { email: trimmedEmail } });
+    if (existing) {
+      res.status(409).json({ error: 'A user with this email already exists in the tenant' });
+      return;
+    }
+
+    const hashed = await bcrypt.hash(password, 12);
+    const user = await db.user.create({
+      data: {
+        email: trimmedEmail,
+        password: hashed,
+        firstName: (typeof firstName === 'string' && firstName.trim()) ? firstName.trim() : 'Admin',
+        lastName: (typeof lastName === 'string' && lastName.trim()) ? lastName.trim() : 'User',
+        role: 'ADMIN',
+        isActive: true,
+      },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        role: true,
+      },
+    });
+
+    await masterPrisma.tenant.update({
+      where: { id: tenant.id },
+      data: { adminEmail: user.email },
+    });
+    await invalidateTenantCache(tenant.slug);
+
+    res.status(201).json({
+      success: true,
+      user,
+      adminEmail: user.email,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // POST /api/platform/tenants/:id/reset-password
 router.post('/:id/reset-password', async (req: Request, res: Response, next: NextFunction) => {
   try {
