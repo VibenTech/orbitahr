@@ -6,15 +6,13 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { getRoleDisplayName, getRoleBadgeColor, hasPermission } from "@/lib/role-utils"
 import { useManagerDashboard } from "@/lib/hooks/use-dashboard"
+import { useTeamMembers } from "@/lib/hooks/use-employees"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
-import { 
-  Users, 
-  Clock, 
-  FolderKanban, 
-  MessageSquare,
-  BarChart3,
+import {
+  Users,
+  Clock,
+  FolderKanban,
   UserCheck,
-  Calendar,
   Target,
   TrendingUp,
   AlertTriangle,
@@ -25,6 +23,7 @@ import Link from "next/link"
 export function ManagerDashboard() {
   const user = useUser()
   const { data: dashboardData, isLoading: loading, error, refetch } = useManagerDashboard()
+  const { data: teamMembers = [] } = useTeamMembers(user?.id || "")
 
   if (!user) return null
 
@@ -55,40 +54,6 @@ export function ManagerDashboard() {
   }
 
   const stats = dashboardData?.stats || {}
-
-  // Mock data for team members and tasks (these would come from separate APIs)
-  const teamMembers = [
-    { id: 1, name: "Alice Johnson", role: "Senior Developer", status: "present", project: "Mobile App" },
-    { id: 2, name: "Bob Smith", role: "UI Designer", status: "present", project: "Website Redesign" },
-    { id: 3, name: "Carol Davis", role: "QA Engineer", status: "absent", project: "Testing Suite" },
-    { id: 4, name: "David Wilson", role: "Backend Developer", status: "present", project: "API Development" },
-    { id: 5, name: "Eva Brown", role: "Frontend Developer", status: "late", project: "Mobile App" }
-  ]
-
-  const upcomingTasks = [
-    { id: 1, title: "Code review for authentication module", assignee: "Alice Johnson", dueDate: "Today", priority: "high" },
-    { id: 2, title: "Design mockups for dashboard", assignee: "Bob Smith", dueDate: "Tomorrow", priority: "medium" },
-    { id: 3, title: "API documentation update", assignee: "David Wilson", dueDate: "This week", priority: "low" },
-    { id: 4, title: "Test case execution", assignee: "Carol Davis", dueDate: "Friday", priority: "high" }
-  ]
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'present': return <Badge className="bg-green-100 text-green-800">Present</Badge>
-      case 'absent': return <Badge variant="destructive">Absent</Badge>
-      case 'late': return <Badge className="bg-yellow-100 text-yellow-800">Late</Badge>
-      default: return <Badge variant="secondary">Unknown</Badge>
-    }
-  }
-
-  const getPriorityBadge = (priority: string) => {
-    switch (priority) {
-      case 'high': return <Badge variant="destructive">High</Badge>
-      case 'medium': return <Badge className="bg-yellow-100 text-yellow-800">Medium</Badge>
-      case 'low': return <Badge variant="secondary">Low</Badge>
-      default: return <Badge variant="outline">Normal</Badge>
-    }
-  }
 
   return (
     <div className="space-y-6">
@@ -163,66 +128,51 @@ export function ManagerDashboard() {
       </div>
 
 
-      {/* Team Status & Upcoming Tasks */}
-      <div className="grid lg:grid-cols-2 gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <UserCheck className="h-5 w-5 text-primary" />
-              Team Status Today
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {teamMembers.map((member) => (
+      {/* Team Members */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle className="flex items-center gap-2">
+            <UserCheck className="h-5 w-5 text-primary" />
+            Team Members
+          </CardTitle>
+          <Link href="/team">
+            <Badge variant="outline" className="cursor-pointer hover:bg-muted">View All</Badge>
+          </Link>
+        </CardHeader>
+        <CardContent>
+          {teamMembers.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">No team members assigned yet.</p>
+          ) : (
+            <div className="space-y-3">
+              {(teamMembers as any[]).slice(0, 6).map((member: any) => (
                 <div key={member.id} className="flex items-center justify-between">
                   <div className="flex items-center space-x-3">
-                    <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
+                    <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
                       <span className="text-sm font-medium text-primary">
-                        {member.name.split(' ').map(n => n[0]).join('')}
+                        {member.firstName?.[0]}{member.lastName?.[0]}
                       </span>
                     </div>
                     <div>
-                      <p className="text-sm font-medium">{member.name}</p>
-                      <p className="text-xs text-muted-foreground">{member.role}</p>
+                      <p className="text-sm font-medium">{member.firstName} {member.lastName}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {member.position?.title || member.role} • {member.department?.name || "—"}
+                      </p>
                     </div>
                   </div>
-                  <div className="text-right">
-                    {getStatusBadge(member.status)}
-                    <p className="text-xs text-muted-foreground mt-1">{member.project}</p>
-                  </div>
+                  <Badge className={member.isActive ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"}>
+                    {member.isActive ? "Active" : "Inactive"}
+                  </Badge>
                 </div>
               ))}
+              {teamMembers.length > 6 && (
+                <p className="text-xs text-muted-foreground text-center pt-1">
+                  +{teamMembers.length - 6} more — <Link href="/team" className="underline">view all</Link>
+                </p>
+              )}
             </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Target className="h-5 w-5 text-primary" />
-              Upcoming Tasks
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {upcomingTasks.map((task) => (
-                <div key={task.id} className="flex items-center justify-between">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{task.title}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {task.assignee} • Due {task.dueDate}
-                    </p>
-                  </div>
-                  <div className="ml-2">
-                    {getPriorityBadge(task.priority)}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Team Performance Metrics */}
       <Card>

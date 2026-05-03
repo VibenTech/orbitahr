@@ -615,12 +615,12 @@ button[data-radix-tabs-trigger][data-state="active"]:hover {
   background-color: #059669 !important; /* emerald-600 */
 }
 
-/* Mobile view fixes */
+/* Mobile view fixes — attribute selectors avoid `:hidden` being parsed as a pseudo-class */
 @media (max-width: 1023px) {
-  .lg\\:hidden {
+  [class~="lg:hidden"] {
     display: block !important;
   }
-  .hidden.lg\\:block {
+  [class~="hidden"][class~="lg:block"] {
     display: none !important;
   }
 }

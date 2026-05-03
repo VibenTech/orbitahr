@@ -1,7 +1,7 @@
 "use client"
 
 import { RefreshCw } from "lucide-react"
-import type React from "react"
+import { cn } from "@/lib/utils"
 
 interface BrandSpinnerProps {
   className?: string
@@ -9,19 +9,31 @@ interface BrandSpinnerProps {
   textClassName?: string
 }
 
-export function BrandSpinner({ className = "h-8 w-8", showText = false, textClassName = "text-base font-bold tracking-tight text-[#1d1d3b]" }: BrandSpinnerProps) {
-  return (
-    <div className="flex items-center justify-center py-8">
-    <div className="text-center space-y-2">
-      <RefreshCw className="h-8 w-8 animate-spin mx-auto text-emerald-600 " />
-      {showText && (
-        <span className={textClassName}>WorkSyncPro</span>
+export function BrandSpinner({
+  className,
+  showText = false,
+  textClassName = "font-serif text-xl font-semibold tracking-tight text-foreground",
+}: BrandSpinnerProps) {
+  const icon = (
+    <RefreshCw
+      className={cn(
+        "animate-spin shrink-0",
+        showText ? "mx-auto h-8 w-8 text-primary" : "h-8 w-8 text-inherit",
+        className,
       )}
-    </div>
-  </div>
+    />
   )
+
+  if (showText) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-2 py-8">
+        {icon}
+        <span className={textClassName}>WorkSyncPro</span>
+      </div>
+    )
+  }
+
+  return icon
 }
 
 export default BrandSpinner
-
-

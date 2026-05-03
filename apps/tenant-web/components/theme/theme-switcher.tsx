@@ -32,7 +32,7 @@ export function ThemeSwitcher() {
       {/* Panel */}
       {open && (
         <div
-          className="absolute bottom-[calc(100%+0.75rem)] right-0 w-[17.5rem] bg-[var(--surface-raised,var(--card))] border border-border rounded-2xl p-4 shadow-[0_24px_64px_rgba(0,0,0,0.55)]"
+          className="absolute bottom-[calc(100%+0.75rem)] right-0 w-[21rem] bg-[var(--surface-raised,var(--card))] border border-border rounded-2xl p-4 shadow-[0_24px_64px_rgba(0,0,0,0.55)]"
           role="dialog"
           aria-label="Theme picker"
         >
@@ -55,8 +55,8 @@ export function ThemeSwitcher() {
             </button>
           </div>
 
-          {/* Theme grid — all 7 palettes, preview reflects current mode */}
-          <div className="grid grid-cols-4 gap-2">
+          {/* Theme grid — same palettes as admin-web (5×2) */}
+          <div className="grid grid-cols-5 gap-2">
             {themes.map(t => {
               const isActive = t.id === theme
               const p = t.preview[mode]

@@ -45,7 +45,7 @@ export function StoreProvider({ children }: StoreProviderProps) {
   if (!isHydrated || !isInitialized) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <BrandSpinner showText={true} textClassName='text-base font-bold tracking-tight text-[#1d1d3b]'/>
+        <BrandSpinner showText={true} />
       </div>
     )
   }

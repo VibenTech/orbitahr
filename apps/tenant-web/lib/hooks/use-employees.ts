@@ -15,6 +15,7 @@ export const employeeKeys = {
   departments: () => [...employeeKeys.all, 'departments'] as const,
   positions: () => [...employeeKeys.all, 'positions'] as const,
   managers: () => [...employeeKeys.all, 'managers'] as const,
+  team: (managerId: string) => [...employeeKeys.all, 'team', managerId] as const,
 }
 
 // Employee List Query
@@ -44,6 +45,22 @@ export function useEmployees(query: {
     },
     staleTime: 2 * 60 * 1000, // 2 minutes
     refetchOnWindowFocus: true,
+  })
+}
+
+// Team Members Query (for managers — fetches employees assigned to this manager)
+export function useTeamMembers(managerId: string) {
+  return useQuery({
+    queryKey: employeeKeys.team(managerId),
+    queryFn: async () => {
+      const response = await apiClient.getTeamMembers(managerId)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch team members')
+      }
+      return response.data || []
+    },
+    enabled: !!managerId,
+    staleTime: 2 * 60 * 1000,
   })
 }
 

@@ -6,6 +6,9 @@ export type ThemeId =
   | 'volcanic-slate'
   | 'forest-ink'
   | 'titanium-pearl'
+  | 'aurora-violet'
+  | 'sunset-coral'
+  | 'arctic-mint'
 
 export type ThemeMode = 'dark' | 'light'
 
@@ -75,10 +78,34 @@ export const themes: ThemeConfig[] = [
       light: { background: '#f8f9fb', surface: '#ffffff', primary: '#1e293b', text: '#09090f' },
     },
   },
+  {
+    id: 'aurora-violet',
+    name: 'Aurora Violet',
+    preview: {
+      dark:  { background: '#0c0a18', surface: '#15102a', primary: '#a78bfa', text: '#ece8f8' },
+      light: { background: '#f8f5ff', surface: '#ffffff', primary: '#7c3aed', text: '#0c0a18' },
+    },
+  },
+  {
+    id: 'sunset-coral',
+    name: 'Sunset Coral',
+    preview: {
+      dark:  { background: '#100a0c', surface: '#1c1014', primary: '#fb7185', text: '#f8eaec' },
+      light: { background: '#fff5f6', surface: '#ffffff', primary: '#e11d48', text: '#100a0c' },
+    },
+  },
+  {
+    id: 'arctic-mint',
+    name: 'Arctic Mint',
+    preview: {
+      dark:  { background: '#06100e', surface: '#0a1a18', primary: '#5eead4', text: '#e6f5f2' },
+      light: { background: '#f0fbf8', surface: '#ffffff', primary: '#0d9488', text: '#06100e' },
+    },
+  },
 ]
 
-export const DEFAULT_THEME: ThemeId = 'forest-ink'
-export const DEFAULT_MODE: ThemeMode = 'dark'
+export const DEFAULT_THEME: ThemeId = 'electric-indigo'
+export const DEFAULT_MODE: ThemeMode = 'light'
 export const THEME_STORAGE_KEY = 'app-theme'
 export const MODE_STORAGE_KEY  = 'app-mode'
 export const VALID_THEMES: ThemeId[] = themes.map(t => t.id)

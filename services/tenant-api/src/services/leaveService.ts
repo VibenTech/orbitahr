@@ -762,6 +762,11 @@ export class LeaveService {
           id: leaveRequestId,
           user: {
           }
+        },
+        include: {
+          user: {
+            select: { managerId: true }
+          }
         }
       });
 
@@ -773,7 +778,8 @@ export class LeaveService {
       }
 
       // Check if rejector has permission to reject at current level
-      const canReject = this.canRejectAtLevel(leaveRequest.status, rejectorRole);
+      const employeeHasManager = Boolean(leaveRequest.user.managerId);
+      const canReject = this.canRejectAtLevel(leaveRequest.status, rejectorRole, employeeHasManager);
       if (!canReject) {
         return {
           success: false,
@@ -910,12 +916,12 @@ export class LeaveService {
     }
   }
 
-  private canRejectAtLevel(currentStatus: LeaveStatus, rejectorRole: string): boolean {
+  private canRejectAtLevel(currentStatus: LeaveStatus, rejectorRole: string, employeeHasManager: boolean): boolean {
     switch (currentStatus) {
       case 'PENDING':
-        return rejectorRole === 'MANAGER' || rejectorRole === 'HR' || rejectorRole === 'ADMIN';
+        return employeeHasManager ? rejectorRole === 'MANAGER' : rejectorRole === 'HR';
       case 'MANAGER_APPROVED':
-        return rejectorRole === 'HR' || rejectorRole === 'ADMIN';
+        return rejectorRole === 'HR';
       case 'HR_APPROVED':
         return rejectorRole === 'ADMIN';
       default:

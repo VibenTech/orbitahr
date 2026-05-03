@@ -33,7 +33,7 @@ import {
   Download,
 } from "lucide-react"
 import { toast } from "sonner"
-import { useLeaveRequests, useLeaveStats, useBulkApproveLeaveRequests, useBulkRejectLeaveRequests } from "@/lib/hooks/use-leave"
+import { useLeaveRequests, useLeaveStats, useBulkApproveLeaveRequests, useBulkRejectLeaveRequests, useApproveLeaveRequest, useRejectLeaveRequest } from "@/lib/hooks/use-leave"
 import { useUser } from "@/lib/stores/auth-store"
 import { LeaveRequestModal } from "./leave-request-modal"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
@@ -60,6 +60,7 @@ interface LeaveRequest {
     firstName: string
     lastName: string
     email: string
+    managerId?: string | null
     department?: {
       name: string
     }
@@ -134,6 +135,20 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
   
   const bulkApproveMutation = useBulkApproveLeaveRequests()
   const bulkRejectMutation = useBulkRejectLeaveRequests()
+  const approveMutation = useApproveLeaveRequest()
+  const rejectMutation = useRejectLeaveRequest()
+  const [pendingRejectionId, setPendingRejectionId] = useState<string | null>(null)
+  const [pendingRejectionReason, setPendingRejectionReason] = useState("")
+
+  const handleApproveRequest = async (id: string) => {
+    await approveMutation.mutateAsync({ id, comments: 'Approved by HR' })
+  }
+
+  const handleRejectRequest = async (id: string, reason: string) => {
+    await rejectMutation.mutateAsync({ id, rejectionReason: reason })
+    setPendingRejectionId(null)
+    setPendingRejectionReason("")
+  }
 
   // Filter requests based on search term and department
   const filteredRequests = allLeaveRequests.filter((request: LeaveRequest) => {
@@ -737,7 +752,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
             <CardHeader>
               <CardTitle>Pending Requests</CardTitle>
               <CardDescription>
-                {pendingRequests.length} requests awaiting approval
+                {pendingRequests.length} requests — items marked "Waiting for Manager" need manager approval first
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -749,9 +764,12 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {pendingRequests.map((request: LeaveRequest) => (
+                  {pendingRequests.map((request: LeaveRequest) => {
+                    const waitingForManager = request.status === 'PENDING' && Boolean(request.employee?.managerId)
+                    const isRejectingThis = pendingRejectionId === request.id
+                    return (
                     <Card key={request.id}>
-                      <CardContent className="pt-4">
+                      <CardContent className="pt-4 space-y-3">
                         <div className="flex items-center justify-between">
                           <div className="space-y-1">
                             <div className="font-medium">
@@ -766,24 +784,57 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                             <div className="text-sm">
                               {formatDate(request.startDate)} - {formatDate(request.endDate)}
                             </div>
-                            <div className="text-sm text-muted-foreground">
-                              {request.reason}
-                            </div>
+                            <div className="text-sm text-muted-foreground">{request.reason}</div>
                           </div>
-                          <div className="flex items-center space-x-2">
-                            <Button variant="outline" size="sm">
-                              <CheckCircle className="mr-2 h-3 w-3" />
-                              Approve
-                            </Button>
-                            <Button variant="outline" size="sm">
-                              <XCircle className="mr-2 h-3 w-3" />
-                              Reject
-                            </Button>
+                          <div className="flex flex-col items-end gap-2">
+                            {waitingForManager ? (
+                              <Badge className="bg-yellow-100 text-yellow-800">Waiting for Manager</Badge>
+                            ) : (
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleApproveRequest(request.id)}
+                                  disabled={approveMutation.isPending || rejectMutation.isPending}
+                                >
+                                  <CheckCircle className="mr-2 h-3 w-3" />
+                                  Approve
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => setPendingRejectionId(isRejectingThis ? null : request.id)}
+                                  disabled={approveMutation.isPending || rejectMutation.isPending}
+                                >
+                                  <XCircle className="mr-2 h-3 w-3" />
+                                  Reject
+                                </Button>
+                              </div>
+                            )}
                           </div>
                         </div>
+                        {isRejectingThis && (
+                          <div className="flex gap-2 pt-1">
+                            <input
+                              className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                              placeholder="Reason for rejection..."
+                              value={pendingRejectionReason}
+                              onChange={(e) => setPendingRejectionReason(e.target.value)}
+                            />
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              disabled={!pendingRejectionReason.trim() || rejectMutation.isPending}
+                              onClick={() => handleRejectRequest(request.id, pendingRejectionReason)}
+                            >
+                              Confirm
+                            </Button>
+                          </div>
+                        )}
                       </CardContent>
                     </Card>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
             </CardContent>

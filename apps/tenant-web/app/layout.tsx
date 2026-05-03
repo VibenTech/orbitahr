@@ -40,7 +40,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className="antialiased">
+    <html lang="en" className="scroll-smooth antialiased" suppressHydrationWarning data-theme="electric-indigo">
       <head>
         {/* Anti-flicker: applies saved theme + mode before first paint */}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />

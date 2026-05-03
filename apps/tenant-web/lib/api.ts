@@ -836,6 +836,10 @@ class ApiClient {
     return this.request(`/api/employees${queryString ? `?${queryString}` : ''}`);
   }
 
+  async getTeamMembers(managerId: string): Promise<ApiResponse<User[]>> {
+    return this.request(`/api/employees?managerId=${managerId}&isActive=true&limit=100`);
+  }
+
   async getEmployee(id: string): Promise<ApiResponse<User>> {
     return this.request(`/api/employees/${id}`);
   }

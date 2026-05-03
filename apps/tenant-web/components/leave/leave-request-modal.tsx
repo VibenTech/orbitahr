@@ -175,12 +175,6 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
   }
 
   const canApprove = () => {
-    console.log('canApprove check:', {
-      status: leaveRequest.status,
-      user: user,
-      userRole: user?.role
-    })
-    
     if (!user) return false
     
     // Sequential approval flow
@@ -197,20 +191,14 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
   }
 
   const canReject = () => {
-    console.log('canReject check:', {
-      status: leaveRequest.status,
-      user: user,
-      userRole: user?.role
-    })
-    
     if (!user) return false
-    
-    // Any approver can reject at their level or below
+
+    // Strict sequential rejection — each role can only reject at their own stage
     switch (leaveRequest.status) {
       case 'PENDING':
-        return user.role === 'MANAGER' || user.role === 'HR' || user.role === 'ADMIN'
+        return hasAssignedManager ? user.role === 'MANAGER' : user.role === 'HR'
       case 'MANAGER_APPROVED':
-        return user.role === 'HR' || user.role === 'ADMIN'
+        return user.role === 'HR'
       case 'HR_APPROVED':
         return user.role === 'ADMIN'
       default:
@@ -470,18 +458,7 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
 
 
           {/* Action Buttons */}
-          {(() => {
-            const showActions = (leaveRequest.status === 'PENDING' || leaveRequest.status === 'MANAGER_APPROVED' || leaveRequest.status === 'HR_APPROVED') && (canApprove() || canReject())
-            console.log('Action buttons visibility:', {
-              status: leaveRequest.status,
-              canApprove: canApprove(),
-              canReject: canReject(),
-              showActions,
-              user: user,
-              userRole: user?.role
-            })
-            return showActions
-          })() && (
+          {(leaveRequest.status === 'PENDING' || leaveRequest.status === 'MANAGER_APPROVED' || leaveRequest.status === 'HR_APPROVED') && (canApprove() || canReject()) && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg">

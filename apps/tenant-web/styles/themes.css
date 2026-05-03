@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════════════
    WORKSYNCPRO TENANT THEME SYSTEM
-   7 palettes · dark + light per palette
+   10 palettes · dark + light per palette (same set as admin-web)
    Applied via [data-theme="slug"] + .dark class on <html>
    Variables mapped to shadcn/ui names so all components respond.
 ═══════════════════════════════════════════════════════════════ */
@@ -521,3 +521,244 @@ html {
   --primary-hover:            #f8fafc;
   --primary-glow:             rgba(226,232,240,0.12);
 }
+
+/* ── 8. Aurora Violet (aligned with admin-web) ───────────────── */
+[data-theme='aurora-violet'] {
+  --background:               #f8f5ff;
+  --foreground:               #0c0a18;
+  --card:                     #ffffff;
+  --card-foreground:          #0c0a18;
+  --popover:                  #f3eeff;
+  --popover-foreground:       #0c0a18;
+  --primary:                  #7c3aed;
+  --primary-foreground:       #ffffff;
+  --secondary:                #f3eeff;
+  --secondary-foreground:     #0c0a18;
+  --muted:                    #f8f5ff;
+  --muted-foreground:         #7a6e92;
+  --accent:                   #7c3aed;
+  --accent-foreground:        #ffffff;
+  --destructive:              #ef4444;
+  --destructive-foreground:   #ffffff;
+  --border:                   #e4dafa;
+  --input:                    #ffffff;
+  --ring:                     #7c3aed;
+  --sidebar:                  #f3eeff;
+  --sidebar-foreground:       #0c0a18;
+  --sidebar-primary:          #7c3aed;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent:           #e4dafa;
+  --sidebar-accent-foreground: #0c0a18;
+  --sidebar-border:           #e4dafa;
+  --sidebar-ring:             #7c3aed;
+  --surface:                  #ffffff;
+  --surface-raised:           #f3eeff;
+  --text-primary:             #0c0a18;
+  --text-muted:               #7a6e92;
+  --primary-hover:            #a78bfa;
+  --primary-glow:             rgba(124,58,237,0.12);
+}
+
+[data-theme='aurora-violet'].dark {
+  --background:               #0c0a18;
+  --foreground:               #ece8f8;
+  --card:                     #15102a;
+  --card-foreground:          #ece8f8;
+  --popover:                  #1c1538;
+  --popover-foreground:       #ece8f8;
+  --primary:                  #a78bfa;
+  --primary-foreground:       #0c0a18;
+  --secondary:                #1c1538;
+  --secondary-foreground:     #ece8f8;
+  --muted:                    #15102a;
+  --muted-foreground:         #6b5e8c;
+  --accent:                   #a78bfa;
+  --accent-foreground:        #0c0a18;
+  --destructive:              #ef4444;
+  --destructive-foreground:   #f9fafb;
+  --border:                   #1d1736;
+  --input:                    #15102a;
+  --ring:                     #a78bfa;
+  --sidebar:                  #15102a;
+  --sidebar-foreground:       #ece8f8;
+  --sidebar-primary:          #a78bfa;
+  --sidebar-primary-foreground: #0c0a18;
+  --sidebar-accent:           #1c1538;
+  --sidebar-accent-foreground: #ece8f8;
+  --sidebar-border:           #1d1736;
+  --sidebar-ring:             #a78bfa;
+  --surface:                  #15102a;
+  --surface-raised:           #1c1538;
+  --text-primary:             #ece8f8;
+  --text-muted:               #6b5e8c;
+  --primary-hover:            #c4b5fd;
+  --primary-glow:             rgba(167,139,250,0.14);
+}
+
+/* ── 9. Sunset Coral (aligned with admin-web) ─────────────────── */
+[data-theme='sunset-coral'] {
+  --background:               #fff5f6;
+  --foreground:               #100a0c;
+  --card:                     #ffffff;
+  --card-foreground:          #100a0c;
+  --popover:                  #fff0f1;
+  --popover-foreground:       #100a0c;
+  --primary:                  #e11d48;
+  --primary-foreground:       #ffffff;
+  --secondary:                #fff0f1;
+  --secondary-foreground:     #100a0c;
+  --muted:                    #fff5f6;
+  --muted-foreground:         #8b6f74;
+  --accent:                   #e11d48;
+  --accent-foreground:        #ffffff;
+  --destructive:              #ef4444;
+  --destructive-foreground:   #ffffff;
+  --border:                   #fadce0;
+  --input:                    #ffffff;
+  --ring:                     #e11d48;
+  --sidebar:                  #fff0f1;
+  --sidebar-foreground:       #100a0c;
+  --sidebar-primary:          #e11d48;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent:           #fadce0;
+  --sidebar-accent-foreground: #100a0c;
+  --sidebar-border:           #fadce0;
+  --sidebar-ring:             #e11d48;
+  --surface:                  #ffffff;
+  --surface-raised:           #fff0f1;
+  --text-primary:             #100a0c;
+  --text-muted:               #8b6f74;
+  --primary-hover:            #fb7185;
+  --primary-glow:             rgba(225,29,72,0.12);
+}
+
+[data-theme='sunset-coral'].dark {
+  --background:               #100a0c;
+  --foreground:               #f8eaec;
+  --card:                     #1c1014;
+  --card-foreground:          #f8eaec;
+  --popover:                  #25151a;
+  --popover-foreground:       #f8eaec;
+  --primary:                  #fb7185;
+  --primary-foreground:       #100a0c;
+  --secondary:                #25151a;
+  --secondary-foreground:     #f8eaec;
+  --muted:                    #1c1014;
+  --muted-foreground:         #7a5c63;
+  --accent:                   #fb7185;
+  --accent-foreground:        #100a0c;
+  --destructive:              #ef4444;
+  --destructive-foreground:   #f9fafb;
+  --border:                   #261519;
+  --input:                    #1c1014;
+  --ring:                     #fb7185;
+  --sidebar:                  #1c1014;
+  --sidebar-foreground:       #f8eaec;
+  --sidebar-primary:          #fb7185;
+  --sidebar-primary-foreground: #100a0c;
+  --sidebar-accent:           #25151a;
+  --sidebar-accent-foreground: #f8eaec;
+  --sidebar-border:           #261519;
+  --sidebar-ring:             #fb7185;
+  --surface:                  #1c1014;
+  --surface-raised:           #25151a;
+  --text-primary:             #f8eaec;
+  --text-muted:               #7a5c63;
+  --primary-hover:            #fda4af;
+  --primary-glow:             rgba(251,113,133,0.14);
+}
+
+/* ── 10. Arctic Mint (aligned with admin-web) ────────────────── */
+[data-theme='arctic-mint'] {
+  --background:               #f0fbf8;
+  --foreground:               #06100e;
+  --card:                     #ffffff;
+  --card-foreground:          #06100e;
+  --popover:                  #e6f8f3;
+  --popover-foreground:       #06100e;
+  --primary:                  #0d9488;
+  --primary-foreground:       #ffffff;
+  --secondary:                #e6f8f3;
+  --secondary-foreground:     #06100e;
+  --muted:                    #f0fbf8;
+  --muted-foreground:         #6a8a83;
+  --accent:                   #0d9488;
+  --accent-foreground:        #ffffff;
+  --destructive:              #ef4444;
+  --destructive-foreground:   #ffffff;
+  --border:                   #cfeee5;
+  --input:                    #ffffff;
+  --ring:                     #0d9488;
+  --sidebar:                  #e6f8f3;
+  --sidebar-foreground:       #06100e;
+  --sidebar-primary:          #0d9488;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent:           #cfeee5;
+  --sidebar-accent-foreground: #06100e;
+  --sidebar-border:           #cfeee5;
+  --sidebar-ring:             #0d9488;
+  --surface:                  #ffffff;
+  --surface-raised:           #e6f8f3;
+  --text-primary:             #06100e;
+  --text-muted:               #6a8a83;
+  --primary-hover:            #14b8a6;
+  --primary-glow:             rgba(13,148,136,0.12);
+}
+
+[data-theme='arctic-mint'].dark {
+  --background:               #06100e;
+  --foreground:               #e6f5f2;
+  --card:                     #0a1a18;
+  --card-foreground:          #e6f5f2;
+  --popover:                  #0e2421;
+  --popover-foreground:       #e6f5f2;
+  --primary:                  #5eead4;
+  --primary-foreground:       #06100e;
+  --secondary:                #0e2421;
+  --secondary-foreground:     #e6f5f2;
+  --muted:                    #0a1a18;
+  --muted-foreground:         #4f6f68;
+  --accent:                   #5eead4;
+  --accent-foreground:        #06100e;
+  --destructive:              #ef4444;
+  --destructive-foreground:   #f9fafb;
+  --border:                   #102622;
+  --input:                    #0a1a18;
+  --ring:                     #5eead4;
+  --sidebar:                  #0a1a18;
+  --sidebar-foreground:       #e6f5f2;
+  --sidebar-primary:          #5eead4;
+  --sidebar-primary-foreground: #06100e;
+  --sidebar-accent:           #0e2421;
+  --sidebar-accent-foreground: #e6f5f2;
+  --sidebar-border:           #102622;
+  --sidebar-ring:             #5eead4;
+  --surface:                  #0a1a18;
+  --surface-raised:           #0e2421;
+  --text-primary:             #e6f5f2;
+  --text-muted:               #4f6f68;
+  --primary-hover:            #99f6e4;
+  --primary-glow:             rgba(94,234,212,0.14);
+}
+
+/* Secondary accent hues — match admin-web for gradients / polish */
+[data-theme='electric-indigo'] { --accent-secondary: #ec4899; }
+[data-theme='electric-indigo'].dark { --accent-secondary: #f472b6; }
+[data-theme='obsidian-gold'] { --accent-secondary: #ef4444; }
+[data-theme='obsidian-gold'].dark { --accent-secondary: #fb7185; }
+[data-theme='midnight-rose'] { --accent-secondary: #a855f7; }
+[data-theme='midnight-rose'].dark { --accent-secondary: #c084fc; }
+[data-theme='carbon-cyan'] { --accent-secondary: #6366f1; }
+[data-theme='carbon-cyan'].dark { --accent-secondary: #818cf8; }
+[data-theme='volcanic-slate'] { --accent-secondary: #eab308; }
+[data-theme='volcanic-slate'].dark { --accent-secondary: #facc15; }
+[data-theme='forest-ink'] { --accent-secondary: #14b8a6; }
+[data-theme='forest-ink'].dark { --accent-secondary: #5eead4; }
+[data-theme='titanium-pearl'] { --accent-secondary: #64748b; }
+[data-theme='titanium-pearl'].dark { --accent-secondary: #94a3b8; }
+[data-theme='aurora-violet'] { --accent-secondary: #ec4899; }
+[data-theme='aurora-violet'].dark { --accent-secondary: #f472b6; }
+[data-theme='sunset-coral'] { --accent-secondary: #f97316; }
+[data-theme='sunset-coral'].dark { --accent-secondary: #fb923c; }
+[data-theme='arctic-mint'] { --accent-secondary: #06b6d4; }
+[data-theme='arctic-mint'].dark { --accent-secondary: #22d3ee; }
