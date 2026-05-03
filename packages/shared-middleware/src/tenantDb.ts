@@ -1,5 +1,4 @@
 import fs from 'fs';
-import path from 'path';
 import { PrismaClient } from '@prisma/tenant-client';
 import type { Request, Response, NextFunction } from 'express';
 
@@ -7,11 +6,48 @@ import type { Request, Response, NextFunction } from 'express';
 const clientPool = new Map<string, PrismaClient>();
 
 /**
+ * Missing secrets-file fallback is **local only** and never runs in production.
+ *
+ * - `NODE_ENV === 'production'` → never use env URL fallback (always require file).
+ * - `development` / `test` → allow fallback when TENANT_DEV_DATABASE_URL or
+ *   TENANT_DATABASE_URL is set and the secrets file is missing (ENOENT).
+ * - Any other NODE_ENV (e.g. unset, staging): only if WORKSYNCPRO_LOCAL_TENANT_DB_FALLBACK=1.
+ */
+function allowMissingTenantSecretsFileFallback(): boolean {
+  const nodeEnv = process.env['NODE_ENV'];
+  if (nodeEnv === 'production') return false;
+  if (nodeEnv === 'development' || nodeEnv === 'test') return true;
+  return process.env['WORKSYNCPRO_LOCAL_TENANT_DB_FALLBACK'] === '1';
+}
+
+/**
  * Read DATABASE_URL from the tenant secrets file at:
- *   /run/secrets/tenants/{slug}.env
+ *   /run/secrets/tenants/{slug}.env (or SECRETS_DIR in dev)
  */
 function readTenantDatabaseUrl(secretsPath: string): string {
-  const content = fs.readFileSync(secretsPath, 'utf-8');
+  let content: string;
+  try {
+    content = fs.readFileSync(secretsPath, 'utf-8');
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    const fallback =
+      process.env['TENANT_DEV_DATABASE_URL']?.trim() ||
+      process.env['TENANT_DATABASE_URL']?.trim();
+    if (
+      code === 'ENOENT' &&
+      fallback &&
+      allowMissingTenantSecretsFileFallback()
+    ) {
+      const src = process.env['TENANT_DEV_DATABASE_URL']?.trim()
+        ? 'TENANT_DEV_DATABASE_URL'
+        : 'TENANT_DATABASE_URL';
+      console.warn(
+        `[tenantDb] Missing secrets file (${secretsPath}); using ${src} (local dev fallback only)`,
+      );
+      return fallback;
+    }
+    throw err;
+  }
   for (const line of content.split('\n')) {
     const trimmed = line.trim();
     if (trimmed.startsWith('DATABASE_URL=')) {
