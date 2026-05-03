@@ -1,5 +1,9 @@
 name: Run Database Migrations
 
+# Before merging migration PRs, ensure "Migration sandbox (CI)" (migrate-sandbox.yml)
+# is green — it applies migrations to disposable Postgres. This workflow applies
+# the same migrations on your production VPS via SSH.
+
 # Triggers ONLY when migration files are added or changed.
 # This runs independently of the main deploy workflow so you can
 # apply schema changes without a full app redeploy.

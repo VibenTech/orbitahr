@@ -7,7 +7,7 @@
 # What this script does:
 #   1. Pulls latest code from git
 #   2. Pulls pre-built images from GHCR (built by CI)
-#   3. Runs Prisma migrations (master DB only)
+#   3. Runs Prisma migrations (master DB + every tenant DB via migrate.sh)
 #   4. Rolling restart: backends first, then frontends
 #   5. Reloads Caddy config
 #
@@ -81,18 +81,14 @@ export IMAGE_TAG
 export REGISTRY
 export IMAGE_PREFIX
 
-# ── Run migrations ────────────────────────────────────────────────
-log "Running master DB migrations…"
-docker compose --env-file .env run --rm provisioning-engine \
-  sh -c 'bunx prisma migrate deploy --schema=/workspace/packages/prisma-master/schema.prisma' \
-  && log "Master DB migrations done." \
-  || log "WARN: Master DB migration step had no pending migrations or failed — check logs."
-
-log "Running tenant schema migrations…"
-docker compose --env-file .env run --rm tenant-api \
-  sh -c 'bunx prisma migrate deploy' \
-  && log "Tenant schema migrations done." \
-  || log "WARN: Tenant schema migration step had no pending migrations or failed — check logs."
+# ── Run migrations (master + all tenant DBs) ─────────────────────
+# deploy.sh must NOT run a single `prisma migrate deploy` in tenant-api alone —
+# that only touches one DATABASE_URL. infra/scripts/migrate.sh applies pending
+# migrations to every tenant database listed in the master Tenant table.
+log "Running database migrations (master + all tenants)…"
+WORKSYNCPRO_DIR="${DEPLOY_DIR}" bash infra/scripts/migrate.sh \
+  && log "All database migrations complete." \
+  || die "Migration failed — aborting deploy. Fix migrations and re-run."
 
 # ── Rolling restart ───────────────────────────────────────────────
 log "Restarting backends…"

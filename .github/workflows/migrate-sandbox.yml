@@ -1,0 +1,76 @@
+# ───────────────────────────────────────────────────────────────────
+# Migration sandbox (CI) — validates Prisma migrations before production
+#
+# Runs against a disposable Postgres in the workflow (no production data).
+# Applies the same migrate deploy sequence to:
+#   - a fresh master DB
+#   - two fresh tenant DBs (multi-tenant smoke)
+#   - second deploy on tenant A (idempotency)
+#
+# Use with branch protection: require this check on PRs that touch schema.
+#
+# Production migrations still run via migrate.yml / migrate.sh on your VPS;
+# this job only proves SQL applies cleanly. For a full clone of prod data,
+# use a separate staging host and the same migrate.sh with staging .env.
+# ───────────────────────────────────────────────────────────────────
+
+name: Migration sandbox (CI)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'packages/prisma-master/migrations/**'
+      - 'packages/prisma-master/schema.prisma'
+      - 'packages/prisma-tenant/migrations/**'
+      - 'packages/prisma-tenant/schema.prisma'
+      - 'infra/scripts/migrate-ci-verify.sh'
+      - '.github/workflows/migrate-sandbox.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: migrate-sandbox-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-migrations:
+    name: Ephemeral Postgres — migrate deploy
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        ports:
+          - 5432:5432
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install PostgreSQL client tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client
+
+      - name: Install repo dependencies (Prisma CLI)
+        run: bun install
+
+      - name: Run migration verification script
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: bash infra/scripts/migrate-ci-verify.sh

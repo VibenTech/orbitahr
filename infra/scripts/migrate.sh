@@ -4,10 +4,12 @@
 #
 # Usage: ./infra/scripts/migrate.sh
 #
+# Optional: WORKSYNCPRO_DIR=/path/to/worksyncpro  (defaults to ~/worksyncpro)
+#
 # What it does:
 #   1. Runs `prisma migrate deploy` on the master DB
-#   2. Queries all active tenants from master DB
-#   3. Runs `prisma migrate deploy` on every tenant DB
+#   2. Lists every non-deleted tenant with a dbName from the master DB
+#   3. Runs `prisma migrate deploy` on each tenant database (includes suspended)
 #
 # Safe to re-run — prisma migrate deploy is idempotent.
 # Only applies pending migrations; skips already-applied ones.
@@ -22,13 +24,57 @@
 # ─────────────────────────────────────────────────────────────────
 set -euo pipefail
 
-DEPLOY_DIR="${HOME}/worksyncpro"
+DEPLOY_DIR="${WORKSYNCPRO_DIR:-${HOME}/worksyncpro}"
 LOG_FILE="${DEPLOY_DIR}/logs/migrate.log"
 mkdir -p "${DEPLOY_DIR}/logs"
+
+# Colors on TTY only; migrate.log stays plain text (no ANSI).
+_use_color=0
+[[ -t 1 ]] && _use_color=1
+
+_ts() { date '+%Y-%m-%d %H:%M:%S'; }
 
 log()  { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "${LOG_FILE}"; }
 die()  { log "ERROR: $*"; exit 1; }
 warn() { log "WARN:  $*"; }
+
+# Plain line appended to log file (tenant status lines avoid tee so the file has no escape codes).
+_log_plain() { echo "["$(_ts)"] $*" >> "${LOG_FILE}"; }
+
+# Bold green: tenant DB migration succeeded (also logs plain copy to file).
+log_tenant_migrate_ok() {
+  local db="$1"
+  local detail="${2:-prisma migrate deploy completed}"
+  _log_plain "  [${db}] ✓ MIGRATION OK — ${detail}"
+  if [[ ${_use_color} -eq 1 ]]; then
+    printf '[%s]   \033[1;32m▶ %s\033[0m — \033[1;32mMIGRATION OK\033[0m — %s\n' "$(_ts)" "${db}" "${detail}"
+  else
+    echo "["$(_ts)"]   [${db}] ✓ MIGRATION OK — ${detail}"
+  fi
+}
+
+# Bold red: tenant DB migration or baseline failed (plain copy to file).
+log_tenant_migrate_fail() {
+  local db="$1"
+  local detail="$2"
+  _log_plain "  [${db}] ✗ MIGRATION FAILED — ${detail}"
+  if [[ ${_use_color} -eq 1 ]]; then
+    printf '[%s]   \033[1;31m▶ %s\033[0m — \033[1;31mMIGRATION FAILED\033[0m — %s\n' "$(_ts)" "${db}" "${detail}"
+  else
+    echo "["$(_ts)"]   [${db}] ✗ MIGRATION FAILED — ${detail}"
+  fi
+}
+
+# Baseline success (same bold-green style on TTY as migrate OK).
+log_tenant_baseline_ok() {
+  local db="$1"
+  _log_plain "  [${db}] ✓ BASELINE OK — migration history marked applied"
+  if [[ ${_use_color} -eq 1 ]]; then
+    printf '[%s]   \033[1;32m▶ %s\033[0m — \033[1;32mBASELINE OK\033[0m — prisma migrate resolve completed\n' "$(_ts)" "${db}"
+  else
+    echo "["$(_ts)"]   [${db}] ✓ BASELINE OK — migration history marked applied"
+  fi
+}
 
 log "════════════════════════════════════════"
 log "WorkSyncPro — Migration Runner"
@@ -68,31 +114,41 @@ docker compose --env-file .env run --rm --no-deps \
   && log "Master DB: up to date." \
   || die "Master DB migration failed. Aborting — no tenant migrations run."
 
-# ── Step 2: Query active tenants ──────────────────────────────────
-log "Querying active tenant databases..."
-TENANT_DBS=$(docker exec wsp-master-db psql \
-  -U "${MASTER_DB_USER}" \
-  -d worksyncpro_master \
-  -t -A \
-  -c 'SELECT "dbName" FROM "Tenant" WHERE "isActive" = true ORDER BY "createdAt";' \
-  2>/dev/null) || die "Could not query master DB for tenants."
+# ── Step 2: Query all tenant DBs (not deleted; includes suspended) ─
+log "Querying tenant databases from master…"
+TENANT_DBS_RAW=$(
+  docker exec wsp-master-db psql \
+    -U "${MASTER_DB_USER}" \
+    -d worksyncpro_master \
+    -t -A \
+    -c 'SELECT "dbName" FROM "Tenant" WHERE "deletedAt" IS NULL AND "dbName" IS NOT NULL ORDER BY "createdAt";' \
+    2>/dev/null
+) || die "Could not query master DB for tenants."
 
-if [[ -z "${TENANT_DBS}" ]]; then
-  log "No active tenants found. Migration complete."
+# Parse lines: force a trailing newline so the last db name is never dropped by `read`.
+TENANT_DB_LIST=()
+while IFS= read -r line || [[ -n "${line}" ]]; do
+  db="${line//$'\r'/}"
+  db="${db#"${db%%[![:space:]]*}"}"
+  db="${db%"${db##*[![:space:]]}"}"
+  [[ -z "${db}" ]] && continue
+  TENANT_DB_LIST+=("$db")
+done < <(printf '%s\n' "${TENANT_DBS_RAW}")
+
+if [[ ${#TENANT_DB_LIST[@]} -eq 0 ]]; then
+  log "No tenant databases found. Migration complete."
   exit 0
 fi
 
-TENANT_COUNT=$(echo "${TENANT_DBS}" | grep -c '\S' || true)
-log "Found ${TENANT_COUNT} active tenant(s)."
+log "Found ${#TENANT_DB_LIST[@]} tenant database(s) to migrate."
+log "  (order) ${TENANT_DB_LIST[*]}"
 
 # ── Step 3: Migrate each tenant DB ───────────────────────────────
 SUCCEEDED=0
 FAILED=0
 FAILED_TENANTS=()
 
-while IFS= read -r DB_NAME; do
-  [[ -z "${DB_NAME}" ]] && continue
-
+for DB_NAME in "${TENANT_DB_LIST[@]}"; do
   log "  [${DB_NAME}] Running migrations..."
   DATABASE_URL="postgresql://${TENANT_DB_USER}:${TENANT_DB_PASSWORD}@tenant-db:5432/${DB_NAME}"
 
@@ -118,8 +174,8 @@ while IFS= read -r DB_NAME; do
         bunx prisma migrate resolve --applied "$m" --schema=/workspace/packages/prisma-tenant/schema.prisma
       done' \
       2>&1 | tee -a "${LOG_FILE}" \
-      && log "  [${DB_NAME}] Baseline complete." \
-      || { warn "[${DB_NAME}] Baseline FAILED — skipping migrate deploy."; FAILED=$((FAILED + 1)); FAILED_TENANTS+=("${DB_NAME}"); continue; }
+      && log_tenant_baseline_ok "${DB_NAME}" \
+      || { log_tenant_migrate_fail "${DB_NAME}" "baseline (migrate resolve) failed — skipping deploy for this DB"; FAILED=$((FAILED + 1)); FAILED_TENANTS+=("${DB_NAME}"); continue; }
   fi
 
   if docker compose --env-file .env run --rm --no-deps \
@@ -129,24 +185,33 @@ while IFS= read -r DB_NAME; do
       tenant-api \
       sh -c 'bunx prisma migrate deploy --schema=/workspace/packages/prisma-tenant/schema.prisma' \
       2>&1 | tee -a "${LOG_FILE}"; then
-    log "  [${DB_NAME}] Done."
+    log_tenant_migrate_ok "${DB_NAME}"
     SUCCEEDED=$((SUCCEEDED + 1))
   else
-    warn "[${DB_NAME}] Migration FAILED."
+    log_tenant_migrate_fail "${DB_NAME}" "prisma migrate deploy exited with error (see log above for this DB)"
     FAILED=$((FAILED + 1))
     FAILED_TENANTS+=("${DB_NAME}")
   fi
-done <<< "${TENANT_DBS}"
+done
 
 # ── Summary ───────────────────────────────────────────────────────
 log "════════════════════════════════════════"
-log "Migration complete: ${SUCCEEDED} succeeded, ${FAILED} failed."
+_log_plain "Migration summary: ${SUCCEEDED} tenant DB(s) succeeded, ${FAILED} failed."
+if [[ ${_use_color} -eq 1 ]]; then
+  printf '[%s] Summary: \033[1;32m%s succeeded\033[0m' "$(_ts)" "${SUCCEEDED}"
+  [[ ${FAILED} -gt 0 ]] && printf ', \033[1;31m%s failed\033[0m' "${FAILED}"
+  printf '\n'
+else
+  printf '[%s] Summary: %s succeeded, %s failed.\n' "$(_ts)" "${SUCCEEDED}" "${FAILED}"
+fi
 
 if [[ ${FAILED} -gt 0 ]]; then
-  log "Failed tenants:"
-  for t in "${FAILED_TENANTS[@]}"; do
-    log "  - ${t}"
-  done
+  _log_plain "Failed tenant database(s): ${FAILED_TENANTS[*]}"
+  if [[ ${_use_color} -eq 1 ]]; then
+    printf '[%s]   \033[1;31mFailed DBs:\033[0m %s\n' "$(_ts)" "${FAILED_TENANTS[*]}"
+  else
+    echo "["$(_ts)"]   Failed DBs: ${FAILED_TENANTS[*]}"
+  fi
   log "Check logs: ${LOG_FILE}"
   exit 1
 fi
