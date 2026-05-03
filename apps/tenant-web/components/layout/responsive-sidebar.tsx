@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useState, useEffect, useLayoutEffect } from "react"
 import Link from "next/link"
 import { useRouter, usePathname } from "next/navigation"
 import { Button } from "@/components/ui/button"
@@ -33,12 +33,14 @@ import {
   User,
   ChevronLeft,
   ChevronRight,
+  Loader2,
 } from "lucide-react"
 import { useAuthStore } from "@/lib/stores/auth-store"
 import { useNavigationStore } from "@/lib/stores/navigation-store"
 import { getNavigationItemsForRole } from "@/lib/role-utils"
 import { useTenantFeatures } from "@/hooks/use-feature-flag"
 import { NotificationsPopover } from "@/components/layout/notifications-popover"
+import { getTenantDisplayName } from "@/lib/tenant-display-name"
 
 interface DashboardLayoutProps {
   children: React.ReactNode
@@ -51,6 +53,30 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const { sidebarOpen, sidebarCollapsed, toggleSidebar, toggleCollapsed } = useNavigationStore()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const { features, isLoaded } = useTenantFeatures()
+  const [resolvedTenantSlug, setResolvedTenantSlug] = useState<string | null>(null)
+  const [clientHostname, setClientHostname] = useState('')
+  const [brandReady, setBrandReady] = useState(false)
+
+  useLayoutEffect(() => {
+    setClientHostname(window.location.hostname)
+    setBrandReady(true)
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/tenant-context', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { slug?: string | null } | null) => {
+        if (cancelled || !data) return
+        setResolvedTenantSlug(data.slug ?? null)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const tenantLabel = getTenantDisplayName(clientHostname, user?.company?.name, resolvedTenantSlug)
 
   const iconMap: Record<string, any> = {
     "Dashboard": BarChart3,
@@ -106,13 +132,29 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
               {sidebarCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
             </Button>
 
-            {/* Logo */}
-            <Link href="/dashboard" className="flex items-center space-x-2">
-              <img 
-                src="/logo.png" 
-                alt="WorkSyncPro" 
-                className="h-8 w-auto"
+            {/* Brand: theme-colored spinner + product name + tenant (slug / cookie, same source as x-tenant-slug) */}
+            <Link
+              href="/dashboard"
+              aria-label="WorkSyncPro — dashboard home"
+              className="flex min-w-0 max-w-[min(100%,18rem)] sm:max-w-md items-center gap-2 sm:gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            >
+              <Loader2
+                className="h-7 w-7 shrink-0 text-primary animate-spin"
+                aria-hidden
               />
+              <div className="flex min-w-0 flex-col gap-0 leading-tight sm:flex-row sm:items-baseline sm:gap-2">
+                <span className="shrink-0 text-sm font-semibold tracking-tight text-foreground sm:text-base">
+                  WorkSyncPro
+                </span>
+                {brandReady && tenantLabel !== 'WorkSyncPro' ? (
+                  <span
+                    className="truncate text-xs font-medium text-muted-foreground sm:border-l sm:border-border sm:pl-2 sm:text-sm"
+                    title={tenantLabel}
+                  >
+                    {tenantLabel}
+                  </span>
+                ) : null}
+              </div>
             </Link>
           </div>
 
@@ -125,14 +167,19 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 {/* Hide on mobile to avoid layout issues; mobile gets its own profile section in menu */}
-                <Button variant="ghost" className="hidden lg:flex items-center space-x-3 h-auto p-2">
+                <Button
+                  variant="ghost"
+                  className="group hidden lg:flex h-auto items-center space-x-3 rounded-lg p-2 transition-colors hover:bg-muted data-[state=open]:bg-muted"
+                >
                   <div className="text-right">
-                    <p className="text-sm font-medium text-foreground">
+                    <p className="text-sm font-medium text-foreground transition-colors group-hover:text-primary group-data-[state=open]:text-primary">
                       {user?.firstName} {user?.lastName}
                     </p>
-                    <p className="text-xs text-muted-foreground capitalize">{user?.role}</p>
+                    <p className="text-xs font-medium capitalize text-muted-foreground transition-colors group-hover:text-primary group-data-[state=open]:text-primary">
+                      {user?.role}
+                    </p>
                   </div>
-                  <Avatar className="h-8 w-8">
+                  <Avatar className="h-8 w-8 ring-offset-background transition-[box-shadow] group-hover:ring-2 group-hover:ring-primary/30 group-data-[state=open]:ring-2 group-data-[state=open]:ring-primary/30">
                     <AvatarImage src={user?.avatar || "/placeholder.svg"} />
                     <AvatarFallback>
                       {user?.firstName?.[0]}
@@ -157,7 +204,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handleLogout} className="text-destructive">
+                <DropdownMenuItem variant="destructive" onClick={handleLogout}>
                   <LogOut className="mr-2 h-4 w-4" />
                   Sign Out
                 </DropdownMenuItem>
@@ -175,7 +222,19 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
              sidebarCollapsed ? "w-16" : "w-64"
            }`}
          >
-           <nav className={`flex-1 ${sidebarCollapsed ? "p-2" : "p-4"} space-y-2`}>
+           <div
+             className={`shrink-0 border-b border-border ${sidebarCollapsed ? "px-2 py-3 flex justify-center" : "px-4 py-3"}`}
+             title={tenantLabel}
+           >
+             {sidebarCollapsed ? (
+               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/15 text-primary text-sm font-bold leading-none">
+                 {tenantLabel.charAt(0).toUpperCase()}
+               </div>
+             ) : (
+               <p className="text-sm font-semibold text-foreground truncate">{tenantLabel}</p>
+             )}
+           </div>
+           <nav className={`flex-1 min-h-0 overflow-y-auto ${sidebarCollapsed ? "p-2" : "p-4"} space-y-2`}>
              {navigationItems.map((item) => (
                <Link
                  key={item.href}
@@ -210,9 +269,12 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
             {/* Mobile Header */}
             <div className="p-4 border-b border-border">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0 flex-1">
                   <span className="text-lg font-semibold">Menu</span>
+                  <p className="text-xs text-muted-foreground truncate mt-0.5" title={tenantLabel}>
+                    {tenantLabel}
+                  </p>
                 </div>
                 <Button
                   variant="ghost"

@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
-import { cookies, headers } from 'next/headers';
+import { cookies } from 'next/headers';
+import { getTenantSlugForRequest } from '@/lib/tenant-slug-for-request';
 
 const API_URL = process.env.TENANT_API_URL || 'http://localhost:4002';
 
@@ -13,17 +14,6 @@ const PUBLIC_PATHS = new Set([
   'auth/login', 'auth/signup', 'auth/register', 'auth/forgot-password',
 ]);
 
-async function resolveTenantSlug(): Promise<string | null> {
-  const h = await headers();
-  const forwardedHost = h.get('x-forwarded-host') ?? h.get('host') ?? '';
-  const hostname = forwardedHost.split(':')[0] ?? '';
-  const labels = hostname.split('.');
-  if (labels.length >= 3) return labels[0] || null;
-
-  const c = await cookies();
-  return c.get('tenant_slug')?.value ?? null;
-}
-
 async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   const { path } = await ctx.params;
   const segments = path.join('/');
@@ -36,7 +26,7 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
   });
   upstreamHeaders.delete('cookie');
 
-  const slug = await resolveTenantSlug();
+  const slug = await getTenantSlugForRequest();
   if (slug) upstreamHeaders.set('x-tenant-slug', slug);
 
   if (!PUBLIC_PATHS.has(segments)) {

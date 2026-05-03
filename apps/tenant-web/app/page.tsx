@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useInitialize, useIsAuthenticated, useIsInitialized } from "@/lib/stores/auth-store"
 import { Button } from "@/components/ui/button"
+import { getTenantDisplayName } from "@/lib/tenant-display-name"
 
 export default function TenantHome() {
   const router = useRouter()
@@ -25,14 +26,7 @@ export default function TenantHome() {
   }, [isInitialized, isAuthenticated, router])
 
   useEffect(() => {
-    // In production, slug comes from subdomain (e.g. acme.worksyncpro.com → Acme).
-    // In local dev there's no subdomain; we fall back to the default name since
-    // the slug cookie is now httpOnly (server-only) for security.
-    const parts = window.location.hostname.split(".")
-    if (parts.length >= 3) {
-      const slug = parts[0]
-      setTenantName(slug.charAt(0).toUpperCase() + slug.slice(1))
-    }
+    setTenantName(getTenantDisplayName(window.location.hostname))
   }, [])
 
   return (

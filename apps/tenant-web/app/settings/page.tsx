@@ -98,12 +98,6 @@ export default function SettingsPage() {
               <TabsTrigger
                 value="profile"
                 className="flex items-center gap-2 justify-start w-full"
-                style={{
-                  backgroundColor: activeTab === 'profile' ? '#10b981' : 'transparent',
-                  color: activeTab === 'profile' ? 'white' : 'inherit',
-                  boxShadow: activeTab === 'profile' ? '0 2px 4px rgba(16, 185, 129, 0.2)' : 'none',
-                  transform: activeTab === 'profile' ? 'translateX(4px)' : 'none'
-                }}
               >
               <User className="h-4 w-4" />
               Profile
@@ -111,12 +105,6 @@ export default function SettingsPage() {
               <TabsTrigger
                 value="departments"
                 className="flex items-center gap-2 justify-start w-full"
-                style={{
-                  backgroundColor: activeTab === 'departments' ? '#10b981' : 'transparent',
-                  color: activeTab === 'departments' ? 'white' : 'inherit',
-                  boxShadow: activeTab === 'departments' ? '0 2px 4px rgba(16, 185, 129, 0.2)' : 'none',
-                  transform: activeTab === 'departments' ? 'translateX(4px)' : 'none'
-                }}
               >
                   <Building className="h-4 w-4" />
                   Departments
@@ -124,12 +112,6 @@ export default function SettingsPage() {
               <TabsTrigger
                 value="positions"
                 className="flex items-center gap-2 justify-start w-full"
-                style={{
-                  backgroundColor: activeTab === 'positions' ? '#10b981' : 'transparent',
-                  color: activeTab === 'positions' ? 'white' : 'inherit',
-                  boxShadow: activeTab === 'positions' ? '0 2px 4px rgba(16, 185, 129, 0.2)' : 'none',
-                  transform: activeTab === 'positions' ? 'translateX(4px)' : 'none'
-                }}
               >
                 <Briefcase className="h-4 w-4" />
                 Positions
@@ -137,12 +119,6 @@ export default function SettingsPage() {
               <TabsTrigger
                 value="holidays"
                 className="flex items-center gap-2 justify-start w-full"
-                style={{
-                  backgroundColor: activeTab === 'holidays' ? '#10b981' : 'transparent',
-                  color: activeTab === 'holidays' ? 'white' : 'inherit',
-                  boxShadow: activeTab === 'holidays' ? '0 2px 4px rgba(16, 185, 129, 0.2)' : 'none',
-                  transform: activeTab === 'holidays' ? 'translateX(4px)' : 'none'
-                }}
               >
                   <CalendarDays className="h-4 w-4" />
                   Holidays
@@ -150,12 +126,6 @@ export default function SettingsPage() {
               <TabsTrigger
                 value="attendance-rules"
                 className="flex items-center gap-2 justify-start w-full"
-                style={{
-                  backgroundColor: activeTab === 'attendance-rules' ? '#10b981' : 'transparent',
-                  color: activeTab === 'attendance-rules' ? 'white' : 'inherit',
-                  boxShadow: activeTab === 'attendance-rules' ? '0 2px 4px rgba(16, 185, 129, 0.2)' : 'none',
-                  transform: activeTab === 'attendance-rules' ? 'translateX(4px)' : 'none'
-                }}
               >
                       <Clock className="h-4 w-4" />
                       Attendance Rules
@@ -164,12 +134,6 @@ export default function SettingsPage() {
                 <TabsTrigger
                   value="leave-settings"
                   className="flex items-center gap-2 justify-start w-full"
-                  style={{
-                    backgroundColor: activeTab === 'leave-settings' ? '#10b981' : 'transparent',
-                    color: activeTab === 'leave-settings' ? 'white' : 'inherit',
-                    boxShadow: activeTab === 'leave-settings' ? '0 2px 4px rgba(16, 185, 129, 0.2)' : 'none',
-                    transform: activeTab === 'leave-settings' ? 'translateX(4px)' : 'none'
-                  }}
                 >
                   <Settings className="h-4 w-4" />
                   Leave Settings

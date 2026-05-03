@@ -1,6 +1,6 @@
 "use client"
 
-import { RefreshCw } from "lucide-react"
+import { Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface BrandSpinnerProps {
@@ -15,10 +15,10 @@ export function BrandSpinner({
   textClassName = "font-serif text-xl font-semibold tracking-tight text-foreground",
 }: BrandSpinnerProps) {
   const icon = (
-    <RefreshCw
+    <Loader2
       className={cn(
-        "animate-spin shrink-0",
-        showText ? "mx-auto h-8 w-8 text-primary" : "h-8 w-8 text-inherit",
+        "animate-spin shrink-0 text-primary",
+        showText ? "mx-auto h-8 w-8" : "h-8 w-8",
         className,
       )}
     />
