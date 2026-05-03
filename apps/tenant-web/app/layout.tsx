@@ -4,7 +4,7 @@ import "./globals.css"
 import { StoreProvider } from "@/components/providers/store-provider"
 import { QueryProvider } from "@/components/providers/query-provider"
 import { ConditionalDashboardLayout } from "@/components/layout/conditional-dashboard-layout"
-import { Toaster } from "@/components/ui/toaster"
+import { Toaster } from "sonner"
 import { ThemeProvider, themeInitScript } from "@/components/theme/theme-provider"
 import { ThemeSwitcher } from "@/components/theme/theme-switcher"
 

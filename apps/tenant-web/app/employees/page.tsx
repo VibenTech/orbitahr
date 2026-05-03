@@ -8,11 +8,20 @@ import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Search, Plus, Filter, Users, Building, Mail, Phone, RefreshCw, TrendingUp, Calendar, UserCheck } from "lucide-react"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { Search, Plus, Filter, Users, Building, Mail, Phone, RefreshCw, TrendingUp, Calendar, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { useUser } from "@/lib/stores/auth-store"
 import { useEmployees, useEmployeeDepartments, useEmployeeStats, useDeleteEmployee } from "@/lib/hooks/use-employees"
-import { toast } from "sonner"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 
 export default function EmployeesPage() {
@@ -22,6 +31,7 @@ export default function EmployeesPage() {
   const [selectedRole, setSelectedRole] = useState("all")
   const [selectedStatus, setSelectedStatus] = useState("all")
   const [currentPage, setCurrentPage] = useState(1)
+  const [employeeToDelete, setEmployeeToDelete] = useState<{ id: string; name: string } | null>(null)
 
   // React Query hooks
   const { data: employees = [], isLoading: employeesLoading, error: employeesError } = useEmployees({
@@ -39,10 +49,15 @@ export default function EmployeesPage() {
   const { data: activeAdmins = [] } = useEmployees({ role: 'ADMIN', status: 'active', limit: 200 })
 
   // Handle employee deletion
-  const handleDeleteEmployee = async (employeeId: string, employeeName: string) => {
-    if (window.confirm(`Are you sure you want to delete ${employeeName}? This action cannot be undone.`)) {
-      deleteEmployeeMutation.mutate(employeeId)
-    }
+  const handleDeleteEmployee = (employeeId: string, employeeName: string) => {
+    setEmployeeToDelete({ id: employeeId, name: employeeName })
+  }
+
+  const confirmDeleteEmployee = () => {
+    if (!employeeToDelete) return
+    deleteEmployeeMutation.mutate(employeeToDelete.id, {
+      onSettled: () => setEmployeeToDelete(null),
+    })
   }
 
   // Handle search
@@ -372,16 +387,17 @@ export default function EmployeesPage() {
                             </Button>
                           </Link>
                           <Button
-                            variant="outline"
+                            variant="ghost"
                             size="sm"
+                            className="text-destructive hover:text-destructive"
                             onClick={() => handleDeleteEmployee(employee.id, `${employee.firstName} ${employee.lastName}`)}
                             disabled={deleteEmployeeMutation.isPending || (employee.role === 'ADMIN' && activeAdmins.length <= 1)}
                             title={employee.role === 'ADMIN' && activeAdmins.length <= 1 ? 'Cannot delete the last admin' : undefined}
                           >
-                            {deleteEmployeeMutation.isPending ? (
-                              <RefreshCw className="h-3 w-3 animate-spin" />
+                            {deleteEmployeeMutation.isPending && employeeToDelete?.id === employee.id ? (
+                              <RefreshCw className="h-4 w-4 animate-spin" />
                             ) : (
-                              'Delete'
+                              <Trash2 className="h-4 w-4" />
                             )}
                           </Button>
                         </div>
@@ -394,6 +410,29 @@ export default function EmployeesPage() {
           )}
         </CardContent>
       </Card>
+      <AlertDialog open={!!employeeToDelete} onOpenChange={(open) => !open && setEmployeeToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete employee?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete {employeeToDelete?.name}. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteEmployeeMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault()
+                confirmDeleteEmployee()
+              }}
+              disabled={deleteEmployeeMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteEmployeeMutation.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
