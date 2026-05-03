@@ -184,6 +184,26 @@ export function useDeleteNotification() {
   })
 }
 
+export function useMarkAllNotificationsAsRead() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async () => {
+      const response = await apiClient.markAllNotificationsAsRead()
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to mark all as read')
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.notifications() })
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to mark all as read')
+    },
+  })
+}
+
 // Attendance Mutations
 export function useCheckIn() {
   const queryClient = useQueryClient()

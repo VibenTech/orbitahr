@@ -26,8 +26,6 @@ import {
   Briefcase,
   Settings,
   TestTube,
-  Bell,
-  Search,
   Menu,
   X,
   BarChart3,
@@ -40,7 +38,7 @@ import { useAuthStore } from "@/lib/stores/auth-store"
 import { useNavigationStore } from "@/lib/stores/navigation-store"
 import { getNavigationItemsForRole } from "@/lib/role-utils"
 import { useTenantFeatures } from "@/hooks/use-feature-flag"
-import { NotificationModal, useNotifications } from "@/components/ui/notification-modal"
+import { NotificationsPopover } from "@/components/layout/notifications-popover"
 
 interface DashboardLayoutProps {
   children: React.ReactNode
@@ -52,7 +50,6 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const { user, logout } = useAuthStore()
   const { sidebarOpen, sidebarCollapsed, toggleSidebar, toggleCollapsed } = useNavigationStore()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const { notifications, unreadCount, markAsRead, markAllAsRead, deleteNotification } = useNotifications()
   const { features, isLoaded } = useTenantFeatures()
 
   const iconMap: Record<string, any> = {
@@ -121,14 +118,8 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
           {/* Right Side */}
           <div className="flex items-center space-x-3">
-            {/* Notifications */}
-            <NotificationModal
-              notifications={notifications}
-              onMarkAsRead={markAsRead}
-              onMarkAllAsRead={markAllAsRead}
-              onDelete={deleteNotification}
-              unreadCount={unreadCount}
-            />
+            {/* Notifications — click bell for dropdown */}
+            <NotificationsPopover />
 
             {/* User Menu */}
             <DropdownMenu>

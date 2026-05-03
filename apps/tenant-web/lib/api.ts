@@ -400,6 +400,12 @@ class ApiClient {
     });
   }
 
+  async markAllNotificationsAsRead(): Promise<ApiResponse<unknown>> {
+    return this.request('/api/notifications/read-all', {
+      method: 'PUT',
+    });
+  }
+
   // Enhanced Attendance endpoints with rules validation
   async checkIn(data: { 
     location?: string

@@ -240,12 +240,30 @@ model User {
   shortlistedApplications JobApplication[]       @relation("ApplicationShortlister")
   rejectedApplications    JobApplication[]       @relation("ApplicationRejector")
   conductedInterviews     Interview[]            @relation("Interviewer")
+  inAppNotifications      InAppNotification[]
   department              Department?            @relation(fields: [departmentId], references: [id])
   manager                 User?                  @relation("UserManager", fields: [managerId], references: [id])
   subordinates            User[]                 @relation("UserManager")
   position                Position?              @relation(fields: [positionId], references: [id])
 
   @@map("users")
+}
+
+model InAppNotification {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  message   String   @db.Text
+  type      String   @default("info")
+  category  String   @default("general")
+  actionUrl String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, isRead])
+  @@map("in_app_notifications")
 }
 
 model SalaryAllowance {

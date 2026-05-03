@@ -1,0 +1,80 @@
+import type { Request, Response } from 'express';
+import type { PrismaClient } from '@prisma/tenant-client';
+import { NotificationService } from '../services/notificationService';
+import { sendResponse } from '../utils/response';
+
+const notificationService = new NotificationService();
+
+function getDb(req: Request): PrismaClient {
+  return req.db as PrismaClient;
+}
+
+export class NotificationController {
+  list = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const userId = req.user?.userId;
+      if (!userId) {
+        sendResponse(res, 401, 'Unauthorized');
+        return;
+      }
+      const items = await notificationService.listForUser(userId, getDb(req));
+      sendResponse(res, 200, 'Notifications retrieved successfully', items);
+    } catch (error) {
+      sendResponse(
+        res,
+        500,
+        error instanceof Error ? error.message : 'Failed to list notifications',
+      );
+    }
+  };
+
+  markRead = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const userId = req.user?.userId;
+      const { id } = req.params;
+      if (!userId || !id) {
+        sendResponse(res, 400, 'Missing notification id');
+        return;
+      }
+      await notificationService.markAsRead(userId, id, getDb(req));
+      sendResponse(res, 200, 'Notification marked as read', { id });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Failed to update notification';
+      sendResponse(res, msg === 'Notification not found' ? 404 : 500, msg);
+    }
+  };
+
+  markAllRead = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const userId = req.user?.userId;
+      if (!userId) {
+        sendResponse(res, 401, 'Unauthorized');
+        return;
+      }
+      await notificationService.markAllRead(userId, getDb(req));
+      sendResponse(res, 200, 'All notifications marked as read');
+    } catch (error) {
+      sendResponse(
+        res,
+        500,
+        error instanceof Error ? error.message : 'Failed to mark all as read',
+      );
+    }
+  };
+
+  remove = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const userId = req.user?.userId;
+      const { id } = req.params;
+      if (!userId || !id) {
+        sendResponse(res, 400, 'Missing notification id');
+        return;
+      }
+      await notificationService.deleteForUser(userId, id, getDb(req));
+      sendResponse(res, 200, 'Notification deleted', { id });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Failed to delete notification';
+      sendResponse(res, msg === 'Notification not found' ? 404 : 500, msg);
+    }
+  };
+}
