@@ -1455,6 +1455,9 @@ class ApiClient {
     dueDate?: string;
     projectId: string;
     assignedUserIds?: string[];
+    tags?: string[];
+    estimatedHours?: number | null;
+    actualHours?: number | null;
   }): Promise<ApiResponse<any>> {
     return this.request('/api/tasks', {
       method: 'POST',
@@ -1471,6 +1474,9 @@ class ApiClient {
       priority?: string;
       dueDate?: string | null;
       assignedUserIds?: string[];
+      tags?: string[];
+      estimatedHours?: number | null;
+      actualHours?: number | null;
     },
   ): Promise<ApiResponse<any>> {
     return this.request(`/api/tasks/${taskId}`, {

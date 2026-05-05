@@ -74,6 +74,10 @@ export default function ProjectsPage() {
   const filteredDepartments = departments.filter((dept) =>
     dept.name.toLowerCase().includes(searchQuery.toLowerCase())
   )
+  const activeDepartments = departments.filter((dept) => dept.isActive !== false)
+  const filteredActiveDepartments = activeDepartments.filter((dept) =>
+    dept.name.toLowerCase().includes(searchQuery.toLowerCase())
+  )
 
   const getProjectsForDept = (deptId: string) =>
     projects.filter((p) => p.departmentId === deptId)
@@ -143,74 +147,100 @@ export default function ProjectsPage() {
 
       {/* Department Cards */}
       <div className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
-          {filteredDepartments.map((dept) => {
-            const deptProjects = getProjectsForDept(dept.id)
-            return (
-              <Card
-                key={dept.id}
-                className="hover:shadow-lg transition-shadow cursor-pointer w-full"
-                onClick={() => router.push(`/projects/spaces/${dept.id}`)}
-              >
-                <CardHeader className="pb-3">
-                  <div className="flex items-start justify-between min-w-0">
-                    <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center shrink-0">
-                      <Building2 className="w-5 h-5 text-blue-600" />
+        {activeDepartments.length === 0 ? (
+          <Card className="border-dashed">
+            <CardContent className="py-12">
+              <div className="text-center space-y-2">
+                <Building2 className="w-8 h-8 mx-auto text-muted-foreground" />
+                <p className="text-base font-medium">No departments found</p>
+                <p className="text-sm text-muted-foreground">
+                  Add at least one department to start creating and organizing projects.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        ) : filteredActiveDepartments.length === 0 ? (
+          <Card className="border-dashed">
+            <CardContent className="py-12">
+              <div className="text-center space-y-2">
+                <Search className="w-8 h-8 mx-auto text-muted-foreground" />
+                <p className="text-base font-medium">No matching spaces</p>
+                <p className="text-sm text-muted-foreground">
+                  Try a different search term to find a department.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
+            {filteredActiveDepartments.map((dept) => {
+              const deptProjects = getProjectsForDept(dept.id)
+              return (
+                <Card
+                  key={dept.id}
+                  className="hover:shadow-lg transition-shadow cursor-pointer w-full"
+                  onClick={() => router.push(`/projects/spaces/${dept.id}`)}
+                >
+                  <CardHeader className="pb-3">
+                    <div className="flex items-start justify-between min-w-0">
+                      <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center shrink-0">
+                        <Building2 className="w-5 h-5 text-blue-600" />
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0 ml-2" onClick={(e) => e.stopPropagation()}>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="sm">
+                              <MoreHorizontal className="w-4 h-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem asChild>
+                              <Link href={`/projects/spaces/${dept.id}`}>
+                                <FolderOpen className="w-4 h-4 mr-2" />
+                                View Space
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem>
+                              <Edit className="w-4 h-4 mr-2" />
+                              Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuItem>
+                              <Archive className="w-4 h-4 mr-2" />
+                              Archive
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem className="text-red-600">
+                              <Trash2 className="w-4 h-4 mr-2" />
+                              Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0 ml-2" onClick={(e) => e.stopPropagation()}>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm">
-                            <MoreHorizontal className="w-4 h-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem asChild>
-                            <Link href={`/projects/spaces/${dept.id}`}>
-                              <FolderOpen className="w-4 h-4 mr-2" />
-                              View Space
-                            </Link>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem>
-                            <Edit className="w-4 h-4 mr-2" />
-                            Edit
-                          </DropdownMenuItem>
-                          <DropdownMenuItem>
-                            <Archive className="w-4 h-4 mr-2" />
-                            Archive
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem className="text-red-600">
-                            <Trash2 className="w-4 h-4 mr-2" />
-                            Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                    <div className="min-w-0 mt-3">
+                      <CardTitle className="text-lg wrap-break-word">{dept.name}</CardTitle>
+                      <CardDescription className="text-sm wrap-break-word">{dept.description}</CardDescription>
                     </div>
-                  </div>
-                  <div className="min-w-0 mt-3">
-                    <CardTitle className="text-lg wrap-break-word">{dept.name}</CardTitle>
-                    <CardDescription className="text-sm wrap-break-word">{dept.description}</CardDescription>
-                  </div>
-                </CardHeader>
-                <CardContent className="pt-0">
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-                    <div className="flex items-center gap-4">
-                      <span className="flex items-center gap-1">
-                        <FolderOpen className="w-4 h-4 shrink-0" />
-                        <span className="wrap-break-word">{deptProjects.length} projects</span>
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Users className="w-4 h-4 shrink-0" />
-                        <span className="wrap-break-word">{dept._count?.users ?? 0} employees</span>
-                      </span>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+                      <div className="flex items-center gap-4">
+                        <span className="flex items-center gap-1">
+                          <FolderOpen className="w-4 h-4 shrink-0" />
+                          <span className="wrap-break-word">{deptProjects.length} projects</span>
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Users className="w-4 h-4 shrink-0" />
+                          <span className="wrap-break-word">{dept._count?.users ?? 0} employees</span>
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                </CardContent>
-              </Card>
-            )
-          })}
-        </div>
+                  </CardContent>
+                </Card>
+              )
+            })}
+          </div>
+        )}
       </div>
 
       {/* Create Project Dialog */}
@@ -244,7 +274,7 @@ export default function ProjectsPage() {
                   <SelectValue placeholder="Choose a department" />
                 </SelectTrigger>
                 <SelectContent>
-                  {departments.map((dept) => (
+                  {activeDepartments.map((dept) => (
                     <SelectItem key={dept.id} value={dept.id}>
                       {dept.name}
                     </SelectItem>

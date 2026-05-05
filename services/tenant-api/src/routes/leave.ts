@@ -376,6 +376,7 @@ router.get('/requests/:id', authenticateToken, validateLeaveRequestId, leaveCont
  *               $ref: '#/components/schemas/Error'
  */
 router.put('/requests/:id', authenticateToken, validateLeaveRequestId, validateUpdateLeaveRequest, leaveController.updateLeaveRequest);
+router.delete('/requests/:id', authenticateToken, validateLeaveRequestId, leaveController.deleteLeaveRequest);
 
 /**
  * @swagger

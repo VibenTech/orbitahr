@@ -34,7 +34,7 @@ import {
   BarChart3,
 } from "lucide-react"
 import { toast } from "sonner"
-import { useLeaveRequests, useLeaveStats, useBulkApproveLeaveRequests, useBulkRejectLeaveRequests, useApproveLeaveRequest } from "@/lib/hooks/use-leave"
+import { useLeaveRequests, useLeaveStats, useBulkApproveLeaveRequests, useBulkRejectLeaveRequests, useApproveLeaveRequest, useDeleteLeaveRequest } from "@/lib/hooks/use-leave"
 import { useUser } from "@/lib/stores/auth-store"
 import { LeaveRequestModal } from "./leave-request-modal"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
@@ -135,6 +135,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
   const bulkApproveMutation = useBulkApproveLeaveRequests()
   const bulkRejectMutation = useBulkRejectLeaveRequests()
   const approveLeaveRequestMutation = useApproveLeaveRequest()
+  const deleteLeaveRequestMutation = useDeleteLeaveRequest()
 
   const handleApproveRequest = async (requestId: string) => {
     try {
@@ -142,6 +143,17 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
       toast.success('Leave request approved successfully')
     } catch {
       toast.error('Failed to approve leave request')
+    }
+  }
+
+  const handleDeleteRequest = async (requestId: string) => {
+    const confirmed = window.confirm("Delete this leave request permanently?")
+    if (!confirmed) return
+
+    try {
+      await deleteLeaveRequestMutation.mutateAsync(requestId)
+    } catch {
+      // mutation handles toast errors
     }
   }
 
@@ -716,7 +728,12 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                               >
                                 <Eye className="h-3 w-3" />
                               </Button>
-                              <Button variant="outline" size="sm">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleDeleteRequest(request.id)}
+                                disabled={deleteLeaveRequestMutation.isPending}
+                              >
                                 <Trash2 className="h-3 w-3" />
                               </Button>
                             </div>

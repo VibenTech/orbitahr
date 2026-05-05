@@ -93,7 +93,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
       })
       toast.success('Leave request cancelled successfully')
     } catch (error) {
-      toast.error('Failed to cancel leave request')
+      toast.error(error instanceof Error ? error.message : 'Failed to cancel leave request')
     }
   }
 

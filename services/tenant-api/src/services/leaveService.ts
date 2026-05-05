@@ -582,14 +582,17 @@ export class LeaveService {
     }
   }
 
-  async cancelLeaveRequest(leaveRequestId: string, userId: string, db: PrismaClient, reason?: string): Promise<ApiResponse<null>> {
+  async cancelLeaveRequest(
+    leaveRequestId: string,
+    userId: string,
+    db: PrismaClient,
+    reason?: string
+  ): Promise<ApiResponse<null>> {
     try {
       const leaveRequest = await db.leaveRequest.findFirst({
         where: {
           id: leaveRequestId,
           userId,
-          user: {
-          },
           status: {
             in: ['PENDING', 'MANAGER_APPROVED', 'HR_APPROVED']
           }
@@ -597,6 +600,18 @@ export class LeaveService {
       });
 
       if (!leaveRequest) {
+        const existing = await db.leaveRequest.findFirst({
+          where: { id: leaveRequestId, userId },
+          select: { status: true }
+        });
+
+        if (existing) {
+          return {
+            success: false,
+            message: `Cannot cancel leave request in ${existing.status} status`
+          };
+        }
+
         return {
           success: false,
           message: 'Leave request not found or cannot be cancelled'
@@ -621,6 +636,66 @@ export class LeaveService {
       return {
         success: false,
         message: 'Failed to cancel leave request',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      };
+    }
+  }
+
+  async deleteLeaveRequest(
+    leaveRequestId: string,
+    actorRole: string,
+    db: PrismaClient
+  ): Promise<ApiResponse<null>> {
+    try {
+      if (actorRole !== 'ADMIN') {
+        return {
+          success: false,
+          message: 'Only admins can delete leave requests'
+        };
+      }
+
+      const leaveRequest = await db.leaveRequest.findFirst({
+        where: { id: leaveRequestId },
+        select: {
+          id: true,
+          status: true,
+          userId: true,
+          leaveTypeId: true,
+          daysRequested: true,
+        }
+      });
+
+      if (!leaveRequest) {
+        return {
+          success: false,
+          message: 'Leave request not found'
+        };
+      }
+
+      // Restore leave balance if the request had already been fully approved.
+      if (leaveRequest.status === 'APPROVED') {
+        await this.updateEmployeeLeaveBalance(
+          leaveRequest.userId,
+          leaveRequest.leaveTypeId,
+          leaveRequest.daysRequested,
+          'restore',
+          db
+        );
+      }
+
+      await db.leaveRequest.delete({
+        where: { id: leaveRequestId }
+      });
+
+      return {
+        success: true,
+        message: 'Leave request deleted successfully'
+      };
+    } catch (error) {
+      console.error('Error deleting leave request:', error);
+      return {
+        success: false,
+        message: 'Failed to delete leave request',
         error: error instanceof Error ? error.message : 'Unknown error'
       };
     }

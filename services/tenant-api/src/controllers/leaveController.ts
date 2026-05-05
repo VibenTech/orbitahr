@@ -250,6 +250,24 @@ export class LeaveController {
     }
   }
 
+  deleteLeaveRequest = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { id } = req.params as { id: string };
+      const actorRole = req.user!.role;
+
+      const result = await this.leaveService.deleteLeaveRequest(id, actorRole, getDb(req));
+
+      if (result.success) {
+        res.status(200).json(successResponse(null, result.message));
+      } else {
+        res.status(400).json(errorResponse(result.message, result.error));
+      }
+    } catch (error) {
+      console.error('Delete leave request controller error:', error);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  }
+
   approveLeaveRequest = async (req: Request, res: Response): Promise<void> => {
     try {
       const { id } = req.params as { id: string };

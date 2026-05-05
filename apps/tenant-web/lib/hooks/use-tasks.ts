@@ -83,6 +83,9 @@ export function useCreateTask(projectId: string) {
       priority?: string
       dueDate?: string
       assignedUserIds?: string[]
+      tags?: string[]
+      estimatedHours?: number | null
+      actualHours?: number | null
     }) => apiClient.createTask({ ...data, projectId }),
     onSuccess: (res) => {
       if (!res.success) throw new Error(res.message)
@@ -108,6 +111,9 @@ export function useUpdateTask(projectId: string) {
         priority?: string
         dueDate?: string | null
         assignedUserIds?: string[]
+        tags?: string[]
+        estimatedHours?: number | null
+        actualHours?: number | null
       }
     }) => apiClient.updateTask(taskId, data),
     onMutate: async ({ taskId, data }) => {

@@ -65,7 +65,9 @@ function normalizeTask(t: any) {
     dueDate: t.dueDate ? t.dueDate.slice(0, 10) : "",
     assignees: (t.users ?? []).map((u: any) => `${u.user.firstName} ${u.user.lastName}`),
     comments: t.comments ?? [],
-    tags: [],
+    tags: t.tags ?? [],
+    estimatedHours: t.estimatedHours ?? null,
+    actualHours: t.actualHours ?? null,
     createdAt: t.createdAt ?? "",
     updatedAt: t.updatedAt ?? "",
   }
@@ -129,6 +131,10 @@ export function KanbanTab({ projectId, tasks, tasksLoading }: Props) {
   const queryClient = useQueryClient()
   const project = queryClient.getQueryData<any>(["project", projectId])
   const columns: KanbanColumn[] = project?.kanbanColumns ?? []
+  const availableAssignees = (project?.users ?? []).map((member: any) => ({
+    id: member.user.id,
+    name: `${member.user.firstName} ${member.user.lastName}`.trim(),
+  }))
 
   const updateColumns = useUpdateKanbanColumns(projectId)
   const updateTask = useUpdateTask(projectId)
@@ -439,6 +445,7 @@ export function KanbanTab({ projectId, tasks, tasksLoading }: Props) {
         isOpen={!!selectedTask}
         onClose={() => setSelectedTask(null)}
         availableStatuses={columns.map((c) => ({ id: c.id, label: c.label }))}
+        availableAssignees={availableAssignees}
         projectId={projectId}
         onDelete={(taskId) => {
           deleteTask.mutate(taskId)

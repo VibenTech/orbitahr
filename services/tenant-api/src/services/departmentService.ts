@@ -102,14 +102,29 @@ export class DepartmentService {
   async deleteDepartment(departmentId: string, db: PrismaClient): Promise<ApiResponse<null>> {
     const existing = await db.department.findUnique({
       where: { id: departmentId },
-      include: { _count: { select: { users: true } } } as any,
+      include: { _count: { select: { users: true, projects: true, positions: true } } } as any,
     });
     if (!existing) return { success: false, message: 'Department not found' };
     if ((existing as any)._count?.users > 0) {
       return { success: false, message: 'Cannot delete department with users. Please reassign users first.' };
     }
-    await db.department.update({ where: { id: departmentId }, data: { isActive: false } as any });
-    return { success: true, message: 'Department deleted successfully' };
+
+    await db.$transaction(async (tx) => {
+      // Remove projects under this department. Project -> tasks/comments/task_users
+      // are deleted automatically via existing onDelete: Cascade relations.
+      await tx.project.deleteMany({ where: { departmentId } });
+
+      // Deactivate and detach positions that belonged to the deleted department.
+      await tx.position.updateMany({
+        where: { departmentId },
+        data: { isActive: false, departmentId: null } as any,
+      });
+
+      // Soft delete department itself.
+      await tx.department.update({ where: { id: departmentId }, data: { isActive: false } as any });
+    });
+
+    return { success: true, message: 'Department deleted successfully with related records cleanup' };
   }
 
   async getDepartmentManagers(db: PrismaClient): Promise<ApiResponse<unknown[]>> {

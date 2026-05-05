@@ -29,11 +29,18 @@ interface RawTask {
   assignees?: string[]
   users?: { user: { firstName: string; lastName: string; id: string } }[]
   comments?: {
-    id: string; user: string; message: string; timestamp: string
+    id: string
+    user?: string | { id?: string; firstName?: string; lastName?: string }
+    message?: string
+    content?: string
+    timestamp?: string
+    createdAt?: string
     parentCommentId?: string; reactions?: any[]
   }[]
   timeEstimate?: string | null
   trackedTime?: string | null
+  estimatedHours?: number | null
+  actualHours?: number | null
   tags?: string[]
   relationships?: any[]
   createdAt?: string
@@ -46,6 +53,7 @@ interface TaskDetailModalProps {
   onClose: () => void
   onDelete: (taskId: string) => void
   availableStatuses?: { id: string; label: string }[]
+  availableAssignees?: { id: string; name: string }[]
   projectId: string
 }
 
@@ -66,8 +74,27 @@ function getPriority(p: string) {
 function fmtDate(d?: string | null) {
   if (!d) return null
   try {
+    const dateOnly = d.slice(0, 10)
+    const [year, month, day] = dateOnly.split("-").map(Number)
+    if (year && month && day) {
+      return new Date(year, month - 1, day).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      })
+    }
     return new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
   } catch { return d }
+}
+
+function toDateInputValue(d?: string | null) {
+  return d ? d.slice(0, 10) : ""
+}
+
+function toApiDueDate(dateOnly: string) {
+  if (!dateOnly) return null
+  // Persist a stable datetime to avoid timezone shifting on reload.
+  return `${dateOnly}T12:00:00.000Z`
 }
 
 function fmtTime(ts?: string | null) {
@@ -77,6 +104,60 @@ function fmtTime(ts?: string | null) {
       month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true,
     })
   } catch { return ts }
+}
+
+function getCommentAuthorName(user?: string | { firstName?: string; lastName?: string }) {
+  if (!user) return "Unknown User"
+  if (typeof user === "string") return user
+  const name = [user.firstName, user.lastName].filter(Boolean).join(" ").trim()
+  return name || "Unknown User"
+}
+
+function getCommentMessage(comment: { message?: string; content?: string }) {
+  return comment.message ?? comment.content ?? ""
+}
+
+function getCommentTimestamp(comment: { timestamp?: string; createdAt?: string }) {
+  return comment.timestamp ?? comment.createdAt ?? null
+}
+
+const TASK_META_MARKER = "\n\n---task-meta---\n"
+
+function parseTaskMeta(description?: string | null) {
+  const raw = description ?? ""
+  const markerIndex = raw.indexOf(TASK_META_MARKER)
+  if (markerIndex === -1) {
+    return {
+      description: raw,
+      meta: { tags: [] as string[], estimatedHours: null as number | null, actualHours: null as number | null },
+    }
+  }
+
+  const visibleDescription = raw.slice(0, markerIndex)
+  const metaRaw = raw.slice(markerIndex + TASK_META_MARKER.length).trim()
+
+  try {
+    const parsed = JSON.parse(metaRaw)
+    return {
+      description: visibleDescription,
+      meta: {
+        tags: Array.isArray(parsed.tags) ? parsed.tags.map((t: unknown) => String(t).trim()).filter(Boolean) : [],
+        estimatedHours: typeof parsed.estimatedHours === "number" ? parsed.estimatedHours : null,
+        actualHours: typeof parsed.actualHours === "number" ? parsed.actualHours : null,
+      },
+    }
+  } catch {
+    return {
+      description: raw,
+      meta: { tags: [] as string[], estimatedHours: null as number | null, actualHours: null as number | null },
+    }
+  }
+}
+
+function buildDescriptionWithMeta(description: string, meta: { tags: string[]; estimatedHours: number | null; actualHours: number | null }) {
+  const normalizedDescription = description.trimEnd()
+  const serializedMeta = JSON.stringify(meta)
+  return `${normalizedDescription}${TASK_META_MARKER}${serializedMeta}`
 }
 
 // ── Inline editable title (single line) ──────────────────────────────────────
@@ -202,12 +283,18 @@ export function TaskDetailModal({
   onClose,
   onDelete,
   availableStatuses,
+  availableAssignees = [],
   projectId,
 }: TaskDetailModalProps) {
   const updateTask = useUpdateTask(projectId)
   const addComment = useAddComment(projectId)
 
   const [localTask, setLocalTask] = useState<RawTask | null>(task)
+  const [taskMeta, setTaskMeta] = useState<{ tags: string[]; estimatedHours: number | null; actualHours: number | null }>({
+    tags: [],
+    estimatedHours: null,
+    actualHours: null,
+  })
   const [newComment, setNewComment] = useState("")
   const [replyTo, setReplyTo]     = useState<{ id: string; user: string } | null>(null)
   const [replyText, setReplyText] = useState("")
@@ -215,7 +302,21 @@ export function TaskDetailModal({
 
   // Sync from parent (SSE / cache refresh)
   useEffect(() => {
-    if (task) setLocalTask({ ...task })
+    if (task) {
+      const parsed = parseTaskMeta(task.description)
+      setLocalTask({
+        ...task,
+        description: parsed.description,
+        tags: task.tags?.length ? task.tags : parsed.meta.tags,
+        estimatedHours: task.estimatedHours ?? parsed.meta.estimatedHours,
+        actualHours: task.actualHours ?? parsed.meta.actualHours,
+      })
+      setTaskMeta({
+        tags: task.tags?.length ? task.tags : parsed.meta.tags,
+        estimatedHours: task.estimatedHours ?? parsed.meta.estimatedHours,
+        actualHours: task.actualHours ?? parsed.meta.actualHours,
+      })
+    }
   }, [task])
 
   // ── Auto-save ─────────────────────────────────────────────────────────────
@@ -224,6 +325,8 @@ export function TaskDetailModal({
     (patch: {
       title?: string; description?: string; status?: string
       priority?: string; dueDate?: string | null
+      assignedUserIds?: string[]
+      taskMeta?: { tags: string[]; estimatedHours: number | null; actualHours: number | null }
     }) => {
       if (!localTask) return
       setLocalTask((prev) => (prev ? { ...prev, ...patch } : prev))
@@ -231,10 +334,17 @@ export function TaskDetailModal({
 
       const apiPatch: Record<string, any> = {}
       if (patch.title       !== undefined) apiPatch.title       = patch.title
-      if (patch.description !== undefined) apiPatch.description = patch.description || undefined
+      const nextDescriptionBase = patch.description !== undefined ? patch.description : (localTask.description ?? "")
+      const nextMeta = patch.taskMeta ?? taskMeta
+
+      if (patch.description !== undefined || patch.taskMeta !== undefined) {
+        apiPatch.description = buildDescriptionWithMeta(nextDescriptionBase, nextMeta)
+      }
       if (patch.status      !== undefined) apiPatch.status      = patch.status
       if (patch.priority    !== undefined) apiPatch.priority    = patch.priority.toUpperCase()
       if ("dueDate" in patch)              apiPatch.dueDate     = patch.dueDate || null
+      if (patch.assignedUserIds !== undefined) apiPatch.assignedUserIds = patch.assignedUserIds
+      if (patch.taskMeta !== undefined) setTaskMeta(patch.taskMeta)
 
       updateTask.mutate(
         { taskId: localTask.id, data: apiPatch },
@@ -244,7 +354,7 @@ export function TaskDetailModal({
         },
       )
     },
-    [localTask, task, updateTask],
+    [localTask, task, taskMeta, updateTask],
   )
 
   // ── Comments ──────────────────────────────────────────────────────────────
@@ -271,12 +381,45 @@ export function TaskDetailModal({
   const assignees    = localTask.assignees ?? []
   const topComments  = (localTask.comments ?? []).filter((c) => !c.parentCommentId)
   const getReplies   = (id: string) => (localTask.comments ?? []).filter((c) => c.parentCommentId === id)
+  const currentAssigneeIds = (localTask.users ?? []).map((u) => u.user.id)
+
+  const handleToggleAssignee = (userId: string) => {
+    const nextAssigneeIds = currentAssigneeIds.includes(userId)
+      ? currentAssigneeIds.filter((id) => id !== userId)
+      : [...currentAssigneeIds, userId]
+
+    const nextUsers = nextAssigneeIds
+      .map((id) => {
+        const option = availableAssignees.find((a) => a.id === id)
+        if (!option) return null
+        const [firstName, ...rest] = option.name.split(" ")
+        return { user: { id, firstName: firstName || option.name, lastName: rest.join(" ") } }
+      })
+      .filter(Boolean) as { user: { firstName: string; lastName: string; id: string } }[]
+
+    setLocalTask((prev) => (prev
+      ? { ...prev, users: nextUsers, assignees: nextUsers.map((u) => `${u.user.firstName} ${u.user.lastName}`.trim()) }
+      : prev))
+    save({ assignedUserIds: nextAssigneeIds })
+  }
+
+  const updateTags = (value: string) => {
+    const nextTags = value
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter(Boolean)
+    setLocalTask((prev) => (prev ? { ...prev, tags: nextTags } : prev))
+    save({ taskMeta: { ...taskMeta, tags: nextTags } })
+  }
+
+  const estimateValue = localTask.timeEstimate ?? (localTask.estimatedHours != null ? `${localTask.estimatedHours}` : "")
+  const trackedValue = localTask.trackedTime ?? (localTask.actualHours != null ? `${localTask.actualHours}` : "")
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent
         showCloseButton={false}
-        className="max-w-5xl max-h-[92vh] p-0 overflow-hidden flex flex-col gap-0"
+        className="max-w-[1200px] w-[96vw] max-h-[92vh] p-0 overflow-hidden flex flex-col gap-0"
       >
         {/* Visually hidden title for screen-reader accessibility */}
         <DialogTitle className="sr-only">Task: {localTask.title}</DialogTitle>
@@ -452,21 +595,21 @@ export function TaskDetailModal({
                     <div className="group flex gap-3 items-start">
                       <Avatar className="w-8 h-8 shrink-0">
                         <AvatarFallback className="bg-green-100 text-green-700 text-xs font-bold">
-                          {comment.user.split(" ").map((n) => n[0]).join("")}
+                          {getCommentAuthorName(comment.user).split(" ").map((n) => n[0]).join("")}
                         </AvatarFallback>
                       </Avatar>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-baseline gap-2 mb-1">
-                          <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">{comment.user}</span>
-                          <span className="text-xs text-gray-400">{fmtTime(comment.timestamp)}</span>
+                          <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">{getCommentAuthorName(comment.user)}</span>
+                          <span className="text-xs text-gray-400">{fmtTime(getCommentTimestamp(comment))}</span>
                         </div>
                         <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap wrap-break-word">
-                          {comment.message}
+                          {getCommentMessage(comment)}
                         </p>
                         <div className="flex items-center gap-3 mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
                           <button
                             className="text-xs text-gray-500 hover:text-blue-600 flex items-center gap-1"
-                            onClick={() => setReplyTo({ id: comment.id, user: comment.user })}
+                            onClick={() => setReplyTo({ id: comment.id, user: getCommentAuthorName(comment.user) })}
                           >
                             <MessageSquare className="w-3 h-3" /> Reply
                           </button>
@@ -484,16 +627,16 @@ export function TaskDetailModal({
                           <div key={r.id} className="flex gap-2 items-start">
                             <Avatar className="w-6 h-6 shrink-0">
                               <AvatarFallback className="bg-purple-100 text-purple-700 text-[10px]">
-                                {r.user.split(" ").map((n) => n[0]).join("")}
+                                {getCommentAuthorName(r.user).split(" ").map((n) => n[0]).join("")}
                               </AvatarFallback>
                             </Avatar>
                             <div className="min-w-0">
                               <div className="flex items-baseline gap-2 mb-0.5">
-                                <span className="text-xs font-semibold text-gray-900 dark:text-gray-100">{r.user}</span>
-                                <span className="text-xs text-gray-400">{fmtTime(r.timestamp)}</span>
+                                <span className="text-xs font-semibold text-gray-900 dark:text-gray-100">{getCommentAuthorName(r.user)}</span>
+                                <span className="text-xs text-gray-400">{fmtTime(getCommentTimestamp(r))}</span>
                               </div>
                               <p className="text-xs text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap wrap-break-word">
-                                {r.message}
+                                {getCommentMessage(r)}
                               </p>
                             </div>
                           </div>
@@ -540,7 +683,7 @@ export function TaskDetailModal({
           </div>
 
           {/* ── Right sidebar: properties ─────────────────────────────── */}
-          <div className="w-64 shrink-0 border-l border-gray-200 dark:border-gray-700 overflow-y-auto px-4 py-5 bg-gray-50/50 dark:bg-gray-900/20">
+          <div className="w-72 shrink-0 border-l border-gray-200 dark:border-gray-700 overflow-y-auto px-4 py-5 bg-gray-50/50 dark:bg-gray-900/20">
             <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-3">
               Properties
             </p>
@@ -587,22 +730,37 @@ export function TaskDetailModal({
 
             {/* Assignees */}
             <PropRow icon={<User className="w-3 h-3" />} label="Assignees">
-              {assignees.length === 0 ? (
-                <span className="text-xs text-gray-400">None</span>
-              ) : (
-                <div className="flex flex-wrap gap-1">
-                  {assignees.map((a, i) => (
-                    <div key={i} className="flex items-center gap-1 text-xs bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full px-2 py-0.5">
-                      <Avatar className="w-4 h-4">
-                        <AvatarFallback className="text-[9px] bg-blue-100 text-blue-700">
-                          {a.split(" ").map((n) => n[0]).join("")}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span>{a}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <div className="space-y-2">
+                {availableAssignees.length === 0 ? (
+                  <span className="text-xs text-gray-400">No project members available</span>
+                ) : (
+                  <div className="space-y-1.5">
+                    {availableAssignees.map((assignee) => {
+                      const checked = currentAssigneeIds.includes(assignee.id)
+                      return (
+                        <label key={assignee.id} className="flex items-center gap-2 text-xs cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => handleToggleAssignee(assignee.id)}
+                            className="h-3.5 w-3.5 rounded border-gray-300"
+                          />
+                          <span className={checked ? "font-medium text-gray-800 dark:text-gray-200" : "text-gray-600 dark:text-gray-400"}>
+                            {assignee.name}
+                          </span>
+                        </label>
+                      )
+                    })}
+                  </div>
+                )}
+                {assignees.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {assignees.map((a, i) => (
+                      <Badge key={`${a}-${i}`} variant="secondary" className="text-xs px-1.5 py-0">{a}</Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
             </PropRow>
 
             {/* Due Date */}
@@ -613,8 +771,8 @@ export function TaskDetailModal({
                 </span>
                 <input
                   type="date"
-                  value={localTask.dueDate?.slice(0, 10) ?? ""}
-                  onChange={(e) => save({ dueDate: e.target.value || null })}
+                  value={toDateInputValue(localTask.dueDate)}
+                  onChange={(e) => save({ dueDate: toApiDueDate(e.target.value) })}
                   className="w-5 h-5 opacity-0 absolute cursor-pointer"
                 />
                 <span className="text-[10px] text-gray-400 group-hover/date:text-blue-500">✎</span>
@@ -623,27 +781,60 @@ export function TaskDetailModal({
 
             {/* Time estimate */}
             <PropRow icon={<Clock className="w-3 h-3" />} label="Estimate">
-              <span className="text-xs text-gray-600 dark:text-gray-400">
-                {localTask.timeEstimate ?? <span className="text-gray-400">No estimate</span>}
-              </span>
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                defaultValue={estimateValue}
+                placeholder="Hours"
+                onBlur={(e) => {
+                  const raw = e.target.value.trim()
+                  const next = raw === "" ? null : Number(raw)
+                  if (raw !== "" && Number.isNaN(next)) return
+                  setLocalTask((prev) => (prev ? { ...prev, timeEstimate: raw || null, estimatedHours: next } : prev))
+                  save({ taskMeta: { ...taskMeta, estimatedHours: next } })
+                }}
+                className="h-7 w-20 rounded border border-gray-300 bg-white px-2 text-xs"
+              />
             </PropRow>
 
             {/* Tracked time */}
             <PropRow icon={<Clock className="w-3 h-3 opacity-40" />} label="Tracked">
-              <span className="text-xs text-gray-600 dark:text-gray-400">{localTask.trackedTime ?? "0h"}</span>
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                defaultValue={trackedValue}
+                placeholder="Hours"
+                onBlur={(e) => {
+                  const raw = e.target.value.trim()
+                  const next = raw === "" ? null : Number(raw)
+                  if (raw !== "" && Number.isNaN(next)) return
+                  setLocalTask((prev) => (prev ? { ...prev, trackedTime: raw || null, actualHours: next } : prev))
+                  save({ taskMeta: { ...taskMeta, actualHours: next } })
+                }}
+                className="h-7 w-20 rounded border border-gray-300 bg-white px-2 text-xs"
+              />
             </PropRow>
 
             {/* Tags */}
             <PropRow icon={<span className="text-[11px] font-bold text-gray-500">#</span>} label="Tags">
-              {(localTask.tags ?? []).length === 0
-                ? <span className="text-xs text-gray-400">None</span>
-                : (
-                    <div className="flex flex-wrap gap-1">
-                      {(localTask.tags ?? []).map((tag, i) => (
-                        <Badge key={i} variant="secondary" className="text-xs px-1.5 py-0">{tag}</Badge>
-                      ))}
-                    </div>
-                  )}
+              <div className="space-y-2">
+                <input
+                  type="text"
+                  defaultValue={(localTask.tags ?? []).join(", ")}
+                  placeholder="tag1, tag2"
+                  onBlur={(e) => updateTags(e.target.value)}
+                  className="h-7 w-full rounded border border-gray-300 bg-white px-2 text-xs"
+                />
+                {(localTask.tags ?? []).length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {(localTask.tags ?? []).map((tag, i) => (
+                      <Badge key={i} variant="secondary" className="text-xs px-1.5 py-0">{tag}</Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
             </PropRow>
 
             {/* Relationships */}
