@@ -5,17 +5,47 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Search, Users, Mail, Phone, RefreshCw, AlertTriangle } from "lucide-react"
 import { useUser } from "@/lib/stores/auth-store"
-import { useTeamMembers } from "@/lib/hooks/use-employees"
+import { useTeamMembers, useEmployees, useEmployeeManagers } from "@/lib/hooks/use-employees"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { ProtectedRoute } from "@/components/auth/protected-route-v2"
+import { ClientOnly } from "@/components/client-only"
 
-export default function TeamPage() {
+function TeamContent() {
   const user = useUser()
   const [searchTerm, setSearchTerm] = useState("")
+  const [selectedAssigneeId, setSelectedAssigneeId] = useState("me")
+  const isManager = user?.role === "MANAGER"
+  const canSelectAssignee = user?.role === "ADMIN" || user?.role === "HR"
+  const assigneeId = selectedAssigneeId === "me" ? user?.id : selectedAssigneeId
 
-  const { data: teamMembers = [], isLoading, error, refetch } = useTeamMembers(user?.id || "")
+  const { data: assignableLeads = [] } = useEmployeeManagers()
+  const {
+    data: managerTeamMembers = [],
+    isLoading: managerLoading,
+    error: managerError,
+    refetch: refetchManager,
+  } = useTeamMembers(user?.id || "")
+  const {
+    data: selectedAssigneeMembers = [],
+    isLoading: selectedAssigneeLoading,
+    error: selectedAssigneeError,
+    refetch: refetchSelectedAssignee,
+  } = useEmployees(
+    assigneeId
+      ? {
+          manager: assigneeId,
+          limit: 200,
+        }
+      : {},
+  )
+  const teamMembers = isManager ? managerTeamMembers : selectedAssigneeMembers
+  const isLoading = isManager ? managerLoading : selectedAssigneeLoading
+  const error = isManager ? managerError : selectedAssigneeError
+  const refetch = isManager ? refetchManager : refetchSelectedAssignee
 
   const filtered = teamMembers.filter((m: any) => {
     const name = `${m.firstName} ${m.lastName}`.toLowerCase()
@@ -71,10 +101,38 @@ export default function TeamPage() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">My Team</h1>
           <p className="text-muted-foreground mt-1">
-            {teamMembers.length} direct report{teamMembers.length !== 1 ? "s" : ""}
+            {teamMembers.length} assigned employee{teamMembers.length !== 1 ? "s" : ""}
           </p>
         </div>
       </div>
+
+      {canSelectAssignee && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">View Assigned Employees By Lead</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="max-w-md space-y-2">
+              <p className="text-sm text-muted-foreground">
+                Select a manager, HR, or admin to view the employees assigned to them.
+              </p>
+              <Select value={selectedAssigneeId} onValueChange={setSelectedAssigneeId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select lead" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="me">My Assignments</SelectItem>
+                  {assignableLeads.map((lead) => (
+                    <SelectItem key={lead.id} value={lead.id}>
+                      {lead.firstName} {lead.lastName} ({lead.role})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -85,7 +143,7 @@ export default function TeamPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{teamMembers.length}</div>
-            <p className="text-xs text-muted-foreground">Direct reports</p>
+            <p className="text-xs text-muted-foreground">Assigned employees</p>
           </CardContent>
         </Card>
         <Card>
@@ -216,5 +274,15 @@ export default function TeamPage() {
         </CardContent>
       </Card>
     </div>
+  )
+}
+
+export default function TeamPage() {
+  return (
+    <ProtectedRoute>
+      <ClientOnly>
+        <TeamContent />
+      </ClientOnly>
+    </ProtectedRoute>
   )
 }

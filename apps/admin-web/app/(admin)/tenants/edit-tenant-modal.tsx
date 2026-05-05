@@ -35,6 +35,14 @@ export function EditTenantModal({ tenant, onClose, onUpdated }: Props) {
     }));
   };
 
+  const enableAllFeatures = () => {
+    setForm((prev) => ({ ...prev, features: [...FEATURES] }));
+  };
+
+  const clearAllFeatures = () => {
+    setForm((prev) => ({ ...prev, features: [] }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -108,7 +116,17 @@ export function EditTenantModal({ tenant, onClose, onUpdated }: Props) {
             </div>
 
             <div>
-              <label className="admin-label">Features</label>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+                <label className="admin-label">Features</label>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <button type="button" className="admin-btn admin-btn-ghost" onClick={enableAllFeatures}>
+                    Enable all
+                  </button>
+                  <button type="button" className="admin-btn admin-btn-ghost" onClick={clearAllFeatures}>
+                    Clear all
+                  </button>
+                </div>
+              </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.125rem' }}>
                 {FEATURES.map((f) => (
                   <button

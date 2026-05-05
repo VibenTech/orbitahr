@@ -34,7 +34,7 @@ import {
   BarChart3,
 } from "lucide-react"
 import { toast } from "sonner"
-import { useLeaveRequests, useLeaveStats, useBulkApproveLeaveRequests, useBulkRejectLeaveRequests } from "@/lib/hooks/use-leave"
+import { useLeaveRequests, useLeaveStats, useBulkApproveLeaveRequests, useBulkRejectLeaveRequests, useApproveLeaveRequest } from "@/lib/hooks/use-leave"
 import { useUser } from "@/lib/stores/auth-store"
 import { LeaveRequestModal } from "./leave-request-modal"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
@@ -60,6 +60,7 @@ interface LeaveRequest {
     firstName: string
     lastName: string
     email: string
+    managerId?: string | null
     department?: {
       name: string
     }
@@ -133,6 +134,16 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
   
   const bulkApproveMutation = useBulkApproveLeaveRequests()
   const bulkRejectMutation = useBulkRejectLeaveRequests()
+  const approveLeaveRequestMutation = useApproveLeaveRequest()
+
+  const handleApproveRequest = async (requestId: string) => {
+    try {
+      await approveLeaveRequestMutation.mutateAsync({ id: requestId, comments: 'Approved by Admin' })
+      toast.success('Leave request approved successfully')
+    } catch {
+      toast.error('Failed to approve leave request')
+    }
+  }
 
   // Filter requests based on search term
   const filteredRequests = allLeaveRequests.filter((request: LeaveRequest) => {
@@ -759,15 +770,41 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                               {request.reason}
                             </div>
                           </div>
-                          <div className="flex items-center space-x-2">
-                            <Button variant="outline" size="sm">
-                              <CheckCircle className="mr-2 h-3 w-3" />
-                              Approve
-                            </Button>
-                            <Button variant="outline" size="sm">
-                              <XCircle className="mr-2 h-3 w-3" />
-                              Reject
-                            </Button>
+                          <div className="flex flex-col items-end gap-2">
+                            {request.status === 'PENDING' && Boolean(request.employee?.managerId) && (
+                              <Badge className="bg-yellow-100 text-yellow-800">Waiting for Manager</Badge>
+                            )}
+                            {request.status === 'PENDING' && !request.employee?.managerId && (
+                              <Badge className="bg-yellow-100 text-yellow-800">Waiting for HR</Badge>
+                            )}
+                            {request.status === 'MANAGER_APPROVED' && (
+                              <Badge className="bg-blue-100 text-blue-800">Waiting for HR</Badge>
+                            )}
+                            {request.status === 'HR_APPROVED' && (
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleApproveRequest(request.id)}
+                                  disabled={approveLeaveRequestMutation.isPending}
+                                >
+                                  {approveLeaveRequestMutation.isPending ? (
+                                    <RefreshCw className="mr-2 h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <CheckCircle className="mr-2 h-3 w-3" />
+                                  )}
+                                  Approve
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleViewRequest(request)}
+                                >
+                                  <XCircle className="mr-2 h-3 w-3" />
+                                  Reject
+                                </Button>
+                              </div>
+                            )}
                           </div>
                         </div>
                       </CardContent>

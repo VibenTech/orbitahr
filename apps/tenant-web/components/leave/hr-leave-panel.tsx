@@ -370,7 +370,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
             Export
           </Button>
           <Button size="sm" asChild>
-            <Link href="/settings?section=leave-settings">
+            <Link href="/leave/types">
               <UserPlus className="mr-2 h-4 w-4" />
               Manage Leave Types
             </Link>

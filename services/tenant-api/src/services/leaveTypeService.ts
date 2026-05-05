@@ -26,13 +26,25 @@ export interface LeaveTypeFilters {
 
 export class LeaveTypeService {
   async createLeaveType(data: CreateLeaveTypeData, db: PrismaClient): Promise<ApiResponse<unknown>> {
-    const existing = await db.leaveType.findFirst({ where: { name: data.name } });
+    const normalizedName = data.name.trim();
+    const normalizedDescription = data.description?.trim() || undefined;
+    if (normalizedName.length < 2 || normalizedName.length > 100) {
+      return { success: false, message: 'Leave type name must be between 2 and 100 characters' };
+    }
+    if (typeof data.maxDaysPerYear !== 'number' || data.maxDaysPerYear < 1 || data.maxDaysPerYear > 365) {
+      return { success: false, message: 'Max days per year must be between 1 and 365' };
+    }
+    if (normalizedDescription && normalizedDescription.length > 500) {
+      return { success: false, message: 'Description must be at most 500 characters' };
+    }
+
+    const existing = await db.leaveType.findFirst({ where: { name: normalizedName } });
     if (existing) return { success: false, message: 'Leave type with this name already exists' };
 
     const leaveType = await db.leaveType.create({
       data: {
-        name: data.name,
-        description: data.description,
+        name: normalizedName,
+        description: normalizedDescription,
         maxDaysPerYear: data.maxDaysPerYear,
         isPaid: data.isPaid,
         requiresApproval: data.requiresApproval,
@@ -66,12 +78,35 @@ export class LeaveTypeService {
     const existing = await db.leaveType.findUnique({ where: { id } });
     if (!existing) return { success: false, message: 'Leave type not found' };
 
-    if (data.name && data.name !== existing.name) {
-      const duplicate = await db.leaveType.findFirst({ where: { name: data.name, id: { not: id } } });
+    const normalizedName = data.name?.trim();
+    const normalizedDescription = data.description?.trim();
+
+    if (normalizedName !== undefined && (normalizedName.length < 2 || normalizedName.length > 100)) {
+      return { success: false, message: 'Leave type name must be between 2 and 100 characters' };
+    }
+    if (data.maxDaysPerYear !== undefined && (data.maxDaysPerYear < 1 || data.maxDaysPerYear > 365)) {
+      return { success: false, message: 'Max days per year must be between 1 and 365' };
+    }
+    if (normalizedDescription !== undefined && normalizedDescription.length > 500) {
+      return { success: false, message: 'Description must be at most 500 characters' };
+    }
+
+    if (normalizedName && normalizedName !== existing.name) {
+      const duplicate = await db.leaveType.findFirst({ where: { name: normalizedName, id: { not: id } } });
       if (duplicate) return { success: false, message: 'Leave type with this name already exists' };
     }
 
-    const updated = await db.leaveType.update({ where: { id }, data: { ...data, updatedAt: new Date() } });
+    const updateData = {
+      ...(normalizedName !== undefined && { name: normalizedName }),
+      ...(normalizedDescription !== undefined && { description: normalizedDescription || null }),
+      ...(data.maxDaysPerYear !== undefined && { maxDaysPerYear: data.maxDaysPerYear }),
+      ...(data.isPaid !== undefined && { isPaid: data.isPaid }),
+      ...(data.requiresApproval !== undefined && { requiresApproval: data.requiresApproval }),
+      ...(data.isActive !== undefined && { isActive: data.isActive }),
+      updatedAt: new Date(),
+    };
+
+    const updated = await db.leaveType.update({ where: { id }, data: updateData });
     return { success: true, message: 'Leave type updated successfully', data: updated };
   }
 

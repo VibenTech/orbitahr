@@ -607,7 +607,7 @@ export class LeaveService {
         where: { id: leaveRequestId },
         data: {
           status: 'CANCELLED',
-          ...(reason && { notes: reason }),
+          ...(reason && { rejectionReason: reason }),
           updatedAt: new Date()
         }
       });

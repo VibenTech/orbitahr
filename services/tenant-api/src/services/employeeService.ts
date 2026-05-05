@@ -54,6 +54,11 @@ export interface EmployeeFilters {
   managerId?: string;
 }
 
+interface DeleteEmployeeActor {
+  userId: string;
+  role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
+}
+
 const USER_SELECT = {
   id: true, email: true, firstName: true, lastName: true,
   role: true, avatar: true, phone: true, address: true, city: true, country: true,
@@ -197,9 +202,18 @@ export class EmployeeService {
     return { success: true, message: 'Employee updated successfully', data: updated };
   }
 
-  async deleteEmployee(employeeId: string, db: PrismaClient): Promise<ApiResponse<null>> {
+  async deleteEmployee(employeeId: string, actor: DeleteEmployeeActor, db: PrismaClient): Promise<ApiResponse<null>> {
     const existing = await db.user.findUnique({ where: { id: employeeId } });
     if (!existing) return { success: false, message: 'Employee not found' };
+
+    if (actor.userId === employeeId) {
+      return { success: false, message: 'You cannot delete your own account.' };
+    }
+
+    if (actor.role === 'HR' && existing.role === 'ADMIN') {
+      return { success: false, message: 'HR users cannot delete admin accounts.' };
+    }
+
     if (existing.role === 'ADMIN') {
       const adminCount = await db.user.count({ where: { role: 'ADMIN', isActive: true } });
       if (adminCount <= 1) {

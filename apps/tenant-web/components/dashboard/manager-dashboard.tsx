@@ -183,36 +183,25 @@ export function ManagerDashboard() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div className="text-center">
-              <div className="text-2xl font-bold text-primary">{stats.teamProductivity}%</div>
-              <p className="text-sm text-muted-foreground">Team Productivity</p>
+              <div className="text-2xl font-bold text-primary">{stats.teamProductivity ?? 0}%</div>
+              <p className="text-sm text-muted-foreground">Task Completion Rate</p>
               <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
-                <div 
-                  className="bg-primary h-2 rounded-full" 
-                  style={{ width: `${stats.teamProductivity}%` }}
+                <div
+                  className="bg-primary h-2 rounded-full"
+                  style={{ width: `${stats.teamProductivity ?? 0}%` }}
                 ></div>
               </div>
             </div>
-            
+
             <div className="text-center">
-              <div className="text-2xl font-bold text-green-600">{stats.teamSatisfaction}/5</div>
-              <p className="text-sm text-muted-foreground">Team Satisfaction</p>
-              <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
-                <div 
-                  className="bg-green-600 h-2 rounded-full" 
-                  style={{ width: `${(stats.teamSatisfaction / 5) * 100}%` }}
-                ></div>
-              </div>
-            </div>
-            
-            <div className="text-center">
-              <div className="text-2xl font-bold text-red-600">{stats.overdueTasks}</div>
+              <div className="text-2xl font-bold text-red-600">{stats.overdueTasks ?? 0}</div>
               <p className="text-sm text-muted-foreground">Overdue Tasks</p>
               <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
-                <div 
-                  className="bg-red-600 h-2 rounded-full" 
-                  style={{ width: `${Math.min((stats.overdueTasks / 10) * 100, 100)}%` }}
+                <div
+                  className="bg-red-600 h-2 rounded-full"
+                  style={{ width: `${Math.min(((stats.overdueTasks ?? 0) / 10) * 100, 100)}%` }}
                 ></div>
               </div>
             </div>

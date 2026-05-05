@@ -75,7 +75,16 @@ export class EmployeeController {
   deleteEmployee = async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const result = await employeeService.deleteEmployee(req.params['id'] as string, db);
+      if (!req.user) {
+        res.status(401).json(errorResponse('Authentication required'));
+        return;
+      }
+
+      const result = await employeeService.deleteEmployee(
+        req.params['id'] as string,
+        { userId: req.user.userId, role: req.user.role },
+        db,
+      );
       res.status(result.success ? 200 : 404).json(
         result.success ? successResponse(null, result.message) : errorResponse(result.message),
       );

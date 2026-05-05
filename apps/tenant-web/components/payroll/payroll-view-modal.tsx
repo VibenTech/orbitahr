@@ -16,6 +16,7 @@ import { Separator } from "@/components/ui/separator"
 import { 
   Eye, 
   Mail, 
+  Download,
   Calendar, 
   User, 
   Building, 
@@ -26,7 +27,6 @@ import {
   AlertCircle
 } from "lucide-react"
 import { useSendPayrollEmail } from "@/lib/hooks/use-payroll"
-import { toast } from "sonner"
 
 interface Payroll {
   id: string
@@ -113,6 +113,49 @@ export function PayrollViewModal({ payroll, children }: PayrollViewModalProps) {
     } catch (error) {
       // Error is handled by the mutation
     }
+  }
+
+  const handleDownloadPdf = () => {
+    const payslipHtml = `
+      <html>
+        <head>
+          <title>Payslip - ${payroll.user.firstName} ${payroll.user.lastName}</title>
+          <style>
+            body { font-family: Arial, sans-serif; margin: 32px; color: #111827; }
+            h1 { margin-bottom: 4px; }
+            .meta { color: #6b7280; margin-bottom: 20px; }
+            .section { border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
+            .row { display: flex; justify-content: space-between; margin: 6px 0; }
+            .total { font-weight: 700; font-size: 18px; border-top: 1px solid #e5e7eb; padding-top: 8px; margin-top: 8px; }
+          </style>
+        </head>
+        <body>
+          <h1>Payslip</h1>
+          <p class="meta">${monthNames[payroll.month - 1]} ${payroll.year}</p>
+          <div class="section">
+            <div class="row"><span>Employee</span><span>${payroll.user.firstName} ${payroll.user.lastName}</span></div>
+            <div class="row"><span>Email</span><span>${payroll.user.email}</span></div>
+            <div class="row"><span>Department</span><span>${payroll.user.department?.name || 'No Department'}</span></div>
+            <div class="row"><span>Position</span><span>${payroll.user.position?.title || 'No Position'}</span></div>
+          </div>
+          <div class="section">
+            <div class="row"><span>Base Salary</span><span>${formatCurrency(payroll.baseSalary)}</span></div>
+            <div class="row"><span>Allowances</span><span>+${formatCurrency(payroll.allowances)}</span></div>
+            <div class="row"><span>Deductions</span><span>-${formatCurrency(payroll.deductions)}</span></div>
+            <div class="row total"><span>Net Salary</span><span>${formatCurrency(payroll.netSalary)}</span></div>
+          </div>
+        </body>
+      </html>
+    `
+
+    const printWindow = window.open("", "_blank", "width=900,height=700")
+    if (!printWindow) return
+
+    printWindow.document.open()
+    printWindow.document.write(payslipHtml)
+    printWindow.document.close()
+    printWindow.focus()
+    printWindow.print()
   }
 
   return (
@@ -260,6 +303,14 @@ export function PayrollViewModal({ payroll, children }: PayrollViewModalProps) {
 
           {/* Actions */}
           <div className="flex justify-end gap-2 pt-4">
+            <Button
+              variant="outline"
+              onClick={handleDownloadPdf}
+              className="flex items-center gap-2"
+            >
+              <Download className="h-4 w-4" />
+              Download PDF
+            </Button>
             <Button
               variant="outline"
               onClick={handleSendEmail}

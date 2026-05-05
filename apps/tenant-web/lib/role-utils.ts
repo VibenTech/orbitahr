@@ -104,7 +104,7 @@ export function canAccessRoute(userRole: string, route: string): boolean {
     "/jobs": ["ADMIN", "HR"],
     "/settings": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
     "/profile": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-    "/team": ["MANAGER", "ADMIN"],
+    "/team": ["MANAGER", "ADMIN", "HR"],
     
     // Project management routes (authenticated)
     "/projects": ["ADMIN", "MANAGER", "EMPLOYEE"],
@@ -146,8 +146,8 @@ export const NAV_FEATURE_REQUIREMENTS: Record<string, string> = {
   'My Payroll': 'payroll',
   'Jobs': 'recruitment',
   'Communication': 'communication',
-  'Dev Test': 'dev-test',
   'Projects': 'projects',
+  'Dev Test': 'dev-test',
 }
 
 // Navigation items for each role
@@ -159,6 +159,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
   ADMIN: [
     { name: "Dashboard", href: "/dashboard" },
     { name: "Employees", href: "/employees" },
+    { name: "Team", href: "/team" },
     { name: "Attendance", href: "/attendance" },
     { name: "Leave Management", href: "/leave" },
     { name: "Payroll", href: "/payroll" },
@@ -180,6 +181,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
   HR: [
     { name: "Dashboard", href: "/dashboard" },
     { name: "Employees", href: "/employees" },
+    { name: "Team", href: "/team" },
     { name: "Attendance", href: "/attendance" },
     { name: "Leave Management", href: "/leave" },
     { name: "Payroll", href: "/payroll" },

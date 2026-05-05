@@ -391,8 +391,18 @@ export default function EmployeesPage() {
                             size="sm"
                             className="text-destructive hover:text-destructive"
                             onClick={() => handleDeleteEmployee(employee.id, `${employee.firstName} ${employee.lastName}`)}
-                            disabled={deleteEmployeeMutation.isPending || (employee.role === 'ADMIN' && activeAdmins.length <= 1)}
-                            title={employee.role === 'ADMIN' && activeAdmins.length <= 1 ? 'Cannot delete the last admin' : undefined}
+                            disabled={
+                              deleteEmployeeMutation.isPending ||
+                              employee.id === user?.id ||
+                              (employee.role === 'ADMIN' && activeAdmins.length <= 1)
+                            }
+                            title={
+                              employee.id === user?.id
+                                ? 'You cannot delete your own account'
+                                : employee.role === 'ADMIN' && activeAdmins.length <= 1
+                                  ? 'Cannot delete the last admin'
+                                  : undefined
+                            }
                           >
                             {deleteEmployeeMutation.isPending && employeeToDelete?.id === employee.id ? (
                               <RefreshCw className="h-4 w-4 animate-spin" />

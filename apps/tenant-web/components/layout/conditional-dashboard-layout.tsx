@@ -22,7 +22,8 @@ export function ConditionalDashboardLayout({ children }: ConditionalDashboardLay
     '/communication',
     '/dev-test',
     '/settings',
-    '/profile'
+    '/profile',
+    '/team'
   ]
 
   // Check if current path should use dashboard layout

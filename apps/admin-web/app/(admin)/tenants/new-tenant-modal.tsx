@@ -5,7 +5,7 @@ import { api } from '@/lib/api';
 import { X, Loader2 } from 'lucide-react';
 
 const PLANS = ['STARTER', 'GROWTH', 'ENTERPRISE'];
-const FEATURES = ['attendance', 'payroll', 'leave', 'recruitment', 'communication', 'dev-test'];
+const FEATURES = ['attendance', 'payroll', 'leave', 'recruitment', 'communication', 'dev-test', 'projects'];
 
 interface Props {
   onClose: () => void;
@@ -35,6 +35,14 @@ export function NewTenantModal({ onClose, onCreated }: Props) {
         ? prev.features.filter((x) => x !== f)
         : [...prev.features, f],
     }));
+  };
+
+  const enableAllFeatures = () => {
+    setForm((prev) => ({ ...prev, features: [...FEATURES] }));
+  };
+
+  const clearAllFeatures = () => {
+    setForm((prev) => ({ ...prev, features: [] }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -140,7 +148,17 @@ export function NewTenantModal({ onClose, onCreated }: Props) {
             </div>
 
             <div>
-              <label className="admin-label">Features</label>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+                <label className="admin-label">Features</label>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <button type="button" className="admin-btn admin-btn-ghost" onClick={enableAllFeatures}>
+                    Enable all
+                  </button>
+                  <button type="button" className="admin-btn admin-btn-ghost" onClick={clearAllFeatures}>
+                    Clear all
+                  </button>
+                </div>
+              </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.125rem' }}>
                 {FEATURES.map((f) => (
                   <button
@@ -153,6 +171,9 @@ export function NewTenantModal({ onClose, onCreated }: Props) {
                   </button>
                 ))}
               </div>
+              <p style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', marginTop: '0.5rem', fontFamily: 'JetBrains Mono, monospace' }}>
+                {form.features.length} feature{form.features.length !== 1 ? 's' : ''} enabled
+              </p>
             </div>
 
             {error && (

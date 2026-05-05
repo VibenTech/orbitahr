@@ -12,6 +12,7 @@ export const employeeKeys = {
   list: (filters: any) => [...employeeKeys.lists(), { filters }] as const,
   details: () => [...employeeKeys.all, 'detail'] as const,
   detail: (id: string) => [...employeeKeys.details(), id] as const,
+  stats: () => [...employeeKeys.all, 'stats'] as const,
   departments: () => [...employeeKeys.all, 'departments'] as const,
   positions: () => [...employeeKeys.all, 'positions'] as const,
   managers: () => [...employeeKeys.all, 'managers'] as const,
@@ -158,6 +159,7 @@ export function useCreateEmployee() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: employeeKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: employeeKeys.stats() })
       queryClient.invalidateQueries({ queryKey: dashboardKeys.admin() })
       toast.success('Employee created successfully!')
     },
@@ -182,6 +184,7 @@ export function useUpdateEmployee() {
     onSuccess: (data, variables) => {
       // Invalidate employee lists
       queryClient.invalidateQueries({ queryKey: employeeKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: employeeKeys.stats() })
       // Invalidate specific employee detail
       queryClient.invalidateQueries({ queryKey: employeeKeys.detail(variables.id) })
       toast.success('Employee updated successfully!')
@@ -207,6 +210,7 @@ export function useDeleteEmployee() {
     onSuccess: () => {
       // Invalidate all employee lists
       queryClient.invalidateQueries({ queryKey: employeeKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: employeeKeys.stats() })
       toast.success('Employee deleted successfully!')
     },
     onError: (error: Error) => {
@@ -235,6 +239,7 @@ export function useBulkDeleteEmployees() {
     onSuccess: () => {
       // Invalidate all employee lists
       queryClient.invalidateQueries({ queryKey: employeeKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: employeeKeys.stats() })
       toast.success('Selected employees deleted successfully!')
     },
     onError: (error: Error) => {
@@ -258,6 +263,7 @@ export function useUpdateEmployeeStatus() {
     onSuccess: (data, variables) => {
       // Invalidate employee lists
       queryClient.invalidateQueries({ queryKey: employeeKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: employeeKeys.stats() })
       // Invalidate specific employee detail
       queryClient.invalidateQueries({ queryKey: employeeKeys.detail(variables.id) })
       toast.success(`Employee ${variables.status.toLowerCase()} successfully!`)
@@ -283,6 +289,7 @@ export function useUpdateEmployeeRole() {
     onSuccess: (data, variables) => {
       // Invalidate employee lists
       queryClient.invalidateQueries({ queryKey: employeeKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: employeeKeys.stats() })
       // Invalidate specific employee detail
       queryClient.invalidateQueries({ queryKey: employeeKeys.detail(variables.id) })
       toast.success(`Employee role updated to ${variables.role} successfully!`)
@@ -321,7 +328,7 @@ export function useSearchEmployees(searchTerm: string) {
 // Employee Statistics
 export function useEmployeeStats() {
   return useQuery({
-    queryKey: [...employeeKeys.all, 'stats'],
+    queryKey: employeeKeys.stats(),
     queryFn: async () => {
       // This would need to be implemented in the API
       const response = await apiClient.getEmployees()

@@ -163,9 +163,44 @@ export class DashboardService {
       });
       const pendingApprovals = await db.leaveRequest.count({ where: { user: { managerId }, status: 'PENDING' } });
 
+      const teamMemberIds = teamMembers.map((m) => m.id);
+      const now = new Date();
+      const sevenDaysFromNow = new Date(now); sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
+
+      const [overdueTasks, upcomingDeadlines, completedTasks, totalTasks] = await Promise.all([
+        db.task.count({
+          where: {
+            users: { some: { userId: { in: teamMemberIds } } },
+            dueDate: { lt: now },
+            status: { notIn: ['COMPLETED', 'CANCELLED'] },
+          },
+        }),
+        db.task.count({
+          where: {
+            users: { some: { userId: { in: teamMemberIds } } },
+            dueDate: { gte: now, lte: sevenDaysFromNow },
+            status: { notIn: ['COMPLETED', 'CANCELLED'] },
+          },
+        }),
+        db.task.count({
+          where: {
+            users: { some: { userId: { in: teamMemberIds } } },
+            status: 'COMPLETED',
+          },
+        }),
+        db.task.count({
+          where: {
+            users: { some: { userId: { in: teamMemberIds } } },
+            status: { notIn: ['CANCELLED'] },
+          },
+        }),
+      ]);
+
+      const teamProductivity = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+
       const stats: DashboardStats = {
         teamSize, teamAttendance, teamProjects, pendingApprovals,
-        teamProductivity: 87, overdueTasks: 2, upcomingDeadlines: 4, teamSatisfaction: 4.2,
+        teamProductivity, overdueTasks, upcomingDeadlines,
       };
 
       return { stats, recentActivities: await this.getRecentActivities('manager', managerId, db) };

@@ -66,8 +66,21 @@ const leaveTypeController = new LeaveTypeController()
 router.post('/',
   authenticateToken,
   [
-    body('name').notEmpty().withMessage('Name is required'),
-    body('maxDaysPerYear').isNumeric().withMessage('Max days per year must be a number'),
+    body('name')
+      .trim()
+      .notEmpty()
+      .withMessage('Name is required')
+      .isLength({ min: 2, max: 100 })
+      .withMessage('Name must be between 2 and 100 characters'),
+    body('description')
+      .optional()
+      .trim()
+      .isLength({ max: 500 })
+      .withMessage('Description must be at most 500 characters'),
+    body('maxDaysPerYear')
+      .isInt({ min: 1, max: 365 })
+      .withMessage('Max days per year must be an integer between 1 and 365')
+      .toInt(),
     body('isPaid').optional().isBoolean().withMessage('isPaid must be a boolean'),
     body('requiresApproval').optional().isBoolean().withMessage('requiresApproval must be a boolean'),
     body('isActive').optional().isBoolean().withMessage('isActive must be a boolean')
@@ -260,8 +273,23 @@ router.put('/:id',
   authenticateToken,
   [
     param('id').isUUID().withMessage('Invalid leave type ID'),
-    body('name').optional().notEmpty().withMessage('Name cannot be empty'),
-    body('maxDaysPerYear').optional().isNumeric().withMessage('Max days per year must be a number'),
+    body('name')
+      .optional()
+      .trim()
+      .notEmpty()
+      .withMessage('Name cannot be empty')
+      .isLength({ min: 2, max: 100 })
+      .withMessage('Name must be between 2 and 100 characters'),
+    body('description')
+      .optional()
+      .trim()
+      .isLength({ max: 500 })
+      .withMessage('Description must be at most 500 characters'),
+    body('maxDaysPerYear')
+      .optional()
+      .isInt({ min: 1, max: 365 })
+      .withMessage('Max days per year must be an integer between 1 and 365')
+      .toInt(),
     body('isPaid').optional().isBoolean().withMessage('isPaid must be a boolean'),
     body('requiresApproval').optional().isBoolean().withMessage('requiresApproval must be a boolean'),
     body('isActive').optional().isBoolean().withMessage('isActive must be a boolean')

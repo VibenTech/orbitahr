@@ -99,8 +99,9 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const navigationItems = (() => {
     if (!user) return []
     const userRole = (user.role || 'EMPLOYEE') as keyof typeof import('@/lib/role-utils').ROLE_NAVIGATION_ITEMS
-    // Pass null until features are loaded so no items are hidden during hydration
-    const roleItems = getNavigationItemsForRole(userRole, isLoaded ? features : null)
+    // Hide feature-gated items until flags are loaded to avoid a brief flash
+    // of unauthorized/disabled links right after login.
+    const roleItems = getNavigationItemsForRole(userRole, isLoaded ? features : [])
     return roleItems.map(item => ({
       ...item,
       label: item.name,

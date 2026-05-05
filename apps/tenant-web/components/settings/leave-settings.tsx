@@ -456,13 +456,21 @@ function LeaveTypeForm({ leaveType, onSubmit, onCancel, isLoading }: LeaveTypeFo
 
   const validateForm = () => {
     const newErrors: Record<string, string> = {}
+    const normalizedName = formData.name.trim()
+    const normalizedDescription = formData.description.trim()
 
-    if (!formData.name.trim()) {
+    if (!normalizedName) {
       newErrors.name = "Name is required"
+    } else if (normalizedName.length < 2 || normalizedName.length > 100) {
+      newErrors.name = "Name must be between 2 and 100 characters"
     }
 
-    if (formData.maxDaysPerYear <= 0) {
-      newErrors.maxDaysPerYear = "Max days per year must be greater than 0"
+    if (!Number.isInteger(formData.maxDaysPerYear) || formData.maxDaysPerYear < 1 || formData.maxDaysPerYear > 365) {
+      newErrors.maxDaysPerYear = "Max days per year must be a whole number between 1 and 365"
+    }
+
+    if (normalizedDescription.length > 500) {
+      newErrors.description = "Description cannot exceed 500 characters"
     }
 
     setErrors(newErrors)
@@ -477,7 +485,11 @@ function LeaveTypeForm({ leaveType, onSubmit, onCancel, isLoading }: LeaveTypeFo
       return
     }
 
-    onSubmit(formData)
+    onSubmit({
+      ...formData,
+      name: normalizedName,
+      description: normalizedDescription || undefined,
+    })
   }
 
   const handleInputChange = (field: string, value: any) => {
@@ -526,6 +538,7 @@ function LeaveTypeForm({ leaveType, onSubmit, onCancel, isLoading }: LeaveTypeFo
             placeholder="Optional description of this leave type"
             rows={3}
           />
+          {errors.description && <p className="text-sm text-destructive">{errors.description}</p>}
         </div>
 
         <div className="space-y-2">
