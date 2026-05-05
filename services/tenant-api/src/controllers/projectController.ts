@@ -122,4 +122,26 @@ export class ProjectController {
       res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
     }
   };
+
+  addProjectMember = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const projectId = req.params['id'] as string;
+      const { userId, role } = req.body as { userId: string; role?: string };
+      const result = await projectService.addProjectMember(projectId, { userId, role }, getDb(req));
+      res.status(result.success ? 200 : 400).json(result);
+    } catch (err) {
+      res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+    }
+  };
+
+  removeProjectMember = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const projectId = req.params['id'] as string;
+      const userId = req.params['userId'] as string;
+      const result = await projectService.removeProjectMember(projectId, userId, getDb(req));
+      res.status(result.success ? 200 : 400).json(result);
+    } catch (err) {
+      res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+    }
+  };
 }

@@ -1,12 +1,19 @@
 "use client"
 
-import { Badge } from "@/components/ui/badge"
+import { useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { useDeleteTask, useUpdateTask } from "@/lib/hooks/use-tasks"
-import { Calendar, Flag, Loader2, Search, Trash2, User } from "lucide-react"
-import { useState } from "react"
+import {
+  CheckCircle2,
+  Circle,
+  Clock,
+  Eye,
+  AlertCircle,
+  Flag,
+  MessageSquare,
+  Plus,
+} from "lucide-react"
+import { useDeleteTask, useProjectTasks } from "@/lib/hooks/use-tasks"
+import { TaskDetailModal } from "./TaskDetailModal"
 
 interface ApiTask {
   id: string
@@ -15,6 +22,7 @@ interface ApiTask {
   status: string
   priority: string
   dueDate?: string
+  comments?: any[]
   users?: { user: { id: string; firstName: string; lastName: string } }[]
 }
 
@@ -22,221 +30,187 @@ interface ListViewTabProps {
   projectId: string
   tasks: ApiTask[]
   tasksLoading: boolean
+  availableAssignees?: { id: string; name: string }[]
 }
 
-const STATUS_COLOR: Record<string, string> = {
-  TODO: "bg-gray-100 text-gray-800 border-gray-200",
-  IN_PROGRESS: "bg-blue-100 text-blue-800 border-blue-200",
-  REVIEW: "bg-yellow-100 text-yellow-800 border-yellow-200",
-  COMPLETED: "bg-green-100 text-green-800 border-green-200",
-  CANCELLED: "bg-red-100 text-red-800 border-red-200",
+type UiStatus = "todo" | "in-progress" | "review" | "done" | "closed"
+type UiPriority = "urgent" | "high" | "normal" | "low"
+
+const statusIcon: Record<UiStatus, JSX.Element> = {
+  todo: <Circle className="h-4 w-4 text-slate-500" />,
+  "in-progress": <Clock className="h-4 w-4 text-blue-600" />,
+  review: <Eye className="h-4 w-4 text-amber-500" />,
+  done: <CheckCircle2 className="h-4 w-4 text-green-600" />,
+  closed: <AlertCircle className="h-4 w-4 text-zinc-600" />,
 }
 
-const STATUS_LABEL: Record<string, string> = {
-  TODO: "To Do",
-  IN_PROGRESS: "In Progress",
-  REVIEW: "Review",
-  COMPLETED: "Done",
-  CANCELLED: "Cancelled",
+const priorityColor: Record<UiPriority, string> = {
+  urgent: "text-red-500",
+  high: "text-orange-500",
+  normal: "text-blue-500",
+  low: "text-gray-500",
 }
 
-const PRIORITY_COLOR: Record<string, string> = {
-  LOW: "bg-green-100 text-green-800 border-green-200",
-  MEDIUM: "bg-yellow-100 text-yellow-800 border-yellow-200",
-  HIGH: "bg-red-100 text-red-800 border-red-200",
-  URGENT: "bg-purple-100 text-purple-800 border-purple-200",
+const statusLabel: Record<UiStatus, string> = {
+  todo: "To Do",
+  "in-progress": "In Progress",
+  review: "In Review",
+  done: "Done",
+  closed: "Closed",
 }
 
-const PRIORITY_ICON: Record<string, string> = {
-  LOW: "🟢", MEDIUM: "🟡", HIGH: "🔴", URGENT: "🚨",
+function mapStatus(status: string): UiStatus {
+  const v = (status ?? "").toUpperCase()
+  if (v === "IN_PROGRESS") return "in-progress"
+  if (v === "REVIEW") return "review"
+  if (v === "COMPLETED") return "done"
+  if (v === "CANCELLED") return "closed"
+  return "todo"
 }
 
-export function ListViewTab({ projectId, tasks, tasksLoading }: ListViewTabProps) {
-  const [search, setSearch] = useState("")
-  const [statusFilter, setStatusFilter] = useState("")
-  const [priorityFilter, setPriorityFilter] = useState("")
+function mapPriority(priority: string): UiPriority {
+  const v = (priority ?? "").toUpperCase()
+  if (v === "URGENT") return "urgent"
+  if (v === "HIGH") return "high"
+  if (v === "LOW") return "low"
+  return "normal"
+}
 
-  const updateTask = useUpdateTask(projectId)
-  const deleteTask = useDeleteTask(projectId)
-
-  const filtered = tasks
-    .filter((t) => {
-      if (search && !t.title.toLowerCase().includes(search.toLowerCase())) return false
-      if (statusFilter && t.status !== statusFilter) return false
-      if (priorityFilter && t.priority !== priorityFilter) return false
-      return true
-    })
-    .sort((a, b) => {
-      const po: Record<string, number> = { URGENT: 4, HIGH: 3, MEDIUM: 2, LOW: 1 }
-      return (po[b.priority] ?? 0) - (po[a.priority] ?? 0)
-    })
-
-  const assigneeName = (task: ApiTask) => {
-    if (!task.users?.length) return "Unassigned"
-    const u = task.users[0].user
-    return `${u.firstName} ${u.lastName}`
+function parseTaskMeta(description?: string | null) {
+  const raw = description ?? ""
+  const marker = "---task-meta---"
+  const markerIndex = raw.indexOf(marker)
+  if (markerIndex === -1) return { subtasks: [] as any[] }
+  try {
+    const metaRaw = raw.slice(markerIndex + marker.length).trim()
+    const parsed = JSON.parse(metaRaw)
+    return { subtasks: Array.isArray(parsed.subtasks) ? parsed.subtasks : [] }
+  } catch {
+    return { subtasks: [] as any[] }
   }
+}
 
-  const isOverdue = (task: ApiTask) =>
-    task.dueDate && new Date(task.dueDate) < new Date() && task.status !== "COMPLETED"
+function formatDueDate(d?: string | null) {
+  if (!d) return ""
+  try {
+    return new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+  } catch {
+    return d.slice(0, 10)
+  }
+}
+
+export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees = [] }: ListViewTabProps) {
+  const { data: liveTasks = [] } = useProjectTasks(projectId)
+  const sourceTasks = liveTasks.length > 0 ? liveTasks : tasks
+  const deleteTask = useDeleteTask(projectId)
+  const [selectedTask, setSelectedTask] = useState<any | null>(null)
+
+  const normalizedTasks = useMemo(
+    () =>
+      sourceTasks.map((task: any) => {
+        const subtasks = parseTaskMeta(task.description).subtasks
+        return {
+          ...task,
+          statusUi: mapStatus(task.status),
+          priorityUi: mapPriority(task.priority),
+          commentsUi: task.comments ?? [],
+          subtasksUi: subtasks,
+          dueDateUi: formatDueDate(task.dueDate),
+          assigneesUi: (task.users ?? []).map((u: any) => ({
+            id: u.user.id,
+            name: `${u.user.firstName} ${u.user.lastName}`.trim(),
+          })),
+        }
+      }),
+    [sourceTasks],
+  )
 
   if (tasksLoading) {
     return (
-      <div className="flex items-center justify-center h-48 text-muted-foreground gap-2">
-        <Loader2 className="h-5 w-5 animate-spin" /> Loading tasks…
+      <div className="flex h-48 items-center justify-center gap-2 text-muted-foreground">
+        <Clock className="h-5 w-5 animate-spin" /> Loading tasks...
       </div>
     )
   }
 
   return (
     <div className="space-y-4">
-      {/* Filters */}
-      <Card className="border-0 shadow-sm bg-gray-50">
-        <CardContent className="p-4">
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
-              <Input
-                placeholder="Search tasks…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
-              />
-            </div>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 bg-white"
-            >
-              <option value="">All Status</option>
-              <option value="TODO">To Do</option>
-              <option value="IN_PROGRESS">In Progress</option>
-              <option value="REVIEW">Review</option>
-              <option value="COMPLETED">Done</option>
-              <option value="CANCELLED">Cancelled</option>
-            </select>
-            <select
-              value={priorityFilter}
-              onChange={(e) => setPriorityFilter(e.target.value)}
-              className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 bg-white"
-            >
-              <option value="">All Priority</option>
-              <option value="URGENT">Urgent</option>
-              <option value="HIGH">High</option>
-              <option value="MEDIUM">Medium</option>
-              <option value="LOW">Low</option>
-            </select>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="overflow-hidden rounded-xl border border-border bg-background">
+        <div className="grid grid-cols-[1fr_100px_100px_120px_80px] gap-4 border-b border-border bg-muted/50 px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <span>Task</span>
+          <span>Status</span>
+          <span>Priority</span>
+          <span>Assignee</span>
+          <span>Due</span>
+        </div>
 
-      {/* Table */}
-      <Card className="border-0 shadow-lg overflow-hidden">
-        <CardContent className="p-0">
-          {filtered.length === 0 ? (
-            <div className="flex items-center justify-center h-32 text-gray-400 text-sm">
-              No tasks found
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-gradient-to-r from-gray-50 to-gray-100 border-b border-gray-200">
-                  <tr>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                      <div className="flex items-center gap-2"><Flag className="w-4 h-4" /> Task</div>
-                    </th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Status</th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Priority</th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                      <div className="flex items-center gap-2"><User className="w-4 h-4" /> Assignee</div>
-                    </th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                      <div className="flex items-center gap-2"><Calendar className="w-4 h-4" /> Due Date</div>
-                    </th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-100">
-                  {filtered.map((task, idx) => (
-                    <tr key={task.id} className="hover:bg-gray-50 transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-7 h-7 bg-gradient-to-br from-blue-400 to-purple-500 rounded-lg flex items-center justify-center text-white text-xs font-semibold shrink-0">
-                            {idx + 1}
-                          </div>
-                          <div>
-                            <p className="text-sm font-medium text-gray-900">{task.title}</p>
-                            {task.description && (
-                              <p className="text-xs text-gray-500 truncate max-w-xs">{task.description}</p>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <Badge className={`${STATUS_COLOR[task.status]} border text-xs`}>
-                          {STATUS_LABEL[task.status] ?? task.status}
-                        </Badge>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-1.5">
-                          <span>{PRIORITY_ICON[task.priority]}</span>
-                          <Badge className={`${PRIORITY_COLOR[task.priority]} border text-xs`}>
-                            {task.priority.charAt(0) + task.priority.slice(1).toLowerCase()}
-                          </Badge>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-2">
-                          <div className="w-6 h-6 bg-gradient-to-br from-blue-400 to-purple-500 rounded-full flex items-center justify-center shrink-0">
-                            <User className="w-3 h-3 text-white" />
-                          </div>
-                          <span className="text-sm text-gray-900">{assigneeName(task)}</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        {task.dueDate ? (
-                          <div className={`flex items-center gap-1.5 ${isOverdue(task) ? "text-red-600 font-medium" : "text-gray-600"}`}>
-                            <Calendar className="w-3.5 h-3.5" />
-                            <span className="text-sm">{task.dueDate.slice(0, 10)}</span>
-                          </div>
-                        ) : (
-                          <span className="text-sm text-gray-400">—</span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-1">
-                          <select
-                            value={task.status}
-                            onChange={(e) =>
-                              updateTask.mutate({ taskId: task.id, data: { status: e.target.value as any } })
-                            }
-                            className="text-xs border border-gray-200 rounded px-1.5 py-1 bg-white focus:ring-1 focus:ring-blue-500"
-                          >
-                            <option value="TODO">To Do</option>
-                            <option value="IN_PROGRESS">In Progress</option>
-                            <option value="REVIEW">Review</option>
-                            <option value="COMPLETED">Done</option>
-                            <option value="CANCELLED">Cancelled</option>
-                          </select>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-7 w-7 p-0 hover:bg-red-50 hover:text-red-600"
-                            onClick={() => deleteTask.mutate(task.id)}
-                            disabled={deleteTask.isPending}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        {normalizedTasks.map((task: any) => {
+          const done = task.subtasksUi.filter((s: any) => s.completed).length
+          const total = task.subtasksUi.length
+          return (
+            <button
+              key={task.id}
+              onClick={() => setSelectedTask(task)}
+              className="grid w-full grid-cols-[1fr_100px_100px_120px_80px] gap-4 border-b border-border px-5 py-3.5 text-left transition-colors last:border-b-0 hover:bg-accent/50"
+              type="button"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                {statusIcon[task.statusUi]}
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-medium text-foreground">{task.title}</div>
+                  <div className="mt-0.5 flex items-center gap-2">
+                    <span className="text-[11px] text-muted-foreground">{String(task.id).slice(0, 8)}</span>
+                    {task.commentsUi.length > 0 && (
+                      <span className="flex items-center gap-0.5 text-[11px] text-muted-foreground">
+                        <MessageSquare className="h-3 w-3" /> {task.commentsUi.length}
+                      </span>
+                    )}
+                    {total > 0 && <span className="text-[11px] text-muted-foreground">{done}/{total}</span>}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center">
+                <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium bg-secondary text-foreground">
+                  {statusLabel[task.statusUi]}
+                </span>
+              </div>
+
+              <div className="flex items-center">
+                <Flag className={`h-3.5 w-3.5 ${priorityColor[task.priorityUi]}`} />
+                <span className="ml-1.5 text-xs capitalize text-foreground">{task.priorityUi}</span>
+              </div>
+
+              <div className="flex items-center -space-x-1.5">
+                {task.assigneesUi.slice(0, 3).map((a: any) => (
+                  <div key={a.id} className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-primary text-[9px] font-bold text-primary-foreground">
+                    {a.name.split(" ").map((n: string) => n[0]).join("")}
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-center text-xs text-muted-foreground">{task.dueDateUi || "No due"}</div>
+            </button>
+          )
+        })}
+
+        <div className="flex cursor-pointer items-center gap-2 px-5 py-3 text-muted-foreground transition-colors hover:bg-accent/30">
+          <Plus className="h-4 w-4" />
+          <span className="text-sm">Add task</span>
+        </div>
+      </div>
+
+      <TaskDetailModal
+        task={selectedTask}
+        isOpen={!!selectedTask}
+        onClose={() => setSelectedTask(null)}
+        projectId={projectId}
+        availableAssignees={availableAssignees}
+        onDelete={(taskId) => {
+          deleteTask.mutate(taskId)
+          setSelectedTask(null)
+        }}
+      />
     </div>
   )
 }

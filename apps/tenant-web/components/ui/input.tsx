@@ -3,6 +3,26 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+  const openDatePicker = (event: React.MouseEvent<HTMLInputElement> | React.FocusEvent<HTMLInputElement>) => {
+    if (type !== "date") return
+    const input = event.currentTarget as HTMLInputElement & { showPicker?: () => void }
+    input.showPicker?.()
+  }
+
+  const handleClick = (event: React.MouseEvent<HTMLInputElement>) => {
+    props.onClick?.(event)
+    if (!event.defaultPrevented) {
+      openDatePicker(event)
+    }
+  }
+
+  const handleFocus = (event: React.FocusEvent<HTMLInputElement>) => {
+    props.onFocus?.(event)
+    if (!event.defaultPrevented) {
+      openDatePicker(event)
+    }
+  }
+
   return (
     <input
       type={type}
@@ -14,6 +34,8 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
         className
       )}
       {...props}
+      onClick={handleClick}
+      onFocus={handleFocus}
     />
   )
 }

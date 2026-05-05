@@ -17,10 +17,10 @@ import { Textarea } from "@/components/ui/textarea"
 import { apiClient } from "@/lib/api"
 import { useProjectTasks, useTaskStream } from "@/lib/hooks/use-tasks"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowLeft, Calendar, Edit, FolderOpen, Loader2, Target, Trash2, Users } from "lucide-react"
+import { ArrowLeft, Calendar, Edit, FolderOpen, Loader2, Target, Trash2, UserPlus, Users } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { use, useState } from "react"
+import { use, useMemo, useState } from "react"
 import { CalendarTab } from "./components/CalendarTab"
 import { KanbanTab } from "./components/KanbanTab"
 import { ListViewTab } from "./components/ListViewTab"
@@ -58,6 +58,9 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const [editError, setEditError] = useState("")
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [showManageMembers, setShowManageMembers] = useState(false)
+  const [memberError, setMemberError] = useState("")
+  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([])
 
   // ── Fetch project ──────────────────────────────────────────────────────────
   const {
@@ -94,6 +97,46 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
     onSuccess: () => router.push("/projects"),
   })
 
+  const { data: employees = [], isLoading: employeesLoading } = useQuery({
+    queryKey: ["project-member-candidates", id],
+    queryFn: async () => {
+      const res = await apiClient.getEmployees({ limit: 500, isActive: true })
+      if (!res.success) throw new Error(res.message || "Failed to fetch employees")
+      return res.data || []
+    },
+    enabled: showManageMembers,
+  })
+
+  const addMembersMutation = useMutation({
+    mutationFn: async (userIds: string[]) => {
+      const results = await Promise.all(
+        userIds.map((userId) => apiClient.addProjectMember(id, { userId, role: "MEMBER" })),
+      )
+      const firstError = results.find((r) => !r.success)
+      if (firstError) throw new Error(firstError.message || "Failed to add one or more members")
+      return results
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["project", id] })
+      setSelectedMemberIds([])
+      setMemberError("")
+    },
+    onError: (err: Error) => setMemberError(err.message || "Failed to add members"),
+  })
+
+  const removeMemberMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      const res = await apiClient.removeProjectMember(id, userId)
+      if (!res.success) throw new Error(res.message || "Failed to remove member")
+      return res
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["project", id] })
+      setMemberError("")
+    },
+    onError: (err: Error) => setMemberError(err.message || "Failed to remove member"),
+  })
+
   // ── Helpers ────────────────────────────────────────────────────────────────
   const openEditDialog = () => {
     if (!project) return
@@ -128,6 +171,15 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   ).length
   const progress = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0
   const teamMembers: any[] = project?.users ?? []
+  const projectAssignees = teamMembers.map((member: any) => ({
+    id: member.user.id,
+    name: `${member.user.firstName} ${member.user.lastName}`.trim(),
+  }))
+  const existingMemberIds = useMemo(() => new Set(teamMembers.map((m: any) => m.user.id)), [teamMembers])
+  const availableMemberCandidates = useMemo(
+    () => employees.filter((emp: any) => !existingMemberIds.has(emp.id)),
+    [employees, existingMemberIds],
+  )
 
   // ── Loading / error states ─────────────────────────────────────────────────
   if (isLoading) {
@@ -202,6 +254,9 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
 
             {/* Actions */}
             <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+              <Button variant="outline" size="sm" onClick={() => setShowManageMembers(true)}>
+                <UserPlus className="w-4 h-4 mr-2" /> Members
+              </Button>
               <Button variant="outline" size="sm" onClick={openEditDialog}>
                 <Edit className="w-4 h-4 mr-2" /> Edit
               </Button>
@@ -261,11 +316,21 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
           </TabsContent>
 
           <TabsContent value="kanban">
-            <KanbanTab projectId={id} tasks={tasks} tasksLoading={tasksLoading} />
+            <KanbanTab
+              projectId={id}
+              tasks={tasks}
+              tasksLoading={tasksLoading}
+              availableAssignees={projectAssignees}
+            />
           </TabsContent>
 
           <TabsContent value="list">
-            <ListViewTab projectId={id} tasks={tasks} tasksLoading={tasksLoading} />
+            <ListViewTab
+              projectId={id}
+              tasks={tasks}
+              tasksLoading={tasksLoading}
+              availableAssignees={projectAssignees}
+            />
           </TabsContent>
 
           <TabsContent value="calendar">
@@ -329,6 +394,124 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
               </Button>
               <Button onClick={handleSaveProject} disabled={!editName.trim() || updateProjectMutation.isPending} className="flex-1">
                 {updateProjectMutation.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving…</> : "Save Changes"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Manage Members Dialog ─────────────────────────────────────────── */}
+      <Dialog
+        open={showManageMembers}
+        onOpenChange={(o) => {
+          if (!addMembersMutation.isPending && !removeMemberMutation.isPending) {
+            setShowManageMembers(o)
+            if (!o) {
+              setSelectedMemberIds([])
+              setMemberError("")
+            }
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Manage Project Members</DialogTitle>
+            <DialogDescription>
+              Add members to this project so they can be assigned to tasks.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-5">
+            <div className="space-y-2">
+              <Label>Current Members ({teamMembers.length})</Label>
+              {teamMembers.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No members in this project yet.</p>
+              ) : (
+                <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                  {teamMembers.map((member: any) => (
+                    <div key={member.user.id} className="flex items-center justify-between rounded-md border px-3 py-2">
+                      <div>
+                        <p className="text-sm font-medium">
+                          {member.user.firstName} {member.user.lastName}
+                        </p>
+                        <p className="text-xs text-muted-foreground">{member.user.email}</p>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => removeMemberMutation.mutate(member.user.id)}
+                        disabled={removeMemberMutation.isPending}
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label>Add Members</Label>
+              {employeesLoading ? (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Loading employees...
+                </div>
+              ) : availableMemberCandidates.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No additional active employees available.</p>
+              ) : (
+                <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+                  {availableMemberCandidates.map((emp: any) => {
+                    const checked = selectedMemberIds.includes(emp.id)
+                    return (
+                      <label key={emp.id} className="flex items-center gap-3 rounded-md border px-3 py-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => {
+                            setSelectedMemberIds((prev) =>
+                              prev.includes(emp.id) ? prev.filter((id) => id !== emp.id) : [...prev, emp.id],
+                            )
+                          }}
+                        />
+                        <div>
+                          <p className="text-sm font-medium">
+                            {emp.firstName} {emp.lastName}
+                          </p>
+                          <p className="text-xs text-muted-foreground">{emp.email}</p>
+                        </div>
+                      </label>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+
+            {memberError && <p className="text-sm text-red-600">{memberError}</p>}
+
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowManageMembers(false)
+                  setSelectedMemberIds([])
+                  setMemberError("")
+                }}
+                disabled={addMembersMutation.isPending || removeMemberMutation.isPending}
+              >
+                Close
+              </Button>
+              <Button
+                onClick={() => addMembersMutation.mutate(selectedMemberIds)}
+                disabled={selectedMemberIds.length === 0 || addMembersMutation.isPending}
+              >
+                {addMembersMutation.isPending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Adding...
+                  </>
+                ) : (
+                  `Add Selected (${selectedMemberIds.length})`
+                )}
               </Button>
             </div>
           </div>

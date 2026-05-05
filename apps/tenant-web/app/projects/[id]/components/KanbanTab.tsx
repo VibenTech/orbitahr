@@ -1,452 +1,312 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import {
-  DndContext,
-  DragEndEvent,
-  DragOverlay,
-  DragStartEvent,
-  PointerSensor,
-  closestCenter,
-  useDroppable,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core"
-import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
-import { Check, Loader2, Pencil, Plus, Settings2, Trash2, X } from "lucide-react"
-import { useState } from "react"
-import { toast } from "sonner"
-import { useQueryClient } from "@tanstack/react-query"
-import {
-  KanbanColumn,
-  useCreateTask,
-  useDeleteTask,
-  useUpdateKanbanColumns,
-  useUpdateTask,
-} from "@/lib/hooks/use-tasks"
-import { SortableTaskCard } from "./SortableTaskCard"
+import { Loader2, Plus, MoreHorizontal, MessageSquare, Flag, CheckCircle2, Circle, Clock, Eye, AlertCircle } from "lucide-react"
+import { ReactNode, useMemo, useState } from "react"
+import { useDeleteTask, useProjectTasks, useUpdateTask } from "@/lib/hooks/use-tasks"
 import { TaskDetailModal } from "./TaskDetailModal"
-
-// ── Constants ────────────────────────────────────────────────────────────────
-
-const COLOR_OPTIONS = ["gray", "blue", "yellow", "green", "red", "purple", "orange", "pink"] as const
-
-const HEADER_CLS: Record<string, string> = {
-  gray:   "bg-gray-100 text-gray-700",
-  blue:   "bg-blue-100 text-blue-700",
-  yellow: "bg-yellow-100 text-yellow-700",
-  green:  "bg-green-100 text-green-700",
-  red:    "bg-red-100 text-red-700",
-  purple: "bg-purple-100 text-purple-700",
-  orange: "bg-orange-100 text-orange-700",
-  pink:   "bg-pink-100 text-pink-700",
-}
-
-const DOT_CLS: Record<string, string> = {
-  gray:   "bg-gray-400",
-  blue:   "bg-blue-500",
-  yellow: "bg-yellow-400",
-  green:  "bg-green-500",
-  red:    "bg-red-500",
-  purple: "bg-purple-500",
-  orange: "bg-orange-500",
-  pink:   "bg-pink-500",
-}
-
-// ── Task normalizer ──────────────────────────────────────────────────────────
-
-function normalizeTask(t: any) {
-  const firstUser = t.users?.[0]?.user
-  return {
-    ...t,
-    assignee: firstUser ? `${firstUser.firstName} ${firstUser.lastName}` : "Unassigned",
-    priority: (t.priority as string)?.toLowerCase() ?? "medium",
-    dueDate: t.dueDate ? t.dueDate.slice(0, 10) : "",
-    assignees: (t.users ?? []).map((u: any) => `${u.user.firstName} ${u.user.lastName}`),
-    comments: t.comments ?? [],
-    tags: t.tags ?? [],
-    estimatedHours: t.estimatedHours ?? null,
-    actualHours: t.actualHours ?? null,
-    createdAt: t.createdAt ?? "",
-    updatedAt: t.updatedAt ?? "",
-  }
-}
-
-// ── Droppable column body ────────────────────────────────────────────────────
-
-function ColumnBody({ column, tasks, onTaskClick }: { column: KanbanColumn; tasks: any[]; onTaskClick: (task: any) => void }) {
-  const { setNodeRef, isOver } = useDroppable({ id: column.id })
-  return (
-    <div
-      ref={setNodeRef}
-      className={`flex-1 rounded-lg p-1 transition-colors min-h-20 ${
-        isOver ? "ring-2 ring-blue-400 bg-blue-50/40" : ""
-      }`}
-    >
-      <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-        <div className="space-y-2">
-          {tasks.map((task) => (
-            <SortableTaskCard key={task.id} task={normalizeTask(task)} columnId={column.id} onTaskClick={() => onTaskClick(task)} />
-          ))}
-          {tasks.length === 0 && (
-            <div className="border-2 border-dashed border-gray-200 rounded-lg h-14 flex items-center justify-center text-xs text-gray-400 select-none">
-              No tasks
-            </div>
-          )}
-        </div>
-      </SortableContext>
-    </div>
-  )
-}
-
-// ── Color swatch picker ──────────────────────────────────────────────────────
-
-function ColorPicker({ value, onChange }: { value: string; onChange: (c: string) => void }) {
-  return (
-    <div className="flex gap-1">
-      {COLOR_OPTIONS.map((c) => (
-        <button
-          key={c}
-          type="button"
-          onClick={() => onChange(c)}
-          className={`w-4 h-4 rounded-full ${DOT_CLS[c]} transition-transform ${
-            value === c ? "ring-2 ring-offset-1 ring-gray-900 scale-110" : "hover:scale-110"
-          }`}
-        />
-      ))}
-    </div>
-  )
-}
-
-// ── Main component ───────────────────────────────────────────────────────────
+import { DndContext, DragEndEvent, DragStartEvent, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core"
+import { CSS } from "@dnd-kit/utilities"
+import { cn } from "@/lib/utils"
 
 interface Props {
   projectId: string
   tasks: any[]
   tasksLoading: boolean
+  availableAssignees?: { id: string; name: string }[]
 }
 
-export function KanbanTab({ projectId, tasks, tasksLoading }: Props) {
-  const queryClient = useQueryClient()
-  const project = queryClient.getQueryData<any>(["project", projectId])
-  const columns: KanbanColumn[] = project?.kanbanColumns ?? []
-  const availableAssignees = (project?.users ?? []).map((member: any) => ({
-    id: member.user.id,
-    name: `${member.user.firstName} ${member.user.lastName}`.trim(),
-  }))
+type UiStatus = "todo" | "in-progress" | "review" | "done" | "closed"
+type UiPriority = "urgent" | "high" | "normal" | "low"
 
-  const updateColumns = useUpdateKanbanColumns(projectId)
-  const updateTask = useUpdateTask(projectId)
-  const createTask = useCreateTask(projectId)
-  const deleteTask = useDeleteTask(projectId)
+const statusLabel: Record<UiStatus, string> = {
+  todo: "To Do",
+  "in-progress": "In Progress",
+  review: "In Review",
+  done: "Done",
+  closed: "Closed",
+}
 
-  // DnD
-  const [activeTask, setActiveTask] = useState<any | null>(null)
+const statusColumnColor: Record<UiStatus, { dot: string; bar: string }> = {
+  todo: { dot: "bg-slate-500", bar: "bg-slate-500" },
+  "in-progress": { dot: "bg-blue-600", bar: "bg-blue-600" },
+  review: { dot: "bg-amber-500", bar: "bg-amber-500" },
+  done: { dot: "bg-green-600", bar: "bg-green-600" },
+  closed: { dot: "bg-zinc-600", bar: "bg-zinc-600" },
+}
 
-  // Task detail modal
+const statusIcon = {
+  todo: <Circle className="h-4 w-4 text-slate-500" />,
+  "in-progress": <Clock className="h-4 w-4 text-blue-600" />,
+  review: <Eye className="h-4 w-4 text-amber-500" />,
+  done: <CheckCircle2 className="h-4 w-4 text-green-600" />,
+  closed: <AlertCircle className="h-4 w-4 text-zinc-600" />,
+}
+
+const priorityColor: Record<UiPriority, string> = {
+  urgent: "text-red-500",
+  high: "text-orange-500",
+  normal: "text-blue-500",
+  low: "text-gray-500",
+}
+
+const kanbanColumns: UiStatus[] = ["todo", "in-progress", "review", "done"]
+
+const uiStatusToApi: Record<UiStatus, string> = {
+  todo: "TODO",
+  "in-progress": "IN_PROGRESS",
+  review: "REVIEW",
+  done: "COMPLETED",
+  closed: "CANCELLED",
+}
+
+function parseTaskMeta(description?: string | null) {
+  const raw = description ?? ""
+  const marker = "---task-meta---"
+  const markerIndex = raw.indexOf(marker)
+  if (markerIndex === -1) return { tags: [] as string[], subtasks: [] as any[] }
+  try {
+    const metaRaw = raw.slice(markerIndex + marker.length).trim()
+    const parsed = JSON.parse(metaRaw)
+    return {
+      tags: Array.isArray(parsed.tags) ? parsed.tags.map((t: unknown) => String(t).trim()).filter(Boolean) : [],
+      subtasks: Array.isArray(parsed.subtasks) ? parsed.subtasks : [],
+    }
+  } catch {
+    return { tags: [] as string[], subtasks: [] as any[] }
+  }
+}
+
+function mapStatus(status: string): UiStatus {
+  const v = (status ?? "").toUpperCase()
+  if (v === "IN_PROGRESS") return "in-progress"
+  if (v === "REVIEW") return "review"
+  if (v === "COMPLETED") return "done"
+  if (v === "CANCELLED") return "closed"
+  return "todo"
+}
+
+function mapPriority(priority: string): UiPriority {
+  const v = (priority ?? "").toUpperCase()
+  if (v === "URGENT") return "urgent"
+  if (v === "HIGH") return "high"
+  if (v === "LOW") return "low"
+  return "normal"
+}
+
+function formatDueDate(d?: string | null) {
+  if (!d) return ""
+  try {
+    return new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+  } catch {
+    return d.slice(0, 10)
+  }
+}
+
+function normalizeTask(t: any) {
+  const parsed = parseTaskMeta(t.description)
+  return {
+    ...t,
+    statusUi: mapStatus(t.status),
+    priorityUi: mapPriority(t.priority),
+    tagsUi: t.tags?.length ? t.tags : parsed.tags,
+    subtasksUi: parsed.subtasks,
+    dueDateUi: formatDueDate(t.dueDate),
+    commentsUi: t.comments ?? [],
+    assigneesUi: (t.users ?? []).map((u: any) => ({
+      id: u.user.id,
+      name: `${u.user.firstName} ${u.user.lastName}`.trim(),
+    })),
+  }
+}
+
+function KanbanCard({ task, onSelect, isDragging }: { task: any; onSelect: (t: any) => void; isDragging: boolean }) {
+  const { attributes, listeners, setNodeRef, transform, isDragging: cardDragging } = useDraggable({
+    id: task.id,
+    data: { taskId: task.id, statusUi: task.statusUi as UiStatus },
+  })
+
+  const style = {
+    transform: CSS.Translate.toString(transform),
+    opacity: cardDragging ? 0.45 : 1,
+  }
+  const done = task.subtasksUi.filter((s: any) => s.completed).length
+  const total = task.subtasksUi.length
+
+  return (
+    <button
+      ref={setNodeRef}
+      style={style}
+      {...listeners}
+      {...attributes}
+      onClick={() => {
+        if (isDragging) return
+        onSelect(task)
+      }}
+      className="group w-full rounded-lg border border-border bg-background p-3.5 text-left shadow-sm transition-all hover:border-primary/30 hover:shadow-md"
+      type="button"
+    >
+      {task.tagsUi.length > 0 && (
+        <div className="mb-2 flex flex-wrap gap-1">
+          {task.tagsUi.slice(0, 3).map((tag: string) => (
+            <span key={tag} className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-medium text-accent-foreground">
+              {tag}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <h4 className="text-sm font-medium leading-snug text-foreground">{task.title}</h4>
+
+      <div className="mt-2.5 flex items-center justify-between">
+        <span className="text-[11px] text-muted-foreground">{String(task.id).slice(0, 8)}</span>
+        <div className="flex items-center gap-2">
+          {task.commentsUi.length > 0 && (
+            <span className="flex items-center gap-0.5 text-[11px] text-muted-foreground">
+              <MessageSquare className="h-3 w-3" /> {task.commentsUi.length}
+            </span>
+          )}
+          {total > 0 && <span className="text-[11px] text-muted-foreground">{done}/{total}</span>}
+        </div>
+      </div>
+
+      {total > 0 && (
+        <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-secondary">
+          <div className="h-full rounded-full bg-green-600 transition-all" style={{ width: `${(done / total) * 100}%` }} />
+        </div>
+      )}
+
+      <div className="mt-3 flex items-center justify-between">
+        <div className="flex items-center gap-1.5">
+          <Flag className={`h-3 w-3 ${priorityColor[task.priorityUi]}`} />
+          <span className="text-[11px] text-muted-foreground">{task.dueDateUi || "No due date"}</span>
+        </div>
+        <div className="flex -space-x-1.5">
+          {task.assigneesUi.slice(0, 2).map((a: any) => (
+            <div key={a.id} className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-background bg-primary text-[8px] font-bold text-primary-foreground">
+              {a.name.split(" ").map((n: string) => n[0]).join("")}
+            </div>
+          ))}
+        </div>
+      </div>
+    </button>
+  )
+}
+
+function DroppableColumn({
+  status,
+  children,
+}: {
+  status: UiStatus
+  children: ReactNode
+}) {
+  const { setNodeRef, isOver } = useDroppable({
+    id: `column-${status}`,
+    data: { statusUi: status },
+  })
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={cn(
+        "flex flex-1 flex-col gap-2.5 rounded-b-xl bg-muted/50 p-2.5 transition-colors",
+        isOver && "ring-2 ring-primary/30 bg-accent/30",
+      )}
+    >
+      {children}
+    </div>
+  )
+}
+
+export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees = [] }: Props) {
+  const { data: liveTasks = [] } = useProjectTasks(projectId)
+  const sourceTasks = liveTasks.length > 0 ? liveTasks : tasks
+  const normalizedTasks = useMemo(() => sourceTasks.map(normalizeTask), [sourceTasks])
   const [selectedTask, setSelectedTask] = useState<any | null>(null)
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
+  const [activeDragId, setActiveDragId] = useState<string | null>(null)
+  const deleteTask = useDeleteTask(projectId)
+  const updateTask = useUpdateTask(projectId)
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
 
-  // Column management state
-  const [showAddColumn, setShowAddColumn] = useState(false)
-  const [newLabel, setNewLabel] = useState("")
-  const [newColor, setNewColor] = useState("gray")
-
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [editLabel, setEditLabel] = useState("")
-  const [editColor, setEditColor] = useState("gray")
-
-  // Inline task-add state
-  const [addingInColumn, setAddingInColumn] = useState<string | null>(null)
-  const [newTaskTitle, setNewTaskTitle] = useState("")
-
-  // ── Column helpers ───────────────────────────────────────────────────────
-
-  const saveColumns = (next: KanbanColumn[]) =>
-    updateColumns.mutate(next.map((c, i) => ({ ...c, position: i })))
-
-  const handleAddColumn = () => {
-    const label = newLabel.trim()
-    if (!label) return
-    const id = label.toUpperCase().replace(/\s+/g, "_").replace(/[^A-Z0-9_]/g, "")
-    if (!id || columns.some((c) => c.id === id)) {
-      toast.error("A column with that name already exists")
-      return
-    }
-    saveColumns([...columns, { id, label, color: newColor, position: columns.length }])
-    setNewLabel("")
-    setNewColor("gray")
-    setShowAddColumn(false)
+  const handleDragStart = (event: DragStartEvent) => {
+    setActiveDragId(String(event.active.id))
   }
 
-  const handleDeleteColumn = (id: string) => {
-    if (tasks.some((t) => t.status === id)) {
-      toast.error("Move or delete all tasks in this column first")
-      return
-    }
-    saveColumns(columns.filter((c) => c.id !== id))
+  const handleDragEnd = (event: DragEndEvent) => {
+    setActiveDragId(null)
+    if (!event.over) return
+
+    const overStatus = event.over.data.current?.statusUi as UiStatus | undefined
+    const taskId = String(event.active.id)
+    if (!overStatus) return
+
+    const draggedTask = normalizedTasks.find((t: any) => t.id === taskId)
+    if (!draggedTask) return
+    if (draggedTask.statusUi === overStatus) return
+
+    updateTask.mutate({
+      taskId,
+      data: { status: uiStatusToApi[overStatus] },
+    })
   }
-
-  const startEdit = (col: KanbanColumn) => {
-    setEditingId(col.id)
-    setEditLabel(col.label)
-    setEditColor(col.color)
-  }
-
-  const commitEdit = () => {
-    const label = editLabel.trim()
-    if (!label || !editingId) return
-    saveColumns(columns.map((c) => (c.id === editingId ? { ...c, label, color: editColor } : c)))
-    setEditingId(null)
-  }
-
-  // ── DnD handlers ─────────────────────────────────────────────────────────
-
-  const handleDragStart = ({ active }: DragStartEvent) =>
-    setActiveTask(tasks.find((t) => t.id === active.id) ?? null)
-
-  const handleDragEnd = ({ active, over }: DragEndEvent) => {
-    setActiveTask(null)
-    if (!over) return
-
-    // `over.id` is a column droppable id or another task id
-    const targetColumnId =
-      columns.find((c) => c.id === over.id)?.id ??
-      tasks.find((t) => t.id === over.id)?.status
-
-    if (!targetColumnId || targetColumnId === activeTask?.status) return
-    updateTask.mutate({ taskId: active.id as string, data: { status: targetColumnId } })
-  }
-
-  // ── Inline task creation ──────────────────────────────────────────────────
-
-  const handleCreateTask = (columnId: string) => {
-    const title = newTaskTitle.trim()
-    if (!title) return
-    createTask.mutate({ title, status: columnId })
-    setNewTaskTitle("")
-    setAddingInColumn(null)
-  }
-
-  // ── Render ───────────────────────────────────────────────────────────────
 
   if (tasksLoading) {
     return (
-      <div className="flex items-center justify-center h-64 text-muted-foreground gap-2">
-        <Loader2 className="h-5 w-5 animate-spin" /> Loading tasks…
+      <div className="flex h-64 items-center justify-center gap-2 text-muted-foreground">
+        <Loader2 className="h-5 w-5 animate-spin" /> Loading tasks...
       </div>
     )
   }
 
   return (
     <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          {tasks.length} task{tasks.length !== 1 ? "s" : ""} · {columns.length} column{columns.length !== 1 ? "s" : ""}
-        </p>
-        <Button
-          variant="outline"
-          size="sm"
-          className="gap-1.5"
-          onClick={() => {
-            setShowAddColumn((v) => !v)
-            setNewLabel("")
-            setNewColor("gray")
-          }}
-        >
-          <Settings2 className="h-3.5 w-3.5" />
-          Manage Columns
-        </Button>
-      </div>
-
-      {/* Add column form */}
-      {showAddColumn && (
-        <div className="flex flex-wrap items-center gap-2 p-3 bg-gray-50 border border-gray-200 rounded-lg">
-          <Input
-            placeholder="Column name"
-            value={newLabel}
-            onChange={(e) => setNewLabel(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") handleAddColumn()
-              if (e.key === "Escape") setShowAddColumn(false)
-            }}
-            className="h-8 text-sm w-44"
-            autoFocus
-          />
-          <ColorPicker value={newColor} onChange={setNewColor} />
-          <Button
-            size="sm"
-            className="h-8"
-            onClick={handleAddColumn}
-            disabled={!newLabel.trim() || updateColumns.isPending}
-          >
-            <Plus className="h-3.5 w-3.5 mr-1" /> Add
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-8 px-2"
-            onClick={() => setShowAddColumn(false)}
-          >
-            <X className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      )}
-
-      {/* Board */}
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        onDragStart={handleDragStart}
-        onDragEnd={handleDragEnd}
-      >
-        <div className="flex gap-4 overflow-x-auto pb-4 items-start">
-          {columns.map((col) => {
-            const colTasks = tasks.filter((t) => t.status === col.id)
-            const isEditing = editingId === col.id
-            const headerCls = HEADER_CLS[col.color] ?? HEADER_CLS["gray"]
-            const dotCls = DOT_CLS[col.color] ?? DOT_CLS["gray"]
-
+      <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+        <div className="flex gap-4 overflow-x-auto pb-4">
+          {kanbanColumns.map((status) => {
+            const col = statusColumnColor[status]
+            const columnTasks = normalizedTasks.filter((t: any) => t.statusUi === status)
             return (
-              <div key={col.id} className="group/col shrink-0 w-72 flex flex-col gap-2">
-                {/* Column header */}
-                <div className={`rounded-lg px-3 py-2 ${headerCls}`}>
-                  {isEditing ? (
-                    <div className="flex items-center gap-1.5">
-                      <Input
-                        value={editLabel}
-                        onChange={(e) => setEditLabel(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") commitEdit()
-                          if (e.key === "Escape") setEditingId(null)
-                        }}
-                        className="h-6 text-xs font-semibold bg-white/80 px-1.5 py-0 flex-1"
-                        autoFocus
-                      />
-                      <ColorPicker value={editColor} onChange={setEditColor} />
-                      <button
-                        type="button"
-                        onClick={commitEdit}
-                        className="opacity-70 hover:opacity-100"
-                      >
-                        <Check className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditingId(null)}
-                        className="opacity-70 hover:opacity-100"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5">
-                        <span className={`w-2 h-2 rounded-full ${dotCls}`} />
-                        <span className="text-sm font-semibold">{col.label}</span>
-                        <span className="text-xs opacity-60">{colTasks.length}</span>
-                      </div>
-                      <div className="flex gap-0.5 opacity-0 group-hover/col:opacity-100 transition-opacity">
-                        <button
-                          type="button"
-                          onClick={() => startEdit(col)}
-                          className="p-0.5 hover:bg-black/10 rounded"
-                        >
-                          <Pencil className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteColumn(col.id)}
-                          className="p-0.5 hover:bg-red-200 rounded text-red-600"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      </div>
-                    </div>
-                  )}
+              <div key={status} className="flex w-[300px] flex-shrink-0 flex-col">
+                <div className="mb-3 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className={`h-2.5 w-2.5 rounded-full ${col.dot}`} />
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">{statusLabel[status]}</h3>
+                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-secondary px-1.5 text-[10px] font-semibold text-muted-foreground">
+                      {columnTasks.length}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-0.5">
+                    <button className="rounded p-1 text-muted-foreground/50 transition-colors hover:bg-secondary hover:text-muted-foreground" type="button">
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                    <button className="rounded p-1 text-muted-foreground/50 transition-colors hover:bg-secondary hover:text-muted-foreground" type="button">
+                      <MoreHorizontal className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
 
-                {/* Tasks */}
-                <ColumnBody column={col} tasks={colTasks} onTaskClick={setSelectedTask} />
+                <div className={`h-[3px] w-full rounded-t-xl ${col.bar}`} />
 
-                {/* Add task inline */}
-                {addingInColumn === col.id ? (
-                  <div className="flex gap-1">
-                    <Input
-                      placeholder="Task title…"
-                      value={newTaskTitle}
-                      onChange={(e) => setNewTaskTitle(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") handleCreateTask(col.id)
-                        if (e.key === "Escape") {
-                          setAddingInColumn(null)
-                          setNewTaskTitle("")
-                        }
-                      }}
-                      className="h-7 text-xs"
-                      autoFocus
-                    />
-                    <Button
-                      size="sm"
-                      className="h-7 px-2"
-                      onClick={() => handleCreateTask(col.id)}
-                      disabled={!newTaskTitle.trim() || createTask.isPending}
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 px-2"
-                      onClick={() => {
-                        setAddingInColumn(null)
-                        setNewTaskTitle("")
-                      }}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                ) : (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 justify-start text-xs text-muted-foreground hover:text-foreground gap-1"
-                    onClick={() => {
-                      setAddingInColumn(col.id)
-                      setNewTaskTitle("")
-                    }}
-                  >
-                    <Plus className="h-3 w-3" />
-                    Add task
-                  </Button>
-                )}
+                <DroppableColumn status={status}>
+                  {columnTasks.map((task: any) => (
+                    <KanbanCard key={task.id} task={task} onSelect={setSelectedTask} isDragging={!!activeDragId} />
+                  ))}
+                  <button className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-muted-foreground/20 py-2.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary" type="button">
+                    <Plus className="h-3.5 w-3.5" /> Add task
+                  </button>
+                </DroppableColumn>
               </div>
             )
           })}
-
-          {columns.length === 0 && !showAddColumn && (
-            <div className="flex-1 flex items-center justify-center h-48 text-muted-foreground text-sm border-2 border-dashed border-gray-200 rounded-xl">
-              No columns yet — click Manage Columns to add one
-            </div>
-          )}
         </div>
-
-        <DragOverlay>
-          {activeTask && (
-            <SortableTaskCard task={normalizeTask(activeTask)} columnId={activeTask.status} />
-          )}
-        </DragOverlay>
       </DndContext>
 
       <TaskDetailModal
-        task={selectedTask ? normalizeTask(selectedTask) : null}
+        task={selectedTask}
         isOpen={!!selectedTask}
         onClose={() => setSelectedTask(null)}
-        availableStatuses={columns.map((c) => ({ id: c.id, label: c.label }))}
-        availableAssignees={availableAssignees}
         projectId={projectId}
+        availableAssignees={availableAssignees}
         onDelete={(taskId) => {
           deleteTask.mutate(taskId)
           setSelectedTask(null)

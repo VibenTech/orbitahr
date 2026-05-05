@@ -223,6 +223,21 @@ textarea.force-break {
   overflow: hidden !important;
 }
 
+/* Task detail modal uses a ClickUp-like two-pane layout; force normal word flow */
+/* so titles/content don't collapse into vertical letter-by-letter wrapping. */
+[data-task-detail-modal="true"] h1,
+[data-task-detail-modal="true"] h2,
+[data-task-detail-modal="true"] h3,
+[data-task-detail-modal="true"] p,
+[data-task-detail-modal="true"] span,
+[data-task-detail-modal="true"] div,
+[data-task-detail-modal="true"] button,
+[data-task-detail-modal="true"] label {
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+  white-space: normal !important;
+}
+
 :root {
   /* Non-color tokens (colors are set per-theme in styles/themes.css) */
   --radius: 0.5rem;

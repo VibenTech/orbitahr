@@ -1426,6 +1426,22 @@ class ApiClient {
     });
   }
 
+  async addProjectMember(
+    id: string,
+    data: { userId: string; role?: string },
+  ): Promise<ApiResponse<any>> {
+    return this.request(`/api/projects/${id}/members`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async removeProjectMember(id: string, userId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/projects/${id}/members/${userId}`, {
+      method: 'DELETE',
+    });
+  }
+
   // My Tasks (tasks assigned to the current user)
   async getMyTasks(query: {
     status?: string;

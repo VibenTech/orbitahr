@@ -34,12 +34,25 @@ const validateId = [
   validateRequest,
 ];
 
+const validateMember = [
+  body('userId').isString().isLength({ min: 1 }).withMessage('Valid userId is required'),
+  body('role').optional().isString().isLength({ min: 1, max: 50 }),
+  validateRequest,
+];
+
+const validateMemberId = [
+  param('userId').isLength({ min: 1 }).withMessage('Valid user ID is required'),
+  validateRequest,
+];
+
 router.get('/my-tasks', authenticateToken, projectController.getMyTasks);
 router.get('/', authenticateToken, projectController.getProjects);
 router.post('/', authenticateToken, requireManagerOrAdmin, validateCreate, projectController.createProject);
 router.get('/:id', authenticateToken, validateId, projectController.getProjectById);
 router.put('/:id', authenticateToken, requireManagerOrAdmin, validateId, validateUpdate, projectController.updateProject);
 router.patch('/:id/kanban-columns', authenticateToken, requireManagerOrAdmin, validateId, projectController.updateKanbanColumns);
+router.post('/:id/members', authenticateToken, requireManagerOrAdmin, validateId, validateMember, projectController.addProjectMember);
+router.delete('/:id/members/:userId', authenticateToken, requireManagerOrAdmin, validateId, validateMemberId, projectController.removeProjectMember);
 router.delete('/:id', authenticateToken, requireManagerOrAdmin, validateId, projectController.deleteProject);
 
 export default router;

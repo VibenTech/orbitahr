@@ -36,6 +36,11 @@ export interface UpdateProjectData {
   kanbanColumns?: KanbanColumn[];
 }
 
+export interface AddProjectMemberData {
+  userId: string;
+  role?: string;
+}
+
 export interface ProjectFilters {
   search?: string;
   status?: string;
@@ -148,5 +153,67 @@ export class ProjectService {
     if (!existing) return { success: false, message: 'Project not found' };
     await db.project.delete({ where: { id: projectId } });
     return { success: true, message: 'Project deleted successfully' };
+  }
+
+  async addProjectMember(
+    projectId: string,
+    data: AddProjectMemberData,
+    db: PrismaClient,
+  ): Promise<ApiResponse<unknown>> {
+    const project = await db.project.findUnique({ where: { id: projectId }, select: { id: true } });
+    if (!project) return { success: false, message: 'Project not found' };
+
+    const user = await db.user.findUnique({
+      where: { id: data.userId },
+      select: { id: true, isActive: true },
+    });
+    if (!user || !user.isActive) return { success: false, message: 'User not found or inactive' };
+
+    const existing = await db.projectUser.findUnique({
+      where: { projectId_userId: { projectId, userId: data.userId } },
+    });
+    if (existing) return { success: false, message: 'User is already a project member' };
+
+    await db.projectUser.create({
+      data: {
+        projectId,
+        userId: data.userId,
+        role: data.role ?? 'MEMBER',
+      },
+    });
+
+    const refreshed = await this.getProjectById(projectId, db);
+    if (!refreshed.success) return refreshed;
+    return { success: true, message: 'Project member added successfully', data: refreshed.data };
+  }
+
+  async removeProjectMember(
+    projectId: string,
+    userId: string,
+    db: PrismaClient,
+  ): Promise<ApiResponse<unknown>> {
+    const project = await db.project.findUnique({ where: { id: projectId }, select: { id: true } });
+    if (!project) return { success: false, message: 'Project not found' };
+
+    const membership = await db.projectUser.findUnique({
+      where: { projectId_userId: { projectId, userId } },
+    });
+    if (!membership) return { success: false, message: 'Project member not found' };
+
+    await db.projectUser.delete({
+      where: { projectId_userId: { projectId, userId } },
+    });
+
+    // Keep tasks clean by removing the user from all task assignee mappings in this project.
+    await db.taskUser.deleteMany({
+      where: {
+        userId,
+        task: { projectId },
+      },
+    });
+
+    const refreshed = await this.getProjectById(projectId, db);
+    if (!refreshed.success) return refreshed;
+    return { success: true, message: 'Project member removed successfully', data: refreshed.data };
   }
 }
