@@ -182,10 +182,8 @@ export function useCreateLeaveRequest() {
       return response.data
     },
     onSuccess: (data, variables) => {
-      // Invalidate all leave request queries
-      queryClient.invalidateQueries({ queryKey: leaveKeys.requests() })
-      queryClient.invalidateQueries({ queryKey: leaveKeys.stats() })
-      queryClient.invalidateQueries({ queryKey: leaveKeys.leaveBalances('') })
+      // Invalidate all leave-related queries so employee/admin screens refresh immediately.
+      queryClient.invalidateQueries({ queryKey: leaveKeys.all })
       toast.success('Leave request created successfully!')
     },
     onError: (error: Error) => {

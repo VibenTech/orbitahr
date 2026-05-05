@@ -186,11 +186,11 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
       <DialogContent className="w-[95vw] max-w-2xl max-h-[90vh] overflow-y-auto sm:w-full min-w-0">
         <DialogHeader>
           <div className="space-y-3">
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0 flex-1">
-                <DialogTitle className="text-xl sm:text-2xl">Apply for Leave</DialogTitle>
-              </div>
-              <Badge variant="outline" className="capitalize flex-shrink-0">
+            <div className="min-w-0 pr-8">
+              <DialogTitle className="text-xl sm:text-2xl">Apply for Leave</DialogTitle>
+            </div>
+            <div>
+              <Badge variant="outline" className="capitalize">
                 {user.role}
               </Badge>
             </div>

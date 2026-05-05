@@ -781,10 +781,14 @@ class ApiClient {
   async bulkApproveLeaveRequests(ids: string[], data: {
     approvedBy: string;
     notes?: string;
+    comments?: string;
   }): Promise<ApiResponse<any>> {
-    return this.request('/api/leave/requests/bulk-approve', {
+    return this.request('/api/leave/bulk/approve', {
       method: 'POST',
-      body: JSON.stringify({ ids, ...data }),
+      body: JSON.stringify({
+        ids,
+        comments: data.comments ?? data.notes,
+      }),
     });
   }
 
@@ -792,9 +796,12 @@ class ApiClient {
     reason: string;
     rejectedBy: string;
   }): Promise<ApiResponse<any>> {
-    return this.request('/api/leave/requests/bulk-reject', {
+    return this.request('/api/leave/bulk/reject', {
       method: 'POST',
-      body: JSON.stringify({ ids, ...data }),
+      body: JSON.stringify({
+        ids,
+        reason: data.reason,
+      }),
     });
   }
 

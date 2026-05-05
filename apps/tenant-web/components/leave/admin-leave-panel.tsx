@@ -196,8 +196,8 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
       setSelectedRequests([])
       setShowBulkActions(false)
       toast.success(`${selectedRequests.length} requests approved successfully`)
-    } catch (error) {
-      toast.error('Failed to approve requests')
+    } catch {
+      // Hook-level onError already shows a toast.
     }
   }
 
@@ -214,8 +214,8 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
       setShowBulkActions(false)
       setRejectionReason("")
       toast.success(`${selectedRequests.length} requests rejected successfully`)
-    } catch (error) {
-      toast.error('Failed to reject requests')
+    } catch {
+      // Hook-level onError already shows a toast.
     }
   }
 
@@ -394,45 +394,45 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
       {leaveStats && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1">
               <CardTitle className="text-sm font-medium">Total Requests</CardTitle>
               <FileText className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{leaveStats.totalRequests || 0}</div>
+            <CardContent className="pt-0 pb-3">
+              <div className="text-xl font-bold">{leaveStats.totalRequests || 0}</div>
               <p className="text-xs text-muted-foreground">This month</p>
             </CardContent>
           </Card>
           
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1">
               <CardTitle className="text-sm font-medium">Pending</CardTitle>
               <Clock className="h-4 w-4 text-yellow-600" />
             </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-yellow-600">{leaveStats.pendingRequests || 0}</div>
+            <CardContent className="pt-0 pb-3">
+              <div className="text-xl font-bold text-yellow-600">{leaveStats.pendingRequests || 0}</div>
               <p className="text-xs text-muted-foreground">Awaiting approval</p>
             </CardContent>
           </Card>
           
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1">
               <CardTitle className="text-sm font-medium">Approved</CardTitle>
               <CheckCircle className="h-4 w-4 text-green-600" />
             </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-green-600">{leaveStats.approvedRequests || 0}</div>
+            <CardContent className="pt-0 pb-3">
+              <div className="text-xl font-bold text-green-600">{leaveStats.approvedRequests || 0}</div>
               <p className="text-xs text-muted-foreground">This month</p>
             </CardContent>
           </Card>
           
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1">
               <CardTitle className="text-sm font-medium">Rejected</CardTitle>
               <XCircle className="h-4 w-4 text-red-600" />
             </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-red-600">{leaveStats.rejectedRequests || 0}</div>
+            <CardContent className="pt-0 pb-3">
+              <div className="text-xl font-bold text-red-600">{leaveStats.rejectedRequests || 0}</div>
               <p className="text-xs text-muted-foreground">This month</p>
             </CardContent>
           </Card>
