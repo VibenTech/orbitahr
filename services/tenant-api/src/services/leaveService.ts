@@ -35,6 +35,12 @@ export interface ApprovalData {
   comments?: string;
 }
 
+interface LeaveApprovalPolicy {
+  requireManagerLeaveApproval: boolean;
+  requireHrLeaveApproval: boolean;
+  requireAdminLeaveApproval: boolean;
+}
+
 export class LeaveService {
   async createLeaveRequest(data: CreateLeaveRequestData, db: PrismaClient): Promise<ApiResponse<any>> {
     try {
@@ -727,9 +733,16 @@ export class LeaveService {
         };
       }
 
+      const approvalPolicy = await this.getLeaveApprovalPolicy(db);
+
       // Check if approver has permission to approve at current level
       const employeeHasManager = Boolean(leaveRequest.user.managerId);
-      const canApprove = this.canApproveAtLevel(leaveRequest.status, approverRole, employeeHasManager);
+      const canApprove = this.canApproveAtLevel(
+        leaveRequest.status,
+        approverRole,
+        employeeHasManager,
+        approvalPolicy,
+      );
       if (!canApprove) {
         return {
           success: false,
@@ -738,7 +751,12 @@ export class LeaveService {
       }
 
       // Determine next status and update fields
-      const nextStatus = this.getNextApprovalStatus(leaveRequest.status, approverRole, employeeHasManager);
+      const nextStatus = this.getNextApprovalStatus(
+        leaveRequest.status,
+        approverRole,
+        employeeHasManager,
+        approvalPolicy,
+      );
       const updateData: Prisma.LeaveRequestUpdateInput = {
         status: nextStatus,
         ...(approverRole === 'MANAGER' && {
@@ -852,9 +870,16 @@ export class LeaveService {
         };
       }
 
+      const approvalPolicy = await this.getLeaveApprovalPolicy(db);
+
       // Check if rejector has permission to reject at current level
       const employeeHasManager = Boolean(leaveRequest.user.managerId);
-      const canReject = this.canRejectAtLevel(leaveRequest.status, rejectorRole, employeeHasManager);
+      const canReject = this.canRejectAtLevel(
+        leaveRequest.status,
+        rejectorRole,
+        employeeHasManager,
+        approvalPolicy,
+      );
       if (!canReject) {
         return {
           success: false,
@@ -928,15 +953,15 @@ export class LeaveService {
 
       const [totalRequests, pendingRequests, approvedRequests, rejectedRequests] = await Promise.all([
         db.leaveRequest.count({ where }),
-        db.leaveRequest.count({ where: { ...where, status: 'PENDING' } }),
-        db.leaveRequest.count({ where: { ...where, status: 'APPROVED' } }),
+        db.leaveRequest.count({ where: { ...where, status: { in: ['PENDING', 'MANAGER_APPROVED'] } } }),
+        db.leaveRequest.count({ where: { ...where, status: { in: ['APPROVED', 'HR_APPROVED'] } } }),
         db.leaveRequest.count({ where: { ...where, status: 'REJECTED' } })
       ]);
 
       // Get leave type breakdown
       const leaveTypeStats = await db.leaveRequest.groupBy({
         by: ['leaveTypeId'],
-        where: { ...where, status: 'APPROVED' },
+        where: { ...where, status: { in: ['APPROVED', 'HR_APPROVED'] } },
         _sum: {
           daysRequested: true
         }
@@ -978,48 +1003,87 @@ export class LeaveService {
     return daysDiff;
   }
 
-  private canApproveAtLevel(currentStatus: LeaveStatus, approverRole: string, employeeHasManager: boolean): boolean {
-    switch (currentStatus) {
-      case 'PENDING':
-        return employeeHasManager ? approverRole === 'MANAGER' : approverRole === 'HR';
-      case 'MANAGER_APPROVED':
-        return approverRole === 'HR'; // Only HR can approve after manager
-      case 'HR_APPROVED':
-        return approverRole === 'ADMIN'; // Only admin can give final approval
-      default:
-        return false;
-    }
+  private canApproveAtLevel(
+    currentStatus: LeaveStatus,
+    approverRole: string,
+    employeeHasManager: boolean,
+    policy: LeaveApprovalPolicy,
+  ): boolean {
+    const nextRole = this.getNextRequiredApproverRole(currentStatus, employeeHasManager, policy);
+    return nextRole === approverRole;
   }
 
-  private canRejectAtLevel(currentStatus: LeaveStatus, rejectorRole: string, employeeHasManager: boolean): boolean {
-    switch (currentStatus) {
-      case 'PENDING':
-        return employeeHasManager ? rejectorRole === 'MANAGER' : rejectorRole === 'HR';
-      case 'MANAGER_APPROVED':
-        return rejectorRole === 'HR';
-      case 'HR_APPROVED':
-        return rejectorRole === 'ADMIN';
-      default:
-        return false;
-    }
+  private canRejectAtLevel(
+    currentStatus: LeaveStatus,
+    rejectorRole: string,
+    employeeHasManager: boolean,
+    policy: LeaveApprovalPolicy,
+  ): boolean {
+    const nextRole = this.getNextRequiredApproverRole(currentStatus, employeeHasManager, policy);
+    return nextRole === rejectorRole;
   }
 
-  private getNextApprovalStatus(currentStatus: LeaveStatus, approverRole: string, employeeHasManager: boolean): LeaveStatus {
-    switch (currentStatus) {
-      case 'PENDING':
-        if (approverRole === 'MANAGER') return 'MANAGER_APPROVED';
-        if (!employeeHasManager && approverRole === 'HR') return 'HR_APPROVED';
-        return currentStatus;
-      case 'MANAGER_APPROVED':
-        if (approverRole === 'HR') return 'HR_APPROVED';
-        // Admin cannot skip HR approval
-        return currentStatus;
-      case 'HR_APPROVED':
-        if (approverRole === 'ADMIN') return 'APPROVED'; // Final approval
-        return currentStatus;
-      default:
-        return currentStatus;
+  private getNextApprovalStatus(
+    currentStatus: LeaveStatus,
+    approverRole: string,
+    employeeHasManager: boolean,
+    policy: LeaveApprovalPolicy,
+  ): LeaveStatus {
+    const stages = this.getApprovalStages(employeeHasManager, policy);
+    const roleIndex = stages.indexOf(approverRole);
+    if (roleIndex === -1) return currentStatus;
+
+    const isFinalApproval = roleIndex === stages.length - 1;
+    if (isFinalApproval) return 'APPROVED';
+
+    if (approverRole === 'MANAGER') return 'MANAGER_APPROVED';
+    if (approverRole === 'HR') return 'HR_APPROVED';
+    return currentStatus;
+  }
+
+  private getApprovalStages(employeeHasManager: boolean, policy: LeaveApprovalPolicy): string[] {
+    const stages: string[] = [];
+    if (policy.requireManagerLeaveApproval && employeeHasManager) stages.push('MANAGER');
+    if (policy.requireHrLeaveApproval) stages.push('HR');
+    if (policy.requireAdminLeaveApproval) stages.push('ADMIN');
+    return stages;
+  }
+
+  private getNextRequiredApproverRole(
+    currentStatus: LeaveStatus,
+    employeeHasManager: boolean,
+    policy: LeaveApprovalPolicy,
+  ): string | null {
+    const stages = this.getApprovalStages(employeeHasManager, policy);
+    if (stages.length === 0) return null;
+
+    if (currentStatus === 'PENDING') return stages[0] ?? null;
+
+    if (currentStatus === 'MANAGER_APPROVED') {
+      return stages.includes('HR') ? 'HR' : stages.includes('ADMIN') ? 'ADMIN' : null;
     }
+
+    if (currentStatus === 'HR_APPROVED') {
+      return stages.includes('ADMIN') ? 'ADMIN' : null;
+    }
+
+    return null;
+  }
+
+  private async getLeaveApprovalPolicy(db: PrismaClient): Promise<LeaveApprovalPolicy> {
+    const rules = await db.attendanceRules.findFirst({
+      select: {
+        requireManagerLeaveApproval: true,
+        requireHrLeaveApproval: true,
+        requireAdminLeaveApproval: true,
+      },
+    });
+
+    return {
+      requireManagerLeaveApproval: rules?.requireManagerLeaveApproval ?? true,
+      requireHrLeaveApproval: rules?.requireHrLeaveApproval ?? true,
+      requireAdminLeaveApproval: rules?.requireAdminLeaveApproval ?? false,
+    };
   }
 
   private async getPublicHolidaysInRange(db: PrismaClient, startDate: Date, endDate: Date): Promise<any[]> {

@@ -4,6 +4,8 @@ import { useState } from "react"
 import { useUser } from "@/lib/stores/auth-store"
 import { useLeaveTypes, useCreateLeaveType, useUpdateLeaveType, useDeleteLeaveType, useLeaveTypeUsageStats } from "@/lib/hooks/use-leave-types"
 import { CreateLeaveTypeData, UpdateLeaveTypeData, LeaveType } from "@/lib/leave-types"
+import { apiClient, LeaveApprovalPolicy } from "@/lib/api"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -34,6 +36,7 @@ import { toast } from "@/hooks/use-toast"
 
 export function LeaveSettings() {
   const user = useUser()
+  const queryClient = useQueryClient()
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all")
   const [showCreateDialog, setShowCreateDialog] = useState(false)
@@ -79,6 +82,42 @@ export function LeaveSettings() {
   const createLeaveTypeMutation = useCreateLeaveType()
   const updateLeaveTypeMutation = useUpdateLeaveType()
   const deleteLeaveTypeMutation = useDeleteLeaveType()
+  const { data: approvalPolicy, isLoading: policyLoading } = useQuery({
+    queryKey: ["leave-approval-policy"],
+    queryFn: async () => {
+      const res = await apiClient.getLeaveApprovalPolicy()
+      if (!res.success || !res.data) throw new Error(res.message || "Failed to fetch leave approval policy")
+      return res.data
+    },
+  })
+  const updatePolicyMutation = useMutation({
+    mutationFn: async (policy: LeaveApprovalPolicy) => {
+      const res = await apiClient.updateLeaveApprovalPolicy(policy)
+      if (!res.success || !res.data) throw new Error(res.message || "Failed to update leave approval policy")
+      return res.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["leave-approval-policy"] })
+      toast({ title: "Success", description: "Leave approval policy updated successfully" })
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message || "Failed to update leave approval policy", variant: "destructive" })
+    },
+  })
+
+  const handlePolicyToggle = (field: keyof LeaveApprovalPolicy, checked: boolean) => {
+    if (!approvalPolicy) return
+    const nextPolicy: LeaveApprovalPolicy = { ...approvalPolicy, [field]: checked }
+    if (!nextPolicy.requireManagerLeaveApproval && !nextPolicy.requireHrLeaveApproval && !nextPolicy.requireAdminLeaveApproval) {
+      toast({
+        title: "Invalid policy",
+        description: "At least one approval stage must remain enabled.",
+        variant: "destructive",
+      })
+      return
+    }
+    updatePolicyMutation.mutate(nextPolicy)
+  }
 
   const handleCreateLeaveType = async (data: CreateLeaveTypeData) => {
     try {
@@ -213,6 +252,7 @@ export function LeaveSettings() {
         <TabsList>
           <TabsTrigger value="types">Leave Types</TabsTrigger>
           <TabsTrigger value="usage">Usage Statistics</TabsTrigger>
+          <TabsTrigger value="approval-policy">Approval Policy</TabsTrigger>
         </TabsList>
 
         <TabsContent value="types" className="space-y-4">
@@ -411,6 +451,72 @@ export function LeaveSettings() {
                     ))}
                   </TableBody>
                 </Table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="approval-policy" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Approval Policy</CardTitle>
+              <CardDescription>
+                Configure which approval levels are mandatory for leave requests.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {policyLoading || !approvalPolicy ? (
+                <div className="flex items-center justify-center py-8">
+                  <Clock className="h-6 w-6 animate-spin mr-2" />
+                  Loading approval policy...
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between rounded-lg border p-4">
+                    <div>
+                      <Label htmlFor="manager-required" className="text-base font-medium">Manager Approval Required</Label>
+                      <p className="text-sm text-muted-foreground">
+                        If enabled, manager approval is required before HR/Admin stages (when manager is assigned).
+                      </p>
+                    </div>
+                    <Switch
+                      id="manager-required"
+                      checked={approvalPolicy.requireManagerLeaveApproval}
+                      onCheckedChange={(checked) => handlePolicyToggle("requireManagerLeaveApproval", checked)}
+                      disabled={updatePolicyMutation.isPending}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-lg border p-4">
+                    <div>
+                      <Label htmlFor="hr-required" className="text-base font-medium">HR Approval Required</Label>
+                      <p className="text-sm text-muted-foreground">
+                        If enabled, HR must approve leave requests.
+                      </p>
+                    </div>
+                    <Switch
+                      id="hr-required"
+                      checked={approvalPolicy.requireHrLeaveApproval}
+                      onCheckedChange={(checked) => handlePolicyToggle("requireHrLeaveApproval", checked)}
+                      disabled={updatePolicyMutation.isPending}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-lg border p-4">
+                    <div>
+                      <Label htmlFor="admin-required" className="text-base font-medium">Admin Approval Required</Label>
+                      <p className="text-sm text-muted-foreground">
+                        If enabled, Admin becomes a mandatory final approval stage after required prior stages.
+                      </p>
+                    </div>
+                    <Switch
+                      id="admin-required"
+                      checked={approvalPolicy.requireAdminLeaveApproval}
+                      onCheckedChange={(checked) => handlePolicyToggle("requireAdminLeaveApproval", checked)}
+                      disabled={updatePolicyMutation.isPending}
+                    />
+                  </div>
+                </>
               )}
             </CardContent>
           </Card>

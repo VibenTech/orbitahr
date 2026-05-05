@@ -50,6 +50,9 @@ export class AttendanceRulesService {
       requireLocationCheckIn: false,
       sendLateNotifications: true,
       sendOvertimeNotifications: true,
+      requireManagerLeaveApproval: true,
+      requireHrLeaveApproval: true,
+      requireAdminLeaveApproval: false,
     };
   }
 

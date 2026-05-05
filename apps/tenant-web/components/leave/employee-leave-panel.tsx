@@ -23,6 +23,8 @@ import { useUserLeaveRequests, useLeaveBalances, useCancelLeaveRequest } from "@
 import { useUser } from "@/lib/stores/auth-store"
 import { LeaveApplicationModal } from "./leave-application-modal"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { apiClient } from "@/lib/api"
+import { useQuery } from "@tanstack/react-query"
 
 interface LeaveRequest {
   id: string
@@ -35,7 +37,7 @@ interface LeaveRequest {
   startDate: string
   endDate: string
   reason: string
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
+  status: 'PENDING' | 'MANAGER_APPROVED' | 'HR_APPROVED' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
   createdAt: string
   approvedAt?: string
   approvedBy?: string
@@ -76,9 +78,29 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
   } = useLeaveBalances(user?.id || "")
   
   const cancelLeaveRequestMutation = useCancelLeaveRequest()
+  const { data: approvalPolicy } = useQuery({
+    queryKey: ["leave-approval-policy"],
+    queryFn: async () => {
+      const res = await apiClient.getLeaveApprovalPolicy()
+      return res.success && res.data
+        ? res.data
+        : {
+            requireManagerLeaveApproval: true,
+            requireHrLeaveApproval: true,
+            requireAdminLeaveApproval: false,
+          }
+    },
+  })
+  const requiresAdminApproval = approvalPolicy?.requireAdminLeaveApproval ?? false
 
-  const pendingRequests = userLeaveRequests.filter((req: LeaveRequest) => req.status === 'PENDING')
-  const approvedRequests = userLeaveRequests.filter((req: LeaveRequest) => req.status === 'APPROVED')
+  const pendingRequests = userLeaveRequests.filter((req: LeaveRequest) =>
+    req.status === 'PENDING' ||
+    req.status === 'MANAGER_APPROVED' ||
+    (requiresAdminApproval && req.status === 'HR_APPROVED')
+  )
+  const approvedRequests = userLeaveRequests.filter((req: LeaveRequest) =>
+    req.status === 'APPROVED' || (!requiresAdminApproval && req.status === 'HR_APPROVED')
+  )
   const rejectedRequests = userLeaveRequests.filter((req: LeaveRequest) => req.status === 'REJECTED')
   const cancelledRequests = userLeaveRequests.filter((req: LeaveRequest) => req.status === 'CANCELLED')
 
@@ -104,6 +126,12 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
         return <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>
       case 'APPROVED':
         return <Badge className="bg-green-100 text-green-800">Approved</Badge>
+      case 'HR_APPROVED':
+        return <Badge className={requiresAdminApproval ? "bg-yellow-100 text-yellow-800" : "bg-green-100 text-green-800"}>
+          {requiresAdminApproval ? "Pending" : "Approved"}
+        </Badge>
+      case 'MANAGER_APPROVED':
+        return <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>
       case 'REJECTED':
         return <Badge className="bg-red-100 text-red-800">Rejected</Badge>
       case 'CANCELLED':

@@ -22,6 +22,8 @@ import {
 } from "lucide-react"
 import { useApproveLeaveRequest, useRejectLeaveRequest } from "@/lib/hooks/use-leave"
 import { useUser } from "@/lib/stores/auth-store"
+import { apiClient } from "@/lib/api"
+import { useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 interface LeaveRequest {
@@ -129,6 +131,20 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
   }
 
   const hasAssignedManager = Boolean(leaveRequest.employee?.managerId)
+  const { data: approvalPolicy } = useQuery({
+    queryKey: ["leave-approval-policy"],
+    queryFn: async () => {
+      const res = await apiClient.getLeaveApprovalPolicy()
+      return res.success && res.data
+        ? res.data
+        : {
+            requireManagerLeaveApproval: true,
+            requireHrLeaveApproval: true,
+            requireAdminLeaveApproval: false,
+          }
+    },
+  })
+  const requiresAdminApproval = approvalPolicy?.requireAdminLeaveApproval ?? false
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -141,7 +157,9 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
       case 'MANAGER_APPROVED':
         return <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">Pending HR Approval</Badge>
       case 'HR_APPROVED':
-        return <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200">Pending Admin Approval</Badge>
+        return requiresAdminApproval
+          ? <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200">Pending Admin Approval</Badge>
+          : <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">Approved</Badge>
       case 'APPROVED':
         return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">Approved</Badge>
       case 'REJECTED':
@@ -184,7 +202,7 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
       case 'MANAGER_APPROVED':
         return user.role === 'HR' // Only HR can approve after manager
       case 'HR_APPROVED':
-        return user.role === 'ADMIN' // Only admin can give final approval
+        return requiresAdminApproval ? user.role === 'ADMIN' : false
       default:
         return false
     }
@@ -200,7 +218,7 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
       case 'MANAGER_APPROVED':
         return user.role === 'HR'
       case 'HR_APPROVED':
-        return user.role === 'ADMIN'
+        return requiresAdminApproval ? user.role === 'ADMIN' : false
       default:
         return false
     }
@@ -426,8 +444,10 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
                     <h4 className="font-medium text-gray-900">Admin Approval</h4>
                     <p className="text-sm text-gray-600">
                       {leaveRequest.status === 'APPROVED' ? 
-                        `Approved by ${leaveRequest.adminApprover?.firstName || 'Admin'} ${leaveRequest.adminApprover?.lastName || ''}` :
-                        leaveRequest.status === 'HR_APPROVED' ? 'Pending approval' : 'Waiting for previous approvals'
+                        `Approved by ${leaveRequest.adminApprover?.firstName || leaveRequest.hrApprover?.firstName || 'Approver'} ${leaveRequest.adminApprover?.lastName || leaveRequest.hrApprover?.lastName || ''}` :
+                        leaveRequest.status === 'HR_APPROVED'
+                          ? (requiresAdminApproval ? 'Pending approval' : 'Optional post-approval step')
+                          : 'Waiting for previous approvals'
                       }
                     </p>
                     {leaveRequest.adminComments && (
@@ -445,7 +465,7 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
                     <strong>Current Status:</strong> {
                       leaveRequest.status === 'PENDING' ? (hasAssignedManager ? 'Waiting for Manager approval' : 'Waiting for HR approval') :
                       leaveRequest.status === 'MANAGER_APPROVED' ? 'Waiting for HR approval' :
-                      leaveRequest.status === 'HR_APPROVED' ? 'Waiting for Admin approval' :
+                      leaveRequest.status === 'HR_APPROVED' ? (requiresAdminApproval ? 'Waiting for Admin approval' : 'Approved (HR final)') :
                       leaveRequest.status === 'APPROVED' ? 'Fully approved' :
                       leaveRequest.status === 'REJECTED' ? 'Rejected' :
                       'Cancelled'

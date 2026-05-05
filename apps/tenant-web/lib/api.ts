@@ -196,8 +196,17 @@ export interface AttendanceRules {
   sendLateNotifications: boolean;
   sendOvertimeNotifications: boolean;
   notificationEmail?: string | null;
+  requireManagerLeaveApproval: boolean;
+  requireHrLeaveApproval: boolean;
+  requireAdminLeaveApproval: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface LeaveApprovalPolicy {
+  requireManagerLeaveApproval: boolean;
+  requireHrLeaveApproval: boolean;
+  requireAdminLeaveApproval: boolean;
 }
 
 export interface Position {
@@ -982,6 +991,17 @@ class ApiClient {
   async resetAttendanceRules(): Promise<ApiResponse<AttendanceRules>> {
     return this.request('/api/attendance-rules/reset', {
       method: 'POST',
+    });
+  }
+
+  async getLeaveApprovalPolicy(): Promise<ApiResponse<LeaveApprovalPolicy>> {
+    return this.request('/api/settings/leave-approval-policy');
+  }
+
+  async updateLeaveApprovalPolicy(policy: LeaveApprovalPolicy): Promise<ApiResponse<LeaveApprovalPolicy>> {
+    return this.request('/api/settings/leave-approval-policy', {
+      method: 'PUT',
+      body: JSON.stringify(policy),
     });
   }
 

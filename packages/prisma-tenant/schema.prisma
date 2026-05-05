@@ -349,6 +349,9 @@ model AttendanceRules {
   sendLateNotifications     Boolean  @default(true)
   sendOvertimeNotifications Boolean  @default(true)
   notificationEmail         String?
+  requireManagerLeaveApproval Boolean @default(true)
+  requireHrLeaveApproval      Boolean @default(true)
+  requireAdminLeaveApproval   Boolean @default(false)
   createdAt                 DateTime @default(now())
   updatedAt                 DateTime @updatedAt
 

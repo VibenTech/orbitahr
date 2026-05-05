@@ -31,7 +31,17 @@ const validateAttendanceRules = [
   body('remoteWorkAllowed').optional().isBoolean().withMessage('Remote work allowed must be a boolean'),
   body('overtimeThreshold').optional().isFloat({ min: 1, max: 24 }).withMessage('Overtime threshold must be between 1 and 24 hours'),
   body('overtimeMultiplier').optional().isFloat({ min: 1, max: 3 }).withMessage('Overtime multiplier must be between 1 and 3'),
+  body('requireManagerLeaveApproval').optional().isBoolean().withMessage('Manager leave approval flag must be boolean'),
+  body('requireHrLeaveApproval').optional().isBoolean().withMessage('HR leave approval flag must be boolean'),
+  body('requireAdminLeaveApproval').optional().isBoolean().withMessage('Admin leave approval flag must be boolean'),
   validateRequest
+];
+
+const validateLeaveApprovalPolicy = [
+  body('requireManagerLeaveApproval').isBoolean().withMessage('Manager leave approval flag must be boolean'),
+  body('requireHrLeaveApproval').isBoolean().withMessage('HR leave approval flag must be boolean'),
+  body('requireAdminLeaveApproval').isBoolean().withMessage('Admin leave approval flag must be boolean'),
+  validateRequest,
 ];
 
 /**
@@ -188,5 +198,7 @@ router.put('/attendance-rules', authenticateToken, requireHR, validateAttendance
  *         $ref: '#/components/responses/InternalServerError'
  */
 router.post('/attendance-rules/reset', authenticateToken, requireHR, settingsController.resetAttendanceRules);
+router.get('/leave-approval-policy', authenticateToken, settingsController.getLeaveApprovalPolicy);
+router.put('/leave-approval-policy', authenticateToken, requireHR, validateLeaveApprovalPolicy, settingsController.updateLeaveApprovalPolicy);
 
 export default router;

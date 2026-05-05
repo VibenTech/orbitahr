@@ -38,6 +38,8 @@ import { useLeaveRequests, useLeaveStats, useBulkApproveLeaveRequests, useBulkRe
 import { useUser } from "@/lib/stores/auth-store"
 import { LeaveRequestModal } from "./leave-request-modal"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { apiClient } from "@/lib/api"
+import { useQuery } from "@tanstack/react-query"
 
 interface LeaveRequest {
   id: string
@@ -105,7 +107,6 @@ interface AdminLeavePanelProps {}
 export function AdminLeavePanel({}: AdminLeavePanelProps) {
   const user = useUser()
   const [searchTerm, setSearchTerm] = useState("")
-  const [selectedStatus, setSelectedStatus] = useState("all")
   const [selectedLeaveType, setSelectedLeaveType] = useState("all")
   const [selectedRequests, setSelectedRequests] = useState<string[]>([])
   const [showBulkActions, setShowBulkActions] = useState(false)
@@ -122,7 +123,6 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
     refetch,
     isFetching 
   } = useLeaveRequests({
-    status: selectedStatus !== "all" ? selectedStatus : undefined,
     leaveType: selectedLeaveType !== "all" ? selectedLeaveType : undefined,
   })
 
@@ -131,6 +131,19 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
     isLoading: statsLoading,
     error: statsError 
   } = useLeaveStats({ period: 'month' })
+  const { data: approvalPolicy } = useQuery({
+    queryKey: ["leave-approval-policy"],
+    queryFn: async () => {
+      const res = await apiClient.getLeaveApprovalPolicy()
+      return res.success && res.data
+        ? res.data
+        : {
+            requireManagerLeaveApproval: true,
+            requireHrLeaveApproval: true,
+            requireAdminLeaveApproval: false,
+          }
+    },
+  })
   
   const bulkApproveMutation = useBulkApproveLeaveRequests()
   const bulkRejectMutation = useBulkRejectLeaveRequests()
@@ -168,8 +181,15 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
     return matchesSearch
   })
 
-  const pendingRequests = filteredRequests.filter((req: LeaveRequest) => req.status === 'PENDING' || req.status === 'MANAGER_APPROVED' || req.status === 'HR_APPROVED')
-  const approvedRequests = filteredRequests.filter((req: LeaveRequest) => req.status === 'APPROVED')
+  const requiresAdminApproval = approvalPolicy?.requireAdminLeaveApproval ?? false
+  const pendingRequests = filteredRequests.filter((req: LeaveRequest) =>
+    req.status === 'PENDING' ||
+    req.status === 'MANAGER_APPROVED' ||
+    (requiresAdminApproval && req.status === 'HR_APPROVED')
+  )
+  const approvedRequests = filteredRequests.filter((req: LeaveRequest) =>
+    req.status === 'APPROVED' || (!requiresAdminApproval && req.status === 'HR_APPROVED')
+  )
   const rejectedRequests = filteredRequests.filter((req: LeaveRequest) => req.status === 'REJECTED')
 
   // Handle modal
@@ -448,7 +468,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <label className="text-sm font-medium">Search</label>
               <div className="relative">
@@ -460,21 +480,6 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                   className="pl-10"
                 />
               </div>
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Status</label>
-              <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-                <SelectTrigger>
-                  <SelectValue placeholder="All Status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="PENDING">Pending</SelectItem>
-                  <SelectItem value="APPROVED">Approved</SelectItem>
-                  <SelectItem value="REJECTED">Rejected</SelectItem>
-                  <SelectItem value="CANCELLED">Cancelled</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">Leave Type</label>

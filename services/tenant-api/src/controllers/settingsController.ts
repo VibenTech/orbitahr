@@ -131,6 +131,9 @@ export class SettingsController {
         sendLateNotifications: req.body.sendLateNotifications,
         sendOvertimeNotifications: req.body.sendOvertimeNotifications,
         notificationEmail: req.body.notificationEmail,
+        requireManagerLeaveApproval: req.body.requireManagerLeaveApproval,
+        requireHrLeaveApproval: req.body.requireHrLeaveApproval,
+        requireAdminLeaveApproval: req.body.requireAdminLeaveApproval,
       };
       const rules = await attendanceRulesService.updateAttendanceRules(rulesData, getDb(req));
       res.json(successResponse(rules, 'Attendance rules updated successfully'));
@@ -143,6 +146,37 @@ export class SettingsController {
     try {
       const rules = await attendanceRulesService.resetAttendanceRules(getDb(req));
       res.json(successResponse(rules, 'Attendance rules reset to defaults successfully'));
+    } catch (error) {
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  };
+
+  getLeaveApprovalPolicy = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const rules = await attendanceRulesService.upsertAttendanceRules({}, getDb(req));
+      res.json(successResponse({
+        requireManagerLeaveApproval: rules.requireManagerLeaveApproval,
+        requireHrLeaveApproval: rules.requireHrLeaveApproval,
+        requireAdminLeaveApproval: rules.requireAdminLeaveApproval,
+      }, 'Leave approval policy retrieved successfully'));
+    } catch (error) {
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  };
+
+  updateLeaveApprovalPolicy = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const policyData: Partial<AttendanceRules> = {
+        requireManagerLeaveApproval: req.body.requireManagerLeaveApproval,
+        requireHrLeaveApproval: req.body.requireHrLeaveApproval,
+        requireAdminLeaveApproval: req.body.requireAdminLeaveApproval,
+      };
+      const rules = await attendanceRulesService.updateAttendanceRules(policyData, getDb(req));
+      res.json(successResponse({
+        requireManagerLeaveApproval: rules.requireManagerLeaveApproval,
+        requireHrLeaveApproval: rules.requireHrLeaveApproval,
+        requireAdminLeaveApproval: rules.requireAdminLeaveApproval,
+      }, 'Leave approval policy updated successfully'));
     } catch (error) {
       res.status(500).json(errorResponse('Internal server error'));
     }
