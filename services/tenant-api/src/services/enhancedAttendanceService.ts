@@ -274,6 +274,15 @@ export class EnhancedAttendanceService {
         isHalfDay: checkOutValidation.isHalfDay
       }
 
+      const existingRulesApplied = (existingAttendance.rulesApplied as Record<string, any> | null) ?? {}
+      const totalBreakMs = typeof existingRulesApplied['totalBreakMs'] === 'number' ? existingRulesApplied['totalBreakMs'] : 0
+      const breakStartTime = existingRulesApplied['breakStartTime']
+      const activeBreakMs =
+        typeof breakStartTime === 'string'
+          ? Math.max(0, checkOutTime.getTime() - new Date(breakStartTime).getTime())
+          : 0
+      const finalTotalBreakMs = totalBreakMs + activeBreakMs
+
       // Update attendance record
       const updatedAttendance = await db.attendance.update({
         where: { id: existingAttendance.id },
@@ -286,15 +295,18 @@ export class EnhancedAttendanceService {
           totalHours: checkOutValidation.totalHours,
           regularHours: checkOutValidation.regularHours,
           overtimeHours: checkOutValidation.overtimeHours,
-          breakDuration: rules.breakDurationMinutes,
+          breakDuration: Math.floor(finalTotalBreakMs / (1000 * 60)),
           checkOutLocation: location,
           checkOutLatitude: latitude,
           checkOutLongitude: longitude,
           rulesApplied: {
-            ...(existingAttendance.rulesApplied as any),
+            ...existingRulesApplied,
             checkOutValidation,
             locationValidation,
-            statusResult
+            statusResult,
+            breakActive: false,
+            breakStartTime: null,
+            totalBreakMs: finalTotalBreakMs
           },
           validationNotes: [
             existingAttendance.validationNotes,
@@ -322,6 +334,111 @@ export class EnhancedAttendanceService {
         success: false,
         message: 'Failed to check out'
       }
+    }
+  }
+
+  async startBreak(
+    userId: string,
+    db: PrismaClient
+  ): Promise<{ success: boolean; attendance?: Attendance; message: string }> {
+    try {
+      const today = new Date()
+      today.setHours(0, 0, 0, 0)
+      const tomorrow = new Date(today)
+      tomorrow.setDate(tomorrow.getDate() + 1)
+
+      const attendance = await db.attendance.findFirst({
+        where: {
+          userId,
+          date: {
+            gte: today,
+            lt: tomorrow
+          }
+        }
+      })
+
+      if (!attendance || !attendance.checkIn) {
+        return { success: false, message: 'You must check in before starting a break' }
+      }
+
+      if (attendance.checkOut) {
+        return { success: false, message: 'Cannot start break after check-out' }
+      }
+
+      const rulesApplied = (attendance.rulesApplied as Record<string, any> | null) ?? {}
+      if (rulesApplied['breakActive']) {
+        return { success: false, message: 'Break already started' }
+      }
+
+      const updatedAttendance = await db.attendance.update({
+        where: { id: attendance.id },
+        data: {
+          rulesApplied: {
+            ...rulesApplied,
+            breakActive: true,
+            breakStartTime: new Date().toISOString()
+          }
+        }
+      })
+
+      return { success: true, attendance: updatedAttendance, message: 'Break started successfully' }
+    } catch (error) {
+      console.error('Error starting break:', error)
+      return { success: false, message: 'Failed to start break' }
+    }
+  }
+
+  async endBreak(
+    userId: string,
+    db: PrismaClient
+  ): Promise<{ success: boolean; attendance?: Attendance; message: string }> {
+    try {
+      const today = new Date()
+      today.setHours(0, 0, 0, 0)
+      const tomorrow = new Date(today)
+      tomorrow.setDate(tomorrow.getDate() + 1)
+
+      const attendance = await db.attendance.findFirst({
+        where: {
+          userId,
+          date: {
+            gte: today,
+            lt: tomorrow
+          }
+        }
+      })
+
+      if (!attendance || !attendance.checkIn || attendance.checkOut) {
+        return { success: false, message: 'No active attendance session found' }
+      }
+
+      const rulesApplied = (attendance.rulesApplied as Record<string, any> | null) ?? {}
+      if (!rulesApplied['breakActive'] || !rulesApplied['breakStartTime']) {
+        return { success: false, message: 'No active break to end' }
+      }
+
+      const breakStart = new Date(rulesApplied['breakStartTime'])
+      const currentBreakMs = Math.max(0, Date.now() - breakStart.getTime())
+      const totalBreakMs = typeof rulesApplied['totalBreakMs'] === 'number' ? rulesApplied['totalBreakMs'] : 0
+      const nextTotalBreakMs = totalBreakMs + currentBreakMs
+
+      const updatedAttendance = await db.attendance.update({
+        where: { id: attendance.id },
+        data: {
+          breakDuration: Math.floor(nextTotalBreakMs / (1000 * 60)),
+          rulesApplied: {
+            ...rulesApplied,
+            breakActive: false,
+            breakStartTime: null,
+            totalBreakMs: nextTotalBreakMs
+          }
+        }
+      })
+
+      return { success: true, attendance: updatedAttendance, message: 'Break ended successfully' }
+    } catch (error) {
+      console.error('Error ending break:', error)
+      return { success: false, message: 'Failed to end break' }
     }
   }
 

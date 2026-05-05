@@ -123,10 +123,20 @@ export function useCheckIn() {
       }
       return response.data
     },
-    onSuccess: () => {
+    onSuccess: (data: any) => {
       // Invalidate all attendance queries
       queryClient.invalidateQueries({ queryKey: attendanceKeys.all })
-      toast.success('Checked in successfully!')
+      const lateMinutes = data?.attendance?.lateMinutes
+      const isLate = Boolean(data?.attendance?.isLate)
+
+      if (isLate) {
+        const message = typeof lateMinutes === 'number' && lateMinutes > 0
+          ? `Checked in late by ${lateMinutes} minute${lateMinutes === 1 ? '' : 's'}.`
+          : 'Checked in late.'
+        toast.warning(message)
+      } else {
+        toast.success('Checked in successfully!')
+      }
     },
     onError: (error: Error) => {
       toast.error(error.message || 'Failed to check in')
@@ -158,6 +168,48 @@ export function useCheckOut() {
     },
     onError: (error: Error) => {
       toast.error(error.message || 'Failed to check out')
+    },
+  })
+}
+
+export function useStartBreak() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async () => {
+      const response = await apiClient.startBreak()
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to start break')
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: attendanceKeys.all })
+      toast.success('Break started successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to start break')
+    },
+  })
+}
+
+export function useEndBreak() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async () => {
+      const response = await apiClient.endBreak()
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to end break')
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: attendanceKeys.all })
+      toast.success('Break ended successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to end break')
     },
   })
 }

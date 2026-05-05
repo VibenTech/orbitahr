@@ -9,10 +9,9 @@ import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Clock, MapPin, Coffee, LogOut, LogIn, RefreshCw, CheckCircle, Calendar, BarChart3, ArrowLeft, History, X } from "lucide-react"
-import Link from "next/link"
+import { Clock, MapPin, Coffee, LogOut, LogIn, RefreshCw, CheckCircle, Calendar, BarChart3, History, X, AlertTriangle } from "lucide-react"
 import { useUser } from "@/lib/stores/auth-store"
-import { useTodayAttendance, useAttendanceRecords, useAttendanceStats, useCheckIn, useCheckOut, useAttendanceRules } from "@/lib/hooks/use-attendance"
+import { useTodayAttendance, useAttendanceRecords, useAttendanceStats, useCheckIn, useCheckOut, useAttendanceRules, useStartBreak, useEndBreak } from "@/lib/hooks/use-attendance"
 import { RealtimeClock } from "@/components/ui/realtime-clock"
 import { getCurrentLocation, validateRadius, formatDistance, type LocationCoordinates } from "@/lib/location"
 import { toast } from "sonner"
@@ -34,6 +33,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
   const [dateFrom, setDateFrom] = useState("")
   const [dateTo, setDateTo] = useState("")
   const [historyPage, setHistoryPage] = useState(1)
+  const [liveNow, setLiveNow] = useState<number>(Date.now())
 
   // React Query hooks for real API data
   const { 
@@ -66,6 +66,8 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
   
   const checkInMutation = useCheckIn()
   const checkOutMutation = useCheckOut()
+  const startBreakMutation = useStartBreak()
+  const endBreakMutation = useEndBreak()
 
   // Initialize date range to last month
   useEffect(() => {
@@ -159,9 +161,23 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
   // Get current status from today's attendance
   const currentStatus = todayAttendance?.status || "not_checked_in"
   const attendance = todayAttendance?.attendance
+  const isOnBreak = currentStatus === "on_break"
+  const isLateCheckIn = Boolean(attendance?.isLate)
+  const lateMinutes = typeof attendance?.lateMinutes === "number" ? attendance.lateMinutes : null
   const checkInTime = attendance?.checkIn
   const checkOutTime = attendance?.checkOut
   const totalHours = attendance?.totalHours || "0h 0m"
+
+  // Keep today's worked duration updating in real-time while checked in.
+  useEffect(() => {
+    if (!((currentStatus === "checked_in" || currentStatus === "on_break") && checkInTime && !checkOutTime)) return
+
+    const timer = setInterval(() => {
+      setLiveNow(Date.now())
+    }, 1000)
+
+    return () => clearInterval(timer)
+  }, [currentStatus, checkInTime, checkOutTime])
 
   const getCurrentTime = () => {
     return new Date().toLocaleTimeString("en-US", {
@@ -421,12 +437,17 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
   const calculateTotalHours = () => {
     if (!checkInTime) return "0h 0m"
     
-    const endTime = checkOutTime ? new Date(checkOutTime) : new Date()
+    const endTime = checkOutTime ? new Date(checkOutTime) : new Date(liveNow)
     const startTime = new Date(checkInTime)
     const diffMs = endTime.getTime() - startTime.getTime()
+    if (diffMs <= 0) return "0h 0m"
     const diffHours = Math.floor(diffMs / (1000 * 60 * 60))
     const diffMinutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60))
-    
+    const diffSeconds = Math.floor((diffMs % (1000 * 60)) / 1000)
+
+    if (!checkOutTime && currentStatus === "checked_in") {
+      return `${diffHours}h ${diffMinutes}m ${diffSeconds}s`
+    }
     return `${diffHours}h ${diffMinutes}m`
   }
 
@@ -494,6 +515,8 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
 
   const getStatusBadge = () => {
     switch (currentStatus) {
+      case "on_break":
+        return <Badge className="bg-amber-100 text-amber-800">On Break</Badge>
       case "checked_in":
         return <Badge className="bg-green-100 text-green-800">Checked In</Badge>
       case "checked_out":
@@ -506,6 +529,8 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
 
   const getStatusIcon = () => {
     switch (currentStatus) {
+      case "on_break":
+        return <Coffee className="h-5 w-5 text-amber-600" />
       case "checked_in":
         return <LogIn className="h-5 w-5 text-green-600" />
       case "checked_out":
@@ -545,27 +570,12 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
   return (
     <div className={`px-4 sm:px-6 py-4 sm:py-6 space-y-6 ${className}`}>
       {/* Header */}
-      <div className="space-y-4">
-        {/* Top row - Back button and title */}
-        <div className="flex items-start justify-between">
-          <div className="flex items-center space-x-4">
-            <Link href="/dashboard">
-              <Button variant="outline" size="sm">
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Back
-              </Button>
-            </Link>
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-bold">My Attendance</h1>
-              <p className="text-sm sm:text-base text-muted-foreground">Track your daily attendance and working hours</p>
-            </div>
-          </div>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold">My Attendance</h1>
+          <p className="text-sm sm:text-base text-muted-foreground">Track your daily attendance and working hours</p>
         </div>
-        
-        {/* Bottom row - Clock */}
-        <div className="flex items-center justify-start">
-          <RealtimeClock />
-        </div>
+        <RealtimeClock />
       </div>
 
       {/* Working Days Warning */}
@@ -638,6 +648,22 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                 </div>
               )}
 
+              {isLateCheckIn && (
+                <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 text-amber-700" />
+                    <div className="space-y-1">
+                      <p className="text-sm font-semibold text-amber-800">Late Check-In</p>
+                      <p className="text-xs text-amber-700">
+                        {lateMinutes && lateMinutes > 0
+                          ? `You checked in ${lateMinutes} minute${lateMinutes === 1 ? "" : "s"} late today.`
+                          : "You checked in late today."}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">Total Hours Today:</span>
                 <span className="text-sm font-semibold text-emerald-600">{calculateTotalHours()}</span>
@@ -650,12 +676,12 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
             <CardHeader className="pb-4">
               <CardTitle className="text-lg sm:text-xl">
                 {currentStatus === "not_checked_in" ? "Check In" : 
-                 currentStatus === "checked_in" ? "Check Out" : 
+                 currentStatus === "checked_in" || currentStatus === "on_break" ? "Check Out" : 
                  "Attendance Complete"}
               </CardTitle>
               <CardDescription className="text-sm">
                 {currentStatus === "not_checked_in" ? "Record your arrival at work" :
-                 currentStatus === "checked_in" ? "Record your departure from work" :
+                 currentStatus === "checked_in" || currentStatus === "on_break" ? "Record your departure from work" :
                  "You have completed your attendance for today"}
               </CardDescription>
             </CardHeader>
@@ -852,7 +878,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                       </>
                     )}
                   </Button>
-                ) : currentStatus === "checked_in" ? (
+                ) : currentStatus === "checked_in" || currentStatus === "on_break" ? (
                   <Button 
                     onClick={handleCheckOut}
                     disabled={checkOutMutation.isPending}
@@ -894,9 +920,31 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
               <CardTitle>Quick Actions</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-              <Button variant="outline" className="w-full justify-start">
+              <Button
+                variant="outline"
+                className="w-full justify-start"
+                onClick={() => {
+                  if (isOnBreak) {
+                    endBreakMutation.mutate()
+                    return
+                  }
+                  if (currentStatus !== "checked_in") {
+                    toast.error("You need to check in before starting a break")
+                    return
+                  }
+                  startBreakMutation.mutate()
+                }}
+                disabled={
+                  currentStatus === "not_checked_in" ||
+                  currentStatus === "checked_out" ||
+                  startBreakMutation.isPending ||
+                  endBreakMutation.isPending
+                }
+              >
                 <Coffee className="mr-2 h-4 w-4" />
-                Start Break
+                {isOnBreak
+                  ? (endBreakMutation.isPending ? "Ending Break..." : "End Break")
+                  : (startBreakMutation.isPending ? "Starting Break..." : "Start Break")}
               </Button>
               <Button 
                 variant="outline" 
@@ -950,7 +998,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                         minute: "2-digit",
                         hour12: true,
                       })
-                    : currentStatus === "checked_in" ? "Still working" : "Not checked out"
+                    : (currentStatus === "checked_in" || currentStatus === "on_break") ? "Still working" : "Not checked out"
                   }
                 </span>
               </div>

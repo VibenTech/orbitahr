@@ -28,6 +28,12 @@ router.post('/check-out', [
   validateRequest
 ], attendanceController.checkOut);
 
+// Start break
+router.post('/break/start', attendanceController.startBreak);
+
+// End break
+router.post('/break/end', attendanceController.endBreak);
+
 // Get today's attendance status
 router.get('/today', attendanceController.getTodayAttendance);
 

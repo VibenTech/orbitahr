@@ -74,6 +74,40 @@ export class EnhancedAttendanceController {
     }
   };
 
+  startBreak = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const userId = req.user!.userId;
+      const db = getDb(req);
+      const result = await this.attendanceService.startBreak(userId, db);
+
+      if (result.success) {
+        res.status(200).json(successResponse({ attendance: result.attendance }, result.message));
+      } else {
+        res.status(400).json(errorResponse(result.message));
+      }
+    } catch (error) {
+      console.error('Start break controller error:', error);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  };
+
+  endBreak = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const userId = req.user!.userId;
+      const db = getDb(req);
+      const result = await this.attendanceService.endBreak(userId, db);
+
+      if (result.success) {
+        res.status(200).json(successResponse({ attendance: result.attendance }, result.message));
+      } else {
+        res.status(400).json(errorResponse(result.message));
+      }
+    } catch (error) {
+      console.error('End break controller error:', error);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  };
+
   // Get today's attendance status
   getTodayAttendance = async (req: Request, res: Response): Promise<void> => {
     try {
@@ -112,10 +146,14 @@ export class EnhancedAttendanceController {
         return;
       }
 
+      const rulesApplied = (attendance.rulesApplied as Record<string, any> | null) ?? {};
+      const isOnBreak = !!rulesApplied['breakActive'] && !attendance.checkOut;
+      const status = attendance.checkOut ? 'checked_out' : isOnBreak ? 'on_break' : 'checked_in';
+
       res.status(200).json(successResponse({
         attendance,
-        status: attendance.checkOut ? 'checked_out' : 'checked_in',
-        message: attendance.checkOut ? 'Checked out' : 'Checked in'
+        status,
+        message: attendance.checkOut ? 'Checked out' : isOnBreak ? 'On break' : 'Checked in'
       }));
     } catch (error) {
       console.error('Get today attendance controller error:', error);

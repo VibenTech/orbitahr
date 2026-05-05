@@ -95,6 +95,11 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
     return matchesSearch
   }) || []
 
+  const formatTime = (value?: string | null) => {
+    if (!value) return "Not recorded"
+    return new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+  }
+
   const escapeCsvValue = (value: unknown) => {
     const text = value === null || value === undefined ? "" : String(value)
     return `"${text.replace(/"/g, '""')}"`
@@ -293,8 +298,7 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
                             {new Date(record.date).toLocaleDateString()}
                           </div>
                           <div className="text-xs text-muted-foreground">
-                            {record.checkIn && new Date(record.checkIn).toLocaleTimeString()}
-                            {record.checkOut && ` - ${new Date(record.checkOut).toLocaleTimeString()}`}
+                            In: {formatTime(record.checkIn)} | Out: {formatTime(record.checkOut)}
                           </div>
                         </div>
                         {getStatusBadge(record.status)}
@@ -424,8 +428,7 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
                             {new Date(record.date).toLocaleDateString()}
                           </div>
                           <div className="text-xs text-muted-foreground">
-                            {record.checkIn && new Date(record.checkIn).toLocaleTimeString()}
-                            {record.checkOut && ` - ${new Date(record.checkOut).toLocaleTimeString()}`}
+                            In: {formatTime(record.checkIn)} | Out: {formatTime(record.checkOut)}
                           </div>
                         </div>
                         {getStatusBadge(record.status)}

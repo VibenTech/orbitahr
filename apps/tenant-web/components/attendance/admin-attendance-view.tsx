@@ -69,6 +69,11 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
     return matchesSearch
   }) || []
 
+  const formatTime = (value?: string | null) => {
+    if (!value) return "Not recorded"
+    return new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+  }
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "PRESENT":
@@ -277,8 +282,7 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
                             {new Date(record.date).toLocaleDateString()}
                           </div>
                           <div className="text-xs text-muted-foreground">
-                            {record.checkIn && new Date(record.checkIn).toLocaleTimeString()}
-                            {record.checkOut && ` - ${new Date(record.checkOut).toLocaleTimeString()}`}
+                            In: {formatTime(record.checkIn)} | Out: {formatTime(record.checkOut)}
                           </div>
                         </div>
                         {getStatusBadge(record.status)}
@@ -408,8 +412,7 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
                             {new Date(record.date).toLocaleDateString()}
                           </div>
                           <div className="text-xs text-muted-foreground">
-                            {record.checkIn && new Date(record.checkIn).toLocaleTimeString()}
-                            {record.checkOut && ` - ${new Date(record.checkOut).toLocaleTimeString()}`}
+                            In: {formatTime(record.checkIn)} | Out: {formatTime(record.checkOut)}
                           </div>
                         </div>
                         {getStatusBadge(record.status)}

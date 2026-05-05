@@ -447,6 +447,18 @@ class ApiClient {
     });
   }
 
+  async startBreak(): Promise<ApiResponse<any>> {
+    return this.request('/api/attendance/enhanced/break/start', {
+      method: 'POST',
+    });
+  }
+
+  async endBreak(): Promise<ApiResponse<any>> {
+    return this.request('/api/attendance/enhanced/break/end', {
+      method: 'POST',
+    });
+  }
+
   // Attendance Approval endpoints
   async getPendingApprovals(): Promise<ApiResponse<any>> {
     return this.request('/api/attendance/approval/pending', {
