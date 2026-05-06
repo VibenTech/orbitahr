@@ -30,7 +30,6 @@ import {
   Flag,
   Eye,
   Share2,
-  Maximize2,
   Plus,
   Send,
   AtSign,
@@ -100,19 +99,19 @@ type TaskPriorityUi = "urgent" | "high" | "normal" | "low"
 
 const TASK_META_MARKER = "\n\n---task-meta---\n"
 
-const statusConfig: Record<TaskStatusUi, { label: string; icon: typeof Circle; colorClass: string }> = {
-  todo: { label: "TO DO", icon: Circle, colorClass: "bg-slate-500" },
-  "in-progress": { label: "IN PROGRESS", icon: Clock, colorClass: "bg-blue-600" },
-  review: { label: "IN REVIEW", icon: Eye, colorClass: "bg-amber-600" },
-  done: { label: "DONE", icon: CheckCircle2, colorClass: "bg-green-600" },
-  closed: { label: "CLOSED", icon: AlertCircle, colorClass: "bg-zinc-700" },
+const statusConfig: Record<TaskStatusUi, { label: string; icon: typeof Circle; bgVar: string; textColor: string }> = {
+  todo:        { label: "TO DO",       icon: Circle,       bgVar: "var(--status-todo)",        textColor: "#fff" },
+  "in-progress":{ label: "IN PROGRESS",icon: Clock,        bgVar: "var(--status-in-progress)", textColor: "#fff" },
+  review:      { label: "IN REVIEW",   icon: Eye,          bgVar: "var(--status-review)",      textColor: "#000" },
+  done:        { label: "DONE",        icon: CheckCircle2, bgVar: "var(--status-done)",        textColor: "#fff" },
+  closed:      { label: "CLOSED",      icon: AlertCircle,  bgVar: "var(--status-closed)",      textColor: "#fff" },
 }
 
-const priorityConfig: Record<TaskPriorityUi, { label: string; flag: string }> = {
-  urgent: { label: "Urgent", flag: "text-red-500" },
-  high: { label: "High", flag: "text-orange-500" },
-  normal: { label: "Normal", flag: "text-blue-500" },
-  low: { label: "Low", flag: "text-gray-500" },
+const priorityConfig: Record<TaskPriorityUi, { label: string; bgVar: string; textColor: string; flagVar: string }> = {
+  urgent: { label: "Urgent", bgVar: "var(--priority-urgent)", textColor: "#fff", flagVar: "var(--priority-urgent)" },
+  high:   { label: "High",   bgVar: "var(--priority-high)",   textColor: "#000", flagVar: "var(--priority-high)"   },
+  normal: { label: "Normal", bgVar: "var(--priority-normal)", textColor: "#fff", flagVar: "var(--priority-normal)" },
+  low:    { label: "Low",    bgVar: "var(--priority-low)",    textColor: "#fff", flagVar: "var(--priority-low)"    },
 }
 
 function parseTaskMeta(description?: string | null): { description: string; meta: TaskMeta } {
@@ -248,15 +247,22 @@ function StatusBadge({
 
   return (
     <Select value={currentValue} onValueChange={onChange}>
-      <SelectTrigger className={cn("h-7 w-auto border-0 px-2.5 py-1 text-[11px] font-bold tracking-wide text-white shadow-none", cfg.colorClass)}>
-        <span className="inline-flex items-center">
+      <SelectTrigger
+        className="h-7 w-auto border border-transparent px-2.5 py-1 text-[11px] font-bold tracking-wide shadow-none"
+        style={{ backgroundColor: cfg.bgVar, color: cfg.textColor }}
+      >
+        <span className="inline-flex items-center gap-1.5">
+          <cfg.icon className="h-3.5 w-3.5" style={{ color: cfg.textColor }} />
           <SelectValue />
         </span>
       </SelectTrigger>
       <SelectContent>
         {availableStatuses.map((s) => (
           <SelectItem key={s.id} value={s.id}>
-            {s.label}
+            <span className="inline-flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: statusConfig[mapStatusToUi(s.id)].bgVar }} />
+              {s.label}
+            </span>
           </SelectItem>
         ))}
       </SelectContent>
@@ -275,17 +281,20 @@ function PriorityFlag({
   const cfg = priorityConfig[ui]
   return (
     <Select value={value.toLowerCase()} onValueChange={onChange}>
-      <SelectTrigger className="h-8 w-auto rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground shadow-none">
+      <SelectTrigger
+        className="h-8 w-auto rounded-md border border-transparent px-2.5 py-1 text-xs font-semibold shadow-none"
+        style={{ backgroundColor: cfg.bgVar, color: cfg.textColor }}
+      >
         <span className="inline-flex items-center gap-1.5">
-          <Flag className={cn("h-3.5 w-3.5", cfg.flag)} />
+          <Flag className="h-3.5 w-3.5" style={{ color: cfg.textColor }} />
           {cfg.label}
         </span>
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="urgent">Urgent</SelectItem>
-        <SelectItem value="high">High</SelectItem>
-        <SelectItem value="medium">Normal</SelectItem>
-        <SelectItem value="low">Low</SelectItem>
+        <SelectItem value="urgent"><span className="inline-flex items-center gap-2"><Flag className="h-3.5 w-3.5" style={{ color: priorityConfig.urgent.flagVar }} />Urgent</span></SelectItem>
+        <SelectItem value="high"><span className="inline-flex items-center gap-2"><Flag className="h-3.5 w-3.5" style={{ color: priorityConfig.high.flagVar }} />High</span></SelectItem>
+        <SelectItem value="normal"><span className="inline-flex items-center gap-2"><Flag className="h-3.5 w-3.5" style={{ color: priorityConfig.normal.flagVar }} />Normal</span></SelectItem>
+        <SelectItem value="low"><span className="inline-flex items-center gap-2"><Flag className="h-3.5 w-3.5" style={{ color: priorityConfig.low.flagVar }} />Low</span></SelectItem>
       </SelectContent>
     </Select>
   )
@@ -306,7 +315,7 @@ function AvatarStack({
         {assignees.map((a) => (
           <button
             key={a.id}
-            className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-primary text-[10px] font-bold text-primary-foreground"
+            className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-surface-raised bg-primary text-[10px] font-bold text-primary-foreground"
             title={`Remove ${a.name}`}
             onClick={() => onRemove(a.id)}
           >
@@ -352,14 +361,14 @@ function SubtaskList({
         </Button>
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-        <div className="h-full rounded-full bg-green-600 transition-all duration-500" style={{ width: `${pct}%` }} />
+        <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, backgroundColor: "var(--status-done)" }} />
       </div>
       <div className="space-y-0.5">
         {subtasks.map((st) => (
           <div key={st.id} className="group flex items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-secondary">
             <button className="flex-shrink-0" onClick={() => onToggle(st.id)} type="button">
               {st.completed ? (
-                <CheckCircle2 className="h-4 w-4 text-green-600" />
+                <CheckCircle2 className="h-4 w-4 text-status-done" />
               ) : (
                 <Circle className="h-4 w-4 text-muted-foreground/50 group-hover:text-muted-foreground" />
               )}
@@ -398,7 +407,7 @@ function CommentSection({
         <MessageSquare className="h-4 w-4 text-muted-foreground" />
         Activity
       </div>
-      <div className="rounded-lg border border-border bg-background p-3">
+      <div className="rounded-lg border border-border bg-surface-raised p-3">
         <Textarea
           value={newComment}
           onChange={(e) => setNewComment(e.target.value)}
@@ -422,7 +431,7 @@ function CommentSection({
       <div className="space-y-4">
         {comments.map((c) => (
           <div key={c.id} className="flex gap-3">
-            <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">
               {c.author.split(" ").map((n) => n[0]).join("")}
             </div>
             <div className="flex-1">
@@ -646,7 +655,6 @@ export function TaskDetailModal({
             <StatusBadge currentValue={localTask.status} availableStatuses={effectiveStatuses} onChange={(status) => save({ status })} />
             <div className="ml-auto flex items-center gap-1">
               <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground"><Share2 className="h-4 w-4" /></Button>
-              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground"><Maximize2 className="h-4 w-4" /></Button>
               <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground"><MoreHorizontal className="h-4 w-4" /></Button>
             </div>
           </div>
@@ -741,7 +749,7 @@ export function TaskDetailModal({
           </div>
         </div>
 
-        <div className="relative w-full border-t border-border bg-muted/40 sm:w-[260px] sm:border-l sm:border-t-0">
+        <div className="relative w-full border-t border-border bg-surface-sunken sm:w-[260px] sm:border-l sm:border-t-0">
           <button
             type="button"
             onClick={onClose}
@@ -772,7 +780,7 @@ export function TaskDetailModal({
                 <Calendar className="h-3.5 w-3.5" /> Due date
               </label>
               <button
-                className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground transition-all hover:bg-secondary"
+                className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-raised px-2.5 py-1 text-xs font-medium text-foreground transition-all hover:bg-secondary"
                 onClick={() => dueDateInputRef.current?.showPicker?.()}
                 type="button"
               >
@@ -794,7 +802,7 @@ export function TaskDetailModal({
               </label>
               <button
                 type="button"
-                className="w-full rounded-md border border-border bg-background px-2.5 py-2 text-left"
+                className="w-full rounded-md border border-border bg-surface-raised px-2.5 py-2 text-left"
                 onClick={() => {
                   const spent = window.prompt("Spent hours", trackedValue)
                   const estimate = window.prompt("Estimate hours", estimateValue)
@@ -818,8 +826,8 @@ export function TaskDetailModal({
                 </div>
                 <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
                   <div
-                    className="h-full rounded-full bg-blue-500"
-                    style={{
+                    className="h-full rounded-full"
+                    style={{ backgroundColor: "var(--status-in-progress)",
                       width:
                         taskMeta.estimatedHours && taskMeta.estimatedHours > 0 && taskMeta.actualHours != null
                           ? `${Math.min(100, (taskMeta.actualHours / taskMeta.estimatedHours) * 100)}%`
@@ -847,7 +855,7 @@ export function TaskDetailModal({
               <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Paperclip className="h-3.5 w-3.5" /> Attachments
               </label>
-              <button className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-muted-foreground/30 bg-background px-3 py-2 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-primary" type="button">
+              <button className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-muted-foreground/30 bg-surface-raised px-3 py-2 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-primary" type="button">
                 <Plus className="h-3.5 w-3.5" /> Add attachment
               </button>
             </div>
@@ -856,7 +864,7 @@ export function TaskDetailModal({
               <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Link2 className="h-3.5 w-3.5" /> Dependencies
               </label>
-              <button className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-muted-foreground/30 bg-background px-3 py-2 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-primary" type="button">
+              <button className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-muted-foreground/30 bg-surface-raised px-3 py-2 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-primary" type="button">
                 <Plus className="h-3.5 w-3.5" /> Add dependency
               </button>
             </div>

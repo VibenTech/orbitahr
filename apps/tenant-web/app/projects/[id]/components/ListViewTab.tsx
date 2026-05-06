@@ -12,8 +12,9 @@ import {
   MessageSquare,
   Plus,
 } from "lucide-react"
-import { useDeleteTask, useProjectTasks } from "@/lib/hooks/use-tasks"
+import { useCreateTask, useDeleteTask, useProjectTasks } from "@/lib/hooks/use-tasks"
 import { TaskDetailModal } from "./TaskDetailModal"
+import { CreateTaskModal } from "./CreateTaskModal"
 
 interface ApiTask {
   id: string
@@ -37,18 +38,26 @@ type UiStatus = "todo" | "in-progress" | "review" | "done" | "closed"
 type UiPriority = "urgent" | "high" | "normal" | "low"
 
 const statusIcon: Record<UiStatus, JSX.Element> = {
-  todo: <Circle className="h-4 w-4 text-slate-500" />,
-  "in-progress": <Clock className="h-4 w-4 text-blue-600" />,
-  review: <Eye className="h-4 w-4 text-amber-500" />,
-  done: <CheckCircle2 className="h-4 w-4 text-green-600" />,
-  closed: <AlertCircle className="h-4 w-4 text-zinc-600" />,
+  todo: <Circle className="h-4 w-4 text-status-todo" />,
+  "in-progress": <Clock className="h-4 w-4 text-status-in-progress" />,
+  review: <Eye className="h-4 w-4 text-status-review" />,
+  done: <CheckCircle2 className="h-4 w-4 text-status-done" />,
+  closed: <AlertCircle className="h-4 w-4 text-status-closed" />,
 }
 
 const priorityColor: Record<UiPriority, string> = {
-  urgent: "text-red-500",
-  high: "text-orange-500",
-  normal: "text-blue-500",
-  low: "text-gray-500",
+  urgent: "text-priority-urgent",
+  high: "text-priority-high",
+  normal: "text-priority-normal",
+  low: "text-priority-low",
+}
+
+const statusBadgeClass: Record<UiStatus, string> = {
+  todo: "bg-status-todo/15 text-status-todo",
+  "in-progress": "bg-status-in-progress/15 text-status-in-progress",
+  review: "bg-status-review/15 text-status-review",
+  done: "bg-status-done/15 text-status-done",
+  closed: "bg-status-closed/15 text-status-closed",
 }
 
 const statusLabel: Record<UiStatus, string> = {
@@ -103,7 +112,9 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
   const { data: liveTasks = [] } = useProjectTasks(projectId)
   const sourceTasks = liveTasks.length > 0 ? liveTasks : tasks
   const deleteTask = useDeleteTask(projectId)
+  const createTask = useCreateTask(projectId)
   const [selectedTask, setSelectedTask] = useState<any | null>(null)
+  const [createTaskOpen, setCreateTaskOpen] = useState(false)
 
   const normalizedTasks = useMemo(
     () =>
@@ -125,6 +136,13 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
     [sourceTasks],
   )
 
+  const statusOptions = [
+    { id: "todo", label: "To Do", color: "#8B8FC7" },
+    { id: "in-progress", label: "In Progress", color: "#4EADD5" },
+    { id: "review", label: "In Review", color: "#D4A843" },
+    { id: "done", label: "Done", color: "#4CAF50" },
+  ]
+
   if (tasksLoading) {
     return (
       <div className="flex h-48 items-center justify-center gap-2 text-muted-foreground">
@@ -135,8 +153,8 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
 
   return (
     <div className="space-y-4">
-      <div className="overflow-hidden rounded-xl border border-border bg-background">
-        <div className="grid grid-cols-[1fr_100px_100px_120px_80px] gap-4 border-b border-border bg-muted/50 px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <div className="overflow-hidden rounded-xl border border-border bg-surface-raised">
+        <div className="grid grid-cols-[1fr_100px_100px_120px_80px] gap-4 border-b border-border bg-surface-sunken px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           <span>Task</span>
           <span>Status</span>
           <span>Priority</span>
@@ -171,7 +189,7 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
               </div>
 
               <div className="flex items-center">
-                <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium bg-secondary text-foreground">
+                <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium ${statusBadgeClass[task.statusUi]}`}>
                   {statusLabel[task.statusUi]}
                 </span>
               </div>
@@ -183,7 +201,7 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
 
               <div className="flex items-center -space-x-1.5">
                 {task.assigneesUi.slice(0, 3).map((a: any) => (
-                  <div key={a.id} className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-primary text-[9px] font-bold text-primary-foreground">
+                  <div key={a.id} className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-surface-raised bg-primary text-[9px] font-bold text-primary-foreground">
                     {a.name.split(" ").map((n: string) => n[0]).join("")}
                   </div>
                 ))}
@@ -194,7 +212,10 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
           )
         })}
 
-        <div className="flex cursor-pointer items-center gap-2 px-5 py-3 text-muted-foreground transition-colors hover:bg-accent/30">
+        <div
+          className="flex cursor-pointer items-center gap-2 px-5 py-3 text-muted-foreground transition-colors hover:bg-accent/30"
+          onClick={() => setCreateTaskOpen(true)}
+        >
           <Plus className="h-4 w-4" />
           <span className="text-sm">Add task</span>
         </div>
@@ -209,6 +230,23 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
         onDelete={(taskId) => {
           deleteTask.mutate(taskId)
           setSelectedTask(null)
+        }}
+      />
+
+      <CreateTaskModal
+        open={createTaskOpen}
+        onOpenChange={setCreateTaskOpen}
+        statuses={statusOptions}
+        isSubmitting={createTask.isPending}
+        onCreate={(payload) => {
+          createTask.mutate({
+            title: payload.title,
+            description: payload.description,
+            status: payload.status,
+            priority: payload.priority,
+            dueDate: payload.dueDate,
+            tags: payload.tags,
+          })
         }}
       />
     </div>

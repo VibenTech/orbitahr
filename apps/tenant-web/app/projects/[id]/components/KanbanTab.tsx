@@ -3,8 +3,9 @@
 import { Button } from "@/components/ui/button"
 import { Loader2, Plus, MoreHorizontal, MessageSquare, Flag, CheckCircle2, Circle, Clock, Eye, AlertCircle } from "lucide-react"
 import { ReactNode, useMemo, useState } from "react"
-import { useDeleteTask, useProjectTasks, useUpdateTask } from "@/lib/hooks/use-tasks"
+import { useCreateTask, useDeleteTask, useProjectTasks, useUpdateTask } from "@/lib/hooks/use-tasks"
 import { TaskDetailModal } from "./TaskDetailModal"
+import { CreateTaskModal } from "./CreateTaskModal"
 import { DndContext, DragEndEvent, DragStartEvent, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core"
 import { CSS } from "@dnd-kit/utilities"
 import { cn } from "@/lib/utils"
@@ -28,26 +29,26 @@ const statusLabel: Record<UiStatus, string> = {
 }
 
 const statusColumnColor: Record<UiStatus, { dot: string; bar: string }> = {
-  todo: { dot: "bg-slate-500", bar: "bg-slate-500" },
-  "in-progress": { dot: "bg-blue-600", bar: "bg-blue-600" },
-  review: { dot: "bg-amber-500", bar: "bg-amber-500" },
-  done: { dot: "bg-green-600", bar: "bg-green-600" },
-  closed: { dot: "bg-zinc-600", bar: "bg-zinc-600" },
+  todo: { dot: "bg-status-todo", bar: "bg-status-todo" },
+  "in-progress": { dot: "bg-status-in-progress", bar: "bg-status-in-progress" },
+  review: { dot: "bg-status-review", bar: "bg-status-review" },
+  done: { dot: "bg-status-done", bar: "bg-status-done" },
+  closed: { dot: "bg-status-closed", bar: "bg-status-closed" },
 }
 
 const statusIcon = {
-  todo: <Circle className="h-4 w-4 text-slate-500" />,
-  "in-progress": <Clock className="h-4 w-4 text-blue-600" />,
-  review: <Eye className="h-4 w-4 text-amber-500" />,
-  done: <CheckCircle2 className="h-4 w-4 text-green-600" />,
-  closed: <AlertCircle className="h-4 w-4 text-zinc-600" />,
+  todo: <Circle className="h-4 w-4 text-status-todo" />,
+  "in-progress": <Clock className="h-4 w-4 text-status-in-progress" />,
+  review: <Eye className="h-4 w-4 text-status-review" />,
+  done: <CheckCircle2 className="h-4 w-4 text-status-done" />,
+  closed: <AlertCircle className="h-4 w-4 text-status-closed" />,
 }
 
 const priorityColor: Record<UiPriority, string> = {
-  urgent: "text-red-500",
-  high: "text-orange-500",
-  normal: "text-blue-500",
-  low: "text-gray-500",
+  urgent: "text-priority-urgent",
+  high: "text-priority-high",
+  normal: "text-priority-normal",
+  low: "text-priority-low",
 }
 
 const kanbanColumns: UiStatus[] = ["todo", "in-progress", "review", "done"]
@@ -143,7 +144,7 @@ function KanbanCard({ task, onSelect, isDragging }: { task: any; onSelect: (t: a
         if (isDragging) return
         onSelect(task)
       }}
-      className="group w-full rounded-lg border border-border bg-background p-3.5 text-left shadow-sm transition-all hover:border-primary/30 hover:shadow-md"
+      className="group w-full rounded-lg border border-border bg-surface-raised p-3.5 text-left shadow-sm transition-all hover:border-primary/30 hover:shadow-md"
       type="button"
     >
       {task.tagsUi.length > 0 && (
@@ -172,7 +173,7 @@ function KanbanCard({ task, onSelect, isDragging }: { task: any; onSelect: (t: a
 
       {total > 0 && (
         <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-secondary">
-          <div className="h-full rounded-full bg-green-600 transition-all" style={{ width: `${(done / total) * 100}%` }} />
+          <div className="h-full rounded-full bg-status-done transition-all" style={{ width: `${(done / total) * 100}%` }} />
         </div>
       )}
 
@@ -183,7 +184,7 @@ function KanbanCard({ task, onSelect, isDragging }: { task: any; onSelect: (t: a
         </div>
         <div className="flex -space-x-1.5">
           {task.assigneesUi.slice(0, 2).map((a: any) => (
-            <div key={a.id} className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-background bg-primary text-[8px] font-bold text-primary-foreground">
+            <div key={a.id} className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-surface-raised bg-primary text-[8px] font-bold text-primary-foreground">
               {a.name.split(" ").map((n: string) => n[0]).join("")}
             </div>
           ))}
@@ -209,7 +210,7 @@ function DroppableColumn({
     <div
       ref={setNodeRef}
       className={cn(
-        "flex flex-1 flex-col gap-2.5 rounded-b-xl bg-muted/50 p-2.5 transition-colors",
+        "flex flex-1 flex-col gap-2.5 rounded-b-xl bg-surface-sunken p-2.5 transition-colors",
         isOver && "ring-2 ring-primary/30 bg-accent/30",
       )}
     >
@@ -224,13 +225,23 @@ export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees =
   const normalizedTasks = useMemo(() => sourceTasks.map(normalizeTask), [sourceTasks])
   const [selectedTask, setSelectedTask] = useState<any | null>(null)
   const [activeDragId, setActiveDragId] = useState<string | null>(null)
+  const [createTaskOpen, setCreateTaskOpen] = useState(false)
+  const [createTaskStatus, setCreateTaskStatus] = useState<UiStatus>("todo")
   const deleteTask = useDeleteTask(projectId)
+  const createTask = useCreateTask(projectId)
   const updateTask = useUpdateTask(projectId)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveDragId(String(event.active.id))
   }
+
+  const statusOptions = [
+    { id: "todo", label: "To Do", color: "#8B8FC7" },
+    { id: "in-progress", label: "In Progress", color: "#4EADD5" },
+    { id: "review", label: "In Review", color: "#D4A843" },
+    { id: "done", label: "Done", color: "#4CAF50" },
+  ]
 
   const handleDragEnd = (event: DragEndEvent) => {
     setActiveDragId(null)
@@ -276,7 +287,14 @@ export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees =
                     </span>
                   </div>
                   <div className="flex items-center gap-0.5">
-                    <button className="rounded p-1 text-muted-foreground/50 transition-colors hover:bg-secondary hover:text-muted-foreground" type="button">
+                    <button
+                      className="rounded p-1 text-muted-foreground/50 transition-colors hover:bg-secondary hover:text-muted-foreground"
+                      type="button"
+                      onClick={() => {
+                        setCreateTaskStatus(status)
+                        setCreateTaskOpen(true)
+                      }}
+                    >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
                     <button className="rounded p-1 text-muted-foreground/50 transition-colors hover:bg-secondary hover:text-muted-foreground" type="button">
@@ -291,7 +309,14 @@ export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees =
                   {columnTasks.map((task: any) => (
                     <KanbanCard key={task.id} task={task} onSelect={setSelectedTask} isDragging={!!activeDragId} />
                   ))}
-                  <button className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-muted-foreground/20 py-2.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary" type="button">
+                  <button
+                    className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-muted-foreground/20 py-2.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                    type="button"
+                    onClick={() => {
+                      setCreateTaskStatus(status)
+                      setCreateTaskOpen(true)
+                    }}
+                  >
                     <Plus className="h-3.5 w-3.5" /> Add task
                   </button>
                 </DroppableColumn>
@@ -310,6 +335,24 @@ export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees =
         onDelete={(taskId) => {
           deleteTask.mutate(taskId)
           setSelectedTask(null)
+        }}
+      />
+
+      <CreateTaskModal
+        open={createTaskOpen}
+        onOpenChange={setCreateTaskOpen}
+        initialStatus={createTaskStatus}
+        statuses={statusOptions}
+        isSubmitting={createTask.isPending}
+        onCreate={(payload) => {
+          createTask.mutate({
+            title: payload.title,
+            description: payload.description,
+            status: payload.status,
+            priority: payload.priority,
+            dueDate: payload.dueDate,
+            tags: payload.tags,
+          })
         }}
       />
     </div>

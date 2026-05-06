@@ -39,13 +39,30 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     headers: upstreamHeaders,
     redirect: 'manual',
     cache: 'no-store',
+    signal: AbortSignal.timeout(15_000),
   };
   if (!['GET', 'HEAD'].includes(req.method)) {
     init.body = req.body;
     (init as RequestInit & { duplex: string }).duplex = 'half';
   }
 
-  const upstream = await fetch(upstreamUrl, init);
+  let upstream: Response;
+  try {
+    upstream = await fetch(upstreamUrl, init);
+  } catch (err: any) {
+    const isTimeout =
+      err?.name === 'TimeoutError' ||
+      err?.cause?.code === 'UND_ERR_HEADERS_TIMEOUT' ||
+      err?.cause?.code === 'UND_ERR_CONNECT_TIMEOUT';
+    const status = isTimeout ? 504 : 502;
+    const message = isTimeout
+      ? 'API request timed out. The backend service may be unavailable.'
+      : 'Unable to reach the backend service.';
+    return new Response(JSON.stringify({ success: false, message }), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
 
   const respHeaders = new Headers();
   upstream.headers.forEach((v, k) => {

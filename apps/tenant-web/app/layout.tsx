@@ -45,7 +45,7 @@ export default function RootLayout({
         {/* Anti-flicker: applies saved theme + mode before first paint */}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="font-sans">
+      <body className="font-sans" suppressHydrationWarning>
         <QueryProvider>
           <StoreProvider>
             <ThemeProvider>
