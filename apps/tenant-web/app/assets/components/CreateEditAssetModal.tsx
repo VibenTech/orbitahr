@@ -1,0 +1,220 @@
+"use client"
+
+import { useEffect } from "react"
+import { useForm } from "react-hook-form"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { useCreateAsset, useUpdateAsset } from "@/lib/hooks/use-assets"
+
+const CONDITIONS = ['EXCELLENT', 'GOOD', 'FAIR', 'POOR', 'DAMAGED'] as const
+const STATUSES   = ['AVAILABLE', 'MAINTENANCE', 'RETIRED', 'LOST'] as const
+
+const COMMON_CATEGORIES = [
+  'Electronics', 'Furniture', 'Vehicle', 'IT Equipment', 'Office Supplies',
+  'Machinery', 'Tools', 'Software License', 'Other',
+]
+
+interface FormData {
+  name: string
+  category: string
+  description: string
+  serialNumber: string
+  purchaseDate: string
+  purchasePrice: string
+  currentValue: string
+  condition: string
+  status: string
+  location: string
+  notes: string
+}
+
+interface Props {
+  open: boolean
+  onClose: () => void
+  asset?: any
+}
+
+export function CreateEditAssetModal({ open, onClose, asset }: Props) {
+  const isEditing = !!asset
+  const create = useCreateAsset()
+  const update = useUpdateAsset()
+
+  const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm<FormData>({
+    defaultValues: {
+      name: '', category: '', description: '', serialNumber: '',
+      purchaseDate: '', purchasePrice: '', currentValue: '',
+      condition: 'GOOD', status: 'AVAILABLE', location: '', notes: '',
+    },
+  })
+
+  useEffect(() => {
+    if (asset) {
+      reset({
+        name: asset.name ?? '',
+        category: asset.category ?? '',
+        description: asset.description ?? '',
+        serialNumber: asset.serialNumber ?? '',
+        purchaseDate: asset.purchaseDate ? asset.purchaseDate.split('T')[0] : '',
+        purchasePrice: asset.purchasePrice != null ? String(asset.purchasePrice) : '',
+        currentValue: asset.currentValue != null ? String(asset.currentValue) : '',
+        condition: asset.condition ?? 'GOOD',
+        status: asset.status ?? 'AVAILABLE',
+        location: asset.location ?? '',
+        notes: asset.notes ?? '',
+      })
+    } else {
+      reset({
+        name: '', category: '', description: '', serialNumber: '',
+        purchaseDate: '', purchasePrice: '', currentValue: '',
+        condition: 'GOOD', status: 'AVAILABLE', location: '', notes: '',
+      })
+    }
+  }, [asset, reset])
+
+  const onSubmit = async (data: FormData) => {
+    const payload = {
+      name: data.name,
+      category: data.category,
+      description: data.description || undefined,
+      serialNumber: data.serialNumber || undefined,
+      purchaseDate: data.purchaseDate || undefined,
+      purchasePrice: data.purchasePrice ? parseFloat(data.purchasePrice) : undefined,
+      currentValue: data.currentValue ? parseFloat(data.currentValue) : undefined,
+      condition: data.condition,
+      location: data.location || undefined,
+      notes: data.notes || undefined,
+    }
+
+    if (isEditing) {
+      await update.mutateAsync({ id: asset.id, data: { ...payload, status: data.status } })
+    } else {
+      await create.mutateAsync(payload)
+    }
+    onClose()
+  }
+
+  const isPending = create.isPending || update.isPending
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{isEditing ? 'Edit Asset' : 'Create New Asset'}</DialogTitle>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 mt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <Label htmlFor="name">Asset Name *</Label>
+              <Input id="name" {...register('name', { required: 'Name is required' })} placeholder="e.g. MacBook Pro 14-inch" />
+              {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="category">Category *</Label>
+              <input type="hidden" {...register('category', { required: true })} />
+              <Select value={watch('category')} onValueChange={(v) => setValue('category', v, { shouldValidate: true })}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {COMMON_CATEGORIES.map((c) => (
+                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {errors.category && <p className="text-xs text-destructive">Category is required</p>}
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="serialNumber">Serial Number</Label>
+              <Input id="serialNumber" {...register('serialNumber')} placeholder="SN-XXXXXXXX" />
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="location">Location</Label>
+              <Input id="location" {...register('location')} placeholder="e.g. Office Floor 3, Desk 12" />
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="purchaseDate">Purchase Date</Label>
+              <Input id="purchaseDate" type="date" {...register('purchaseDate')} />
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="purchasePrice">Purchase Price ($)</Label>
+              <Input id="purchasePrice" type="number" step="0.01" min="0" {...register('purchasePrice')} placeholder="0.00" />
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="currentValue">Current Value ($)</Label>
+              <Input id="currentValue" type="number" step="0.01" min="0" {...register('currentValue')} placeholder="0.00" />
+            </div>
+
+            <div className="space-y-1">
+              <Label>Condition</Label>
+              <Select value={watch('condition')} onValueChange={(v) => setValue('condition', v)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CONDITIONS.map((c) => (
+                    <SelectItem key={c} value={c}>{c.charAt(0) + c.slice(1).toLowerCase()}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {isEditing && (
+              <div className="space-y-1">
+                <Label>Status</Label>
+                <Select value={watch('status')} onValueChange={(v) => setValue('status', v)}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {STATUSES.map((s) => (
+                      <SelectItem key={s} value={s}>{s.charAt(0) + s.slice(1).toLowerCase()}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor="description">Description</Label>
+            <Textarea id="description" {...register('description')} rows={2} placeholder="Optional description..." />
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor="notes">Notes</Label>
+            <Textarea id="notes" {...register('notes')} rows={2} placeholder="Internal notes..." />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>Cancel</Button>
+            <Button type="submit" disabled={isPending}>
+              {isPending ? 'Saving...' : isEditing ? 'Save Changes' : 'Create Asset'}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

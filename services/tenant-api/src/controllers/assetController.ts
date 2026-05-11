@@ -1,0 +1,123 @@
+import type { Request, Response } from 'express';
+import * as assetService from '../services/assetService';
+import { getDb } from '../utils/getDb';
+
+export const listAssets = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const filters: assetService.AssetFilters = {
+      search: typeof req.query['search'] === 'string' ? req.query['search'] : undefined,
+      status: typeof req.query['status'] === 'string' ? req.query['status'] : undefined,
+      category: typeof req.query['category'] === 'string' ? req.query['category'] : undefined,
+      assignedToId: typeof req.query['assignedToId'] === 'string' ? req.query['assignedToId'] : undefined,
+      page: req.query['page'] ? parseInt(req.query['page'] as string) : 1,
+      limit: req.query['limit'] ? parseInt(req.query['limit'] as string) : 20,
+    };
+
+    const role = req.user!.role;
+    // Employees can only see their own assigned assets
+    if (role === 'EMPLOYEE') {
+      filters.assignedToId = req.user!.userId;
+    }
+
+    const result = await assetService.listAssets(filters, db);
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+  }
+};
+
+export const getAsset = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const asset = await assetService.getAsset(req.params['id'], db);
+
+    // Employees can only view assets assigned to them
+    if (req.user!.role === 'EMPLOYEE' && asset.assignedToId !== req.user!.userId) {
+      res.status(403).json({ success: false, message: 'Access denied' });
+      return;
+    }
+
+    res.json({ success: true, data: asset });
+  } catch (err) {
+    const status = err instanceof Error && err.message === 'Asset not found' ? 404 : 500;
+    res.status(status).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+  }
+};
+
+export const createAsset = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const asset = await assetService.createAsset(req.body, req.user!.userId, db);
+    res.status(201).json({ success: true, data: asset, message: 'Asset created successfully' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+  }
+};
+
+export const updateAsset = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const asset = await assetService.updateAsset(req.params['id'], req.body, req.user!.userId, db);
+    res.json({ success: true, data: asset, message: 'Asset updated successfully' });
+  } catch (err) {
+    const status = err instanceof Error && err.message === 'Asset not found' ? 404 : 500;
+    res.status(status).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+  }
+};
+
+export const assignAsset = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const asset = await assetService.assignAsset(req.params['id'], req.body, req.user!.userId, db);
+    res.json({ success: true, data: asset, message: 'Asset assigned successfully' });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Internal server error';
+    const status = msg === 'Asset not found' ? 404 : msg.startsWith('Cannot assign') ? 400 : 500;
+    res.status(status).json({ success: false, message: msg });
+  }
+};
+
+export const unassignAsset = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const asset = await assetService.unassignAsset(req.params['id'], req.user!.userId, req.body?.notes, db);
+    res.json({ success: true, data: asset, message: 'Asset unassigned successfully' });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Internal server error';
+    const status = msg === 'Asset not found' ? 404 : msg === 'Asset is not currently assigned' ? 400 : 500;
+    res.status(status).json({ success: false, message: msg });
+  }
+};
+
+export const deleteAsset = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    await assetService.deleteAsset(req.params['id'], db);
+    res.json({ success: true, message: 'Asset deleted successfully' });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Internal server error';
+    const status = msg === 'Asset not found' ? 404 : msg.startsWith('Cannot delete') ? 400 : 500;
+    res.status(status).json({ success: false, message: msg });
+  }
+};
+
+export const getCategories = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const categories = await assetService.getAssetCategories(db);
+    res.json({ success: true, data: categories });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+  }
+};
+
+export const getStats = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const stats = await assetService.getAssetStats(db);
+    res.json({ success: true, data: stats });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+  }
+};

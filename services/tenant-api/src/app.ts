@@ -40,6 +40,7 @@ import settingsRoutes from './routes/settings';
 import taskRoutes from './routes/tasks';
 import tenantContextRoutes from './routes/tenant-context';
 import testRoutes from './routes/tests';
+import assetRoutes from './routes/assets';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
 const redis = process.env['REDIS_URL'] ? new Redis(process.env['REDIS_URL']) : null;
@@ -128,6 +129,7 @@ app.use('/api/jobs', jobRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/tenant', tenantContextRoutes);
+app.use('/api/assets', assetRoutes);
 
 // Wire project controller broadcast to task SSE
 setBroadcast(broadcastTaskUpdate);

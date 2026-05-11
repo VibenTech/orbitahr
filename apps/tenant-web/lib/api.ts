@@ -1559,6 +1559,81 @@ class ApiClient {
   async healthCheck(): Promise<ApiResponse<any>> {
     return this.request('/health');
   }
+
+  // ── Asset endpoints ───────────────────────────────────────────────────────
+  async getAssets(query: {
+    search?: string;
+    status?: string;
+    category?: string;
+    assignedToId?: string;
+    page?: number;
+    limit?: number;
+  } = {}): Promise<ApiResponse<any>> {
+    const params = new URLSearchParams();
+    if (query.search) params.append('search', query.search);
+    if (query.status) params.append('status', query.status);
+    if (query.category) params.append('category', query.category);
+    if (query.assignedToId) params.append('assignedToId', query.assignedToId);
+    if (query.page) params.append('page', query.page.toString());
+    if (query.limit) params.append('limit', query.limit.toString());
+    const qs = params.toString();
+    return this.request(`/api/assets${qs ? `?${qs}` : ''}`);
+  }
+
+  async getAsset(assetId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/assets/${assetId}`);
+  }
+
+  async getAssetStats(): Promise<ApiResponse<any>> {
+    return this.request('/api/assets/stats');
+  }
+
+  async getAssetCategories(): Promise<ApiResponse<string[]>> {
+    return this.request('/api/assets/categories');
+  }
+
+  async createAsset(data: {
+    name: string;
+    category: string;
+    description?: string;
+    serialNumber?: string;
+    purchaseDate?: string;
+    purchasePrice?: number;
+    currentValue?: number;
+    condition?: string;
+    location?: string;
+    notes?: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/assets', { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  async updateAsset(id: string, data: {
+    name?: string;
+    category?: string;
+    description?: string;
+    serialNumber?: string;
+    purchaseDate?: string;
+    purchasePrice?: number;
+    currentValue?: number;
+    condition?: string;
+    status?: string;
+    location?: string;
+    notes?: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request(`/api/assets/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+  }
+
+  async assignAsset(id: string, data: { assignedToId: string; notes?: string }): Promise<ApiResponse<any>> {
+    return this.request(`/api/assets/${id}/assign`, { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  async unassignAsset(id: string, notes?: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/assets/${id}/unassign`, { method: 'POST', body: JSON.stringify({ notes }) });
+  }
+
+  async deleteAsset(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/assets/${id}`, { method: 'DELETE' });
+  }
 }
 
 // Create and export API client instance

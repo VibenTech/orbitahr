@@ -107,6 +107,8 @@ export function canAccessRoute(userRole: string, route: string): boolean {
     "/team": ["MANAGER", "ADMIN", "HR"],
     // Project management routes (authenticated)
     "/projects": ["ADMIN", "MANAGER", "EMPLOYEE"],
+    // Asset management routes
+    "/assets": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
 
     // Dev Test routes (authenticated)
     "/dev-test": ["ADMIN", "EMPLOYEE"],
@@ -164,6 +166,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Payroll", href: "/payroll" },
     { name: "Jobs", href: "/jobs" },
     { name: "Projects", href: "/projects" },
+    { name: "Assets", href: "/assets" },
     { name: "Communication", href: "/communication" },
     { name: "Settings", href: "/settings" }
   ],
@@ -174,6 +177,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Leave Management", href: "/leave" },
     { name: "My Payroll", href: "/payroll" },
     { name: "Projects", href: "/projects" },
+    { name: "Assets", href: "/assets" },
     { name: "Communication", href: "/communication" },
     { name: "Profile", href: "/profile" },
   ],
@@ -185,6 +189,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Leave Management", href: "/leave" },
     { name: "Payroll", href: "/payroll" },
     { name: "Jobs", href: "/jobs" },
+    { name: "Assets", href: "/assets" },
     { name: "Communication", href: "/communication" }
   ],
   EMPLOYEE: [
@@ -193,6 +198,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Leave Management", href: "/leave" },
     { name: "My Payroll", href: "/payroll" },
     { name: "Projects", href: "/projects" },
+    { name: "Assets", href: "/assets" },
     { name: "Communication", href: "/communication" },
     { name: "Profile", href: "/profile" }
   ]
