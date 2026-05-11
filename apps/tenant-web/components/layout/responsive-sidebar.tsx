@@ -34,7 +34,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Loader2,
-  ClipboardList,
 } from "lucide-react"
 import { useAuthStore } from "@/lib/stores/auth-store"
 import { useNavigationStore } from "@/lib/stores/navigation-store"
@@ -90,7 +89,6 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     "My Payroll": DollarSign,
     "Jobs": Briefcase,
     "Projects": FolderKanban,
-    "Task": ClipboardList,
     "Communication": MessageSquare,
     "Dev Test": TestTube,
     "Settings": Settings,
