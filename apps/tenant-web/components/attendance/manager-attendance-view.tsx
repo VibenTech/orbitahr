@@ -39,9 +39,21 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
   const [statusFilter, setStatusFilter] = useState("all")
   const [dateRange, setDateRange] = useState("week")
 
+  const getDateRangeParams = (range: string) => {
+    const today = new Date()
+    const todayStr = today.toISOString().split('T')[0]
+    switch (range) {
+      case 'today': return { dateFrom: todayStr, dateTo: todayStr }
+      case 'week': return { dateFrom: new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], dateTo: todayStr }
+      case 'month': return { dateFrom: new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0], dateTo: todayStr }
+      case 'quarter': return { dateFrom: new Date(today.getFullYear(), Math.floor(today.getMonth() / 3) * 3, 1).toISOString().split('T')[0], dateTo: todayStr }
+      default: return {}
+    }
+  }
+
   // React Query hooks
-  const { 
-    data: attendanceRecords, 
+  const {
+    data: attendanceRecords,
     isLoading: recordsLoading,
     error: recordsError,
     refetch: refetchRecords
@@ -49,8 +61,7 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
     page: 1,
     limit: 50,
     status: statusFilter !== "all" ? statusFilter : undefined,
-    dateFrom: dateRange === "week" ? new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] : undefined,
-    dateTo: dateRange === "week" ? new Date().toISOString().split('T')[0] : undefined
+    ...getDateRangeParams(dateRange)
   })
   
   const { 
@@ -97,21 +108,41 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
     }
   }
 
+  const escapeCsvValue = (value: unknown) => {
+    const text = value === null || value === undefined ? "" : String(value)
+    return `"${text.replace(/"/g, '""')}"`
+  }
+
   const handleExport = () => {
-    toast.info("Export functionality will be implemented soon")
+    if (teamRecords.length === 0) {
+      toast.error("No team records to export")
+      return
+    }
+    const headers = ["Employee", "Email", "Date", "Check In", "Check Out", "Status"]
+    const rows = teamRecords.map((record: any) => [
+      `${record.user?.firstName || ""} ${record.user?.lastName || ""}`.trim(),
+      record.user?.email || "",
+      record.date ? new Date(record.date).toLocaleDateString() : "",
+      record.checkIn ? new Date(record.checkIn).toLocaleTimeString() : "",
+      record.checkOut ? new Date(record.checkOut).toLocaleTimeString() : "",
+      record.status || "",
+    ])
+    const csv = [headers, ...rows].map((row) => row.map(escapeCsvValue).join(",")).join("\n")
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = `team-attendance-${new Date().toISOString().split("T")[0]}.csv`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+    toast.success("Team attendance records exported")
   }
 
   const handleRefresh = () => {
     refetchRecords()
     toast.success("Team records refreshed")
-  }
-
-  const handleApproveAttendance = (recordId: string) => {
-    toast.success("Attendance approved")
-  }
-
-  const handleRejectAttendance = (recordId: string) => {
-    toast.error("Attendance rejected")
   }
 
   return (

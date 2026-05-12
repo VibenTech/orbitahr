@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Clock, MapPin, Coffee, LogOut, LogIn, ArrowLeft, RefreshCw, CheckCircle } from "lucide-react"
 import Link from "next/link"
 import { useUser } from "@/lib/stores/auth-store"
-import { useTodayAttendance, useCheckIn, useCheckOut, useAttendanceRules } from "@/lib/hooks/use-attendance"
+import { useTodayAttendance, useCheckIn, useCheckOut, useAttendanceRules, useStartBreak, useEndBreak } from "@/lib/hooks/use-attendance"
 import { RealtimeClock } from "@/components/ui/realtime-clock"
 import { toast } from "sonner"
 import { getCurrentLocation, validateRadius, formatDistance, type LocationCoordinates } from "@/lib/location"
@@ -44,6 +44,8 @@ export default function CheckInPage() {
   
   const checkInMutation = useCheckIn()
   const checkOutMutation = useCheckOut()
+  const startBreakMutation = useStartBreak()
+  const endBreakMutation = useEndBreak()
 
   // Get current status from today's attendance
   const currentStatus = todayAttendance?.status || "not_checked_in"
@@ -295,6 +297,8 @@ export default function CheckInPage() {
     switch (currentStatus) {
       case "checked_in":
         return <Badge className="bg-green-100 text-green-800">Checked In</Badge>
+      case "on_break":
+        return <Badge className="bg-orange-100 text-orange-800">On Break</Badge>
       case "checked_out":
         return <Badge className="bg-gray-100 text-gray-800">Checked Out</Badge>
       case "not_checked_in":
@@ -307,6 +311,8 @@ export default function CheckInPage() {
     switch (currentStatus) {
       case "checked_in":
         return <LogIn className="h-5 w-5 text-green-600" />
+      case "on_break":
+        return <Coffee className="h-5 w-5 text-orange-600" />
       case "checked_out":
         return <LogOut className="h-5 w-5 text-gray-600" />
       case "not_checked_in":
@@ -668,17 +674,41 @@ export default function CheckInPage() {
               <CardTitle>Quick Actions</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-              <Button variant="outline" className="w-full justify-start">
-                <Coffee className="mr-2 h-4 w-4" />
-                Start Break
-              </Button>
-              <Button variant="outline" className="w-full justify-start">
-                <Clock className="mr-2 h-4 w-4" />
-                View History
-              </Button>
-              <Button variant="outline" className="w-full justify-start">
+              {currentStatus === "on_break" ? (
+                <Button
+                  variant="outline"
+                  className="w-full justify-start"
+                  onClick={() => endBreakMutation.mutate()}
+                  disabled={endBreakMutation.isPending}
+                >
+                  <Coffee className="mr-2 h-4 w-4" />
+                  {endBreakMutation.isPending ? "Ending Break..." : "End Break"}
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  className="w-full justify-start"
+                  onClick={() => startBreakMutation.mutate()}
+                  disabled={startBreakMutation.isPending || currentStatus !== "checked_in"}
+                >
+                  <Coffee className="mr-2 h-4 w-4" />
+                  {startBreakMutation.isPending ? "Starting Break..." : "Start Break"}
+                </Button>
+              )}
+              <Link href="/attendance" className="block">
+                <Button variant="outline" className="w-full justify-start">
+                  <Clock className="mr-2 h-4 w-4" />
+                  View History
+                </Button>
+              </Link>
+              <Button
+                variant="outline"
+                className="w-full justify-start"
+                onClick={handleGetLocation}
+                disabled={isGettingLocation || currentStatus === "checked_out" || currentStatus === "not_checked_in"}
+              >
                 <MapPin className="mr-2 h-4 w-4" />
-                Update Location
+                {isGettingLocation ? "Getting Location..." : "Update Location"}
               </Button>
             </CardContent>
           </Card>

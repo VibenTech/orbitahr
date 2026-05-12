@@ -37,9 +37,21 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
   const [departmentFilter, setDepartmentFilter] = useState("all")
   const [dateRange, setDateRange] = useState("week")
 
+  const getDateRangeParams = (range: string) => {
+    const today = new Date()
+    const todayStr = today.toISOString().split('T')[0]
+    switch (range) {
+      case 'today': return { dateFrom: todayStr, dateTo: todayStr }
+      case 'week': return { dateFrom: new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], dateTo: todayStr }
+      case 'month': return { dateFrom: new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0], dateTo: todayStr }
+      case 'quarter': return { dateFrom: new Date(today.getFullYear(), Math.floor(today.getMonth() / 3) * 3, 1).toISOString().split('T')[0], dateTo: todayStr }
+      default: return {}
+    }
+  }
+
   // React Query hooks
-  const { 
-    data: attendanceRecords, 
+  const {
+    data: attendanceRecords,
     isLoading: recordsLoading,
     error: recordsError,
     refetch: refetchRecords
@@ -47,8 +59,7 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
     page: 1,
     limit: 50,
     status: statusFilter !== "all" ? statusFilter : undefined,
-    dateFrom: dateRange === "week" ? new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] : undefined,
-    dateTo: dateRange === "week" ? new Date().toISOString().split('T')[0] : undefined
+    ...getDateRangeParams(dateRange)
   })
   
   const { 

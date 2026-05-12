@@ -35,7 +35,7 @@ export function useAttendanceRecords(query: {
       if (!response.success) {
         throw new Error(response.message || 'Failed to fetch attendance records')
       }
-      return response.data?.attendances || []
+      return response.data || []
     },
     staleTime: 1 * 60 * 1000, // 1 minute
     refetchOnWindowFocus: true,
@@ -56,7 +56,7 @@ export function useUserAttendanceRecords(userId: string, query: {
       if (!response.success) {
         throw new Error(response.message || 'Failed to fetch user attendance records')
       }
-      return response.data?.attendances || []
+      return response.data || []
     },
     enabled: !!userId,
     staleTime: 1 * 60 * 1000, // 1 minute
