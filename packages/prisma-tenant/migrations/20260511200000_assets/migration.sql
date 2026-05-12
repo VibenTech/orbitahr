@@ -1,9 +1,17 @@
 -- Asset Management: enums, assets table, asset_history table
+-- Idempotent: safe to run even if db push already created these objects.
 
-CREATE TYPE "AssetStatus" AS ENUM ('AVAILABLE', 'ASSIGNED', 'MAINTENANCE', 'RETIRED', 'LOST');
-CREATE TYPE "AssetCondition" AS ENUM ('EXCELLENT', 'GOOD', 'FAIR', 'POOR', 'DAMAGED');
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'AssetStatus') THEN
+    CREATE TYPE "AssetStatus" AS ENUM ('AVAILABLE', 'ASSIGNED', 'MAINTENANCE', 'RETIRED', 'LOST');
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'AssetCondition') THEN
+    CREATE TYPE "AssetCondition" AS ENUM ('EXCELLENT', 'GOOD', 'FAIR', 'POOR', 'DAMAGED');
+  END IF;
+END $$;
 
-CREATE TABLE "assets" (
+CREATE TABLE IF NOT EXISTS "assets" (
     "id"            TEXT NOT NULL,
     "assetTag"      TEXT NOT NULL,
     "name"          TEXT NOT NULL,
@@ -26,16 +34,26 @@ CREATE TABLE "assets" (
     CONSTRAINT "assets_pkey" PRIMARY KEY ("id")
 );
 
-CREATE UNIQUE INDEX "assets_assetTag_key" ON "assets"("assetTag");
-CREATE INDEX "assets_status_idx"      ON "assets"("status");
-CREATE INDEX "assets_category_idx"    ON "assets"("category");
-CREATE INDEX "assets_assignedToId_idx" ON "assets"("assignedToId");
+CREATE UNIQUE INDEX IF NOT EXISTS "assets_assetTag_key"      ON "assets"("assetTag");
+CREATE INDEX        IF NOT EXISTS "assets_status_idx"        ON "assets"("status");
+CREATE INDEX        IF NOT EXISTS "assets_category_idx"      ON "assets"("category");
+CREATE INDEX        IF NOT EXISTS "assets_assignedToId_idx"  ON "assets"("assignedToId");
 
-ALTER TABLE "assets"
-    ADD CONSTRAINT "assets_assignedToId_fkey"  FOREIGN KEY ("assignedToId")  REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    ADD CONSTRAINT "assets_assignedById_fkey"  FOREIGN KEY ("assignedById")  REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'assets_assignedToId_fkey') THEN
+    ALTER TABLE "assets"
+      ADD CONSTRAINT "assets_assignedToId_fkey"
+      FOREIGN KEY ("assignedToId") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'assets_assignedById_fkey') THEN
+    ALTER TABLE "assets"
+      ADD CONSTRAINT "assets_assignedById_fkey"
+      FOREIGN KEY ("assignedById") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+  END IF;
+END $$;
 
-CREATE TABLE "asset_history" (
+CREATE TABLE IF NOT EXISTS "asset_history" (
     "id"             TEXT NOT NULL,
     "assetId"        TEXT NOT NULL,
     "action"         TEXT NOT NULL,
@@ -49,12 +67,26 @@ CREATE TABLE "asset_history" (
     CONSTRAINT "asset_history_pkey" PRIMARY KEY ("id")
 );
 
-CREATE INDEX "asset_history_assetId_idx" ON "asset_history"("assetId");
+CREATE INDEX IF NOT EXISTS "asset_history_assetId_idx" ON "asset_history"("assetId");
 
-ALTER TABLE "asset_history"
-    ADD CONSTRAINT "asset_history_assetId_fkey"      FOREIGN KEY ("assetId")      REFERENCES "assets"("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    ADD CONSTRAINT "asset_history_assignedToId_fkey"  FOREIGN KEY ("assignedToId")  REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    ADD CONSTRAINT "asset_history_assignedById_fkey"  FOREIGN KEY ("assignedById")  REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'asset_history_assetId_fkey') THEN
+    ALTER TABLE "asset_history"
+      ADD CONSTRAINT "asset_history_assetId_fkey"
+      FOREIGN KEY ("assetId") REFERENCES "assets"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'asset_history_assignedToId_fkey') THEN
+    ALTER TABLE "asset_history"
+      ADD CONSTRAINT "asset_history_assignedToId_fkey"
+      FOREIGN KEY ("assignedToId") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'asset_history_assignedById_fkey') THEN
+    ALTER TABLE "asset_history"
+      ADD CONSTRAINT "asset_history_assignedById_fkey"
+      FOREIGN KEY ("assignedById") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+  END IF;
+END $$;
 
 -- Grant access to the per-tenant app user (same pattern as prior migrations)
 DO $$
