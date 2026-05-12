@@ -76,7 +76,7 @@ export function EmployeePayrollPanel() {
   const { data: payrollsData, isLoading: payrollsLoading } = useUserPayrolls(user?.id || "", {
     status: filterStatus === "all" ? undefined : filterStatus,
     month: filterMonth && filterMonth !== "all" ? parseInt(filterMonth) : undefined,
-    year: parseInt(filterYear),
+    year: filterYear ? parseInt(filterYear) : undefined,
   })
 
   const payrolls = payrollsData?.items || []
@@ -91,12 +91,12 @@ export function EmployeePayrollPanel() {
     return matchesSearch
   })
 
-  // Calculate personal stats
+  // Calculate personal stats from all fetched payrolls (not search-filtered subset)
   const personalStats = {
-    totalEarnings: filteredPayrolls.reduce((sum: number, payroll: Payroll) => sum + payroll.netSalary, 0),
-    totalRecords: filteredPayrolls.length,
-    pendingCount: filteredPayrolls.filter((p: Payroll) => p.status === 'PENDING').length,
-    paidCount: filteredPayrolls.filter((p: Payroll) => p.status === 'PAID').length,
+    totalEarnings: payrolls.reduce((sum: number, payroll: Payroll) => sum + payroll.netSalary, 0),
+    totalRecords: payrolls.length,
+    pendingCount: payrolls.filter((p: Payroll) => p.status === 'PENDING').length,
+    paidCount: payrolls.filter((p: Payroll) => p.status === 'PAID').length,
   }
 
   const getStatusBadge = (status: string) => {

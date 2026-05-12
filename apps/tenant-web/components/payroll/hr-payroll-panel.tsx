@@ -268,6 +268,32 @@ export function HRPayrollPanel() {
     }
   }
 
+  const handleExport = () => {
+    if (filteredPayrolls.length === 0) {
+      toast.error('No payroll records to export')
+      return
+    }
+    const headers = ['Employee', 'Email', 'Department', 'Period', 'Base Salary', 'Allowances', 'Deductions', 'Net Salary', 'Status']
+    const rows = filteredPayrolls.map((p: Payroll) => [
+      `${p.user?.firstName ?? ''} ${p.user?.lastName ?? ''}`.trim(),
+      p.user?.email ?? '',
+      p.user?.department?.name ?? '',
+      `${getMonthName(p.month)} ${p.year}`,
+      p.baseSalary,
+      p.allowances,
+      p.deductions,
+      p.netSalary,
+      p.status,
+    ])
+    const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n')
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `payroll-${filterYear}${filterMonth !== 'all' ? `-${filterMonth.padStart(2, '0')}` : ''}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'PENDING':
@@ -533,7 +559,7 @@ export function HRPayrollPanel() {
                       </form>
                     </DialogContent>
                   </Dialog>
-                  <Button variant="outline" size="sm">
+                  <Button variant="outline" size="sm" onClick={handleExport}>
                     <Download className="h-4 w-4 mr-2" />
                     Export
                   </Button>

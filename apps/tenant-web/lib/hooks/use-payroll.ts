@@ -33,11 +33,10 @@ export function usePayrolls(query: {
       if (!response.success) {
         throw new Error(response.message || 'Failed to fetch payrolls')
       }
-      // Handle both array response and paginated response
-      if (Array.isArray(response.data)) {
-        return { items: response.data, pagination: {} }
+      return {
+        items: Array.isArray(response.data) ? response.data : (response.data?.items || []),
+        pagination: response.pagination || {},
       }
-      return response.data || { items: [], pagination: {} }
     },
     staleTime: 2 * 60 * 1000, // 2 minutes
     refetchOnWindowFocus: true,
@@ -59,11 +58,10 @@ export function useUserPayrolls(userId: string, query: {
       if (!response.success) {
         throw new Error(response.message || 'Failed to fetch user payrolls')
       }
-      // Handle both array response and paginated response
-      if (Array.isArray(response.data)) {
-        return { items: response.data, pagination: {} }
+      return {
+        items: Array.isArray(response.data) ? response.data : (response.data?.items || []),
+        pagination: response.pagination || {},
       }
-      return response.data || { items: [], pagination: {} }
     },
     enabled: !!userId,
     staleTime: 2 * 60 * 1000,
