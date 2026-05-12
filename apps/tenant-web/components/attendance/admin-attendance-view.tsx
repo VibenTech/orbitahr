@@ -272,10 +272,10 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
                     <CheckCircle className="h-4 w-4 text-green-600" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{attendanceStats.today?.present || 0}</div>
+                    <div className="text-2xl font-bold">{attendanceStats.presentToday || 0}</div>
                     <p className="text-xs text-muted-foreground">
-                      {attendanceStats.today?.total ? 
-                        `${Math.round((attendanceStats.today.present / attendanceStats.today.total) * 100)}% attendance rate` : 
+                      {attendanceStats.totalEmployees ?
+                        `${Math.round((attendanceStats.presentToday / attendanceStats.totalEmployees) * 100)}% attendance rate` :
                         'No data'
                       }
                     </p>
@@ -288,10 +288,10 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
                     <AlertTriangle className="h-4 w-4 text-yellow-600" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{attendanceStats.today?.late || 0}</div>
+                    <div className="text-2xl font-bold">{attendanceStats.lateToday || 0}</div>
                     <p className="text-xs text-muted-foreground">
-                      {attendanceStats.today?.total ? 
-                        `${Math.round((attendanceStats.today.late / attendanceStats.today.total) * 100)}% late rate` : 
+                      {attendanceStats.totalEmployees ?
+                        `${Math.round((attendanceStats.lateToday / attendanceStats.totalEmployees) * 100)}% late rate` :
                         'No data'
                       }
                     </p>
@@ -304,10 +304,10 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
                     <XCircle className="h-4 w-4 text-red-600" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{attendanceStats.today?.absent || 0}</div>
+                    <div className="text-2xl font-bold">{attendanceStats.absentToday || 0}</div>
                     <p className="text-xs text-muted-foreground">
-                      {attendanceStats.today?.total ? 
-                        `${Math.round((attendanceStats.today.absent / attendanceStats.today.total) * 100)}% absence rate` : 
+                      {attendanceStats.totalEmployees ?
+                        `${Math.round((attendanceStats.absentToday / attendanceStats.totalEmployees) * 100)}% absence rate` :
                         'No data'
                       }
                     </p>

@@ -35,7 +35,8 @@ export function useAttendanceRecords(query: {
       if (!response.success) {
         throw new Error(response.message || 'Failed to fetch attendance records')
       }
-      return response.data || []
+      const data = response.data as any
+      return data?.attendances ?? data ?? []
     },
     staleTime: 1 * 60 * 1000, // 1 minute
     refetchOnWindowFocus: true,
