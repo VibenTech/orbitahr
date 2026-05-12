@@ -26,6 +26,7 @@ import {
 } from "lucide-react"
 import { useAttendanceRecords, useAttendanceStats } from "@/lib/hooks/use-attendance"
 import { useUser } from "@/lib/stores/auth-store"
+import { useTeamMembers } from "@/lib/hooks/use-employees"
 import { toast } from "sonner"
 
 interface ManagerAttendanceViewProps {
@@ -70,13 +71,42 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
     error: statsError 
   } = useAttendanceStats()
 
-  // Filter records to show only team members (assuming manager can see their department)
+  // Fetch team members assigned to this manager
+  const { data: teamMembers = [] } = useTeamMembers(user?.id || "")
+  const teamMemberIds = new Set(teamMembers.map((m: any) => m.id))
+
+  // Filter to only team members, then apply search
   const teamRecords = attendanceRecords?.filter((record: any) => {
-    const matchesSearch = record.user?.firstName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         record.user?.lastName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         record.user?.email?.toLowerCase().includes(searchTerm.toLowerCase())
-    return matchesSearch
+    const isTeamMember = teamMemberIds.size === 0 || teamMemberIds.has(record.userId)
+    const matchesSearch = !searchTerm ||
+      record.user?.firstName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      record.user?.lastName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      record.user?.email?.toLowerCase().includes(searchTerm.toLowerCase())
+    return isTeamMember && matchesSearch
   }) || []
+
+  // Compute analytics from team records
+  const analyticsStats = {
+    total: teamRecords.length,
+    present: teamRecords.filter((r: any) => r.status === 'PRESENT').length,
+    late: teamRecords.filter((r: any) => r.status === 'LATE').length,
+    absent: teamRecords.filter((r: any) => r.status === 'ABSENT').length,
+    attendanceRate: teamRecords.length > 0
+      ? Math.round(((teamRecords.filter((r: any) => r.status === 'PRESENT').length + teamRecords.filter((r: any) => r.status === 'LATE').length) / teamRecords.length) * 100)
+      : 0,
+  }
+
+  const memberAttendance = (() => {
+    const map = new Map<string, { name: string; present: number; total: number }>()
+    teamRecords.forEach((r: any) => {
+      const id = r.userId
+      if (!map.has(id)) map.set(id, { name: `${r.user?.firstName || ''} ${r.user?.lastName || ''}`.trim(), present: 0, total: 0 })
+      const e = map.get(id)!
+      e.total++
+      if (r.status === 'PRESENT') e.present++
+    })
+    return Array.from(map.values()).map(e => ({ ...e, rate: e.total > 0 ? Math.round((e.present / e.total) * 100) : 0 })).sort((a, b) => b.rate - a.rate)
+  })()
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -447,33 +477,69 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
 
         {/* Analytics Tab */}
         <TabsContent value="analytics" className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Team Attendance Trends</CardTitle>
-                <CardDescription>Weekly team attendance patterns</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="text-center py-8">
-                  <BarChart3 className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                  <p className="text-muted-foreground">Team analytics charts will be implemented soon</p>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Individual Performance</CardTitle>
-                <CardDescription>Team member attendance performance</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="text-center py-8">
-                  <Users className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                  <p className="text-muted-foreground">Individual performance analytics will be implemented soon</p>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+          {recordsLoading ? (
+            <div className="text-center py-8">
+              <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2" />
+              <p className="text-muted-foreground">Loading analytics...</p>
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <Card>
+                  <CardContent className="pt-4">
+                    <div className="text-2xl font-bold">{analyticsStats.total}</div>
+                    <p className="text-xs text-muted-foreground">Total Records</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="pt-4">
+                    <div className="text-2xl font-bold text-green-600">{analyticsStats.present}</div>
+                    <p className="text-xs text-muted-foreground">Present</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="pt-4">
+                    <div className="text-2xl font-bold text-yellow-600">{analyticsStats.late}</div>
+                    <p className="text-xs text-muted-foreground">Late</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="pt-4">
+                    <div className="text-2xl font-bold">{analyticsStats.attendanceRate}%</div>
+                    <p className="text-xs text-muted-foreground">Attendance Rate</p>
+                  </CardContent>
+                </Card>
+              </div>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Individual Performance</CardTitle>
+                  <CardDescription>Team member attendance rates for selected period</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {memberAttendance.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">No team records in selected range</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {memberAttendance.map((emp, i) => (
+                        <div key={i} className="space-y-1">
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="font-medium">{emp.name || 'Unknown'}</span>
+                            <span className="text-muted-foreground">{emp.rate}% ({emp.total} records)</span>
+                          </div>
+                          <div className="w-full bg-muted rounded-full h-2">
+                            <div
+                              className={`h-2 rounded-full ${emp.rate >= 75 ? 'bg-green-600' : 'bg-red-500'}`}
+                              style={{ width: `${emp.rate}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </>
+          )}
         </TabsContent>
 
         {/* Approvals Tab */}

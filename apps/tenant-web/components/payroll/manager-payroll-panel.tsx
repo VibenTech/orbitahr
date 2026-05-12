@@ -73,12 +73,13 @@ export function ManagerPayrollPanel() {
   const [filterMonth, setFilterMonth] = useState("all")
   const [filterYear, setFilterYear] = useState(new Date().getFullYear().toString())
 
+  const parsedYear = filterYear ? parseInt(filterYear) : undefined
   // Fetch team payrolls (only team members under this manager)
   const { data: payrollsData, isLoading: payrollsLoading } = usePayrolls({
-    managerId: user?.id, // Only show team members
+    managerId: user?.id,
     status: filterStatus === "all" ? undefined : filterStatus,
     month: filterMonth && filterMonth !== "all" ? parseInt(filterMonth) : undefined,
-    year: parseInt(filterYear),
+    year: parsedYear && !isNaN(parsedYear) ? parsedYear : undefined,
   })
 
   const payrolls = payrollsData?.items || []
@@ -93,12 +94,12 @@ export function ManagerPayrollPanel() {
     return matchesSearch
   })
 
-  // Calculate team stats
+  // Calculate team stats from all payrolls (not search-filtered subset)
   const teamStats = {
-    totalPayroll: filteredPayrolls.reduce((sum: number, payroll: Payroll) => sum + payroll.netSalary, 0),
-    teamSize: new Set(filteredPayrolls.map((p: Payroll) => p.userId)).size,
-    pendingCount: filteredPayrolls.filter((p: Payroll) => p.status === 'PENDING').length,
-    paidCount: filteredPayrolls.filter((p: Payroll) => p.status === 'PAID').length,
+    totalPayroll: payrolls.reduce((sum: number, payroll: Payroll) => sum + payroll.netSalary, 0),
+    teamSize: new Set(payrolls.map((p: Payroll) => p.userId)).size,
+    pendingCount: payrolls.filter((p: Payroll) => p.status === 'PENDING').length,
+    paidCount: payrolls.filter((p: Payroll) => p.status === 'PAID').length,
   }
 
   const getStatusBadge = (status: string) => {
@@ -314,12 +315,42 @@ export function ManagerPayrollPanel() {
           <Card>
             <CardHeader>
               <CardTitle>Team Payroll History</CardTitle>
-              <CardDescription>View past payroll records for your team</CardDescription>
+              <CardDescription>All team payroll records sorted by period</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-center py-8 text-muted-foreground">
-                Team payroll history will be displayed here
-              </div>
+              {payrolls.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">No team payroll records found</div>
+              ) : (
+                <div className="rounded-md border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Team Member</TableHead>
+                        <TableHead>Period</TableHead>
+                        <TableHead>Base Salary</TableHead>
+                        <TableHead>Net Salary</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Pay Date</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {[...payrolls].sort((a: Payroll, b: Payroll) => b.year - a.year || b.month - a.month).map((payroll: Payroll) => (
+                        <TableRow key={payroll.id}>
+                          <TableCell>
+                            <div className="font-medium">{payroll.user?.firstName} {payroll.user?.lastName}</div>
+                            <div className="text-sm text-muted-foreground">{payroll.user?.email}</div>
+                          </TableCell>
+                          <TableCell>{getMonthName(payroll.month)} {payroll.year}</TableCell>
+                          <TableCell>{formatCurrency(payroll.baseSalary)}</TableCell>
+                          <TableCell className="font-medium">{formatCurrency(payroll.netSalary)}</TableCell>
+                          <TableCell>{getStatusBadge(payroll.status)}</TableCell>
+                          <TableCell>{payroll.payDate ? new Date(payroll.payDate).toLocaleDateString() : '—'}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

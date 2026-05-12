@@ -442,12 +442,41 @@ export function EmployeePayrollPanel() {
           <Card>
             <CardHeader>
               <CardTitle>Payroll History</CardTitle>
-              <CardDescription>View your complete payroll history</CardDescription>
+              <CardDescription>Your complete payroll records sorted by period</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-center py-8 text-muted-foreground">
-                Your complete payroll history will be displayed here
-              </div>
+              {payrolls.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">No payroll records found</div>
+              ) : (
+                <div className="rounded-md border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Period</TableHead>
+                        <TableHead>Base Salary</TableHead>
+                        <TableHead>Allowances</TableHead>
+                        <TableHead>Deductions</TableHead>
+                        <TableHead>Net Salary</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Pay Date</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {[...payrolls].sort((a: Payroll, b: Payroll) => b.year - a.year || b.month - a.month).map((payroll: Payroll) => (
+                        <TableRow key={payroll.id}>
+                          <TableCell className="font-medium">{getMonthName(payroll.month)} {payroll.year}</TableCell>
+                          <TableCell>{formatCurrency(payroll.baseSalary)}</TableCell>
+                          <TableCell className="text-green-600">{formatCurrency(payroll.allowances)}</TableCell>
+                          <TableCell className="text-red-600">{formatCurrency(payroll.deductions)}</TableCell>
+                          <TableCell className="font-medium">{formatCurrency(payroll.netSalary)}</TableCell>
+                          <TableCell>{getStatusBadge(payroll.status)}</TableCell>
+                          <TableCell>{payroll.payDate ? new Date(payroll.payDate).toLocaleDateString() : '—'}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

@@ -61,6 +61,11 @@ export default function ProjectsPage() {
 
   const [departments, setDepartments] = useState<Department[]>([])
   const [projects, setProjects] = useState<Project[]>([])
+  const [showEditDept, setShowEditDept] = useState(false)
+  const [editingDept, setEditingDept] = useState<Department | null>(null)
+  const [editDeptName, setEditDeptName] = useState("")
+  const [editDeptDescription, setEditDeptDescription] = useState("")
+  const [isDeptSubmitting, setIsDeptSubmitting] = useState(false)
 
   useEffect(() => {
     apiClient.getDepartments().then((res) => {
@@ -81,6 +86,51 @@ export default function ProjectsPage() {
 
   const getProjectsForDept = (deptId: string) =>
     projects.filter((p) => p.departmentId === deptId)
+
+  const reloadDepartments = async () => {
+    const res = await apiClient.getDepartments()
+    if (res.success && res.data) setDepartments(res.data)
+  }
+
+  const handleEditDept = (dept: Department, e: React.MouseEvent) => {
+    e.stopPropagation()
+    setEditingDept(dept)
+    setEditDeptName(dept.name)
+    setEditDeptDescription(dept.description || "")
+    setShowEditDept(true)
+  }
+
+  const handleSaveEditDept = async () => {
+    if (!editingDept || !editDeptName.trim()) return
+    setIsDeptSubmitting(true)
+    try {
+      const res = await apiClient.updateDepartment(editingDept.id, {
+        name: editDeptName.trim(),
+        description: editDeptDescription.trim() || undefined,
+      })
+      if (res.success) {
+        await reloadDepartments()
+        setShowEditDept(false)
+        setEditingDept(null)
+      }
+    } finally {
+      setIsDeptSubmitting(false)
+    }
+  }
+
+  const handleArchiveDept = async (dept: Department, e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (!confirm(`Archive "${dept.name}"? It will be hidden from active spaces.`)) return
+    const res = await apiClient.updateDepartment(dept.id, { isActive: false })
+    if (res.success) await reloadDepartments()
+  }
+
+  const handleDeleteDept = async (dept: Department, e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (!confirm(`Delete "${dept.name}"? This cannot be undone.`)) return
+    const res = await apiClient.deleteDepartment(dept.id)
+    if (res.success) await reloadDepartments()
+  }
 
   const handleCreateProject = async () => {
     if (!createName.trim()) return
@@ -200,16 +250,16 @@ export default function ProjectsPage() {
                                 View Space
                               </Link>
                             </DropdownMenuItem>
-                            <DropdownMenuItem>
+                            <DropdownMenuItem onClick={(e) => handleEditDept(dept, e)}>
                               <Edit className="w-4 h-4 mr-2" />
                               Edit
                             </DropdownMenuItem>
-                            <DropdownMenuItem>
+                            <DropdownMenuItem onClick={(e) => handleArchiveDept(dept, e)}>
                               <Archive className="w-4 h-4 mr-2" />
                               Archive
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem className="text-red-600">
+                            <DropdownMenuItem className="text-red-600" onClick={(e) => handleDeleteDept(dept, e)}>
                               <Trash2 className="w-4 h-4 mr-2" />
                               Delete
                             </DropdownMenuItem>
@@ -242,6 +292,46 @@ export default function ProjectsPage() {
           </div>
         )}
       </div>
+
+      {/* Edit Department Dialog */}
+      <Dialog open={showEditDept} onOpenChange={(open) => { if (!isDeptSubmitting) setShowEditDept(open) }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Department</DialogTitle>
+            <DialogDescription>Update the department name and description.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-dept-name">Department Name</Label>
+              <Input
+                id="edit-dept-name"
+                value={editDeptName}
+                onChange={(e) => setEditDeptName(e.target.value)}
+                placeholder="Enter department name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-dept-desc">Description</Label>
+              <Textarea
+                id="edit-dept-desc"
+                value={editDeptDescription}
+                onChange={(e) => setEditDeptDescription(e.target.value)}
+                placeholder="Department description"
+                rows={3}
+                className="resize-none"
+              />
+            </div>
+            <div className="flex gap-3 pt-2">
+              <Button variant="outline" onClick={() => setShowEditDept(false)} disabled={isDeptSubmitting} className="flex-1">
+                Cancel
+              </Button>
+              <Button onClick={handleSaveEditDept} disabled={!editDeptName.trim() || isDeptSubmitting} className="flex-1">
+                {isDeptSubmitting ? "Saving..." : "Save Changes"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Create Project Dialog */}
       <Dialog open={showCreateProject} onOpenChange={(open) => {

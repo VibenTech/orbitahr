@@ -33,6 +33,11 @@ import {
   DollarSign,
 } from "lucide-react"
 
+import { apiClient } from "@/lib/api"
+import { useTheme } from "@/components/theme/theme-provider"
+import { themes, type ThemeId } from "@/lib/themes"
+import { toast } from "sonner"
+
 // Import the new components
 import { DepartmentManagement } from "@/components/settings/department-management"
 import { PositionManagement } from "@/components/settings/position-management"
@@ -44,6 +49,27 @@ export default function SettingsPage() {
   const user = useUser()
   const searchParams = useSearchParams()
   const [activeTab, setActiveTab] = useState("profile")
+
+  // Security form state (S1)
+  const [currentPassword, setCurrentPassword] = useState("")
+  const [newPassword, setNewPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
+  const [passwordError, setPasswordError] = useState("")
+  const [passwordLoading, setPasswordLoading] = useState(false)
+
+  // Notification preferences state (S2)
+  const [notifEmail, setNotifEmail] = useState(() => {
+    if (typeof window === 'undefined') return true
+    return localStorage.getItem('notif_email') !== 'false'
+  })
+  const [notifPush, setNotifPush] = useState(() => {
+    if (typeof window === 'undefined') return true
+    return localStorage.getItem('notif_push') !== 'false'
+  })
+  const [notifAttendance, setNotifAttendance] = useState(() => {
+    if (typeof window === 'undefined') return true
+    return localStorage.getItem('notif_attendance') !== 'false'
+  })
 
   useEffect(() => {
     const section = searchParams.get("section")
@@ -59,6 +85,48 @@ export default function SettingsPage() {
   const { data: positions = [], isLoading: positionsLoading, error: positionsError } = usePositions()
   const { data: attendanceRules, isLoading: attendanceRulesLoading, error: attendanceRulesError, refetch: refetchAttendanceRules } = useAttendanceRules()
 
+  const { theme, mode, setTheme, setMode } = useTheme()
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setPasswordError("")
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      setPasswordError("All fields are required")
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError("New passwords do not match")
+      return
+    }
+    if (newPassword.length < 8) {
+      setPasswordError("New password must be at least 8 characters")
+      return
+    }
+    setPasswordLoading(true)
+    try {
+      const res = await apiClient.changePassword(currentPassword, newPassword)
+      if (res.success) {
+        toast.success("Password updated successfully")
+        setCurrentPassword("")
+        setNewPassword("")
+        setConfirmPassword("")
+      } else {
+        setPasswordError(res.message || "Failed to update password")
+      }
+    } catch (err) {
+      setPasswordError(err instanceof Error ? err.message : "Failed to update password")
+    } finally {
+      setPasswordLoading(false)
+    }
+  }
+
+  const handleNotifChange = (key: string, value: boolean) => {
+    localStorage.setItem(key, value ? 'true' : 'false')
+    if (key === 'notif_email') setNotifEmail(value)
+    else if (key === 'notif_push') setNotifPush(value)
+    else if (key === 'notif_attendance') setNotifAttendance(value)
+  }
+
   // Check if user can manage settings
   const canManageSettings = user?.role === 'ADMIN' || user?.role === 'HR'
 
@@ -73,7 +141,9 @@ export default function SettingsPage() {
       'positions': 'Positions',
       'holidays': 'Holidays',
       'attendance-rules': 'Attendance Rules',
-      'leave-settings': 'Leave Settings'
+      'leave-settings': 'Leave Settings',
+      'appearance': 'Appearance',
+      'security': 'Security',
     }
     return tabNames[tab] || 'Select a section'
   }
@@ -139,6 +209,20 @@ export default function SettingsPage() {
                   Leave Settings
                 </TabsTrigger>
               )}
+              <TabsTrigger
+                value="appearance"
+                className="flex items-center gap-2 justify-start w-full"
+              >
+                <Palette className="h-4 w-4" />
+                Appearance
+              </TabsTrigger>
+              <TabsTrigger
+                value="security"
+                className="flex items-center gap-2 justify-start w-full"
+              >
+                <Shield className="h-4 w-4" />
+                Security
+              </TabsTrigger>
               {/* Payroll Settings Tab - Hidden */}
               {/* {canManageSettings && (
                 <TabsTrigger
@@ -203,21 +287,21 @@ export default function SettingsPage() {
                   <Label>Email Notifications</Label>
                   <p className="text-sm text-muted-foreground">Receive notifications via email</p>
                 </div>
-                <Switch defaultChecked />
+                <Switch checked={notifEmail} onCheckedChange={(v) => handleNotifChange('notif_email', v)} />
               </div>
               <div className="flex items-center justify-between">
                     <div className="space-y-0.5">
                   <Label>Push Notifications</Label>
                   <p className="text-sm text-muted-foreground">Receive push notifications</p>
                 </div>
-                <Switch defaultChecked />
+                <Switch checked={notifPush} onCheckedChange={(v) => handleNotifChange('notif_push', v)} />
               </div>
               <div className="flex items-center justify-between">
                     <div className="space-y-0.5">
                   <Label>Attendance Reminders</Label>
                       <p className="text-sm text-muted-foreground">Get reminded about attendance</p>
                 </div>
-                <Switch defaultChecked />
+                <Switch checked={notifAttendance} onCheckedChange={(v) => handleNotifChange('notif_attendance', v)} />
               </div>
             </CardContent>
           </Card>
@@ -236,19 +320,18 @@ export default function SettingsPage() {
                       <Label>Dark Mode</Label>
                       <p className="text-sm text-muted-foreground">Switch between light and dark themes</p>
                     </div>
-                    <Switch />
+                    <Switch checked={mode === 'dark'} onCheckedChange={(v) => setMode(v ? 'dark' : 'light')} />
               </div>
                   <div className="space-y-2">
                     <Label>Theme Color</Label>
-                    <Select defaultValue="emerald">
+                    <Select value={theme} onValueChange={(v) => setTheme(v as ThemeId)}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                        <SelectItem value="emerald">Emerald</SelectItem>
-                        <SelectItem value="blue">Blue</SelectItem>
-                        <SelectItem value="purple">Purple</SelectItem>
-                        <SelectItem value="red">Red</SelectItem>
+                        {themes.map((t) => (
+                          <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+                        ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -263,20 +346,45 @@ export default function SettingsPage() {
                   <CardTitle>Security Settings</CardTitle>
                   <CardDescription>Manage your account security and privacy</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent>
+                  <form onSubmit={handleChangePassword} className="space-y-4">
                   <div className="space-y-2">
                     <Label htmlFor="currentPassword">Current Password</Label>
-                    <Input id="currentPassword" type="password" />
+                    <Input
+                      id="currentPassword"
+                      type="password"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      autoComplete="current-password"
+                    />
                   </div>
                         <div className="space-y-2">
                     <Label htmlFor="newPassword">New Password</Label>
-                    <Input id="newPassword" type="password" />
+                    <Input
+                      id="newPassword"
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      autoComplete="new-password"
+                    />
                         </div>
                         <div className="space-y-2">
-                    <Label htmlFor="confirmPassword">Confirm Password</Label>
-                    <Input id="confirmPassword" type="password" />
+                    <Label htmlFor="confirmPassword">Confirm New Password</Label>
+                    <Input
+                      id="confirmPassword"
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      autoComplete="new-password"
+                    />
                   </div>
-                  <Button>Update Password</Button>
+                  {passwordError && (
+                    <p className="text-sm text-destructive">{passwordError}</p>
+                  )}
+                  <Button type="submit" disabled={passwordLoading}>
+                    {passwordLoading ? "Updating..." : "Update Password"}
+                  </Button>
+                  </form>
               </CardContent>
             </Card>
             </TabsContent>
@@ -355,6 +463,8 @@ export default function SettingsPage() {
                     {activeTab === 'holidays' && <CalendarDays className="h-4 w-4" />}
                     {activeTab === 'attendance-rules' && <Clock className="h-4 w-4" />}
                     {activeTab === 'leave-settings' && <Settings className="h-4 w-4" />}
+                    {activeTab === 'appearance' && <Palette className="h-4 w-4" />}
+                    {activeTab === 'security' && <Shield className="h-4 w-4" />}
                     {getTabDisplayName(activeTab)}
                   </div>
                 </SelectValue>
@@ -400,6 +510,18 @@ export default function SettingsPage() {
                     </SelectItem>
                   </>
                 )}
+                <SelectItem value="appearance">
+                  <div className="flex items-center gap-2">
+                    <Palette className="h-4 w-4" />
+                    Appearance
+                  </div>
+                </SelectItem>
+                <SelectItem value="security">
+                  <div className="flex items-center gap-2">
+                    <Shield className="h-4 w-4" />
+                    Security
+                  </div>
+                </SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -518,6 +640,66 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
             )}
+          </TabsContent>
+
+          <TabsContent value="appearance" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Appearance Settings</CardTitle>
+                <CardDescription>Customize the look and feel of your dashboard</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <Label>Dark Mode</Label>
+                    <p className="text-sm text-muted-foreground">Switch between light and dark themes</p>
+                  </div>
+                  <Switch checked={mode === 'dark'} onCheckedChange={(v) => setMode(v ? 'dark' : 'light')} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Theme Color</Label>
+                  <Select value={theme} onValueChange={(v) => setTheme(v as ThemeId)}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {themes.map((t) => (
+                        <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="security" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Security Settings</CardTitle>
+                <CardDescription>Manage your account security and privacy</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleChangePassword} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="m-currentPassword">Current Password</Label>
+                    <Input id="m-currentPassword" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} autoComplete="current-password" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="m-newPassword">New Password</Label>
+                    <Input id="m-newPassword" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="m-confirmPassword">Confirm New Password</Label>
+                    <Input id="m-confirmPassword" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
+                  </div>
+                  {passwordError && <p className="text-sm text-destructive">{passwordError}</p>}
+                  <Button type="submit" disabled={passwordLoading}>
+                    {passwordLoading ? "Updating..." : "Update Password"}
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
           </TabsContent>
       </Tabs>
       </div>

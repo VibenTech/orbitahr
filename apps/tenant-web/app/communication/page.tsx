@@ -10,17 +10,29 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Plus, Users, MessageCircle } from "lucide-react"
 import { canCreateGroup } from "@/lib/communication"
 import { listDirectConversations, listGroupConversations } from "@/lib/communication"
+import { useEmployees } from "@/lib/hooks/use-employees"
 
 export default function CommunicationHome() {
   const user = useUser()
   const [query, setQuery] = useState("")
+
+  const { data: allEmployees = [] } = useEmployees({ limit: 200 })
+  const userNameMap = useMemo(() => {
+    const map: Record<string, string> = {}
+    allEmployees.forEach((emp: any) => {
+      map[emp.id] = `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || emp.email || emp.id
+    })
+    return map
+  }, [allEmployees])
 
   const direct = useMemo(() => (user ? listDirectConversations(user.id) : []), [user])
   const groups = useMemo(() => (user ? listGroupConversations(user.id) : []), [user])
 
   const filteredDirect = direct.filter((d) => {
     if (!query.trim()) return true
-    return d.id.toLowerCase().includes(query.toLowerCase())
+    const otherId = user && d.participantIds.find((id) => id !== user.id)
+    const name = otherId ? (userNameMap[otherId] || otherId) : ''
+    return name.toLowerCase().includes(query.toLowerCase())
   })
   const filteredGroups = groups.filter((g) => {
     if (!query.trim()) return true
@@ -63,6 +75,8 @@ export default function CommunicationHome() {
               )}
               {filteredDirect.map((dm) => {
                 const otherId = user && dm.participantIds.find((id) => id !== user.id)
+                const otherName = otherId ? (userNameMap[otherId] || otherId) : 'Unknown'
+                const initials = otherName.split(' ').filter(Boolean).map((w: string) => w[0]).join('').slice(0, 2).toUpperCase()
                 return (
                   <Link
                     key={dm.id}
@@ -70,10 +84,10 @@ export default function CommunicationHome() {
                     className="flex items-center gap-3 p-2 rounded-md hover:bg-accent"
                   >
                     <Avatar className="h-8 w-8">
-                      <AvatarFallback>{otherId}</AvatarFallback>
+                      <AvatarFallback>{initials || '?'}</AvatarFallback>
                     </Avatar>
                     <div className="flex-1">
-                      <div className="font-medium">Chat with {otherId}</div>
+                      <div className="font-medium">{otherName}</div>
                       <div className="text-xs text-muted-foreground">Last activity {dm.lastMessageAt?.slice(0, 19).replace("T", " ")}</div>
                     </div>
                   </Link>

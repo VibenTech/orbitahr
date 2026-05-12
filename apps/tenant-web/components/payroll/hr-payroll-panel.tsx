@@ -118,6 +118,7 @@ export function HRPayrollPanel() {
   const deletePayrollMutation = useDeletePayroll()
   const bulkProcessMutation = useBulkProcessPayrolls()
   const bulkPayMutation = useBulkPayPayrolls()
+  const sendEmailMutation = useSendPayrollEmail()
   const generatePayrollsMutation = useGeneratePayrolls()
   const processPayrollsMutation = useProcessPayrolls()
 
@@ -249,6 +250,22 @@ export function HRPayrollPanel() {
       setSelectedPayrolls([])
     } catch (error) {
       console.error('Error bulk paying payrolls:', error)
+    }
+  }
+
+  const handleBulkEmail = async () => {
+    if (selectedPayrolls.length === 0) {
+      toast.error('Please select payrolls to send emails')
+      return
+    }
+    try {
+      for (const payrollId of selectedPayrolls) {
+        await sendEmailMutation.mutateAsync(payrollId)
+      }
+      setSelectedPayrolls([])
+      toast.success(`Emails sent for ${selectedPayrolls.length} payroll records`)
+    } catch (error) {
+      console.error('Error sending bulk emails:', error)
     }
   }
 
@@ -600,6 +617,10 @@ export function HRPayrollPanel() {
                     <CreditCard className="h-4 w-4 mr-2" />
                     Mark as Paid
                   </Button>
+                  <Button size="sm" variant="outline" onClick={handleBulkEmail} disabled={sendEmailMutation.isPending}>
+                    <Mail className="h-4 w-4 mr-2" />
+                    Send Emails
+                  </Button>
                 </div>
               )}
 
@@ -719,12 +740,42 @@ export function HRPayrollPanel() {
           <Card>
             <CardHeader>
               <CardTitle>Payroll History</CardTitle>
-              <CardDescription>View past payroll processing records</CardDescription>
+              <CardDescription>All payroll records sorted by period</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-center py-8 text-muted-foreground">
-                Payroll history will be displayed here
-              </div>
+              {payrolls.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">No payroll records found</div>
+              ) : (
+                <div className="rounded-md border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Employee</TableHead>
+                        <TableHead>Period</TableHead>
+                        <TableHead>Base Salary</TableHead>
+                        <TableHead>Net Salary</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Pay Date</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {[...payrolls].sort((a: Payroll, b: Payroll) => b.year - a.year || b.month - a.month).map((payroll: Payroll) => (
+                        <TableRow key={payroll.id}>
+                          <TableCell>
+                            <div className="font-medium">{payroll.user?.firstName} {payroll.user?.lastName}</div>
+                            <div className="text-sm text-muted-foreground">{payroll.user?.email}</div>
+                          </TableCell>
+                          <TableCell>{getMonthName(payroll.month)} {payroll.year}</TableCell>
+                          <TableCell>{formatCurrency(payroll.baseSalary)}</TableCell>
+                          <TableCell className="font-medium">{formatCurrency(payroll.netSalary)}</TableCell>
+                          <TableCell>{getStatusBadge(payroll.status)}</TableCell>
+                          <TableCell>{payroll.payDate ? new Date(payroll.payDate).toLocaleDateString() : '—'}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

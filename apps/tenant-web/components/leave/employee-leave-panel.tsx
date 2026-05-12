@@ -18,6 +18,8 @@ import {
   User,
   AlertCircle,
 } from "lucide-react"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Textarea } from "@/components/ui/textarea"
 import { toast } from "sonner"
 import { useUserLeaveRequests, useLeaveBalances, useCancelLeaveRequest } from "@/lib/hooks/use-leave"
 import { useUser } from "@/lib/stores/auth-store"
@@ -78,6 +80,9 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
   } = useLeaveBalances(user?.id || "")
   
   const cancelLeaveRequestMutation = useCancelLeaveRequest()
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false)
+  const [cancelRequestId, setCancelRequestId] = useState<string | null>(null)
+  const [cancelReason, setCancelReason] = useState("")
   const { data: approvalPolicy } = useQuery({
     queryKey: ["leave-approval-policy"],
     queryFn: async () => {
@@ -104,16 +109,23 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
   const rejectedRequests = userLeaveRequests.filter((req: LeaveRequest) => req.status === 'REJECTED')
   const cancelledRequests = userLeaveRequests.filter((req: LeaveRequest) => req.status === 'CANCELLED')
 
-  // Handle cancel request
-  const handleCancelRequest = async (requestId: string) => {
-    const reason = prompt('Reason for cancellation (optional):')
-    
+  const handleCancelRequest = (requestId: string) => {
+    setCancelRequestId(requestId)
+    setCancelReason("")
+    setCancelDialogOpen(true)
+  }
+
+  const handleConfirmCancel = async () => {
+    if (!cancelRequestId) return
     try {
       await cancelLeaveRequestMutation.mutateAsync({
-        id: requestId,
-        reason: reason || undefined
+        id: cancelRequestId,
+        reason: cancelReason.trim() || undefined,
       })
       toast.success('Leave request cancelled successfully')
+      setCancelDialogOpen(false)
+      setCancelRequestId(null)
+      setCancelReason("")
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to cancel leave request')
     }
@@ -650,10 +662,51 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
           onOpenChange={setShowNewRequest}
           onSuccess={() => {
             setShowNewRequest(false)
-            // Data will automatically refresh due to React Query
           }}
         />
       )}
+
+      {/* Cancel Confirmation Dialog */}
+      <Dialog open={cancelDialogOpen} onOpenChange={(open) => { if (!cancelLeaveRequestMutation.isPending) setCancelDialogOpen(open) }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Cancel Leave Request</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to cancel this leave request? You can optionally provide a reason.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Reason (optional)</label>
+            <Textarea
+              placeholder="Enter reason for cancellation..."
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              rows={3}
+              className="resize-none"
+            />
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setCancelDialogOpen(false)}
+              disabled={cancelLeaveRequestMutation.isPending}
+            >
+              Keep Request
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleConfirmCancel}
+              disabled={cancelLeaveRequestMutation.isPending}
+            >
+              {cancelLeaveRequestMutation.isPending ? (
+                <><RefreshCw className="mr-2 h-3 w-3 animate-spin" />Cancelling...</>
+              ) : (
+                'Cancel Request'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
