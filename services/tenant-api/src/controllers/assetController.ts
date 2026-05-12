@@ -81,7 +81,7 @@ export const assignAsset = async (req: Request, res: Response): Promise<void> =>
 export const unassignAsset = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
-    const asset = await assetService.unassignAsset(req.params['id'], req.user!.userId, req.body?.notes, db);
+    const asset = await assetService.unassignAsset(req.params['id'] as string, req.user!.userId, req.body?.notes, db);
     res.json({ success: true, data: asset, message: 'Asset unassigned successfully' });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Internal server error';
