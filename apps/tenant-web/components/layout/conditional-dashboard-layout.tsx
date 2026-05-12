@@ -19,6 +19,7 @@ export function ConditionalDashboardLayout({ children }: ConditionalDashboardLay
     '/payroll',
     '/jobs',
     '/projects',
+    '/assets',
     '/communication',
     '/dev-test',
     '/settings',
