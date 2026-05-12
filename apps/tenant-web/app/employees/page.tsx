@@ -21,7 +21,7 @@ import {
 import { Search, Plus, Filter, Users, Building, Mail, Phone, RefreshCw, TrendingUp, Calendar, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { useUser } from "@/lib/stores/auth-store"
-import { useEmployees, useEmployeeDepartments, useEmployeeStats, useDeleteEmployee } from "@/lib/hooks/use-employees"
+import { useEmployeeList, useEmployeeDepartments, useEmployeeStats, useDeleteEmployee, useEmployees } from "@/lib/hooks/use-employees"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 
 export default function EmployeesPage() {
@@ -34,7 +34,7 @@ export default function EmployeesPage() {
   const [employeeToDelete, setEmployeeToDelete] = useState<{ id: string; name: string } | null>(null)
 
   // React Query hooks
-  const { data: employees = [], isLoading: employeesLoading, error: employeesError } = useEmployees({
+  const { data: empPage, isLoading: employeesLoading, error: employeesError } = useEmployeeList({
     page: currentPage,
     limit: 10,
     ...(selectedDepartment !== "all" && { department: selectedDepartment }),
@@ -42,6 +42,8 @@ export default function EmployeesPage() {
     ...(selectedStatus !== "all" && { status: selectedStatus }),
     ...(searchTerm && { search: searchTerm })
   })
+  const employees = empPage?.employees ?? []
+  const pagination = empPage?.pagination
 
   const { data: departments = [], isLoading: departmentsLoading } = useEmployeeDepartments()
   const { data: stats, isLoading: statsLoading } = useEmployeeStats()
@@ -285,7 +287,11 @@ export default function EmployeesPage() {
         <CardHeader>
           <CardTitle>Employee List</CardTitle>
           <CardDescription>
-            {employeesLoading ? 'Loading employees...' : `${employees.length} employees found`}
+            {employeesLoading
+            ? 'Loading employees...'
+            : pagination
+              ? `${pagination.total} employee${pagination.total !== 1 ? 's' : ''} found`
+              : `${employees.length} employees found`}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -420,6 +426,24 @@ export default function EmployeesPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Pagination */}
+      {pagination && pagination.totalPages > 1 && (
+        <div className="flex items-center justify-between text-sm text-muted-foreground">
+          <span>
+            Showing {((currentPage - 1) * 10) + 1}–{Math.min(currentPage * 10, pagination.total)} of {pagination.total}
+          </span>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" disabled={currentPage === 1} onClick={() => setCurrentPage(p => p - 1)}>
+              Previous
+            </Button>
+            <Button variant="outline" size="sm" disabled={currentPage >= pagination.totalPages} onClick={() => setCurrentPage(p => p + 1)}>
+              Next
+            </Button>
+          </div>
+        </div>
+      )}
+
       <AlertDialog open={!!employeeToDelete} onOpenChange={(open) => !open && setEmployeeToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

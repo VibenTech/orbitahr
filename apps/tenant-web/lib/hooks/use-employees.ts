@@ -19,7 +19,7 @@ export const employeeKeys = {
   team: (managerId: string) => [...employeeKeys.all, 'team', managerId] as const,
 }
 
-// Employee List Query
+// Employee List Query (returns flat array — use useEmployeeList for pagination metadata)
 export function useEmployees(query: {
   page?: number
   limit?: number
@@ -44,7 +44,40 @@ export function useEmployees(query: {
       }
       return response.data || []
     },
-    staleTime: 2 * 60 * 1000, // 2 minutes
+    staleTime: 2 * 60 * 1000,
+    refetchOnWindowFocus: true,
+  })
+}
+
+// Paginated employee list — returns both the employee array and pagination metadata
+export function useEmployeeList(query: {
+  page?: number
+  limit?: number
+  search?: string
+  department?: string
+  role?: string
+  status?: string
+} = {}) {
+  const { status, department, ...rest } = query
+  const apiQuery = {
+    ...rest,
+    ...(department && { departmentId: department }),
+    ...(status === 'active' && { isActive: true }),
+    ...(status === 'inactive' && { isActive: false }),
+  }
+  return useQuery({
+    queryKey: [...employeeKeys.list(query), 'paginated'],
+    queryFn: async () => {
+      const response = await apiClient.getEmployees(apiQuery)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch employees')
+      }
+      return {
+        employees: response.data || [],
+        pagination: response.pagination ?? null,
+      }
+    },
+    staleTime: 2 * 60 * 1000,
     refetchOnWindowFocus: true,
   })
 }
@@ -330,8 +363,7 @@ export function useEmployeeStats() {
   return useQuery({
     queryKey: employeeKeys.stats(),
     queryFn: async () => {
-      // This would need to be implemented in the API
-      const response = await apiClient.getEmployees()
+      const response = await apiClient.getEmployees({ limit: 9999 })
       if (!response.success) {
         throw new Error(response.message || 'Failed to fetch employee stats')
       }
