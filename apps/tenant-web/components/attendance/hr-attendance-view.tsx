@@ -7,21 +7,24 @@ import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { 
-  Clock, 
-  Users, 
-  Calendar, 
-  BarChart3, 
-  Search, 
-  Filter, 
-  Download, 
+import {
+  Clock,
+  Users,
+  Calendar,
+  BarChart3,
+  Search,
+  Filter,
+  Download,
   RefreshCw,
   CheckCircle,
   AlertTriangle,
   XCircle,
   Eye,
   Edit,
-  Trash2
+  Trash2,
+  TrendingUp,
+  TrendingDown,
+  UserCheck
 } from "lucide-react"
 import { useAttendanceRecords, useAttendanceStats } from "@/lib/hooks/use-attendance"
 import { toast } from "sonner"
@@ -99,12 +102,64 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
     }
   }
 
+  // Extract unique department names from loaded records
+  const uniqueDepartments = Array.from(
+    new Set(attendanceRecords?.map((r: any) => r.user?.department?.name).filter(Boolean) || [])
+  ).sort() as string[]
+
   const filteredRecords = attendanceRecords?.filter((record: any) => {
-    const matchesSearch = record.user?.firstName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         record.user?.lastName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         record.user?.email?.toLowerCase().includes(searchTerm.toLowerCase())
-    return matchesSearch
+    const matchesSearch = !searchTerm ||
+      record.user?.firstName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      record.user?.lastName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      record.user?.email?.toLowerCase().includes(searchTerm.toLowerCase())
+    const matchesDept = departmentFilter === "all" ||
+      record.user?.department?.name === departmentFilter
+    return matchesSearch && matchesDept
   }) || []
+
+  // Computed analytics from all loaded records
+  const allRecords = attendanceRecords || []
+  const analyticsStats = {
+    total: allRecords.length,
+    present: allRecords.filter((r: any) => r.status === 'PRESENT').length,
+    late: allRecords.filter((r: any) => r.status === 'LATE').length,
+    absent: allRecords.filter((r: any) => r.status === 'ABSENT').length,
+    halfDay: allRecords.filter((r: any) => r.status === 'HALF_DAY').length,
+    attendanceRate: allRecords.length > 0
+      ? Math.round(((allRecords.filter((r: any) => r.status === 'PRESENT').length + allRecords.filter((r: any) => r.status === 'LATE').length) / allRecords.length) * 100)
+      : 0,
+  }
+
+  const deptBreakdown = (() => {
+    const map = new Map<string, { present: number; late: number; absent: number; total: number }>()
+    allRecords.forEach((r: any) => {
+      const dept = r.user?.department?.name || 'No Department'
+      if (!map.has(dept)) map.set(dept, { present: 0, late: 0, absent: 0, total: 0 })
+      const e = map.get(dept)!
+      e.total++
+      if (r.status === 'PRESENT') e.present++
+      else if (r.status === 'LATE') e.late++
+      else if (r.status === 'ABSENT') e.absent++
+    })
+    return Array.from(map.entries()).map(([name, s]) => ({
+      name, ...s,
+      rate: s.total > 0 ? Math.round(((s.present + s.late) / s.total) * 100) : 0,
+    })).sort((a, b) => b.total - a.total)
+  })()
+
+  const employeeAttendance = (() => {
+    const map = new Map<string, { name: string; present: number; total: number }>()
+    allRecords.forEach((r: any) => {
+      const id = r.userId
+      if (!map.has(id)) map.set(id, { name: `${r.user?.firstName || ''} ${r.user?.lastName || ''}`.trim(), present: 0, total: 0 })
+      const e = map.get(id)!
+      e.total++
+      if (r.status === 'PRESENT') e.present++
+    })
+    return Array.from(map.values()).map(e => ({ ...e, rate: e.total > 0 ? Math.round((e.present / e.total) * 100) : 0 }))
+  })()
+  const topPerformers = [...employeeAttendance].sort((a, b) => b.rate - a.rate).slice(0, 5)
+  const attendanceIssues = employeeAttendance.filter(e => e.total >= 3 && e.rate < 75).sort((a, b) => a.rate - b.rate).slice(0, 5)
 
   const formatTime = (value?: string | null) => {
     if (!value) return "Not recorded"
@@ -371,9 +426,9 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">All Departments</SelectItem>
-                      <SelectItem value="it">IT</SelectItem>
-                      <SelectItem value="hr">HR</SelectItem>
-                      <SelectItem value="finance">Finance</SelectItem>
+                      {uniqueDepartments.map((dept) => (
+                        <SelectItem key={dept} value={dept}>{dept}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -467,33 +522,130 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
 
         {/* Analytics Tab */}
         <TabsContent value="analytics" className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Attendance Trends</CardTitle>
-                <CardDescription>Weekly attendance patterns</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="text-center py-8">
-                  <BarChart3 className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                  <p className="text-muted-foreground">Analytics charts will be implemented soon</p>
-                </div>
-              </CardContent>
-            </Card>
+          {recordsLoading ? (
+            <div className="text-center py-8">
+              <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2" />
+              <p className="text-muted-foreground">Loading analytics...</p>
+            </div>
+          ) : (
+            <>
+              {/* Status Breakdown */}
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                <Card>
+                  <CardContent className="pt-4">
+                    <div className="text-2xl font-bold">{analyticsStats.total}</div>
+                    <p className="text-xs text-muted-foreground">Total Records</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="pt-4">
+                    <div className="text-2xl font-bold text-green-600">{analyticsStats.present}</div>
+                    <p className="text-xs text-muted-foreground">Present</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="pt-4">
+                    <div className="text-2xl font-bold text-yellow-600">{analyticsStats.late}</div>
+                    <p className="text-xs text-muted-foreground">Late</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="pt-4">
+                    <div className="text-2xl font-bold text-red-600">{analyticsStats.absent}</div>
+                    <p className="text-xs text-muted-foreground">Absent</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="pt-4">
+                    <div className="text-2xl font-bold">{analyticsStats.attendanceRate}%</div>
+                    <p className="text-xs text-muted-foreground">Attendance Rate</p>
+                  </CardContent>
+                </Card>
+              </div>
 
-            <Card>
-              <CardHeader>
-                <CardTitle>Department Performance</CardTitle>
-                <CardDescription>Attendance by department</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="text-center py-8">
-                  <Users className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                  <p className="text-muted-foreground">Department analytics will be implemented soon</p>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Department Breakdown */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Department Performance</CardTitle>
+                    <CardDescription>Attendance rate by department</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {deptBreakdown.length === 0 ? (
+                      <p className="text-sm text-muted-foreground text-center py-4">No records in selected range</p>
+                    ) : (
+                      <div className="space-y-3">
+                        {deptBreakdown.map((dept) => (
+                          <div key={dept.name} className="space-y-1">
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="font-medium truncate">{dept.name}</span>
+                              <span className="text-muted-foreground ml-2">{dept.rate}% ({dept.total} records)</span>
+                            </div>
+                            <div className="w-full bg-muted rounded-full h-2">
+                              <div className="bg-green-600 h-2 rounded-full" style={{ width: `${dept.rate}%` }} />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {/* Top Performers */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <TrendingUp className="h-4 w-4 text-green-600" />
+                      Top Performers
+                    </CardTitle>
+                    <CardDescription>Best attendance rates (min 3 records)</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {topPerformers.length === 0 ? (
+                      <p className="text-sm text-muted-foreground text-center py-4">No data in selected range</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {topPerformers.map((emp, i) => (
+                          <div key={i} className="flex items-center justify-between p-2 rounded-lg bg-green-50 dark:bg-green-950/20">
+                            <span className="text-sm font-medium">{emp.name || 'Unknown'}</span>
+                            <span className="text-sm font-bold text-green-600">{emp.rate}%</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {/* Attendance Issues */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <TrendingDown className="h-4 w-4 text-red-600" />
+                      Attendance Issues
+                    </CardTitle>
+                    <CardDescription>Employees below 75% rate (min 3 records)</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {attendanceIssues.length === 0 ? (
+                      <div className="flex items-center gap-2 p-3 bg-green-50 dark:bg-green-950/20 rounded-lg">
+                        <UserCheck className="h-4 w-4 text-green-600" />
+                        <p className="text-sm text-green-700 dark:text-green-400">No attendance issues found</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {attendanceIssues.map((emp, i) => (
+                          <div key={i} className="flex items-center justify-between p-2 rounded-lg bg-red-50 dark:bg-red-950/20">
+                            <span className="text-sm font-medium">{emp.name || 'Unknown'}</span>
+                            <span className="text-sm font-bold text-red-600">{emp.rate}%</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            </>
+          )}
         </TabsContent>
 
         {/* Reports Tab */}
@@ -501,13 +653,40 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
           <Card>
             <CardHeader>
               <CardTitle>Generate Reports</CardTitle>
-              <CardDescription>Create attendance reports for different periods</CardDescription>
+              <CardDescription>Export attendance data for the selected date range and filters</CardDescription>
             </CardHeader>
-            <CardContent>
-              <div className="text-center py-8">
-                <Calendar className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                <p className="text-muted-foreground">Report generation will be implemented soon</p>
+            <CardContent className="space-y-6">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 bg-muted/50 rounded-lg">
+                <div className="text-center">
+                  <div className="text-2xl font-bold">{filteredRecords.length}</div>
+                  <p className="text-xs text-muted-foreground">Records selected</p>
+                </div>
+                <div className="text-center">
+                  <div className="text-2xl font-bold text-green-600">
+                    {filteredRecords.filter((r: any) => r.status === 'PRESENT').length}
+                  </div>
+                  <p className="text-xs text-muted-foreground">Present</p>
+                </div>
+                <div className="text-center">
+                  <div className="text-2xl font-bold text-yellow-600">
+                    {filteredRecords.filter((r: any) => r.status === 'LATE').length}
+                  </div>
+                  <p className="text-xs text-muted-foreground">Late</p>
+                </div>
+                <div className="text-center">
+                  <div className="text-2xl font-bold text-red-600">
+                    {filteredRecords.filter((r: any) => r.status === 'ABSENT').length}
+                  </div>
+                  <p className="text-xs text-muted-foreground">Absent</p>
+                </div>
               </div>
+              <p className="text-sm text-muted-foreground">
+                The exported file will include all records matching your current filters (date range, status, department, and search).
+              </p>
+              <Button onClick={handleExport} disabled={filteredRecords.length === 0}>
+                <Download className="h-4 w-4 mr-2" />
+                Export {filteredRecords.length} Records as CSV
+              </Button>
             </CardContent>
           </Card>
         </TabsContent>
