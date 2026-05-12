@@ -168,7 +168,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             <NotificationsPopover />
 
             {/* User Menu */}
-            <DropdownMenu>
+            <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 {/* Hide on mobile to avoid layout issues; mobile gets its own profile section in menu */}
                 <Button

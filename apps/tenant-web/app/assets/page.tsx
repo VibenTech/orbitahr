@@ -242,7 +242,7 @@ export default function AssetsPage() {
                           )}
                         </td>
                         <td className="px-4 py-3 text-right">
-                          <DropdownMenu>
+                          <DropdownMenu modal={false}>
                             <DropdownMenuTrigger asChild>
                               <Button variant="ghost" size="icon" className="h-8 w-8">
                                 <MoreHorizontal className="h-4 w-4" />

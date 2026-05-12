@@ -187,7 +187,7 @@ export default function ProjectsPage() {
                         <Building2 className="w-5 h-5 text-blue-600" />
                       </div>
                       <div className="flex items-center gap-2 shrink-0 ml-2" onClick={(e) => e.stopPropagation()}>
-                        <DropdownMenu>
+                        <DropdownMenu modal={false}>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="sm">
                               <MoreHorizontal className="w-4 h-4" />

@@ -32,8 +32,7 @@ export function AssignAssetModal({ open, onClose, asset }: Props) {
   const [selectedUserId, setSelectedUserId] = useState('')
   const [notes, setNotes] = useState('')
   const assign = useAssignAsset()
-  const { data: empData } = useEmployees({ limit: 200 })
-  const employees = empData?.data?.data ?? empData?.data ?? []
+  const { data: employees = [] } = useEmployees({ limit: 200 })
 
   const handleSubmit = async () => {
     if (!selectedUserId) return

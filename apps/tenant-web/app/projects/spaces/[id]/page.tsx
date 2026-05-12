@@ -348,7 +348,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between">
                     <Badge className={statusColor}>{displayStatus}</Badge>
-                    <DropdownMenu>
+                    <DropdownMenu modal={false}>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="sm">
                           <MoreHorizontal className="w-4 h-4" />
