@@ -149,6 +149,7 @@ export const NAV_FEATURE_REQUIREMENTS: Record<string, string> = {
   'Communication': 'communication',
   'Projects': 'projects',
   'Dev Test': 'dev-test',
+  'Assets': 'assets',
 }
 
 // Navigation items for each role

@@ -35,6 +35,7 @@ import {
   ChevronRight,
   Loader2,
   Package,
+  Sparkles,
 } from "lucide-react"
 import { useAuthStore } from "@/lib/stores/auth-store"
 import { useNavigationStore } from "@/lib/stores/navigation-store"
@@ -252,7 +253,17 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                  title={sidebarCollapsed ? item.label : undefined}
                >
                  <item.icon className="h-5 w-5 flex-shrink-0" />
-                 {!sidebarCollapsed && <span>{item.label}</span>}
+                 {!sidebarCollapsed && (
+                   <span className="flex flex-1 items-center gap-2 min-w-0">
+                     <span className="truncate">{item.label}</span>
+                     {item.href === '/assets' && (
+                       <span className="ml-auto flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-600 dark:bg-amber-400/15 dark:text-amber-400 flex-shrink-0">
+                         <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                         New
+                       </span>
+                     )}
+                   </span>
+                 )}
                </Link>
              ))}
            </nav>
@@ -296,14 +307,20 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                   key={item.href}
                   href={item.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                     isActive(item.href)
                       ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted"
                   }`}
                 >
-                  <item.icon className="h-5 w-5" />
-                  <span>{item.label}</span>
+                  <item.icon className="h-5 w-5 flex-shrink-0" />
+                  <span className="flex-1 truncate">{item.label}</span>
+                  {item.href === '/assets' && (
+                    <span className="flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-600 dark:bg-amber-400/15 dark:text-amber-400 flex-shrink-0">
+                      <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                      New
+                    </span>
+                  )}
                 </Link>
               ))}
             </nav>
