@@ -30,7 +30,7 @@ export const listAssets = async (req: Request, res: Response): Promise<void> => 
 export const getAsset = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
-    const asset = await assetService.getAsset(req.params['id'], db);
+    const asset = await assetService.getAsset(req.params['id'] as string, db);
 
     // Employees can only view assets assigned to them
     if (req.user!.role === 'EMPLOYEE' && asset.assignedToId !== req.user!.userId) {
@@ -58,7 +58,7 @@ export const createAsset = async (req: Request, res: Response): Promise<void> =>
 export const updateAsset = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
-    const asset = await assetService.updateAsset(req.params['id'], req.body, req.user!.userId, db);
+    const asset = await assetService.updateAsset(req.params['id'] as string, req.body, req.user!.userId, db);
     res.json({ success: true, data: asset, message: 'Asset updated successfully' });
   } catch (err) {
     const status = err instanceof Error && err.message === 'Asset not found' ? 404 : 500;
@@ -69,7 +69,7 @@ export const updateAsset = async (req: Request, res: Response): Promise<void> =>
 export const assignAsset = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
-    const asset = await assetService.assignAsset(req.params['id'], req.body, req.user!.userId, db);
+    const asset = await assetService.assignAsset(req.params['id'] as string, req.body, req.user!.userId, db);
     res.json({ success: true, data: asset, message: 'Asset assigned successfully' });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Internal server error';
@@ -93,7 +93,7 @@ export const unassignAsset = async (req: Request, res: Response): Promise<void> 
 export const deleteAsset = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
-    await assetService.deleteAsset(req.params['id'], db);
+    await assetService.deleteAsset(req.params['id'] as string, db);
     res.json({ success: true, message: 'Asset deleted successfully' });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Internal server error';
