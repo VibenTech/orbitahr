@@ -40,7 +40,7 @@ import {
   ChevronRight,
   Activity,
 } from "lucide-react"
-import { useAddComment, useUpdateTask } from "@/lib/hooks/use-tasks"
+import { TaskPriorityConfig, useAddComment, useUpdateTask } from "@/lib/hooks/use-tasks"
 import { cn } from "@/lib/utils"
 
 interface RawTask {
@@ -78,6 +78,7 @@ interface TaskDetailModalProps {
   availableStatuses?: { id: string; label: string }[]
   availableAssignees?: { id: string; name: string }[]
   projectId: string
+  taskPriorities?: TaskPriorityConfig[]
 }
 
 interface Subtask {
@@ -270,17 +271,38 @@ function StatusBadge({
   )
 }
 
+const COLOR_MAP: Record<string, string> = {
+  gray: "#6B7280", blue: "#3b82f6", green: "#4CAF50", yellow: "#D4A843",
+  orange: "#f97316", red: "#ef4444", purple: "#8B8FC7", pink: "#ec4899",
+}
+
+function resolvePriorityFromDynamic(value: string, taskPriorities: TaskPriorityConfig[]): { label: string; color: string; textColor: string } | null {
+  const match = taskPriorities.find((p) => p.id.toUpperCase() === value.toUpperCase())
+  if (!match) return null
+  const color = COLOR_MAP[match.color] ?? (match.color.startsWith("#") ? match.color : "#6B7280")
+  return { label: match.label, color, textColor: "#fff" }
+}
+
 function PriorityFlag({
   value,
   onChange,
+  taskPriorities,
 }: {
   value: string
   onChange: (priority: string) => void
+  taskPriorities: TaskPriorityConfig[]
 }) {
+  const dynamic = taskPriorities.length > 0
   const ui = mapPriorityToUi(value)
-  const cfg = priorityConfig[ui]
+  const cfg = dynamic
+    ? (resolvePriorityFromDynamic(value, taskPriorities) ?? priorityConfig[ui])
+    : priorityConfig[ui]
+  // For static options the SelectItem values are ui keys ("urgent"/"high"/"normal"/"low");
+  // for dynamic options the SelectItem values are the raw priority ids.
+  const selectValue = dynamic ? value : ui
+
   return (
-    <Select value={value.toLowerCase()} onValueChange={onChange}>
+    <Select value={selectValue} onValueChange={onChange}>
       <SelectTrigger
         className="h-8 w-auto rounded-md border border-transparent px-2.5 py-1 text-xs font-semibold shadow-none"
         style={{ backgroundColor: cfg.color, color: cfg.textColor }}
@@ -291,10 +313,25 @@ function PriorityFlag({
         </span>
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="urgent"><span className="inline-flex items-center gap-2"><Flag className="h-3.5 w-3.5" style={{ color: priorityConfig.urgent.color }} />Urgent</span></SelectItem>
-        <SelectItem value="high"><span className="inline-flex items-center gap-2"><Flag className="h-3.5 w-3.5" style={{ color: priorityConfig.high.color }} />High</span></SelectItem>
-        <SelectItem value="normal"><span className="inline-flex items-center gap-2"><Flag className="h-3.5 w-3.5" style={{ color: priorityConfig.normal.color }} />Normal</span></SelectItem>
-        <SelectItem value="low"><span className="inline-flex items-center gap-2"><Flag className="h-3.5 w-3.5" style={{ color: priorityConfig.low.color }} />Low</span></SelectItem>
+        {dynamic ? (
+          taskPriorities.slice().sort((a, b) => a.position - b.position).map((p) => {
+            const pColor = COLOR_MAP[p.color] ?? (p.color.startsWith("#") ? p.color : "#6B7280")
+            return (
+              <SelectItem key={p.id} value={p.id}>
+                <span className="inline-flex items-center gap-2">
+                  <Flag className="h-3.5 w-3.5" style={{ color: pColor }} />{p.label}
+                </span>
+              </SelectItem>
+            )
+          })
+        ) : (
+          <>
+            <SelectItem value="urgent"><span className="inline-flex items-center gap-2"><Flag className="h-3.5 w-3.5" style={{ color: priorityConfig.urgent.color }} />Urgent</span></SelectItem>
+            <SelectItem value="high"><span className="inline-flex items-center gap-2"><Flag className="h-3.5 w-3.5" style={{ color: priorityConfig.high.color }} />High</span></SelectItem>
+            <SelectItem value="normal"><span className="inline-flex items-center gap-2"><Flag className="h-3.5 w-3.5" style={{ color: priorityConfig.normal.color }} />Normal</span></SelectItem>
+            <SelectItem value="low"><span className="inline-flex items-center gap-2"><Flag className="h-3.5 w-3.5" style={{ color: priorityConfig.low.color }} />Low</span></SelectItem>
+          </>
+        )}
       </SelectContent>
     </Select>
   )
@@ -456,6 +493,7 @@ export function TaskDetailModal({
   availableStatuses = [],
   availableAssignees = [],
   projectId,
+  taskPriorities = [],
 }: TaskDetailModalProps) {
   const updateTask = useUpdateTask(projectId)
   const addComment = useAddComment(projectId)
@@ -772,7 +810,7 @@ export function TaskDetailModal({
               <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Flag className="h-3.5 w-3.5" /> Priority
               </label>
-              <PriorityFlag value={localTask.priority.toLowerCase()} onChange={(priority) => save({ priority })} />
+              <PriorityFlag value={localTask.priority} onChange={(priority) => save({ priority })} taskPriorities={taskPriorities} />
             </div>
 
             <div className="space-y-1.5">

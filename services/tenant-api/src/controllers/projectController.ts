@@ -114,6 +114,25 @@ export class ProjectController {
     }
   };
 
+  // PATCH /api/projects/:id/task-priorities
+  updateTaskPriorities = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const projectId = req.params['id'] as string;
+      const { taskPriorities } = req.body as { taskPriorities: any[] };
+      if (!Array.isArray(taskPriorities)) {
+        res.status(400).json({ success: false, message: 'taskPriorities must be an array' });
+        return;
+      }
+      const result = await projectService.updateProject(projectId, { taskPriorities }, getDb(req));
+      if (result.success) {
+        _broadcastTaskUpdate?.(projectId, 'priorities_updated', (result.data as any).taskPriorities);
+      }
+      res.status(result.success ? 200 : 404).json(result);
+    } catch (err) {
+      res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+    }
+  };
+
   deleteProject = async (req: Request, res: Response): Promise<void> => {
     try {
       const result = await projectService.deleteProject(req.params['id'] as string, getDb(req));

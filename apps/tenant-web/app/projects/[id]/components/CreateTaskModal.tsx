@@ -41,6 +41,12 @@ interface CreateTaskPayload {
   tags: string[];
 }
 
+interface PriorityOption {
+  id: string;
+  label: string;
+  color: string;
+}
+
 interface CreateTaskModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -48,6 +54,7 @@ interface CreateTaskModalProps {
   statuses: StatusOption[];
   initialStatus?: string;
   isSubmitting?: boolean;
+  priorityOptions?: PriorityOption[];
 }
 
 function toApiStatus(status: string): string {
@@ -71,11 +78,13 @@ export function CreateTaskModal({
   statuses,
   initialStatus,
   isSubmitting = false,
+  priorityOptions,
 }: CreateTaskModalProps) {
+  const defaultPriority = priorityOptions?.[0]?.id ?? "normal"
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState(initialStatus || statuses[0]?.id || "todo");
-  const [priority, setPriority] = useState<"urgent" | "high" | "normal" | "low">("normal");
+  const [priority, setPriority] = useState<string>(defaultPriority);
   const [dueDate, setDueDate] = useState("");
   const [tagInput, setTagInput] = useState("");
   const [tags, setTags] = useState<string[]>([]);
@@ -91,18 +100,21 @@ export function CreateTaskModal({
 
   const handleSubmit = () => {
     if (!title.trim()) return;
+    const apiPriority = priorityOptions?.length
+      ? priority
+      : toApiPriority(priority as "urgent" | "high" | "normal" | "low");
     onCreate({
       title: title.trim(),
       description: description.trim() || undefined,
       status: toApiStatus(status),
-      priority: toApiPriority(priority),
+      priority: apiPriority,
       dueDate: dueDate || undefined,
       tags,
     });
     setTitle("");
     setDescription("");
     setStatus(statuses[0]?.id || "todo");
-    setPriority("normal");
+    setPriority(defaultPriority);
     setDueDate("");
     setTags([]);
     setTagInput("");
@@ -169,15 +181,28 @@ export function CreateTaskModal({
               <label className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                 <Flag className="h-3.5 w-3.5 text-muted-foreground" /> Priority
               </label>
-              <Select value={priority} onValueChange={(v) => setPriority(v as typeof priority)}>
+              <Select value={priority} onValueChange={setPriority}>
                 <SelectTrigger className="bg-surface-sunken border-border">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="urgent">🔴 Urgent</SelectItem>
-                  <SelectItem value="high">🟠 High</SelectItem>
-                  <SelectItem value="normal">🔵 Normal</SelectItem>
-                  <SelectItem value="low">⚪ Low</SelectItem>
+                  {priorityOptions?.length ? (
+                    priorityOptions.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        <div className="flex items-center gap-2">
+                          <div className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: p.color }} />
+                          {p.label}
+                        </div>
+                      </SelectItem>
+                    ))
+                  ) : (
+                    <>
+                      <SelectItem value="urgent">🔴 Urgent</SelectItem>
+                      <SelectItem value="high">🟠 High</SelectItem>
+                      <SelectItem value="normal">🔵 Normal</SelectItem>
+                      <SelectItem value="low">⚪ Low</SelectItem>
+                    </>
+                  )}
                 </SelectContent>
               </Select>
             </div>

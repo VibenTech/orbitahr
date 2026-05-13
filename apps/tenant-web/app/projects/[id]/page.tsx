@@ -26,6 +26,7 @@ import { CalendarTab } from "./components/CalendarTab"
 import { KanbanTab } from "./components/KanbanTab"
 import { ListViewTab } from "./components/ListViewTab"
 import { OverviewTab } from "./components/OverviewTab"
+import { ProjectSettingsTab } from "./components/ProjectSettingsTab"
 
 const STATUS_MAP: Record<string, string> = {
   PLANNING: "Planning",
@@ -201,8 +202,12 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
     )
   }
 
+  const availableTabs = canManageColumns
+    ? ["overview", "kanban", "list", "calendar", "settings"]
+    : ["overview", "kanban", "list", "calendar"]
+
   const getTabDisplayText = (v: string) =>
-    ({ overview: "Overview", kanban: "Kanban Board", list: "List View", calendar: "Calendar" }[v] ?? v)
+    ({ overview: "Overview", kanban: "Kanban Board", list: "List View", calendar: "Calendar", settings: "Settings" }[v] ?? v)
 
   return (
     <div>
@@ -280,8 +285,8 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
       <div className="mx-auto py-8">
         <Tabs value={selectedView} onValueChange={setSelectedView} className="space-y-8">
           <div className="hidden sm:block overflow-x-auto">
-            <TabsList className="grid w-full grid-cols-4 bg-white shadow-sm border border-gray-200 p-1 rounded-xl min-w-[400px]">
-              {["overview", "kanban", "list", "calendar"].map((v) => (
+            <TabsList className={`grid w-full bg-white shadow-sm border border-gray-200 p-1 rounded-xl min-w-[400px] ${canManageColumns ? "grid-cols-5" : "grid-cols-4"}`}>
+              {availableTabs.map((v) => (
                 <TabsTrigger
                   key={v}
                   value={v}
@@ -299,7 +304,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                 <SelectValue>{getTabDisplayText(selectedView)}</SelectValue>
               </SelectTrigger>
               <SelectContent>
-                {["overview", "kanban", "list", "calendar"].map((v) => (
+                {availableTabs.map((v) => (
                   <SelectItem key={v} value={v}>{getTabDisplayText(v)}</SelectItem>
                 ))}
               </SelectContent>
@@ -325,6 +330,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
               tasksLoading={tasksLoading}
               availableAssignees={projectAssignees}
               kanbanColumns={project?.kanbanColumns ?? []}
+              taskPriorities={project?.taskPriorities ?? []}
               canManageColumns={canManageColumns}
             />
           </TabsContent>
@@ -335,12 +341,24 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
               tasks={tasks}
               tasksLoading={tasksLoading}
               availableAssignees={projectAssignees}
+              kanbanColumns={project?.kanbanColumns ?? []}
+              taskPriorities={project?.taskPriorities ?? []}
             />
           </TabsContent>
 
           <TabsContent value="calendar">
             <CalendarTab tasks={tasks} />
           </TabsContent>
+
+          {canManageColumns && (
+            <TabsContent value="settings">
+              <ProjectSettingsTab
+                projectId={id}
+                kanbanColumns={project?.kanbanColumns ?? []}
+                taskPriorities={project?.taskPriorities ?? []}
+              />
+            </TabsContent>
+          )}
         </Tabs>
       </div>
 

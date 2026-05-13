@@ -1452,6 +1452,16 @@ class ApiClient {
     });
   }
 
+  async updateProjectTaskPriorities(
+    id: string,
+    taskPriorities: { id: string; label: string; color: string; position: number }[],
+  ): Promise<ApiResponse<any>> {
+    return this.request(`/api/projects/${id}/task-priorities`, {
+      method: 'PATCH',
+      body: JSON.stringify({ taskPriorities }),
+    });
+  }
+
   async deleteProject(id: string): Promise<ApiResponse<any>> {
     return this.request(`/api/projects/${id}`, {
       method: 'DELETE',

@@ -1,0 +1,408 @@
+"use client"
+
+import { useState } from "react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog"
+import {
+  GripVertical, Plus, Trash2, Pencil, Check, X, Loader2, Columns3, Flag,
+} from "lucide-react"
+import { cn } from "@/lib/utils"
+import {
+  DndContext, DragEndEvent, PointerSensor, useSensor, useSensors,
+  closestCenter,
+} from "@dnd-kit/core"
+import {
+  SortableContext, useSortable, verticalListSortingStrategy, arrayMove,
+} from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
+import {
+  KanbanColumn, TaskPriorityConfig,
+  useUpdateKanbanColumns, useUpdateTaskPriorities,
+} from "@/lib/hooks/use-tasks"
+
+// ── Shared color palette ─────────────────────────────────────────────────────
+
+const COLOR_OPTIONS = [
+  { name: "gray",   hex: "#6B7280" },
+  { name: "blue",   hex: "#3b82f6" },
+  { name: "green",  hex: "#4CAF50" },
+  { name: "yellow", hex: "#D4A843" },
+  { name: "orange", hex: "#f97316" },
+  { name: "red",    hex: "#ef4444" },
+  { name: "purple", hex: "#8B8FC7" },
+  { name: "pink",   hex: "#ec4899" },
+]
+
+const COLOR_MAP: Record<string, string> = Object.fromEntries(COLOR_OPTIONS.map(c => [c.name, c.hex]))
+
+function resolveColor(color: string): string {
+  return COLOR_MAP[color] ?? (color.startsWith("#") ? color : "#6B7280")
+}
+
+function generateId(label: string, existing: string[]): string {
+  const base = label.toUpperCase().replace(/\s+/g, "_").replace(/[^A-Z0-9_]/g, "").slice(0, 20) || "ITEM"
+  let id = base
+  let n = 1
+  while (existing.includes(id)) { id = `${base}_${n}`; n++ }
+  return id
+}
+
+// ── Inline-editable sortable row ─────────────────────────────────────────────
+
+interface SortableRowProps {
+  id: string
+  label: string
+  color: string
+  onDelete: () => void
+  onUpdate: (label: string, color: string) => void
+  canDelete: boolean
+}
+
+function SortableRow({ id, label, color, onDelete, onUpdate, canDelete }: SortableRowProps) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id })
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(label)
+  const [draftColor, setDraftColor] = useState(color)
+
+  const commit = () => {
+    if (draft.trim()) onUpdate(draft.trim(), draftColor)
+    setEditing(false)
+  }
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }}
+      className={cn(
+        "flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5",
+        isDragging && "shadow-lg",
+      )}
+    >
+      <button
+        type="button"
+        className="cursor-grab text-muted-foreground/40 hover:text-muted-foreground active:cursor-grabbing"
+        {...listeners}
+        {...attributes}
+      >
+        <GripVertical className="h-4 w-4" />
+      </button>
+
+      {/* Color dot */}
+      <div
+        className="h-3 w-3 flex-shrink-0 rounded-full"
+        style={{ backgroundColor: resolveColor(editing ? draftColor : color) }}
+      />
+
+      {editing ? (
+        <div className="flex flex-1 flex-col gap-2">
+          <Input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") setEditing(false) }}
+            className="h-7 text-sm"
+            autoFocus
+          />
+          <div className="flex flex-wrap gap-1.5">
+            {COLOR_OPTIONS.map((c) => (
+              <button
+                key={c.name}
+                type="button"
+                onClick={() => setDraftColor(c.name)}
+                className={cn(
+                  "h-5 w-5 rounded-full border-2 transition-transform hover:scale-110",
+                  draftColor === c.name ? "border-foreground scale-110" : "border-transparent",
+                )}
+                style={{ backgroundColor: c.hex }}
+              />
+            ))}
+          </div>
+        </div>
+      ) : (
+        <span className="flex-1 text-sm font-medium text-foreground">{label}</span>
+      )}
+
+      <div className="flex items-center gap-1 ml-auto">
+        {editing ? (
+          <>
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={commit}>
+              <Check className="h-3.5 w-3.5 text-green-600" />
+            </Button>
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditing(false)}>
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setDraft(label); setDraftColor(color); setEditing(true) }}>
+              <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 text-destructive hover:text-destructive"
+              onClick={onDelete}
+              disabled={!canDelete}
+              title={canDelete ? "Delete" : "Cannot delete the last item"}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ── Add-item dialog ───────────────────────────────────────────────────────────
+
+function AddItemDialog({
+  open,
+  onClose,
+  onAdd,
+  isSaving,
+  placeholder,
+  existingIds,
+}: {
+  open: boolean
+  onClose: () => void
+  onAdd: (id: string, label: string, color: string) => void
+  isSaving: boolean
+  placeholder: string
+  existingIds: string[]
+}) {
+  const [label, setLabel] = useState("")
+  const [color, setColor] = useState("blue")
+
+  const handleAdd = () => {
+    const trimmed = label.trim()
+    if (!trimmed) return
+    const id = generateId(trimmed, existingIds)
+    onAdd(id, trimmed, color)
+    setLabel("")
+    setColor("blue")
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose() }}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Add {placeholder}</DialogTitle>
+          <DialogDescription>Choose a name and color for the new {placeholder.toLowerCase()}.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 pt-1">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-foreground">Name *</label>
+            <Input
+              placeholder={placeholder}
+              value={label}
+              onChange={(e) => setLabel(e.target.value.slice(0, 30))}
+              onKeyDown={(e) => e.key === "Enter" && handleAdd()}
+              autoFocus
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-foreground">Color</label>
+            <div className="flex flex-wrap gap-2">
+              {COLOR_OPTIONS.map((c) => (
+                <button
+                  key={c.name}
+                  type="button"
+                  onClick={() => setColor(c.name)}
+                  className={cn(
+                    "h-7 w-7 rounded-full border-2 transition-transform hover:scale-110",
+                    color === c.name ? "border-foreground scale-110" : "border-transparent",
+                  )}
+                  style={{ backgroundColor: c.hex }}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="flex gap-2 pt-1">
+            <Button variant="outline" className="flex-1" onClick={onClose} disabled={isSaving}>Cancel</Button>
+            <Button className="flex-1" onClick={handleAdd} disabled={!label.trim() || isSaving}>
+              {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add"}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Main Component ────────────────────────────────────────────────────────────
+
+interface Props {
+  projectId: string
+  kanbanColumns: KanbanColumn[]
+  taskPriorities: TaskPriorityConfig[]
+}
+
+export function ProjectSettingsTab({ projectId, kanbanColumns, taskPriorities }: Props) {
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
+
+  const updateColumns   = useUpdateKanbanColumns(projectId)
+  const updatePriorities = useUpdateTaskPriorities(projectId)
+
+  const [addColOpen, setAddColOpen] = useState(false)
+  const [addPriOpen, setAddPriOpen] = useState(false)
+
+  // ── Column helpers ──────────────────────────────────────────────────────────
+
+  const sortedColumns = [...kanbanColumns].sort((a, b) => a.position - b.position)
+
+  const handleColDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event
+    if (!over || active.id === over.id) return
+    const oldIdx = sortedColumns.findIndex(c => c.id === active.id)
+    const newIdx = sortedColumns.findIndex(c => c.id === over.id)
+    if (oldIdx === -1 || newIdx === -1) return
+    updateColumns.mutate(arrayMove(sortedColumns, oldIdx, newIdx).map((c, i) => ({ ...c, position: i })))
+  }
+
+  const addColumn = (id: string, label: string, color: string) => {
+    const next = [...sortedColumns, { id, label, color, position: sortedColumns.length }]
+    updateColumns.mutate(next, { onSuccess: () => setAddColOpen(false) })
+  }
+
+  const updateColumn = (id: string, label: string, color: string) => {
+    updateColumns.mutate(sortedColumns.map(c => c.id === id ? { ...c, label, color } : c))
+  }
+
+  const deleteColumn = (id: string) => {
+    updateColumns.mutate(sortedColumns.filter(c => c.id !== id).map((c, i) => ({ ...c, position: i })))
+  }
+
+  // ── Priority helpers ────────────────────────────────────────────────────────
+
+  const sortedPriorities = [...taskPriorities].sort((a, b) => a.position - b.position)
+
+  const handlePriDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event
+    if (!over || active.id === over.id) return
+    const oldIdx = sortedPriorities.findIndex(p => p.id === active.id)
+    const newIdx = sortedPriorities.findIndex(p => p.id === over.id)
+    if (oldIdx === -1 || newIdx === -1) return
+    updatePriorities.mutate(arrayMove(sortedPriorities, oldIdx, newIdx).map((p, i) => ({ ...p, position: i })))
+  }
+
+  const addPriority = (id: string, label: string, color: string) => {
+    const next = [...sortedPriorities, { id, label, color, position: sortedPriorities.length }]
+    updatePriorities.mutate(next, { onSuccess: () => setAddPriOpen(false) })
+  }
+
+  const updatePriority = (id: string, label: string, color: string) => {
+    updatePriorities.mutate(sortedPriorities.map(p => p.id === id ? { ...p, label, color } : p))
+  }
+
+  const deletePriority = (id: string) => {
+    updatePriorities.mutate(sortedPriorities.filter(p => p.id !== id).map((p, i) => ({ ...p, position: i })))
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-10">
+
+      {/* ── Kanban Columns ─────────────────────────────────────────────────── */}
+      <section>
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <Columns3 className="h-5 w-5 text-muted-foreground" />
+            <div>
+              <h2 className="text-sm font-bold text-foreground">Kanban Columns</h2>
+              <p className="text-xs text-muted-foreground">Drag to reorder · Click pencil to rename or recolor</p>
+            </div>
+          </div>
+          <Button size="sm" variant="outline" onClick={() => setAddColOpen(true)}>
+            <Plus className="h-3.5 w-3.5 mr-1" /> Add Column
+          </Button>
+        </div>
+
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleColDragEnd}>
+          <SortableContext items={sortedColumns.map(c => c.id)} strategy={verticalListSortingStrategy}>
+            <div className="space-y-2">
+              {sortedColumns.map((col) => (
+                <SortableRow
+                  key={col.id}
+                  id={col.id}
+                  label={col.label}
+                  color={col.color}
+                  canDelete={sortedColumns.length > 1}
+                  onDelete={() => deleteColumn(col.id)}
+                  onUpdate={(label, color) => updateColumn(col.id, label, color)}
+                />
+              ))}
+            </div>
+          </SortableContext>
+        </DndContext>
+
+        {sortedColumns.length === 0 && (
+          <p className="py-8 text-center text-sm text-muted-foreground">No columns yet. Add one above.</p>
+        )}
+      </section>
+
+      <div className="border-t border-border" />
+
+      {/* ── Task Priorities ────────────────────────────────────────────────── */}
+      <section>
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <Flag className="h-5 w-5 text-muted-foreground" />
+            <div>
+              <h2 className="text-sm font-bold text-foreground">Task Priorities</h2>
+              <p className="text-xs text-muted-foreground">Drag to reorder · Click pencil to rename or recolor</p>
+            </div>
+          </div>
+          <Button size="sm" variant="outline" onClick={() => setAddPriOpen(true)}>
+            <Plus className="h-3.5 w-3.5 mr-1" /> Add Priority
+          </Button>
+        </div>
+
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handlePriDragEnd}>
+          <SortableContext items={sortedPriorities.map(p => p.id)} strategy={verticalListSortingStrategy}>
+            <div className="space-y-2">
+              {sortedPriorities.map((pri) => (
+                <SortableRow
+                  key={pri.id}
+                  id={pri.id}
+                  label={pri.label}
+                  color={pri.color}
+                  canDelete={sortedPriorities.length > 1}
+                  onDelete={() => deletePriority(pri.id)}
+                  onUpdate={(label, color) => updatePriority(pri.id, label, color)}
+                />
+              ))}
+            </div>
+          </SortableContext>
+        </DndContext>
+
+        {sortedPriorities.length === 0 && (
+          <p className="py-8 text-center text-sm text-muted-foreground">No priorities yet. Add one above.</p>
+        )}
+      </section>
+
+      <AddItemDialog
+        open={addColOpen}
+        onClose={() => setAddColOpen(false)}
+        onAdd={addColumn}
+        isSaving={updateColumns.isPending}
+        placeholder="Column"
+        existingIds={sortedColumns.map(c => c.id)}
+      />
+
+      <AddItemDialog
+        open={addPriOpen}
+        onClose={() => setAddPriOpen(false)}
+        onAdd={addPriority}
+        isSaving={updatePriorities.isPending}
+        placeholder="Priority"
+        existingIds={sortedPriorities.map(p => p.id)}
+      />
+    </div>
+  )
+}

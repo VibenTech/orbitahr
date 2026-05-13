@@ -59,6 +59,7 @@ export function useTaskStream(projectId: string) {
       invalidate()
       invalidateProject()
     })
+    es.addEventListener("priorities_updated", invalidateProject)
 
     es.onerror = () => {
       // EventSource auto-reconnects; nothing to do
@@ -179,6 +180,13 @@ export interface KanbanColumn {
   position: number
 }
 
+export interface TaskPriorityConfig {
+  id: string
+  label: string
+  color: string
+  position: number
+}
+
 export function useUpdateKanbanColumns(projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -197,6 +205,30 @@ export function useUpdateKanbanColumns(projectId: string) {
       if (ctx?.previous)
         queryClient.setQueryData(["project", projectId], ctx.previous)
       toast.error("Failed to save columns")
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["project", projectId] })
+    },
+  })
+}
+
+export function useUpdateTaskPriorities(projectId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (priorities: TaskPriorityConfig[]) =>
+      apiClient.updateProjectTaskPriorities(projectId, priorities),
+    onMutate: async (priorities) => {
+      await queryClient.cancelQueries({ queryKey: ["project", projectId] })
+      const previous = queryClient.getQueryData(["project", projectId])
+      queryClient.setQueryData(["project", projectId], (old: any) =>
+        old ? { ...old, taskPriorities: priorities } : old,
+      )
+      return { previous }
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.previous)
+        queryClient.setQueryData(["project", projectId], ctx.previous)
+      toast.error("Failed to save priorities")
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["project", projectId] })

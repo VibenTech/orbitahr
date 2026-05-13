@@ -587,7 +587,9 @@ model Project {
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
   // Custom Kanban columns stored as JSON: [{id, label, color, position}]
-  kanbanColumns Json          @default("[]")
+  kanbanColumns   Json        @default("[]")
+  // Custom task priorities stored as JSON: [{id, label, color, position}]
+  taskPriorities  Json        @default("[]")
   users         ProjectUser[]
   createdBy     User          @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: Cascade)
   department    Department?   @relation(fields: [departmentId], references: [id])
@@ -615,7 +617,8 @@ model Task {
   description String?
   // Free-text status — matches a kanbanColumn.id on the parent project
   status      String        @default("TODO")
-  priority    TaskPriority  @default(MEDIUM)
+  // Free-text priority — matches a taskPriority.id on the parent project
+  priority    String        @default("MEDIUM")
   dueDate     DateTime?
   projectId   String
   createdById String

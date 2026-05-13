@@ -12,7 +12,7 @@ import {
   MessageSquare,
   Plus,
 } from "lucide-react"
-import { useCreateTask, useDeleteTask, useProjectTasks } from "@/lib/hooks/use-tasks"
+import { KanbanColumn, TaskPriorityConfig, useCreateTask, useDeleteTask, useProjectTasks } from "@/lib/hooks/use-tasks"
 import { TaskDetailModal } from "./TaskDetailModal"
 import { CreateTaskModal } from "./CreateTaskModal"
 
@@ -32,40 +32,46 @@ interface ListViewTabProps {
   tasks: ApiTask[]
   tasksLoading: boolean
   availableAssignees?: { id: string; name: string }[]
+  kanbanColumns?: KanbanColumn[]
+  taskPriorities?: TaskPriorityConfig[]
 }
 
 type UiStatus = "todo" | "in-progress" | "review" | "done" | "closed"
 type UiPriority = "urgent" | "high" | "normal" | "low"
 
+const COLOR_MAP: Record<string, string> = {
+  gray: "#6B7280", blue: "#3b82f6", green: "#4CAF50", yellow: "#D4A843",
+  orange: "#f97316", red: "#ef4444", purple: "#8B8FC7", pink: "#ec4899",
+}
+
 const statusIcon: Record<UiStatus, JSX.Element> = {
-  todo: <Circle className="h-4 w-4 text-status-todo" />,
-  "in-progress": <Clock className="h-4 w-4 text-status-in-progress" />,
-  review: <Eye className="h-4 w-4 text-status-review" />,
-  done: <CheckCircle2 className="h-4 w-4 text-status-done" />,
-  closed: <AlertCircle className="h-4 w-4 text-status-closed" />,
+  todo:          <Circle      className="h-4 w-4" style={{ color: "#8B8FC7" }} />,
+  "in-progress": <Clock       className="h-4 w-4" style={{ color: "#4EADD5" }} />,
+  review:        <Eye         className="h-4 w-4" style={{ color: "#D4A843" }} />,
+  done:          <CheckCircle2 className="h-4 w-4" style={{ color: "#4CAF50" }} />,
+  closed:        <AlertCircle  className="h-4 w-4" style={{ color: "#6B7280" }} />,
 }
 
-const priorityColor: Record<UiPriority, string> = {
-  urgent: "text-priority-urgent",
-  high: "text-priority-high",
-  normal: "text-priority-normal",
-  low: "text-priority-low",
+const DEFAULT_PRIORITY_COLORS: Record<UiPriority, string> = {
+  urgent: "#ef4444",
+  high:   "#f97316",
+  normal: "#3b82f6",
+  low:    "#6b7280",
 }
 
-const statusBadgeClass: Record<UiStatus, string> = {
-  todo: "bg-status-todo/15 text-status-todo",
-  "in-progress": "bg-status-in-progress/15 text-status-in-progress",
-  review: "bg-status-review/15 text-status-review",
-  done: "bg-status-done/15 text-status-done",
-  closed: "bg-status-closed/15 text-status-closed",
+const STATUS_BG: Record<UiStatus, string> = {
+  todo:          "rgba(139,143,199,0.15)",
+  "in-progress": "rgba(78,173,213,0.15)",
+  review:        "rgba(212,168,67,0.15)",
+  done:          "rgba(76,175,80,0.15)",
+  closed:        "rgba(107,114,128,0.15)",
+}
+const STATUS_FG: Record<UiStatus, string> = {
+  todo: "#8B8FC7", "in-progress": "#4EADD5", review: "#D4A843", done: "#4CAF50", closed: "#6B7280",
 }
 
 const statusLabel: Record<UiStatus, string> = {
-  todo: "To Do",
-  "in-progress": "In Progress",
-  review: "In Review",
-  done: "Done",
-  closed: "Closed",
+  todo: "To Do", "in-progress": "In Progress", review: "In Review", done: "Done", closed: "Closed",
 }
 
 function mapStatus(status: string): UiStatus {
@@ -108,7 +114,15 @@ function formatDueDate(d?: string | null) {
   }
 }
 
-export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees = [] }: ListViewTabProps) {
+function resolvePriorityColor(priorityId: string, taskPriorities: TaskPriorityConfig[]): string {
+  if (taskPriorities.length > 0) {
+    const match = taskPriorities.find((p) => p.id.toUpperCase() === priorityId.toUpperCase())
+    if (match) return COLOR_MAP[match.color] ?? (match.color.startsWith("#") ? match.color : DEFAULT_PRIORITY_COLORS.low)
+  }
+  return DEFAULT_PRIORITY_COLORS[mapPriority(priorityId)]
+}
+
+export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees = [], kanbanColumns = [], taskPriorities = [] }: ListViewTabProps) {
   const { data: liveTasks = [] } = useProjectTasks(projectId)
   const sourceTasks = liveTasks.length > 0 ? liveTasks : tasks
   const deleteTask = useDeleteTask(projectId)
@@ -136,12 +150,22 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
     [sourceTasks],
   )
 
-  const statusOptions = [
-    { id: "todo", label: "To Do", color: "#8B8FC7" },
-    { id: "in-progress", label: "In Progress", color: "#4EADD5" },
-    { id: "review", label: "In Review", color: "#D4A843" },
-    { id: "done", label: "Done", color: "#4CAF50" },
-  ]
+  const statusOptions = kanbanColumns.length > 0
+    ? kanbanColumns
+        .slice().sort((a, b) => a.position - b.position)
+        .map((c) => ({ id: c.id, label: c.label, color: COLOR_MAP[c.color] ?? c.color }))
+    : [
+        { id: "TODO",        label: "To Do",       color: "#8B8FC7" },
+        { id: "IN_PROGRESS", label: "In Progress",  color: "#4EADD5" },
+        { id: "REVIEW",      label: "In Review",    color: "#D4A843" },
+        { id: "COMPLETED",   label: "Done",         color: "#4CAF50" },
+      ]
+
+  const priorityOptions = taskPriorities.length > 0
+    ? taskPriorities
+        .slice().sort((a, b) => a.position - b.position)
+        .map((p) => ({ id: p.id, label: p.label, color: COLOR_MAP[p.color] ?? p.color }))
+    : undefined
 
   if (tasksLoading) {
     return (
@@ -189,13 +213,16 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
               </div>
 
               <div className="flex items-center">
-                <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium ${statusBadgeClass[task.statusUi]}`}>
+                <span
+                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium"
+                  style={{ backgroundColor: STATUS_BG[task.statusUi], color: STATUS_FG[task.statusUi] }}
+                >
                   {statusLabel[task.statusUi]}
                 </span>
               </div>
 
               <div className="flex items-center">
-                <Flag className={`h-3.5 w-3.5 ${priorityColor[task.priorityUi]}`} />
+                <Flag className="h-3.5 w-3.5" style={{ color: resolvePriorityColor(task.priority ?? "", taskPriorities) }} />
                 <span className="ml-1.5 text-xs capitalize text-foreground">{task.priorityUi}</span>
               </div>
 
@@ -227,6 +254,8 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
         onClose={() => setSelectedTask(null)}
         projectId={projectId}
         availableAssignees={availableAssignees}
+        availableStatuses={statusOptions.map((s) => ({ id: s.id, label: s.label }))}
+        taskPriorities={taskPriorities}
         onDelete={(taskId) => {
           deleteTask.mutate(taskId)
           setSelectedTask(null)
@@ -237,6 +266,7 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
         open={createTaskOpen}
         onOpenChange={setCreateTaskOpen}
         statuses={statusOptions}
+        priorityOptions={priorityOptions}
         isSubmitting={createTask.isPending}
         onCreate={(payload) => {
           createTask.mutate({

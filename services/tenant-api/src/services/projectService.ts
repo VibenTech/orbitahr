@@ -4,7 +4,14 @@ import type { ApiResponse, PaginatedResponse } from '../types';
 export interface KanbanColumn {
   id: string;       // unique slug used as task.status value
   label: string;    // display name
-  color: string;    // tailwind color name: gray | blue | yellow | green | red | purple | orange | pink
+  color: string;    // hex or tailwind color name
+  position: number; // sort order
+}
+
+export interface TaskPriorityConfig {
+  id: string;       // unique slug used as task.priority value
+  label: string;    // display name
+  color: string;    // hex color
   position: number; // sort order
 }
 
@@ -13,6 +20,13 @@ const DEFAULT_COLUMNS: KanbanColumn[] = [
   { id: 'IN_PROGRESS', label: 'In Progress', color: 'blue',   position: 1 },
   { id: 'REVIEW',      label: 'Review',      color: 'yellow', position: 2 },
   { id: 'COMPLETED',   label: 'Done',        color: 'green',  position: 3 },
+];
+
+const DEFAULT_PRIORITIES: TaskPriorityConfig[] = [
+  { id: 'URGENT', label: 'Urgent', color: '#ef4444', position: 0 },
+  { id: 'HIGH',   label: 'High',   color: '#f97316', position: 1 },
+  { id: 'MEDIUM', label: 'Medium', color: '#3b82f6', position: 2 },
+  { id: 'LOW',    label: 'Low',    color: '#6b7280', position: 3 },
 ];
 
 export interface CreateProjectData {
@@ -34,6 +48,7 @@ export interface UpdateProjectData {
   budget?: number;
   departmentId?: string;
   kanbanColumns?: KanbanColumn[];
+  taskPriorities?: TaskPriorityConfig[];
 }
 
 export interface AddProjectMemberData {
@@ -58,6 +73,19 @@ function parseColumns(raw: unknown): KanbanColumn[] {
   return DEFAULT_COLUMNS;
 }
 
+function parsePriorities(raw: unknown): TaskPriorityConfig[] {
+  if (Array.isArray(raw) && raw.length > 0) return raw as TaskPriorityConfig[];
+  return DEFAULT_PRIORITIES;
+}
+
+function enrichProject(p: any) {
+  return {
+    ...p,
+    kanbanColumns: parseColumns(p.kanbanColumns),
+    taskPriorities: parsePriorities(p.taskPriorities),
+  };
+}
+
 export class ProjectService {
   async createProject(data: CreateProjectData, createdById: string, db: PrismaClient): Promise<ApiResponse<unknown>> {
     const project = await (db.project as any).create({
@@ -71,10 +99,11 @@ export class ProjectService {
         departmentId: data.departmentId ?? null,
         createdById,
         kanbanColumns: DEFAULT_COLUMNS as any,
+        taskPriorities: DEFAULT_PRIORITIES as any,
       },
       include: PROJECT_INCLUDE as any,
     });
-    return { success: true, message: 'Project created successfully', data: { ...project, kanbanColumns: parseColumns(project.kanbanColumns) } };
+    return { success: true, message: 'Project created successfully', data: enrichProject(project) };
   }
 
   async getProjects(page = 1, limit = 20, filters: ProjectFilters = {}, db: PrismaClient): Promise<PaginatedResponse<unknown>> {
@@ -93,7 +122,7 @@ export class ProjectService {
       (db.project as any).findMany({ where, include: PROJECT_INCLUDE as any, orderBy: { createdAt: 'desc' }, skip, take: limit }),
       db.project.count({ where }),
     ]);
-    const data = rows.map((p: any) => ({ ...p, kanbanColumns: parseColumns(p.kanbanColumns) }));
+    const data = rows.map((p: any) => enrichProject(p));
     return {
       success: true,
       message: 'Projects retrieved successfully',
@@ -119,7 +148,7 @@ export class ProjectService {
     return {
       success: true,
       message: 'Project retrieved successfully',
-      data: { ...project, kanbanColumns: parseColumns(project.kanbanColumns) },
+      data: enrichProject(project),
     };
   }
 
@@ -138,13 +167,14 @@ export class ProjectService {
         ...(data.budget !== undefined && { budget: data.budget ?? null }),
         ...(data.departmentId !== undefined && { departmentId: data.departmentId ?? null }),
         ...(data.kanbanColumns !== undefined && { kanbanColumns: data.kanbanColumns as any }),
+        ...(data.taskPriorities !== undefined && { taskPriorities: data.taskPriorities as any }),
       },
       include: PROJECT_INCLUDE as any,
     });
     return {
       success: true,
       message: 'Project updated successfully',
-      data: { ...updated, kanbanColumns: parseColumns(updated.kanbanColumns) },
+      data: enrichProject(updated),
     };
   }
 

@@ -5,7 +5,7 @@ export interface CreateTaskData {
   title: string;
   description?: string;
   status?: string;   // free-text, matches a kanbanColumn.id
-  priority?: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+  priority?: string;
   dueDate?: string;
   projectId: string;
   assignedUserIds?: string[];
@@ -15,7 +15,7 @@ export interface UpdateTaskData {
   title?: string;
   description?: string;
   status?: string;   // free-text
-  priority?: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+  priority?: string;
   dueDate?: string | null;
   assignedUserIds?: string[];
 }

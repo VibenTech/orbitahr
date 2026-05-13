@@ -51,6 +51,7 @@ router.post('/', authenticateToken, requireManagerOrAdmin, validateCreate, proje
 router.get('/:id', authenticateToken, validateId, projectController.getProjectById);
 router.put('/:id', authenticateToken, requireManagerOrAdmin, validateId, validateUpdate, projectController.updateProject);
 router.patch('/:id/kanban-columns', authenticateToken, requireManagerOrAdmin, validateId, projectController.updateKanbanColumns);
+router.patch('/:id/task-priorities', authenticateToken, requireManagerOrAdmin, validateId, projectController.updateTaskPriorities);
 router.post('/:id/members', authenticateToken, requireManagerOrAdmin, validateId, validateMember, projectController.addProjectMember);
 router.delete('/:id/members/:userId', authenticateToken, requireManagerOrAdmin, validateId, validateMemberId, projectController.removeProjectMember);
 router.delete('/:id', authenticateToken, requireManagerOrAdmin, validateId, projectController.deleteProject);
