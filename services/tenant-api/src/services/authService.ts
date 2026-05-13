@@ -10,41 +10,10 @@ import type {
     LoginRequest,
 } from '../types';
 
-// Base permissions granted by role alone — position.permissions are merged on top
-const BASE_ROLE_PERMISSIONS: Record<string, string[]> = {
-  [UserRole.ADMIN]: [
-    'employees:manage',
-    'attendance:view_own', 'attendance:view_team', 'attendance:view_all',
-    'attendance:approve_team', 'attendance:approve_all',
-    'leave:view_own', 'leave:view_team', 'leave:view_all',
-    'leave:approve_team', 'leave:approve_all',
-    'payroll:view_own', 'payroll:view_team', 'payroll:view_all', 'payroll:manage',
-    'jobs:manage', 'settings:manage', 'projects:manage', 'assets:manage', 'team:view',
-  ],
-  [UserRole.HR]: [
-    'employees:manage',
-    'attendance:view_own', 'attendance:view_all', 'attendance:approve_all',
-    'leave:view_own', 'leave:view_all', 'leave:approve_all',
-    'payroll:view_own', 'payroll:view_all', 'payroll:manage',
-    'jobs:manage', 'projects:view', 'assets:manage', 'team:view',
-  ],
-  [UserRole.MANAGER]: [
-    'attendance:view_own', 'attendance:view_team', 'attendance:approve_team',
-    'leave:view_own', 'leave:view_team', 'leave:approve_team',
-    'payroll:view_own', 'payroll:view_team',
-    'projects:manage', 'assets:view', 'team:view',
-  ],
-  [UserRole.EMPLOYEE]: [
-    'attendance:view_own',
-    'leave:view_own',
-    'payroll:view_own',
-    'projects:view', 'assets:view',
-  ],
-};
-
-function computePermissions(role: string, positionPermissions: string[]): string[] {
-  const base = BASE_ROLE_PERMISSIONS[role] ?? [];
-  return [...new Set([...base, ...positionPermissions])];
+// Position permissions are the specific grant for a job title.
+// Role permissions are the fallback baseline when the user has no position assigned.
+function resolvePermissions(positionPerms: string[], rolePerms: string[]): string[] {
+  return positionPerms.length > 0 ? positionPerms : rolePerms;
 }
 
 export class AuthService {
@@ -73,8 +42,18 @@ export class AuthService {
       where: { email },
       select: {
         id: true, email: true, password: true, firstName: true, lastName: true,
-        role: true, departmentId: true, positionId: true, avatar: true, isActive: true,
-        position: { select: { permissions: true } },
+        role: true, roleId: true, departmentId: true, positionId: true, avatar: true, isActive: true,
+        position: {
+          select: {
+            permissions: { select: { permission: { select: { key: true } } } },
+          },
+        },
+        roleRef: {
+          select: {
+            id: true,
+            permissions: { select: { permission: { select: { key: true } } } },
+          },
+        },
       },
     });
 
@@ -84,18 +63,24 @@ export class AuthService {
     const valid = await this.verifyPassword(password, user.password);
     if (!valid) throw new Error('Invalid email or password');
 
+    const positionPerms = user.position?.permissions.map((pp) => pp.permission.key) ?? [];
+    const rolePerms = user.roleRef?.permissions.map((rp) => rp.permission.key) ?? [];
+    const permissions = resolvePermissions(positionPerms, rolePerms);
+
     const token = this.generateToken({
       userId: user.id,
       email: user.email,
       role: user.role,
+      roleId: user.roleRef?.id ?? user.roleId ?? '',
+      permissions,
       tenantSlug,
     });
 
-    const { password: _, position, ...userWithoutPassword } = user;
+    const { password: _, position, roleRef, ...userWithoutPassword } = user;
     return {
       user: {
         ...userWithoutPassword,
-        permissions: computePermissions(user.role, position?.permissions ?? []),
+        permissions,
       },
       token,
     };
@@ -150,21 +135,34 @@ export class AuthService {
       where: { id: userId },
       select: {
         id: true, email: true, firstName: true, lastName: true,
-        role: true, avatar: true, phone: true, address: true,
+        role: true, roleId: true, avatar: true, phone: true, address: true,
         dateOfBirth: true, hireDate: true, isActive: true,
         positionId: true, salary: true,
         department: { select: { id: true, name: true } },
         manager: { select: { id: true, firstName: true, lastName: true, email: true } },
-        position: { select: { id: true, title: true, permissions: true } },
+        position: {
+          select: {
+            id: true, title: true,
+            permissions: { select: { permission: { select: { key: true } } } },
+          },
+        },
+        roleRef: {
+          select: {
+            id: true, name: true, label: true,
+            permissions: { select: { permission: { select: { key: true } } } },
+          },
+        },
       },
     });
 
     if (!user) throw new Error('User not found');
-    const { position, ...rest } = user;
+    const { position, roleRef, ...rest } = user;
+    const positionPerms = position?.permissions.map((pp) => pp.permission.key) ?? [];
+    const rolePerms = roleRef?.permissions.map((rp) => rp.permission.key) ?? [];
     return {
       ...rest,
       position: position ? { id: position.id, title: position.title } : null,
-      permissions: computePermissions(user.role, position?.permissions ?? []),
+      permissions: resolvePermissions(positionPerms, rolePerms),
     };
   }
 
@@ -197,7 +195,7 @@ export class AuthService {
     return { message: 'Password updated successfully' };
   }
 
-  async verifyToken(token: string, db: PrismaClient): Promise<JWTPayload> {
+  async verifyToken(token: string, db: PrismaClient): Promise<Omit<JWTPayload, 'permissions'>> {
     const decoded = jwt.verify(token, config.jwtSecret) as JWTPayload;
     const user = await db.user.findUnique({ where: { id: decoded.userId }, select: { isActive: true } });
     if (!user?.isActive) throw new Error('Invalid or inactive user');

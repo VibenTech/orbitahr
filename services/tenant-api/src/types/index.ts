@@ -36,6 +36,8 @@ export interface JWTPayload {
   userId: string;
   email: string;
   role: UserRole;
+  roleId: string;
+  permissions: string[];
   tenantSlug: string;
 }
 

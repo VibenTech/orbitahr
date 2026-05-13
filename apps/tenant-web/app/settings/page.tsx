@@ -27,6 +27,7 @@ import {
   Bell,
   Palette,
   Shield,
+  ShieldCheck,
   Calendar,
   CalendarDays,
   Briefcase,
@@ -44,6 +45,7 @@ import { PositionManagement } from "@/components/settings/position-management"
 import { HolidayManagement } from "@/components/settings/holiday-management"
 import { AttendanceRulesManagement } from "@/components/settings/attendance-rules-management"
 import { LeaveSettings } from "@/components/settings/leave-settings"
+import { RolesManagement } from "@/components/settings/roles-management"
 
 export default function SettingsPage() {
   const user = useUser()
@@ -129,6 +131,7 @@ export default function SettingsPage() {
 
   // Check if user can manage settings
   const canManageSettings = user?.role === 'ADMIN' || user?.role === 'HR'
+  const canManageRoles = user?.role === 'ADMIN'
 
   // Loading state for any data
   const loading = departmentsLoading || managersLoading || holidaysLoading || positionsLoading || attendanceRulesLoading
@@ -142,6 +145,7 @@ export default function SettingsPage() {
       'holidays': 'Holidays',
       'attendance-rules': 'Attendance Rules',
       'leave-settings': 'Leave Settings',
+      'roles': 'Roles & Permissions',
       'appearance': 'Appearance',
       'security': 'Security',
     }
@@ -207,6 +211,15 @@ export default function SettingsPage() {
                 >
                   <Settings className="h-4 w-4" />
                   Leave Settings
+                </TabsTrigger>
+              )}
+              {canManageRoles && (
+                <TabsTrigger
+                  value="roles"
+                  className="flex items-center gap-2 justify-start w-full"
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  Roles & Permissions
                 </TabsTrigger>
               )}
               <TabsTrigger
@@ -438,6 +451,13 @@ export default function SettingsPage() {
           </TabsContent>
         )}
 
+        {/* Roles & Permissions Tab */}
+        {canManageRoles && (
+          <TabsContent value="roles" className="space-y-6">
+            <RolesManagement />
+          </TabsContent>
+        )}
+
         {/* Payroll Settings Tab - Hidden */}
         {/* {canManageSettings && (
           <TabsContent value="payroll-settings" className="space-y-6">
@@ -463,6 +483,7 @@ export default function SettingsPage() {
                     {activeTab === 'holidays' && <CalendarDays className="h-4 w-4" />}
                     {activeTab === 'attendance-rules' && <Clock className="h-4 w-4" />}
                     {activeTab === 'leave-settings' && <Settings className="h-4 w-4" />}
+                    {activeTab === 'roles' && <ShieldCheck className="h-4 w-4" />}
                     {activeTab === 'appearance' && <Palette className="h-4 w-4" />}
                     {activeTab === 'security' && <Shield className="h-4 w-4" />}
                     {getTabDisplayName(activeTab)}
@@ -509,6 +530,14 @@ export default function SettingsPage() {
                       </div>
                     </SelectItem>
                   </>
+                )}
+                {canManageRoles && (
+                  <SelectItem value="roles">
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="h-4 w-4" />
+                      Roles & Permissions
+                    </div>
+                  </SelectItem>
                 )}
                 <SelectItem value="appearance">
                   <div className="flex items-center gap-2">
@@ -639,6 +668,20 @@ export default function SettingsPage() {
                   </div>
               </CardContent>
             </Card>
+            )}
+          </TabsContent>
+
+          <TabsContent value="roles" className="space-y-6">
+            {canManageRoles ? (
+              <RolesManagement />
+            ) : (
+              <Card>
+                <CardContent className="p-6">
+                  <div className="text-center">
+                    <p className="text-muted-foreground">Only admins can manage roles and permissions.</p>
+                  </div>
+                </CardContent>
+              </Card>
             )}
           </TabsContent>
 

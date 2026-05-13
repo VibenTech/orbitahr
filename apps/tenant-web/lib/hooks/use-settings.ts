@@ -1,7 +1,7 @@
 "use client"
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
-import { apiClient, Department, Manager, PublicHoliday, Position, AttendanceRules } from "@/lib/api"
+import { apiClient, Department, Manager, PublicHoliday, Position, AttendanceRules, Role } from "@/lib/api"
 import { toast } from "sonner"
 
 // Query Keys
@@ -12,6 +12,8 @@ export const settingsKeys = {
   holidays: () => [...settingsKeys.all, 'holidays'] as const,
   positions: () => [...settingsKeys.all, 'positions'] as const,
   attendanceRules: () => [...settingsKeys.all, 'attendanceRules'] as const,
+  roles: () => [...settingsKeys.all, 'roles'] as const,
+  permissions: () => [...settingsKeys.all, 'permissions'] as const,
 }
 
 // Utility function to invalidate all position-related queries
@@ -224,9 +226,16 @@ export function usePositions() {
 
 export function useCreatePosition() {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
-    mutationFn: async (positionData: Omit<Position, 'id' | 'createdAt' | 'updatedAt' | 'department' | '_count'>) => {
+    mutationFn: async (positionData: {
+      title: string
+      description?: string
+      departmentId?: string | null
+      roleId?: string | null
+      permissionIds?: string[]
+      isActive?: boolean
+    }) => {
       const response = await apiClient.createPosition(positionData)
       if (!response.success) {
         throw new Error(response.message || 'Failed to create position')
@@ -247,9 +256,19 @@ export function useCreatePosition() {
 
 export function useUpdatePosition() {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
-    mutationFn: async ({ id, updates }: { id: string; updates: Partial<Omit<Position, 'id' | 'createdAt' | 'updatedAt' | 'department' | '_count'>> }) => {
+    mutationFn: async ({ id, updates }: {
+      id: string
+      updates: {
+        title?: string
+        description?: string
+        departmentId?: string | null
+        roleId?: string | null
+        permissionIds?: string[]
+        isActive?: boolean
+      }
+    }) => {
       const response = await apiClient.updatePosition(id, updates)
       if (!response.success) {
         throw new Error(response.message || 'Failed to update position')
@@ -329,7 +348,7 @@ export function useUpdateAttendanceRules() {
 
 export function useResetAttendanceRules() {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
     mutationFn: async () => {
       const response = await apiClient.resetAttendanceRules()
@@ -344,6 +363,104 @@ export function useResetAttendanceRules() {
     },
     onError: (error: Error) => {
       toast.error(error.message || 'Failed to reset attendance rules')
+    },
+  })
+}
+
+// ── Roles & Permissions Hooks ──────────────────────────────────────────────
+
+export function useRoles() {
+  return useQuery({
+    queryKey: settingsKeys.roles(),
+    queryFn: async () => {
+      const response = await apiClient.getRoles()
+      if (!response.success) throw new Error(response.message || 'Failed to fetch roles')
+      return response.data || []
+    },
+    staleTime: 5 * 60 * 1000,
+  })
+}
+
+export function usePermissions() {
+  return useQuery({
+    queryKey: settingsKeys.permissions(),
+    queryFn: async () => {
+      const response = await apiClient.getPermissions()
+      if (!response.success) throw new Error(response.message || 'Failed to fetch permissions')
+      return response.data || []
+    },
+    staleTime: 30 * 60 * 1000,
+  })
+}
+
+export function useCreateRole() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (data: { name: string; label: string; permissionIds: string[] }) => {
+      const response = await apiClient.createRole(data)
+      if (!response.success) throw new Error(response.message || 'Failed to create role')
+      return response.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: settingsKeys.roles() })
+      toast.success('Role created successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to create role')
+    },
+  })
+}
+
+export function useUpdateRole() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, label }: { id: string; label: string }) => {
+      const response = await apiClient.updateRole(id, { label })
+      if (!response.success) throw new Error(response.message || 'Failed to update role')
+      return response.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: settingsKeys.roles() })
+      toast.success('Role updated successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to update role')
+    },
+  })
+}
+
+export function useUpdateRolePermissions() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, permissionIds }: { id: string; permissionIds: string[] }) => {
+      const response = await apiClient.updateRolePermissions(id, permissionIds)
+      if (!response.success) throw new Error(response.message || 'Failed to update permissions')
+      return response.data as Role
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: settingsKeys.roles() })
+      toast.success('Permissions saved!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to save permissions')
+    },
+  })
+}
+
+export function useDeleteRole() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const response = await apiClient.deleteRole(id)
+      if (!response.success) throw new Error(response.message || 'Failed to delete role')
+      return response.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: settingsKeys.roles() })
+      toast.success('Role deleted successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to delete role')
     },
   })
 }

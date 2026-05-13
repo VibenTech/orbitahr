@@ -4,6 +4,15 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config/server';
 import { UserRole, type JWTPayload } from '../types';
 
+// Extend Express Request to carry permissions
+declare global {
+  namespace Express {
+    interface Request {
+      userPermissions?: string[];
+    }
+  }
+}
+
 function getDb(req: Request): PrismaClient {
   if (!req.db) throw new Error('Tenant DB not initialized — resolveTenantMiddleware must run first');
   return req.db as PrismaClient;
@@ -25,11 +34,29 @@ export const authenticateToken = async (
 
     const decoded = jwt.verify(token, config.jwtSecret) as JWTPayload;
 
-    // Verify user still exists and is active in this tenant's DB
+    // Verify user still exists and is active; load role permissions in one query
     const db = getDb(req);
     const user = await db.user.findUnique({
       where: { id: decoded.userId },
-      select: { id: true, email: true, role: true, isActive: true },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        roleId: true,
+        isActive: true,
+        position: {
+          select: {
+            permissions: { select: { permission: { select: { key: true } } } },
+          },
+        },
+        roleRef: {
+          select: {
+            id: true,
+            name: true,
+            permissions: { select: { permission: { select: { key: true } } } },
+          },
+        },
+      },
     });
 
     if (!user || !user.isActive) {
@@ -37,12 +64,20 @@ export const authenticateToken = async (
       return;
     }
 
+    const positionPerms = user.position?.permissions.map((pp) => pp.permission.key) ?? [];
+    const rolePerms = user.roleRef?.permissions.map((rp) => rp.permission.key) ?? [];
+    // Position permissions are the primary source; role is the fallback for users without a position
+    const allPermissions = positionPerms.length > 0 ? positionPerms : rolePerms;
+
     req.user = {
       userId: user.id,
       email: user.email,
       role: user.role,
+      roleId: user.roleId ?? user.roleRef?.id ?? '',
+      permissions: allPermissions,
       tenantSlug: decoded.tenantSlug,
     };
+    req.userPermissions = allPermissions;
 
     next();
   } catch (error) {
@@ -73,6 +108,19 @@ export const requireManager = requireRole([UserRole.ADMIN, UserRole.MANAGER]);
 export const requireManagerOrAdmin = requireRole([UserRole.ADMIN, UserRole.MANAGER]);
 export const requireAnyRole = requireRole([UserRole.ADMIN, UserRole.MANAGER, UserRole.HR, UserRole.EMPLOYEE]);
 export const requireEmployee = requireAnyRole;
+
+export const requirePermission = (permission: string) =>
+  (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Authentication required' });
+      return;
+    }
+    if (!req.userPermissions?.includes(permission)) {
+      res.status(403).json({ success: false, message: 'Insufficient permissions' });
+      return;
+    }
+    next();
+  };
 
 // Tenant isolation is guaranteed by the DB connection itself — no companyId check needed.
 // requireSameCompany is replaced by the per-tenant DB middleware.

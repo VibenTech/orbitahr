@@ -8,26 +8,28 @@ const router = Router();
 const positionController = new PositionController();
 
 // Validation middleware
+const nullableId = (value: unknown) => {
+  if (value === null || value === undefined || value === '') return true;
+  if (typeof value === 'string' && value.length > 0) return true;
+  throw new Error('Must be a valid ID or null');
+};
+
 const validateCreatePosition = [
   body('title').notEmpty().trim().isLength({ min: 1, max: 100 }).withMessage('Position title is required and must be less than 100 characters'),
   body('description').optional().trim().isLength({ max: 500 }).withMessage('Description must be less than 500 characters'),
-  body('departmentId').optional().isLength({ min: 1 }).withMessage('Valid department ID is required'),
+  body('departmentId').optional().custom(nullableId),
+  body('roleId').optional().custom(nullableId),
+  body('permissionIds').optional().isArray().withMessage('permissionIds must be an array'),
   validateRequest
 ];
 
 const validateUpdatePosition = [
   body('title').optional().trim().isLength({ min: 1, max: 100 }).withMessage('Position title must be less than 100 characters'),
   body('description').optional().trim().isLength({ max: 500 }).withMessage('Description must be less than 500 characters'),
-  body('departmentId').optional().custom((value) => {
-    if (value === null || value === undefined || value === '') {
-      return true; // Allow null, undefined, or empty string
-    }
-    if (typeof value === 'string' && value.length > 0) {
-      return true; // Allow valid string
-    }
-    throw new Error('Valid department ID is required');
-  }),
+  body('departmentId').optional().custom(nullableId),
+  body('roleId').optional().custom(nullableId),
   body('isActive').optional().isBoolean().withMessage('isActive must be a boolean'),
+  body('permissionIds').optional().isArray().withMessage('permissionIds must be an array'),
   validateRequest
 ];
 

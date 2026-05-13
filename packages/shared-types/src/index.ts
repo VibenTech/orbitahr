@@ -24,6 +24,8 @@ export interface JwtPayload {
   userId: string;
   email: string;
   role: UserRole;
+  roleId: string;
+  permissions: string[];
   tenantSlug: string;
 }
 

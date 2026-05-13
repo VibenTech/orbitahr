@@ -215,6 +215,7 @@ export interface Position {
   title: string
   description?: string
   departmentId?: string | null
+  roleId?: string | null
   isActive: boolean
   createdAt: Date
   updatedAt: Date
@@ -222,6 +223,12 @@ export interface Position {
     id: string
     name: string
   }
+  role?: {
+    id: string
+    name: string
+    label: string
+  }
+  permissions: Permission[]
   _count?: {
     users: number
   }
@@ -252,6 +259,22 @@ export interface Manager {
   email: string
   role: string
   positionId?: string
+}
+
+export interface Permission {
+  id: string
+  key: string
+  label: string
+  group: string
+}
+
+export interface Role {
+  id: string
+  name: string
+  label: string
+  isSystem: boolean
+  userCount: number
+  permissions: Permission[]
 }
 
 class ApiClient {
@@ -1035,14 +1058,28 @@ class ApiClient {
     return this.request(`/api/positions/${id}`);
   }
 
-  async createPosition(positionData: Omit<Position, 'id' | 'createdAt' | 'updatedAt' | 'department' | '_count'>): Promise<ApiResponse<Position>> {
+  async createPosition(positionData: {
+    title: string;
+    description?: string;
+    departmentId?: string | null;
+    roleId?: string | null;
+    permissionIds?: string[];
+    isActive?: boolean;
+  }): Promise<ApiResponse<Position>> {
     return this.request('/api/positions', {
       method: 'POST',
       body: JSON.stringify(positionData),
     });
   }
 
-  async updatePosition(id: string, updates: Partial<Omit<Position, 'id' | 'createdAt' | 'updatedAt' | 'department' | '_count'>>): Promise<ApiResponse<Position>> {
+  async updatePosition(id: string, updates: {
+    title?: string;
+    description?: string;
+    departmentId?: string | null;
+    roleId?: string | null;
+    permissionIds?: string[];
+    isActive?: boolean;
+  }): Promise<ApiResponse<Position>> {
     return this.request(`/api/positions/${id}`, {
       method: 'PUT',
       body: JSON.stringify(updates),
@@ -1648,6 +1685,32 @@ class ApiClient {
 
   async getPublicAssetByTag(assetTag: string): Promise<ApiResponse<any>> {
     return this.request(`/api/assets/public/tag/${encodeURIComponent(assetTag)}`);
+  }
+
+  // ── Roles & Permissions ────────────────────────────────────────────────────
+
+  async getRoles(): Promise<ApiResponse<Role[]>> {
+    return this.request('/api/roles');
+  }
+
+  async getPermissions(): Promise<ApiResponse<Permission[]>> {
+    return this.request('/api/roles/permissions');
+  }
+
+  async createRole(data: { name: string; label: string; permissionIds: string[] }): Promise<ApiResponse<Role>> {
+    return this.request('/api/roles', { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  async updateRole(id: string, data: { label: string }): Promise<ApiResponse<Role>> {
+    return this.request(`/api/roles/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+  }
+
+  async updateRolePermissions(id: string, permissionIds: string[]): Promise<ApiResponse<Role>> {
+    return this.request(`/api/roles/${id}/permissions`, { method: 'PUT', body: JSON.stringify({ permissionIds }) });
+  }
+
+  async deleteRole(id: string): Promise<ApiResponse<void>> {
+    return this.request(`/api/roles/${id}`, { method: 'DELETE' });
   }
 }
 

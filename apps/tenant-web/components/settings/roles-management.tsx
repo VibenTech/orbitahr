@@ -1,0 +1,437 @@
+"use client"
+
+import { useState, useMemo } from "react"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Badge } from "@/components/ui/badge"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Skeleton } from "@/components/ui/skeleton"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { ShieldCheck, Plus, Pencil, Trash2, Users, Lock, Briefcase } from "lucide-react"
+import type { Role, Permission } from "@/lib/api"
+import {
+  useRoles,
+  usePermissions,
+  usePositions,
+  useCreateRole,
+  useUpdateRole,
+  useUpdateRolePermissions,
+  useDeleteRole,
+} from "@/lib/hooks/use-settings"
+
+// ── Permission Matrix ──────────────────────────────────────────────────────────
+
+interface PermissionMatrixProps {
+  allPermissions: Permission[]
+  selectedIds: Set<string>
+  onChange: (id: string, checked: boolean) => void
+  disabled?: boolean
+}
+
+function PermissionMatrix({ allPermissions, selectedIds, onChange, disabled }: PermissionMatrixProps) {
+  const groups = useMemo(() => {
+    const map = new Map<string, Permission[]>()
+    for (const p of allPermissions) {
+      const list = map.get(p.group) ?? []
+      list.push(p)
+      map.set(p.group, list)
+    }
+    return map
+  }, [allPermissions])
+
+  return (
+    <div className="space-y-4 max-h-[420px] overflow-y-auto pr-1">
+      {Array.from(groups.entries()).map(([group, perms]) => (
+        <div key={group}>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">{group}</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {perms.map((p) => (
+              <label
+                key={p.id}
+                className="flex items-center gap-2 text-sm cursor-pointer select-none"
+              >
+                <Checkbox
+                  checked={selectedIds.has(p.id)}
+                  onCheckedChange={(v) => onChange(p.id, Boolean(v))}
+                  disabled={disabled}
+                />
+                {p.label}
+              </label>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// ── Create Role Dialog ─────────────────────────────────────────────────────────
+
+interface CreateRoleDialogProps {
+  open: boolean
+  onClose: () => void
+  allPermissions: Permission[]
+}
+
+function CreateRoleDialog({ open, onClose, allPermissions }: CreateRoleDialogProps) {
+  const [name, setName] = useState("")
+  const [label, setLabel] = useState("")
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const { mutate: createRole, isPending } = useCreateRole()
+
+  const handlePermissionChange = (id: string, checked: boolean) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      checked ? next.add(id) : next.delete(id)
+      return next
+    })
+  }
+
+  const handleSubmit = () => {
+    if (!name.trim() || !label.trim()) return
+    createRole(
+      { name, label, permissionIds: Array.from(selectedIds) },
+      {
+        onSuccess: () => {
+          setName("")
+          setLabel("")
+          setSelectedIds(new Set())
+          onClose()
+        },
+      },
+    )
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Create New Role</DialogTitle>
+          <DialogDescription>Define the role and select which permissions it grants.</DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label htmlFor="role-name">Internal name</Label>
+              <Input
+                id="role-name"
+                placeholder="SALES_REP"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">Uppercase, no spaces (auto-formatted)</p>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="role-label">Display name</Label>
+              <Input
+                id="role-label"
+                placeholder="Sales Rep"
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Permissions</Label>
+            <PermissionMatrix
+              allPermissions={allPermissions}
+              selectedIds={selectedIds}
+              onChange={handlePermissionChange}
+            />
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={isPending}>Cancel</Button>
+          <Button onClick={handleSubmit} disabled={isPending || !name.trim() || !label.trim()}>
+            {isPending ? "Creating…" : "Create Role"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Edit Permissions Dialog ────────────────────────────────────────────────────
+
+interface EditPermissionsDialogProps {
+  role: Role | null
+  onClose: () => void
+  allPermissions: Permission[]
+}
+
+function EditPermissionsDialog({ role, onClose, allPermissions }: EditPermissionsDialogProps) {
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(
+    () => new Set(role?.permissions.map((p) => p.id) ?? []),
+  )
+  const [label, setLabel] = useState(role?.label ?? "")
+  const { mutate: updatePerms, isPending: savingPerms } = useUpdateRolePermissions()
+  const { mutate: updateLabel, isPending: savingLabel } = useUpdateRole()
+  const isPending = savingPerms || savingLabel
+
+  // Reset when role changes
+  const handlePermissionChange = (id: string, checked: boolean) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      checked ? next.add(id) : next.delete(id)
+      return next
+    })
+  }
+
+  const handleSave = () => {
+    if (!role) return
+    let done = 0
+    const finish = () => { if (++done === 2) onClose() }
+
+    updatePerms({ id: role.id, permissionIds: Array.from(selectedIds) }, { onSuccess: finish, onError: finish })
+    if (label.trim() !== role.label) {
+      updateLabel({ id: role.id, label: label.trim() }, { onSuccess: finish, onError: finish })
+    } else {
+      finish()
+    }
+  }
+
+  if (!role) return null
+
+  return (
+    <Dialog open={!!role} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4" />
+            Edit "{role.label}"
+            {role.isSystem && <Badge variant="secondary" className="text-xs">System</Badge>}
+          </DialogTitle>
+          <DialogDescription>Change display name or adjust which permissions this role grants.</DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          <div className="space-y-1">
+            <Label htmlFor="edit-label">Display name</Label>
+            <Input
+              id="edit-label"
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label>Permissions</Label>
+            <PermissionMatrix
+              allPermissions={allPermissions}
+              selectedIds={selectedIds}
+              onChange={handlePermissionChange}
+            />
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={isPending}>Cancel</Button>
+          <Button onClick={handleSave} disabled={isPending || !label.trim()}>
+            {isPending ? "Saving…" : "Save Changes"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Main Component ─────────────────────────────────────────────────────────────
+
+export function RolesManagement() {
+  const { data: roles = [], isLoading: rolesLoading } = useRoles()
+  const { data: allPermissions = [], isLoading: permsLoading } = usePermissions()
+  const { data: positions = [] } = usePositions()
+  const { mutate: deleteRole, isPending: deleting } = useDeleteRole()
+
+  const positionsByRole = useMemo(() => {
+    const map = new Map<string, typeof positions>()
+    for (const p of positions) {
+      if (p.roleId) {
+        const list = map.get(p.roleId) ?? []
+        list.push(p)
+        map.set(p.roleId, list)
+      }
+    }
+    return map
+  }, [positions])
+
+  const [createOpen, setCreateOpen] = useState(false)
+  const [editingRole, setEditingRole] = useState<Role | null>(null)
+  const [deletingRole, setDeletingRole] = useState<Role | null>(null)
+
+  const loading = rolesLoading || permsLoading
+
+  if (loading) {
+    return (
+      <Card>
+        <CardHeader>
+          <Skeleton className="h-6 w-40" />
+          <Skeleton className="h-4 w-64" />
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-20 w-full" />)}
+        </CardContent>
+      </Card>
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader className="flex flex-row items-start justify-between">
+          <div>
+            <CardTitle>Roles & Permissions</CardTitle>
+            <CardDescription>
+              Manage what each role can do. System roles cannot be deleted — only their permissions can change.
+            </CardDescription>
+          </div>
+          <Button size="sm" onClick={() => setCreateOpen(true)}>
+            <Plus className="h-4 w-4 mr-1" />
+            New Role
+          </Button>
+        </CardHeader>
+
+        <CardContent className="space-y-3">
+          {roles.map((role) => (
+            <div
+              key={role.id}
+              className="flex items-start justify-between gap-4 p-4 rounded-lg border bg-card"
+            >
+              <div className="flex-1 min-w-0 space-y-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-medium">{role.label}</span>
+                  <Badge variant="outline" className="font-mono text-xs">{role.name}</Badge>
+                  {role.isSystem && (
+                    <Badge variant="secondary" className="text-xs gap-1">
+                      <Lock className="h-3 w-3" />
+                      System
+                    </Badge>
+                  )}
+                  <span className="text-xs text-muted-foreground flex items-center gap-1">
+                    <Users className="h-3 w-3" />
+                    {role.userCount} {role.userCount === 1 ? "user" : "users"}
+                  </span>
+                </div>
+
+                {/* Positions under this role */}
+                {(() => {
+                  const rolePositions = positionsByRole.get(role.id) ?? []
+                  return rolePositions.length > 0 ? (
+                    <div className="flex flex-wrap gap-1">
+                      <span className="text-xs text-muted-foreground flex items-center gap-1 mr-1">
+                        <Briefcase className="h-3 w-3" /> Positions:
+                      </span>
+                      {rolePositions.map((p) => (
+                        <Badge key={p.id} variant="outline" className="text-xs">
+                          {p.title}
+                          <span className="ml-1 text-muted-foreground">({p.permissions?.length ?? 0})</span>
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground italic">No positions assigned to this role yet</p>
+                  )
+                })()}
+
+                {/* Fallback permissions */}
+                <div className="flex flex-wrap gap-1">
+                  <span className="text-xs text-muted-foreground mr-1">Fallback permissions:</span>
+                  {role.permissions.length === 0 ? (
+                    <span className="text-xs text-muted-foreground italic">none</span>
+                  ) : (
+                    role.permissions.slice(0, 4).map((p) => (
+                      <Badge key={p.id} variant="secondary" className="text-xs font-mono">{p.key}</Badge>
+                    ))
+                  )}
+                  {role.permissions.length > 4 && (
+                    <Badge variant="secondary" className="text-xs">+{role.permissions.length - 4} more</Badge>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditingRole(role)}
+                >
+                  <Pencil className="h-3 w-3 mr-1" />
+                  Edit
+                </Button>
+                {!role.isSystem && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setDeletingRole(role)}
+                    disabled={deleting}
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                )}
+              </div>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <CreateRoleDialog
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        allPermissions={allPermissions}
+      />
+
+      <EditPermissionsDialog
+        role={editingRole}
+        onClose={() => setEditingRole(null)}
+        allPermissions={allPermissions}
+      />
+
+      <AlertDialog open={!!deletingRole} onOpenChange={(v) => !v && setDeletingRole(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete "{deletingRole?.label}"?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. Users assigned this role will lose their access.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (deletingRole) {
+                  deleteRole(deletingRole.id, { onSuccess: () => setDeletingRole(null) })
+                }
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  )
+}

@@ -34,8 +34,11 @@ export class PositionController {
 
   createPosition = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { title, description, departmentId, permissions } = req.body;
-      const result = await positionService.createPosition({ title, description, departmentId, permissions }, getDb(req));
+      const { title, description, departmentId, roleId, permissionIds } = req.body;
+      const result = await positionService.createPosition(
+        { title, description, departmentId, roleId, permissionIds },
+        getDb(req),
+      );
       res.status(result.success ? 201 : 400).json(
         result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
       );
@@ -46,8 +49,12 @@ export class PositionController {
 
   updatePosition = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { title, description, departmentId, isActive, permissions } = req.body;
-      const result = await positionService.updatePosition(req.params['id'] as string, { title, description, departmentId, isActive, permissions }, getDb(req));
+      const { title, description, departmentId, roleId, isActive, permissionIds } = req.body;
+      const result = await positionService.updatePosition(
+        req.params['id'] as string,
+        { title, description, departmentId, roleId, isActive, permissionIds },
+        getDb(req),
+      );
       res.status(result.success ? 200 : 400).json(
         result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
       );

@@ -5,26 +5,33 @@ import type { ApiResponse, PaginatedResponse } from '../types';
 export interface CreatePositionData {
   title: string;
   description?: string;
-  departmentId?: string;
-  permissions?: string[];
+  departmentId?: string | null;
+  roleId?: string | null;
+  permissionIds?: string[];
 }
 
 export interface UpdatePositionData {
   title?: string;
   description?: string;
-  departmentId?: string;
+  departmentId?: string | null;
+  roleId?: string | null;
   isActive?: boolean;
-  permissions?: string[];
+  permissionIds?: string[];
 }
 
 export interface PositionFilters {
   search?: string;
   isActive?: boolean;
   departmentId?: string;
+  roleId?: string;
 }
 
 const POS_INCLUDE = {
   department: { select: { id: true, name: true } },
+  role: { select: { id: true, name: true, label: true } },
+  permissions: {
+    include: { permission: { select: { id: true, key: true, label: true, group: true } } },
+  },
   _count: { select: { users: true } },
 } as const;
 
@@ -37,11 +44,14 @@ export class PositionService {
       data: {
         title: data.title,
         description: data.description,
-        departmentId: data.departmentId,
-        permissions: data.permissions ?? [],
+        departmentId: data.departmentId ?? null,
+        roleId: data.roleId ?? null,
         isActive: true,
+        permissions: {
+          create: (data.permissionIds ?? []).map((permissionId) => ({ permissionId })),
+        },
       },
-      include: POS_INCLUDE as any,
+      include: POS_INCLUDE,
     });
     return { success: true, message: 'Position created successfully', data: position };
   }
@@ -61,11 +71,12 @@ export class PositionService {
       }),
       ...(filters.isActive !== undefined && { isActive: filters.isActive }),
       ...(filters.departmentId && { departmentId: filters.departmentId }),
+      ...(filters.roleId && { roleId: filters.roleId }),
     };
 
     const skip = (page - 1) * limit;
     const [data, total] = await Promise.all([
-      db.position.findMany({ where, include: POS_INCLUDE as any, orderBy: { title: 'asc' }, skip, take: limit }),
+      db.position.findMany({ where, include: POS_INCLUDE, orderBy: { title: 'asc' }, skip, take: limit }),
       db.position.count({ where }),
     ]);
 
@@ -83,7 +94,7 @@ export class PositionService {
       include: {
         ...POS_INCLUDE,
         users: { select: { id: true, firstName: true, lastName: true, email: true, role: true, isActive: true } },
-      } as any,
+      },
     });
     if (!position) return { success: false, message: 'Position not found' };
     return { success: true, message: 'Position retrieved successfully', data: position };
@@ -98,28 +109,39 @@ export class PositionService {
       if (conflict) return { success: false, message: 'Position with this title already exists' };
     }
 
-    const updateData: Prisma.PositionUpdateInput = {
+    const baseUpdate: Prisma.PositionUpdateInput = {
       ...(data.title && { title: data.title }),
       ...(data.description !== undefined && { description: data.description }),
       ...(data.departmentId !== undefined && { departmentId: data.departmentId }),
+      ...(data.roleId !== undefined && { roleId: data.roleId }),
       ...(data.isActive !== undefined && { isActive: data.isActive }),
-      ...(data.permissions !== undefined && { permissions: data.permissions }),
     };
 
-    const updated = await db.position.update({ where: { id: positionId }, data: updateData, include: POS_INCLUDE as any });
+    if (data.permissionIds !== undefined) {
+      // Replace permission set atomically
+      await db.$transaction([
+        db.positionPermission.deleteMany({ where: { positionId } }),
+        db.positionPermission.createMany({
+          data: data.permissionIds.map((permissionId) => ({ positionId, permissionId })),
+          skipDuplicates: true,
+        }),
+      ]);
+    }
+
+    const updated = await db.position.update({ where: { id: positionId }, data: baseUpdate, include: POS_INCLUDE });
     return { success: true, message: 'Position updated successfully', data: updated };
   }
 
   async deletePosition(positionId: string, db: PrismaClient): Promise<ApiResponse<null>> {
     const existing = await db.position.findUnique({
       where: { id: positionId },
-      include: { _count: { select: { users: true } } } as any,
+      include: { _count: { select: { users: true } } },
     });
     if (!existing) return { success: false, message: 'Position not found' };
     if ((existing as any)._count?.users > 0) {
-      return { success: false, message: 'Cannot delete position with users. Please reassign users first.' };
+      return { success: false, message: 'Cannot delete position with assigned users. Reassign users first.' };
     }
-    await db.position.update({ where: { id: positionId }, data: { isActive: false } as any });
+    await db.position.delete({ where: { id: positionId } });
     return { success: true, message: 'Position deleted successfully' };
   }
 }
