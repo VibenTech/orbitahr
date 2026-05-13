@@ -176,44 +176,42 @@ export default function SettingsPage() {
               <User className="h-4 w-4" />
               Profile
             </TabsTrigger>
+              <TabsTrigger
+                value="departments"
+                className="flex items-center gap-2 justify-start w-full"
+              >
+                  <Building className="h-4 w-4" />
+                  Departments
+                </TabsTrigger>
+              <TabsTrigger
+                value="positions"
+                className="flex items-center gap-2 justify-start w-full"
+              >
+                <Briefcase className="h-4 w-4" />
+                Positions
+                </TabsTrigger>
+              <TabsTrigger
+                value="holidays"
+                className="flex items-center gap-2 justify-start w-full"
+              >
+                  <CalendarDays className="h-4 w-4" />
+                  Holidays
+                </TabsTrigger>
+              <TabsTrigger
+                value="attendance-rules"
+                className="flex items-center gap-2 justify-start w-full"
+              >
+                      <Clock className="h-4 w-4" />
+                      Attendance Rules
+              </TabsTrigger>
               {canManageSettings && (
-                <>
-                  <TabsTrigger
-                    value="departments"
-                    className="flex items-center gap-2 justify-start w-full"
-                  >
-                    <Building className="h-4 w-4" />
-                    Departments
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="positions"
-                    className="flex items-center gap-2 justify-start w-full"
-                  >
-                    <Briefcase className="h-4 w-4" />
-                    Positions
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="holidays"
-                    className="flex items-center gap-2 justify-start w-full"
-                  >
-                    <CalendarDays className="h-4 w-4" />
-                    Holidays
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="attendance-rules"
-                    className="flex items-center gap-2 justify-start w-full"
-                  >
-                    <Clock className="h-4 w-4" />
-                    Attendance Rules
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="leave-settings"
-                    className="flex items-center gap-2 justify-start w-full"
-                  >
-                    <Settings className="h-4 w-4" />
-                    Leave Settings
-                  </TabsTrigger>
-                </>
+                <TabsTrigger
+                  value="leave-settings"
+                  className="flex items-center gap-2 justify-start w-full"
+                >
+                  <Settings className="h-4 w-4" />
+                  Leave Settings
+                </TabsTrigger>
               )}
               {canManageRoles && (
                 <TabsTrigger
