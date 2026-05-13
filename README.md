@@ -1,4 +1,4 @@
-# WorkSyncPro
+# WorkSyncPro v1
 
 Multi-tenant HRMS SaaS platform. Each tenant gets an isolated PostgreSQL database. The codebase is a Bun monorepo with separate apps and services deployed via Docker + Caddy.
 
