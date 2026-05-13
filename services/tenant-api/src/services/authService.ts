@@ -110,9 +110,20 @@ export class AuthService {
 
     const hashedPassword = await this.hashPassword(password);
 
+    const roleRecord = await db.role.findUnique({
+      where: { name: role },
+      select: {
+        id: true,
+        permissions: { select: { permission: { select: { key: true } } } },
+      },
+    });
+    const roleId = roleRecord?.id ?? '';
+    const permissions = roleRecord?.permissions.map((rp) => rp.permission.key) ?? [];
+
     const user = await db.user.create({
       data: {
         email, password: hashedPassword, firstName, lastName, role,
+        roleId: roleId || undefined,
         departmentId, managerId, positionId,
         salary: salary ?? undefined,
         phone, address,
@@ -124,8 +135,8 @@ export class AuthService {
       },
     });
 
-    const token = this.generateToken({ userId: user.id, email: user.email, role: user.role, tenantSlug });
-    return { user, token };
+    const token = this.generateToken({ userId: user.id, email: user.email, role: user.role, roleId, permissions, tenantSlug });
+    return { user: { ...user, permissions }, token };
   }
 
   // ── Profile ────────────────────────────────────────────────────────────────

@@ -105,7 +105,7 @@ router.post('/', authenticateToken, requireAdmin, async (req: Request, res: Resp
 // PUT /api/roles/:id — update label (system roles can rename label but not name)
 router.put('/:id', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = req.params['id'] as string;
     const { label } = req.body as { label: string };
 
     if (!label) {
@@ -113,6 +113,7 @@ router.put('/:id', authenticateToken, requireAdmin, async (req: Request, res: Re
       return;
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const role = await getDb(req).role.update({
       where: { id },
       data: { label: label.trim() },
@@ -122,7 +123,7 @@ router.put('/:id', authenticateToken, requireAdmin, async (req: Request, res: Re
         },
         _count: { select: { users: true } },
       },
-    });
+    }) as any;
 
     res.json({
       success: true,
@@ -133,7 +134,8 @@ router.put('/:id', authenticateToken, requireAdmin, async (req: Request, res: Re
         label: role.label,
         isSystem: role.isSystem,
         userCount: role._count.users,
-        permissions: role.permissions.map((rp) => rp.permission),
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        permissions: role.permissions.map((rp: any) => rp.permission),
       },
     });
   } catch (error) {
@@ -144,7 +146,7 @@ router.put('/:id', authenticateToken, requireAdmin, async (req: Request, res: Re
 // PUT /api/roles/:id/permissions — replace full permission set for a role
 router.put('/:id/permissions', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = req.params['id'] as string;
     const { permissionIds } = req.body as { permissionIds: string[] };
 
     if (!Array.isArray(permissionIds)) {
@@ -163,6 +165,7 @@ router.put('/:id/permissions', authenticateToken, requireAdmin, async (req: Requ
       }),
     ]);
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const updated = await db.role.findUnique({
       where: { id },
       include: {
@@ -171,18 +174,19 @@ router.put('/:id/permissions', authenticateToken, requireAdmin, async (req: Requ
         },
         _count: { select: { users: true } },
       },
-    });
+    }) as any;
 
     res.json({
       success: true,
       message: 'Permissions updated successfully',
       data: {
-        id: updated!.id,
-        name: updated!.name,
-        label: updated!.label,
-        isSystem: updated!.isSystem,
-        userCount: updated!._count.users,
-        permissions: updated!.permissions.map((rp) => rp.permission),
+        id: updated.id,
+        name: updated.name,
+        label: updated.label,
+        isSystem: updated.isSystem,
+        userCount: updated._count.users,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        permissions: updated.permissions.map((rp: any) => rp.permission),
       },
     });
   } catch (error) {
@@ -193,10 +197,11 @@ router.put('/:id/permissions', authenticateToken, requireAdmin, async (req: Requ
 // DELETE /api/roles/:id — only non-system roles can be deleted
 router.delete('/:id', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = req.params['id'] as string;
     const db = getDb(req);
 
-    const role = await db.role.findUnique({ where: { id }, select: { isSystem: true, _count: { select: { users: true } } } });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const role = await db.role.findUnique({ where: { id }, select: { isSystem: true, _count: { select: { users: true } } } }) as any;
     if (!role) {
       res.status(404).json({ success: false, message: 'Role not found' });
       return;
