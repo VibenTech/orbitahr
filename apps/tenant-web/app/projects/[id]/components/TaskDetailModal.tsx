@@ -39,7 +39,10 @@ import {
   List,
   ChevronRight,
   Activity,
+  Check,
+  X,
 } from "lucide-react"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { TaskPriorityConfig, useAddComment, useUpdateTask } from "@/lib/hooks/use-tasks"
 import { cn } from "@/lib/utils"
 
@@ -337,36 +340,92 @@ function PriorityFlag({
   )
 }
 
-function AvatarStack({
+function AssigneePicker({
   assignees,
-  onAdd,
-  onRemove,
+  availableAssignees,
+  onToggle,
 }: {
   assignees: { id: string; name: string }[]
-  onAdd: () => void
-  onRemove: (userId: string) => void
+  availableAssignees: { id: string; name: string }[]
+  onToggle: (userId: string) => void
 }) {
+  const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState("")
+  const assigneeIds = new Set(assignees.map((a) => a.id))
+  const filtered = availableAssignees.filter((a) =>
+    a.name.toLowerCase().includes(search.toLowerCase())
+  )
+
   return (
-    <div className="flex items-center">
-      <div className="flex -space-x-2">
-        {assignees.map((a) => (
+    <div className="flex flex-col gap-1.5">
+      {assignees.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {assignees.map((a) => {
+            const initials = a.name.split(" ").map((n) => n[0]).join("").toUpperCase()
+            return (
+              <button
+                key={a.id}
+                type="button"
+                onClick={() => onToggle(a.id)}
+                className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary hover:bg-destructive/10 hover:text-destructive transition-colors"
+                title={`Remove ${a.name}`}
+              >
+                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[8px] font-bold text-primary-foreground">
+                  {initials}
+                </span>
+                {a.name.split(" ")[0]}
+                <X className="h-2.5 w-2.5" />
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setSearch("") }}>
+        <PopoverTrigger asChild>
           <button
-            key={a.id}
-            className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-surface-raised bg-primary text-[10px] font-bold text-primary-foreground"
-            title={`Remove ${a.name}`}
-            onClick={() => onRemove(a.id)}
+            type="button"
+            className="inline-flex items-center gap-1 rounded-md border border-dashed border-muted-foreground/30 px-2 py-1 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-primary"
           >
-            {a.name.split(" ").map((n) => n[0]).join("")}
+            <Plus className="h-3 w-3" /> Assign user
           </button>
-        ))}
-      </div>
-      <button
-        className="ml-1.5 flex h-7 w-7 items-center justify-center rounded-full border border-dashed border-muted-foreground/30 text-muted-foreground transition-colors hover:border-primary hover:text-primary"
-        onClick={onAdd}
-        type="button"
-      >
-        <Plus className="h-3.5 w-3.5" />
-      </button>
+        </PopoverTrigger>
+        <PopoverContent className="p-0 w-52" align="start" sideOffset={4}>
+          <div className="border-b border-border p-2">
+            <Input
+              placeholder="Search members…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-7 text-xs"
+              autoFocus
+            />
+          </div>
+          <div className="max-h-48 overflow-y-auto py-1">
+            {filtered.length === 0 ? (
+              <p className="px-3 py-2 text-xs text-muted-foreground">No members found</p>
+            ) : (
+              filtered.map((a) => {
+                const isSelected = assigneeIds.has(a.id)
+                const initials = a.name.split(" ").map((n) => n[0]).join("").toUpperCase()
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => { onToggle(a.id); setSearch("") }}
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-xs hover:bg-secondary"
+                  >
+                    <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground">
+                      {initials}
+                    </div>
+                    <span className="flex-1 text-left">{a.name}</span>
+                    {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-primary" />}
+                  </button>
+                )
+              })
+            )}
+          </div>
+        </PopoverContent>
+      </Popover>
     </div>
   )
 }
@@ -649,12 +708,6 @@ export function TaskDetailModal({
     save({ assignedUserIds: nextIds })
   }
 
-  const addAssignee = () => {
-    const next = availableAssignees.find((a) => !currentAssigneeIds.includes(a.id))
-    if (!next) return
-    toggleAssignee(next.id)
-  }
-
   const toggleSubtask = (subtaskId: string) => {
     const nextSubtasks = taskMeta.subtasks.map((s) => (s.id === subtaskId ? { ...s, completed: !s.completed } : s))
     setTaskMeta((prev) => ({ ...prev, subtasks: nextSubtasks }))
@@ -803,7 +856,7 @@ export function TaskDetailModal({
               <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <User className="h-3.5 w-3.5" /> Assignees
               </label>
-              <AvatarStack assignees={currentAssignees} onAdd={addAssignee} onRemove={toggleAssignee} />
+              <AssigneePicker assignees={currentAssignees} availableAssignees={availableAssignees} onToggle={toggleAssignee} />
             </div>
 
             <div className="space-y-1.5">

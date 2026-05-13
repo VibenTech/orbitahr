@@ -17,6 +17,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
   Circle,
   Flag,
   Plus,
@@ -24,6 +29,8 @@ import {
   Calendar,
   Tag,
   User,
+  Check,
+  ChevronDown,
 } from "lucide-react";
 
 interface StatusOption {
@@ -39,12 +46,18 @@ interface CreateTaskPayload {
   priority: string;
   dueDate?: string;
   tags: string[];
+  assignedUserIds?: string[];
 }
 
 interface PriorityOption {
   id: string;
   label: string;
   color: string;
+}
+
+interface AssigneeOption {
+  id: string;
+  name: string;
 }
 
 interface CreateTaskModalProps {
@@ -55,6 +68,7 @@ interface CreateTaskModalProps {
   initialStatus?: string;
   isSubmitting?: boolean;
   priorityOptions?: PriorityOption[];
+  availableAssignees?: AssigneeOption[];
 }
 
 function toApiStatus(status: string): string {
@@ -79,6 +93,7 @@ export function CreateTaskModal({
   initialStatus,
   isSubmitting = false,
   priorityOptions,
+  availableAssignees = [],
 }: CreateTaskModalProps) {
   const defaultPriority = priorityOptions?.[0]?.id ?? "normal"
   const [title, setTitle] = useState("");
@@ -88,7 +103,22 @@ export function CreateTaskModal({
   const [dueDate, setDueDate] = useState("");
   const [tagInput, setTagInput] = useState("");
   const [tags, setTags] = useState<string[]>([]);
-  const [assigneeName, setAssigneeName] = useState("");
+  const [selectedAssigneeIds, setSelectedAssigneeIds] = useState<string[]>([]);
+  const [assigneeSearch, setAssigneeSearch] = useState("");
+  const [assigneeOpen, setAssigneeOpen] = useState(false);
+
+  const toggleAssignee = (id: string) => {
+    setSelectedAssigneeIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const filteredAssignees = availableAssignees.filter((a) =>
+    a.name.toLowerCase().includes(assigneeSearch.toLowerCase())
+  );
+  const selectedAssignees = availableAssignees.filter((a) =>
+    selectedAssigneeIds.includes(a.id)
+  );
 
   const handleAddTag = () => {
     const trimmed = tagInput.trim();
@@ -110,6 +140,7 @@ export function CreateTaskModal({
       priority: apiPriority,
       dueDate: dueDate || undefined,
       tags,
+      assignedUserIds: selectedAssigneeIds.length > 0 ? selectedAssigneeIds : undefined,
     });
     setTitle("");
     setDescription("");
@@ -118,7 +149,8 @@ export function CreateTaskModal({
     setDueDate("");
     setTags([]);
     setTagInput("");
-    setAssigneeName("");
+    setSelectedAssigneeIds([]);
+    setAssigneeSearch("");
     onOpenChange(false);
   };
 
@@ -222,14 +254,85 @@ export function CreateTaskModal({
             </div>
             <div className="space-y-1.5">
               <label className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                <User className="h-3.5 w-3.5 text-muted-foreground" /> Assignee
+                <User className="h-3.5 w-3.5 text-muted-foreground" /> Assignees
               </label>
-              <Input
-                placeholder="Name"
-                value={assigneeName}
-                onChange={(e) => setAssigneeName(e.target.value)}
-                className="bg-surface-sunken border-border"
-              />
+              {availableAssignees.length === 0 ? (
+                <Input
+                  value=""
+                  readOnly
+                  placeholder="No members"
+                  className="bg-surface-sunken border-border text-xs text-muted-foreground"
+                />
+              ) : (
+                <Popover open={assigneeOpen} onOpenChange={setAssigneeOpen}>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className="flex min-h-9 w-full flex-wrap items-center gap-1 rounded-md border border-border bg-surface-sunken px-2.5 py-1.5 text-xs text-left hover:border-primary focus:outline-none"
+                    >
+                      {selectedAssignees.length > 0 ? (
+                        <div className="flex flex-wrap gap-1 flex-1">
+                          {selectedAssignees.map((a) => (
+                            <span
+                              key={a.id}
+                              className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary"
+                            >
+                              {a.name.split(" ")[0]}
+                              <span
+                                role="button"
+                                tabIndex={0}
+                                className="cursor-pointer"
+                                onClick={(e) => { e.stopPropagation(); toggleAssignee(a.id); }}
+                                onKeyDown={(e) => e.key === "Enter" && (e.stopPropagation(), toggleAssignee(a.id))}
+                              >
+                                <X className="h-2.5 w-2.5" />
+                              </span>
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground flex-1">Select assignees…</span>
+                      )}
+                      <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent className="p-0 w-56" align="start" sideOffset={4}>
+                    <div className="border-b border-border p-2">
+                      <Input
+                        placeholder="Search members…"
+                        value={assigneeSearch}
+                        onChange={(e) => setAssigneeSearch(e.target.value)}
+                        className="h-7 text-xs"
+                        autoFocus
+                      />
+                    </div>
+                    <div className="max-h-44 overflow-y-auto py-1">
+                      {filteredAssignees.length === 0 ? (
+                        <p className="px-3 py-2 text-xs text-muted-foreground">No members found</p>
+                      ) : (
+                        filteredAssignees.map((a) => {
+                          const selected = selectedAssigneeIds.includes(a.id);
+                          const initials = a.name.split(" ").map((n) => n[0]).join("").toUpperCase();
+                          return (
+                            <button
+                              key={a.id}
+                              type="button"
+                              onClick={() => toggleAssignee(a.id)}
+                              className="flex w-full items-center gap-2 px-3 py-1.5 text-xs hover:bg-secondary"
+                            >
+                              <div className="h-5 w-5 shrink-0 rounded-full bg-primary flex items-center justify-center text-[9px] font-bold text-primary-foreground">
+                                {initials}
+                              </div>
+                              <span className="flex-1 text-left">{a.name}</span>
+                              {selected && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              )}
             </div>
           </div>
 

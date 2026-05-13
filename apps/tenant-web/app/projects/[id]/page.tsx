@@ -209,13 +209,15 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const getTabDisplayText = (v: string) =>
     ({ overview: "Overview", kanban: "Kanban Board", list: "List View", calendar: "Calendar", settings: "Settings" }[v] ?? v)
 
+  const hideProjectHeader = selectedView === "kanban" || selectedView === "list"
+
   return (
     <div>
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <div className="bg-white border-b border-gray-200 shadow-sm">
-        <div className="container mx-auto px-6 py-6">
-          {/* Breadcrumb */}
-          <div className="flex items-center gap-2 text-sm text-gray-600 mb-4 min-w-0 overflow-hidden">
+        <div className={`container mx-auto px-6 ${hideProjectHeader ? "py-3" : "py-6"}`}>
+          {/* Breadcrumb — always visible */}
+          <div className={`flex items-center gap-2 text-sm text-gray-600 min-w-0 overflow-hidden ${hideProjectHeader ? "" : "mb-4"}`}>
             <Button asChild variant="ghost" size="sm" className="h-8 px-2 hover:bg-gray-100 flex-shrink-0">
               <Link href="/projects">
                 <ArrowLeft className="w-4 h-4 mr-1" />
@@ -231,53 +233,55 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
             <span className="font-medium text-gray-900 truncate">{project.name}</span>
           </div>
 
-          {/* Project header */}
-          <div className="flex flex-col lg:flex-row gap-6 items-start lg:items-center justify-between">
-            <div className="flex-1 min-w-0">
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900 break-words mb-2">
-                {project.name}
-              </h1>
-              <p className="text-sm sm:text-base text-gray-600 mb-4 break-words">
-                {project.description ?? "No description"}
-              </p>
-              <div className="flex flex-wrap items-center gap-3">
-                <Badge className={`${statusColor} border text-xs sm:text-sm`}>{displayStatus}</Badge>
-                {project.startDate && (
+          {/* Project header — hidden on kanban / list */}
+          {!hideProjectHeader && (
+            <div className="flex flex-col lg:flex-row gap-6 items-start lg:items-center justify-between">
+              <div className="flex-1 min-w-0">
+                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900 break-words mb-2">
+                  {project.name}
+                </h1>
+                <p className="text-sm sm:text-base text-gray-600 mb-4 break-words">
+                  {project.description ?? "No description"}
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Badge className={`${statusColor} border text-xs sm:text-sm`}>{displayStatus}</Badge>
+                  {project.startDate && (
+                    <div className="flex items-center gap-1 text-xs sm:text-sm text-gray-600">
+                      <Calendar className="w-3 h-3" />
+                      {project.startDate.slice(0, 10)}
+                      {project.endDate && ` → ${project.endDate.slice(0, 10)}`}
+                    </div>
+                  )}
                   <div className="flex items-center gap-1 text-xs sm:text-sm text-gray-600">
-                    <Calendar className="w-3 h-3" />
-                    {project.startDate.slice(0, 10)}
-                    {project.endDate && ` → ${project.endDate.slice(0, 10)}`}
+                    <Users className="w-3 h-3" />
+                    {teamMembers.length} members
                   </div>
-                )}
-                <div className="flex items-center gap-1 text-xs sm:text-sm text-gray-600">
-                  <Users className="w-3 h-3" />
-                  {teamMembers.length} members
-                </div>
-                <div className="flex items-center gap-1 text-xs sm:text-sm text-gray-600">
-                  <Target className="w-3 h-3" />
-                  {progress}% complete
+                  <div className="flex items-center gap-1 text-xs sm:text-sm text-gray-600">
+                    <Target className="w-3 h-3" />
+                    {progress}% complete
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* Actions */}
-            <div className="flex flex-wrap gap-2 w-full sm:w-auto">
-              <Button variant="outline" size="sm" onClick={() => setShowManageMembers(true)}>
-                <UserPlus className="w-4 h-4 mr-2" /> Members
-              </Button>
-              <Button variant="outline" size="sm" onClick={openEditDialog}>
-                <Edit className="w-4 h-4 mr-2" /> Edit
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="border-red-200 text-red-600 hover:bg-red-50"
-                onClick={() => setShowDeleteConfirm(true)}
-              >
-                <Trash2 className="w-4 h-4 mr-2" /> Delete
-              </Button>
+              {/* Actions */}
+              <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+                <Button variant="outline" size="sm" onClick={() => setShowManageMembers(true)}>
+                  <UserPlus className="w-4 h-4 mr-2" /> Members
+                </Button>
+                <Button variant="outline" size="sm" onClick={openEditDialog}>
+                  <Edit className="w-4 h-4 mr-2" /> Edit
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="border-red-200 text-red-600 hover:bg-red-50"
+                  onClick={() => setShowDeleteConfirm(true)}
+                >
+                  <Trash2 className="w-4 h-4 mr-2" /> Delete
+                </Button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
 

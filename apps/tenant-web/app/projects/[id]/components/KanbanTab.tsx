@@ -612,6 +612,7 @@ export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees =
         initialStatus={createTaskColumnId}
         statuses={statusOptions}
         priorityOptions={priorityOptions}
+        availableAssignees={availableAssignees}
         isSubmitting={createTask.isPending}
         onCreate={(payload) => {
           createTask.mutate({
@@ -621,6 +622,7 @@ export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees =
             priority: payload.priority,
             dueDate: payload.dueDate,
             tags: payload.tags,
+            assignedUserIds: payload.assignedUserIds,
           })
         }}
       />
