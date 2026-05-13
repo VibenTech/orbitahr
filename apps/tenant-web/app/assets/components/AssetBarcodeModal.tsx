@@ -133,15 +133,17 @@ export function AssetBarcodeModal({ open, onClose, asset }: Props) {
               </p>
             )}
 
-            {assigneeName && (
-              <>
-                <div className="w-full border-t" />
-                <p className="text-[10px] text-gray-500 text-center">
+            <div className="w-full border-t" />
+            <p className="text-[10px] text-gray-500 text-center">
+              {assigneeName ? (
+                <>
                   Assigned to: <span className="font-medium">{assigneeName}</span>
                   {department && <><br />{department}</>}
-                </p>
-              </>
-            )}
+                </>
+              ) : (
+                <span className="text-gray-400">Not assigned</span>
+              )}
+            </p>
           </div>
 
           <p className="text-[10px] text-muted-foreground text-center break-all px-2">
