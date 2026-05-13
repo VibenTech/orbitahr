@@ -185,6 +185,20 @@ for DB_NAME in "${TENANT_DB_LIST[@]}"; do
       tenant-api \
       sh -c 'bunx prisma migrate deploy --schema=/workspace/packages/prisma-tenant/schema.prisma' \
       2>&1 | tee -a "${LOG_FILE}"; then
+    # Migrations run as the shared superuser (TENANT_DB_USER), so new tables are owned
+    # by that superuser. Re-grant all tables to the per-tenant DB owner so the app user
+    # (who owns the database but not the superuser-created tables) retains access.
+    DB_OWNER=$(docker exec -e PGPASSWORD="${TENANT_DB_PASSWORD}" wsp-tenant-db psql \
+        -U "${TENANT_DB_USER}" -d "${DB_NAME}" \
+        -tAc "SELECT pg_catalog.pg_get_userbyid(d.datdba) FROM pg_catalog.pg_database d WHERE d.datname = '${DB_NAME}'" \
+        2>/dev/null | tr -d '[:space:]' || echo "")
+    if [[ -n "${DB_OWNER}" && "${DB_OWNER}" != "${TENANT_DB_USER}" ]]; then
+      docker exec -e PGPASSWORD="${TENANT_DB_PASSWORD}" wsp-tenant-db psql \
+          -U "${TENANT_DB_USER}" -d "${DB_NAME}" \
+          -c "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO \"${DB_OWNER}\"; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO \"${DB_OWNER}\";" \
+          >> "${LOG_FILE}" 2>&1 \
+          || warn "  [${DB_NAME}] Could not re-grant table permissions to '${DB_OWNER}' — app may lose access to new tables"
+    fi
     log_tenant_migrate_ok "${DB_NAME}"
     SUCCEEDED=$((SUCCEEDED + 1))
   else
