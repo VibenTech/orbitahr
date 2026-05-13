@@ -248,6 +248,19 @@ textarea.force-break {
   --chart-5: #8b5cf6;
   --font-open-sans: "Open Sans", sans-serif;
   --font-work-sans: "Work Sans", serif;
+
+  /* Task status colors */
+  --status-todo: #8B8FC7;
+  --status-in-progress: #4EADD5;
+  --status-review: #D4A843;
+  --status-done: #4CAF50;
+  --status-closed: #6B7280;
+
+  /* Task priority colors */
+  --priority-urgent: #ef4444;
+  --priority-high: #f97316;
+  --priority-normal: #3b82f6;
+  --priority-low: #6b7280;
 }
 
 @theme inline {
@@ -293,6 +306,19 @@ textarea.force-break {
   --color-sidebar-ring: var(--sidebar-ring);
   --color-surface-raised: var(--surface-raised);
   --color-surface-sunken: var(--surface-sunken);
+
+  /* Status color utilities */
+  --color-status-todo: var(--status-todo);
+  --color-status-in-progress: var(--status-in-progress);
+  --color-status-review: var(--status-review);
+  --color-status-done: var(--status-done);
+  --color-status-closed: var(--status-closed);
+
+  /* Priority color utilities */
+  --color-priority-urgent: var(--priority-urgent);
+  --color-priority-high: var(--priority-high);
+  --color-priority-normal: var(--priority-normal);
+  --color-priority-low: var(--priority-low);
 }
 
 @layer base {

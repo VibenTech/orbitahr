@@ -45,10 +45,10 @@ const statusIcon = {
 }
 
 const priorityColor: Record<UiPriority, string> = {
-  urgent: "text-priority-urgent",
-  high: "text-priority-high",
-  normal: "text-priority-normal",
-  low: "text-priority-low",
+  urgent: "#ef4444",
+  high:   "#f97316",
+  normal: "#3b82f6",
+  low:    "#6b7280",
 }
 
 const kanbanColumns: UiStatus[] = ["todo", "in-progress", "review", "done"]
@@ -179,7 +179,7 @@ function KanbanCard({ task, onSelect, isDragging }: { task: any; onSelect: (t: a
 
       <div className="mt-3 flex items-center justify-between">
         <div className="flex items-center gap-1.5">
-          <Flag className={`h-3 w-3 ${priorityColor[task.priorityUi]}`} />
+          <Flag className="h-3 w-3" style={{ color: priorityColor[task.priorityUi] }} />
           <span className="text-[11px] text-muted-foreground">{task.dueDateUi || "No due date"}</span>
         </div>
         <div className="flex -space-x-1.5">

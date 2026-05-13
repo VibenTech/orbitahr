@@ -99,19 +99,19 @@ type TaskPriorityUi = "urgent" | "high" | "normal" | "low"
 
 const TASK_META_MARKER = "\n\n---task-meta---\n"
 
-const statusConfig: Record<TaskStatusUi, { label: string; icon: typeof Circle; bgVar: string; textColor: string }> = {
-  todo:        { label: "TO DO",       icon: Circle,       bgVar: "var(--status-todo)",        textColor: "#fff" },
-  "in-progress":{ label: "IN PROGRESS",icon: Clock,        bgVar: "var(--status-in-progress)", textColor: "#fff" },
-  review:      { label: "IN REVIEW",   icon: Eye,          bgVar: "var(--status-review)",      textColor: "#000" },
-  done:        { label: "DONE",        icon: CheckCircle2, bgVar: "var(--status-done)",        textColor: "#fff" },
-  closed:      { label: "CLOSED",      icon: AlertCircle,  bgVar: "var(--status-closed)",      textColor: "#fff" },
+const statusConfig: Record<TaskStatusUi, { label: string; icon: typeof Circle; color: string; textColor: string }> = {
+  todo:          { label: "TO DO",       icon: Circle,       color: "#8B8FC7", textColor: "#fff" },
+  "in-progress": { label: "IN PROGRESS", icon: Clock,        color: "#4EADD5", textColor: "#fff" },
+  review:        { label: "IN REVIEW",   icon: Eye,          color: "#D4A843", textColor: "#000" },
+  done:          { label: "DONE",        icon: CheckCircle2, color: "#4CAF50", textColor: "#fff" },
+  closed:        { label: "CLOSED",      icon: AlertCircle,  color: "#6B7280", textColor: "#fff" },
 }
 
-const priorityConfig: Record<TaskPriorityUi, { label: string; bgVar: string; textColor: string; flagVar: string }> = {
-  urgent: { label: "Urgent", bgVar: "var(--priority-urgent)", textColor: "#fff", flagVar: "var(--priority-urgent)" },
-  high:   { label: "High",   bgVar: "var(--priority-high)",   textColor: "#000", flagVar: "var(--priority-high)"   },
-  normal: { label: "Normal", bgVar: "var(--priority-normal)", textColor: "#fff", flagVar: "var(--priority-normal)" },
-  low:    { label: "Low",    bgVar: "var(--priority-low)",    textColor: "#fff", flagVar: "var(--priority-low)"    },
+const priorityConfig: Record<TaskPriorityUi, { label: string; color: string; textColor: string }> = {
+  urgent: { label: "Urgent", color: "#ef4444", textColor: "#fff" },
+  high:   { label: "High",   color: "#f97316", textColor: "#fff" },
+  normal: { label: "Normal", color: "#3b82f6", textColor: "#fff" },
+  low:    { label: "Low",    color: "#6b7280", textColor: "#fff" },
 }
 
 function parseTaskMeta(description?: string | null): { description: string; meta: TaskMeta } {
@@ -249,7 +249,7 @@ function StatusBadge({
     <Select value={currentValue} onValueChange={onChange}>
       <SelectTrigger
         className="h-7 w-auto border border-transparent px-2.5 py-1 text-[11px] font-bold tracking-wide shadow-none"
-        style={{ backgroundColor: cfg.bgVar, color: cfg.textColor }}
+        style={{ backgroundColor: cfg.color, color: cfg.textColor }}
       >
         <span className="inline-flex items-center gap-1.5">
           <cfg.icon className="h-3.5 w-3.5" style={{ color: cfg.textColor }} />
@@ -260,7 +260,7 @@ function StatusBadge({
         {availableStatuses.map((s) => (
           <SelectItem key={s.id} value={s.id}>
             <span className="inline-flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: statusConfig[mapStatusToUi(s.id)].bgVar }} />
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: statusConfig[mapStatusToUi(s.id)].color }} />
               {s.label}
             </span>
           </SelectItem>
@@ -283,7 +283,7 @@ function PriorityFlag({
     <Select value={value.toLowerCase()} onValueChange={onChange}>
       <SelectTrigger
         className="h-8 w-auto rounded-md border border-transparent px-2.5 py-1 text-xs font-semibold shadow-none"
-        style={{ backgroundColor: cfg.bgVar, color: cfg.textColor }}
+        style={{ backgroundColor: cfg.color, color: cfg.textColor }}
       >
         <span className="inline-flex items-center gap-1.5">
           <Flag className="h-3.5 w-3.5" style={{ color: cfg.textColor }} />
@@ -291,10 +291,10 @@ function PriorityFlag({
         </span>
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="urgent"><span className="inline-flex items-center gap-2"><Flag className="h-3.5 w-3.5" style={{ color: priorityConfig.urgent.flagVar }} />Urgent</span></SelectItem>
-        <SelectItem value="high"><span className="inline-flex items-center gap-2"><Flag className="h-3.5 w-3.5" style={{ color: priorityConfig.high.flagVar }} />High</span></SelectItem>
-        <SelectItem value="normal"><span className="inline-flex items-center gap-2"><Flag className="h-3.5 w-3.5" style={{ color: priorityConfig.normal.flagVar }} />Normal</span></SelectItem>
-        <SelectItem value="low"><span className="inline-flex items-center gap-2"><Flag className="h-3.5 w-3.5" style={{ color: priorityConfig.low.flagVar }} />Low</span></SelectItem>
+        <SelectItem value="urgent"><span className="inline-flex items-center gap-2"><Flag className="h-3.5 w-3.5" style={{ color: priorityConfig.urgent.color }} />Urgent</span></SelectItem>
+        <SelectItem value="high"><span className="inline-flex items-center gap-2"><Flag className="h-3.5 w-3.5" style={{ color: priorityConfig.high.color }} />High</span></SelectItem>
+        <SelectItem value="normal"><span className="inline-flex items-center gap-2"><Flag className="h-3.5 w-3.5" style={{ color: priorityConfig.normal.color }} />Normal</span></SelectItem>
+        <SelectItem value="low"><span className="inline-flex items-center gap-2"><Flag className="h-3.5 w-3.5" style={{ color: priorityConfig.low.color }} />Low</span></SelectItem>
       </SelectContent>
     </Select>
   )
@@ -361,7 +361,7 @@ function SubtaskList({
         </Button>
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-        <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, backgroundColor: "var(--status-done)" }} />
+        <div className="h-full rounded-full bg-status-done transition-all duration-500" style={{ width: `${pct}%` }} />
       </div>
       <div className="space-y-0.5">
         {subtasks.map((st) => (
@@ -826,9 +826,8 @@ export function TaskDetailModal({
                 </div>
                 <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
                   <div
-                    className="h-full rounded-full"
-                    style={{ backgroundColor: "var(--status-in-progress)",
-                      width:
+                    className="h-full rounded-full bg-status-in-progress"
+                    style={{ width:
                         taskMeta.estimatedHours && taskMeta.estimatedHours > 0 && taskMeta.actualHours != null
                           ? `${Math.min(100, (taskMeta.actualHours / taskMeta.estimatedHours) * 100)}%`
                           : "0%",
