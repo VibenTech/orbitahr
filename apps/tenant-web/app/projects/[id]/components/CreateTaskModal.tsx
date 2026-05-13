@@ -50,14 +50,13 @@ interface CreateTaskModalProps {
   isSubmitting?: boolean;
 }
 
-const defaultStatuses = ["todo", "in-progress", "review", "done", "closed"];
-
 function toApiStatus(status: string): string {
   if (status === "in-progress") return "IN_PROGRESS";
   if (status === "review") return "REVIEW";
   if (status === "done") return "COMPLETED";
   if (status === "closed") return "CANCELLED";
-  return "TODO";
+  if (status === "todo") return "TODO";
+  return status; // custom column IDs are already the API value
 }
 
 function toApiPriority(priority: "urgent" | "high" | "normal" | "low"): string {
@@ -92,11 +91,10 @@ export function CreateTaskModal({
 
   const handleSubmit = () => {
     if (!title.trim()) return;
-    const normalizedStatus = defaultStatuses.includes(status) ? status : "todo";
     onCreate({
       title: title.trim(),
       description: description.trim() || undefined,
-      status: toApiStatus(normalizedStatus),
+      status: toApiStatus(status),
       priority: toApiPriority(priority),
       dueDate: dueDate || undefined,
       tags,

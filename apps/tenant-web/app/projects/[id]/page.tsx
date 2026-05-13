@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { apiClient } from "@/lib/api"
 import { useProjectTasks, useTaskStream } from "@/lib/hooks/use-tasks"
+import { useUser } from "@/lib/stores/auth-store"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowLeft, Calendar, Edit, FolderOpen, Loader2, Target, Trash2, UserPlus, Users } from "lucide-react"
 import Link from "next/link"
@@ -46,6 +47,8 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const { id } = use(params)
   const router = useRouter()
   const queryClient = useQueryClient()
+  const currentUser = useUser()
+  const canManageColumns = currentUser?.role === "ADMIN" || currentUser?.role === "MANAGER" || currentUser?.role === "HR"
   const [selectedView, setSelectedView] = useState("overview")
 
   // Edit dialog state
@@ -321,6 +324,8 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
               tasks={tasks}
               tasksLoading={tasksLoading}
               availableAssignees={projectAssignees}
+              kanbanColumns={project?.kanbanColumns ?? []}
+              canManageColumns={canManageColumns}
             />
           </TabsContent>
 

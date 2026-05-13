@@ -1,12 +1,35 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
-import { Loader2, Plus, MoreHorizontal, MessageSquare, Flag, CheckCircle2, Circle, Clock, Eye, AlertCircle } from "lucide-react"
+import { Input } from "@/components/ui/input"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
+  Loader2, Plus, MoreHorizontal, MessageSquare, Flag,
+  CheckCircle2, Circle, Clock, Eye, AlertCircle, Trash2, Columns3,
+} from "lucide-react"
 import { ReactNode, useMemo, useState } from "react"
-import { useCreateTask, useDeleteTask, useProjectTasks, useUpdateTask } from "@/lib/hooks/use-tasks"
+import {
+  useCreateTask, useDeleteTask, useProjectTasks, useUpdateTask,
+  useUpdateKanbanColumns, KanbanColumn,
+} from "@/lib/hooks/use-tasks"
 import { TaskDetailModal } from "./TaskDetailModal"
 import { CreateTaskModal } from "./CreateTaskModal"
-import { DndContext, DragEndEvent, DragStartEvent, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core"
+import {
+  DndContext, DragEndEvent, DragStartEvent, PointerSensor,
+  useDraggable, useDroppable, useSensor, useSensors,
+} from "@dnd-kit/core"
 import { CSS } from "@dnd-kit/utilities"
 import { cn } from "@/lib/utils"
 
@@ -15,34 +38,59 @@ interface Props {
   tasks: any[]
   tasksLoading: boolean
   availableAssignees?: { id: string; name: string }[]
+  kanbanColumns: KanbanColumn[]
+  canManageColumns?: boolean
 }
 
-type UiStatus = "todo" | "in-progress" | "review" | "done" | "closed"
+// ── Color palette ─────────────────────────────────────────────────────────────
+
+const COLOR_MAP: Record<string, string> = {
+  gray:   "#6B7280",
+  blue:   "#3b82f6",
+  green:  "#4CAF50",
+  yellow: "#D4A843",
+  orange: "#f97316",
+  red:    "#ef4444",
+  purple: "#8B8FC7",
+  pink:   "#ec4899",
+}
+
+const COLOR_OPTIONS = [
+  { name: "gray",   hex: "#6B7280" },
+  { name: "blue",   hex: "#3b82f6" },
+  { name: "green",  hex: "#4CAF50" },
+  { name: "yellow", hex: "#D4A843" },
+  { name: "orange", hex: "#f97316" },
+  { name: "red",    hex: "#ef4444" },
+  { name: "purple", hex: "#8B8FC7" },
+  { name: "pink",   hex: "#ec4899" },
+]
+
+const DEFAULT_COLUMNS: KanbanColumn[] = [
+  { id: "TODO",        label: "To Do",       color: "gray",   position: 0 },
+  { id: "IN_PROGRESS", label: "In Progress", color: "blue",   position: 1 },
+  { id: "REVIEW",      label: "Review",      color: "yellow", position: 2 },
+  { id: "COMPLETED",   label: "Done",        color: "green",  position: 3 },
+]
+
+function getColumnColor(color: string): string {
+  return COLOR_MAP[color] ?? COLOR_MAP.gray
+}
+
+function getColumnIcon(columnId: string) {
+  const map: Record<string, any> = {
+    TODO:        Circle,
+    IN_PROGRESS: Clock,
+    REVIEW:      Eye,
+    COMPLETED:   CheckCircle2,
+    CANCELLED:   AlertCircle,
+  }
+  return map[columnId] ?? Circle
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
 type UiPriority = "urgent" | "high" | "normal" | "low"
-
-const statusLabel: Record<UiStatus, string> = {
-  todo: "To Do",
-  "in-progress": "In Progress",
-  review: "In Review",
-  done: "Done",
-  closed: "Closed",
-}
-
-const statusColumnColor: Record<UiStatus, { dot: string; bar: string }> = {
-  todo: { dot: "bg-status-todo", bar: "bg-status-todo" },
-  "in-progress": { dot: "bg-status-in-progress", bar: "bg-status-in-progress" },
-  review: { dot: "bg-status-review", bar: "bg-status-review" },
-  done: { dot: "bg-status-done", bar: "bg-status-done" },
-  closed: { dot: "bg-status-closed", bar: "bg-status-closed" },
-}
-
-const statusIcon = {
-  todo: <Circle className="h-4 w-4 text-status-todo" />,
-  "in-progress": <Clock className="h-4 w-4 text-status-in-progress" />,
-  review: <Eye className="h-4 w-4 text-status-review" />,
-  done: <CheckCircle2 className="h-4 w-4 text-status-done" />,
-  closed: <AlertCircle className="h-4 w-4 text-status-closed" />,
-}
 
 const priorityColor: Record<UiPriority, string> = {
   urgent: "#ef4444",
@@ -51,47 +99,11 @@ const priorityColor: Record<UiPriority, string> = {
   low:    "#6b7280",
 }
 
-const kanbanColumns: UiStatus[] = ["todo", "in-progress", "review", "done"]
-
-const uiStatusToApi: Record<UiStatus, string> = {
-  todo: "TODO",
-  "in-progress": "IN_PROGRESS",
-  review: "REVIEW",
-  done: "COMPLETED",
-  closed: "CANCELLED",
-}
-
-function parseTaskMeta(description?: string | null) {
-  const raw = description ?? ""
-  const marker = "---task-meta---"
-  const markerIndex = raw.indexOf(marker)
-  if (markerIndex === -1) return { tags: [] as string[], subtasks: [] as any[] }
-  try {
-    const metaRaw = raw.slice(markerIndex + marker.length).trim()
-    const parsed = JSON.parse(metaRaw)
-    return {
-      tags: Array.isArray(parsed.tags) ? parsed.tags.map((t: unknown) => String(t).trim()).filter(Boolean) : [],
-      subtasks: Array.isArray(parsed.subtasks) ? parsed.subtasks : [],
-    }
-  } catch {
-    return { tags: [] as string[], subtasks: [] as any[] }
-  }
-}
-
-function mapStatus(status: string): UiStatus {
-  const v = (status ?? "").toUpperCase()
-  if (v === "IN_PROGRESS") return "in-progress"
-  if (v === "REVIEW") return "review"
-  if (v === "COMPLETED") return "done"
-  if (v === "CANCELLED") return "closed"
-  return "todo"
-}
-
 function mapPriority(priority: string): UiPriority {
   const v = (priority ?? "").toUpperCase()
   if (v === "URGENT") return "urgent"
-  if (v === "HIGH") return "high"
-  if (v === "LOW") return "low"
+  if (v === "HIGH")   return "high"
+  if (v === "LOW")    return "low"
   return "normal"
 }
 
@@ -104,11 +116,29 @@ function formatDueDate(d?: string | null) {
   }
 }
 
-function normalizeTask(t: any) {
+function parseTaskMeta(description?: string | null) {
+  const raw = description ?? ""
+  const marker = "---task-meta---"
+  const idx = raw.indexOf(marker)
+  if (idx === -1) return { tags: [] as string[], subtasks: [] as any[] }
+  try {
+    const parsed = JSON.parse(raw.slice(idx + marker.length).trim())
+    return {
+      tags: Array.isArray(parsed.tags) ? parsed.tags.map((t: unknown) => String(t).trim()).filter(Boolean) : [],
+      subtasks: Array.isArray(parsed.subtasks) ? parsed.subtasks : [],
+    }
+  } catch {
+    return { tags: [] as string[], subtasks: [] as any[] }
+  }
+}
+
+function normalizeTask(t: any, columns: KanbanColumn[]) {
   const parsed = parseTaskMeta(t.description)
+  const matchedColumn = columns.find((c) => c.id === t.status)
+  const columnId = matchedColumn?.id ?? columns[0]?.id ?? "TODO"
   return {
     ...t,
-    statusUi: mapStatus(t.status),
+    columnId,
     priorityUi: mapPriority(t.priority),
     tagsUi: t.tags?.length ? t.tags : parsed.tags,
     subtasksUi: parsed.subtasks,
@@ -121,29 +151,35 @@ function normalizeTask(t: any) {
   }
 }
 
+function generateColumnId(name: string, existing: string[]): string {
+  const base = name.toUpperCase().replace(/\s+/g, "_").replace(/[^A-Z0-9_]/g, "").slice(0, 20) || "COL"
+  let id = base
+  let suffix = 1
+  while (existing.includes(id)) {
+    id = `${base}_${suffix}`
+    suffix++
+  }
+  return id
+}
+
+// ── Sub-components ────────────────────────────────────────────────────────────
+
 function KanbanCard({ task, onSelect, isDragging }: { task: any; onSelect: (t: any) => void; isDragging: boolean }) {
   const { attributes, listeners, setNodeRef, transform, isDragging: cardDragging } = useDraggable({
     id: task.id,
-    data: { taskId: task.id, statusUi: task.statusUi as UiStatus },
+    data: { taskId: task.id, columnId: task.columnId },
   })
 
-  const style = {
-    transform: CSS.Translate.toString(transform),
-    opacity: cardDragging ? 0.45 : 1,
-  }
-  const done = task.subtasksUi.filter((s: any) => s.completed).length
+  const done  = task.subtasksUi.filter((s: any) => s.completed).length
   const total = task.subtasksUi.length
 
   return (
     <button
       ref={setNodeRef}
-      style={style}
+      style={{ transform: CSS.Translate.toString(transform), opacity: cardDragging ? 0.45 : 1 }}
       {...listeners}
       {...attributes}
-      onClick={() => {
-        if (isDragging) return
-        onSelect(task)
-      }}
+      onClick={() => { if (!isDragging) onSelect(task) }}
       className="group w-full rounded-lg border border-border bg-surface-raised p-3.5 text-left shadow-sm transition-all hover:border-primary/30 hover:shadow-md"
       type="button"
     >
@@ -194,18 +230,11 @@ function KanbanCard({ task, onSelect, isDragging }: { task: any; onSelect: (t: a
   )
 }
 
-function DroppableColumn({
-  status,
-  children,
-}: {
-  status: UiStatus
-  children: ReactNode
-}) {
+function DroppableColumn({ columnId, children }: { columnId: string; children: ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({
-    id: `column-${status}`,
-    data: { statusUi: status },
+    id: `column-${columnId}`,
+    data: { columnId },
   })
-
   return (
     <div
       ref={setNodeRef}
@@ -219,47 +248,161 @@ function DroppableColumn({
   )
 }
 
-export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees = [] }: Props) {
+// ── Add Column Dialog ─────────────────────────────────────────────────────────
+
+function AddColumnDialog({
+  open,
+  onClose,
+  existingColumns,
+  onAdd,
+  isSaving,
+}: {
+  open: boolean
+  onClose: () => void
+  existingColumns: KanbanColumn[]
+  onAdd: (column: KanbanColumn) => void
+  isSaving: boolean
+}) {
+  const [name, setName] = useState("")
+  const [color, setColor] = useState("blue")
+
+  const handleAdd = () => {
+    const trimmed = name.trim()
+    if (!trimmed) return
+    const id = generateColumnId(trimmed, existingColumns.map((c) => c.id))
+    const position = existingColumns.length
+    onAdd({ id, label: trimmed, color, position })
+    setName("")
+    setColor("blue")
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose() }}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Add Column</DialogTitle>
+          <DialogDescription>Create a new stage for this project's Kanban board.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 pt-1">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-foreground">Column Name *</label>
+            <Input
+              placeholder="e.g. QA, Staging, Blocked…"
+              value={name}
+              onChange={(e) => setName(e.target.value.slice(0, 30))}
+              onKeyDown={(e) => e.key === "Enter" && handleAdd()}
+              autoFocus
+              maxLength={30}
+            />
+            <p className="text-[11px] text-muted-foreground">{name.length}/30</p>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-foreground">Color</label>
+            <div className="flex flex-wrap gap-2">
+              {COLOR_OPTIONS.map((c) => (
+                <button
+                  key={c.name}
+                  type="button"
+                  onClick={() => setColor(c.name)}
+                  className={cn(
+                    "h-7 w-7 rounded-full border-2 transition-transform hover:scale-110",
+                    color === c.name ? "border-foreground scale-110" : "border-transparent",
+                  )}
+                  style={{ backgroundColor: c.hex }}
+                  title={c.name}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Preview */}
+          <div className="rounded-lg border border-border bg-surface-sunken p-3">
+            <div className="flex items-center gap-2">
+              <div className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: getColumnColor(color) }} />
+              <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+                {name.trim() || "Column Name"}
+              </span>
+            </div>
+            <div className="mt-2 h-[3px] w-full rounded-t-full" style={{ backgroundColor: getColumnColor(color) }} />
+          </div>
+
+          <div className="flex gap-2 pt-1">
+            <Button variant="outline" className="flex-1" onClick={onClose} disabled={isSaving}>
+              Cancel
+            </Button>
+            <Button className="flex-1" onClick={handleAdd} disabled={!name.trim() || isSaving}>
+              {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add Column"}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Main Component ────────────────────────────────────────────────────────────
+
+export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees = [], kanbanColumns, canManageColumns }: Props) {
   const { data: liveTasks = [] } = useProjectTasks(projectId)
   const sourceTasks = liveTasks.length > 0 ? liveTasks : tasks
-  const normalizedTasks = useMemo(() => sourceTasks.map(normalizeTask), [sourceTasks])
+
+  const columns: KanbanColumn[] = useMemo(
+    () => (kanbanColumns.length > 0 ? [...kanbanColumns].sort((a, b) => a.position - b.position) : DEFAULT_COLUMNS),
+    [kanbanColumns],
+  )
+
+  const normalizedTasks = useMemo(() => sourceTasks.map((t) => normalizeTask(t, columns)), [sourceTasks, columns])
+
   const [selectedTask, setSelectedTask] = useState<any | null>(null)
   const [activeDragId, setActiveDragId] = useState<string | null>(null)
   const [createTaskOpen, setCreateTaskOpen] = useState(false)
-  const [createTaskStatus, setCreateTaskStatus] = useState<UiStatus>("todo")
+  const [createTaskColumnId, setCreateTaskColumnId] = useState<string>(columns[0]?.id ?? "TODO")
+  const [addColumnOpen, setAddColumnOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<KanbanColumn | null>(null)
+
   const deleteTask = useDeleteTask(projectId)
   const createTask = useCreateTask(projectId)
   const updateTask = useUpdateTask(projectId)
+  const updateColumns = useUpdateKanbanColumns(projectId)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
 
-  const handleDragStart = (event: DragStartEvent) => {
-    setActiveDragId(String(event.active.id))
-  }
-
-  const statusOptions = [
-    { id: "todo", label: "To Do", color: "#8B8FC7" },
-    { id: "in-progress", label: "In Progress", color: "#4EADD5" },
-    { id: "review", label: "In Review", color: "#D4A843" },
-    { id: "done", label: "Done", color: "#4CAF50" },
-  ]
+  const handleDragStart = (event: DragStartEvent) => setActiveDragId(String(event.active.id))
 
   const handleDragEnd = (event: DragEndEvent) => {
     setActiveDragId(null)
-    if (!event.over) return
-
-    const overStatus = event.over.data.current?.statusUi as UiStatus | undefined
+    const overColumnId = event.over?.data.current?.columnId as string | undefined
+    if (!overColumnId) return
     const taskId = String(event.active.id)
-    if (!overStatus) return
-
     const draggedTask = normalizedTasks.find((t: any) => t.id === taskId)
-    if (!draggedTask) return
-    if (draggedTask.statusUi === overStatus) return
-
-    updateTask.mutate({
-      taskId,
-      data: { status: uiStatusToApi[overStatus] },
-    })
+    if (!draggedTask || draggedTask.columnId === overColumnId) return
+    updateTask.mutate({ taskId, data: { status: overColumnId } })
   }
+
+  const handleAddColumn = (newColumn: KanbanColumn) => {
+    const updated = [...columns, newColumn].map((c, i) => ({ ...c, position: i }))
+    updateColumns.mutate(updated, { onSuccess: () => setAddColumnOpen(false) })
+  }
+
+  const handleDeleteColumn = (column: KanbanColumn) => {
+    const tasksInColumn = normalizedTasks.filter((t: any) => t.columnId === column.id)
+    if (tasksInColumn.length > 0) {
+      setDeleteTarget(column)
+      return
+    }
+    const updated = columns.filter((c) => c.id !== column.id).map((c, i) => ({ ...c, position: i }))
+    updateColumns.mutate(updated)
+  }
+
+  const statusOptions = useMemo(
+    () => columns.map((c) => ({ id: c.id, label: c.label, color: getColumnColor(c.color) })),
+    [columns],
+  )
+
+  const availableStatuses = useMemo(
+    () => columns.map((c) => ({ id: c.id, label: c.label.toUpperCase() })),
+    [columns],
+  )
 
   if (tasksLoading) {
     return (
@@ -273,49 +416,62 @@ export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees =
     <div className="space-y-4">
       <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
         <div className="flex gap-4 overflow-x-auto pb-4">
-          {kanbanColumns.map((status) => {
-            const col = statusColumnColor[status]
-            const columnTasks = normalizedTasks.filter((t: any) => t.statusUi === status)
+          {columns.map((col) => {
+            const colColor = getColumnColor(col.color)
+            const colTasks = normalizedTasks.filter((t: any) => t.columnId === col.id)
+            const Icon = getColumnIcon(col.id)
+            const isDefault = ["TODO", "IN_PROGRESS", "REVIEW", "COMPLETED", "CANCELLED"].includes(col.id)
+
             return (
-              <div key={status} className="flex w-[300px] flex-shrink-0 flex-col">
+              <div key={col.id} className="flex w-[300px] flex-shrink-0 flex-col">
                 <div className="mb-3 flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <div className={`h-2.5 w-2.5 rounded-full ${col.dot}`} />
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">{statusLabel[status]}</h3>
+                    <Icon className="h-4 w-4" style={{ color: colColor }} />
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">{col.label}</h3>
                     <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-secondary px-1.5 text-[10px] font-semibold text-muted-foreground">
-                      {columnTasks.length}
+                      {colTasks.length}
                     </span>
                   </div>
                   <div className="flex items-center gap-0.5">
                     <button
                       className="rounded p-1 text-muted-foreground/50 transition-colors hover:bg-secondary hover:text-muted-foreground"
                       type="button"
-                      onClick={() => {
-                        setCreateTaskStatus(status)
-                        setCreateTaskOpen(true)
-                      }}
+                      onClick={() => { setCreateTaskColumnId(col.id); setCreateTaskOpen(true) }}
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
-                    <button className="rounded p-1 text-muted-foreground/50 transition-colors hover:bg-secondary hover:text-muted-foreground" type="button">
-                      <MoreHorizontal className="h-3.5 w-3.5" />
-                    </button>
+                    {canManageColumns && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button className="rounded p-1 text-muted-foreground/50 transition-colors hover:bg-secondary hover:text-muted-foreground" type="button">
+                            <MoreHorizontal className="h-3.5 w-3.5" />
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-40">
+                          <DropdownMenuItem
+                            className="gap-2 text-destructive focus:text-destructive"
+                            disabled={columns.length <= 1}
+                            onClick={() => handleDeleteColumn(col)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Delete column
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
                   </div>
                 </div>
 
-                <div className={`h-[3px] w-full rounded-t-xl ${col.bar}`} />
+                <div className="h-[3px] w-full rounded-t-xl" style={{ backgroundColor: colColor }} />
 
-                <DroppableColumn status={status}>
-                  {columnTasks.map((task: any) => (
+                <DroppableColumn columnId={col.id}>
+                  {colTasks.map((task: any) => (
                     <KanbanCard key={task.id} task={task} onSelect={setSelectedTask} isDragging={!!activeDragId} />
                   ))}
                   <button
                     className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-muted-foreground/20 py-2.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
                     type="button"
-                    onClick={() => {
-                      setCreateTaskStatus(status)
-                      setCreateTaskOpen(true)
-                    }}
+                    onClick={() => { setCreateTaskColumnId(col.id); setCreateTaskOpen(true) }}
                   >
                     <Plus className="h-3.5 w-3.5" /> Add task
                   </button>
@@ -323,6 +479,22 @@ export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees =
               </div>
             )
           })}
+
+          {/* Add Column button */}
+          {canManageColumns && (
+            <div className="flex w-[240px] flex-shrink-0 flex-col">
+              <div className="mb-3 h-5" />
+              <div className="h-[3px] w-full rounded-t-xl bg-transparent" />
+              <button
+                type="button"
+                onClick={() => setAddColumnOpen(true)}
+                className="flex flex-1 min-h-[120px] flex-col items-center justify-center gap-2 rounded-b-xl border border-dashed border-muted-foreground/25 bg-surface-sunken text-muted-foreground transition-colors hover:border-primary/40 hover:bg-accent/20 hover:text-primary"
+              >
+                <Columns3 className="h-5 w-5" />
+                <span className="text-xs font-medium">Add Column</span>
+              </button>
+            </div>
+          )}
         </div>
       </DndContext>
 
@@ -332,6 +504,7 @@ export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees =
         onClose={() => setSelectedTask(null)}
         projectId={projectId}
         availableAssignees={availableAssignees}
+        availableStatuses={availableStatuses}
         onDelete={(taskId) => {
           deleteTask.mutate(taskId)
           setSelectedTask(null)
@@ -341,7 +514,7 @@ export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees =
       <CreateTaskModal
         open={createTaskOpen}
         onOpenChange={setCreateTaskOpen}
-        initialStatus={createTaskStatus}
+        initialStatus={createTaskColumnId}
         statuses={statusOptions}
         isSubmitting={createTask.isPending}
         onCreate={(payload) => {
@@ -355,6 +528,31 @@ export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees =
           })
         }}
       />
+
+      <AddColumnDialog
+        open={addColumnOpen}
+        onClose={() => setAddColumnOpen(false)}
+        existingColumns={columns}
+        onAdd={handleAddColumn}
+        isSaving={updateColumns.isPending}
+      />
+
+      {/* Delete blocked dialog — column has tasks */}
+      <Dialog open={!!deleteTarget} onOpenChange={(o) => { if (!o) setDeleteTarget(null) }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Cannot Delete Column</DialogTitle>
+            <DialogDescription>
+              <strong>{deleteTarget?.label}</strong> still has{" "}
+              {normalizedTasks.filter((t: any) => t.columnId === deleteTarget?.id).length} task(s).
+              Move or delete all tasks in this column before removing it.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end pt-2">
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>Got it</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
