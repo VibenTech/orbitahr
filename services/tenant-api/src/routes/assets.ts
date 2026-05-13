@@ -4,6 +4,9 @@ import * as assetController from '../controllers/assetController';
 
 const router = Router();
 
+// Public — no auth required, tenant DB still available via middleware
+router.get('/public/tag/:assetTag', assetController.getAssetPublic);
+
 router.use(authenticateToken as any);
 
 // All authenticated users can list and view (controller enforces employee filtering)

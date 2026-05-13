@@ -98,6 +98,33 @@ export async function listAssets(filters: AssetFilters, db: PrismaClient) {
   };
 }
 
+export async function getAssetByTag(assetTag: string, db: PrismaClient) {
+  const db_ = db as any;
+  const asset = await db_.asset.findFirst({
+    where: { assetTag },
+    select: {
+      assetTag: true,
+      name: true,
+      category: true,
+      description: true,
+      condition: true,
+      status: true,
+      location: true,
+      serialNumber: true,
+      assignedAt: true,
+      assignedTo: {
+        select: {
+          firstName: true,
+          lastName: true,
+          department: { select: { name: true } },
+        },
+      },
+    },
+  });
+  if (!asset) throw new Error('Asset not found');
+  return asset;
+}
+
 export async function getAsset(id: string, db: PrismaClient) {
   const db_ = db as any;
   const asset = await db_.asset.findUnique({

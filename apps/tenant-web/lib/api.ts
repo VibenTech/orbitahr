@@ -1634,6 +1634,10 @@ class ApiClient {
   async deleteAsset(id: string): Promise<ApiResponse<any>> {
     return this.request(`/api/assets/${id}`, { method: 'DELETE' });
   }
+
+  async getPublicAssetByTag(assetTag: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/assets/public/tag/${encodeURIComponent(assetTag)}`);
+  }
 }
 
 // Create and export API client instance

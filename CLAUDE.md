@@ -27,6 +27,14 @@ packages/
 ## Critical: Use Bun, Not Node/npm/pnpm
 - Always use `bun` / `bunx` — never `node`, `npm`, `npx`, or `pnpm`
 - Exception: Next.js standalone server (`node server.js`) in Docker images
+- Bun is installed at `~/.bun/bin/bun` on this server — add to PATH if needed: `export PATH="$HOME/.bun/bin:$PATH"`
+
+## Critical: Before Every Git Push — Delete node_modules
+Before committing and pushing code, always remove `node_modules` directories to keep the repository clean:
+```bash
+find . -name "node_modules" -type d -prune -exec rm -rf {} + 2>/dev/null || true
+```
+Run this from the repo root before `git add` / `git push`. Never commit `node_modules`.
 
 ## Build & Dev Commands
 

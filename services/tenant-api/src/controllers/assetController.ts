@@ -121,3 +121,15 @@ export const getStats = async (req: Request, res: Response): Promise<void> => {
     res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
   }
 };
+
+export const getAssetPublic = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const assetTag = req.params['assetTag'] as string;
+    const asset = await assetService.getAssetByTag(assetTag, db);
+    res.json({ success: true, data: asset });
+  } catch (err) {
+    const status = err instanceof Error && err.message === 'Asset not found' ? 404 : 500;
+    res.status(status).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+  }
+};
