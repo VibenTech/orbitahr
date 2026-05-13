@@ -6,6 +6,7 @@ export interface CreatePositionData {
   title: string;
   description?: string;
   departmentId?: string;
+  permissions?: string[];
 }
 
 export interface UpdatePositionData {
@@ -13,6 +14,7 @@ export interface UpdatePositionData {
   description?: string;
   departmentId?: string;
   isActive?: boolean;
+  permissions?: string[];
 }
 
 export interface PositionFilters {
@@ -32,7 +34,13 @@ export class PositionService {
     if (existing) return { success: false, message: 'Position with this title already exists' };
 
     const position = await db.position.create({
-      data: { title: data.title, description: data.description, departmentId: data.departmentId, isActive: true },
+      data: {
+        title: data.title,
+        description: data.description,
+        departmentId: data.departmentId,
+        permissions: data.permissions ?? [],
+        isActive: true,
+      },
       include: POS_INCLUDE as any,
     });
     return { success: true, message: 'Position created successfully', data: position };
@@ -95,6 +103,7 @@ export class PositionService {
       ...(data.description !== undefined && { description: data.description }),
       ...(data.departmentId !== undefined && { departmentId: data.departmentId }),
       ...(data.isActive !== undefined && { isActive: data.isActive }),
+      ...(data.permissions !== undefined && { permissions: data.permissions }),
     };
 
     const updated = await db.position.update({ where: { id: positionId }, data: updateData, include: POS_INCLUDE as any });

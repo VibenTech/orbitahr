@@ -36,6 +36,7 @@ export interface User {
   firstName: string;
   lastName: string;
   role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
+  permissions: string[];
   avatar?: string;
   departmentId?: string;
   positionId?: string;

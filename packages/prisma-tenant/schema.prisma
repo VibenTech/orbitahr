@@ -195,6 +195,7 @@ model Position {
   title        String
   description  String?
   departmentId String?
+  permissions  String[]    @default([])
   isActive     Boolean     @default(true)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt

@@ -2,12 +2,50 @@ import type { PrismaClient } from '@prisma/tenant-client';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { config } from '../config/server';
+import { UserRole } from '../types';
 import type {
     AuthResponse,
     CreateUserRequest,
     JWTPayload,
     LoginRequest,
 } from '../types';
+
+// Base permissions granted by role alone — position.permissions are merged on top
+const BASE_ROLE_PERMISSIONS: Record<string, string[]> = {
+  [UserRole.ADMIN]: [
+    'employees:manage',
+    'attendance:view_own', 'attendance:view_team', 'attendance:view_all',
+    'attendance:approve_team', 'attendance:approve_all',
+    'leave:view_own', 'leave:view_team', 'leave:view_all',
+    'leave:approve_team', 'leave:approve_all',
+    'payroll:view_own', 'payroll:view_team', 'payroll:view_all', 'payroll:manage',
+    'jobs:manage', 'settings:manage', 'projects:manage', 'assets:manage', 'team:view',
+  ],
+  [UserRole.HR]: [
+    'employees:manage',
+    'attendance:view_own', 'attendance:view_all', 'attendance:approve_all',
+    'leave:view_own', 'leave:view_all', 'leave:approve_all',
+    'payroll:view_own', 'payroll:view_all', 'payroll:manage',
+    'jobs:manage', 'projects:view', 'assets:manage', 'team:view',
+  ],
+  [UserRole.MANAGER]: [
+    'attendance:view_own', 'attendance:view_team', 'attendance:approve_team',
+    'leave:view_own', 'leave:view_team', 'leave:approve_team',
+    'payroll:view_own', 'payroll:view_team',
+    'projects:manage', 'assets:view', 'team:view',
+  ],
+  [UserRole.EMPLOYEE]: [
+    'attendance:view_own',
+    'leave:view_own',
+    'payroll:view_own',
+    'projects:view', 'assets:view',
+  ],
+};
+
+function computePermissions(role: string, positionPermissions: string[]): string[] {
+  const base = BASE_ROLE_PERMISSIONS[role] ?? [];
+  return [...new Set([...base, ...positionPermissions])];
+}
 
 export class AuthService {
   // ── Token ──────────────────────────────────────────────────────────────────
@@ -36,6 +74,7 @@ export class AuthService {
       select: {
         id: true, email: true, password: true, firstName: true, lastName: true,
         role: true, departmentId: true, positionId: true, avatar: true, isActive: true,
+        position: { select: { permissions: true } },
       },
     });
 
@@ -52,8 +91,14 @@ export class AuthService {
       tenantSlug,
     });
 
-    const { password: _, ...userWithoutPassword } = user;
-    return { user: userWithoutPassword, token };
+    const { password: _, position, ...userWithoutPassword } = user;
+    return {
+      user: {
+        ...userWithoutPassword,
+        permissions: computePermissions(user.role, position?.permissions ?? []),
+      },
+      token,
+    };
   }
 
   // ── Create user (admin/HR) ─────────────────────────────────────────────────
@@ -110,11 +155,17 @@ export class AuthService {
         positionId: true, salary: true,
         department: { select: { id: true, name: true } },
         manager: { select: { id: true, firstName: true, lastName: true, email: true } },
+        position: { select: { id: true, title: true, permissions: true } },
       },
     });
 
     if (!user) throw new Error('User not found');
-    return user;
+    const { position, ...rest } = user;
+    return {
+      ...rest,
+      position: position ? { id: position.id, title: position.title } : null,
+      permissions: computePermissions(user.role, position?.permissions ?? []),
+    };
   }
 
   async updateUserProfile(userId: string, updateData: Record<string, unknown>, db: PrismaClient) {

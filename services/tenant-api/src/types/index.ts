@@ -101,6 +101,7 @@ export interface AuthResponse {
     departmentId?: string | null;
     positionId?: string | null;
     avatar?: string | null;
+    permissions: string[];
   };
   token: string;
 }
