@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation"
 import { DashboardLayout } from "./responsive-sidebar"
+import { PageTransition } from "@/components/motion/page-transition"
 
 interface ConditionalDashboardLayoutProps {
   children: React.ReactNode
@@ -10,7 +11,6 @@ interface ConditionalDashboardLayoutProps {
 export function ConditionalDashboardLayout({ children }: ConditionalDashboardLayoutProps) {
   const pathname = usePathname()
 
-  // Define routes that should use the dashboard layout
   const dashboardRoutes = [
     '/dashboard',
     '/employees',
@@ -24,19 +24,18 @@ export function ConditionalDashboardLayout({ children }: ConditionalDashboardLay
     '/dev-test',
     '/settings',
     '/profile',
-    '/team'
+    '/team',
   ]
 
-  // Check if current path should use dashboard layout
-  const shouldUseDashboardLayout = dashboardRoutes.some(route =>
-    pathname.startsWith(route)
-  )
+  const shouldUseDashboardLayout = dashboardRoutes.some((route) => pathname.startsWith(route))
 
-  // If it's a dashboard route, wrap with DashboardLayout
   if (shouldUseDashboardLayout) {
-    return <DashboardLayout>{children}</DashboardLayout>
+    return (
+      <DashboardLayout>
+        <PageTransition>{children}</PageTransition>
+      </DashboardLayout>
+    )
   }
 
-  // Otherwise, return children without dashboard layout
-  return <>{children}</>
+  return <PageTransition>{children}</PageTransition>
 }
