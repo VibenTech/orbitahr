@@ -98,10 +98,26 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
   const [rejectionReason, setRejectionReason] = useState("")
   const [isApproving, setIsApproving] = useState(false)
   const [isRejecting, setIsRejecting] = useState(false)
-  
+
   const user = useUser()
   const approveMutation = useApproveLeaveRequest()
   const rejectMutation = useRejectLeaveRequest()
+
+  const hasAssignedManager = Boolean(leaveRequest?.employee?.managerId)
+  const { data: approvalPolicy } = useQuery({
+    queryKey: ["leave-approval-policy"],
+    queryFn: async () => {
+      const res = await apiClient.getLeaveApprovalPolicy()
+      return res.success && res.data
+        ? res.data
+        : {
+            requireManagerLeaveApproval: true,
+            requireHrLeaveApproval: true,
+            requireAdminLeaveApproval: false,
+          }
+    },
+  })
+  const requiresAdminApproval = approvalPolicy?.requireAdminLeaveApproval ?? false
 
   if (!leaveRequest) return null
 
@@ -129,22 +145,6 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
       return 1
     }
   }
-
-  const hasAssignedManager = Boolean(leaveRequest.employee?.managerId)
-  const { data: approvalPolicy } = useQuery({
-    queryKey: ["leave-approval-policy"],
-    queryFn: async () => {
-      const res = await apiClient.getLeaveApprovalPolicy()
-      return res.success && res.data
-        ? res.data
-        : {
-            requireManagerLeaveApproval: true,
-            requireHrLeaveApproval: true,
-            requireAdminLeaveApproval: false,
-          }
-    },
-  })
-  const requiresAdminApproval = approvalPolicy?.requireAdminLeaveApproval ?? false
 
   const getStatusBadge = (status: string) => {
     switch (status) {

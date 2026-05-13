@@ -259,12 +259,17 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
   }
 
   // Format date
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    })
+  const formatDate = (dateString: string | undefined | null) => {
+    if (!dateString) return 'N/A'
+    try {
+      return new Date(dateString).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+      })
+    } catch {
+      return 'Invalid Date'
+    }
   }
 
   // Calculate days
@@ -699,7 +704,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                               {request.employee?.firstName || 'Unknown'} {request.employee?.lastName || 'User'}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {request.employee.email}
+                              {request.employee?.email}
                             </div>
                           </TableCell>
                           <TableCell>
@@ -879,7 +884,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                               {request.employee?.firstName || 'Unknown'} {request.employee?.lastName || 'User'}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {request.employee.email}
+                              {request.employee?.email}
                             </div>
                           </TableCell>
                           <TableCell>
@@ -961,7 +966,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                               {request.employee?.firstName || 'Unknown'} {request.employee?.lastName || 'User'}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {request.employee.email}
+                              {request.employee?.email}
                             </div>
                           </TableCell>
                           <TableCell>
