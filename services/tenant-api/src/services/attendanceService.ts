@@ -98,12 +98,11 @@ export class AttendanceService {
   ): Promise<PaginatedResponse<any>> {
     try {
       const where: Prisma.AttendanceWhereInput = {
+        user: {
+          isActive: true,
+          ...(filters.departmentId && { departmentId: filters.departmentId })
+        },
         ...(filters.userId && { userId: filters.userId }),
-        ...(filters.departmentId && {
-          user: {
-            departmentId: filters.departmentId
-          }
-        }),
         ...(filters.status && { status: filters.status as any }),
         ...(filters.dateFrom && {
           date: {
@@ -601,7 +600,8 @@ export class AttendanceService {
           date: {
             gte: startDate,
             lte: endDate
-          }
+          },
+          user: { isActive: true }
         },
         _count: {
           status: true
@@ -613,7 +613,8 @@ export class AttendanceService {
           date: {
             gte: startDate,
             lte: endDate
-          }
+          },
+          user: { isActive: true }
         }
       });
 

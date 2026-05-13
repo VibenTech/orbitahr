@@ -272,7 +272,9 @@ export class EnhancedAttendanceController {
       const skip = (parseInt(page as string) - 1) * parseInt(limit as string);
       const take = parseInt(limit as string);
 
-      const where: Record<string, unknown> = {};
+      const where: Record<string, unknown> = {
+        user: { isActive: true }
+      };
 
       if (userId) {
         where['userId'] = userId;
@@ -360,22 +362,23 @@ export class EnhancedAttendanceController {
       const stats = await db.attendance.groupBy({
         by: ['status'],
         where: {
-          date: { gte: start, lte: end }
+          date: { gte: start, lte: end },
+          user: { isActive: true }
         },
         _count: { status: true }
       });
 
-      const totalEmployees = await db.user.count({ where: {} });
+      const totalEmployees = await db.user.count({ where: { isActive: true } });
 
       const todayStart = new Date(new Date().setHours(0, 0, 0, 0));
       const todayEnd = new Date(new Date().setHours(23, 59, 59, 999));
 
       const presentToday = await db.attendance.count({
-        where: { date: { gte: todayStart, lt: todayEnd }, status: 'PRESENT' }
+        where: { date: { gte: todayStart, lt: todayEnd }, status: 'PRESENT', user: { isActive: true } }
       });
 
       const lateToday = await db.attendance.count({
-        where: { date: { gte: todayStart, lt: todayEnd }, status: 'LATE' }
+        where: { date: { gte: todayStart, lt: todayEnd }, status: 'LATE', user: { isActive: true } }
       });
 
       const absentToday = totalEmployees - presentToday - lateToday;
