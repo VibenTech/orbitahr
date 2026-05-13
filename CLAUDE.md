@@ -36,14 +36,43 @@ find . -name "node_modules" -type d -prune -exec rm -rf {} + 2>/dev/null || true
 ```
 Run this from the repo root before `git add` / `git push`. Never commit `node_modules`.
 
+## Critical: Database Changes Always Require Migrations
+
+**Never use `prisma db push` for schema changes.** Always create a named migration so the change is tracked, reviewable, and safely replayable on production.
+
+### Tenant DB (packages/prisma-tenant)
+```bash
+cd packages/prisma-tenant
+bun x prisma migrate dev --name <descriptive_name>   # creates migration + applies it locally
+bun x prisma generate                                 # regenerate client after schema change
+```
+
+### Master DB (packages/prisma-master)
+```bash
+cd packages/prisma-master
+bun x prisma migrate dev --name <descriptive_name>
+bun x prisma generate
+```
+
+Migration naming convention — use snake_case, describe what changed:
+```
+add_task_priorities_to_project
+change_task_priority_to_string
+add_kanban_columns_json_field
+```
+
+Migration files live in `packages/prisma-tenant/migrations/` and `packages/prisma-master/migrations/` and must be committed with the schema change.
+
+**`prisma db push` is banned** — it skips the migration history, making it impossible to safely apply changes to other tenant DBs or roll back.
+
 ## Build & Dev Commands
 
 ### tenant-api (`cd services/tenant-api`)
 ```bash
 bun run dev          # dev server with hot reload (port 4002)
 bun run start        # production
-bunx prisma generate # generate Prisma client
-bunx prisma db push  # push schema to DB
+bun x prisma generate                              # regenerate Prisma client
+bun x prisma migrate dev --name <name>            # create + apply a migration (preferred)
 bun run db:seed      # seed demo data
 bun run db:setup     # full DB setup
 ```
