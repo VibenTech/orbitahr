@@ -38,43 +38,74 @@ Run this from the repo root before `git add` / `git push`. Never commit `node_mo
 
 ## Critical: Database Changes Always Require Migrations
 
-**Never use `prisma db push` for schema changes.** Always create a named migration so the change is tracked, reviewable, and safely replayable on production.
+**Never use `prisma db push` for schema changes.** Always create a named migration so the change is tracked, reviewable, and safely replayable across every tenant DB and production.
 
-### Tenant DB (packages/prisma-tenant)
+### How migrations run per environment
+
+| Environment | Who runs migrations | How |
+|---|---|---|
+| **development** | Automatic on server start | `server.ts` calls `prisma migrate deploy` before Express starts, gated on `NODE_ENV === 'development'` |
+| **production** | CI/CD pipeline only | `migrate.yml` triggers `infra/scripts/migrate.sh` via SSH when migration files are pushed to `main` |
+
+### Development flow — when you change the schema
+
 ```bash
-cd packages/prisma-tenant
-bun x prisma migrate dev --name <descriptive_name>   # creates migration + applies it locally
-bun x prisma generate                                 # regenerate client after schema change
+# 1. Edit packages/prisma-tenant/schema.prisma (or prisma-master)
+
+# 2. Create a named migration — generates SQL + applies it to local dev DB
+cd services/tenant-api
+bun run db:migrate:new  # wraps: prisma migrate dev (prompts for migration name)
+
+# 3. Regenerate the Prisma client
+bun run db:generate
+
+# 4. Commit BOTH the schema AND the new migrations/ folder
+git add packages/prisma-tenant/migrations/ packages/prisma-tenant/schema.prisma
 ```
 
+The next time any developer runs `bun run dev`, `server.ts` automatically applies pending
+migrations to their local DB — no manual steps needed.
+
+### Production flow — automatic via CI/CD
+
+- `migrate.yml` fires when a migration file is pushed to `main`
+- It SSHs into the VPS and runs `infra/scripts/migrate.sh`
+- `migrate.sh` runs `prisma migrate deploy` on the master DB and **every** tenant DB
+- No manual intervention required
+
 ### Master DB (packages/prisma-master)
+
 ```bash
 cd packages/prisma-master
 bun x prisma migrate dev --name <descriptive_name>
 bun x prisma generate
 ```
 
-Migration naming convention — use snake_case, describe what changed:
+### Migration naming — snake_case, describe the change
+
 ```
 add_task_priorities_to_project
 change_task_priority_to_string
 add_kanban_columns_json_field
 ```
 
-Migration files live in `packages/prisma-tenant/migrations/` and `packages/prisma-master/migrations/` and must be committed with the schema change.
+Migration files in `packages/prisma-tenant/migrations/` and `packages/prisma-master/migrations/`
+**must be committed alongside the schema change** — never one without the other.
 
-**`prisma db push` is banned** — it skips the migration history, making it impossible to safely apply changes to other tenant DBs or roll back.
+**`prisma db push` is permanently banned** — it skips migration history, making changes
+impossible to replay on other tenant DBs or roll back safely.
 
 ## Build & Dev Commands
 
 ### tenant-api (`cd services/tenant-api`)
 ```bash
-bun run dev          # dev server with hot reload (port 4002)
-bun run start        # production
-bun x prisma generate                              # regenerate Prisma client
-bun x prisma migrate dev --name <name>            # create + apply a migration (preferred)
-bun run db:seed      # seed demo data
-bun run db:setup     # full DB setup
+bun run dev                  # dev server — auto-runs pending migrations first (NODE_ENV=development)
+bun run start                # production start — migrations handled by CI/CD, not here
+bun run db:migrate:new       # create a new named migration from schema drift (interactive)
+bun run db:migrate:deploy    # apply pending migrations manually (non-interactive)
+bun run db:generate          # regenerate Prisma client after schema change
+bun run db:seed              # seed demo data
+bun run db:setup             # full DB setup
 ```
 
 ### platform-api / provisioning-engine

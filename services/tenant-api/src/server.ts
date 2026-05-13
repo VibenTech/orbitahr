@@ -1,9 +1,35 @@
+import path from 'node:path';
 import app from './app';
 import { config } from './config/server';
 import { cronJobManager } from './jobs/cron-setup';
 
+// In development: apply any pending Prisma migrations before Express starts.
+// In production:  CI/CD handles migrations via migrate.yml → infra/scripts/migrate.sh.
+async function applyMigrationsIfDev() {
+  if (config.nodeEnv !== 'development') return;
+
+  // import.meta.dir = services/tenant-api/src
+  // → ../../../packages/prisma-tenant/schema.prisma
+  const schemaPath = path.join(import.meta.dir, '../../../packages/prisma-tenant/schema.prisma');
+
+  console.log('🗄️  Applying pending tenant DB migrations (development)...');
+
+  const result = Bun.spawnSync(
+    ['bun', 'x', 'prisma', 'migrate', 'deploy', `--schema=${schemaPath}`],
+    { stdout: 'inherit', stderr: 'inherit' },
+  );
+
+  if (result.exitCode !== 0) {
+    console.error('❌ Migration failed — fix the migration before starting the server.');
+    process.exit(1);
+  }
+
+  console.log('✅ Tenant DB migrations up to date\n');
+}
+
 const startServer = async () => {
   try {
+    await applyMigrationsIfDev();
     console.log('🔍 Starting server initialization...\n');
 
     // Start server
