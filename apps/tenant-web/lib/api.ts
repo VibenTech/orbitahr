@@ -1226,6 +1226,28 @@ class ApiClient {
     return this.request('/api/payroll-settings/check-generation');
   }
 
+  /** Public career-site API (authenticated HR/Admin): integration secret metadata. */
+  async getJobBoardSettings(): Promise<
+    ApiResponse<{
+      applySecretConfigured: boolean
+      applySecretPrefix: string | null
+      applySecretIssuedAt: string | null
+    }>
+  > {
+    return this.request('/api/settings/job-board')
+  }
+
+  /** Returns one-time plaintext `applySecret` — store server-side only. */
+  async rotateJobBoardApplySecret(): Promise<
+    ApiResponse<{
+      applySecret: string
+      applySecretPrefix: string | null
+      applySecretIssuedAt: string | null
+    }>
+  > {
+    return this.request('/api/settings/job-board/rotate-apply-secret', { method: 'POST' })
+  }
+
   // Job Management API methods
   async getJobs(query: {
     status?: string;

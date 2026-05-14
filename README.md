@@ -156,6 +156,28 @@ See [.env.example](.env.example) for all variables. Required secrets:
 | `RESEND_API_KEY` | Resend email API key (demo request notifications) |
 | `PLATFORM_NOTIFY_EMAIL` | Email address to notify on new demo requests |
 
+### Public job board API (embedding careers on external sites)
+
+Tenant API exposes rate-limited, **GET-only** listings at `/api/public/jobs/v1/...`, plus **`POST /api/public/jobs/v1/applications`** protected by a per-tenant **apply secret** (rotate from **Jobs → Career API** in tenant-web when `recruitment` is enabled).
+
+| Variable | Where | Purpose |
+|---|---|---|
+| `TRUST_PROXY_HOPS` | **tenant-api** | How many reverse-proxy hops Express trusts (`X-Forwarded-*`) when deriving the client IP for rate limits. Default `1` (one proxy, e.g. Caddy). |
+| `NEXT_PUBLIC_TENANT_JOB_API_BASE` | **tenant-web** (build-time) | Optional absolute base URL for docs/snippets in the Career API panel (e.g. `https://api.demo.worksyncpro.com`). Omit to use the browser origin (same host as the HR app). **Next.js inlines `NEXT_PUBLIC_*` at build time**—set it before `bun run build` / image build. |
+
+Example (local dev, career page on the same host as tenant-web):
+
+```bash
+# .env — no extra vars needed; panel uses https://<slug>.localhost or your dev host.
+```
+
+Example (external marketing site calling the tenant API directly):
+
+```bash
+# tenant-web .env at build time (or Docker build ARG before `bun run build`)
+NEXT_PUBLIC_TENANT_JOB_API_BASE=https://api.acme.worksyncpro.com
+```
+
 ---
 
 ## Key flows

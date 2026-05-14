@@ -539,6 +539,19 @@ model PayrollSettings {
   @@map("payroll_settings")
 }
 
+/// Single-row settings for the public career-site API (integrations).
+model JobBoardSettings {
+  id                        String    @id @default("default")
+  applicationSecretHash     String?   @map("application_secret_hash")
+  applicationSecretIssuedAt DateTime? @map("application_secret_issued_at")
+  /// First characters of last issued secret (for UI identification only — not cryptographic).
+  applySecretPrefix       String?   @map("apply_secret_prefix")
+  createdAt               DateTime  @default(now()) @map("created_at")
+  updatedAt                 DateTime  @updatedAt @map("updated_at")
+
+  @@map("job_board_settings")
+}
+
 model Job {
   id              String           @id @default(uuid())
   title           String

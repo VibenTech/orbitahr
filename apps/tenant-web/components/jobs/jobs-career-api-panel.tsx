@@ -1,0 +1,261 @@
+"use client"
+
+import { useCallback, useEffect, useState } from "react"
+import Link from "next/link"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import { Textarea } from "@/components/ui/textarea"
+import { useUser } from "@/lib/stores/auth-store"
+import { apiClient } from "@/lib/api"
+import { useTenantFeatures } from "@/hooks/use-feature-flag"
+import { toast } from "sonner"
+import { ClipboardCheck, Copy, ExternalLink, KeyRound } from "lucide-react"
+import { toastErrorWithCause } from "@/lib/toast-errors"
+
+export function JobsCareerApiPanel() {
+  const user = useUser()
+  const { features, isLoaded } = useTenantFeatures()
+  const [slug, setSlug] = useState<string | null>(null)
+  const [applyConfigured, setApplyConfigured] = useState(false)
+  const [secretPrefix, setSecretPrefix] = useState<string | null>(null)
+  const [issuedAt, setIssuedAt] = useState<string | null>(null)
+  const [oneTimeSecret, setOneTimeSecret] = useState<string | null>(null)
+  const [rotateOpen, setRotateOpen] = useState(false)
+
+  const recruitingEnabled = features.includes("recruitment")
+  const baseUrl =
+    typeof window !== "undefined"
+      ? (process.env.NEXT_PUBLIC_TENANT_JOB_API_BASE || window.location.origin)
+      : ""
+
+  useEffect(() => {
+    let cancelled = false
+    fetch("/api/tenant-context", { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { slug?: string | null } | null) => {
+        if (!cancelled && data?.slug) setSlug(data.slug)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const refreshStatus = useCallback(async () => {
+    const res = await apiClient.getJobBoardSettings()
+    if (res.success && res.data) {
+      setApplyConfigured(res.data.applySecretConfigured)
+      setSecretPrefix(res.data.applySecretPrefix)
+      setIssuedAt(res.data.applySecretIssuedAt)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (user?.role !== "ADMIN" && user?.role !== "HR") return
+    if (!isLoaded || !recruitingEnabled) return
+    refreshStatus().catch(() => {
+      toast.error("Could not load career API settings.")
+    })
+  }, [user?.role, isLoaded, recruitingEnabled, refreshStatus])
+
+  async function rotateSecret() {
+    try {
+      const res = await apiClient.rotateJobBoardApplySecret()
+      if (!res.success || !res.data?.applySecret) {
+        toast.error(res.message || "Could not rotate secret")
+        return
+      }
+      setOneTimeSecret(res.data.applySecret)
+      setRotateOpen(false)
+      await refreshStatus()
+      toast.success("New apply secret issued — save it securely now.")
+    } catch (error) {
+      toastErrorWithCause("Could not rotate apply secret", error)
+    }
+  }
+
+  async function copyText(label: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text)
+      toast.success(`${label} copied`)
+    } catch {
+      toast.error("Could not copy to clipboard")
+    }
+  }
+
+  if (user?.role !== "ADMIN" && user?.role !== "HR") return null
+
+  if (!isLoaded) return null
+
+  if (!recruitingEnabled) {
+    return (
+      <Card className="border-dashed border-amber-500/40 bg-amber-500/5">
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <ClipboardCheck className="h-4 w-4" /> Career website API
+          </CardTitle>
+          <CardDescription>
+            Enable the <Badge variant="outline">recruitment</Badge> feature for this workspace to expose rate-limited
+            listings and secured apply submissions.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    )
+  }
+
+  const listingsPath = `/api/public/jobs/v1/listings`
+  const docsPath = `/api/public/jobs/v1`
+  const applyPath = `/api/public/jobs/v1/applications`
+  const listingsUrl = `${baseUrl}${listingsPath}`
+  const docsFullUrl = `${baseUrl}${docsPath}`
+
+  const listCurl = `curl -sS \\\n  -H "X-Tenant-Slug: ${slug ?? "<your-workspace-slug>"}" \\\n  "${listingsUrl}"`
+
+  const applyCurlHint =
+    `curl -sS -X POST "${baseUrl}${applyPath}" \\\n` +
+    `  -H "Content-Type: application/json" \\\n` +
+    `  -H "X-Tenant-Slug: ${slug ?? "<your-workspace-slug>"}" \\\n` +
+    `  -H "Authorization: Bearer YOUR_APPLY_SECRET" \\\n` +
+    `  -d '{"jobId":"<uuid>","candidateName":"Jane Doe","candidateEmail":"jane@example.com"}'`
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-xl flex flex-wrap items-center gap-2">
+          <ClipboardCheck className="h-5 w-5" /> Career website API
+          <Badge variant="secondary" className="font-mono text-xs">
+            GET + rate limits
+          </Badge>
+          <Badge variant="outline" className="font-mono text-xs">
+            POST + integration secret
+          </Badge>
+        </CardTitle>
+        <CardDescription className="max-w-3xl">
+          Publish listings on any marketing site using read-only GET endpoints (per-IP limits). Applicants submit via
+          POST only when authorized with your workspace&apos;s rotated apply secret — treat it like a webhook password.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <div className="rounded-lg border bg-muted/30 p-4 text-sm space-y-2">
+          <p className="font-medium">Security checklist</p>
+          <ul className="list-disc pl-5 text-muted-foreground space-y-1">
+            <li>Call APIs from your server when possible — never expose the apply secret in public front-end bundles.</li>
+            <li>
+              Always send <code className="text-xs px-1 py-0.5 rounded bg-muted">X-Tenant-Slug</code> matching this
+              workspace ({slug ?? "loading…"}).
+            </li>
+            <li>Rotate the apply secret immediately if it might have leaked (old secrets stop working).</li>
+            <li>
+              Only <strong>published</strong> and <strong>active</strong> roles appear publicly; drafts stay internal.
+            </li>
+          </ul>
+          <p className="text-xs text-muted-foreground pt-1">
+            For browsers on another domain, configure <code>NEXT_PUBLIC_TENANT_JOB_API_BASE</code> to your Tenant API
+            HTTPS origin, or rely on this app hostname when your reverse proxy aligns.
+          </p>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-2">
+            <p className="text-sm font-medium">List openings (GET)</p>
+            <code className="block text-xs whitespace-pre-wrap rounded-md bg-muted p-3 break-all">{listingsUrl}</code>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => copyText("List jobs URL", listingsUrl)}>
+                <Copy className="h-3.5 w-3.5 mr-1.5" /> Copy URL
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => copyText("curl", listCurl)}>
+                <Copy className="h-3.5 w-3.5 mr-1.5" /> Copy curl
+              </Button>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Machine-readable docs (GET)</p>
+            <p className="text-xs text-muted-foreground">
+              Schemas plus copy-paste examples (curl and fetch). Slightly tighter rate limits than listings.
+            </p>
+            <code className="block text-xs whitespace-pre-wrap rounded-md bg-muted p-3 break-all">{docsFullUrl}</code>
+            <Button variant="outline" size="sm" asChild className="w-fit">
+              <Link href={docsFullUrl} target="_blank" rel="noreferrer">
+                <ExternalLink className="h-3.5 w-3.5 mr-1.5" /> Open docs JSON (new tab)
+              </Link>
+            </Button>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-sm font-medium flex items-center gap-2">
+            <KeyRound className="h-4 w-4" /> Apply secret (POST)
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant={applyConfigured ? "default" : "secondary"}>
+              {applyConfigured ? "Configured" : "Not generated"}
+            </Badge>
+            {secretPrefix && (
+              <span className="text-xs text-muted-foreground">
+                Latest prefix <code className="px-1 py-0.5 rounded bg-muted">{secretPrefix}</code>
+              </span>
+            )}
+            {issuedAt && (
+              <span className="text-xs text-muted-foreground">Issued {new Date(issuedAt).toLocaleString()}</span>
+            )}
+          </div>
+          <AlertDialog open={rotateOpen} onOpenChange={setRotateOpen}>
+            <AlertDialogTrigger asChild>
+              <Button variant="default" size="sm" type="button">
+                {applyConfigured ? "Rotate apply secret" : "Generate apply secret"}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Rotate integration secret?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Sites using the previous secret immediately lose permission to POST applications. Existing candidates in
+                  WorkSyncPro are not deleted.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
+                <Button type="button" onClick={() => void rotateSecret()}>
+                  Rotate &amp; show new secret
+                </Button>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+          {!applyConfigured && (
+            <p className="text-xs text-muted-foreground">
+              Generate a secret before accepting applications from external career pages.
+            </p>
+          )}
+          <p className="text-xs font-medium mt-4">Submit application (requires secret)</p>
+          <pre className="text-xs whitespace-pre-wrap rounded-md bg-muted p-3 overflow-auto max-h-48">{applyCurlHint}</pre>
+        </div>
+
+        {oneTimeSecret && (
+          <div className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-4">
+            <p className="text-sm font-semibold text-destructive">One-time apply secret — copy before closing</p>
+            <Textarea readOnly rows={4} value={oneTimeSecret} className="font-mono text-xs" />
+            <div className="flex gap-2 flex-wrap">
+              <Button size="sm" variant="destructive" type="button" onClick={() => copyText("Apply secret", oneTimeSecret)}>
+                <Copy className="h-3.5 w-3.5 mr-1.5" /> Copy secret
+              </Button>
+              <Button size="sm" variant="outline" type="button" onClick={() => setOneTimeSecret(null)}>
+                I stored it securely
+              </Button>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}

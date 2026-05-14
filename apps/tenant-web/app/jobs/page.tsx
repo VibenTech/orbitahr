@@ -36,6 +36,7 @@ import { BrandSpinner } from "@/components/ui/brand-spinner"
 import { toast } from "sonner"
 import { formatDate } from "@/lib/attendance"
 import Link from "next/link"
+import { JobsCareerApiPanel } from "@/components/jobs/jobs-career-api-panel"
 
 export default function JobsPage() {
   const user = useUser()
@@ -205,6 +206,8 @@ export default function JobsPage() {
           </Card>
         </div>
       )}
+
+      <JobsCareerApiPanel />
 
       {/* Filters */}
       <Card>

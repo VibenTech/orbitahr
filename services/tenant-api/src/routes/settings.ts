@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import { SettingsController } from '../controllers/settingsController';
+import { JobBoardSettingsController } from '../controllers/jobBoardSettingsController';
 import { authenticateToken, requireHR } from '../middleware/auth';
 import { body } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 
 const router = Router();
 const settingsController = new SettingsController();
+const jobBoardSettingsController = new JobBoardSettingsController();
 
 /**
  * @swagger
@@ -200,5 +202,13 @@ router.put('/attendance-rules', authenticateToken, requireHR, validateAttendance
 router.post('/attendance-rules/reset', authenticateToken, requireHR, settingsController.resetAttendanceRules);
 router.get('/leave-approval-policy', authenticateToken, settingsController.getLeaveApprovalPolicy);
 router.put('/leave-approval-policy', authenticateToken, requireHR, validateLeaveApprovalPolicy, settingsController.updateLeaveApprovalPolicy);
+
+router.get('/job-board', authenticateToken, requireHR, jobBoardSettingsController.getStatus);
+router.post(
+  '/job-board/rotate-apply-secret',
+  authenticateToken,
+  requireHR,
+  jobBoardSettingsController.rotateApplySecret,
+);
 
 export default router;

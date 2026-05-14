@@ -42,6 +42,7 @@ import tenantContextRoutes from './routes/tenant-context';
 import testRoutes from './routes/tests';
 import assetRoutes from './routes/assets';
 import rolesRoutes from './routes/roles';
+import publicJobsRoutes from './routes/publicJobs';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
 const redis = process.env['REDIS_URL'] ? new Redis(process.env['REDIS_URL']) : null;
@@ -56,7 +57,20 @@ initTenantResolver({ redisClient: redis ?? undefined, prismaClient: masterPrisma
 // ── Express app ──────────────────────────────────────────────────────────────
 const app = express();
 
+app.set('trust proxy', Number(process.env['TRUST_PROXY_HOPS'] ?? '1') || 1);
+
 app.use(helmet());
+
+app.use(
+  '/api/public/jobs',
+  cors({
+    origin: true,
+    credentials: false,
+    methods: ['GET', 'HEAD', 'POST', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Tenant-Slug', 'X-Job-Board-Apply-Secret'],
+    maxAge: 86_400,
+  }),
+);
 
 const extraCorsOrigins = (process.env['TENANT_API_EXTRA_CORS_ORIGINS'] ?? '')
   .split(',')
@@ -78,7 +92,7 @@ app.use(cors({
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Tenant-Slug'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Tenant-Slug', 'X-Job-Board-Apply-Secret'],
 }));
 
 app.use(config.isDevelopment ? morgan('dev') : morgan('combined'));
@@ -90,6 +104,8 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use('/api', resolveTenantMiddleware as unknown as express.RequestHandler);
 app.use('/api', getTenantDbMiddleware as unknown as express.RequestHandler);
 app.use('/api', requireActiveTenant as unknown as express.RequestHandler);
+
+app.use('/api/public/jobs', publicJobsRoutes);
 
 // ── Health (no tenant context needed) ────────────────────────────────────────
 app.get('/health', async (_req, res) => {

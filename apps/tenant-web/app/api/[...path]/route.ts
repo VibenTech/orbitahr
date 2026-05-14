@@ -20,6 +20,9 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
   const search = new URL(req.url).search;
   const upstreamUrl = `${API_URL}/api/${segments}${search}`;
 
+  const isPublicJobsUpstream =
+    segments === 'public/jobs' || segments.startsWith('public/jobs/');
+
   const upstreamHeaders = new Headers();
   req.headers.forEach((v, k) => {
     if (!HOP_BY_HOP.has(k.toLowerCase())) upstreamHeaders.set(k, v);
@@ -29,7 +32,7 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
   const slug = await getTenantSlugForRequest();
   if (slug) upstreamHeaders.set('x-tenant-slug', slug);
 
-  if (!PUBLIC_PATHS.has(segments)) {
+  if (!PUBLIC_PATHS.has(segments) && !isPublicJobsUpstream) {
     const token = (await cookies()).get('auth_token')?.value;
     if (token) upstreamHeaders.set('authorization', `Bearer ${token}`);
   }

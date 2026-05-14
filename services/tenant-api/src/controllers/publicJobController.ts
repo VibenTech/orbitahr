@@ -1,0 +1,100 @@
+import type { Request, Response } from 'express';
+import { ApplicationStatus } from '@prisma/tenant-client';
+import { buildPublicJobsIntegrationDoc } from '../doc/publicJobsIntegration';
+import { JobService } from '../services/jobService';
+import { getDb } from '../utils/getDb';
+import { errorResponse, successResponse } from '../utils/response';
+
+const jobService = new JobService();
+
+export class PublicJobController {
+  /** Full integration guide + schemas + copy-paste examples (JSON). */
+  getDocumentation = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const slug = req.tenant?.slug;
+      if (!slug) {
+        res.status(400).json(errorResponse('Missing tenant context'));
+        return;
+      }
+      const xfProto = req.get('x-forwarded-proto');
+      const proto = (xfProto && xfProto.split(',')[0]?.trim()) || req.protocol;
+      const xfHost = req.get('x-forwarded-host');
+      const host = (xfHost && xfHost.split(',')[0]?.trim()) || req.get('host');
+      const baseUrl = `${proto}://${host}`;
+      const doc = buildPublicJobsIntegrationDoc(baseUrl, slug);
+      res.status(200).json(successResponse(doc, 'Integration reference'));
+    } catch {
+      res.status(500).json(errorResponse('Failed to build documentation'));
+    }
+  };
+
+  listPublished = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const items = await jobService.getPublicPublishedJobs(getDb(req));
+      res.status(200).json(successResponse({ items }, `${items.length} open role(s)`));
+    } catch {
+      res.status(500).json(errorResponse('Failed to list jobs'));
+    }
+  };
+
+  getPublishedById = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const id = req.params['id'] as string;
+      const job = await jobService.getPublicPublishedJobById(id, getDb(req));
+      if (!job) {
+        res.status(404).json(errorResponse('Job not found or not accepting public listings'));
+        return;
+      }
+      res.status(200).json(successResponse(job, 'Job'));
+    } catch {
+      res.status(500).json(errorResponse('Failed to load job'));
+    }
+  };
+
+  submitApplication = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const {
+        jobId,
+        candidateName,
+        candidateEmail,
+        candidatePhone,
+        resume,
+        coverLetter,
+        experience,
+      } = req.body as Record<string, string | undefined>;
+
+      const accepting = await jobService.acceptsPublicApplications(jobId, getDb(req));
+      if (!accepting) {
+        res.status(404).json(errorResponse('Job not found or not accepting applications'));
+        return;
+      }
+
+      const row = await jobService.createJobApplication(
+        {
+          jobId,
+          candidateName,
+          candidateEmail,
+          ...(candidatePhone != null ? { candidatePhone } : {}),
+          ...(resume != null ? { resume } : {}),
+          ...(coverLetter != null ? { coverLetter } : {}),
+          ...(experience != null ? { experience } : {}),
+          status: ApplicationStatus.APPLIED,
+        },
+        getDb(req),
+      );
+
+      const safe = {
+        id: row.id,
+        jobId: row.jobId,
+        candidateName: row.candidateName,
+        candidateEmail: row.candidateEmail,
+        status: row.status,
+        appliedDate: row.appliedDate instanceof Date ? row.appliedDate.toISOString() : row.appliedDate,
+      };
+
+      res.status(201).json(successResponse(safe, 'Application received'));
+    } catch {
+      res.status(500).json(errorResponse('Failed to submit application'));
+    }
+  };
+}

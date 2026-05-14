@@ -504,4 +504,101 @@ export class JobService {
       scheduledInterviews,
     }
   }
+
+  /** Careers-page listings: published & active roles only — no recruiter-only fields. */
+  async getPublicPublishedJobs(db: PrismaClient) {
+    const rows = await db.job.findMany({
+      where: { status: JobStatus.PUBLISHED, isActive: true },
+      orderBy: [{ postedDate: 'desc' }, { createdAt: 'desc' }],
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        department: true,
+        location: true,
+        type: true,
+        salaryMin: true,
+        salaryMax: true,
+        salaryRange: true,
+        postedDate: true,
+        deadline: true,
+        requirements: true,
+        benefits: true,
+        experienceLevel: true,
+        isRemote: true,
+        status: true,
+      },
+    })
+    return rows.map((r) => this.serializePublicJob(r))
+  }
+
+  async getPublicPublishedJobById(id: string, db: PrismaClient) {
+    const row = await db.job.findFirst({
+      where: { id, status: JobStatus.PUBLISHED, isActive: true },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        department: true,
+        location: true,
+        type: true,
+        salaryMin: true,
+        salaryMax: true,
+        salaryRange: true,
+        postedDate: true,
+        deadline: true,
+        requirements: true,
+        benefits: true,
+        experienceLevel: true,
+        isRemote: true,
+        status: true,
+      },
+    })
+    return row ? this.serializePublicJob(row) : null
+  }
+
+  async acceptsPublicApplications(jobId: string, db: PrismaClient): Promise<boolean> {
+    const count = await db.job.count({
+      where: { id: jobId, status: JobStatus.PUBLISHED, isActive: true },
+    })
+    return count > 0
+  }
+
+  private serializePublicJob(r: {
+    id: string
+    title: string
+    description: string
+    department: string
+    location: string | null
+    type: string
+    salaryMin: { toString: () => string } | null
+    salaryMax: { toString: () => string } | null
+    salaryRange: string | null
+    postedDate: Date | null
+    deadline: Date | null
+    requirements: string | null
+    benefits: string | null
+    experienceLevel: string | null
+    isRemote: boolean
+    status: string
+  }) {
+    return {
+      id: r.id,
+      title: r.title,
+      description: r.description,
+      department: r.department,
+      location: r.location,
+      type: r.type,
+      salaryMin: r.salaryMin != null ? r.salaryMin.toString() : null,
+      salaryMax: r.salaryMax != null ? r.salaryMax.toString() : null,
+      salaryRange: r.salaryRange,
+      postedDate: r.postedDate ? r.postedDate.toISOString() : null,
+      deadline: r.deadline ? r.deadline.toISOString() : null,
+      requirements: r.requirements,
+      benefits: r.benefits,
+      experienceLevel: r.experienceLevel,
+      isRemote: r.isRemote,
+      status: r.status,
+    }
+  }
 }
