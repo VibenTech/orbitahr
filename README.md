@@ -163,19 +163,19 @@ Tenant API exposes rate-limited, **GET-only** listings at `/api/public/jobs/v1/.
 | Variable | Where | Purpose |
 |---|---|---|
 | `TRUST_PROXY_HOPS` | **tenant-api** | How many reverse-proxy hops Express trusts (`X-Forwarded-*`) when deriving the client IP for rate limits. Default `1` (one proxy, e.g. Caddy). |
-| `NEXT_PUBLIC_TENANT_JOB_API_BASE` | **tenant-web** (build-time) | Optional absolute base URL for docs/snippets in the Career API panel (e.g. `https://api.demo.worksyncpro.com`). Omit to use the browser origin (same host as the HR app). **Next.js inlines `NEXT_PUBLIC_*` at build time**—set it before `bun run build` / image build. |
+| `TENANT_JOB_API_PUBLIC_BASE` | **tenant-web** (runtime) | Optional HTTPS origin override for Career API snippets (example: separate `api.` host). Omit to derive from **`X-Forwarded-Host`** / **`X-Forwarded-Proto`** or the request URL (see **`GET /api/tenant-context`** → `jobApiPublicBaseUrl`). Set in `.env` or Docker Compose; **no rebuild** required. |
 
-Example (local dev, career page on the same host as tenant-web):
+Example (local dev, reverse proxy forwards the browser host):
 
 ```bash
-# .env — no extra vars needed; panel uses https://<slug>.localhost or your dev host.
+# Usually nothing to set — the Jobs panel resolves the public URL at request time.
 ```
 
-Example (external marketing site calling the tenant API directly):
+Example (public API hostname differs from tenant-web):
 
 ```bash
-# tenant-web .env at build time (or Docker build ARG before `bun run build`)
-NEXT_PUBLIC_TENANT_JOB_API_BASE=https://api.acme.worksyncpro.com
+# Root .env (picked up by docker compose for tenant-web) or Kubernetes env
+TENANT_JOB_API_PUBLIC_BASE=https://api.acme.worksyncpro.com
 ```
 
 ---

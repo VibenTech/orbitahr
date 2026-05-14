@@ -34,19 +34,30 @@ export function JobsCareerApiPanel() {
   const [rotateOpen, setRotateOpen] = useState(false)
 
   const recruitingEnabled = features.includes("recruitment")
-  const baseUrl =
-    typeof window !== "undefined"
-      ? (process.env.NEXT_PUBLIC_TENANT_JOB_API_BASE || window.location.origin)
-      : ""
+
+  /** HTTPS origin for public job URLs — from server (`/api/tenant-context`), never NEXT_PUBLIC build-time. */
+  const [publicJobBaseUrl, setPublicJobBaseUrl] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
     fetch("/api/tenant-context", { credentials: "same-origin" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { slug?: string | null } | null) => {
-        if (!cancelled && data?.slug) setSlug(data.slug)
+      .then((data: { slug?: string | null; jobApiPublicBaseUrl?: string | null } | null) => {
+        if (cancelled || !data) return
+        if (typeof data.slug === "string") setSlug(data.slug)
+        const base =
+          typeof data.jobApiPublicBaseUrl === "string" && data.jobApiPublicBaseUrl.length > 0
+            ? data.jobApiPublicBaseUrl
+            : typeof window !== "undefined"
+              ? window.location.origin
+              : ""
+        setPublicJobBaseUrl(base || null)
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled && typeof window !== "undefined") {
+          setPublicJobBaseUrl(window.location.origin)
+        }
+      })
     return () => {
       cancelled = true
     }
@@ -114,7 +125,20 @@ export function JobsCareerApiPanel() {
     )
   }
 
-  const listingsPath = `/api/public/jobs/v1/listings`
+  if (!publicJobBaseUrl) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <ClipboardCheck className="h-4 w-4" /> Career website API
+          </CardTitle>
+          <CardDescription>Resolving integration base URL…</CardDescription>
+        </CardHeader>
+      </Card>
+    )
+  }
+
+  const baseUrl = publicJobBaseUrl
   const docsPath = `/api/public/jobs/v1`
   const applyPath = `/api/public/jobs/v1/applications`
   const listingsUrl = `${baseUrl}${listingsPath}`
@@ -161,8 +185,10 @@ export function JobsCareerApiPanel() {
             </li>
           </ul>
           <p className="text-xs text-muted-foreground pt-1">
-            For browsers on another domain, configure <code>NEXT_PUBLIC_TENANT_JOB_API_BASE</code> to your Tenant API
-            HTTPS origin, or rely on this app hostname when your reverse proxy aligns.
+            For a different API hostname than this app (for example{' '}
+            <code className="text-xs px-1 py-0.5 rounded bg-muted">api.&lt;slug&gt;.your-domain</code>), set tenant-web{' '}
+            <code className="text-xs px-1 py-0.5 rounded bg-muted">TENANT_JOB_API_PUBLIC_BASE</code>
+            {' '}in Docker / runtime <code>.env</code>; otherwise forwarded host headers derive the HTTPS origin automatically.
           </p>
         </div>
 

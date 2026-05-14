@@ -1,0 +1,41 @@
+---
+description: WorkSyncPro monorepo — architecture, tooling, migrations, public job API, env conventions
+alwaysApply: true
+---
+
+# WorkSyncPro (Cursor agent context)
+
+Companion to [CLAUDE.md](CLAUDE.md) at repo root. Prefer **Bun** (`bun`, `bunx`) over npm/pnpm for this project.
+
+## Layout
+
+- `apps/tenant-web` — Next.js tenant HR UI; BFF at `app/api/[...path]/route.ts` proxies to `tenant-api` via `TENANT_API_URL`.
+- `apps/admin-web` — platform marketing + admin (`(public)` / `(admin)` route groups).
+- `services/tenant-api` — Express HRMS API (port **4002**); tenant boundary = **scoped Prisma client** per request (no `companyId`).
+- `services/platform-api`, `services/provisioning-engine` — platform and DB provisioning.
+
+## Tenant isolation
+
+`X-Tenant-Slug` (Caddy or cookie/dev) → `getTenantDbMiddleware` → `getDb(req)` in controllers. Pass `db: PrismaClient` as the **last** argument to all tenant service methods.
+
+## Migrations (tenant + master)
+
+- **Never use `prisma db push`** for tracked environments; use named migrations under `packages/prisma-tenant/migrations/` (and prisma-master equivalents). Commit SQL + schema together.
+- See [CLAUDE.md](CLAUDE.md) for dev vs CI (`migrate.yml` / `infra/scripts/migrate.sh`).
+
+## Public job board / Career API
+
+- HTTP: `GET/POST` under **`/api/public/jobs/v1/...`** on **tenant-api** (rate-limited). tenant-web proxies the same paths via **`/api/public/jobs/...`** without forwarding the user session cookie so external callers match HR-facing URLs.
+- **Apply POST** requires the per-tenant apply secret (**Bearer** or **`X-Job-Board-Apply-Secret`**); bcrypt-stored in `job_board_settings`, rotate from Jobs → Career API (**ADMIN**/**HR**) when **`recruitment`** feature is enabled.
+- **tenant-api**: optional **`TRUST_PROXY_HOPS`** for correct client IP behind proxies (rate limits).
+- **tenant-web** (runtime, server-only): **`TENANT_JOB_API_PUBLIC_BASE`** — optional override for HTTPS origin shown in Career API curl/docs. If unset, **`/api/tenant-context`** derives the base from **`X-Forwarded-Host` / `X-Forwarded-Proto`** or **`request.nextUrl.origin`**. **Do not use `NEXT_PUBLIC_*`** for this; keep config server-side/Docker `.env`.
+
+## Responses
+
+tenant-api / platform-api: `{ success: true, data?, message? }` or `{ success: false, message, errors? }`.
+
+## Frontend
+
+- tenant-web: shadcn/ui, `lib/api.ts` + `auth-store`; App Router only.
+- admin-web: Tailwind-heavy; platform uses `PLATFORM_JWT_SECRET` JWT (not tenant `JWT_SECRET`).
+

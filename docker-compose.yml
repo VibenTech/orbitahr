@@ -117,6 +117,8 @@ services:
       # Server-side only — used by the BFF proxy in app/api/[...path]/route.ts.
       # Never exposed to the browser.
       TENANT_API_URL: http://tenant-api:4002
+      # Optional: public HTTPS origin for Career API snippets (omit = derive from proxy headers).
+      TENANT_JOB_API_PUBLIC_BASE: ${TENANT_JOB_API_PUBLIC_BASE:-}
     # ports: ["3000:3000"]  # uncomment for local debugging
 
   # ── Reverse proxy removed — traffic now routed by central vbt-caddy ──────

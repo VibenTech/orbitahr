@@ -183,6 +183,7 @@ res.status(400).json({ success: false, message: "...", errors?: [...] });
 - Custom hooks in `hooks/` for API calls
 - `lib/api.ts` — fetch wrapper, auto-injects `X-Tenant-Slug` and `Authorization` headers
 - `lib/stores/auth-store.ts` — Zustand store, persists token in cookie
+- **Career API (public jobs):** `GET /api/tenant-context` returns `jobApiPublicBaseUrl` (runtime server resolution). Override with **`TENANT_JOB_API_PUBLIC_BASE`** env on tenant-web — do **not** use `NEXT_PUBLIC_*` for that.
 
 ### Frontend — admin-web (platform-web)
 - No shadcn/ui — plain Tailwind CSS
@@ -225,10 +226,13 @@ Platform super-admins log in to the admin section of admin-web (/login) using a 
 See `.env.example` at repo root. Key vars:
 
 ```
-MASTER_DB_PASSWORD      # master PostgreSQL password
-TENANT_DB_PASSWORD      # tenant PostgreSQL password
-JWT_SECRET              # tenant JWT signing secret
-PLATFORM_JWT_SECRET     # platform admin JWT signing secret
-PROVISIONING_SECRET     # provisioning engine shared secret
-RESEND_API_KEY          # Resend email API key
+MASTER_DB_PASSWORD              # master PostgreSQL password
+TENANT_DB_PASSWORD              # tenant PostgreSQL password
+JWT_SECRET                      # tenant JWT signing secret
+PLATFORM_JWT_SECRET             # platform admin JWT signing secret
+PROVISIONING_SECRET             # provisioning engine shared secret
+RESEND_API_KEY                  # Resend email API key
+TENANT_JOB_API_PUBLIC_BASE      # tenant-web runtime — optional HTTPS origin for public job URLs in HR UI snippets
 ```
+
+`.cursor/rules/worksyncpro.mdc` summarizes architecture and Cursor-specific conventions (mirrors much of this file).
