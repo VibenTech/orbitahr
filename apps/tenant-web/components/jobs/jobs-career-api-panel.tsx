@@ -140,6 +140,7 @@ export function JobsCareerApiPanel() {
 
   const baseUrl = publicJobBaseUrl
   const docsPath = `/api/public/jobs/v1`
+  const listingsPath = `/api/public/jobs/v1/listings`
   const applyPath = `/api/public/jobs/v1/applications`
   const listingsUrl = `${baseUrl}${listingsPath}`
   const docsFullUrl = `${baseUrl}${docsPath}`
