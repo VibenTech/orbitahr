@@ -44,7 +44,7 @@ export function JobsCareerApiPanel() {
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { slug?: string | null; jobApiPublicBaseUrl?: string | null } | null) => {
         if (cancelled || !data) return
-        if (typeof data.slug === "string") setSlug(data.slug)
+        setSlug(data.slug ?? null)
         const base =
           typeof data.jobApiPublicBaseUrl === "string" && data.jobApiPublicBaseUrl.length > 0
             ? data.jobApiPublicBaseUrl
