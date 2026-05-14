@@ -236,7 +236,7 @@ export class ProjectService {
     if (projectRecord) {
       notificationService
         .create(data.userId, 'Added to project', `You have been added to the project "${projectRecord.name}".`, db)
-        .catch(() => {});
+        .catch(() => {/* non-critical, swallow errors */});
     }
 
     const refreshed = await this.getProjectById(projectId, db);

@@ -1,9 +1,9 @@
 import type { PrismaClient } from '@prisma/tenant-client';
 
 export class NotificationService {
-  create(userId: string, title: string, body: string, db: PrismaClient) {
+  create(userId: string, title: string, message: string, db: PrismaClient) {
     return db.inAppNotification.create({
-      data: { userId, title, body },
+      data: { userId, title, message },
     });
   }
 
