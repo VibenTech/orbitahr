@@ -20,6 +20,7 @@ import {
   Save,
   Flag
 } from 'lucide-react'
+import { toastErrorWithCause } from '@/lib/toast-errors'
 
 interface Test {
   id: string
@@ -160,8 +161,7 @@ export default function TakeTestPage() {
         }, 1000)
       }
     } catch (error) {
-      console.error('Error starting test:', error)
-      alert('Failed to start test. Please try again.')
+      toastErrorWithCause('Could not start test', error)
       router.push('/dev-test')
     } finally {
       setLoading(false)
@@ -215,7 +215,11 @@ export default function TakeTestPage() {
         })
       }
     } catch (error) {
-      console.error('Error saving answer:', error)
+      toastErrorWithCause(
+        'Could not save answer',
+        error,
+        'dev-test-autosave',
+      )
     }
   }
 
@@ -325,8 +329,7 @@ export default function TakeTestPage() {
       // Redirect to results
       router.push(`/dev-test/attempts/${result.data.id}`)
     } catch (error) {
-      console.error('Error submitting test:', error)
-      alert('Failed to submit test. Please try again.')
+      toastErrorWithCause('Could not submit test', error)
     } finally {
       setSubmitting(false)
     }

@@ -10,6 +10,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import { ArrowLeft, Save, Plus } from 'lucide-react'
 import Link from 'next/link'
+import { toast } from 'sonner'
+import { toastErrorWithCause } from '@/lib/toast-errors'
 
 interface Question {
   id: string
@@ -153,10 +155,10 @@ export default function CreateTestPage() {
         }
       }
 
+      toast.success('Test created')
       router.push(`/dev-test/${test.data.id}`)
     } catch (error) {
-      console.error('Error creating test:', error)
-      alert('Failed to create test. Please try again.')
+      toastErrorWithCause('Could not create test', error)
     } finally {
       setLoading(false)
     }

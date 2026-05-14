@@ -13,10 +13,17 @@ import {
   X,
   Zap,
   ChevronRight,
+  ClipboardCheck,
 } from 'lucide-react';
 
 const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  {
+    href: '/dev-test',
+    label: 'Dev Test',
+    icon: ClipboardCheck,
+    flagship: true,
+  },
   { href: '/tenants', label: 'Tenants', icon: Building2 },
   { href: '/demo-requests', label: 'Demo Requests', icon: InboxIcon },
 ];
@@ -75,17 +82,24 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {/* Nav */}
         <nav className="admin-nav">
           <div className="admin-nav-section">Navigation</div>
-          {navItems.map(({ href, label, icon: Icon }) => {
+          {navItems.map(({ href, label, icon: Icon, flagship }) => {
             const active = pathname.startsWith(href);
             return (
               <Link
                 key={href}
                 href={href}
                 onClick={() => setSidebarOpen(false)}
-                className={`admin-nav-item${active ? ' active' : ''}`}
+                className={`admin-nav-item${active ? ' active' : ''}${flagship ? ' admin-nav-flagship' : ''}`}
               >
                 <Icon size={16} strokeWidth={active ? 2 : 1.75} />
-                <span>{label}</span>
+                <div className="admin-nav-item-body">
+                  <span className="admin-nav-item-label">{label}</span>
+                  {flagship && (
+                    <span className="admin-flagship-chip" aria-label="Flagship product area">
+                      Flagship
+                    </span>
+                  )}
+                </div>
                 {active && <ChevronRight size={12} className="admin-nav-chevron" />}
               </Link>
             );

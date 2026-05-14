@@ -19,6 +19,8 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { testApi, invitationApi, resultsApi, testUtils, type Test, type TestAttempt, type TestInvitation } from '@/lib/tests'
+import { toast } from 'sonner'
+import { toastErrorWithCause } from '@/lib/toast-errors'
 
 
 export default function DevTestPage() {
@@ -53,7 +55,7 @@ export default function DevTestPage() {
       const invitationsData = await invitationApi.getUserInvitations()
       setInvitations(invitationsData.data || [])
     } catch (error) {
-      console.error('Error fetching data:', error)
+      toastErrorWithCause('Could not load dev test data', error)
     } finally {
       setLoading(false)
     }
@@ -62,18 +64,20 @@ export default function DevTestPage() {
   const handleAcceptInvitation = async (invitationId: string) => {
     try {
       await invitationApi.acceptInvitation(invitationId)
-      fetchData() // Refresh data
+      toast.success('Invitation accepted')
+      fetchData()
     } catch (error) {
-      console.error('Error accepting invitation:', error)
+      toastErrorWithCause('Could not accept invitation', error)
     }
   }
 
   const handleDeclineInvitation = async (invitationId: string) => {
     try {
       await invitationApi.declineInvitation(invitationId)
-      fetchData() // Refresh data
+      toast.success('Invitation declined')
+      fetchData()
     } catch (error) {
-      console.error('Error declining invitation:', error)
+      toastErrorWithCause('Could not decline invitation', error)
     }
   }
 

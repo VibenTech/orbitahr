@@ -3,6 +3,7 @@ import { persist, createJSONStorage } from 'zustand/middleware'
 import { User } from '@/lib/api'
 import { apiClient } from '@/lib/api'
 import { redirectToLogin } from '@/lib/auth-redirect'
+import { toastErrorWithCause } from '@/lib/toast-errors'
 import { useFeatureStore } from '@/lib/stores/feature-store'
 
 interface AuthState {
@@ -59,7 +60,6 @@ export const useAuthStore = create<AuthState>()(
             throw new Error(response.message || 'Login failed')
           }
         } catch (error) {
-          console.error('Login failed:', error)
           set({
             user: null,
             isLoading: false,
@@ -75,8 +75,8 @@ export const useAuthStore = create<AuthState>()(
       logout: async () => {
         try {
           await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
-        } catch (error) {
-          console.error('Logout request failed:', error)
+        } catch {
+          // Session is cleared locally; server notification is best-effort
         } finally {
           // Reset feature store and wipe localStorage so stale flags don't carry
           // over to the next login and don't re-persist isLoaded:false (which
@@ -102,7 +102,7 @@ export const useAuthStore = create<AuthState>()(
               set({ user: response.data })
             }
           } catch (error) {
-            console.error('Profile update failed:', error)
+            toastErrorWithCause('Could not update your profile', error)
           }
         }
       },
@@ -116,7 +116,7 @@ export const useAuthStore = create<AuthState>()(
             }))
           }
         } catch (error) {
-          console.error('Permission refresh failed:', error)
+          toastErrorWithCause('Could not refresh your profile', error, 'refresh-profile')
         }
       },
 
@@ -126,7 +126,6 @@ export const useAuthStore = create<AuthState>()(
           set({ isAuthenticated: true, isInitialized: true })
           return true
         } catch (error) {
-          console.error('Token verification failed:', error)
           redirectToLogin()
           set({
             user: null,
@@ -167,8 +166,8 @@ export const useAuthStore = create<AuthState>()(
             })
           }
         } catch (error) {
-          console.error('Initialization failed:', error)
           if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
+            toastErrorWithCause('Unable to restore your session', error)
             redirectToLogin()
           }
           set({

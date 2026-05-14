@@ -181,8 +181,8 @@ export function HRPayrollPanel() {
         allowances: "",
         deductions: "",
       })
-    } catch (error) {
-      console.error('Error creating payroll:', error)
+    } catch {
+      /* createPayrollMutation onError */
     }
   }
 
@@ -215,8 +215,8 @@ export function HRPayrollPanel() {
       })
       setShowEditModal(false)
       setEditingPayroll(null)
-    } catch (error) {
-      console.error('Error updating payroll:', error)
+    } catch {
+      /* updatePayrollMutation onError */
     }
   }
 
@@ -227,8 +227,8 @@ export function HRPayrollPanel() {
     try {
       await deletePayrollMutation.mutateAsync(payrollToDelete.id)
       setPayrollToDelete(null)
-    } catch (error) {
-      console.error('Error deleting payroll:', error)
+    } catch {
+      /* deletePayrollMutation onError */
     }
   }
 
@@ -242,8 +242,8 @@ export function HRPayrollPanel() {
     try {
       await bulkProcessMutation.mutateAsync(selectedPayrolls)
       setSelectedPayrolls([])
-    } catch (error) {
-      console.error('Error bulk processing payrolls:', error)
+    } catch {
+      /* bulkProcessMutation onError */
     }
   }
 
@@ -256,8 +256,8 @@ export function HRPayrollPanel() {
     try {
       await bulkPayMutation.mutateAsync(selectedPayrolls)
       setSelectedPayrolls([])
-    } catch (error) {
-      console.error('Error bulk paying payrolls:', error)
+    } catch {
+      /* bulkPayMutation onError */
     }
   }
 
@@ -267,29 +267,30 @@ export function HRPayrollPanel() {
       return
     }
     try {
-      for (const payrollId of selectedPayrolls) {
+      const payrollIds = [...selectedPayrolls]
+      for (const payrollId of payrollIds) {
         await sendEmailMutation.mutateAsync(payrollId)
       }
       setSelectedPayrolls([])
-      toast.success(`Emails sent for ${selectedPayrolls.length} payroll records`)
-    } catch (error) {
-      console.error('Error sending bulk emails:', error)
+      toast.success(`Emails sent for ${payrollIds.length} payroll records`)
+    } catch {
+      /* sendEmailMutation onError */
     }
   }
 
   const handleGeneratePayrolls = async () => {
     try {
       await generatePayrollsMutation.mutateAsync()
-    } catch (error) {
-      console.error('Error generating payrolls:', error)
+    } catch {
+      /* generatePayrollsMutation onError */
     }
   }
 
   const handleProcessPayrolls = async () => {
     try {
       await processPayrollsMutation.mutateAsync()
-    } catch (error) {
-      console.error('Error processing payrolls:', error)
+    } catch {
+      /* processPayrollsMutation onError */
     }
   }
 

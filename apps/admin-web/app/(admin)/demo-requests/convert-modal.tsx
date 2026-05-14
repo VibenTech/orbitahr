@@ -5,7 +5,7 @@ import { api, type DemoRequest } from '@/lib/api';
 import { X, Loader2, Mail, User, Eye, EyeOff } from 'lucide-react';
 
 const PLANS = ['STARTER', 'GROWTH', 'ENTERPRISE'];
-const FEATURES = ['attendance', 'payroll', 'leave', 'recruitment', 'communication', 'dev-test'];
+const FEATURES = ['dev-test', 'attendance', 'payroll', 'leave', 'recruitment', 'communication'];
 
 interface Props {
   demoRequest: DemoRequest;

@@ -318,7 +318,6 @@ class ApiClient {
       const data = await response.json();
       return data;
     } catch (error) {
-      console.error('API request failed:', error);
 
       if (error instanceof Error) {
         if (error.message.includes('Failed to fetch')) {

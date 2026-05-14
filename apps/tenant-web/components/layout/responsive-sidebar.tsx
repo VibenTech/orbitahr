@@ -6,7 +6,6 @@ import { useState, useEffect, useLayoutEffect } from "react"
 import Link from "next/link"
 import { useRouter, usePathname } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -25,7 +24,6 @@ import {
   DollarSign,
   Briefcase,
   Settings,
-  TestTube,
   Menu,
   X,
   BarChart3,
@@ -36,6 +34,7 @@ import {
   Loader2,
   Package,
   Sparkles,
+  ClipboardCheck,
 } from "lucide-react"
 import { useAuthStore } from "@/lib/stores/auth-store"
 import { useNavigationStore } from "@/lib/stores/navigation-store"
@@ -93,7 +92,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     "Projects": FolderKanban,
     "Assets": Package,
     "Communication": MessageSquare,
-    "Dev Test": TestTube,
+    "Dev Test": ClipboardCheck,
     "Settings": Settings,
     "Profile": User,
     "Reports": BarChart3,
@@ -117,7 +116,9 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     router.push("/login")
   }
 
-  const isActive = (href: string) => pathname === href
+  /** Match exact path or nested routes (e.g. Dev Test highlights on /dev-test/take/...) */
+  const isNavActive = (href: string) =>
+    pathname === href || (href.length > 1 && pathname.startsWith(`${href}/`))
 
   return (
     <div className="h-screen bg-background flex flex-col">
@@ -239,23 +240,40 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
              )}
            </div>
            <nav className={`flex-1 min-h-0 overflow-y-auto ${sidebarCollapsed ? "p-2" : "p-4"} space-y-2`}>
-             {navigationItems.map((item) => (
+             {navigationItems.map((item) => {
+               const active = isNavActive(item.href)
+               const isDevTest = item.href === "/dev-test"
+               return (
                <Link
                  key={item.href}
                  href={item.href}
                  className={`flex items-center ${
                    sidebarCollapsed ? "justify-center px-3 py-2" : "space-x-3 px-3 py-2"
                  } rounded-lg text-sm font-medium transition-colors group relative ${
-                   isActive(item.href)
+                   active
                      ? "bg-primary text-primary-foreground"
-                     : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                     : isDevTest
+                       ? "text-foreground ring-1 ring-primary/30 bg-gradient-to-br from-primary/12 via-background to-violet-500/5 hover:from-primary/18 hover:ring-primary/40"
+                       : "text-muted-foreground hover:text-foreground hover:bg-muted"
                  }`}
-                 title={sidebarCollapsed ? item.label : undefined}
+                 title={sidebarCollapsed ? (isDevTest ? `${item.label} — flagship` : item.label) : undefined}
                >
                  <item.icon className="h-5 w-5 flex-shrink-0" />
                  {!sidebarCollapsed && (
                    <span className="flex flex-1 items-center gap-2 min-w-0">
                      <span className="truncate">{item.label}</span>
+                     {isDevTest && (
+                       <span
+                         className={`ml-auto flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide flex-shrink-0 ${
+                           active
+                             ? "bg-primary-foreground/20 text-primary-foreground"
+                             : "bg-violet-500/15 text-violet-700 dark:bg-violet-400/15 dark:text-violet-300"
+                         }`}
+                       >
+                         <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                         Flagship
+                       </span>
+                     )}
                      {item.href === '/assets' && (
                        <span className="ml-auto flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-600 dark:bg-amber-400/15 dark:text-amber-400 flex-shrink-0">
                          <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
@@ -265,7 +283,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                    </span>
                  )}
                </Link>
-             ))}
+             )})}
            </nav>
          </aside>
 
@@ -302,19 +320,36 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
             {/* Mobile Navigation */}
             <nav className="flex flex-col space-y-2 p-4 flex-1 overflow-y-auto">
-              {navigationItems.map((item) => (
+              {navigationItems.map((item) => {
+                const active = isNavActive(item.href)
+                const isDevTest = item.href === "/dev-test"
+                return (
                 <Link
                   key={item.href}
                   href={item.href}
                   onClick={() => setMobileMenuOpen(false)}
                   className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    isActive(item.href)
+                    active
                       ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                      : isDevTest
+                        ? "text-foreground ring-1 ring-primary/30 bg-gradient-to-br from-primary/12 via-background to-violet-500/5 hover:from-primary/18 hover:ring-primary/40"
+                        : "text-muted-foreground hover:text-foreground hover:bg-muted"
                   }`}
                 >
                   <item.icon className="h-5 w-5 flex-shrink-0" />
-                  <span className="flex-1 truncate">{item.label}</span>
+                  <span className="flex-1 flex items-center gap-2 min-w-0 truncate">{item.label}</span>
+                  {isDevTest && (
+                    <span
+                      className={`flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide flex-shrink-0 ${
+                        active
+                          ? "bg-primary-foreground/20 text-primary-foreground"
+                          : "bg-violet-500/15 text-violet-700 dark:bg-violet-400/15 dark:text-violet-300"
+                      }`}
+                    >
+                      <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                      Flagship
+                    </span>
+                  )}
                   {item.href === '/assets' && (
                     <span className="flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-600 dark:bg-amber-400/15 dark:text-amber-400 flex-shrink-0">
                       <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
@@ -322,7 +357,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                     </span>
                   )}
                 </Link>
-              ))}
+              )})}
             </nav>
 
             {/* Mobile User Profile Section - Moved to bottom */}

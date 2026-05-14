@@ -15,6 +15,7 @@ import { useTodayAttendance, useAttendanceRecords, useAttendanceStats, useCheckI
 import { RealtimeClock } from "@/components/ui/realtime-clock"
 import { getCurrentLocation, validateRadius, formatDistance, type LocationCoordinates } from "@/lib/location"
 import { toast } from "sonner"
+import { toastErrorWithCause } from "@/lib/toast-errors"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 
 interface EmployeeAttendanceViewProps {
@@ -133,12 +134,6 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
   }, [historyError])
 
   // Show toast for location errors
-  useEffect(() => {
-    if (locationError) {
-      toast.error(locationError)
-    }
-  }, [locationError])
-
   // Show success toast when data loads successfully
   useEffect(() => {
     if (isInitialized && todayAttendance && !todayLoading) {
@@ -242,12 +237,15 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
           checkInLocation = locationResult.coordinates
           setUserLocation(checkInLocation)
         } else {
-          setLocationError(locationResult.error || 'Failed to get location. Check-in will proceed without location data.')
+          const msg =
+            locationResult.error || 'Failed to get location. Check-in will proceed without location data.'
+          setLocationError(msg)
+          toast.warning('Location unavailable', { description: msg })
         }
       } catch (error) {
-        console.error('Error getting location for check-in:', error)
-        setLocationError('Failed to get location. Check-in will proceed without location data.')
-        // Continue with check-in even if location fails
+        const msg = 'Failed to get location. Check-in will proceed without location data.'
+        setLocationError(msg)
+        toastErrorWithCause('Could not read your location', error)
       } finally {
         setIsGettingLocation(false)
       }
@@ -361,12 +359,15 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
           checkOutLocation = locationResult.coordinates
           setUserLocation(checkOutLocation)
         } else {
-          setLocationError(locationResult.error || 'Failed to get location. Check-out will proceed without location data.')
+          const msg =
+            locationResult.error || 'Failed to get location. Check-out will proceed without location data.'
+          setLocationError(msg)
+          toast.warning('Location unavailable', { description: msg })
         }
       } catch (error) {
-        console.error('Error getting location for check-out:', error)
-        setLocationError('Failed to get location. Check-out will proceed without location data.')
-        // Continue with check-out even if location fails
+        const msg = 'Failed to get location. Check-out will proceed without location data.'
+        setLocationError(msg)
+        toastErrorWithCause('Could not read your location', error)
       } finally {
         setIsGettingLocation(false)
       }
@@ -428,7 +429,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
     } catch (error) {
       const errorMessage = "Failed to get location"
       setLocationError(errorMessage)
-      toast.error(errorMessage)
+      toastErrorWithCause(errorMessage, error)
     } finally {
       setIsGettingLocation(false)
     }

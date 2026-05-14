@@ -235,8 +235,8 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
       })
       onClose()
       setComments("")
-    } catch (error) {
-      console.error('Approval error:', error)
+    } catch {
+      /* Mutation onError also toasts — keep swallow so dialog stays open */
     } finally {
       setIsApproving(false)
     }
@@ -258,8 +258,8 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
       })
       onClose()
       setRejectionReason("")
-    } catch (error) {
-      console.error('Rejection error:', error)
+    } catch {
+      /* Mutation onError also toasts */
     } finally {
       setIsRejecting(false)
     }

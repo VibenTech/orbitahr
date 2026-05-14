@@ -23,6 +23,8 @@ import {
   Trash2
 } from 'lucide-react'
 import Link from 'next/link'
+import { toast } from 'sonner'
+import { toastErrorWithCause } from '@/lib/toast-errors'
 
 interface Test {
   id: string
@@ -121,8 +123,7 @@ export default function TestDetailsPage() {
         // fetchInvitations()
       }
     } catch (error) {
-      console.error('Error fetching test details:', error)
-      alert('Failed to load test details. Please try again.')
+      toastErrorWithCause('Could not load test details', error)
       router.push('/dev-test')
     } finally {
       setLoading(false)
@@ -151,7 +152,7 @@ export default function TestDetailsPage() {
       const user = usersData.data.users[0]
 
       if (!user) {
-        alert('User not found with that email address')
+        toast.error('No user found with that email')
         return
       }
 
@@ -173,12 +174,11 @@ export default function TestDetailsPage() {
         throw new Error('Failed to send invitation')
       }
 
-      alert('Invitation sent successfully!')
+      toast.success('Invitation sent')
       setInviteForm({ email: '', message: '', expiresAt: '' })
-      fetchTestDetails() // Refresh data
+      fetchTestDetails()
     } catch (error) {
-      console.error('Error sending invitation:', error)
-      alert('Failed to send invitation. Please try again.')
+      toastErrorWithCause('Could not send invitation', error)
     } finally {
       setInviteLoading(false)
     }

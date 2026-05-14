@@ -5,7 +5,7 @@ import { api, type Tenant } from '@/lib/api';
 import { X, Loader2 } from 'lucide-react';
 
 const PLANS = ['STARTER', 'GROWTH', 'ENTERPRISE'];
-const FEATURES = ['assets', 'attendance', 'payroll', 'leave', 'recruitment', 'communication', 'dev-test', 'projects'];
+const FEATURES = ['dev-test', 'assets', 'attendance', 'payroll', 'leave', 'recruitment', 'communication', 'projects'];
 
 interface Props {
   tenant: Tenant;

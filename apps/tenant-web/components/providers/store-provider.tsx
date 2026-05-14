@@ -28,10 +28,7 @@ export function StoreProvider({ children }: StoreProviderProps) {
   // Initialize auth store after hydration
   useEffect(() => {
     if (isHydrated) {
-      initialize().catch((error) => {
-        console.error('Store initialization failed:', error)
-        // Don't throw - let the store handle the error state
-      })
+      void initialize()
     }
   }, [isHydrated, initialize])
 

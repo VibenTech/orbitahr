@@ -12,6 +12,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   ArrowRight,
+  ClipboardCheck,
 } from 'lucide-react';
 
 /* ── Animated count-up ──────────────────────────────────── */
@@ -112,6 +113,38 @@ export default function DashboardPage() {
             <p className="admin-page-sub">Real-time metrics across all tenants</p>
           </div>
         </div>
+
+        {/* Flagship spotlight — Dev Test */}
+        <Link href="/dev-test" style={{ textDecoration: 'none', display: 'block', marginBottom: '1.25rem' }}>
+          <div
+            className="admin-card admin-flagship-spotlight admin-sheen admin-interactive"
+            style={{
+              padding: '1rem 1.25rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.875rem',
+              cursor: 'pointer',
+            }}
+          >
+            <div className="admin-stat-icon" style={{ flexShrink: 0 }}>
+              <ClipboardCheck size={18} strokeWidth={1.75} />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.375rem', marginBottom: '0.2rem' }}>
+                <span style={{ fontSize: '0.875rem', fontWeight: 650, color: 'var(--text-primary)' }}>
+                  Dev Test — flagship assessments
+                </span>
+                <span className="admin-flagship-chip" style={{ padding: '2px 6px' }}>
+                  Flagship
+                </span>
+              </div>
+              <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
+                Give every tenant branded technical tests inside WorkSyncPro. Open the playbook for enablement steps.
+              </p>
+            </div>
+            <ArrowRight size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+          </div>
+        </Link>
 
         {/* Error */}
         {error && (

@@ -159,6 +159,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
 }> > = {
   ADMIN: [
     { name: "Dashboard", href: "/dashboard" },
+    { name: "Dev Test", href: "/dev-test" },
     { name: "Employees", href: "/employees" },
     { name: "Team", href: "/team" },
     { name: "Attendance", href: "/attendance" },
@@ -194,6 +195,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
   ],
   EMPLOYEE: [
     { name: "Dashboard", href: "/dashboard" },
+    { name: "Dev Test", href: "/dev-test" },
     { name: "My Attendance", href: "/attendance" },
     { name: "Leave Management", href: "/leave" },
     { name: "My Payroll", href: "/payroll" },

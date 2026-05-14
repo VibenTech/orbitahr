@@ -17,6 +17,7 @@ import {
   EyeOff
 } from 'lucide-react'
 import Link from 'next/link'
+import { toastErrorWithCause } from '@/lib/toast-errors'
 
 interface TestAttempt {
   id: string
@@ -86,8 +87,7 @@ export default function TestAttemptPage() {
       const data = await response.json()
       setAttempt(data.data)
     } catch (error) {
-      console.error('Error fetching attempt details:', error)
-      alert('Failed to load test results. Please try again.')
+      toastErrorWithCause('Could not load test results', error)
       router.push('/dev-test')
     } finally {
       setLoading(false)

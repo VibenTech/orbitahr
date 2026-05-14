@@ -148,9 +148,8 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
       setErrors({})
       onOpenChange(false)
       onSuccess?.()
-    } catch (error) {
-      console.error('Error submitting leave request:', error)
-      // Error is handled by the mutation
+    } catch {
+      /* createLeaveRequestMutation onError */
     }
   }
 
