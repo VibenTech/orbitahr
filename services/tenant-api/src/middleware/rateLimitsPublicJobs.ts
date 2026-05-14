@@ -1,10 +1,21 @@
-import type { Request } from 'express';
+import type { IncomingMessage } from 'node:http';
 import rateLimit from 'express-rate-limit';
 
-function tenantKeyedIp(req: Request): string {
+/** Avoid importing `Request` from `express` here — Bun can resolve conflicting @types/express (v4 vs v5). */
+function tenantKeyedIp(req: IncomingMessage): string {
   const slugRaw = req.headers['x-tenant-slug'];
-  const slug = typeof slugRaw === 'string' ? slugRaw : slugRaw?.[0] ?? 'unknown';
-  return `${slug}:${req.ip ?? 'unknown'}`;
+  const slug =
+    typeof slugRaw === 'string'
+      ? slugRaw
+      : Array.isArray(slugRaw)
+        ? slugRaw[0] ?? 'unknown'
+        : 'unknown';
+  const ex = req as IncomingMessage & { ip?: string };
+  const ip =
+    typeof ex.ip === 'string' && ex.ip.length > 0
+      ? ex.ip
+      : (ex.socket?.remoteAddress ?? 'unknown');
+  return `${slug}:${ip}`;
 }
 
 /** Read-heavy catalog & listings */
@@ -13,7 +24,7 @@ export const publicJobsReadLimiter = rateLimit({
   max: Number(process.env['PUBLIC_JOBS_READ_MAX_PER_MIN'] ?? 120),
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: tenantKeyedIp,
+  keyGenerator: (req): string => tenantKeyedIp(req as IncomingMessage),
   message: { success: false, message: 'Too many requests. Try again shortly.' },
 });
 
@@ -23,7 +34,7 @@ export const publicJobsDocsLimiter = rateLimit({
   max: Number(process.env['PUBLIC_JOBS_DOCS_MAX_PER_MIN'] ?? 30),
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: tenantKeyedIp,
+  keyGenerator: (req): string => tenantKeyedIp(req as IncomingMessage),
   message: { success: false, message: 'Too many documentation requests.' },
 });
 
@@ -32,6 +43,6 @@ export const publicJobsApplyLimiter = rateLimit({
   max: Number(process.env['PUBLIC_JOBS_APPLY_MAX_PER_HOUR'] ?? 30),
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: tenantKeyedIp,
+  keyGenerator: (req): string => tenantKeyedIp(req as IncomingMessage),
   message: { success: false, message: 'Too many applications from this network. Try again later.' },
 });

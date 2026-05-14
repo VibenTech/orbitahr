@@ -21,7 +21,7 @@ export class JobBoardSettingsController {
   };
 
   /** Generates a new apply secret — old secret stops working immediately. */
-  rotateApplySecret = async (_req: Request, res: Response): Promise<void> => {
+  rotateApplySecret = async (req: Request, res: Response): Promise<void> => {
     const { plain, preview } = await svc.rotateApplySecret(getDb(req));
     res.status(200).json(
       successResponse(

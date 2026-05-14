@@ -19,7 +19,11 @@ export class PublicJobController {
       const xfProto = req.get('x-forwarded-proto');
       const proto = (xfProto && xfProto.split(',')[0]?.trim()) || req.protocol;
       const xfHost = req.get('x-forwarded-host');
-      const host = (xfHost && xfHost.split(',')[0]?.trim()) || req.get('host');
+      const host =
+        (xfHost && xfHost.split(',')[0]?.trim()) ||
+        req.get('host') ||
+        req.hostname ||
+        'localhost';
       const baseUrl = `${proto}://${host}`;
       const doc = buildPublicJobsIntegrationDoc(baseUrl, slug);
       res.status(200).json(successResponse(doc, 'Integration reference'));
@@ -39,7 +43,12 @@ export class PublicJobController {
 
   getPublishedById = async (req: Request, res: Response): Promise<void> => {
     try {
-      const id = req.params['id'] as string;
+      const rawId = req.params.id;
+      const id = typeof rawId === 'string' ? rawId : Array.isArray(rawId) ? rawId[0] : undefined;
+      if (!id) {
+        res.status(400).json(errorResponse('Job id required'));
+        return;
+      }
       const job = await jobService.getPublicPublishedJobById(id, getDb(req));
       if (!job) {
         res.status(404).json(errorResponse('Job not found or not accepting public listings'));
@@ -63,6 +72,17 @@ export class PublicJobController {
         experience,
       } = req.body as Record<string, string | undefined>;
 
+      if (!jobId || typeof jobId !== 'string') {
+        res.status(400).json(errorResponse('jobId is required'));
+        return;
+      }
+      const name = candidateName?.trim();
+      const email = candidateEmail?.trim();
+      if (!name || !email) {
+        res.status(400).json(errorResponse('Candidate name and email are required'));
+        return;
+      }
+
       const accepting = await jobService.acceptsPublicApplications(jobId, getDb(req));
       if (!accepting) {
         res.status(404).json(errorResponse('Job not found or not accepting applications'));
@@ -72,8 +92,8 @@ export class PublicJobController {
       const row = await jobService.createJobApplication(
         {
           jobId,
-          candidateName,
-          candidateEmail,
+          candidateName: name,
+          candidateEmail: email,
           ...(candidatePhone != null ? { candidatePhone } : {}),
           ...(resume != null ? { resume } : {}),
           ...(coverLetter != null ? { coverLetter } : {}),
