@@ -27,6 +27,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { ShieldCheck, Plus, Pencil, Trash2, Users, Lock, Briefcase } from "lucide-react"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import type { Role, Permission } from "@/lib/api"
 import {
   useRoles,
@@ -123,15 +124,13 @@ function CreateRoleDialog({ open, onClose, allPermissions }: CreateRoleDialogPro
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-lg flex flex-col max-h-[90vh] overflow-hidden p-0 gap-0">
-        <div className="px-6 pt-6 pb-4 pr-12 shrink-0">
-          <DialogHeader>
-            <DialogTitle>Create New Role</DialogTitle>
-            <DialogDescription>Define the role and select which permissions it grants.</DialogDescription>
-          </DialogHeader>
-        </div>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Create New Role</DialogTitle>
+          <DialogDescription>Define the role and select which permissions it grants.</DialogDescription>
+        </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto px-6 py-2 min-h-0 space-y-4">
+        <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label htmlFor="role-name">Internal name</Label>
@@ -156,22 +155,24 @@ function CreateRoleDialog({ open, onClose, allPermissions }: CreateRoleDialogPro
 
           <div className="space-y-2">
             <Label>Permissions</Label>
-            <PermissionMatrix
-              allPermissions={allPermissions}
-              selectedIds={selectedIds}
-              onChange={handlePermissionChange}
-            />
+            <ScrollArea className="h-[360px] rounded-md border">
+              <div className="p-3">
+                <PermissionMatrix
+                  allPermissions={allPermissions}
+                  selectedIds={selectedIds}
+                  onChange={handlePermissionChange}
+                />
+              </div>
+            </ScrollArea>
           </div>
         </div>
 
-        <div className="px-6 py-4 border-t shrink-0">
-          <DialogFooter>
-            <Button variant="outline" onClick={onClose} disabled={isPending}>Cancel</Button>
-            <Button onClick={handleSubmit} disabled={isPending || !name.trim() || !label.trim()}>
-              {isPending ? "Creating…" : "Create Role"}
-            </Button>
-          </DialogFooter>
-        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={isPending}>Cancel</Button>
+          <Button onClick={handleSubmit} disabled={isPending || !name.trim() || !label.trim()}>
+            {isPending ? "Creating…" : "Create Role"}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )
@@ -229,19 +230,17 @@ function EditPermissionsDialog({ role, onClose, allPermissions }: EditPermission
 
   return (
     <Dialog open={!!role} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-lg flex flex-col max-h-[90vh] overflow-hidden p-0 gap-0">
-        <div className="px-6 pt-6 pb-4 pr-12 shrink-0">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4" />
-              Edit "{role.label}"
-              {role.isSystem && <Badge variant="secondary" className="text-xs">System</Badge>}
-            </DialogTitle>
-            <DialogDescription>Change display name or adjust which permissions this role grants.</DialogDescription>
-          </DialogHeader>
-        </div>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4" />
+            Edit "{role.label}"
+            {role.isSystem && <Badge variant="secondary" className="text-xs">System</Badge>}
+          </DialogTitle>
+          <DialogDescription>Change display name or adjust which permissions this role grants.</DialogDescription>
+        </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto px-6 py-2 min-h-0 space-y-4">
+        <div className="space-y-4">
           <div className="space-y-1">
             <Label htmlFor="edit-label">Display name</Label>
             <Input
@@ -253,22 +252,24 @@ function EditPermissionsDialog({ role, onClose, allPermissions }: EditPermission
 
           <div className="space-y-2">
             <Label>Permissions</Label>
-            <PermissionMatrix
-              allPermissions={allPermissions}
-              selectedIds={selectedIds}
-              onChange={handlePermissionChange}
-            />
+            <ScrollArea className="h-[360px] rounded-md border">
+              <div className="p-3">
+                <PermissionMatrix
+                  allPermissions={allPermissions}
+                  selectedIds={selectedIds}
+                  onChange={handlePermissionChange}
+                />
+              </div>
+            </ScrollArea>
           </div>
         </div>
 
-        <div className="px-6 py-4 border-t shrink-0">
-          <DialogFooter>
-            <Button variant="outline" onClick={onClose} disabled={isPending}>Cancel</Button>
-            <Button onClick={handleSave} disabled={isPending || !label.trim()}>
-              {isPending ? "Saving…" : "Save Changes"}
-            </Button>
-          </DialogFooter>
-        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={isPending}>Cancel</Button>
+          <Button onClick={handleSave} disabled={isPending || !label.trim()}>
+            {isPending ? "Saving…" : "Save Changes"}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )
