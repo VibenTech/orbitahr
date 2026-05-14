@@ -51,9 +51,13 @@ export function useTaskStream(projectId: string) {
     const invalidateProject = () =>
       queryClient.invalidateQueries({ queryKey: ["project", projectId] })
 
-    es.addEventListener("task_created", invalidate)
-    es.addEventListener("task_updated", invalidate)
-    es.addEventListener("task_deleted", invalidate)
+    // Invalidate the projects list so task completion counts refresh on space cards
+    const invalidateProjectsList = () =>
+      queryClient.invalidateQueries({ queryKey: ["projects"] })
+
+    es.addEventListener("task_created", () => { invalidate(); invalidateProjectsList() })
+    es.addEventListener("task_updated", () => { invalidate(); invalidateProjectsList() })
+    es.addEventListener("task_deleted", () => { invalidate(); invalidateProjectsList() })
     es.addEventListener("comment_added", invalidate)
     es.addEventListener("columns_updated", () => {
       invalidate()

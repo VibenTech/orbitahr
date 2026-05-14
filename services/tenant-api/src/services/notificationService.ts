@@ -1,6 +1,12 @@
 import type { PrismaClient } from '@prisma/tenant-client';
 
 export class NotificationService {
+  create(userId: string, title: string, body: string, db: PrismaClient) {
+    return db.inAppNotification.create({
+      data: { userId, title, body },
+    });
+  }
+
   listForUser(userId: string, db: PrismaClient, take = 50) {
     return db.inAppNotification.findMany({
       where: { userId },

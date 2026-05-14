@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from 'react'
-import { useUser, useIsInitialized, useInitialize, useAuthStore } from '@/lib/stores/auth-store'
+import { useUser, useIsInitialized, useInitialize, useAuthStore, useRefreshPermissions } from '@/lib/stores/auth-store'
 import { useSetUserRole } from '@/lib/stores/navigation-store'
 import { UserRole } from '@/lib/role-utils'
 import { BrandSpinner } from '@/components/ui/brand-spinner'
@@ -15,6 +15,7 @@ export function StoreProvider({ children }: StoreProviderProps) {
   const user = useUser()
   const isInitialized = useIsInitialized()
   const initialize = useInitialize()
+  const refreshPermissions = useRefreshPermissions()
   const setUserRole = useSetUserRole()
 
   // Handle hydration manually
@@ -33,6 +34,17 @@ export function StoreProvider({ children }: StoreProviderProps) {
       })
     }
   }, [isHydrated, initialize])
+
+  // Refresh role + permissions when the user returns to this tab
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && isInitialized) {
+        refreshPermissions()
+      }
+    }
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }, [isInitialized, refreshPermissions])
 
   // Update navigation store when user changes
   useEffect(() => {

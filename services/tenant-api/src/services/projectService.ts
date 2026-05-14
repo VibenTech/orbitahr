@@ -1,5 +1,8 @@
 import type { PrismaClient } from '@prisma/tenant-client';
 import type { ApiResponse, PaginatedResponse } from '../types';
+import { NotificationService } from './notificationService';
+
+const notificationService = new NotificationService();
 
 export interface KanbanColumn {
   id: string;       // unique slug used as task.status value
@@ -60,6 +63,7 @@ export interface ProjectFilters {
   search?: string;
   status?: string;
   departmentId?: string;
+  userId?: string; // when set, only return projects this user is a member of
 }
 
 const PROJECT_INCLUDE = {
@@ -116,13 +120,28 @@ export class ProjectService {
     }
     if (filters.status) where.status = filters.status;
     if (filters.departmentId) where.departmentId = filters.departmentId;
+    if (filters.userId) where.users = { some: { userId: filters.userId } };
 
     const skip = (page - 1) * limit;
     const [rows, total] = await Promise.all([
       (db.project as any).findMany({ where, include: PROJECT_INCLUDE as any, orderBy: { createdAt: 'desc' }, skip, take: limit }),
       db.project.count({ where }),
     ]);
-    const data = rows.map((p: any) => enrichProject(p));
+
+    const projectIds = rows.map((p: any) => p.id);
+    const completedCounts = projectIds.length > 0
+      ? await db.task.groupBy({
+          by: ['projectId'],
+          where: { projectId: { in: projectIds }, status: 'COMPLETED' } as any,
+          _count: { _all: true },
+        })
+      : [];
+    const completedMap = new Map(completedCounts.map((c: any) => [c.projectId, c._count._all]));
+
+    const data = rows.map((p: any) => ({
+      ...enrichProject(p),
+      completedTaskCount: completedMap.get(p.id) ?? 0,
+    }));
     return {
       success: true,
       message: 'Projects retrieved successfully',
@@ -204,6 +223,8 @@ export class ProjectService {
     });
     if (existing) return { success: false, message: 'User is already a project member' };
 
+    const projectRecord = await db.project.findUnique({ where: { id: projectId }, select: { name: true } });
+
     await db.projectUser.create({
       data: {
         projectId,
@@ -211,6 +232,12 @@ export class ProjectService {
         role: data.role ?? 'MEMBER',
       },
     });
+
+    if (projectRecord) {
+      notificationService
+        .create(data.userId, 'Added to project', `You have been added to the project "${projectRecord.name}".`, db)
+        .catch(() => {});
+    }
 
     const refreshed = await this.getProjectById(projectId, db);
     if (!refreshed.success) return refreshed;

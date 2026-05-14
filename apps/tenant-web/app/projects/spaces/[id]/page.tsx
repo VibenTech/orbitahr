@@ -38,9 +38,11 @@ import {
   Edit,
   Trash2,
   Archive,
+  ListTodo,
 } from "lucide-react"
 import Link from "next/link"
 import { apiClient, type Department } from "@/lib/api"
+import { toast } from "sonner"
 
 interface Project {
   id: string
@@ -49,6 +51,7 @@ interface Project {
   status: string
   endDate?: string
   departmentId?: string
+  completedTaskCount?: number
   _count?: { tasks: number; users: number }
 }
 
@@ -113,6 +116,12 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
       if (projRes.success && projRes.data) setProjects(projRes.data as Project[])
       setLoading(false)
     })
+  }, [id])
+
+  useEffect(() => {
+    const handleFocus = () => loadProjects()
+    document.addEventListener("visibilitychange", handleFocus)
+    return () => document.removeEventListener("visibilitychange", handleFocus)
   }, [id])
 
   const filteredProjects = projects.filter((p) => {
@@ -191,11 +200,16 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
     if (!deletingProject) return
     setIsDeleting(true)
     try {
-      await apiClient.deleteProject(deletingProject.id)
+      const res = await apiClient.deleteProject(deletingProject.id)
+      if (!res.success) {
+        toast.error(res.message || "Failed to delete project")
+        return
+      }
       setProjects((prev) => prev.filter((p) => p.id !== deletingProject.id))
       setDeletingProject(null)
-    } catch {
-      // keep dialog open on error
+      toast.success("Project deleted successfully")
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete project")
     } finally {
       setIsDeleting(false)
     }
@@ -391,8 +405,18 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                     )}
                     <div className="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
                       <CheckCircle className="w-4 h-4" />
-                      <span>{project._count?.tasks ?? 0} tasks</span>
+                      <span>
+                        {project.completedTaskCount ?? 0}/{project._count?.tasks ?? 0} tasks completed
+                      </span>
                     </div>
+                    {(project._count?.tasks ?? 0) > 0 && (
+                      <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
+                        <div
+                          className="bg-green-500 h-1.5 rounded-full transition-all"
+                          style={{ width: `${Math.round(((project.completedTaskCount ?? 0) / (project._count?.tasks ?? 1)) * 100)}%` }}
+                        />
+                      </div>
+                    )}
                   </div>
                   <div className="flex gap-2 mt-4">
                     <Button asChild variant="outline" className="flex-1">
@@ -448,6 +472,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                 id="create-project-due-date"
                 type="date"
                 value={createDueDate}
+                min={new Date().toISOString().split("T")[0]}
                 onChange={(e) => setCreateDueDate(e.target.value)}
               />
             </div>
@@ -513,6 +538,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                 id="edit-project-due-date"
                 type="date"
                 value={editDueDate}
+                min={new Date().toISOString().split("T")[0]}
                 onChange={(e) => setEditDueDate(e.target.value)}
               />
             </div>

@@ -224,6 +224,10 @@ export const validateCreateLeaveRequest = [
 
 // Payroll validation rules
 export const validateCreatePayroll = [
+  body('userId')
+    .notEmpty()
+    .isUUID()
+    .withMessage('Valid employee ID is required'),
   body('month')
     .isInt({ min: 1, max: 12 })
     .withMessage('Valid month (1-12) is required'),

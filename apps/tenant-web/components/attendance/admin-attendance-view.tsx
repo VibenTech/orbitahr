@@ -322,11 +322,68 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
             )}
           </div>
 
+          {/* Today's Check-In Status */}
+          {(() => {
+            const todayStr = new Date().toISOString().split('T')[0]
+            const todayRecords = (attendanceRecords || []).filter((r: any) =>
+              r.date && (r.date.startsWith(todayStr) || new Date(r.date).toISOString().startsWith(todayStr))
+            )
+            return (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <UserCheck className="h-5 w-5 text-green-600" />
+                    Today&apos;s Check-In Status
+                  </CardTitle>
+                  <CardDescription>Employee attendance for {new Date().toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {recordsLoading ? (
+                    <div className="text-center py-8">
+                      <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2" />
+                      <p className="text-muted-foreground">Loading...</p>
+                    </div>
+                  ) : todayRecords.length > 0 ? (
+                    <div className="space-y-3">
+                      {todayRecords.map((record: any) => (
+                        <div key={record.id} className="flex items-center justify-between p-3 border rounded-lg">
+                          <div className="flex items-center gap-3">
+                            {getStatusIcon(record.status)}
+                            <div>
+                              <div className="text-sm font-medium">
+                                {record.user?.firstName} {record.user?.lastName}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                {record.user?.department?.name || 'No Department'}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <div className="text-right text-xs text-muted-foreground">
+                              <div>In: {formatTime(record.checkIn)}</div>
+                              {record.checkOut && <div>Out: {formatTime(record.checkOut)}</div>}
+                            </div>
+                            {getStatusBadge(record.status)}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-8">
+                      <UserX className="h-10 w-10 mx-auto mb-3 text-muted-foreground opacity-50" />
+                      <p className="text-muted-foreground text-sm">No check-ins recorded for today yet</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )
+          })()}
+
           {/* Recent Activity */}
           <Card>
             <CardHeader>
               <CardTitle>Recent Activity</CardTitle>
-              <CardDescription>Latest attendance records across all employees</CardDescription>
+              <CardDescription>Latest attendance records across all employees (past 7 days)</CardDescription>
             </CardHeader>
             <CardContent>
               {recordsLoading ? (

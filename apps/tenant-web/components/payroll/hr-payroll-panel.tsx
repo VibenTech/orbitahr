@@ -155,6 +155,14 @@ export function HRPayrollPanel() {
   // Handle create payroll
   const handleCreatePayroll = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!newPayroll.userId) {
+      toast.error('Please select an employee')
+      return
+    }
+    if (!newPayroll.baseSalary || parseFloat(newPayroll.baseSalary) < 0) {
+      toast.error('Please enter a valid base salary')
+      return
+    }
     try {
       await createPayrollMutation.mutateAsync({
         userId: newPayroll.userId,
@@ -569,7 +577,7 @@ export function HRPayrollPanel() {
                           <Button type="button" variant="outline" onClick={() => setShowCreateModal(false)}>
                             Cancel
                           </Button>
-                          <Button type="submit" disabled={createPayrollMutation.isPending}>
+                          <Button type="submit" disabled={createPayrollMutation.isPending || !newPayroll.userId || !newPayroll.baseSalary}>
                             {createPayrollMutation.isPending ? 'Creating...' : 'Create Payroll'}
                           </Button>
                         </div>

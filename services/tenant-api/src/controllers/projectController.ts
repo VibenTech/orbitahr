@@ -62,10 +62,13 @@ export class ProjectController {
     try {
       const page = parseInt(req.query['page'] as string) || 1;
       const limit = parseInt(req.query['limit'] as string) || 20;
+      const role = req.user!.role;
       const filters = {
         search: typeof req.query['search'] === 'string' ? req.query['search'] : undefined,
         status: typeof req.query['status'] === 'string' ? req.query['status'] : undefined,
         departmentId: typeof req.query['departmentId'] === 'string' ? req.query['departmentId'] : undefined,
+        // Employees only see projects they are members of
+        userId: role === 'EMPLOYEE' ? req.user!.userId : undefined,
       };
       const result = await projectService.getProjects(page, limit, filters, getDb(req));
       res.json(result);

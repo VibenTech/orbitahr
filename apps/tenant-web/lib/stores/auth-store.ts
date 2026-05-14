@@ -112,7 +112,7 @@ export const useAuthStore = create<AuthState>()(
           const response = await apiClient.getProfile()
           if (response.success && response.data) {
             set((state) => ({
-              user: state.user ? { ...state.user, permissions: response.data!.permissions } : state.user,
+              user: state.user ? { ...state.user, ...response.data } : state.user,
             }))
           }
         } catch (error) {

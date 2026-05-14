@@ -76,10 +76,13 @@ export default function ProjectsPage() {
     })
   }, [])
 
-  const filteredDepartments = departments.filter((dept) =>
-    dept.name.toLowerCase().includes(searchQuery.toLowerCase())
-  )
-  const activeDepartments = departments.filter((dept) => dept.isActive !== false)
+  const isEmployee = user?.role === "EMPLOYEE"
+  const activeDepartments = departments.filter((dept) => {
+    if (dept.isActive === false) return false
+    // Employees only see spaces that contain projects assigned to them
+    if (isEmployee) return projects.some((p) => p.departmentId === dept.id)
+    return true
+  })
   const filteredActiveDepartments = activeDepartments.filter((dept) =>
     dept.name.toLowerCase().includes(searchQuery.toLowerCase())
   )
@@ -389,6 +392,7 @@ export default function ProjectsPage() {
                 id="project-due-date"
                 type="date"
                 value={createDueDate}
+                min={new Date().toISOString().split("T")[0]}
                 onChange={(e) => setCreateDueDate(e.target.value)}
               />
             </div>
