@@ -62,6 +62,14 @@ export function AdminDashboard() {
   const user = useUser()
   const { data: dashboardData, isLoading: loading, error, refetch } = useAdminDashboard()
 
+  const stats = dashboardData?.stats || {}
+  const recentActivities = dashboardData?.recentActivities || []
+  const attendanceRate = Math.round(((stats.todayAttendance ?? 0) / Math.max(stats.totalEmployees ?? 1, 1)) * 100)
+  const attendanceSeries = useMemo(
+    () => buildAttendanceSeries(stats.todayAttendance ?? 0, stats.totalEmployees ?? 10),
+    [stats.todayAttendance, stats.totalEmployees],
+  )
+
   if (!user) return null
 
   if (loading) {
@@ -88,15 +96,6 @@ export function AdminDashboard() {
       </div>
     )
   }
-
-  const stats = dashboardData?.stats || {}
-  const recentActivities = dashboardData?.recentActivities || []
-
-  const attendanceRate = Math.round(((stats.todayAttendance ?? 0) / Math.max(stats.totalEmployees ?? 1, 1)) * 100)
-  const attendanceSeries = useMemo(
-    () => buildAttendanceSeries(stats.todayAttendance ?? 0, stats.totalEmployees ?? 10),
-    [stats.todayAttendance, stats.totalEmployees],
-  )
 
   const getActivityDot = (type: string) => {
     const colors: Record<string, string> = {
