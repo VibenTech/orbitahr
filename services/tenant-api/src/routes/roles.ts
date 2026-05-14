@@ -215,6 +215,12 @@ router.delete('/:id', authenticateToken, requireAdmin, async (req: Request, res:
       return;
     }
 
+    const positionCount = await db.position.count({ where: { roleId: id } });
+    if (positionCount > 0) {
+      res.status(409).json({ success: false, message: 'Cannot delete a role that is linked to positions. Unlink or reassign those positions first.' });
+      return;
+    }
+
     await db.role.delete({ where: { id } });
     res.json({ success: true, message: 'Role deleted successfully' });
   } catch (error) {

@@ -118,7 +118,18 @@ export class AuthService {
       },
     });
     const roleId = roleRecord?.id ?? '';
-    const permissions = roleRecord?.permissions.map((rp) => rp.permission.key) ?? [];
+    const rolePerms = roleRecord?.permissions.map((rp) => rp.permission.key) ?? [];
+
+    let positionPerms: string[] = [];
+    if (positionId) {
+      const posRecord = await db.position.findUnique({
+        where: { id: positionId },
+        select: { permissions: { select: { permission: { select: { key: true } } } } },
+      });
+      positionPerms = posRecord?.permissions.map((pp) => pp.permission.key) ?? [];
+    }
+
+    const permissions = resolvePermissions(positionPerms, rolePerms);
 
     const user = await db.user.create({
       data: {

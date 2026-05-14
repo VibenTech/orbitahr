@@ -26,7 +26,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { ShieldCheck, Plus, Pencil, Trash2, Users, Lock, Briefcase } from "lucide-react"
+import { ShieldCheck, Plus, Pencil, Trash2, Users, Lock, Briefcase, AlertTriangle } from "lucide-react"
+import { toast } from "sonner"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import type { Role, Permission } from "@/lib/api"
 import {
@@ -215,14 +216,42 @@ function EditPermissionsDialog({ role, onClose, allPermissions }: EditPermission
 
   const handleSave = () => {
     if (!role) return
-    let done = 0
-    const finish = () => { if (++done === 2) onClose() }
 
-    updatePerms({ id: role.id, permissionIds: Array.from(selectedIds) }, { onSuccess: finish, onError: finish })
-    if (label.trim() !== role.label) {
-      updateLabel({ id: role.id, label: label.trim() }, { onSuccess: finish, onError: finish })
-    } else {
-      finish()
+    const permsChanged = !(
+      selectedIds.size === role.permissions.length &&
+      role.permissions.every((p) => selectedIds.has(p.id))
+    )
+    const labelChanged = label.trim() !== role.label
+
+    if (!permsChanged && !labelChanged) {
+      onClose()
+      return
+    }
+
+    let pending = (permsChanged ? 1 : 0) + (labelChanged ? 1 : 0)
+    let hasError = false
+
+    const onDone = (error?: boolean) => {
+      if (error) hasError = true
+      if (--pending === 0) {
+        if (!hasError) {
+          toast.success('Role saved successfully!')
+          onClose()
+        }
+      }
+    }
+
+    if (permsChanged) {
+      updatePerms(
+        { id: role.id, permissionIds: Array.from(selectedIds) },
+        { onSuccess: () => onDone(), onError: () => onDone(true) },
+      )
+    }
+    if (labelChanged) {
+      updateLabel(
+        { id: role.id, label: label.trim() },
+        { onSuccess: () => onDone(), onError: () => onDone(true) },
+      )
     }
   }
 
@@ -398,17 +427,21 @@ export function RolesManagement() {
                   <Pencil className="h-3 w-3 mr-1" />
                   Edit
                 </Button>
-                {!role.isSystem && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => setDeletingRole(role)}
-                    disabled={deleting}
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </Button>
-                )}
+                {!role.isSystem && (() => {
+                  const hasPositions = (positionsByRole.get(role.id)?.length ?? 0) > 0
+                  return (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => setDeletingRole(role)}
+                      disabled={deleting || hasPositions}
+                      title={hasPositions ? "Unlink all positions from this role before deleting" : undefined}
+                    >
+                      {hasPositions ? <AlertTriangle className="h-3 w-3" /> : <Trash2 className="h-3 w-3" />}
+                    </Button>
+                  )
+                })()}
               </div>
             </div>
           ))}

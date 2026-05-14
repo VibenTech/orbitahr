@@ -37,7 +37,7 @@ const POS_INCLUDE = {
 
 export class PositionService {
   async createPosition(data: CreatePositionData, db: PrismaClient): Promise<ApiResponse<unknown>> {
-    const existing = await db.position.findFirst({ where: { title: data.title } });
+    const existing = await db.position.findFirst({ where: { title: { equals: data.title, mode: 'insensitive' } } });
     if (existing) return { success: false, message: 'Position with this title already exists' };
 
     const position = await db.position.create({
@@ -105,7 +105,7 @@ export class PositionService {
     if (!existing) return { success: false, message: 'Position not found' };
 
     if (data.title && data.title !== existing.title) {
-      const conflict = await db.position.findFirst({ where: { title: data.title, id: { not: positionId } } });
+      const conflict = await db.position.findFirst({ where: { title: { equals: data.title, mode: 'insensitive' }, id: { not: positionId } } });
       if (conflict) return { success: false, message: 'Position with this title already exists' };
     }
 

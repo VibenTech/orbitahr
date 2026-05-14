@@ -65,9 +65,8 @@ export function getRoleBadgeColor(role: string): string {
   return ROLE_BADGE_COLORS[role as UserRole] || ROLE_BADGE_COLORS.EMPLOYEE
 }
 
-export function hasPermission(userRole: string, permission: string): boolean {
-  const permissions = ROLE_PERMISSIONS[userRole as UserRole]
-  return permissions ? permissions.includes(permission) : false
+export function hasPermission(userPermissions: string[], permission: string): boolean {
+  return userPermissions.includes(permission)
 }
 
 // Filter navigation items for a given role down to those allowed by active feature flags.

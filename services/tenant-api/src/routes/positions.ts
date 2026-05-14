@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { body, param } from 'express-validator';
 import { PositionController } from '../controllers/positionController';
-import { authenticateToken } from '../middleware/auth';
+import { authenticateToken, requireAdmin } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 
 const router = Router();
@@ -304,7 +304,7 @@ router.get('/:id', authenticateToken, validatePositionId, positionController.get
  *       500:
  *         description: Internal server error
  */
-router.post('/', authenticateToken, validateCreatePosition, positionController.createPosition);
+router.post('/', authenticateToken, requireAdmin, validateCreatePosition, positionController.createPosition);
 
 /**
  * @swagger
@@ -392,7 +392,7 @@ router.post('/', authenticateToken, validateCreatePosition, positionController.c
  *       500:
  *         description: Internal server error
  */
-router.put('/:id', authenticateToken, validatePositionId, validateUpdatePosition, positionController.updatePosition);
+router.put('/:id', authenticateToken, requireAdmin, validatePositionId, validateUpdatePosition, positionController.updatePosition);
 
 /**
  * @swagger
@@ -430,6 +430,6 @@ router.put('/:id', authenticateToken, validatePositionId, validateUpdatePosition
  *       500:
  *         description: Internal server error
  */
-router.delete('/:id', authenticateToken, validatePositionId, positionController.deletePosition);
+router.delete('/:id', authenticateToken, requireAdmin, validatePositionId, positionController.deletePosition);
 
 export default router;

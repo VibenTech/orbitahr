@@ -16,6 +16,7 @@ interface AuthState {
   login: (email: string, password: string, slug?: string) => Promise<boolean>
   logout: () => Promise<void>
   updateUser: (updates: Partial<User>) => Promise<void>
+  refreshPermissions: () => Promise<void>
   verifyToken: () => Promise<boolean>
   initialize: () => Promise<void>
   setLoading: (loading: boolean) => void
@@ -103,6 +104,19 @@ export const useAuthStore = create<AuthState>()(
           } catch (error) {
             console.error('Profile update failed:', error)
           }
+        }
+      },
+
+      refreshPermissions: async () => {
+        try {
+          const response = await apiClient.getProfile()
+          if (response.success && response.data) {
+            set((state) => ({
+              user: state.user ? { ...state.user, permissions: response.data!.permissions } : state.user,
+            }))
+          }
+        } catch (error) {
+          console.error('Permission refresh failed:', error)
         }
       },
 
@@ -199,6 +213,7 @@ export const useIsInitialized = () => useAuthStore((state) => state.isInitialize
 export const useLogin = () => useAuthStore((state) => state.login)
 export const useLogout = () => useAuthStore((state) => state.logout)
 export const useUpdateUser = () => useAuthStore((state) => state.updateUser)
+export const useRefreshPermissions = () => useAuthStore((state) => state.refreshPermissions)
 export const useVerifyToken = () => useAuthStore((state) => state.verifyToken)
 export const useInitialize = () => useAuthStore((state) => state.initialize)
 export const useSetLoading = () => useAuthStore((state) => state.setLoading)

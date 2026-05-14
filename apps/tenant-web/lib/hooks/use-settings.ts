@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { apiClient, Department, Manager, PublicHoliday, Position, AttendanceRules, Role } from "@/lib/api"
 import { toast } from "sonner"
+import { useAuthStore } from "@/lib/stores/auth-store"
 
 // Query Keys
 export const settingsKeys = {
@@ -214,7 +215,7 @@ export function usePositions() {
   return useQuery({
     queryKey: settingsKeys.positions(),
     queryFn: async () => {
-      const response = await apiClient.getPositions()
+      const response = await apiClient.getPositions({ limit: 1000 })
       if (!response.success) {
         throw new Error(response.message || 'Failed to fetch positions')
       }
@@ -256,6 +257,7 @@ export function useCreatePosition() {
 
 export function useUpdatePosition() {
   const queryClient = useQueryClient()
+  const refreshPermissions = useAuthStore((s) => s.refreshPermissions)
 
   return useMutation({
     mutationFn: async ({ id, updates }: {
@@ -277,6 +279,7 @@ export function useUpdatePosition() {
     },
     onSuccess: () => {
       invalidatePositionQueries(queryClient)
+      refreshPermissions()
       toast.success('Position updated successfully!', {
         description: 'Position data will be automatically updated in employee forms.'
       })
@@ -421,7 +424,6 @@ export function useUpdateRole() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: settingsKeys.roles() })
-      toast.success('Role updated successfully!')
     },
     onError: (error: Error) => {
       toast.error(error.message || 'Failed to update role')
@@ -431,6 +433,7 @@ export function useUpdateRole() {
 
 export function useUpdateRolePermissions() {
   const queryClient = useQueryClient()
+  const refreshPermissions = useAuthStore((s) => s.refreshPermissions)
   return useMutation({
     mutationFn: async ({ id, permissionIds }: { id: string; permissionIds: string[] }) => {
       const response = await apiClient.updateRolePermissions(id, permissionIds)
@@ -439,7 +442,7 @@ export function useUpdateRolePermissions() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: settingsKeys.roles() })
-      toast.success('Permissions saved!')
+      refreshPermissions()
     },
     onError: (error: Error) => {
       toast.error(error.message || 'Failed to save permissions')
