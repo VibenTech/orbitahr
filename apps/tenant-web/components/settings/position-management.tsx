@@ -59,7 +59,7 @@ function PermissionMatrix({ allPermissions, selectedIds, onChange }: PermissionM
   }, [allPermissions])
 
   return (
-    <div className="space-y-3 max-h-[320px] overflow-y-auto pr-1">
+    <div className="space-y-3 pr-1">
       {Array.from(groups.entries()).map(([group, perms]) => (
         <div key={group}>
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">{group}</p>
@@ -308,12 +308,14 @@ export function PositionManagement({ positions, departments, loading }: Position
                   Add Position
                 </Button>
               </DialogTrigger>
-              <DialogContent className="w-[95vw] max-w-2xl mx-2 sm:mx-0 max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                  <DialogTitle>Add New Position</DialogTitle>
-                  <DialogDescription>Define the job title, role family, and exact permissions.</DialogDescription>
-                </DialogHeader>
-                <form onSubmit={handleCreate} className="space-y-4">
+              <DialogContent className="w-[95vw] max-w-2xl mx-2 sm:mx-0 flex flex-col max-h-[90vh] overflow-hidden p-0 gap-0">
+                <div className="px-6 pt-6 pb-4 pr-12 shrink-0">
+                  <DialogHeader>
+                    <DialogTitle>Add New Position</DialogTitle>
+                    <DialogDescription>Define the job title, role family, and exact permissions.</DialogDescription>
+                  </DialogHeader>
+                </div>
+                <form id="create-position-form" onSubmit={handleCreate} className="flex-1 overflow-y-auto px-6 pb-4 min-h-0 space-y-4">
                   <PositionForm
                     form={createForm}
                     departments={departments}
@@ -322,13 +324,13 @@ export function PositionManagement({ positions, departments, loading }: Position
                     onChange={patchCreateForm}
                     onPermissionChange={toggleCreatePerm}
                   />
-                  <div className="flex justify-end gap-2 pt-2">
-                    <Button type="button" variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
-                    <Button type="submit" disabled={createMutation.isPending || !createForm.title}>
-                      {createMutation.isPending ? "Creating…" : "Create Position"}
-                    </Button>
-                  </div>
                 </form>
+                <div className="px-6 py-4 border-t shrink-0 flex justify-end gap-2">
+                  <Button type="button" variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
+                  <Button type="submit" form="create-position-form" disabled={createMutation.isPending || !createForm.title}>
+                    {createMutation.isPending ? "Creating…" : "Create Position"}
+                  </Button>
+                </div>
               </DialogContent>
             </Dialog>
           </div>
@@ -471,13 +473,15 @@ export function PositionManagement({ positions, departments, loading }: Position
 
       {/* Edit Dialog */}
       <Dialog open={!!editingPosition} onOpenChange={(v) => !v && setEditingPosition(null)}>
-        <DialogContent className="w-[95vw] max-w-2xl mx-2 sm:mx-0 max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Edit Position</DialogTitle>
-            <DialogDescription>Update role, department, and permissions for this position.</DialogDescription>
-          </DialogHeader>
-          {editingPosition && (
-            <form onSubmit={handleUpdate} className="space-y-4">
+        <DialogContent className="w-[95vw] max-w-2xl mx-2 sm:mx-0 flex flex-col max-h-[90vh] overflow-hidden p-0 gap-0">
+          <div className="px-6 pt-6 pb-4 pr-12 shrink-0">
+            <DialogHeader>
+              <DialogTitle>Edit Position</DialogTitle>
+              <DialogDescription>Update role, department, and permissions for this position.</DialogDescription>
+            </DialogHeader>
+          </div>
+          {editingPosition && <>
+            <form id="edit-position-form" onSubmit={handleUpdate} className="flex-1 overflow-y-auto px-6 pb-4 min-h-0 space-y-4">
               <PositionForm
                 form={editForm}
                 departments={departments}
@@ -487,14 +491,14 @@ export function PositionManagement({ positions, departments, loading }: Position
                 onPermissionChange={toggleEditPerm}
                 isEdit
               />
-              <div className="flex justify-end gap-2 pt-2">
-                <Button type="button" variant="outline" onClick={() => setEditingPosition(null)}>Cancel</Button>
-                <Button type="submit" disabled={updateMutation.isPending || !editForm.title}>
-                  {updateMutation.isPending ? "Saving…" : "Save Changes"}
-                </Button>
-              </div>
             </form>
-          )}
+            <div className="px-6 py-4 border-t shrink-0 flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setEditingPosition(null)}>Cancel</Button>
+              <Button type="submit" form="edit-position-form" disabled={updateMutation.isPending || !editForm.title}>
+                {updateMutation.isPending ? "Saving…" : "Save Changes"}
+              </Button>
+            </div>
+          </>}
         </DialogContent>
       </Dialog>
 
