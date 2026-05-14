@@ -152,8 +152,8 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
     return {
       success: true,
       tenantId: tenant.id,
-      subdomain: tenant.subdomain,
-      adminEmail: tenant.adminEmail,
+      subdomain: tenant.subdomain ?? undefined,
+      adminEmail: tenant.adminEmail ?? undefined,
     };
   } catch (err) {
     // ── ROLLBACK ─────────────────────────────────────────

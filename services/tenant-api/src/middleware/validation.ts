@@ -2,6 +2,10 @@ import type { Request, Response, NextFunction } from 'express';
 import { body, param, query, validationResult } from 'express-validator';
 import { UserRole } from '../types';
 
+/** Minimum length when setting a password (signup, HR create-user, change-password). */
+export const PASSWORD_POLICY_MIN = 8;
+const LOGIN_PASSWORD_MAX = 512;
+
 // Validation error handler
 export const handleValidationErrors = (
   req: Request,
@@ -29,8 +33,9 @@ export const validateLogin = [
     .normalizeEmail()
     .withMessage('Valid email is required'),
   body('password')
-    .isLength({ min: 6 })
-    .withMessage('Password must be at least 6 characters long'),
+    .trim()
+    .isLength({ min: 1, max: LOGIN_PASSWORD_MAX })
+    .withMessage('Password is required'),
   handleValidationErrors,
 ];
 
@@ -40,8 +45,8 @@ export const validateSignup = [
     .normalizeEmail()
     .withMessage('Valid email is required'),
   body('password')
-    .isLength({ min: 6 })
-    .withMessage('Password must be at least 6 characters long'),
+    .isLength({ min: PASSWORD_POLICY_MIN })
+    .withMessage(`Password must be at least ${PASSWORD_POLICY_MIN} characters long`),
   body('firstName')
     .trim()
     .isLength({ min: 1, max: 50 })
@@ -68,8 +73,8 @@ export const validateRegister = [
     .normalizeEmail()
     .withMessage('Valid email is required'),
   body('password')
-    .isLength({ min: 6 })
-    .withMessage('Password must be at least 6 characters long'),
+    .isLength({ min: PASSWORD_POLICY_MIN })
+    .withMessage(`Password must be at least ${PASSWORD_POLICY_MIN} characters long`),
   body('firstName')
     .trim()
     .isLength({ min: 1, max: 50 })
@@ -84,6 +89,21 @@ export const validateRegister = [
   handleValidationErrors,
 ];
 
+export const validateChangePassword = [
+  body('currentPassword')
+    .trim()
+    .isLength({ min: 1, max: LOGIN_PASSWORD_MAX })
+    .withMessage('Current password is required'),
+  body('newPassword')
+    .trim()
+    .isLength({
+      min: PASSWORD_POLICY_MIN,
+      max: 128,
+    })
+    .withMessage(`New password must be ${PASSWORD_POLICY_MIN}–128 characters`),
+  handleValidationErrors,
+];
+
 // User validation rules
 export const validateCreateUser = [
   body('email')
@@ -91,8 +111,8 @@ export const validateCreateUser = [
     .normalizeEmail()
     .withMessage('Valid email is required'),
   body('password')
-    .isLength({ min: 6 })
-    .withMessage('Password must be at least 6 characters long'),
+    .isLength({ min: PASSWORD_POLICY_MIN })
+    .withMessage(`Password must be at least ${PASSWORD_POLICY_MIN} characters long`),
   body('firstName')
     .trim()
     .isLength({ min: 1, max: 50 })

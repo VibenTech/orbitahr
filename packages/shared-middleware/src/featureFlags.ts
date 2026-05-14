@@ -56,6 +56,15 @@ export function requireActiveTenant(
   next();
 }
 
+export async function activeUserSeatUsage(db: PrismaClient): Promise<number> {
+  return db.user.count({ where: { isActive: true } });
+}
+
+export async function tenantIsAtSeatCapacity(db: PrismaClient, maxUsers: number): Promise<boolean> {
+  const n = await activeUserSeatUsage(db);
+  return n >= maxUsers;
+}
+
 /**
  * Check that adding a new user won't exceed the tenant plan's user limit.
  * Counts active users in the tenant DB via req.db.
@@ -73,14 +82,12 @@ export async function checkUserLimit(
 
   try {
     const db = req.db as PrismaClient;
-    const activeUserCount = await db.user.count({
-      where: { isActive: true },
-    });
 
-    if (activeUserCount >= req.tenant.maxUsers) {
+    const current = await activeUserSeatUsage(db);
+    if (current >= req.tenant.maxUsers) {
       res.status(403).json({
         error: 'User limit reached',
-        current: activeUserCount,
+        current,
         limit: req.tenant.maxUsers,
         message: 'Upgrade your plan to add more users',
       });
@@ -92,3 +99,4 @@ export async function checkUserLimit(
     next(err);
   }
 }
+

@@ -1,10 +1,12 @@
 import { Router, type RequestHandler } from 'express';
+import { checkUserLimit } from '@worksyncpro/shared-middleware';
 import { AuthController } from '../controllers/authController';
 import { authenticateToken, requireHR } from '../middleware/auth';
 import { authLimiter } from '../middleware/rateLimiting';
 import {
-    validateCreateUser,
-    validateLogin
+  validateChangePassword,
+  validateCreateUser,
+  validateLogin,
 } from '../middleware/validation';
 
 /**
@@ -16,6 +18,7 @@ import {
 
 const router = Router();
 const authController = new AuthController();
+const enforceSeatLimit = checkUserLimit as unknown as RequestHandler;
 
 // Public routes
 
@@ -214,7 +217,12 @@ router.put('/profile', authenticateToken, authController.updateProfile);
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
-router.post('/change-password', authenticateToken, authController.changePassword);
+router.post(
+  '/change-password',
+  authenticateToken,
+  validateChangePassword,
+  authController.changePassword,
+);
 
 /**
  * @swagger
@@ -312,11 +320,13 @@ router.post('/logout', authenticateToken, authController.logout);
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
-router.post('/create-user', 
-  authenticateToken, 
-  requireHR, 
-  validateCreateUser, 
-  authController.createUser
+router.post(
+  '/create-user',
+  authenticateToken,
+  requireHR,
+  enforceSeatLimit,
+  validateCreateUser,
+  authController.createUser,
 );
 
 export default router;

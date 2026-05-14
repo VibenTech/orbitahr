@@ -1,4 +1,5 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
+import { checkUserLimit } from '@worksyncpro/shared-middleware';
 import { EmployeeController } from '../controllers/employeeController';
 import { authenticateToken, requireHR } from '../middleware/auth';
 import { body, param, query } from 'express-validator';
@@ -6,6 +7,7 @@ import { validateRequest } from '../middleware/validation';
 
 const router = Router();
 const employeeController = new EmployeeController();
+const enforceSeatLimit = checkUserLimit as unknown as RequestHandler;
 
 /**
  * @swagger
@@ -249,7 +251,7 @@ const validateEmployeeId = [
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
-router.post('/', authenticateToken, requireHR, validateCreateEmployee, employeeController.createEmployee);
+router.post('/', authenticateToken, requireHR, enforceSeatLimit, validateCreateEmployee, employeeController.createEmployee);
 
 /**
  * @swagger

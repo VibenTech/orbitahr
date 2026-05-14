@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { masterPrisma } from '../index';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
-import { getTenantDb, disconnectTenantDb, invalidateTenantCache } from '@worksyncpro/shared-middleware';
+import { activeUserSeatUsage, getTenantDb, disconnectTenantDb, invalidateTenantCache } from '@worksyncpro/shared-middleware';
 import type { PlatformJwtPayload } from '@worksyncpro/shared-types';
 
 const router = Router();
@@ -243,6 +243,17 @@ router.post('/:id/admin-user', async (req: Request, res: Response, next: NextFun
       return;
     }
 
+    const currentSeats = await activeUserSeatUsage(db);
+    if (currentSeats >= tenant.maxUsers) {
+      res.status(403).json({
+        error: 'User limit reached',
+        current: currentSeats,
+        limit: tenant.maxUsers,
+        message: 'Upgrade the tenant plan before adding users',
+      });
+      return;
+    }
+
     const hashed = await bcrypt.hash(password, 12);
     const user = await db.user.create({
       data: {
@@ -289,6 +300,10 @@ router.post('/:id/reset-password', async (req: Request, res: Response, next: Nex
 
     const tenant = await masterPrisma.tenant.findUnique({ where: { id: req.params['id'] } });
     if (!tenant) { res.status(404).json({ error: 'Not found' }); return; }
+    if (!tenant.secretsPath) {
+      res.status(400).json({ error: 'Tenant has no database configuration' });
+      return;
+    }
 
     const db = await getTenantDb(tenant.slug, tenant.secretsPath);
     const adminUser = await db.user.findFirst({ where: { role: 'ADMIN', isActive: true } });
@@ -308,6 +323,10 @@ router.post('/:id/impersonate', async (req: Request, res: Response, next: NextFu
   try {
     const tenant = await masterPrisma.tenant.findUnique({ where: { id: req.params['id'] } });
     if (!tenant) { res.status(404).json({ error: 'Not found' }); return; }
+    if (!tenant.secretsPath) {
+      res.status(400).json({ error: 'Tenant has no database configuration' });
+      return;
+    }
 
     const db = await getTenantDb(tenant.slug, tenant.secretsPath);
     const adminUser = await db.user.findFirst({ where: { role: 'ADMIN', isActive: true } });

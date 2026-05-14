@@ -8,7 +8,7 @@ let redis: any = null;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let masterPrisma: any = null;
 
-const CACHE_TTL_SECONDS = 300; // 5 minutes
+const CACHE_TTL_SECONDS = 120; // keep cache short vs admin suspend/update latency
 
 /**
  * Initialize the resolver with shared resources.

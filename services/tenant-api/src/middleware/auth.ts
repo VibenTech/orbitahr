@@ -25,7 +25,11 @@ export const authenticateToken = async (
 ): Promise<void> => {
   try {
     const authHeader = req.headers.authorization;
-    const token = authHeader?.split(' ')[1] ?? (req.query['token'] as string | undefined);
+    let token: string | undefined;
+    if (typeof authHeader === 'string') {
+      const m = /^Bearer\s+(\S+)/i.exec(authHeader.trim());
+      token = m ? m[1] : undefined;
+    }
 
     if (!token) {
       res.status(401).json({ success: false, message: 'Access token required' });
@@ -33,6 +37,19 @@ export const authenticateToken = async (
     }
 
     const decoded = jwt.verify(token, config.jwtSecret) as JWTPayload;
+
+    const headerSlugRaw = req.headers['x-tenant-slug'];
+    const headerSlug =
+      typeof headerSlugRaw === 'string' ? headerSlugRaw.trim() : headerSlugRaw?.[0]?.trim();
+
+    if (
+      decoded.tenantSlug &&
+      headerSlug &&
+      decoded.tenantSlug !== headerSlug
+    ) {
+      res.status(403).json({ success: false, message: 'Token is not valid for this workspace' });
+      return;
+    }
 
     // Verify user still exists and is active; load role permissions in one query
     const db = getDb(req);
