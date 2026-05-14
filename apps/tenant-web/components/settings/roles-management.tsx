@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -123,7 +123,7 @@ function CreateRoleDialog({ open, onClose, allPermissions }: CreateRoleDialogPro
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Create New Role</DialogTitle>
           <DialogDescription>Define the role and select which permissions it grants.</DialogDescription>
@@ -182,10 +182,19 @@ interface EditPermissionsDialogProps {
 }
 
 function EditPermissionsDialog({ role, onClose, allPermissions }: EditPermissionsDialogProps) {
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(
-    () => new Set(role?.permissions.map((p) => p.id) ?? []),
-  )
-  const [label, setLabel] = useState(role?.label ?? "")
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [label, setLabel] = useState("")
+
+  // Sync state whenever a different role is opened for editing.
+  // useState initializer only runs once on mount (when role is null), so we
+  // need an effect to repopulate when the prop changes.
+  useEffect(() => {
+    if (role) {
+      setSelectedIds(new Set(role.permissions.map((p) => p.id)))
+      setLabel(role.label)
+    }
+  }, [role])
+
   const { mutate: updatePerms, isPending: savingPerms } = useUpdateRolePermissions()
   const { mutate: updateLabel, isPending: savingLabel } = useUpdateRole()
   const isPending = savingPerms || savingLabel
@@ -216,7 +225,7 @@ function EditPermissionsDialog({ role, onClose, allPermissions }: EditPermission
 
   return (
     <Dialog open={!!role} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4" />
@@ -313,7 +322,7 @@ export function RolesManagement() {
           </Button>
         </CardHeader>
 
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-3 max-h-[60vh] overflow-y-auto">
           {roles.map((role) => (
             <div
               key={role.id}

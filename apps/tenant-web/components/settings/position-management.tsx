@@ -336,7 +336,7 @@ export function PositionManagement({ positions, departments, loading }: Position
 
         <CardContent>
           {/* Desktop Table */}
-          <div className="hidden lg:block">
+          <div className="hidden lg:block max-h-[55vh] overflow-auto">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -413,7 +413,7 @@ export function PositionManagement({ positions, departments, loading }: Position
           </div>
 
           {/* Mobile Cards */}
-          <div className="block lg:hidden space-y-4">
+          <div className="block lg:hidden space-y-4 max-h-[55vh] overflow-y-auto">
             {positions.length === 0 ? (
               <div className="text-center py-8">
                 <Briefcase className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
