@@ -176,7 +176,7 @@ function generateColumnId(name: string, existing: string[]): string {
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
-function KanbanCard({ task, onSelect, isDragging, taskPriorities }: { task: any; onSelect: (t: any) => void; isDragging: boolean; taskPriorities: TaskPriorityConfig[] }) {
+function KanbanCard({ task, onSelect, isDragging, isMoving, taskPriorities }: { task: any; onSelect: (t: any) => void; isDragging: boolean; isMoving: boolean; taskPriorities: TaskPriorityConfig[] }) {
   const { attributes, listeners, setNodeRef, transform, isDragging: cardDragging } = useDraggable({
     id: task.id,
     data: { type: "task", taskId: task.id, columnId: task.columnId },
@@ -192,9 +192,15 @@ function KanbanCard({ task, onSelect, isDragging, taskPriorities }: { task: any;
       {...listeners}
       {...attributes}
       onClick={() => { if (!isDragging) onSelect(task) }}
-      className="group w-full rounded-lg border border-border bg-surface-raised p-3.5 text-left shadow-sm transition-all hover:border-primary/30 hover:shadow-md"
+      aria-busy={isMoving}
+      className={cn("group w-full rounded-lg border border-border bg-surface-raised p-3.5 text-left shadow-sm transition-all hover:border-primary/30 hover:shadow-md", isMoving && "opacity-60 pointer-events-none")}
       type="button"
     >
+      {isMoving && (
+        <div className="flex items-center gap-1 mb-2 text-xs text-muted-foreground">
+          <Loader2 className="h-3 w-3 animate-spin" /> Moving…
+        </div>
+      )}
       {task.tagsUi.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-1">
           {task.tagsUi.slice(0, 3).map((tag: string) => (
@@ -274,11 +280,12 @@ interface SortableColumnProps {
   onDeleteColumn: (col: KanbanColumn) => void
   onSelectTask: (task: any) => void
   isDraggingTask: boolean
+  movingTaskId: string | null
 }
 
 function SortableColumnWrapper({
   col, colColor, colTasks, Icon, canManageColumns, totalColumns,
-  taskPriorities, onCreateTask, onDeleteColumn, onSelectTask, isDraggingTask,
+  taskPriorities, onCreateTask, onDeleteColumn, onSelectTask, isDraggingTask, movingTaskId,
 }: SortableColumnProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: col.id,
@@ -348,6 +355,7 @@ function SortableColumnWrapper({
             task={task}
             onSelect={onSelectTask}
             isDragging={isDraggingTask}
+            isMoving={movingTaskId === task.id}
             taskPriorities={taskPriorities}
           />
         ))}
@@ -471,6 +479,7 @@ export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees =
 
   const [selectedTask, setSelectedTask] = useState<any | null>(null)
   const [activeDragId, setActiveDragId] = useState<string | null>(null)
+  const [movingTaskId, setMovingTaskId] = useState<string | null>(null)
   const [createTaskOpen, setCreateTaskOpen] = useState(false)
   const [createTaskColumnId, setCreateTaskColumnId] = useState<string>(columns[0]?.id ?? "TODO")
   const [addColumnOpen, setAddColumnOpen] = useState(false)
@@ -503,7 +512,10 @@ export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees =
       const taskId = String(active.id)
       const draggedTask = normalizedTasks.find((t: any) => t.id === taskId)
       if (!draggedTask || draggedTask.columnId === overColumnId) return
-      updateTask.mutate({ taskId, data: { status: overColumnId } })
+      setMovingTaskId(taskId)
+      updateTask.mutate({ taskId, data: { status: overColumnId } }, {
+        onSettled: () => setMovingTaskId(null),
+      })
     }
   }
 
@@ -570,6 +582,7 @@ export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees =
                 onDeleteColumn={handleDeleteColumn}
                 onSelectTask={setSelectedTask}
                 isDraggingTask={!!activeDragId}
+                movingTaskId={movingTaskId}
               />
             ))}
 

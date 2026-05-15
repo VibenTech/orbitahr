@@ -776,62 +776,48 @@ export class LeaveService {
         })
       };
 
-      const updatedLeave = await db.leaveRequest.update({
-        where: { id: leaveRequestId },
-        data: updateData,
-        include: {
-          user: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              email: true,
-              role: true
-            }
-          },
-          managerApprover: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              email: true
-            }
-          },
-          hrApprover: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              email: true
-            }
-          },
-          adminApprover: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              email: true
+      // Wrap status update + balance deduction in a single transaction to prevent race conditions
+      const updatedLeave = await db.$transaction(async (tx) => {
+        const updated = await tx.leaveRequest.update({
+          where: { id: leaveRequestId },
+          data: updateData,
+          include: {
+            user: {
+              select: { id: true, firstName: true, lastName: true, email: true, role: true }
+            },
+            managerApprover: {
+              select: { id: true, firstName: true, lastName: true, email: true }
+            },
+            hrApprover: {
+              select: { id: true, firstName: true, lastName: true, email: true }
+            },
+            adminApprover: {
+              select: { id: true, firstName: true, lastName: true, email: true }
             }
           }
+        });
+
+        if (nextStatus === 'APPROVED') {
+          await this.updateEmployeeLeaveBalance(
+            leaveRequest.userId,
+            leaveRequest.leaveTypeId,
+            leaveRequest.daysRequested,
+            'deduct',
+            tx as unknown as PrismaClient,
+          );
         }
+
+        return updated;
       });
 
-      // Update employee leave balance if the request is fully approved
       if (nextStatus === 'APPROVED') {
-        await this.updateEmployeeLeaveBalance(
-          leaveRequest.userId,
-          leaveRequest.leaveTypeId,
-          leaveRequest.daysRequested,
-          'deduct',
-          db
-        );
         // Fire-and-forget email — never block the response
         import('../services/emailService').then(({ emailService }) => {
           const { user } = updatedLeave as any;
           const start = leaveRequest.startDate.toDateString();
           const end = leaveRequest.endDate.toDateString();
           emailService.sendLeaveApproved(user.email, user.firstName, leaveRequest.leaveTypeId, start, end).catch(() => null);
-        }).catch(() => null);
+        }).catch((err) => console.warn('[email] sendLeaveApproved failed:', err));
       }
 
       return {

@@ -5,6 +5,16 @@ import { storageService, type FileCategory } from '../services/storageService';
 const VALID_CATEGORIES: FileCategory[] = ['avatars', 'documents', 'payslips', 'resumes'];
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 
+const ALLOWED_MIME: Record<FileCategory, string[]> = {
+  avatars:   ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
+  documents: ['application/pdf', 'application/msword',
+              'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+              'image/jpeg', 'image/png', 'image/webp'],
+  payslips:  ['application/pdf'],
+  resumes:   ['application/pdf', 'application/msword',
+              'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+};
+
 function getDb(req: Request): PrismaClient {
   return req.db as PrismaClient;
 }
@@ -28,6 +38,12 @@ export class UploadController {
       const category = (req.body.category as FileCategory) ?? 'documents';
       if (!VALID_CATEGORIES.includes(category)) {
         res.status(400).json({ success: false, message: `Invalid category. Must be one of: ${VALID_CATEGORIES.join(', ')}` });
+        return;
+      }
+
+      const allowed = ALLOWED_MIME[category];
+      if (!allowed.includes(file.mimetype)) {
+        res.status(400).json({ success: false, message: `File type "${file.mimetype}" is not allowed for category "${category}". Allowed: ${allowed.join(', ')}` });
         return;
       }
 

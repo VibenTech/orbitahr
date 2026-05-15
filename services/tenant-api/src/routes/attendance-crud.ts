@@ -7,6 +7,15 @@ import { validateRequest } from '../middleware/validation';
 const router = Router();
 const attendanceController = new AttendanceController();
 
+const validateCreateAttendance = [
+  body('userId').notEmpty().withMessage('userId is required'),
+  body('date').isISO8601().withMessage('Valid date is required'),
+  body('checkIn').optional().isISO8601().withMessage('Valid check-in time required'),
+  body('checkOut').optional().isISO8601().withMessage('Valid check-out time required'),
+  body('status').optional().isIn(['PRESENT', 'ABSENT', 'LATE', 'HALF_DAY', 'SICK_LEAVE', 'VACATION']).withMessage('Invalid status'),
+  validateRequest,
+];
+
 /**
  * @swagger
  * tags:
@@ -67,6 +76,16 @@ const validateUpdateAttendance = [
  *       404:
  *         description: Attendance record not found
  */
+// List all attendance records (HR/Admin only)
+router.get('/', authenticateToken, requireHR, attendanceController.getAttendance);
+
+// Create attendance record manually (HR/Admin only)
+router.post('/', authenticateToken, requireHR, validateCreateAttendance, attendanceController.createAttendance);
+
+// HR/Admin check-in / check-out on behalf of a user
+router.post('/users/:userId/check-in', authenticateToken, requireHR, attendanceController.checkInForUser);
+router.post('/users/:userId/check-out', authenticateToken, requireHR, attendanceController.checkOutForUser);
+
 router.get('/:id', authenticateToken, validateAttendanceId, attendanceController.getAttendanceById);
 
 /**

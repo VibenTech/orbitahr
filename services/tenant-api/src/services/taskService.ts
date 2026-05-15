@@ -250,7 +250,8 @@ export class TaskService {
         user: { select: { id: true, firstName: true, lastName: true } },
       },
     });
-    return { success: true, message: 'Comment added successfully', data: comment };
+    // Include projectId so the controller can broadcast without a second query
+    return { success: true, message: 'Comment added successfully', data: { ...comment, projectId: task.projectId } };
   }
 
   async deleteComment(

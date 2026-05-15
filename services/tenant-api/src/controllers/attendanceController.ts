@@ -78,7 +78,8 @@ export class AttendanceController {
     try {
       const id = req.params.id as string;
       if (!id) {
-         res.status(400).json(errorResponse('Attendance ID is required'));
+        res.status(400).json(errorResponse('Attendance ID is required'));
+        return;
       }
       const result = await this.attendanceService.getAttendanceById(id, getDb(req));
 
@@ -184,6 +185,16 @@ export class AttendanceController {
     try {
       const dateFrom = req.query.dateFrom as string;
       const dateTo = req.query.dateTo as string;
+
+      // Cap date range to 90 days to prevent full-table scans
+      if (dateFrom && dateTo) {
+        const diffMs = new Date(dateTo).getTime() - new Date(dateFrom).getTime();
+        const diffDays = diffMs / (1000 * 60 * 60 * 24);
+        if (diffDays > 90) {
+          res.status(400).json(errorResponse('Date range must not exceed 90 days'));
+          return;
+        }
+      }
 
       const result = await this.attendanceService.getAttendanceStats(dateFrom, dateTo, getDb(req));
 

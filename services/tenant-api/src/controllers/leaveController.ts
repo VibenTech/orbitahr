@@ -123,6 +123,15 @@ export class LeaveController {
   getLeaveBalances = async (req: Request, res: Response): Promise<void> => {
     try {
       const { userId } = req.params as { userId: string };
+      const requesterId = req.user!.userId;
+      const requesterRole = req.user!.role as string;
+
+      // Employees can only view their own balance
+      if (requesterRole === 'EMPLOYEE' && userId !== requesterId) {
+        res.status(403).json(errorResponse('Access denied'));
+        return;
+      }
+
       const result = await this.leaveService.getLeaveBalances(userId, getDb(req));
       if (result.success) {
         res.status(200).json(successResponse(result.data, result.message));
@@ -302,7 +311,7 @@ export class LeaveController {
       const result = await this.leaveService.approveLeaveRequest(id, approverId, approverRole, approvalData, db);
 
       if (result.success) {
-        auditService.log(db, auditService.fromReq(req), 'LEAVE_APPROVE', 'LeaveRequest', id).catch(() => null);
+        auditService.log(db, auditService.fromReq(req), 'LEAVE_APPROVE', 'LeaveRequest', id).catch((err) => console.warn('[audit] log failed:', err));
         res.status(200).json(successResponse(result.data, result.message));
       } else {
         res.status(400).json(errorResponse(result.message, result.error));
@@ -324,7 +333,7 @@ export class LeaveController {
       const result = await this.leaveService.rejectLeaveRequest(id, rejectorId, rejectorRole, rejectionReason, db);
 
       if (result.success) {
-        auditService.log(db, auditService.fromReq(req), 'LEAVE_REJECT', 'LeaveRequest', id, null, { reason: rejectionReason }).catch(() => null);
+        auditService.log(db, auditService.fromReq(req), 'LEAVE_REJECT', 'LeaveRequest', id, null, { reason: rejectionReason }).catch((err) => console.warn('[audit] log failed:', err));
         res.status(200).json(successResponse(result.data, result.message));
       } else {
         res.status(400).json(errorResponse(result.message, result.error));

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useDebounce } from "@/lib/hooks/use-debounce"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -27,6 +28,7 @@ import { BrandSpinner } from "@/components/ui/brand-spinner"
 export default function EmployeesPage() {
   const user = useUser()
   const [searchTerm, setSearchTerm] = useState("")
+  const debouncedSearch = useDebounce(searchTerm, 300)
   const [selectedDepartment, setSelectedDepartment] = useState("all")
   const [selectedRole, setSelectedRole] = useState("all")
   const [selectedStatus, setSelectedStatus] = useState("all")
@@ -40,7 +42,7 @@ export default function EmployeesPage() {
     ...(selectedDepartment !== "all" && { department: selectedDepartment }),
     ...(selectedRole !== "all" && { role: selectedRole }),
     ...(selectedStatus !== "all" && { status: selectedStatus }),
-    ...(searchTerm && { search: searchTerm })
+    ...(debouncedSearch && { search: debouncedSearch })
   })
   const employees = empPage?.employees ?? []
   const pagination = empPage?.pagination

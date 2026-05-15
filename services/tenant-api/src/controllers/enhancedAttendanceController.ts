@@ -269,8 +269,10 @@ export class EnhancedAttendanceController {
       const fromDate = startDate || dateFrom;
       const toDate = endDate || dateTo;
 
-      const skip = (parseInt(page as string) - 1) * parseInt(limit as string);
-      const take = parseInt(limit as string);
+      const safePage = Math.max(1, parseInt(page as string) || 1);
+      const safeLimit = Math.min(100, Math.max(1, parseInt(limit as string) || 10));
+      const skip = (safePage - 1) * safeLimit;
+      const take = safeLimit;
 
       const where: Record<string, unknown> = {
         user: { isActive: true }

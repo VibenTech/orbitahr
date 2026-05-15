@@ -123,9 +123,8 @@ export class PayrollController {
       }
 
       if (userRole === 'MANAGER') {
-        // Check if the employee is under this manager
         const employee = await payrollService.getPayrollById(id, getDb(req));
-        if (!employee.success || employee.data.user.managerId !== currentUserId) {
+        if (!employee.success || employee.data?.user?.managerId !== currentUserId) {
           return res.status(403).json(errorResponse('Access denied'));
         }
       }
@@ -172,7 +171,7 @@ export class PayrollController {
       }
 
       const auditAction = status === 'PROCESSED' || status === 'PAID' ? 'PAYROLL_PROCESS' : 'PAYROLL_UPDATE';
-      auditService.log(db, auditService.fromReq(req), auditAction, 'Payroll', id, null, { status }).catch(() => null);
+      auditService.log(db, auditService.fromReq(req), auditAction, 'Payroll', id, null, { status }).catch((err) => console.warn('[audit] log failed:', err));
 
       return res.status(200).json(successResponse(result.data, result.message));
     } catch (error) {

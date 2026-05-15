@@ -72,7 +72,7 @@ export const assignAsset = async (req: Request, res: Response): Promise<void> =>
     const db = getDb(req);
     const assetId = req.params['id'] as string;
     const asset = await assetService.assignAsset(assetId, req.body, req.user!.userId, db);
-    auditService.log(db, auditService.fromReq(req), 'ASSET_ASSIGN', 'Asset', assetId, null, { assignedToId: req.body.assignedToId }).catch(() => null);
+    auditService.log(db, auditService.fromReq(req), 'ASSET_ASSIGN', 'Asset', assetId, null, { assignedToId: req.body.assignedToId }).catch((err) => console.warn('[audit] log failed:', err));
     res.json({ success: true, data: asset, message: 'Asset assigned successfully' });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Internal server error';
@@ -86,7 +86,7 @@ export const unassignAsset = async (req: Request, res: Response): Promise<void> 
     const db = getDb(req);
     const assetId = req.params['id'] as string;
     const asset = await assetService.unassignAsset(assetId, req.user!.userId, req.body?.notes, db);
-    auditService.log(db, auditService.fromReq(req), 'ASSET_UNASSIGN', 'Asset', assetId).catch(() => null);
+    auditService.log(db, auditService.fromReq(req), 'ASSET_UNASSIGN', 'Asset', assetId).catch((err) => console.warn('[audit] log failed:', err));
     res.json({ success: true, data: asset, message: 'Asset unassigned successfully' });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Internal server error';

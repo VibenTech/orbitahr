@@ -1,16 +1,19 @@
 "use client"
 
-import { useUser } from "@/lib/stores/auth-store"
+import { useUser, useIsInitialized } from "@/lib/stores/auth-store"
 import { AdminPayrollPanel } from "@/components/payroll/admin-payroll-panel"
 import { HRPayrollPanel } from "@/components/payroll/hr-payroll-panel"
 import { ManagerPayrollPanel } from "@/components/payroll/manager-payroll-panel"
 import { EmployeePayrollPanel } from "@/components/payroll/employee-payroll-panel"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AlertTriangle } from "lucide-react"
+import { BrandSpinner } from "@/components/ui/brand-spinner"
 
 export default function PayrollPage() {
   const user = useUser()
+  const isInitialized = useIsInitialized()
+
+  if (!isInitialized) return <div className="flex min-h-[40vh] items-center justify-center"><BrandSpinner /></div>
 
   if (!user) {
     return (

@@ -7,8 +7,17 @@ import { apiClient } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
+interface PayrollDeptRow { departmentId: string | null; departmentName: string; totalNet: number; employeeCount: number }
+interface AnalyticsData {
+  leaveUtilization?: { year: number; totalApprovedDays: number; totalAllocatedDays: number; utilizationRate?: number }
+  projectCompletionRate?: { completed: number; total: number; rate?: number }
+  payrollCostByDepartment?: PayrollDeptRow[]
+  attendanceHeatmap?: { date: string; present: number; absent: number; late: number }[]
+  headcountTrend?: { month: string; activeUsers: number }[]
+}
+
 function AnalyticsContent() {
-  const [data, setData] = useState<any>(null)
+  const [data, setData] = useState<AnalyticsData | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
 
   useEffect(() => {
@@ -74,7 +83,7 @@ function AnalyticsContent() {
             </CardHeader>
             <CardContent>
               <ul className="text-sm space-y-1">
-                {(data.payrollCostByDepartment as any[])?.map((row: any) => (
+                {data.payrollCostByDepartment?.map((row) => (
                   <li key={row.departmentId ?? row.departmentName}>
                     <span className="font-medium">{row.departmentName}</span>: {row.totalNet} ({row.employeeCount}{" "}
                     records)

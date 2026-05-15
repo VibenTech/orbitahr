@@ -36,7 +36,7 @@ export class AuthController {
       const data: LoginRequest = req.body;
       const { authResponse, rawRefreshToken } = await authService.login(data, getDb(req), getSlug(req));
       res.cookie(REFRESH_COOKIE, rawRefreshToken, REFRESH_COOKIE_OPTS);
-      auditService.log(getDb(req), auditService.fromReq(req), 'LOGIN', 'Auth', authResponse.user.id).catch(() => null);
+      auditService.log(getDb(req), auditService.fromReq(req), 'LOGIN', 'Auth', authResponse.user.id).catch((err) => console.warn('[audit] log failed:', err));
       if (redis) {
         const slug = getSlug(req);
         const d = new Date();
@@ -76,7 +76,7 @@ export class AuthController {
     } catch {
       // ignore DB errors on logout
     }
-    auditService.log(getDb(req), auditService.fromReq(req), 'LOGOUT', 'Auth').catch(() => null);
+    auditService.log(getDb(req), auditService.fromReq(req), 'LOGOUT', 'Auth').catch((err) => console.warn('[audit] log failed:', err));
     res.clearCookie(REFRESH_COOKIE, { path: '/api/auth' });
     res.json({ success: true, message: 'Logout successful' });
   }
@@ -142,7 +142,7 @@ export class AuthController {
     try {
       const { email } = req.body;
       await authService.forgotPassword(email, getDb(req), getFrontendUrl(req));
-      auditService.log(getDb(req), auditService.fromReq(req), 'PASSWORD_RESET_REQUEST', 'Auth').catch(() => null);
+      auditService.log(getDb(req), auditService.fromReq(req), 'PASSWORD_RESET_REQUEST', 'Auth').catch((err) => console.warn('[audit] log failed:', err));
       // Always 200 — never reveal whether email exists
       res.json({ success: true, message: 'If that email is registered, a reset link has been sent' });
     } catch (error) {

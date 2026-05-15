@@ -87,7 +87,6 @@ const extraCorsOrigins = (process.env['TENANT_API_EXTRA_CORS_ORIGINS'] ?? '')
 app.use(cors({
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
-    if (process.env.NODE_ENV === 'development') return callback(null, true);
     if (extraCorsOrigins.includes(origin)) return callback(null, true);
     const allowed = [
       /^https?:\/\/[a-z0-9-]+\.worksyncpro\.com$/,

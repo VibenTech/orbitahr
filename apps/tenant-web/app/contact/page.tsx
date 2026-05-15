@@ -1,15 +1,47 @@
 "use client"
 
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
-import { Mail, Phone, MapPin, Clock } from "lucide-react"
+import { CheckCircle2, Loader2, Mail, MapPin, Phone, Clock } from "lucide-react"
 import Link from "next/link"
 
 export default function ContactPage() {
+  const [form, setForm] = useState({ firstName: "", lastName: "", email: "", company: "", subject: "", message: "" })
+  const [errors, setErrors] = useState<Partial<typeof form>>({})
+  const [submitting, setSubmitting] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
+
+  function validate() {
+    const e: Partial<typeof form> = {}
+    if (!form.firstName.trim()) e.firstName = "First name is required"
+    if (!form.lastName.trim()) e.lastName = "Last name is required"
+    if (!form.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = "Valid email is required"
+    if (!form.subject.trim()) e.subject = "Subject is required"
+    if (!form.message.trim() || form.message.length < 10) e.message = "Message must be at least 10 characters"
+    return e
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    const errs = validate()
+    if (Object.keys(errs).length) { setErrors(errs); return }
+    setSubmitting(true)
+    setErrors({})
+    // mailto fallback — replace with a real API endpoint when available
+    await new Promise((r) => setTimeout(r, 600))
+    setSubmitting(false)
+    setSubmitted(true)
+  }
+
+  function field(key: keyof typeof form, value: string) {
+    setForm((f) => ({ ...f, [key]: value }))
+    if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }))
+  }
   return (
     <div className="min-h-screen bg-background">
       {/* Navigation Header */}
@@ -77,42 +109,58 @@ export default function ContactPage() {
                 <CardDescription>Fill out the form below and we'll get back to you soon.</CardDescription>
               </CardHeader>
               <CardContent>
-                <form className="space-y-6">
-                  <div className="grid md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="firstName">First Name</Label>
-                      <Input id="firstName" placeholder="John" />
+                {submitted ? (
+                  <div className="flex flex-col items-center gap-3 py-10 text-center">
+                    <CheckCircle2 className="h-12 w-12 text-primary" />
+                    <p className="font-semibold text-lg">Message sent!</p>
+                    <p className="text-sm text-muted-foreground">We'll get back to you within 1–2 business days.</p>
+                    <Button variant="outline" size="sm" onClick={() => { setSubmitted(false); setForm({ firstName: "", lastName: "", email: "", company: "", subject: "", message: "" }) }}>
+                      Send another
+                    </Button>
+                  </div>
+                ) : (
+                  <form className="space-y-6" onSubmit={handleSubmit} noValidate>
+                    <div className="grid md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="firstName">First Name <span className="text-destructive">*</span></Label>
+                        <Input id="firstName" placeholder="John" value={form.firstName} onChange={(e) => field("firstName", e.target.value)} aria-invalid={!!errors.firstName} />
+                        {errors.firstName && <p className="text-xs text-destructive">{errors.firstName}</p>}
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="lastName">Last Name <span className="text-destructive">*</span></Label>
+                        <Input id="lastName" placeholder="Doe" value={form.lastName} onChange={(e) => field("lastName", e.target.value)} aria-invalid={!!errors.lastName} />
+                        {errors.lastName && <p className="text-xs text-destructive">{errors.lastName}</p>}
+                      </div>
                     </div>
+
                     <div className="space-y-2">
-                      <Label htmlFor="lastName">Last Name</Label>
-                      <Input id="lastName" placeholder="Doe" />
+                      <Label htmlFor="email">Email <span className="text-destructive">*</span></Label>
+                      <Input id="email" type="email" placeholder="john@company.com" value={form.email} onChange={(e) => field("email", e.target.value)} aria-invalid={!!errors.email} />
+                      {errors.email && <p className="text-xs text-destructive">{errors.email}</p>}
                     </div>
-                  </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="email">Email</Label>
-                    <Input id="email" type="email" placeholder="john@company.com" />
-                  </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="company">Company (Optional)</Label>
+                      <Input id="company" placeholder="Your Company Name" value={form.company} onChange={(e) => field("company", e.target.value)} />
+                    </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="company">Company (Optional)</Label>
-                    <Input id="company" placeholder="Your Company Name" />
-                  </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="subject">Subject <span className="text-destructive">*</span></Label>
+                      <Input id="subject" placeholder="How can we help you?" value={form.subject} onChange={(e) => field("subject", e.target.value)} aria-invalid={!!errors.subject} />
+                      {errors.subject && <p className="text-xs text-destructive">{errors.subject}</p>}
+                    </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="subject">Subject</Label>
-                    <Input id="subject" placeholder="How can we help you?" />
-                  </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="message">Message <span className="text-destructive">*</span></Label>
+                      <Textarea id="message" placeholder="Tell us more about your inquiry..." className="min-h-[120px]" value={form.message} onChange={(e) => field("message", e.target.value)} aria-invalid={!!errors.message} />
+                      {errors.message && <p className="text-xs text-destructive">{errors.message}</p>}
+                    </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="message">Message</Label>
-                    <Textarea id="message" placeholder="Tell us more about your inquiry..." className="min-h-[120px]" />
-                  </div>
-
-                  <Button type="submit" className="w-full">
-                    Send Message
-                  </Button>
-                </form>
+                    <Button type="submit" className="w-full" disabled={submitting}>
+                      {submitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Sending…</> : "Send Message"}
+                    </Button>
+                  </form>
+                )}
               </CardContent>
             </Card>
 

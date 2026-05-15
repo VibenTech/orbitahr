@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useDebounce } from "@/lib/hooks/use-debounce"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -77,11 +78,12 @@ export default function AssetsPage() {
   const canManage = role === 'ADMIN' || role === 'HR' || role === 'MANAGER'
 
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebounce(search, 300)
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [page, setPage] = useState(1)
 
   const { data, isLoading } = useAssets({
-    search: search || undefined,
+    search: debouncedSearch || undefined,
     status: statusFilter !== 'ALL' ? statusFilter : undefined,
     page,
     limit: 15,

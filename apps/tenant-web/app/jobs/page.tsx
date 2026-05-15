@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useDebounce } from "@/lib/hooks/use-debounce"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -41,6 +42,7 @@ import { JobsCareerApiPanel } from "@/components/jobs/jobs-career-api-panel"
 export default function JobsPage() {
   const user = useUser()
   const [searchTerm, setSearchTerm] = useState("")
+  const debouncedSearch = useDebounce(searchTerm, 300)
   const [statusFilter, setStatusFilter] = useState("all")
   const [typeFilter, setTypeFilter] = useState("all")
   const [activeTab, setActiveTab] = useState("all")
@@ -58,11 +60,11 @@ export default function JobsPage() {
   // Delete job mutation
   const deleteJobMutation = useDeleteJob()
 
-  // Filter jobs based on search term
+  // Filter jobs based on debounced search term
   const filteredJobs = jobs.filter(job =>
-    job.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    job.department.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    job.description.toLowerCase().includes(searchTerm.toLowerCase())
+    job.title.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+    job.department.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+    job.description.toLowerCase().includes(debouncedSearch.toLowerCase())
   )
 
   // Categorize jobs

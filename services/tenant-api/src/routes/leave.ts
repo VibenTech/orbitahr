@@ -241,21 +241,35 @@ router.post('/requests', authenticateToken, validateCreateLeaveRequest, leaveCon
  */
 router.get('/requests', authenticateToken, leaveController.getLeaveRequests);
 
-// Additional helper routes to support frontend admin/manager views
-router.get('/requests/user/:userId', authenticateToken, (req, res) => {
-  // Proxy to getLeaveRequests with userId filter
+// View leave requests for a specific user — own record only for EMPLOYEE
+router.get('/requests/user/:userId', authenticateToken, (req, res, next) => {
+  const requesterRole = (req as any).user?.role as string;
+  const requesterId = (req as any).user?.userId as string;
+  if (requesterRole === 'EMPLOYEE' && req.params.userId !== requesterId) {
+    return res.status(403).json({ success: false, message: 'Access denied' });
+  }
+  return next();
+}, (req, res) => {
   (leaveController.getLeaveRequests as any)({
     ...req,
     query: { ...req.query, userId: req.params.userId },
-  }, res)
+  }, res);
 });
 
-router.get('/requests/team/:managerId', authenticateToken, (req, res) => {
-  // Proxy to getLeaveRequests with managerId filter
+// View team leave requests — only the matching manager, or HR/Admin
+router.get('/requests/team/:managerId', authenticateToken, (req, res, next) => {
+  const requesterRole = (req as any).user?.role as string;
+  const requesterId = (req as any).user?.userId as string;
+  if (requesterRole === 'EMPLOYEE' ||
+      (requesterRole === 'MANAGER' && req.params.managerId !== requesterId)) {
+    return res.status(403).json({ success: false, message: 'Access denied' });
+  }
+  return next();
+}, (req, res) => {
   (leaveController.getLeaveRequests as any)({
     ...req,
     query: { ...req.query, managerId: req.params.managerId },
-  }, res)
+  }, res);
 });
 
 /**
@@ -642,10 +656,10 @@ router.get('/stats', authenticateToken, leaveController.getLeaveStats);
 router.get('/types', authenticateToken, leaveController.getLeaveTypes);
 router.get('/balances/:userId', authenticateToken, leaveController.getLeaveBalances);
 
-// Bulk approve/reject/cancel leave requests
-router.post('/bulk/approve', authenticateToken, leaveController.bulkApproveLeaveRequests);
-router.post('/bulk/reject', authenticateToken, leaveController.bulkRejectLeaveRequests);
-router.post('/bulk/cancel', authenticateToken, leaveController.bulkCancelLeaveRequests);
+// Bulk approve/reject/cancel leave requests — HR/Admin only
+router.post('/bulk/approve', authenticateToken, requireHR, leaveController.bulkApproveLeaveRequests);
+router.post('/bulk/reject', authenticateToken, requireHR, leaveController.bulkRejectLeaveRequests);
+router.post('/bulk/cancel', authenticateToken, requireHR, leaveController.bulkCancelLeaveRequests);
 
 // Public Holiday Management Routes
 

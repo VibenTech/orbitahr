@@ -1,7 +1,13 @@
 import { Prisma } from '@prisma/tenant-client';
 import type { PrismaClient } from '@prisma/tenant-client';
 import bcrypt from 'bcryptjs';
+import { randomBytes } from 'crypto';
 import type { ApiResponse, PaginatedResponse } from '../types';
+
+function generateTempPassword(): string {
+  // 16 random bytes → base64 → first 20 chars, always contains mixed chars
+  return randomBytes(16).toString('base64').slice(0, 20);
+}
 
 export interface CreateEmployeeData {
   email: string;
@@ -84,7 +90,7 @@ export class EmployeeService {
     const existing = await db.user.findUnique({ where: { email: data.email } });
     if (existing) return { success: false, message: 'User with this email already exists' };
 
-    const plainPassword = data.password?.trim() || process.env['DEFAULT_EMPLOYEE_PASSWORD'] || 'Welcome123!';
+    const plainPassword = data.password?.trim() || generateTempPassword();
     const hashedPassword = await bcrypt.hash(plainPassword, 12);
 
     const user = await db.user.create({

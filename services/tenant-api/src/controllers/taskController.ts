@@ -24,10 +24,21 @@ export class TaskController {
   // GET /api/tasks/project/:projectId
   getTasksByProject = async (req: Request, res: Response): Promise<void> => {
     try {
-      const result = await taskService.getTasksByProject(
-        req.params['projectId'] as string,
-        getDb(req),
-      );
+      const projectId = req.params['projectId'] as string;
+      const userId = req.user!.userId;
+      const role = req.user!.role as string;
+
+      // ADMIN and HR can see tasks in any project; others must be project members
+      if (role !== 'ADMIN' && role !== 'HR') {
+        const db = getDb(req);
+        const membership = await db.projectUser.findFirst({ where: { projectId, userId } });
+        if (!membership) {
+          res.status(403).json({ success: false, message: 'Access denied — not a member of this project' });
+          return;
+        }
+      }
+
+      const result = await taskService.getTasksByProject(projectId, getDb(req));
       res.json(result);
     } catch (err) {
       res.status(500).json({ success: false, message: 'Internal server error' });
@@ -131,11 +142,9 @@ export class TaskController {
         getDb(req),
       );
       if (result.success && result.data) {
-        const comment = result.data as any;
-        // Fetch task to get projectId
-        const task = await getDb(req).task.findUnique({ where: { id: req.params['id'] as string } });
-        if (task) {
-          broadcastTaskUpdate(task.projectId, 'comment_added', {
+        const payload = result.data as { projectId?: string };
+        if (payload.projectId) {
+          broadcastTaskUpdate(payload.projectId, 'comment_added', {
             taskId: req.params['id'],
             comment: result.data,
           });

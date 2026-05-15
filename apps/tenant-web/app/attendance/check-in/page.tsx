@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useRef } from "react"
+import { useState, useRef, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -23,6 +23,7 @@ export default function CheckInPage() {
   const [isGettingLocation, setIsGettingLocation] = useState(false)
   const [locationError, setLocationError] = useState<string | null>(null)
   const locationRequestRef = useRef<boolean>(false)
+  const [breakElapsedSecs, setBreakElapsedSecs] = useState(0)
 
   // React Query hooks
   const { 
@@ -37,11 +38,6 @@ export default function CheckInPage() {
     error: rulesError 
   } = useAttendanceRules()
 
-  // Debug attendance rules
-  console.log('Attendance rules:', attendanceRules)
-  console.log('Remote work allowed:', attendanceRules?.remoteWorkAllowed)
-  console.log('Current location state:', location)
-  
   const checkInMutation = useCheckIn()
   const checkOutMutation = useCheckOut()
   const startBreakMutation = useStartBreak()
@@ -53,6 +49,21 @@ export default function CheckInPage() {
   const checkInTime = attendance?.checkIn
   const checkOutTime = attendance?.checkOut
   const totalHours = attendance?.totalHours || "0h 0m"
+  const breakStartTime = currentStatus === "on_break"
+    ? (attendance?.rulesApplied as Record<string, unknown> | null)?.breakStartTime as string | undefined
+    : undefined
+
+  useEffect(() => {
+    if (currentStatus !== "on_break" || !breakStartTime) {
+      setBreakElapsedSecs(0)
+      return
+    }
+    const start = new Date(breakStartTime).getTime()
+    const tick = () => setBreakElapsedSecs(Math.floor((Date.now() - start) / 1000))
+    tick()
+    const id = setInterval(tick, 1000)
+    return () => clearInterval(id)
+  }, [currentStatus, breakStartTime])
 
   const handleCheckIn = async () => {
     // Prevent check-in if already checked out for today
@@ -446,10 +457,7 @@ export default function CheckInPage() {
                   <Button
                     type="button"
                     variant={location === "office" ? "default" : "outline"}
-                    onClick={() => {
-                      console.log('Setting location to office')
-                      setLocation("office")
-                    }}
+                    onClick={() => setLocation("office")}
                     disabled={currentStatus === "checked_out"}
                     className="flex-1"
                   >
@@ -459,7 +467,6 @@ export default function CheckInPage() {
                     type="button"
                     variant={location === "remote" ? "default" : "outline"}
                     onClick={() => {
-                      console.log('Setting location to remote')
                       if (attendanceRules && !attendanceRules.remoteWorkAllowed) {
                         toast.error("Remote work is not allowed by your company's attendance policy.")
                         return
@@ -606,10 +613,11 @@ export default function CheckInPage() {
 
               <div className="flex space-x-2">
                 {currentStatus === "not_checked_in" ? (
-                  <Button 
+                  <Button
                     onClick={handleCheckIn}
+                    aria-label="Check in to start your work day"
                     disabled={
-                      checkInMutation.isPending || 
+                      checkInMutation.isPending ||
                       (attendanceRules?.requireLocationCheckIn && location === "office" && !userLocation) ||
                       isGettingLocation
                     }
@@ -633,8 +641,9 @@ export default function CheckInPage() {
                     )}
                   </Button>
                 ) : currentStatus === "checked_in" ? (
-                  <Button 
+                  <Button
                     onClick={handleCheckOut}
+                    aria-label="Check out to end your work day"
                     disabled={checkOutMutation.isPending}
                     variant="destructive"
                     className="flex-1 h-11 text-base font-medium"
@@ -677,16 +686,20 @@ export default function CheckInPage() {
               {currentStatus === "on_break" ? (
                 <Button
                   variant="outline"
+                  aria-label="End current break"
                   className="w-full justify-start"
                   onClick={() => endBreakMutation.mutate()}
                   disabled={endBreakMutation.isPending}
                 >
                   <Coffee className="mr-2 h-4 w-4" />
-                  {endBreakMutation.isPending ? "Ending Break..." : "End Break"}
+                  {endBreakMutation.isPending
+                    ? "Ending Break..."
+                    : `End Break (${String(Math.floor(breakElapsedSecs / 60)).padStart(2, "0")}:${String(breakElapsedSecs % 60).padStart(2, "0")})`}
                 </Button>
               ) : (
                 <Button
                   variant="outline"
+                  aria-label="Start a break"
                   className="w-full justify-start"
                   onClick={() => startBreakMutation.mutate()}
                   disabled={startBreakMutation.isPending || currentStatus !== "checked_in"}
@@ -719,7 +732,7 @@ export default function CheckInPage() {
               <CardTitle>Today's Summary</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between" aria-live="polite" aria-atomic="true">
                 <span className="text-sm text-muted-foreground">Status</span>
                 {getStatusBadge()}
               </div>

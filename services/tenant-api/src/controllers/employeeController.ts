@@ -23,7 +23,7 @@ export class EmployeeController {
       );
 
       if (result.success) {
-        auditService.log(db, auditService.fromReq(req), 'CREATE', 'Employee', (result.data as any)?.id, null, req.body).catch(() => null);
+        auditService.log(db, auditService.fromReq(req), 'CREATE', 'Employee', (result.data as any)?.id, null, req.body).catch((err) => console.warn('[audit] log failed:', err));
       }
       res.status(result.success ? 201 : 400).json(
         result.success ? successResponse(result.data, result.message) : errorResponse(result.message, result.error),
@@ -70,7 +70,7 @@ export class EmployeeController {
       const employeeId = req.params['id'] as string;
       const result = await employeeService.updateEmployee(employeeId, req.body as UpdateEmployeeData, db);
       if (result.success) {
-        auditService.log(db, auditService.fromReq(req), 'UPDATE', 'Employee', employeeId, null, req.body).catch(() => null);
+        auditService.log(db, auditService.fromReq(req), 'UPDATE', 'Employee', employeeId, null, req.body).catch((err) => console.warn('[audit] log failed:', err));
       }
       res.status(result.success ? 200 : 400).json(
         result.success ? successResponse(result.data, result.message) : errorResponse(result.message, result.error),
@@ -95,7 +95,7 @@ export class EmployeeController {
         db,
       );
       if (result.success) {
-        auditService.log(db, auditService.fromReq(req), 'DELETE', 'Employee', employeeId).catch(() => null);
+        auditService.log(db, auditService.fromReq(req), 'DELETE', 'Employee', employeeId).catch((err) => console.warn('[audit] log failed:', err));
       }
       res.status(result.success ? 200 : 404).json(
         result.success ? successResponse(null, result.message) : errorResponse(result.message),
