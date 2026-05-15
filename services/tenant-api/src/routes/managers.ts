@@ -1,28 +1,30 @@
+// Backward-compat alias — /api/managers delegates to the same handler as /api/employees/managers.
+// Managers are User records with role MANAGER/HR/ADMIN; there is no dedicated Manager model.
 import { Router } from 'express';
-import { SettingsController } from '../controllers/settingsController';
+import { EmployeeController } from '../controllers/employeeController';
 import { authenticateToken } from '../middleware/auth';
 
 const router = Router();
-const settingsController = new SettingsController();
+const employeeController = new EmployeeController();
 
 /**
  * @swagger
  * tags:
  *   name: Managers
- *   description: Manager management endpoints
+ *   description: Convenience alias for /api/employees/managers
  */
 
 /**
  * @swagger
  * /api/managers:
  *   get:
- *     summary: Get all department managers
+ *     summary: List users who can act as managers (ADMIN, HR, MANAGER roles)
  *     tags: [Managers]
  *     security:
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: Department managers retrieved successfully
+ *         description: Managers retrieved successfully
  *         content:
  *           application/json:
  *             schema:
@@ -31,9 +33,6 @@ const settingsController = new SettingsController();
  *                 success:
  *                   type: boolean
  *                   example: true
- *                 message:
- *                   type: string
- *                   example: Department managers retrieved successfully
  *                 data:
  *                   type: array
  *                   items:
@@ -49,15 +48,11 @@ const settingsController = new SettingsController();
  *                         type: string
  *                       role:
  *                         type: string
- *                       position:
- *                         type: string
+ *                       department:
+ *                         type: object
  *       401:
  *         description: Unauthorized
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/Error'
  */
-router.get('/', authenticateToken, settingsController.getDepartmentManagers);
+router.get('/', authenticateToken, employeeController.getManagers);
 
 export default router;

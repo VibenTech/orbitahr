@@ -17,7 +17,8 @@
     "db:setup": "bun run src/utils/db-setup.ts setup",
     "db:check": "bun run src/utils/db-setup.ts check",
     "db:health": "bun run src/utils/db-setup.ts health",
-    "db:init": "bun run db:setup && bun run db:seed"
+    "db:init": "bun run db:setup && bun run db:seed",
+    "test": "bun test src/__tests__"
   },
   "devDependencies": {
     "@types/bcryptjs": "^3.0.0",

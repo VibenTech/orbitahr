@@ -13,6 +13,8 @@ export const config = {
   // JWT
   jwtSecret: process.env.JWT_SECRET || 'fallback-secret-key',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET || 'fallback-refresh-secret-key',
+  jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '30d',
   
   // CORS
   frontendUrl: process.env.CORS_ORIGIN || 'http://localhost:3000',

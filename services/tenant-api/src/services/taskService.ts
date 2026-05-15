@@ -41,7 +41,7 @@ export class TaskService {
     db: PrismaClient,
   ): Promise<ApiResponse<unknown>> {
     const tasks = await db.task.findMany({
-      where: { projectId },
+      where: { projectId, status: { not: 'CANCELLED' } },
       include: TASK_INCLUDE as any,
       orderBy: { createdAt: 'asc' },
     });
@@ -64,6 +64,39 @@ export class TaskService {
   ): Promise<ApiResponse<unknown>> {
     const project = await db.project.findUnique({ where: { id: data.projectId } });
     if (!project) return { success: false, message: 'Project not found' };
+
+    // Validate status against the project's kanban columns
+    if (data.status) {
+      const columns = Array.isArray(project.kanbanColumns) && project.kanbanColumns.length > 0
+        ? project.kanbanColumns as Array<{ id: string }>
+        : [{ id: 'TODO' }, { id: 'IN_PROGRESS' }, { id: 'REVIEW' }, { id: 'COMPLETED' }];
+      if (!columns.some((c) => c.id === data.status)) {
+        return { success: false, message: `Invalid status "${data.status}" for this project` };
+      }
+    }
+
+    // Validate priority against the project's priority config
+    if (data.priority) {
+      const priorities = Array.isArray(project.taskPriorities) && project.taskPriorities.length > 0
+        ? project.taskPriorities as Array<{ id: string }>
+        : [{ id: 'URGENT' }, { id: 'HIGH' }, { id: 'MEDIUM' }, { id: 'LOW' }];
+      if (!priorities.some((p) => p.id === data.priority)) {
+        return { success: false, message: `Invalid priority "${data.priority}" for this project` };
+      }
+    }
+
+    // Validate all assignees are project members
+    if (data.assignedUserIds?.length) {
+      const members = await db.projectUser.findMany({
+        where: { projectId: data.projectId, userId: { in: data.assignedUserIds } },
+        select: { userId: true },
+      });
+      const memberIds = new Set(members.map((m) => m.userId));
+      const nonMembers = data.assignedUserIds.filter((id) => !memberIds.has(id));
+      if (nonMembers.length > 0) {
+        return { success: false, message: 'One or more assignees are not members of this project' };
+      }
+    }
 
     const task = await db.task.create({
       data: {
@@ -92,8 +125,46 @@ export class TaskService {
     data: UpdateTaskData,
     db: PrismaClient,
   ): Promise<ApiResponse<unknown>> {
-    const existing = await db.task.findUnique({ where: { id: taskId } });
+    const existing = await db.task.findUnique({
+      where: { id: taskId },
+      include: { project: { select: { kanbanColumns: true, taskPriorities: true } } },
+    });
     if (!existing) return { success: false, message: 'Task not found' };
+
+    // Validate status against the project's kanban columns
+    if (data.status !== undefined) {
+      const project = (existing as any).project;
+      const columns = Array.isArray(project?.kanbanColumns) && project.kanbanColumns.length > 0
+        ? project.kanbanColumns as Array<{ id: string }>
+        : [{ id: 'TODO' }, { id: 'IN_PROGRESS' }, { id: 'REVIEW' }, { id: 'COMPLETED' }];
+      if (!columns.some((c) => c.id === data.status)) {
+        return { success: false, message: `Invalid status "${data.status}" for this project` };
+      }
+    }
+
+    // Validate priority against the project's priority config
+    if (data.priority !== undefined) {
+      const project = (existing as any).project;
+      const priorities = Array.isArray(project?.taskPriorities) && project.taskPriorities.length > 0
+        ? project.taskPriorities as Array<{ id: string }>
+        : [{ id: 'URGENT' }, { id: 'HIGH' }, { id: 'MEDIUM' }, { id: 'LOW' }];
+      if (!priorities.some((p) => p.id === data.priority)) {
+        return { success: false, message: `Invalid priority "${data.priority}" for this project` };
+      }
+    }
+
+    // Validate new assignees are project members
+    if (data.assignedUserIds !== undefined && data.assignedUserIds.length > 0) {
+      const members = await db.projectUser.findMany({
+        where: { projectId: existing.projectId, userId: { in: data.assignedUserIds } },
+        select: { userId: true },
+      });
+      const memberIds = new Set(members.map((m) => m.userId));
+      const nonMembers = data.assignedUserIds.filter((id) => !memberIds.has(id));
+      if (nonMembers.length > 0) {
+        return { success: false, message: 'One or more assignees are not members of this project' };
+      }
+    }
 
     // Handle assignee updates separately
     if (data.assignedUserIds !== undefined) {
@@ -125,8 +196,28 @@ export class TaskService {
   async deleteTask(taskId: string, db: PrismaClient): Promise<ApiResponse<null>> {
     const existing = await db.task.findUnique({ where: { id: taskId } });
     if (!existing) return { success: false, message: 'Task not found' };
-    await db.task.delete({ where: { id: taskId } });
+    await db.task.update({ where: { id: taskId }, data: { status: 'CANCELLED' } });
     return { success: true, message: 'Task deleted successfully' };
+  }
+
+  async bulkUpdateStatus(
+    taskIds: string[],
+    status: string,
+    db: PrismaClient,
+  ): Promise<ApiResponse<{ updated: number }>> {
+    const result = await db.task.updateMany({
+      where: { id: { in: taskIds } },
+      data: { status },
+    });
+    return { success: true, message: `${result.count} task(s) updated`, data: { updated: result.count } };
+  }
+
+  async bulkDelete(taskIds: string[], db: PrismaClient): Promise<ApiResponse<{ deleted: number }>> {
+    const result = await db.task.updateMany({
+      where: { id: { in: taskIds } },
+      data: { status: 'CANCELLED' },
+    });
+    return { success: true, message: `${result.count} task(s) cancelled`, data: { deleted: result.count } };
   }
 
   async addComment(

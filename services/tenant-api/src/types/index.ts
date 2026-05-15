@@ -106,6 +106,7 @@ export interface AuthResponse {
     permissions: string[];
   };
   token: string;
+  refreshToken: string;
 }
 
 export interface CreateUserRequest {

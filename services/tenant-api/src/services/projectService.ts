@@ -119,6 +119,7 @@ export class ProjectService {
       ];
     }
     if (filters.status) where.status = filters.status;
+    else where.status = { not: 'CANCELLED' };
     if (filters.departmentId) where.departmentId = filters.departmentId;
     if (filters.userId) where.users = { some: { userId: filters.userId } };
 
@@ -200,7 +201,7 @@ export class ProjectService {
   async deleteProject(projectId: string, db: PrismaClient): Promise<ApiResponse<null>> {
     const existing = await db.project.findUnique({ where: { id: projectId } });
     if (!existing) return { success: false, message: 'Project not found' };
-    await db.project.delete({ where: { id: projectId } });
+    await (db.project as any).update({ where: { id: projectId }, data: { status: 'CANCELLED' } });
     return { success: true, message: 'Project deleted successfully' };
   }
 

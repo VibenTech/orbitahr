@@ -110,4 +110,77 @@ export class EmployeeController {
       res.status(500).json(errorResponse('Internal server error'));
     }
   };
+
+  getAllowances = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const result = await employeeService.getEmployeeAllowances(req.params['id'] as string, getDb(req));
+      res.status(result.success ? 200 : 404).json(
+        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
+      );
+    } catch (err) {
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  };
+
+  addAllowance = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const result = await employeeService.addAllowance(
+        req.params['id'] as string,
+        req.body as { name: string; amount: number },
+        getDb(req),
+      );
+      res.status(result.success ? 201 : 400).json(
+        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
+      );
+    } catch (err) {
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  };
+
+  updateAllowance = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const result = await employeeService.updateAllowance(
+        req.params['id'] as string,
+        req.params['allowanceId'] as string,
+        req.body as { name?: string; amount?: number; isActive?: boolean },
+        getDb(req),
+      );
+      res.status(result.success ? 200 : 404).json(
+        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
+      );
+    } catch (err) {
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  };
+
+  deleteAllowance = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const result = await employeeService.deleteAllowance(
+        req.params['id'] as string,
+        req.params['allowanceId'] as string,
+        getDb(req),
+      );
+      res.status(result.success ? 200 : 404).json(
+        result.success ? successResponse(null, result.message) : errorResponse(result.message),
+      );
+    } catch (err) {
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  };
+
+  bulkDeactivate = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { ids } = req.body as { ids: string[] };
+      if (!Array.isArray(ids) || ids.length === 0) {
+        res.status(400).json(errorResponse('ids must be a non-empty array'));
+        return;
+      }
+      const actorId = req.user!.userId;
+      const filteredIds = ids.filter((id) => id !== actorId);
+      await getDb(req).user.updateMany({ where: { id: { in: filteredIds } }, data: { isActive: false } });
+      res.json(successResponse({ deactivated: filteredIds.length }, `${filteredIds.length} employee(s) deactivated`));
+    } catch (err) {
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  };
 }

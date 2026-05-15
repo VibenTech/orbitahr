@@ -92,6 +92,34 @@ export class TaskController {
     }
   };
 
+  bulkUpdateStatus = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { ids, status } = req.body as { ids: string[]; status: string };
+      if (!Array.isArray(ids) || ids.length === 0 || !status) {
+        res.status(400).json({ success: false, message: 'ids (non-empty array) and status are required' });
+        return;
+      }
+      const result = await taskService.bulkUpdateStatus(ids, status, getDb(req));
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ success: false, message: 'Internal server error' });
+    }
+  };
+
+  bulkDelete = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { ids } = req.body as { ids: string[] };
+      if (!Array.isArray(ids) || ids.length === 0) {
+        res.status(400).json({ success: false, message: 'ids must be a non-empty array' });
+        return;
+      }
+      const result = await taskService.bulkDelete(ids, getDb(req));
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ success: false, message: 'Internal server error' });
+    }
+  };
+
   // POST /api/tasks/:id/comments
   addComment = async (req: Request, res: Response): Promise<void> => {
     try {

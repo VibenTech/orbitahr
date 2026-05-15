@@ -1,9 +1,11 @@
 import { Router, type RequestHandler } from 'express';
+import { body } from 'express-validator';
 import { checkUserLimit } from '@worksyncpro/shared-middleware';
 import { AuthController } from '../controllers/authController';
 import { authenticateToken, requireHR } from '../middleware/auth';
 import { authLimiter } from '../middleware/rateLimiting';
 import {
+  handleValidationErrors,
   validateChangePassword,
   validateCreateUser,
   validateLogin,
@@ -55,6 +57,16 @@ const enforceSeatLimit = checkUserLimit as unknown as RequestHandler;
  *               $ref: '#/components/schemas/Error'
  */
 router.post('/login', authLimiter as unknown as RequestHandler, validateLogin, authController.login);
+
+router.post(
+  '/refresh',
+  authLimiter as unknown as RequestHandler,
+  [
+    body('refreshToken').notEmpty().withMessage('Refresh token is required'),
+    handleValidationErrors,
+  ],
+  authController.refresh,
+);
 
 /**
  * @swagger

@@ -40,6 +40,11 @@ Run this from the repo root before `git add` / `git push`. Never commit `node_mo
 
 **Never use `prisma db push` for schema changes.** Always create a named migration so the change is tracked, reviewable, and safely replayable across every tenant DB and production.
 
+**Never run migrations manually in this repo.** Create the migration file (`bun run db:migrate:new`), commit it, and push to `main`. CI/CD executes it automatically:
+- `migrate.yml` fires on push to `main` when any file under `packages/prisma-tenant/migrations/**` or `packages/prisma-master/migrations/**` changes.
+- It SSHs into the VPS and runs `infra/scripts/migrate.sh`, which applies pending migrations to **both** the master DB and **every** tenant DB.
+- `deploy.yml` also runs `migrate.sh` as the first step of every production deploy, so schema and app are always in sync.
+
 ### How migrations run per environment
 
 | Environment | Who runs migrations | How |

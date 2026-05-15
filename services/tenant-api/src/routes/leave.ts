@@ -4,6 +4,12 @@ import { authenticateToken, requireHR } from '../middleware/auth';
 import { body, param, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 
+function afterOrEqualStartDate(endDate: string, { req }: { req: any }): boolean {
+  const start = req.body?.startDate;
+  if (!start) return true; // startDate is validated separately
+  return new Date(endDate) >= new Date(start);
+}
+
 const router = Router();
 const leaveController = new LeaveController();
 
@@ -18,7 +24,8 @@ const leaveController = new LeaveController();
 const validateCreateLeaveRequest = [
   body('userId').optional().isLength({ min: 1 }).withMessage('Valid user ID is required'),
   body('startDate').isISO8601().withMessage('Valid start date is required'),
-  body('endDate').isISO8601().withMessage('Valid end date is required'),
+  body('endDate').isISO8601().withMessage('Valid end date is required')
+    .custom(afterOrEqualStartDate).withMessage('End date must not be before start date'),
   body('leaveTypeId').optional().isLength({ min: 1 }).withMessage('Valid leave type ID is required'),
   body('type').optional().isLength({ min: 1 }).withMessage('Valid leave type is required'),
   body('leaveType').optional().isLength({ min: 1 }).withMessage('Valid leave type is required'),
@@ -30,7 +37,8 @@ const validateCreateLeaveRequest = [
 
 const validateUpdateLeaveRequest = [
   body('startDate').optional().isISO8601().withMessage('Valid start date is required'),
-  body('endDate').optional().isISO8601().withMessage('Valid end date is required'),
+  body('endDate').optional().isISO8601().withMessage('Valid end date is required')
+    .custom((endDate, meta) => !endDate || afterOrEqualStartDate(endDate, meta)).withMessage('End date must not be before start date'),
   body('type').optional().isIn(['SICK_LEAVE', 'CASUAL_LEAVE', 'ANNUAL_LEAVE', 'EMERGENCY_LEAVE', 'MATERNITY_LEAVE', 'PATERNITY_LEAVE', 'COMPENSATORY_LEAVE']).withMessage('Valid leave type is required'),
   body('reason').optional().trim().isLength({ min: 1, max: 500 }).withMessage('Reason must be less than 500 characters'),
   body('isHalfDay').optional().isBoolean().withMessage('isHalfDay must be a boolean'),
@@ -632,9 +640,10 @@ router.get('/stats', authenticateToken, leaveController.getLeaveStats);
 router.get('/types', authenticateToken, leaveController.getLeaveTypes);
 router.get('/balances/:userId', authenticateToken, leaveController.getLeaveBalances);
 
-// Bulk approve/reject leave requests
+// Bulk approve/reject/cancel leave requests
 router.post('/bulk/approve', authenticateToken, leaveController.bulkApproveLeaveRequests);
 router.post('/bulk/reject', authenticateToken, leaveController.bulkRejectLeaveRequests);
+router.post('/bulk/cancel', authenticateToken, leaveController.bulkCancelLeaveRequests);
 
 // Public Holiday Management Routes
 

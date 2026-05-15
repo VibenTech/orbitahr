@@ -22,8 +22,10 @@ export class NotificationController {
         sendResponse(res, 401, 'Unauthorized');
         return;
       }
-      const items = await notificationService.listForUser(userId, getDb(req));
-      sendResponse(res, 200, 'Notifications retrieved successfully', items);
+      const page = Math.max(1, parseInt(paramString(req.query['page'] as string | undefined) ?? '1') || 1);
+      const limit = Math.min(100, Math.max(1, parseInt(paramString(req.query['limit'] as string | undefined) ?? '20') || 20));
+      const result = await notificationService.listForUser(userId, getDb(req), page, limit);
+      sendResponse(res, 200, 'Notifications retrieved successfully', result);
     } catch (error) {
       sendResponse(
         res,

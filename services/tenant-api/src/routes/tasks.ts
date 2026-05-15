@@ -33,6 +33,28 @@ const validateUpdate = [
   validateRequest,
 ];
 
+// Bulk operations — must be before /:id routes
+router.put(
+  '/bulk/status',
+  authenticateToken,
+  [
+    body('ids').isArray({ min: 1 }).withMessage('ids must be a non-empty array'),
+    body('status').trim().notEmpty().withMessage('status is required'),
+    validateRequest,
+  ],
+  taskController.bulkUpdateStatus,
+);
+
+router.delete(
+  '/bulk',
+  authenticateToken,
+  [
+    body('ids').isArray({ min: 1 }).withMessage('ids must be a non-empty array'),
+    validateRequest,
+  ],
+  taskController.bulkDelete,
+);
+
 // SSE stream — must be before /:id routes
 router.get('/project/:projectId/stream', authenticateToken, taskController.streamProjectTasks);
 

@@ -7,12 +7,24 @@ export class NotificationService {
     });
   }
 
-  listForUser(userId: string, db: PrismaClient, take = 50) {
-    return db.inAppNotification.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'desc' },
-      take,
-    });
+  async listForUser(
+    userId: string,
+    db: PrismaClient,
+    page = 1,
+    limit = 20,
+  ): Promise<{ items: unknown[]; total: number; unreadCount: number; page: number; limit: number; totalPages: number }> {
+    const skip = (page - 1) * limit;
+    const [items, total, unreadCount] = await Promise.all([
+      db.inAppNotification.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      db.inAppNotification.count({ where: { userId } }),
+      db.inAppNotification.count({ where: { userId, isRead: false } }),
+    ]);
+    return { items, total, unreadCount, page, limit, totalPages: Math.ceil(total / limit) };
   }
 
   async markAsRead(userId: string, id: string, db: PrismaClient): Promise<void> {

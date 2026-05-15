@@ -255,8 +255,8 @@ export const validateCreatePayroll = [
     .isInt({ min: 2020, max: 2030 })
     .withMessage('Valid year is required'),
   body('baseSalary')
-    .isFloat({ min: 0 })
-    .withMessage('Base salary must be a positive number'),
+    .isFloat({ min: 0.01 })
+    .withMessage('Base salary must be a positive number greater than zero'),
   body('allowances')
     .optional()
     .isFloat({ min: 0 })

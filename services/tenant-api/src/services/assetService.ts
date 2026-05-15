@@ -305,6 +305,28 @@ export async function getAssetCategories(db: PrismaClient): Promise<string[]> {
   return results.map((r: any) => r.category);
 }
 
+export async function getAssetHistory(id: string, page: number, limit: number, db: PrismaClient) {
+  const db_ = db as any;
+  const skip = (page - 1) * limit;
+  const where = { assetId: id };
+
+  const [data, total] = await Promise.all([
+    db_.assetHistory.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip,
+      take: limit,
+      include: {
+        assignedTo: { select: { id: true, firstName: true, lastName: true } },
+        assignedBy: { select: { id: true, firstName: true, lastName: true } },
+      },
+    }),
+    db_.assetHistory.count({ where }),
+  ]);
+
+  return { data, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+}
+
 export async function getAssetStats(db: PrismaClient) {
   const db_ = db as any;
   const [total, byStatus] = await Promise.all([

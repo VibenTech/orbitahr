@@ -79,6 +79,21 @@ export class AuthController {
     }
   }
 
+  // POST /api/auth/refresh
+  async refresh(req: Request, res: Response): Promise<void> {
+    try {
+      const { refreshToken } = req.body;
+      if (!refreshToken) {
+        res.status(400).json({ success: false, message: 'Refresh token required' });
+        return;
+      }
+      const result = await authService.refreshAccessToken(refreshToken, getDb(req), getSlug(req));
+      res.json({ success: true, message: 'Token refreshed', data: result });
+    } catch (error) {
+      res.status(401).json({ success: false, message: error instanceof Error ? error.message : 'Token refresh failed' });
+    }
+  }
+
   // POST /api/auth/logout
   async logout(_req: Request, res: Response): Promise<void> {
     res.json({ success: true, message: 'Logout successful' });

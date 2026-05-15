@@ -188,6 +188,25 @@ export class LeaveController {
     }
   }
 
+  bulkCancelLeaveRequests = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const requesterId = req.user!.userId;
+      const requesterRole = req.user!.role;
+      const { ids } = req.body;
+
+      if (!ids || !Array.isArray(ids) || ids.length === 0) {
+        res.status(400).json(errorResponse('Leave request IDs are required'));
+        return;
+      }
+
+      const result = await this.leaveService.bulkCancelLeaveRequests(ids, requesterId, requesterRole, getDb(req));
+      res.status(200).json(successResponse(result.data, result.message));
+    } catch (error) {
+      console.error('Bulk cancel leave requests error:', error);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  };
+
   getLeaveRequestById = async (req: Request, res: Response): Promise<void> => {
     try {
       const { id } = req.params as { id: string };

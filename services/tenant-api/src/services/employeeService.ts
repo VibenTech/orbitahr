@@ -163,6 +163,16 @@ export class EmployeeService {
     const existing = await db.user.findUnique({ where: { id: employeeId } });
     if (!existing) return { success: false, message: 'Employee not found' };
 
+    if (data.managerId) {
+      if (data.managerId === employeeId) {
+        return { success: false, message: 'An employee cannot be their own manager' };
+      }
+      const hasCycle = await this.wouldCreateManagerCycle(employeeId, data.managerId, db);
+      if (hasCycle) {
+        return { success: false, message: 'This assignment would create a circular management chain' };
+      }
+    }
+
     const updateData: Prisma.UserUpdateInput = {
       ...(data.firstName !== undefined && { firstName: data.firstName }),
       ...(data.lastName !== undefined && { lastName: data.lastName }),
@@ -243,6 +253,68 @@ export class EmployeeService {
       orderBy: [{ role: 'asc' }, { firstName: 'asc' }],
     });
     return { success: true, message: 'Managers retrieved successfully', data: managers };
+  }
+
+  async getEmployeeAllowances(userId: string, db: PrismaClient): Promise<ApiResponse<unknown[]>> {
+    const user = await db.user.findUnique({ where: { id: userId }, select: { id: true } });
+    if (!user) return { success: false, message: 'Employee not found' };
+    const allowances = await db.salaryAllowance.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'asc' },
+    });
+    return { success: true, message: 'Allowances retrieved successfully', data: allowances };
+  }
+
+  async addAllowance(
+    userId: string,
+    data: { name: string; amount: number },
+    db: PrismaClient,
+  ): Promise<ApiResponse<unknown>> {
+    const user = await db.user.findUnique({ where: { id: userId }, select: { id: true } });
+    if (!user) return { success: false, message: 'Employee not found' };
+    const allowance = await db.salaryAllowance.create({
+      data: { userId, name: data.name.trim(), amount: new Prisma.Decimal(data.amount), isActive: true },
+    });
+    return { success: true, message: 'Allowance added successfully', data: allowance };
+  }
+
+  async updateAllowance(
+    userId: string,
+    allowanceId: string,
+    data: { name?: string; amount?: number; isActive?: boolean },
+    db: PrismaClient,
+  ): Promise<ApiResponse<unknown>> {
+    const existing = await db.salaryAllowance.findFirst({ where: { id: allowanceId, userId } });
+    if (!existing) return { success: false, message: 'Allowance not found' };
+    const allowance = await db.salaryAllowance.update({
+      where: { id: allowanceId },
+      data: {
+        ...(data.name !== undefined && { name: data.name.trim() }),
+        ...(data.amount !== undefined && { amount: new Prisma.Decimal(data.amount) }),
+        ...(data.isActive !== undefined && { isActive: data.isActive }),
+      },
+    });
+    return { success: true, message: 'Allowance updated successfully', data: allowance };
+  }
+
+  async deleteAllowance(userId: string, allowanceId: string, db: PrismaClient): Promise<ApiResponse<null>> {
+    const existing = await db.salaryAllowance.findFirst({ where: { id: allowanceId, userId } });
+    if (!existing) return { success: false, message: 'Allowance not found' };
+    await db.salaryAllowance.delete({ where: { id: allowanceId } });
+    return { success: true, message: 'Allowance deleted successfully' };
+  }
+
+  private async wouldCreateManagerCycle(employeeId: string, proposedManagerId: string, db: PrismaClient): Promise<boolean> {
+    let cursor: string | null = proposedManagerId;
+    const seen = new Set<string>();
+    while (cursor && !seen.has(cursor)) {
+      seen.add(cursor);
+      const node = await db.user.findUnique({ where: { id: cursor }, select: { managerId: true } });
+      if (!node) break;
+      cursor = node.managerId;
+      if (cursor === employeeId) return true;
+    }
+    return false;
   }
 
   private async createEmployeeLeaveBalances(userId: string, db: PrismaClient): Promise<void> {

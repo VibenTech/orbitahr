@@ -1,0 +1,75 @@
+import { Router } from 'express';
+import { body, param, query } from 'express-validator';
+import { CommunicationController } from '../controllers/communicationController';
+import { authenticateToken } from '../middleware/auth';
+import { validateRequest } from '../middleware/validation';
+
+const router = Router();
+const communicationController = new CommunicationController();
+
+router.use(authenticateToken);
+
+// Direct messages
+router.get(
+  '/messages/direct/:peerId',
+  param('peerId').notEmpty().withMessage('Peer user ID is required'),
+  query('page').optional().isInt({ min: 1 }),
+  query('limit').optional().isInt({ min: 1, max: 100 }),
+  validateRequest,
+  communicationController.getDirectMessages.bind(communicationController),
+);
+
+router.post(
+  '/messages',
+  body('content').notEmpty().trim().isLength({ min: 1, max: 4000 }).withMessage('Message content is required (max 4000 chars)'),
+  body('receiverId').optional().isString(),
+  body('groupId').optional().isString(),
+  validateRequest,
+  communicationController.sendMessage.bind(communicationController),
+);
+
+router.patch(
+  '/messages/:messageId/read',
+  param('messageId').notEmpty().withMessage('Message ID is required'),
+  validateRequest,
+  communicationController.markAsRead.bind(communicationController),
+);
+
+// Groups
+router.get('/groups', communicationController.getGroups.bind(communicationController));
+
+router.post(
+  '/groups',
+  body('name').notEmpty().trim().isLength({ min: 1, max: 100 }).withMessage('Group name is required'),
+  body('description').optional().trim().isLength({ max: 500 }),
+  body('memberIds').optional().isArray().withMessage('memberIds must be an array'),
+  validateRequest,
+  communicationController.createGroup.bind(communicationController),
+);
+
+router.get(
+  '/groups/:groupId/messages',
+  param('groupId').notEmpty().withMessage('Group ID is required'),
+  query('page').optional().isInt({ min: 1 }),
+  query('limit').optional().isInt({ min: 1, max: 100 }),
+  validateRequest,
+  communicationController.getGroupMessages.bind(communicationController),
+);
+
+router.post(
+  '/groups/:groupId/members',
+  param('groupId').notEmpty().withMessage('Group ID is required'),
+  body('userId').notEmpty().withMessage('User ID is required'),
+  validateRequest,
+  communicationController.addGroupMember.bind(communicationController),
+);
+
+router.delete(
+  '/groups/:groupId/members/:userId',
+  param('groupId').notEmpty().withMessage('Group ID is required'),
+  param('userId').notEmpty().withMessage('User ID is required'),
+  validateRequest,
+  communicationController.removeGroupMember.bind(communicationController),
+);
+
+export default router;

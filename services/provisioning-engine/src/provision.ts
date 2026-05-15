@@ -157,17 +157,19 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
     };
   } catch (err) {
     // ── ROLLBACK ─────────────────────────────────────────
+    // Order: drop DB (stops connections) → drop user → delete secrets file → delete master record.
+    // The master record is removed last so the registry stays consistent until all resources are gone.
     console.error('[provision] Error — rolling back:', err);
 
+    if (pgClient) await pgClient.end().catch(() => null);
+
     try {
-      if (tenantCreated) {
-        await masterPrisma.tenant.delete({ where: { slug } }).catch(() => null);
-      }
-      if (fs.existsSync(secretsPath)) {
-        fs.unlinkSync(secretsPath);
-      }
       const rollbackClient = await pgSuperuserConnect().catch(() => null);
       if (rollbackClient) {
+        // Terminate active connections before dropping
+        await rollbackClient
+          .query(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()`, [dbName])
+          .catch(() => null);
         await rollbackClient
           .query(`DROP DATABASE IF EXISTS "${dbName}"`)
           .catch(() => null);
@@ -177,10 +179,26 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
         await rollbackClient.end().catch(() => null);
       }
     } catch (rollbackErr) {
-      console.error('[provision] Rollback error:', rollbackErr);
+      console.error('[provision] Rollback DB/user error:', rollbackErr);
     }
 
-    if (pgClient) await pgClient.end().catch(() => null);
+    try {
+      if (fs.existsSync(secretsPath)) {
+        fs.unlinkSync(secretsPath);
+      }
+    } catch (rollbackErr) {
+      console.error('[provision] Rollback secrets file error:', rollbackErr);
+    }
+
+    try {
+      if (tenantCreated) {
+        await masterPrisma.tenant.delete({ where: { slug } }).catch(() => null);
+      }
+    } catch (rollbackErr) {
+      console.error('[provision] Rollback master record error:', rollbackErr);
+    }
+
+    // pgClient already closed above
 
     return {
       success: false,

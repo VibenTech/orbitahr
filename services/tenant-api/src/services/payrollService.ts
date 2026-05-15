@@ -852,47 +852,44 @@ export class PayrollService {
 
       console.log(`Processing payrolls for company - Month: ${targetMonth}, Year: ${targetYear}`);
 
-      // Get all PENDING payrolls for the current month
-      const pendingPayrolls = await db.payroll.findMany({
+      // Atomically transition PENDING → PROCESSED in a single statement.
+      // If two calls race, only the first updateMany wins rows; the second gets count=0 and exits.
+      const batchProcessedAt = new Date();
+      const updateResult = await db.payroll.updateMany({
         where: {
-          user: {
-            
-          },
           month: targetMonth,
           year: targetYear,
-          status: 'PENDING'
+          status: 'PENDING',
+        },
+        data: {
+          status: 'PROCESSED',
+          processedAt: batchProcessedAt,
+        },
+      });
+
+      if (updateResult.count === 0) {
+        return {
+          success: false,
+          message: `No pending payrolls found for ${targetMonth}/${targetYear}`,
+        };
+      }
+
+      // Fetch only the records updated in this batch (identified by exact processedAt timestamp)
+      const processedPayrolls = await db.payroll.findMany({
+        where: {
+          month: targetMonth,
+          year: targetYear,
+          status: 'PROCESSED',
+          processedAt: batchProcessedAt,
         },
         include: {
           user: {
             include: {
               department: true,
-              position: true
-            }
-          }
-        }
-      });
-
-      if (pendingPayrolls.length === 0) {
-        return {
-          success: false,
-          message: `No pending payrolls found for ${targetMonth}/${targetYear}`
-        };
-      }
-
-      // Update all payrolls to PROCESSED status. Marking as PAID is a separate payment action.
-      await db.payroll.updateMany({
-        where: {
-          user: {
-            
+              position: true,
+            },
           },
-          month: targetMonth,
-          year: targetYear,
-          status: 'PENDING'
         },
-        data: {
-          status: 'PROCESSED',
-          processedAt: new Date()
-        }
       });
 
       // Send emails to all employees
@@ -909,7 +906,7 @@ export class PayrollService {
       let emailsFailed = 0;
       const failedEmails: string[] = [];
 
-      for (const payroll of pendingPayrolls) {
+      for (const payroll of processedPayrolls) {
         try {
           const subject = `Your Payroll Statement - ${monthName} ${targetYear}`;
 
@@ -1035,9 +1032,9 @@ export class PayrollService {
 
       return {
         success: true,
-        message: `Processed ${pendingPayrolls.length} payrolls and sent ${emailsSent} emails`,
+        message: `Processed ${processedPayrolls.length} payrolls and sent ${emailsSent} emails`,
         data: {
-          processed: pendingPayrolls.length,
+          processed: processedPayrolls.length,
           emailsSent: emailsSent,
           emailsFailed: emailsFailed,
           failedEmails: failedEmails,

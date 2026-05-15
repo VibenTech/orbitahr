@@ -1,3 +1,10 @@
+/**
+ * @swagger
+ * tags:
+ *   name: Roles
+ *   description: Role and permission management (Admin only)
+ */
+
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import type { PrismaClient } from '@prisma/tenant-client';
@@ -9,6 +16,46 @@ function getDb(req: Request): PrismaClient {
   return req.db as PrismaClient;
 }
 
+/**
+ * @swagger
+ * /api/roles:
+ *   get:
+ *     summary: List all roles with their permissions and user counts
+ *     tags: [Roles]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Roles listed successfully
+ *   post:
+ *     summary: Create a new role (Admin only)
+ *     tags: [Roles]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name, label]
+ *             properties:
+ *               name:
+ *                 type: string
+ *                 description: Unique identifier (auto-uppercased and snake_cased)
+ *               label:
+ *                 type: string
+ *                 description: Human-readable display name
+ *               permissionIds:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *     responses:
+ *       201:
+ *         description: Role created
+ *       409:
+ *         description: Role name already exists
+ */
 // GET /api/roles — list all roles with their permission keys
 router.get('/', authenticateToken, async (req: Request, res: Response): Promise<void> => {
   try {
@@ -37,6 +84,18 @@ router.get('/', authenticateToken, async (req: Request, res: Response): Promise<
   }
 });
 
+/**
+ * @swagger
+ * /api/roles/permissions:
+ *   get:
+ *     summary: List all available permissions grouped by category
+ *     tags: [Roles]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Permissions listed successfully
+ */
 // GET /api/roles/permissions — list all available permissions grouped
 router.get('/permissions', authenticateToken, async (req: Request, res: Response): Promise<void> => {
   try {
@@ -47,7 +106,7 @@ router.get('/permissions', authenticateToken, async (req: Request, res: Response
   }
 });
 
-// POST /api/roles — create a new role (admin only)
+// POST /api/roles — create a new role (admin only) — Swagger docs on GET /api/roles block above
 router.post('/', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
   try {
     const { name, label, permissionIds = [] } = req.body as {
@@ -102,6 +161,56 @@ router.post('/', authenticateToken, requireAdmin, async (req: Request, res: Resp
   }
 });
 
+/**
+ * @swagger
+ * /api/roles/{id}:
+ *   put:
+ *     summary: Update a role's display label (Admin only)
+ *     tags: [Roles]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [label]
+ *             properties:
+ *               label:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Role updated
+ *       404:
+ *         description: Role not found
+ *   delete:
+ *     summary: Delete a non-system role with no assigned users (Admin only)
+ *     tags: [Roles]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Role deleted
+ *       403:
+ *         description: System roles cannot be deleted
+ *       404:
+ *         description: Role not found
+ *       409:
+ *         description: Role has assigned users or linked positions
+ */
 // PUT /api/roles/:id — update label (system roles can rename label but not name)
 router.put('/:id', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
   try {
@@ -143,6 +252,41 @@ router.put('/:id', authenticateToken, requireAdmin, async (req: Request, res: Re
   }
 });
 
+/**
+ * @swagger
+ * /api/roles/{id}/permissions:
+ *   put:
+ *     summary: Replace the full permission set for a role (Admin only)
+ *     tags: [Roles]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [permissionIds]
+ *             properties:
+ *               permissionIds:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                 description: Full replacement set — existing permissions not in this list are removed
+ *     responses:
+ *       200:
+ *         description: Permissions updated
+ *       400:
+ *         description: permissionIds must be an array
+ *       404:
+ *         description: Role not found
+ */
 // PUT /api/roles/:id/permissions — replace full permission set for a role
 router.put('/:id/permissions', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
   try {
@@ -194,7 +338,7 @@ router.put('/:id/permissions', authenticateToken, requireAdmin, async (req: Requ
   }
 });
 
-// DELETE /api/roles/:id — only non-system roles can be deleted
+// DELETE /api/roles/:id — only non-system roles can be deleted — Swagger docs on PUT /:id block above
 router.delete('/:id', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
   try {
     const id = req.params['id'] as string;

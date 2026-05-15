@@ -122,6 +122,19 @@ export const getStats = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
+export const getAssetHistory = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const id = req.params['id'] as string;
+    const page = req.query['page'] ? parseInt(req.query['page'] as string) : 1;
+    const limit = req.query['limit'] ? parseInt(req.query['limit'] as string) : 20;
+    const result = await assetService.getAssetHistory(id, page, limit, db);
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+  }
+};
+
 export const getAssetPublic = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);

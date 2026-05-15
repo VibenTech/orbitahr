@@ -3,6 +3,7 @@ import {
     getTenantDbMiddleware,
     initTenantResolver,
     requireActiveTenant,
+    requireFeature,
     resolveTenantMiddleware,
 } from '@worksyncpro/shared-middleware';
 import cors from 'cors';
@@ -12,6 +13,7 @@ import Redis from 'ioredis';
 import morgan from 'morgan';
 import { config } from './config/server';
 import { setupSwagger } from './config/swagger';
+import { generalLimiter } from './middleware/rateLimiting';
 
 // Controllers (for cross-controller wiring)
 import { setBroadcast } from './controllers/projectController';
@@ -43,6 +45,7 @@ import testRoutes from './routes/tests';
 import assetRoutes from './routes/assets';
 import rolesRoutes from './routes/roles';
 import publicJobsRoutes from './routes/publicJobs';
+import communicationRoutes from './routes/communication';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
 const redis = process.env['REDIS_URL'] ? new Redis(process.env['REDIS_URL']) : null;
@@ -99,6 +102,9 @@ app.use(config.isDevelopment ? morgan('dev') : morgan('combined'));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
+// ── Rate limiting — applied to all /api/* routes ──────────────────────────────
+app.use('/api', generalLimiter as unknown as express.RequestHandler);
+
 // ── Tenant middleware (all /api/* routes) ─────────────────────────────────────
 // Caddy reverse-proxy sets X-Tenant-Slug from the incoming subdomain.
 app.use('/api', resolveTenantMiddleware as unknown as express.RequestHandler);
@@ -146,14 +152,15 @@ app.use('/api/holidays', holidayRoutes);
 app.use('/api/managers', managerRoutes);
 app.use('/api/attendance-rules', attendanceRulesRoutes);
 app.use('/api/positions', positionRoutes);
-app.use('/api/payroll', payrollRoutes);
-app.use('/api/payroll-settings', payrollSettingsRoutes);
-app.use('/api/jobs', jobRoutes);
+app.use('/api/payroll', requireFeature('payroll') as unknown as express.RequestHandler, payrollRoutes);
+app.use('/api/payroll-settings', requireFeature('payroll') as unknown as express.RequestHandler, payrollSettingsRoutes);
+app.use('/api/jobs', requireFeature('recruitment') as unknown as express.RequestHandler, jobRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/tenant', tenantContextRoutes);
 app.use('/api/assets', assetRoutes);
 app.use('/api/roles', rolesRoutes);
+app.use('/api/communication', requireFeature('communication') as unknown as express.RequestHandler, communicationRoutes);
 
 // Wire project controller broadcast to task SSE
 setBroadcast(broadcastTaskUpdate);

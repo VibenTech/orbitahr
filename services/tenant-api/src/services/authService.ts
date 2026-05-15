@@ -25,6 +25,61 @@ export class AuthService {
     return jwt.sign(payload, config.jwtSecret, { expiresIn: config.jwtExpiresIn as any });
   }
 
+  generateRefreshToken(userId: string, tenantSlug: string): string {
+    if (!config.jwtRefreshSecret) throw new Error('JWT refresh secret is not configured');
+    return jwt.sign(
+      { userId, tenantSlug, type: 'refresh' },
+      config.jwtRefreshSecret,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      { expiresIn: config.jwtRefreshExpiresIn as any },
+    );
+  }
+
+  async refreshAccessToken(
+    refreshToken: string,
+    db: PrismaClient,
+    tenantSlug: string,
+  ): Promise<{ token: string; refreshToken: string }> {
+    let decoded: { userId: string; tenantSlug: string; type: string };
+    try {
+      decoded = jwt.verify(refreshToken, config.jwtRefreshSecret) as typeof decoded;
+    } catch {
+      throw new Error('Invalid or expired refresh token');
+    }
+
+    if (decoded.type !== 'refresh') throw new Error('Invalid token type');
+    if (decoded.tenantSlug && tenantSlug && decoded.tenantSlug !== tenantSlug) {
+      throw new Error('Refresh token is not valid for this workspace');
+    }
+
+    const user = await db.user.findUnique({
+      where: { id: decoded.userId },
+      select: {
+        id: true, email: true, role: true, roleId: true, isActive: true,
+        position: { select: { permissions: { select: { permission: { select: { key: true } } } } } },
+        roleRef: { select: { id: true, permissions: { select: { permission: { select: { key: true } } } } } },
+      },
+    });
+
+    if (!user) throw new Error('User not found');
+    if (!user.isActive) throw new Error('Account is deactivated');
+
+    const positionPerms = user.position?.permissions.map((pp) => pp.permission.key) ?? [];
+    const rolePerms = user.roleRef?.permissions.map((rp) => rp.permission.key) ?? [];
+    const permissions = positionPerms.length > 0 ? positionPerms : rolePerms;
+
+    const newToken = this.generateToken({
+      userId: user.id,
+      email: user.email,
+      role: user.role,
+      roleId: user.roleRef?.id ?? user.roleId ?? '',
+      permissions,
+      tenantSlug,
+    });
+    const newRefreshToken = this.generateRefreshToken(user.id, tenantSlug);
+    return { token: newToken, refreshToken: newRefreshToken };
+  }
+
   private async hashPassword(password: string): Promise<string> {
     return bcrypt.hash(password, 12);
   }
@@ -75,6 +130,7 @@ export class AuthService {
       permissions,
       tenantSlug,
     });
+    const refreshToken = this.generateRefreshToken(user.id, tenantSlug);
 
     const { password: _, position, roleRef, ...userWithoutPassword } = user;
     return {
@@ -83,6 +139,7 @@ export class AuthService {
         permissions,
       },
       token,
+      refreshToken,
     };
   }
 
@@ -147,7 +204,8 @@ export class AuthService {
     });
 
     const token = this.generateToken({ userId: user.id, email: user.email, role: user.role, roleId, permissions, tenantSlug });
-    return { user: { ...user, permissions }, token };
+    const refreshToken = this.generateRefreshToken(user.id, tenantSlug);
+    return { user: { ...user, permissions }, token, refreshToken };
   }
 
   // ── Profile ────────────────────────────────────────────────────────────────

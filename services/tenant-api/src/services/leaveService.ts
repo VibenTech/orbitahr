@@ -1169,6 +1169,38 @@ export class LeaveService {
     }
   }
 
+  async bulkCancelLeaveRequests(
+    leaveRequestIds: string[],
+    requesterId: string,
+    requesterRole: string,
+    db: PrismaClient,
+  ): Promise<ApiResponse<any>> {
+    const cancelled: string[] = [];
+    const errors: { id: string; error: string }[] = [];
+
+    for (const id of leaveRequestIds) {
+      const leave = await db.leaveRequest.findUnique({ where: { id } });
+      if (!leave) { errors.push({ id, error: 'Not found' }); continue; }
+
+      const canCancel =
+        requesterRole === 'ADMIN' ||
+        requesterRole === 'HR' ||
+        (leave.userId === requesterId && leave.status === 'PENDING');
+
+      if (!canCancel) { errors.push({ id, error: 'Not authorized to cancel this request' }); continue; }
+      if (leave.status === 'CANCELLED') { errors.push({ id, error: 'Already cancelled' }); continue; }
+
+      await db.leaveRequest.update({ where: { id }, data: { status: 'CANCELLED' } });
+      cancelled.push(id);
+    }
+
+    return {
+      success: true,
+      message: `Bulk cancel completed. ${cancelled.length} cancelled, ${errors.length} failed.`,
+      data: { cancelled, errors },
+    };
+  }
+
   // Check if employee has sufficient leave balance
   private async checkLeaveBalance(
     userId: string,

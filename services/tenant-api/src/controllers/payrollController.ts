@@ -93,7 +93,7 @@ export class PayrollController {
         return res.status(400).json(errorResponse(result.message));
       }
 
-      return res.status(200).json(successResponse(result.data, result.message));
+      return res.status(200).json(successResponse(result.data, result.message, result.pagination));
     } catch (error) {
       console.error('Error in getPayrolls:', error);
       return res.status(500).json(errorResponse('Internal server error'));

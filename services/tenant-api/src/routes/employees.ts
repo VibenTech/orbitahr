@@ -1,7 +1,7 @@
 import { Router, type RequestHandler } from 'express';
 import { checkUserLimit } from '@worksyncpro/shared-middleware';
 import { EmployeeController } from '../controllers/employeeController';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requireAdmin, requireHR } from '../middleware/auth';
 import { body, param, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 
@@ -607,6 +607,42 @@ router.put('/:id', authenticateToken, requireHR, validateEmployeeId, validateUpd
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
-router.delete('/:id', authenticateToken, requireHR, validateEmployeeId, employeeController.deleteEmployee);
+router.delete('/:id', authenticateToken, requireAdmin, validateEmployeeId, employeeController.deleteEmployee);
+
+// ── Salary Allowances ────────────────────────────────────────────────────────
+
+const validateAllowanceId = [
+  param('allowanceId').isLength({ min: 1 }).withMessage('Valid allowance ID is required'),
+  validateRequest,
+];
+
+const validateAllowanceBody = [
+  body('name').notEmpty().trim().isLength({ min: 1, max: 100 }).withMessage('Allowance name is required'),
+  body('amount').isFloat({ min: 0 }).withMessage('Amount must be a non-negative number'),
+  validateRequest,
+];
+
+const validateAllowanceUpdate = [
+  body('name').optional().trim().isLength({ min: 1, max: 100 }).withMessage('Name must not be empty'),
+  body('amount').optional().isFloat({ min: 0 }).withMessage('Amount must be a non-negative number'),
+  body('isActive').optional().isBoolean().withMessage('isActive must be a boolean'),
+  validateRequest,
+];
+
+router.get('/:id/allowances', authenticateToken, requireHR, validateEmployeeId, employeeController.getAllowances);
+router.post('/:id/allowances', authenticateToken, requireHR, validateEmployeeId, validateAllowanceBody, employeeController.addAllowance);
+router.put('/:id/allowances/:allowanceId', authenticateToken, requireHR, validateEmployeeId, validateAllowanceId, validateAllowanceUpdate, employeeController.updateAllowance);
+router.delete('/:id/allowances/:allowanceId', authenticateToken, requireHR, validateEmployeeId, validateAllowanceId, employeeController.deleteAllowance);
+
+// ── Bulk operations ──────────────────────────────────────────────────────────
+
+router.post(
+  '/bulk/deactivate',
+  authenticateToken,
+  requireAdmin,
+  body('ids').isArray({ min: 1 }).withMessage('ids must be a non-empty array'),
+  validateRequest,
+  employeeController.bulkDeactivate,
+);
 
 export default router;

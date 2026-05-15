@@ -89,6 +89,14 @@ export class PublicJobController {
         return;
       }
 
+      const duplicate = await getDb(req).jobApplication.findFirst({
+        where: { jobId, candidateEmail: email },
+      });
+      if (duplicate) {
+        res.status(409).json(errorResponse('You have already applied for this position'));
+        return;
+      }
+
       const row = await jobService.createJobApplication(
         {
           jobId,

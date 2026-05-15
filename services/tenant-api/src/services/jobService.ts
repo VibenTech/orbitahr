@@ -38,9 +38,10 @@ export class JobService {
     const where: any = {}
 
     if (filters?.status) where.status = filters.status
+    else where.status = { not: JobStatus.CANCELLED }
     if (filters?.department) where.department = filters.department
     if (filters?.type) where.type = filters.type
-    if (filters?.isActive !== undefined) where.isActive = filters.isActive
+    where.isActive = filters?.isActive !== undefined ? filters.isActive : true
 
     return await db!.job.findMany({
       where,
@@ -176,10 +177,9 @@ export class JobService {
   }
 
   async deleteJob(id: string, db: PrismaClient) {
-    return await db.job.delete({
-      where: {
-        id,
-      },
+    return await db.job.update({
+      where: { id },
+      data: { status: JobStatus.CANCELLED, isActive: false },
     })
   }
 
