@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/tenant-client';
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { config } from '../config/server';
 import { UserRole } from '../types';
@@ -10,6 +11,25 @@ import type {
     LoginRequest,
 } from '../types';
 
+const REFRESH_TOKEN_BYTES = 48;
+const REFRESH_TOKEN_TTL_DAYS = 7;
+const RESET_TOKEN_BYTES = 32;
+const RESET_TOKEN_TTL_MINUTES = 60;
+const INVITE_TOKEN_BYTES = 32;
+const INVITE_TOKEN_TTL_DAYS = 7;
+
+function hashToken(raw: string): string {
+  return crypto.createHash('sha256').update(raw).digest('hex');
+}
+
+function addDays(date: Date, days: number): Date {
+  return new Date(date.getTime() + days * 86_400_000);
+}
+
+function addMinutes(date: Date, minutes: number): Date {
+  return new Date(date.getTime() + minutes * 60_000);
+}
+
 // Position permissions are the specific grant for a job title.
 // Role permissions are the fallback baseline when the user has no position assigned.
 function resolvePermissions(positionPerms: string[], rolePerms: string[]): string[] {
@@ -17,7 +37,7 @@ function resolvePermissions(positionPerms: string[], rolePerms: string[]): strin
 }
 
 export class AuthService {
-  // ── Token ──────────────────────────────────────────────────────────────────
+  // ── Access token ───────────────────────────────────────────────────────────
 
   generateToken(payload: JWTPayload): string {
     if (!config.jwtSecret) throw new Error('JWT secret is not configured');
@@ -25,35 +45,36 @@ export class AuthService {
     return jwt.sign(payload, config.jwtSecret, { expiresIn: config.jwtExpiresIn as any });
   }
 
-  generateRefreshToken(userId: string, tenantSlug: string): string {
-    if (!config.jwtRefreshSecret) throw new Error('JWT refresh secret is not configured');
-    return jwt.sign(
-      { userId, tenantSlug, type: 'refresh' },
-      config.jwtRefreshSecret,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      { expiresIn: config.jwtRefreshExpiresIn as any },
-    );
+  // ── Stateful refresh token (DB-stored hash, httpOnly cookie) ───────────────
+
+  async createRefreshToken(userId: string, db: PrismaClient): Promise<string> {
+    const raw = crypto.randomBytes(REFRESH_TOKEN_BYTES).toString('hex');
+    const tokenHash = hashToken(raw);
+    const expiresAt = addDays(new Date(), REFRESH_TOKEN_TTL_DAYS);
+
+    // Invalidate any existing refresh tokens for this user (single-session model)
+    await (db as any).refreshToken.deleteMany({ where: { userId } });
+
+    await (db as any).refreshToken.create({ data: { userId, tokenHash, expiresAt } });
+    return raw;
   }
 
-  async refreshAccessToken(
-    refreshToken: string,
+  async rotateRefreshToken(
+    rawToken: string,
     db: PrismaClient,
     tenantSlug: string,
-  ): Promise<{ token: string; refreshToken: string }> {
-    let decoded: { userId: string; tenantSlug: string; type: string };
-    try {
-      decoded = jwt.verify(refreshToken, config.jwtRefreshSecret) as typeof decoded;
-    } catch {
-      throw new Error('Invalid or expired refresh token');
-    }
+  ): Promise<{ token: string; rawRefreshToken: string }> {
+    const tokenHash = hashToken(rawToken);
+    const stored = await (db as any).refreshToken.findUnique({ where: { tokenHash } });
 
-    if (decoded.type !== 'refresh') throw new Error('Invalid token type');
-    if (decoded.tenantSlug && tenantSlug && decoded.tenantSlug !== tenantSlug) {
-      throw new Error('Refresh token is not valid for this workspace');
+    if (!stored) throw new Error('Invalid refresh token');
+    if (stored.expiresAt < new Date()) {
+      await (db as any).refreshToken.delete({ where: { tokenHash } });
+      throw new Error('Refresh token expired');
     }
 
     const user = await db.user.findUnique({
-      where: { id: decoded.userId },
+      where: { id: stored.userId },
       select: {
         id: true, email: true, role: true, roleId: true, isActive: true,
         position: { select: { permissions: { select: { permission: { select: { key: true } } } } } },
@@ -66,9 +87,9 @@ export class AuthService {
 
     const positionPerms = user.position?.permissions.map((pp) => pp.permission.key) ?? [];
     const rolePerms = user.roleRef?.permissions.map((rp) => rp.permission.key) ?? [];
-    const permissions = positionPerms.length > 0 ? positionPerms : rolePerms;
+    const permissions = resolvePermissions(positionPerms, rolePerms);
 
-    const newToken = this.generateToken({
+    const newAccessToken = this.generateToken({
       userId: user.id,
       email: user.email,
       role: user.role,
@@ -76,8 +97,17 @@ export class AuthService {
       permissions,
       tenantSlug,
     });
-    const newRefreshToken = this.generateRefreshToken(user.id, tenantSlug);
-    return { token: newToken, refreshToken: newRefreshToken };
+    const newRawRefresh = await this.createRefreshToken(user.id, db);
+    return { token: newAccessToken, rawRefreshToken: newRawRefresh };
+  }
+
+  async revokeRefreshToken(rawToken: string, db: PrismaClient): Promise<void> {
+    const tokenHash = hashToken(rawToken);
+    await (db as any).refreshToken.deleteMany({ where: { tokenHash } });
+  }
+
+  async revokeAllUserTokens(userId: string, db: PrismaClient): Promise<void> {
+    await (db as any).refreshToken.deleteMany({ where: { userId } });
   }
 
   private async hashPassword(password: string): Promise<string> {
@@ -90,18 +120,21 @@ export class AuthService {
 
   // ── Login ──────────────────────────────────────────────────────────────────
 
-  async login(data: LoginRequest, db: PrismaClient, tenantSlug: string): Promise<AuthResponse> {
+  async login(
+    data: LoginRequest,
+    db: PrismaClient,
+    tenantSlug: string,
+  ): Promise<{ authResponse: AuthResponse; rawRefreshToken: string }> {
     const { email, password } = data;
 
     const user = await db.user.findUnique({
       where: { email },
       select: {
         id: true, email: true, password: true, firstName: true, lastName: true,
-        role: true, roleId: true, departmentId: true, positionId: true, avatar: true, isActive: true,
+        role: true, roleId: true, departmentId: true, positionId: true, avatar: true,
+        avatarUrl: true, isActive: true, isOnboarded: true,
         position: {
-          select: {
-            permissions: { select: { permission: { select: { key: true } } } },
-          },
+          select: { permissions: { select: { permission: { select: { key: true } } } } },
         },
         roleRef: {
           select: {
@@ -112,7 +145,7 @@ export class AuthService {
       },
     });
 
-    if (!user) throw new Error('User not found');
+    if (!user) throw new Error('Invalid email or password');
     if (!user.isActive) throw new Error('Account is deactivated');
 
     const valid = await this.verifyPassword(password, user.password);
@@ -130,16 +163,12 @@ export class AuthService {
       permissions,
       tenantSlug,
     });
-    const refreshToken = this.generateRefreshToken(user.id, tenantSlug);
+    const rawRefreshToken = await this.createRefreshToken(user.id, db);
 
     const { password: _, position, roleRef, ...userWithoutPassword } = user;
     return {
-      user: {
-        ...userWithoutPassword,
-        permissions,
-      },
-      token,
-      refreshToken,
+      authResponse: { user: { ...userWithoutPassword, permissions }, token },
+      rawRefreshToken,
     };
   }
 
@@ -149,7 +178,7 @@ export class AuthService {
     data: CreateUserRequest,
     db: PrismaClient,
     tenantSlug: string,
-  ): Promise<AuthResponse> {
+  ): Promise<{ authResponse: AuthResponse; rawRefreshToken: string }> {
     const { email, password, firstName, lastName, role, departmentId, managerId, positionId, salary, phone, address, dateOfBirth } = data;
 
     const existing = await db.user.findUnique({ where: { email } });
@@ -196,16 +225,17 @@ export class AuthService {
         salary: salary ?? undefined,
         phone, address,
         dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : undefined,
+        isOnboarded: true,
       },
       select: {
         id: true, email: true, firstName: true, lastName: true,
-        role: true, departmentId: true, positionId: true, avatar: true,
+        role: true, departmentId: true, positionId: true, avatar: true, avatarUrl: true,
       },
     });
 
     const token = this.generateToken({ userId: user.id, email: user.email, role: user.role, roleId, permissions, tenantSlug });
-    const refreshToken = this.generateRefreshToken(user.id, tenantSlug);
-    return { user: { ...user, permissions }, token, refreshToken };
+    const rawRefreshToken = await this.createRefreshToken(user.id, db);
+    return { authResponse: { user: { ...user, permissions }, token }, rawRefreshToken };
   }
 
   // ── Profile ────────────────────────────────────────────────────────────────
@@ -215,8 +245,8 @@ export class AuthService {
       where: { id: userId },
       select: {
         id: true, email: true, firstName: true, lastName: true,
-        role: true, roleId: true, avatar: true, phone: true, address: true,
-        dateOfBirth: true, hireDate: true, isActive: true,
+        role: true, roleId: true, avatar: true, avatarUrl: true, phone: true, address: true,
+        dateOfBirth: true, hireDate: true, isActive: true, isOnboarded: true,
         positionId: true, salary: true,
         department: { select: { id: true, name: true } },
         manager: { select: { id: true, firstName: true, lastName: true, email: true } },
@@ -252,7 +282,7 @@ export class AuthService {
       data: updateData,
       select: {
         id: true, email: true, firstName: true, lastName: true,
-        role: true, avatar: true, phone: true, address: true,
+        role: true, avatar: true, avatarUrl: true, phone: true, address: true,
         dateOfBirth: true, positionId: true,
         department: { select: { id: true, name: true } },
         manager: { select: { id: true, firstName: true, lastName: true, email: true } },
@@ -271,7 +301,8 @@ export class AuthService {
       where: { id: userId },
       data: { password: await this.hashPassword(newPassword) },
     });
-
+    // Revoke all refresh tokens on password change
+    await this.revokeAllUserTokens(userId, db);
     return { message: 'Password updated successfully' };
   }
 
@@ -280,5 +311,141 @@ export class AuthService {
     const user = await db.user.findUnique({ where: { id: decoded.userId }, select: { isActive: true } });
     if (!user?.isActive) throw new Error('Invalid or inactive user');
     return decoded;
+  }
+
+  // ── Password Reset ─────────────────────────────────────────────────────────
+
+  async forgotPassword(email: string, db: PrismaClient, frontendUrl: string): Promise<void> {
+    const user = await db.user.findUnique({ where: { email }, select: { id: true, firstName: true } });
+    // Always resolves — never reveal whether the email exists
+    if (!user) return;
+
+    const raw = crypto.randomBytes(RESET_TOKEN_BYTES).toString('hex');
+    const tokenHash = hashToken(raw);
+    const expiresAt = addMinutes(new Date(), RESET_TOKEN_TTL_MINUTES);
+
+    // Delete any existing reset tokens for this user
+    await (db as any).passwordResetToken.deleteMany({ where: { userId: user.id } });
+    await (db as any).passwordResetToken.create({ data: { userId: user.id, tokenHash, expiresAt } });
+
+    const { emailService } = await import('./emailService');
+    await emailService.sendPasswordReset(email, user.firstName, `${frontendUrl}/reset-password?token=${raw}`);
+  }
+
+  async resetPassword(rawToken: string, newPassword: string, db: PrismaClient): Promise<void> {
+    const tokenHash = hashToken(rawToken);
+    const stored = await (db as any).passwordResetToken.findUnique({ where: { tokenHash } });
+
+    if (!stored) throw new Error('Invalid or expired reset token');
+    if (stored.usedAt) throw new Error('Reset token has already been used');
+    if (stored.expiresAt < new Date()) throw new Error('Reset token has expired');
+
+    await (db as any).passwordResetToken.update({
+      where: { tokenHash },
+      data: { usedAt: new Date() },
+    });
+
+    const hashed = await this.hashPassword(newPassword);
+    await db.user.update({ where: { id: stored.userId }, data: { password: hashed } });
+    await this.revokeAllUserTokens(stored.userId, db);
+  }
+
+  // ── Invite flow ────────────────────────────────────────────────────────────
+
+  async inviteEmployee(
+    data: CreateUserRequest,
+    invitedBy: string,
+    db: PrismaClient,
+    frontendUrl: string,
+  ): Promise<void> {
+    const existing = await db.user.findUnique({ where: { email: data.email } });
+    if (existing) throw new Error('User with this email already exists');
+
+    const roleRecord = await db.role.findUnique({ where: { name: data.role }, select: { id: true } });
+
+    const tempPassword = crypto.randomBytes(16).toString('hex');
+    const user = await db.user.create({
+      data: {
+        email: data.email,
+        password: await this.hashPassword(tempPassword),
+        firstName: data.firstName,
+        lastName: data.lastName,
+        role: data.role as UserRole,
+        roleId: roleRecord?.id ?? undefined,
+        departmentId: data.departmentId,
+        managerId: data.managerId,
+        positionId: data.positionId,
+        isOnboarded: false,
+        isActive: true,
+      },
+      select: { id: true, firstName: true },
+    });
+
+    const raw = crypto.randomBytes(INVITE_TOKEN_BYTES).toString('hex');
+    const tokenHash = hashToken(raw);
+    const expiresAt = addDays(new Date(), INVITE_TOKEN_TTL_DAYS);
+
+    await (db as any).inviteToken.upsert({
+      where: { userId: user.id },
+      create: { userId: user.id, tokenHash, expiresAt },
+      update: { tokenHash, expiresAt, acceptedAt: null },
+    });
+
+    const { emailService } = await import('./emailService');
+    await emailService.sendInvite(
+      data.email,
+      user.firstName,
+      `${frontendUrl}/accept-invite?token=${raw}`,
+      INVITE_TOKEN_TTL_DAYS,
+    );
+  }
+
+  async acceptInvite(
+    rawToken: string,
+    newPassword: string,
+    profileData: Record<string, unknown>,
+    db: PrismaClient,
+    tenantSlug: string,
+  ): Promise<{ authResponse: AuthResponse; rawRefreshToken: string }> {
+    const tokenHash = hashToken(rawToken);
+    const stored = await (db as any).inviteToken.findUnique({
+      where: { tokenHash },
+      include: { user: { select: { id: true, email: true, role: true, roleId: true, firstName: true, isActive: true } } },
+    });
+
+    if (!stored) throw new Error('Invalid invite link');
+    if (stored.acceptedAt) throw new Error('Invite has already been accepted');
+    if (stored.expiresAt < new Date()) throw new Error('Invite link has expired');
+
+    const hashed = await this.hashPassword(newPassword);
+    const user = await db.user.update({
+      where: { id: stored.userId },
+      data: {
+        password: hashed,
+        isOnboarded: true,
+        ...profileData,
+      },
+      select: {
+        id: true, email: true, firstName: true, lastName: true,
+        role: true, roleId: true, avatar: true, avatarUrl: true,
+        position: { select: { permissions: { select: { permission: { select: { key: true } } } } } },
+        roleRef: { select: { id: true, permissions: { select: { permission: { select: { key: true } } } } } },
+      },
+    });
+
+    await (db as any).inviteToken.update({ where: { tokenHash }, data: { acceptedAt: new Date() } });
+
+    const positionPerms = user.position?.permissions.map((pp) => pp.permission.key) ?? [];
+    const rolePerms = user.roleRef?.permissions.map((rp) => rp.permission.key) ?? [];
+    const permissions = resolvePermissions(positionPerms, rolePerms);
+
+    const token = this.generateToken({
+      userId: user.id, email: user.email, role: user.role,
+      roleId: user.roleRef?.id ?? user.roleId ?? '',
+      permissions, tenantSlug,
+    });
+    const rawRefreshToken = await this.createRefreshToken(user.id, db);
+    const { position, roleRef, ...rest } = user;
+    return { authResponse: { user: { ...rest, permissions }, token }, rawRefreshToken };
   }
 }

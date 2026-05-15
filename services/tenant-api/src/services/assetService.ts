@@ -251,6 +251,14 @@ export async function assignAsset(id: string, data: AssignAssetData, assignedByI
     },
   });
 
+  // Fire-and-forget email to assignee
+  import('../services/emailService').then(({ emailService }) => {
+    const assignee = (updated as any).assignedTo;
+    if (assignee?.email) {
+      emailService.sendAssetAssigned(assignee.email, assignee.firstName, updated.name, updated.assetTag).catch(() => null);
+    }
+  }).catch(() => null);
+
   return updated;
 }
 

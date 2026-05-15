@@ -268,6 +268,8 @@ model User {
   dateOfBirth             DateTime?
   hireDate                DateTime               @default(now())
   isActive                Boolean                @default(true)
+  isOnboarded             Boolean                @default(true)
+  avatarUrl               String?
   departmentId            String?
   managerId               String?
   positionId              String?
@@ -306,6 +308,9 @@ model User {
   rejectedApplications    JobApplication[]       @relation("ApplicationRejector")
   conductedInterviews     Interview[]            @relation("Interviewer")
   inAppNotifications      InAppNotification[]
+  refreshTokens           RefreshToken[]
+  passwordResetTokens     PasswordResetToken[]
+  inviteToken             InviteToken?
   assignedAssets          Asset[]                @relation("AssetAssignee")
   managedAssets           Asset[]                @relation("AssetManager")
   assetHistory            AssetHistory[]         @relation("AssetHistoryAssignee")
@@ -317,6 +322,60 @@ model User {
   roleRef                 Role?                  @relation(fields: [roleId], references: [id])
 
   @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+model InviteToken {
+  id         String    @id @default(uuid())
+  userId     String    @unique
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("invite_tokens")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  oldValues Json?
+  newValues Json?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([entity, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
 }
 
 model InAppNotification {
@@ -512,6 +571,7 @@ model Payroll {
   status      PayrollStatus @default(PENDING)
   payDate     DateTime?
   processedAt DateTime?
+  payslipUrl  String?
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
   user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -592,6 +652,7 @@ model JobApplication {
   candidateEmail  String
   candidatePhone  String?
   resume          String?
+  resumeUrl       String?
   coverLetter     String?
   experience      String?
   status          ApplicationStatus @default(APPLIED)

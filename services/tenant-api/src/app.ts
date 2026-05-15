@@ -6,6 +6,7 @@ import {
     requireFeature,
     resolveTenantMiddleware,
 } from '@worksyncpro/shared-middleware';
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
@@ -46,6 +47,9 @@ import assetRoutes from './routes/assets';
 import rolesRoutes from './routes/roles';
 import publicJobsRoutes from './routes/publicJobs';
 import communicationRoutes from './routes/communication';
+import uploadRoutes from './routes/uploads';
+import auditLogRoutes from './routes/audit-logs';
+import exportRoutes from './routes/exports';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
 const redis = process.env['REDIS_URL'] ? new Redis(process.env['REDIS_URL']) : null;
@@ -101,6 +105,7 @@ app.use(cors({
 app.use(config.isDevelopment ? morgan('dev') : morgan('combined'));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(cookieParser());
 
 // ── Rate limiting — applied to all /api/* routes ──────────────────────────────
 app.use('/api', generalLimiter as unknown as express.RequestHandler);
@@ -161,6 +166,9 @@ app.use('/api/tenant', tenantContextRoutes);
 app.use('/api/assets', assetRoutes);
 app.use('/api/roles', rolesRoutes);
 app.use('/api/communication', requireFeature('communication') as unknown as express.RequestHandler, communicationRoutes);
+app.use('/api/uploads', uploadRoutes);
+app.use('/api/audit-logs', auditLogRoutes);
+app.use('/api/exports', exportRoutes);
 
 // Wire project controller broadcast to task SSE
 setBroadcast(broadcastTaskUpdate);

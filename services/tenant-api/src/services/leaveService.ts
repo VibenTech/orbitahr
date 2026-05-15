@@ -825,6 +825,13 @@ export class LeaveService {
           'deduct',
           db
         );
+        // Fire-and-forget email — never block the response
+        import('../services/emailService').then(({ emailService }) => {
+          const { user } = updatedLeave as any;
+          const start = leaveRequest.startDate.toDateString();
+          const end = leaveRequest.endDate.toDateString();
+          emailService.sendLeaveApproved(user.email, user.firstName, leaveRequest.leaveTypeId, start, end).catch(() => null);
+        }).catch(() => null);
       }
 
       return {
@@ -926,6 +933,15 @@ export class LeaveService {
           db
         );
       }
+
+      // Fire-and-forget email
+      import('../services/emailService').then(({ emailService }) => {
+        const { user } = updatedLeave as any;
+        emailService.sendLeaveRejected(
+          user.email, user.firstName, leaveRequest.leaveTypeId,
+          leaveRequest.startDate.toDateString(), leaveRequest.endDate.toDateString(), rejectionReason,
+        ).catch(() => null);
+      }).catch(() => null);
 
       return {
         success: true,

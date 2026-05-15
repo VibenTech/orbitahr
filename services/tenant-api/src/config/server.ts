@@ -10,11 +10,23 @@ export const config = {
   // Database
   databaseUrl: process.env.DATABASE_URL || '',
   
-  // JWT
+  // JWT — access token short-lived; refresh token rotated on every use
   jwtSecret: process.env.JWT_SECRET || 'fallback-secret-key',
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '15m',
   jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET || 'fallback-refresh-secret-key',
-  jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '30d',
+  jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
+
+  // MinIO (S3-compatible)
+  minioEndpoint: process.env.MINIO_ENDPOINT || 'localhost',
+  minioPort: parseInt(process.env.MINIO_PORT || '9000'),
+  minioUseSsl: process.env.MINIO_USE_SSL === 'true',
+  minioAccessKey: process.env.MINIO_ACCESS_KEY || '',
+  minioSecretKey: process.env.MINIO_SECRET_KEY || '',
+  minioBucket: process.env.MINIO_BUCKET || 'worksyncpro',
+
+  // Email (Resend)
+  resendApiKey: process.env.RESEND_API_KEY || '',
+  resendFromEmail: process.env.RESEND_FROM_EMAIL || 'noreply@worksyncpro.com',
   
   // CORS
   frontendUrl: process.env.CORS_ORIGIN || 'http://localhost:3000',

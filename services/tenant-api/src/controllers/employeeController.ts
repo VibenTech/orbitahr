@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { EmployeeService } from '../services/employeeService';
 import type { CreateEmployeeData, UpdateEmployeeData, EmployeeFilters } from '../services/employeeService';
+import { auditService } from '../services/auditService';
 import { successResponse, errorResponse } from '../utils/response';
 import { getDb } from '../utils/getDb';
 
@@ -21,6 +22,9 @@ export class EmployeeController {
         db,
       );
 
+      if (result.success) {
+        auditService.log(db, auditService.fromReq(req), 'CREATE', 'Employee', (result.data as any)?.id, null, req.body).catch(() => null);
+      }
       res.status(result.success ? 201 : 400).json(
         result.success ? successResponse(result.data, result.message) : errorResponse(result.message, result.error),
       );
@@ -63,7 +67,11 @@ export class EmployeeController {
   updateEmployee = async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const result = await employeeService.updateEmployee(req.params['id'] as string, req.body as UpdateEmployeeData, db);
+      const employeeId = req.params['id'] as string;
+      const result = await employeeService.updateEmployee(employeeId, req.body as UpdateEmployeeData, db);
+      if (result.success) {
+        auditService.log(db, auditService.fromReq(req), 'UPDATE', 'Employee', employeeId, null, req.body).catch(() => null);
+      }
       res.status(result.success ? 200 : 400).json(
         result.success ? successResponse(result.data, result.message) : errorResponse(result.message, result.error),
       );
@@ -80,11 +88,15 @@ export class EmployeeController {
         return;
       }
 
+      const employeeId = req.params['id'] as string;
       const result = await employeeService.deleteEmployee(
-        req.params['id'] as string,
+        employeeId,
         { userId: req.user.userId, role: req.user.role },
         db,
       );
+      if (result.success) {
+        auditService.log(db, auditService.fromReq(req), 'DELETE', 'Employee', employeeId).catch(() => null);
+      }
       res.status(result.success ? 200 : 404).json(
         result.success ? successResponse(null, result.message) : errorResponse(result.message),
       );

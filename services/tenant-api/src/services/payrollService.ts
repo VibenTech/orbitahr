@@ -364,6 +364,19 @@ export class PayrollService {
         }
       });
 
+      // Fire-and-forget email when payroll is processed
+      if (data.status === 'PROCESSED' || data.status === 'PAID') {
+        import('../services/emailService').then(({ emailService }) => {
+          const p = updatedPayroll as any;
+          emailService.sendPayslipReady(
+            p.user.email, p.user.firstName,
+            p.month, p.year,
+            `${p.netSalary}`,
+            p.payslipUrl ?? undefined,
+          ).catch(() => null);
+        }).catch(() => null);
+      }
+
       return {
         success: true,
         message: 'Payroll updated successfully',

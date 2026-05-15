@@ -1,6 +1,7 @@
 import { getDb } from '../utils/getDb';
 import type{ Request, Response } from 'express';
 import { PayrollService } from '../services/payrollService';
+import { auditService } from '../services/auditService';
 import { successResponse, errorResponse } from '../utils/response';
 
 const payrollService = new PayrollService();
@@ -159,22 +160,19 @@ export class PayrollController {
         return res.status(400).json(errorResponse('ID is required'));
       }
 
+      const db = getDb(req);
       const result = await payrollService.updatePayroll(
         id,
-        {
-          baseSalary,
-          allowances,
-          deductions,
-          overtime,
-          bonus,
-          status
-        },
-        getDb(req)
+        { baseSalary, allowances, deductions, overtime, bonus, status },
+        db,
       );
 
       if (!result.success) {
         return res.status(400).json(errorResponse(result.message));
       }
+
+      const auditAction = status === 'PROCESSED' || status === 'PAID' ? 'PAYROLL_PROCESS' : 'PAYROLL_UPDATE';
+      auditService.log(db, auditService.fromReq(req), auditAction, 'Payroll', id, null, { status }).catch(() => null);
 
       return res.status(200).json(successResponse(result.data, result.message));
     } catch (error) {

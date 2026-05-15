@@ -103,10 +103,11 @@ export interface AuthResponse {
     departmentId?: string | null;
     positionId?: string | null;
     avatar?: string | null;
+    avatarUrl?: string | null;
+    isOnboarded?: boolean;
     permissions: string[];
   };
   token: string;
-  refreshToken: string;
 }
 
 export interface CreateUserRequest {

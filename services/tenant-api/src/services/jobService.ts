@@ -322,35 +322,30 @@ export class JobService {
 
   // Interview operations
   async createInterview(data: CreateInterviewDto, db: PrismaClient) {
-    return await db.interview.create({
+    const interview = await db.interview.create({
       data,
       include: {
-        job: {
-          select: {
-            id: true,
-            title: true,
-            department: true,
-          },
-        },
-        application: {
-          select: {
-            id: true,
-            candidateName: true,
-            candidateEmail: true,
-            status: true,
-          },
-        },
-        interviewerUser: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-            role: true,
-          },
-        },
+        job: { select: { id: true, title: true, department: true } },
+        application: { select: { id: true, candidateName: true, candidateEmail: true, status: true } },
+        interviewerUser: { select: { id: true, firstName: true, lastName: true, email: true, role: true } },
       },
-    })
+    });
+
+    // Fire-and-forget email to candidate
+    import('../services/emailService').then(({ emailService }) => {
+      const app = (interview as any).application;
+      const job = (interview as any).job;
+      if (app?.candidateEmail) {
+        emailService.sendInterviewScheduled(
+          app.candidateEmail, app.candidateName, job.title,
+          new Date(interview.scheduledDate).toDateString(),
+          interview.scheduledTime, interview.type,
+          interview.location ?? undefined, interview.meetingLink ?? undefined,
+        ).catch(() => null);
+      }
+    }).catch(() => null);
+
+    return interview;
   }
 
   async getInterviews(filters?: {

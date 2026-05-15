@@ -79,10 +79,17 @@ services:
       NODE_ENV: ${NODE_ENV:-production}
       MASTER_DATABASE_URL: postgresql://${MASTER_DB_USER:-wsp}:${MASTER_DB_PASSWORD}@master-db:5432/worksyncpro_master
       JWT_SECRET: ${JWT_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
       REDIS_URL: redis://redis:6379
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@worksyncpro.com}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-minio}
+      MINIO_PORT: ${MINIO_PORT:-9000}
+      MINIO_USE_SSL: ${MINIO_USE_SSL:-false}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+      MINIO_BUCKET: ${MINIO_BUCKET:-worksyncpro}
     volumes:
       - tenant-secrets:/run/secrets/tenants:ro
     # ports: ["4002:4002"]  # uncomment for local debugging

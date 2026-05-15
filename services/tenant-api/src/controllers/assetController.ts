@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import * as assetService from '../services/assetService';
+import { auditService } from '../services/auditService';
 import { getDb } from '../utils/getDb';
 
 export const listAssets = async (req: Request, res: Response): Promise<void> => {
@@ -69,7 +70,9 @@ export const updateAsset = async (req: Request, res: Response): Promise<void> =>
 export const assignAsset = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
-    const asset = await assetService.assignAsset(req.params['id'] as string, req.body, req.user!.userId, db);
+    const assetId = req.params['id'] as string;
+    const asset = await assetService.assignAsset(assetId, req.body, req.user!.userId, db);
+    auditService.log(db, auditService.fromReq(req), 'ASSET_ASSIGN', 'Asset', assetId, null, { assignedToId: req.body.assignedToId }).catch(() => null);
     res.json({ success: true, data: asset, message: 'Asset assigned successfully' });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Internal server error';
@@ -81,7 +84,9 @@ export const assignAsset = async (req: Request, res: Response): Promise<void> =>
 export const unassignAsset = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
-    const asset = await assetService.unassignAsset(req.params['id'] as string, req.user!.userId, req.body?.notes, db);
+    const assetId = req.params['id'] as string;
+    const asset = await assetService.unassignAsset(assetId, req.user!.userId, req.body?.notes, db);
+    auditService.log(db, auditService.fromReq(req), 'ASSET_UNASSIGN', 'Asset', assetId).catch(() => null);
     res.json({ success: true, data: asset, message: 'Asset unassigned successfully' });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Internal server error';

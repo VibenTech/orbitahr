@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { HolidayService } from '../services/holidayService';
 import { LeaveService, type ApprovalData, type CreateLeaveRequestData, type LeaveFilters, type UpdateLeaveRequestData } from '../services/leaveService';
+import { auditService } from '../services/auditService';
 import { getDb } from '../utils/getDb';
 import { errorResponse, successResponse } from '../utils/response';
 
@@ -297,9 +298,11 @@ export class LeaveController {
         comments: req.body.comments
       };
 
-      const result = await this.leaveService.approveLeaveRequest(id, approverId, approverRole, approvalData, getDb(req));
+      const db = getDb(req);
+      const result = await this.leaveService.approveLeaveRequest(id, approverId, approverRole, approvalData, db);
 
       if (result.success) {
+        auditService.log(db, auditService.fromReq(req), 'LEAVE_APPROVE', 'LeaveRequest', id).catch(() => null);
         res.status(200).json(successResponse(result.data, result.message));
       } else {
         res.status(400).json(errorResponse(result.message, result.error));
@@ -317,9 +320,11 @@ export class LeaveController {
       const rejectorRole = req.user!.role;
       const rejectionReason = req.body.rejectionReason;
 
-      const result = await this.leaveService.rejectLeaveRequest(id, rejectorId, rejectorRole, rejectionReason, getDb(req));
+      const db = getDb(req);
+      const result = await this.leaveService.rejectLeaveRequest(id, rejectorId, rejectorRole, rejectionReason, db);
 
       if (result.success) {
+        auditService.log(db, auditService.fromReq(req), 'LEAVE_REJECT', 'LeaveRequest', id, null, { reason: rejectionReason }).catch(() => null);
         res.status(200).json(successResponse(result.data, result.message));
       } else {
         res.status(400).json(errorResponse(result.message, result.error));
