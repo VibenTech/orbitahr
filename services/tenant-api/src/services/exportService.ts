@@ -28,7 +28,7 @@ function sendCsv(res: Response, filename: string, headers: string[], rows: (stri
 
 // ── PDF helpers ────────────────────────────────────────────────────────────────
 
-function sendPdf(res: Response, filename: string, buildFn: (doc: PDFKit.PDFDocument) => void): void {
+function sendPdf(res: Response, filename: string, buildFn: (doc: InstanceType<typeof PDFDocument>) => void): void {
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   const doc = new PDFDocument({ margin: 50, size: 'A4' });
@@ -37,7 +37,7 @@ function sendPdf(res: Response, filename: string, buildFn: (doc: PDFKit.PDFDocum
   doc.end();
 }
 
-function pdfTable(doc: PDFKit.PDFDocument, headers: string[], rows: (string | number | null | undefined)[][]): void {
+function pdfTable(doc: InstanceType<typeof PDFDocument>, headers: string[], rows: (string | number | null | undefined)[][]): void {
   const colWidth = (doc.page.width - 100) / headers.length;
   const startX = 50;
   let y = doc.y;

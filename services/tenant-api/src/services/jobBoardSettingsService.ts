@@ -1,4 +1,13 @@
-import type { JobBoardSettings, PrismaClient } from '@prisma/tenant-client';
+import type { PrismaClient } from '@prisma/tenant-client';
+
+type JobBoardSettings = {
+  id: string;
+  applicationSecretHash: string | null;
+  applicationSecretIssuedAt: Date | null;
+  applySecretPrefix: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 
@@ -11,7 +20,7 @@ function generateApplySecretPlain(): string {
 
 export class JobBoardSettingsService {
   async getOrCreate(db: PrismaClient): Promise<JobBoardSettings> {
-    return db.jobBoardSettings.upsert({
+    return (db as any).jobBoardSettings.upsert({
       where: { id: SETTINGS_ID },
       create: { id: SETTINGS_ID },
       update: {},
@@ -24,7 +33,7 @@ export class JobBoardSettingsService {
     const hash = await bcrypt.hash(plain, 12);
     const prefix = `${plain.slice(0, Math.min(12, plain.length))}…`;
 
-    const row = await db.jobBoardSettings.upsert({
+    const row = await (db as any).jobBoardSettings.upsert({
       where: { id: SETTINGS_ID },
       create: {
         id: SETTINGS_ID,

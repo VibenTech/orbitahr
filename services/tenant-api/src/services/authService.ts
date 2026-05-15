@@ -127,7 +127,7 @@ export class AuthService {
   ): Promise<{ authResponse: AuthResponse; rawRefreshToken: string }> {
     const { email, password } = data;
 
-    const user = await db.user.findUnique({
+    const user = await (db as any).user.findUnique({
       where: { email },
       select: {
         id: true, email: true, password: true, firstName: true, lastName: true,
@@ -151,8 +151,8 @@ export class AuthService {
     const valid = await this.verifyPassword(password, user.password);
     if (!valid) throw new Error('Invalid email or password');
 
-    const positionPerms = user.position?.permissions.map((pp) => pp.permission.key) ?? [];
-    const rolePerms = user.roleRef?.permissions.map((rp) => rp.permission.key) ?? [];
+    const positionPerms = user.position?.permissions.map((pp: any) => pp.permission.key) ?? [];
+    const rolePerms = user.roleRef?.permissions.map((rp: any) => rp.permission.key) ?? [];
     const permissions = resolvePermissions(positionPerms, rolePerms);
 
     const token = this.generateToken({
@@ -217,7 +217,7 @@ export class AuthService {
 
     const permissions = resolvePermissions(positionPerms, rolePerms);
 
-    const user = await db.user.create({
+    const user = await (db as any).user.create({
       data: {
         email, password: hashedPassword, firstName, lastName, role,
         roleId: roleId || undefined,
@@ -241,7 +241,7 @@ export class AuthService {
   // ── Profile ────────────────────────────────────────────────────────────────
 
   async getUserProfile(userId: string, db: PrismaClient) {
-    const user = await db.user.findUnique({
+    const user = await (db as any).user.findUnique({
       where: { id: userId },
       select: {
         id: true, email: true, firstName: true, lastName: true,
@@ -267,8 +267,8 @@ export class AuthService {
 
     if (!user) throw new Error('User not found');
     const { position, roleRef, ...rest } = user;
-    const positionPerms = position?.permissions.map((pp) => pp.permission.key) ?? [];
-    const rolePerms = roleRef?.permissions.map((rp) => rp.permission.key) ?? [];
+    const positionPerms = position?.permissions.map((pp: any) => pp.permission.key) ?? [];
+    const rolePerms = roleRef?.permissions.map((rp: any) => rp.permission.key) ?? [];
     return {
       ...rest,
       position: position ? { id: position.id, title: position.title } : null,
@@ -277,7 +277,7 @@ export class AuthService {
   }
 
   async updateUserProfile(userId: string, updateData: Record<string, unknown>, db: PrismaClient) {
-    return db.user.update({
+    return (db as any).user.update({
       where: { id: userId },
       data: updateData,
       select: {
@@ -364,7 +364,7 @@ export class AuthService {
     const roleRecord = await db.role.findUnique({ where: { name: data.role }, select: { id: true } });
 
     const tempPassword = crypto.randomBytes(16).toString('hex');
-    const user = await db.user.create({
+    const user = await (db as any).user.create({
       data: {
         email: data.email,
         password: await this.hashPassword(tempPassword),
@@ -418,7 +418,7 @@ export class AuthService {
     if (stored.expiresAt < new Date()) throw new Error('Invite link has expired');
 
     const hashed = await this.hashPassword(newPassword);
-    const user = await db.user.update({
+    const user = await (db as any).user.update({
       where: { id: stored.userId },
       data: {
         password: hashed,
@@ -435,8 +435,8 @@ export class AuthService {
 
     await (db as any).inviteToken.update({ where: { tokenHash }, data: { acceptedAt: new Date() } });
 
-    const positionPerms = user.position?.permissions.map((pp) => pp.permission.key) ?? [];
-    const rolePerms = user.roleRef?.permissions.map((rp) => rp.permission.key) ?? [];
+    const positionPerms = user.position?.permissions.map((pp: any) => pp.permission.key) ?? [];
+    const rolePerms = user.roleRef?.permissions.map((rp: any) => rp.permission.key) ?? [];
     const permissions = resolvePermissions(positionPerms, rolePerms);
 
     const token = this.generateToken({

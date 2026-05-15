@@ -13,7 +13,8 @@ export class UploadController {
   // POST /api/uploads
   async upload(req: Request, res: Response): Promise<void> {
     try {
-      const file = (req as any).file as Express.Multer.File | undefined;
+      type MulterFile = { fieldname: string; originalname: string; encoding: string; mimetype: string; size: number; buffer: Buffer };
+      const file = (req as any).file as MulterFile | undefined;
       if (!file) {
         res.status(400).json({ success: false, message: 'No file provided' });
         return;

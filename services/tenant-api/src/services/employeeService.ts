@@ -309,7 +309,7 @@ export class EmployeeService {
     const seen = new Set<string>();
     while (cursor && !seen.has(cursor)) {
       seen.add(cursor);
-      const node = await db.user.findUnique({ where: { id: cursor }, select: { managerId: true } });
+      const node: { managerId: string | null } | null = await db.user.findUnique({ where: { id: cursor }, select: { managerId: true } });
       if (!node) break;
       cursor = node.managerId;
       if (cursor === employeeId) return true;
