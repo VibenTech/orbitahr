@@ -23,6 +23,13 @@ export interface PublicJobsIntegrationEndpoint {
   authentication: string;
   queryOrBodySchema: Record<string, string>;
   successResponseShape: Record<string, string>;
+  /** Typical HTTP status for success (200 or 201). */
+  successStatusCode: number;
+  /**
+   * Example JSON body for a successful response.
+   * Always the standard envelope: { success, message, data } (same keys the API returns).
+   */
+  sampleSuccessResponse: Record<string, unknown>;
   examples: {
     curl: string;
     javascriptFetchListing: string;
@@ -35,6 +42,57 @@ export function buildPublicJobsIntegrationDoc(tenantApiBaseUrl: string, tenantSl
   const listingsUrl = `${base}/api/public/jobs/v1/listings`;
   const applyUrl = `${base}/api/public/jobs/v1/applications`;
   const docsUrl = `${base}/api/public/jobs/v1`;
+
+  const sampleJobId = 'aaaaaaaa-bbbb-4ccc-dddd-eeeeeeeeeeee';
+  const sampleJobPayload = {
+    id: sampleJobId,
+    title: 'Example — Senior Backend Engineer',
+    description:
+      'Short public listing description. Full HTML/markdown styling depends on what you saved when publishing the role.',
+    department: 'Engineering',
+    location: 'Berlin · Hybrid',
+    type: 'FULL_TIME',
+    salaryMin: '80000',
+    salaryMax: '110000',
+    salaryRange: null as string | null,
+    postedDate: '2026-05-01T08:00:00.000Z',
+    deadline: '2026-06-30T23:59:59.999Z',
+    requirements: '5+ years backend experience.',
+    benefits: 'Health insurance, equity, learning budget.',
+    experienceLevel: 'SENIOR',
+    isRemote: false,
+    status: 'PUBLISHED',
+  };
+
+  const sampleApplicationId = 'bbbbbbbb-bbbb-4ccc-dddd-ffffffffffff';
+
+  /** Abbreviated `data` for catalog sample — live GET /v1 includes full endpoint definitions + embedded samples. */
+  const docEnvelopeSample: Record<string, unknown> = {
+    version: '1',
+    title: 'WorkSyncPro public job board API',
+    securityRecommendations: [
+      'Prefer calling these endpoints from your own backend (Next.js route handler, PHP, etc.) so the apply secret never ships to browsers.',
+      'If you must call POST from the browser, treat the apply secret like a password — anyone with it can submit applications until you rotate it.',
+      'Rotate the apply secret from WorkSyncPro → Jobs → Website integration if it may have leaked.',
+      'Only published, active jobs accept applications; unknown job IDs return 404.',
+    ],
+    authentication: {
+      listJobsGet: 'No login. Rate limited per IP and workspace. Send X-Tenant-Slug on every request.',
+      applyJobsPost:
+        'Requires the integration secret you generate in WorkSyncPro: Authorization: Bearer <secret> or header X-Job-Board-Apply-Secret.',
+    },
+    requiredHeaders: [
+      { name: 'X-Tenant-Slug', description: `Workspace slug (example: ${tenantSlug}). Required for tenant routing.` },
+      { name: 'Content-Type', description: 'application/json for POST /applications.' },
+    ],
+    rateLimits: [
+      { scope: 'GET /v1, /v1/listings, /v1/listings/:id', limit: '120 requests / minute / IP / workspace', note: 'Returns 429 with Retry-After when exceeded.' },
+      { scope: 'POST /v1/applications', limit: '30 requests / hour / IP / workspace', note: 'Stricter to reduce spam and credential stuffing.' },
+    ],
+    endpoints: [
+      '(array of endpoint definitions — schemas, snippet tabs, HTTP status codes, sampleSuccessResponse; call GET …/v1 for the full payload)',
+    ],
+  };
 
   return {
     version: '1',
@@ -66,7 +124,17 @@ export function buildPublicJobsIntegrationDoc(tenantApiBaseUrl: string, tenantSl
         summary: 'Returns this documentation JSON (cache-friendly).',
         authentication: 'None beyond rate limit + tenant header.',
         queryOrBodySchema: {},
-        successResponseShape: { data: 'This object (PublicJobsIntegrationEnvelope).' },
+        successResponseShape: {
+          '(root) success': 'boolean — always true for HTTP 200',
+          '(root) message': 'string human-readable caption',
+          'data': '`PublicJobsIntegrationEnvelope` — schemas, snippets, endpoint list (this document)',
+        },
+        successStatusCode: 200,
+        sampleSuccessResponse: {
+          success: true,
+          message: 'Integration reference',
+          data: docEnvelopeSample,
+        },
         examples: {
           curl: `curl -sS -H "X-Tenant-Slug: ${tenantSlug}" "${docsUrl}"`,
           javascriptFetchListing: `fetch("${docsUrl}", { headers: { "X-Tenant-Slug": "${tenantSlug}" } }).then(r => r.json())`,
@@ -81,8 +149,15 @@ export function buildPublicJobsIntegrationDoc(tenantApiBaseUrl: string, tenantSl
         authentication: 'None beyond rate limit + tenant header.',
         queryOrBodySchema: {},
         successResponseShape: {
-          success: 'boolean',
-          'data.items': 'Public job objects (see single job)',
+          'data.items': 'Ordered array — each element matches GET /listings/:id `data` shape (public fields only)',
+        },
+        successStatusCode: 200,
+        sampleSuccessResponse: {
+          success: true,
+          message: '1 open role(s)',
+          data: {
+            items: [sampleJobPayload],
+          },
         },
         examples: {
           curl: `curl -sS -H "X-Tenant-Slug: ${tenantSlug}" "${listingsUrl}"`,
@@ -98,8 +173,27 @@ export function buildPublicJobsIntegrationDoc(tenantApiBaseUrl: string, tenantSl
         authentication: 'None beyond rate limit + tenant header.',
         queryOrBodySchema: { jobId: 'uuid' },
         successResponseShape: {
-          success: 'boolean',
-          data: `{ id, title, description, department, location?, type, salaryMin?, salaryMax?, salaryRange?, postedDate?, deadline?, requirements?, benefits?, experienceLevel?, isRemote, status }`,
+          '(root) message': `e.g. "Job"`,
+          'data': 'Single public job object',
+          'data.id': 'uuid',
+          'data.title': 'string',
+          'data.description': 'string',
+          'data.department': 'string',
+          'data.location': 'string | null',
+          'data.type': 'enum string — e.g. FULL_TIME',
+          'data.salaryMin / salaryMax': 'decimal serialized as string, or null',
+          'data.salaryRange': 'optional display string',
+          'data.postedDate / deadline': 'ISO8601 string or null',
+          'data.requirements / benefits': 'nullable text',
+          'data.experienceLevel': 'nullable string',
+          'data.isRemote': 'boolean',
+          'data.status': 'PUBLISHED when returned',
+        },
+        successStatusCode: 200,
+        sampleSuccessResponse: {
+          success: true,
+          message: 'Job',
+          data: sampleJobPayload,
         },
         examples: {
           curl: `curl -sS -H "X-Tenant-Slug: ${tenantSlug}" "${listingsUrl}/<JOB_ID>"`,
@@ -123,8 +217,25 @@ export function buildPublicJobsIntegrationDoc(tenantApiBaseUrl: string, tenantSl
           experience: 'optional string ≤ 20k chars',
         },
         successResponseShape: {
-          success: 'boolean',
-          data: `{ id, jobId, candidateName, candidateEmail, status }`,
+          '(root) message': 'string — typically "Application received"',
+          'data.id': 'new application UUID',
+          'data.jobId': 'uuid',
+          'data.candidateName / candidateEmail': 'echo of submitted applicant',
+          'data.status': 'ApplicationStatus enum string (e.g. APPLIED)',
+          'data.appliedDate': 'ISO8601 timestamp when persisted',
+        },
+        successStatusCode: 201,
+        sampleSuccessResponse: {
+          success: true,
+          message: 'Application received',
+          data: {
+            id: sampleApplicationId,
+            jobId: sampleJobId,
+            candidateName: 'Jane Doe',
+            candidateEmail: 'jane@example.com',
+            status: 'APPLIED',
+            appliedDate: '2026-05-14T22:05:39.342Z',
+          },
         },
         examples: {
           curl:

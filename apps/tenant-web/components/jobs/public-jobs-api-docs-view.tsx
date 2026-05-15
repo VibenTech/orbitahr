@@ -39,6 +39,10 @@ export interface PublicJobsIntegrationEndpoint {
   authentication: string
   queryOrBodySchema: Record<string, string>
   successResponseShape: Record<string, string>
+  /** Typical success status (200 or 201 for applications). Present on API payloads from tenant-api docs builder. */
+  successStatusCode?: number
+  /** Full example JSON envelope: { success, message, data } */
+  sampleSuccessResponse?: Record<string, unknown>
   examples: {
     curl: string
     javascriptFetchListing: string
@@ -458,6 +462,42 @@ function EndpointCard({ ep, doc }: { ep: PublicJobsIntegrationEndpoint; doc: Pub
           />
         </div>
 
+        {typeof ep.successStatusCode === "number" &&
+          ep.sampleSuccessResponse &&
+          Object.keys(ep.sampleSuccessResponse).length > 0 && (
+            <>
+              <Separator />
+              <div className="space-y-4">
+                <SectionLabel icon={FileJson}>Example success response body</SectionLabel>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  Full JSON matching a successful API call (<code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">success</code>,{" "}
+                  <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">message</code>, <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">data</code>
+                  ). For <code className="rounded bg-muted px-1 text-xs">GET /api/public/jobs/v1</code>, the sample <code className="rounded bg-muted px-1 text-xs">data</code> payload is abbreviated;
+                  fetch the endpoint for complete nested definitions.
+                </p>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <Badge variant="secondary" className="font-mono text-xs tabular-nums">
+                    HTTP {ep.successStatusCode}
+                  </Badge>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      clipboardCopy(
+                        "Sample response JSON",
+                        JSON.stringify(ep.sampleSuccessResponse, null, 2),
+                      )
+                    }
+                  >
+                    <Copy className="mr-2 h-3.5 w-3.5" /> Copy sample JSON
+                  </Button>
+                </div>
+                <pre className={SAMPLE_CLASS}>{JSON.stringify(ep.sampleSuccessResponse, null, 2)}</pre>
+              </div>
+            </>
+          )}
+
         <Separator />
 
         <div className="space-y-4">
@@ -597,7 +637,7 @@ export function PublicJobsApiDocsView() {
   if (!doc) return null
 
   return (
-    <div className="mx-auto max-w-5xl space-y-10 pb-12">
+    <div className="w-full min-w-0 space-y-10 pb-12">
       <div className="space-y-4">
         <Link href="/jobs">
           <Button variant="ghost" size="sm" className="-ml-3 h-auto py-1 text-muted-foreground">
@@ -613,7 +653,7 @@ export function PublicJobsApiDocsView() {
                 v{doc.version}
               </Badge>
             </div>
-            <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
+            <p className="text-sm leading-relaxed text-muted-foreground">
               Human-readable reference generated from{" "}
               <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">GET /api/public/jobs/v1</code> for this workspace (URLs and
               tenant slug are already resolved in the examples).
