@@ -105,7 +105,7 @@ router.post(
         typeof e === 'object' &&
         e !== null &&
         'code' in e &&
-        (e as { code?: string }).code === 'P2002')
+        (e as { code?: string }).code === 'P2002'
       ) {
         res.status(409).json({ success: false, message: 'You already submitted for this survey' });
         return;
