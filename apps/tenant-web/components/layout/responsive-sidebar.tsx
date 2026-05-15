@@ -33,9 +33,9 @@ import {
   ChevronRight,
   Loader2,
   Package,
-  Sparkles,
   ClipboardCheck,
   FlaskConical,
+  Vault,
 } from "lucide-react"
 import { useAuthStore } from "@/lib/stores/auth-store"
 import { useNavigationStore } from "@/lib/stores/navigation-store"
@@ -93,6 +93,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     "Projects": FolderKanban,
     "Assets": Package,
     "Communication": MessageSquare,
+    "My documents": Vault,
     "Dev Test": ClipboardCheck,
     "Jobs API test": FlaskConical,
     "Settings": Settings,
@@ -266,31 +267,11 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                        ? "text-foreground ring-1 ring-primary/30 bg-gradient-to-br from-primary/12 via-background to-violet-500/5 hover:from-primary/18 hover:ring-primary/40"
                        : "text-muted-foreground hover:text-foreground hover:bg-muted"
                  }`}
-                 title={sidebarCollapsed ? (isDevTest ? `${item.label} — flagship` : item.label) : undefined}
+                 title={sidebarCollapsed ? item.label : undefined}
                >
                  <item.icon className="h-5 w-5 flex-shrink-0" />
                  {!sidebarCollapsed && (
-                   <span className="flex flex-1 items-center gap-2 min-w-0">
-                     <span className="truncate">{item.label}</span>
-                     {isDevTest && (
-                       <span
-                         className={`ml-auto flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide flex-shrink-0 ${
-                           active
-                             ? "bg-primary-foreground/20 text-primary-foreground"
-                             : "bg-violet-500/15 text-violet-700 dark:bg-violet-400/15 dark:text-violet-300"
-                         }`}
-                       >
-                         <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
-                         Flagship
-                       </span>
-                     )}
-                     {item.href === '/assets' && (
-                       <span className="ml-auto flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-600 dark:bg-amber-400/15 dark:text-amber-400 flex-shrink-0">
-                         <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
-                         New
-                       </span>
-                     )}
-                   </span>
+                   <span className="truncate">{item.label}</span>
                  )}
                </Link>
              )})}
@@ -347,25 +328,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                   }`}
                 >
                   <item.icon className="h-5 w-5 flex-shrink-0" />
-                  <span className="flex-1 flex items-center gap-2 min-w-0 truncate">{item.label}</span>
-                  {isDevTest && (
-                    <span
-                      className={`flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide flex-shrink-0 ${
-                        active
-                          ? "bg-primary-foreground/20 text-primary-foreground"
-                          : "bg-violet-500/15 text-violet-700 dark:bg-violet-400/15 dark:text-violet-300"
-                      }`}
-                    >
-                      <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
-                      Flagship
-                    </span>
-                  )}
-                  {item.href === '/assets' && (
-                    <span className="flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-600 dark:bg-amber-400/15 dark:text-amber-400 flex-shrink-0">
-                      <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
-                      New
-                    </span>
-                  )}
+                  <span className="truncate">{item.label}</span>
                 </Link>
               )})}
             </nav>

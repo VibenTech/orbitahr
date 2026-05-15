@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { AlertCircle, ArrowLeft, Loader2, Play, Terminal } from "lucide-react"
+import { AlertCircle, ArrowLeft, KeyRound, Loader2, Play, Terminal } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
+import { apiClient } from "@/lib/api"
 
 const PUBLIC_BASE = "/api/public/jobs/v1"
 
@@ -59,10 +60,20 @@ export function JobsApiTesterPanel() {
   const [result, setResult] = useState<RunResult | null>(null)
 
   const [listingId, setListingId] = useState("")
+  const SESSION_KEY = "wsp_job_apply_secret"
+
   const [applySecret, setApplySecret] = useState("")
-  const [applyBody, setApplyBody] = useState(
-    '{\n  "jobId": "",\n  "candidateName": "API Test",\n  "candidateEmail": "api-test@example.com"\n}',
-  )
+  const [secretFromCache, setSecretFromCache] = useState(false)
+  const [isRotating, setIsRotating] = useState(false)
+  const [rotateError, setRotateError] = useState<string | null>(null)
+
+  const [applyJobId, setApplyJobId] = useState("")
+  const [applyCandidateName, setApplyCandidateName] = useState("API Test")
+  const [applyCandidateEmail, setApplyCandidateEmail] = useState("api-test@example.com")
+  const [applyCandidatePhone, setApplyCandidatePhone] = useState("")
+  const [applyResume, setApplyResume] = useState("")
+  const [applyCoverLetter, setApplyCoverLetter] = useState("")
+  const [applyExperience, setApplyExperience] = useState("")
 
   useEffect(() => {
     let cancelled = false
@@ -76,6 +87,47 @@ export function JobsApiTesterPanel() {
       cancelled = true
     }
   }, [])
+
+  // Restore secret from sessionStorage on mount so the field is pre-filled
+  // after a page reload without re-rotating (which would break external integrations).
+  useEffect(() => {
+    try {
+      const cached = sessionStorage.getItem(SESSION_KEY)
+      if (cached) {
+        setApplySecret(cached)
+        setSecretFromCache(true)
+      }
+    } catch {
+      // sessionStorage unavailable (private browsing restrictions etc.) — ignore
+    }
+  }, [])
+
+  function saveSecret(secret: string) {
+    setApplySecret(secret)
+    setSecretFromCache(false)
+    try {
+      sessionStorage.setItem(SESSION_KEY, secret)
+    } catch {
+      // ignore
+    }
+  }
+
+  async function rotateAndUse() {
+    setIsRotating(true)
+    setRotateError(null)
+    try {
+      const res = await apiClient.rotateJobBoardApplySecret()
+      if (res.success && res.data?.applySecret) {
+        saveSecret(res.data.applySecret)
+      } else {
+        setRotateError(res.message || "Could not rotate secret")
+      }
+    } catch (e) {
+      setRotateError(e instanceof Error ? e.message : "Could not rotate secret")
+    } finally {
+      setIsRotating(false)
+    }
+  }
 
   const run = useCallback(async (fn: () => Promise<RunResult>) => {
     setLoading(true)
@@ -213,50 +265,142 @@ export function JobsApiTesterPanel() {
             <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="apply-secret">Apply secret</Label>
-                <Input
-                  id="apply-secret"
-                  type="password"
-                  autoComplete="off"
-                  placeholder="Paste rotate secret from Jobs → Career website API"
-                  value={applySecret}
-                  onChange={(e) => setApplySecret(e.target.value)}
-                  className="font-mono text-sm"
-                />
+                <div className="flex gap-2">
+                  <Input
+                    id="apply-secret"
+                    type="password"
+                    autoComplete="off"
+                    placeholder="Paste secret from Jobs → Career website API"
+                    value={applySecret}
+                    onChange={(e) => saveSecret(e.target.value)}
+                    className="font-mono text-sm flex-1"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isRotating}
+                    onClick={() => void rotateAndUse()}
+                    title="Rotate apply secret and auto-fill"
+                  >
+                    {isRotating ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
+                    <span className="ml-1.5 hidden sm:inline">Rotate &amp; use</span>
+                  </Button>
+                </div>
+                {rotateError && <p className="text-xs text-destructive">{rotateError}</p>}
+                {secretFromCache ? (
+                  <p className="text-xs text-muted-foreground">
+                    Secret restored from this browser session. &ldquo;Rotate &amp; use&rdquo; will issue a new one (invalidates the current secret).
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    &ldquo;Rotate &amp; use&rdquo; issues a new secret server-side, fills it here, and caches it for this browser session. The previous secret stops working immediately.
+                  </p>
+                )}
               </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="apply-job-id">Job UUID <span className="text-destructive">*</span></Label>
+                  <Input
+                    id="apply-job-id"
+                    placeholder="00000000-0000-0000-0000-000000000000"
+                    value={applyJobId}
+                    onChange={(e) => setApplyJobId(e.target.value)}
+                    className="font-mono text-sm"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="apply-phone">Phone (optional)</Label>
+                  <Input
+                    id="apply-phone"
+                    type="tel"
+                    placeholder="+1 555 000 0000"
+                    value={applyCandidatePhone}
+                    onChange={(e) => setApplyCandidatePhone(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="apply-name">Candidate name <span className="text-destructive">*</span></Label>
+                  <Input
+                    id="apply-name"
+                    placeholder="Jane Doe"
+                    value={applyCandidateName}
+                    onChange={(e) => setApplyCandidateName(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="apply-email">Candidate email <span className="text-destructive">*</span></Label>
+                  <Input
+                    id="apply-email"
+                    type="email"
+                    placeholder="jane@example.com"
+                    value={applyCandidateEmail}
+                    onChange={(e) => setApplyCandidateEmail(e.target.value)}
+                  />
+                </div>
+              </div>
+
               <div className="space-y-2">
-                <Label htmlFor="apply-json">JSON body</Label>
+                <Label htmlFor="apply-resume">Resume (optional)</Label>
                 <Textarea
-                  id="apply-json"
-                  rows={10}
+                  id="apply-resume"
+                  rows={5}
+                  placeholder="Paste resume text or a URL to the resume document…"
                   className="font-mono text-xs"
-                  value={applyBody}
-                  onChange={(e) => setApplyBody(e.target.value)}
+                  value={applyResume}
+                  onChange={(e) => setApplyResume(e.target.value)}
                 />
+                <p className="text-xs text-muted-foreground">Max 500,000 characters. Plain text or a hosted file URL.</p>
               </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="apply-cover-letter">Cover letter (optional)</Label>
+                <Textarea
+                  id="apply-cover-letter"
+                  rows={4}
+                  placeholder="Why are you interested in this role?…"
+                  className="font-mono text-xs"
+                  value={applyCoverLetter}
+                  onChange={(e) => setApplyCoverLetter(e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">Max 50,000 characters.</p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="apply-experience">Experience (optional)</Label>
+                <Textarea
+                  id="apply-experience"
+                  rows={3}
+                  placeholder="Years of experience, previous roles, notable projects…"
+                  className="font-mono text-xs"
+                  value={applyExperience}
+                  onChange={(e) => setApplyExperience(e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">Max 20,000 characters.</p>
+              </div>
+
               <Button
                 type="button"
-                disabled={loading || !applySecret.trim()}
+                disabled={loading || !applySecret.trim() || !applyJobId.trim() || !applyCandidateName.trim() || !applyCandidateEmail.trim()}
                 onClick={() =>
                   run(async () => {
-                    let parsed: Record<string, unknown>
-                    try {
-                      parsed = JSON.parse(applyBody) as Record<string, unknown>
-                    } catch {
-                      return {
-                        ok: false,
-                        status: 0,
-                        statusText: "Invalid JSON",
-                        ms: 0,
-                        body: { message: "Fix the JSON body before sending." },
-                      }
+                    const payload: Record<string, string> = {
+                      jobId: applyJobId.trim(),
+                      candidateName: applyCandidateName.trim(),
+                      candidateEmail: applyCandidateEmail.trim(),
                     }
+                    if (applyCandidatePhone.trim()) payload.candidatePhone = applyCandidatePhone.trim()
+                    if (applyResume.trim()) payload.resume = applyResume.trim()
+                    if (applyCoverLetter.trim()) payload.coverLetter = applyCoverLetter.trim()
+                    if (applyExperience.trim()) payload.experience = applyExperience.trim()
                     return runPublicRequest(`${PUBLIC_BASE}/applications`, {
                       method: "POST",
                       headers: {
                         "Content-Type": "application/json",
                         Authorization: `Bearer ${applySecret.trim()}`,
                       },
-                      body: JSON.stringify(parsed),
+                      body: JSON.stringify(payload),
                     })
                   })
                 }

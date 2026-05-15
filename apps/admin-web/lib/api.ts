@@ -82,6 +82,16 @@ export interface Metrics {
   demoRequests: { pending: number };
 }
 
+export interface TenantUsage {
+  currentMonth: string;
+  apiCallsThisMonth: number;
+  loginsThisMonth: number;
+  storageBytes: number;
+  activeUsers: number;
+  featureUsage: Record<string, number>;
+  history: { month: string; apiCalls: number }[];
+}
+
 export interface PlatformAdmin {
   id: string;
   email: string;

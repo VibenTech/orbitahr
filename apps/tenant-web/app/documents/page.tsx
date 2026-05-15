@@ -1,168 +1,603 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import {
+  ExternalLink,
+  File,
+  FileImage,
+  FileText,
+  Loader2,
+  Plus,
+  Search,
+  Trash2,
+  Upload,
+  Vault,
+} from "lucide-react"
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+interface Doc {
+  id: string
+  title: string
+  category: string
+  fileUrl: string
+  objectKey?: string | null
+  mimeType?: string | null
+  sizeBytes?: number | null
+  createdAt: string
+  uploadedBy?: { id: string; firstName: string; lastName: string; email: string }
+}
+
+// ── Constants ─────────────────────────────────────────────────────────────────
+
+const CATEGORIES = [
+  { value: "OFFER_LETTER", label: "Offer Letter" },
+  { value: "NDA",          label: "NDA" },
+  { value: "ID_COPY",      label: "ID Copy" },
+  { value: "CERTIFICATE",  label: "Certificate" },
+  { value: "CONTRACT",     label: "Contract" },
+  { value: "OTHER",        label: "Other" },
+] as const
+
+type Category = typeof CATEGORIES[number]["value"]
+
+const CATEGORY_META: Record<string, { label: string; pill: string; dot: string }> = {
+  OFFER_LETTER: { label: "Offer Letter",  pill: "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-300/40",     dot: "bg-blue-500" },
+  NDA:          { label: "NDA",           pill: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-300/40", dot: "bg-amber-500" },
+  ID_COPY:      { label: "ID Copy",       pill: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-300/40", dot: "bg-emerald-500" },
+  CERTIFICATE:  { label: "Certificate",   pill: "bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-300/40", dot: "bg-violet-500" },
+  CONTRACT:     { label: "Contract",      pill: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-300/40",     dot: "bg-rose-500" },
+  OTHER:        { label: "Other",         pill: "bg-muted text-muted-foreground border-border",                            dot: "bg-muted-foreground" },
+}
+
+function catMeta(cat: string) {
+  return CATEGORY_META[cat] ?? CATEGORY_META.OTHER
+}
+
+function FileIcon({ mimeType }: { mimeType?: string | null }) {
+  if (!mimeType) return <File className="h-5 w-5 text-muted-foreground" />
+  if (mimeType === "application/pdf") return <FileText className="h-5 w-5 text-red-500" />
+  if (mimeType.startsWith("image/")) return <FileImage className="h-5 w-5 text-blue-500" />
+  if (mimeType.includes("word") || mimeType.includes("document"))
+    return <FileText className="h-5 w-5 text-blue-600" />
+  return <File className="h-5 w-5 text-muted-foreground" />
+}
+
+function fmtSize(bytes?: number | null) {
+  if (!bytes) return null
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function fmtDate(iso: string) {
+  return new Date(iso).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  })
+}
+
+// ── Add Document Dialog ───────────────────────────────────────────────────────
+
+function AddDocumentDialog({
+  open,
+  onClose,
+  onSaved,
+  userId,
+  targetLabel,
+}: {
+  open: boolean
+  onClose: () => void
+  onSaved: () => void
+  userId: string
+  targetLabel?: string
+}) {
+  const [category, setCategory] = useState<Category>("OTHER")
+  const [title, setTitle] = useState("")
+  const [pasteUrl, setPasteUrl] = useState("")
+  const [uploading, setUploading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  function reset() {
+    setCategory("OTHER")
+    setTitle("")
+    setPasteUrl("")
+    setError(null)
+    if (fileInputRef.current) fileInputRef.current.value = ""
+  }
+
+  function handleClose() {
+    reset()
+    onClose()
+  }
+
+  function saveRecord(url: string, objectKey?: string, mimeType?: string, sizeBytes?: number) {
+    setSaving(true)
+    setError(null)
+    void apiClient
+      .createDocument({ userId, category, title: title.trim(), fileUrl: url, objectKey, mimeType, sizeBytes })
+      .then((r) => {
+        if (r.success) {
+          reset()
+          onSaved()
+          onClose()
+        } else {
+          setError(r.message || "Save failed")
+        }
+      })
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setSaving(false))
+  }
+
+  function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!title.trim()) {
+      setError("Enter a title before uploading")
+      e.target.value = ""
+      return
+    }
+    setUploading(true)
+    setError(null)
+    void apiClient
+      .uploadFile(file, { category: "documents" })
+      .then((r) => {
+        const payload = r.data as { url?: string; objectKey?: string } | undefined
+        if (r.success && payload?.url) {
+          saveRecord(payload.url, payload.objectKey, file.type, file.size)
+        } else {
+          setError(r.message || "Upload failed")
+        }
+      })
+      .catch((e: Error) => setError(e.message))
+      .finally(() => {
+        setUploading(false)
+        if (fileInputRef.current) fileInputRef.current.value = ""
+      })
+  }
+
+  function handleUrlSave() {
+    if (!pasteUrl.trim() || !title.trim()) return
+    saveRecord(pasteUrl.trim())
+  }
+
+  const busy = uploading || saving
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose() }}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Upload className="h-4 w-4" />
+            Add document
+            {targetLabel && (
+              <span className="text-xs font-normal text-muted-foreground ml-1">
+                — for {targetLabel}
+              </span>
+            )}
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4 pt-1">
+          {/* Title */}
+          <div className="space-y-1.5">
+            <Label htmlFor="doc-title">
+              Title <span className="text-destructive">*</span>
+            </Label>
+            <Input
+              id="doc-title"
+              placeholder="e.g. 2024 Offer Letter"
+              value={title}
+              onChange={(e) => { setTitle(e.target.value); setError(null) }}
+              disabled={busy}
+            />
+          </div>
+
+          {/* Category */}
+          <div className="space-y-1.5">
+            <Label>Category</Label>
+            <Select value={category} onValueChange={(v) => setCategory(v as Category)} disabled={busy}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {CATEGORIES.map((c) => (
+                  <SelectItem key={c.value} value={c.value}>
+                    {c.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* File upload */}
+          <div className="space-y-1.5">
+            <Label htmlFor="doc-file">Upload file</Label>
+            <Input
+              id="doc-file"
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.gif,.webp"
+              disabled={busy || !title.trim()}
+              onChange={handleFile}
+              className="cursor-pointer file:cursor-pointer file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1 file:text-sm file:font-medium file:text-primary hover:file:bg-primary/20"
+            />
+            <p className="text-xs text-muted-foreground">PDF, Word, or images — up to 10 MB.</p>
+          </div>
+
+          {/* URL paste */}
+          <div className="border-t border-border pt-3 space-y-1.5">
+            <Label htmlFor="doc-url">Or paste a URL</Label>
+            <div className="flex gap-2">
+              <Input
+                id="doc-url"
+                placeholder="https://…"
+                value={pasteUrl}
+                onChange={(e) => { setPasteUrl(e.target.value); setError(null) }}
+                disabled={busy}
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={!title.trim() || !pasteUrl.trim() || busy}
+                onClick={handleUrlSave}
+              >
+                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
+              </Button>
+            </div>
+          </div>
+
+          {uploading && (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" /> Uploading…
+            </div>
+          )}
+          {error && <p className="text-sm text-destructive">{error}</p>}
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Main component ────────────────────────────────────────────────────────────
 
 function DocumentsContent() {
   const user = useUser()
-  const [docs, setDocs] = useState<any[]>([])
-  const [category, setCategory] = useState("OTHER")
-  const [title, setTitle] = useState("")
-  const [fileUrl, setFileUrl] = useState("")
-  const [msg, setMsg] = useState<string | null>(null)
-  const [uploading, setUploading] = useState(false)
+  const isHrAdmin = user?.role === "ADMIN" || user?.role === "HR"
+
+  const [docs, setDocs] = useState<Doc[]>([])
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  // Filters
+  const [search, setSearch] = useState("")
+  const [filterCat, setFilterCat] = useState<"ALL" | Category>("ALL")
+
+  // Upload dialog
+  const [dialogOpen, setDialogOpen] = useState(false)
+
+  // HR employee picker
+  const [viewUserId, setViewUserId] = useState<string>("")
+  const [employees, setEmployees] = useState<{ id: string; firstName: string; lastName: string }[]>([])
+
+  // Delete
+  const [deleteTarget, setDeleteTarget] = useState<Doc | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  const targetUserId = isHrAdmin && viewUserId ? viewUserId : undefined
+  const targetEmployee = viewUserId ? employees.find((e) => e.id === viewUserId) : null
 
   const load = () => {
-    void apiClient.listDocuments().then((r) => {
-      if (r.success && r.data) {
-        const list = Array.isArray(r.data) ? r.data : []
-        setDocs(list)
-      }
-    })
+    setLoadError(null)
+    setLoading(true)
+    void apiClient
+      .listDocuments(targetUserId)
+      .then((r) => {
+        if (r.success) setDocs(Array.isArray(r.data) ? (r.data as Doc[]) : [])
+        else setLoadError(r.message || "Failed to load documents")
+      })
+      .catch((e: Error) => setLoadError(e.message))
+      .finally(() => setLoading(false))
   }
+
+  useEffect(() => { load() }, [viewUserId])
 
   useEffect(() => {
-    load()
-  }, [])
+    if (!isHrAdmin) return
+    void apiClient.getEmployees({ limit: 200 }).then((r) => {
+      if (r.success && Array.isArray(r.data)) {
+        setEmployees(r.data.map((u: any) => ({ id: u.id, firstName: u.firstName, lastName: u.lastName })))
+      }
+    })
+  }, [isHrAdmin])
 
-  const saveVaultRow = (url: string, objectKey?: string, mimeType?: string, sizeBytes?: number) => {
-    if (!user?.id || !title.trim() || !url.trim()) return
-    setMsg(null)
+  function confirmDelete() {
+    if (!deleteTarget) return
+    setDeleting(true)
     void apiClient
-      .createDocument({
-        userId: user.id,
-        category: category || "OTHER",
-        title: title.trim(),
-        fileUrl: url.trim(),
-        objectKey,
-        mimeType,
-        sizeBytes,
-      })
-      .then((r) => {
-        if (r.success) {
-          setTitle("")
-          setFileUrl("")
-          load()
-        } else setMsg(r.message || "Failed")
-      })
+      .deleteDocument(deleteTarget.id)
+      .then(() => { setDeleteTarget(null); load() })
+      .catch((e: Error) => setLoadError(e.message))
+      .finally(() => setDeleting(false))
   }
 
+  const filtered = docs.filter((d) => {
+    if (filterCat !== "ALL" && d.category !== filterCat) return false
+    if (search.trim()) {
+      const q = search.toLowerCase()
+      return d.title.toLowerCase().includes(q) || d.category.toLowerCase().includes(q)
+    }
+    return true
+  })
+
+  // Category counts for the tab bar
+  const catCounts = docs.reduce<Record<string, number>>((acc, d) => {
+    acc[d.category] = (acc[d.category] ?? 0) + 1
+    return acc
+  }, {})
+
+  const uploadUserId = targetUserId ?? user?.id ?? ""
+
   return (
-    <div className="container max-w-3xl py-8 space-y-6">
-      <h1 className="text-2xl font-semibold">Document vault</h1>
-      <p className="text-sm text-muted-foreground">
-        Store offer letters, NDAs, ID copies, and contracts. Files are uploaded securely, then indexed here for quick
-        access.
-      </p>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Add document</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label>Category</Label>
-            <Input
-              placeholder="e.g. CONTRACT, OFFER, ID, NDA, CERTIFICATE"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-            />
+    <div className="flex flex-col h-full min-h-[calc(100vh-8rem)]">
+      {/* ── Header ──────────────────────────────────────────────────────── */}
+      <div className="flex items-start justify-between gap-4 mb-5">
+        <div>
+          <div className="flex items-center gap-2">
+            <Vault className="h-5 w-5 text-primary" />
+            <h1 className="text-xl font-semibold tracking-tight">Document vault</h1>
           </div>
-          <div className="space-y-2">
-            <Label>Title</Label>
-            <Input placeholder="e.g. 2024 offer letter" value={title} onChange={(e) => setTitle(e.target.value)} />
-          </div>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Securely store offer letters, NDAs, ID copies, certificates, and contracts.
+          </p>
+        </div>
+        <Button onClick={() => setDialogOpen(true)} className="flex-shrink-0">
+          <Plus className="h-4 w-4 mr-2" />
+          Add document
+        </Button>
+      </div>
 
-          <div className="space-y-2">
-            <Label>Upload file</Label>
-            <Input
-              type="file"
-              accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
-              disabled={uploading}
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (!file || !user?.id || !title.trim()) {
-                  setMsg(!title.trim() ? "Enter a title before uploading" : null)
-                  return
-                }
-                setUploading(true)
-                setMsg(null)
-                void apiClient
-                  .uploadFile(file, { category: "documents" })
-                  .then((r) => {
-                    const payload = r.data as { url?: string; objectKey?: string } | undefined
-                    if (r.success && payload?.url) {
-                      saveVaultRow(payload.url, payload.objectKey, file.type, file.size)
-                    } else setMsg(r.message || "Upload failed")
-                  })
-                  .catch((err: Error) => setMsg(err.message || "Upload failed"))
-                  .finally(() => {
-                    setUploading(false)
-                    e.target.value = ""
-                  })
-              }}
-            />
-            <p className="text-xs text-muted-foreground">PDF, Word, or images up to 10 MB (tenant storage limits apply).</p>
-          </div>
+      {/* ── HR employee picker ─────────────────────────────────────────── */}
+      {isHrAdmin && (
+        <div className="flex flex-wrap items-center gap-3 mb-4 p-3 rounded-lg bg-muted/40 border border-border">
+          <p className="text-sm font-medium text-muted-foreground">Viewing vault for:</p>
+          <Select
+            value={viewUserId || "__self__"}
+            onValueChange={(v) => setViewUserId(v === "__self__" ? "" : v)}
+          >
+            <SelectTrigger className="h-8 w-52 text-sm">
+              <SelectValue placeholder="My documents" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__self__">My documents</SelectItem>
+              {employees
+                .filter((e) => e.id !== user?.id)
+                .map((e) => (
+                  <SelectItem key={e.id} value={e.id}>
+                    {e.firstName} {e.lastName}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+          {targetEmployee && (
+            <span className="text-xs text-muted-foreground">
+              Showing{" "}
+              <span className="font-medium text-foreground">
+                {targetEmployee.firstName} {targetEmployee.lastName}
+              </span>
+              &apos;s vault
+            </span>
+          )}
+        </div>
+      )}
 
-          <div className="border-t border-border pt-4 space-y-2">
-            <Label>Or paste file URL</Label>
-            <Input placeholder="https://…" value={fileUrl} onChange={(e) => setFileUrl(e.target.value)} />
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={!user?.id || !title.trim() || !fileUrl.trim()}
-              onClick={() => saveVaultRow(fileUrl.trim())}
+      {/* ── Category tabs ──────────────────────────────────────────────── */}
+      <div className="flex gap-1.5 flex-wrap mb-4">
+        <button
+          onClick={() => setFilterCat("ALL")}
+          className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+            filterCat === "ALL"
+              ? "bg-primary text-primary-foreground border-primary"
+              : "border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+          }`}
+        >
+          All
+          <span className={`rounded-full px-1.5 text-[10px] ${filterCat === "ALL" ? "bg-primary-foreground/20" : "bg-muted"}`}>
+            {docs.length}
+          </span>
+        </button>
+        {CATEGORIES.map((c) => {
+          const count = catCounts[c.value] ?? 0
+          const active = filterCat === c.value
+          const meta = catMeta(c.value)
+          return (
+            <button
+              key={c.value}
+              onClick={() => setFilterCat(active ? "ALL" : c.value)}
+              className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                active
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+              }`}
             >
-              Save URL only
+              <span className={`h-1.5 w-1.5 rounded-full flex-shrink-0 ${active ? "bg-primary-foreground" : meta.dot}`} />
+              {c.label}
+              {count > 0 && (
+                <span className={`rounded-full px-1.5 text-[10px] ${active ? "bg-primary-foreground/20" : "bg-muted"}`}>
+                  {count}
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+
+      {/* ── Search ────────────────────────────────────────────────────────── */}
+      <div className="relative mb-4">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+        <Input
+          placeholder="Search documents…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="pl-9"
+        />
+      </div>
+
+      {/* ── Document list ──────────────────────────────────────────────── */}
+      {loadError && <p className="text-sm text-destructive mb-3">{loadError}</p>}
+
+      {loading ? (
+        <div className="flex items-center justify-center py-20 text-muted-foreground text-sm">
+          <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading…
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="flex-1 flex flex-col items-center justify-center py-20 text-center border border-dashed border-border rounded-xl bg-muted/20">
+          <Vault className="h-10 w-10 text-muted-foreground/30 mb-3" />
+          <p className="text-sm font-medium text-muted-foreground">
+            {docs.length === 0 ? "No documents yet" : "No documents match your filters"}
+          </p>
+          {docs.length === 0 && (
+            <p className="text-xs text-muted-foreground mt-1 mb-4">
+              Add your first document to get started.
+            </p>
+          )}
+          {docs.length === 0 && (
+            <Button size="sm" onClick={() => setDialogOpen(true)}>
+              <Plus className="h-3.5 w-3.5 mr-1.5" />
+              Add document
             </Button>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="rounded-xl border border-border bg-card overflow-hidden divide-y divide-border">
+            {filtered.map((doc) => {
+              const meta = catMeta(doc.category)
+              return (
+                <div
+                  key={doc.id}
+                  className="group flex items-center gap-3 px-4 py-3 hover:bg-muted/40 transition-colors"
+                >
+                  {/* File icon */}
+                  <div className="flex-shrink-0 flex h-9 w-9 items-center justify-center rounded-lg bg-muted">
+                    <FileIcon mimeType={doc.mimeType} />
+                  </div>
+
+                  {/* Info */}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate" title={doc.title}>
+                      {doc.title}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[10px] font-medium ${meta.pill}`}
+                      >
+                        <span className={`h-1 w-1 rounded-full ${meta.dot}`} />
+                        {meta.label}
+                      </span>
+                      <span className="text-xs text-muted-foreground">{fmtDate(doc.createdAt)}</span>
+                      {fmtSize(doc.sizeBytes) && (
+                        <span className="text-xs text-muted-foreground">{fmtSize(doc.sizeBytes)}</span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex items-center gap-1 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                      asChild
+                    >
+                      <a href={doc.fileUrl} target="_blank" rel="noreferrer" title="Open">
+                        <ExternalLink className="h-4 w-4" />
+                      </a>
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                      onClick={() => setDeleteTarget(doc)}
+                      title="Delete"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              )
+            })}
           </div>
+          <p className="text-xs text-muted-foreground text-right mt-2">
+            {filtered.length} of {docs.length} document{docs.length !== 1 ? "s" : ""}
+          </p>
+        </>
+      )}
 
-          {msg && <p className="text-destructive text-sm">{msg}</p>}
-          {uploading && <p className="text-sm text-muted-foreground">Uploading…</p>}
-        </CardContent>
-      </Card>
+      {/* ── Upload dialog ──────────────────────────────────────────────── */}
+      <AddDocumentDialog
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        onSaved={load}
+        userId={uploadUserId}
+        targetLabel={
+          targetEmployee ? `${targetEmployee.firstName} ${targetEmployee.lastName}` : undefined
+        }
+      />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Vault</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ul className="text-sm space-y-2">
-            {docs.map((d) => (
-              <li key={d.id} className="flex flex-wrap justify-between gap-2 border-b border-border/60 pb-2">
-                <div>
-                  <span className="font-medium">{d.title}</span>
-                  <span className="text-muted-foreground"> · {d.category}</span>
-                  {d.sizeBytes ? (
-                    <span className="text-muted-foreground text-xs"> · {(d.sizeBytes / 1024).toFixed(1)} KB</span>
-                  ) : null}
-                </div>
-                <div className="flex gap-2">
-                  <a className="text-primary underline text-xs" href={d.fileUrl} target="_blank" rel="noreferrer">
-                    Open
-                  </a>
-                  <button
-                    type="button"
-                    className="text-destructive text-xs"
-                    onClick={() => void apiClient.deleteDocument(d.id).then(load)}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </li>
-            ))}
-            {!docs.length && <li className="text-muted-foreground">No documents yet.</li>}
-          </ul>
-        </CardContent>
-      </Card>
+      {/* ── Delete confirmation ────────────────────────────────────────── */}
+      <AlertDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete document?</AlertDialogTitle>
+            <AlertDialogDescription>
+              <strong>{deleteTarget?.title}</strong> will be removed from the vault.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleting}
+              onClick={confirmDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

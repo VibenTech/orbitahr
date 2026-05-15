@@ -7,6 +7,8 @@ import { ConditionalDashboardLayout } from "@/components/layout/conditional-dash
 import { Toaster } from "sonner"
 import { ThemeProvider, themeInitScript } from "@/components/theme/theme-provider"
 import { ThemeSwitcher } from "@/components/theme/theme-switcher"
+import { ServiceWorkerInit } from "@/components/pwa/service-worker-init"
+import { InstallPrompt } from "@/components/pwa/install-prompt"
 
 export const metadata: Metadata = {
   title: "WorkSyncPro - Modern HRMS Solution",
@@ -32,6 +34,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  themeColor: "#059669",
 }
 
 export default function RootLayout({
@@ -54,6 +57,8 @@ export default function RootLayout({
               </ConditionalDashboardLayout>
               <ThemeSwitcher />
               <Toaster />
+              <ServiceWorkerInit />
+              <InstallPrompt />
             </ThemeProvider>
           </StoreProvider>
         </QueryProvider>

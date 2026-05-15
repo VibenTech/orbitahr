@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Shell } from '@/components/shell';
-import { api, type Tenant } from '@/lib/api';
+import { api, type Tenant, type TenantUsage } from '@/lib/api';
 import {
   ArrowLeft,
   ExternalLink,
@@ -23,7 +23,30 @@ import {
   UserCog,
   UserPlus,
   Trash2,
+  Activity,
+  Database,
+  LogIn,
+  Zap,
 } from 'lucide-react';
+
+function fmtBytes(b: number): string {
+  if (b === 0) return '0 B';
+  if (b < 1024) return `${b} B`;
+  if (b < 1048576) return `${(b / 1024).toFixed(1)} KB`;
+  if (b < 1073741824) return `${(b / 1048576).toFixed(1)} MB`;
+  return `${(b / 1073741824).toFixed(2)} GB`;
+}
+
+function fmtMonth(ym: string): string {
+  const [y, m] = ym.split('-');
+  return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+}
+
+const FEATURE_LABELS: Record<string, string> = {
+  attendance: 'Attendance', payroll: 'Payroll', jobs: 'Jobs', leave: 'Leave',
+  projects: 'Projects', employees: 'Employees', documents: 'Documents',
+  assets: 'Assets', communication: 'Communication',
+};
 import { tenantFeatureLabel } from '@/lib/tenant-features';
 import { ResetPasswordModal } from './reset-password-modal';
 import { CreateAdminUserModal } from './create-admin-user-modal';
@@ -61,6 +84,7 @@ export default function TenantDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [tenant, setTenant] = useState<Tenant | null>(null);
+  const [usage, setUsage] = useState<TenantUsage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showResetPw, setShowResetPw] = useState(false);
@@ -73,8 +97,13 @@ export default function TenantDetailPage() {
     setLoading(true);
     setError('');
     try {
-      const data = await api.get<Tenant>(`/api/platform/tenants/${id}`);
-      setTenant(data);
+      const [data, usageData] = await Promise.allSettled([
+        api.get<Tenant>(`/api/platform/tenants/${id}`),
+        api.get<TenantUsage>(`/api/platform/tenants/${id}/usage`),
+      ]);
+      if (data.status === 'fulfilled') setTenant(data.value);
+      else throw new Error('Failed to load tenant.');
+      if (usageData.status === 'fulfilled') setUsage(usageData.value);
     } catch {
       setError('Failed to load tenant.');
     } finally {
@@ -311,6 +340,67 @@ export default function TenantDetailPage() {
             )}
           </Section>
         )}
+
+        {/* Metrics & Activity */}
+        {!isDeleted && usage && (() => {
+          const maxFeat = Math.max(...Object.values(usage.featureUsage), 1);
+          const maxHist = Math.max(...usage.history.map(h => h.apiCalls), 1);
+          return (
+            <Section title={`Metrics — ${fmtMonth(usage.currentMonth)}`} icon={Activity}>
+              {/* Stat pills */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '0.875rem', marginBottom: '1.25rem' }}>
+                {[
+                  { icon: Zap,      label: 'API calls',     value: usage.apiCallsThisMonth.toLocaleString() },
+                  { icon: LogIn,    label: 'Logins',        value: usage.loginsThisMonth.toLocaleString() },
+                  { icon: Users,    label: 'Active users',  value: `${usage.activeUsers} / ${tenant.maxUsers}` },
+                  { icon: Database, label: 'Storage',       value: fmtBytes(usage.storageBytes) },
+                ].map(({ icon: Icon, label, value }) => (
+                  <div key={label} style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '0.625rem', padding: '0.875rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                    <Icon size={15} style={{ color: 'var(--primary)', flexShrink: 0 }} />
+                    <div>
+                      <div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</div>
+                      <div style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' }}>{value}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Feature bars */}
+              <div style={{ marginBottom: '1.25rem' }}>
+                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.625rem' }}>Feature usage</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
+                  {Object.entries(usage.featureUsage).sort(([, a], [, b]) => b - a).map(([key, count]) => (
+                    <div key={key}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', marginBottom: '0.25rem' }}>
+                        <span style={{ color: 'var(--text-secondary)' }}>{FEATURE_LABELS[key] ?? key}</span>
+                        <span style={{ color: 'var(--text-primary)', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{count.toLocaleString()}</span>
+                      </div>
+                      <div style={{ height: 5, borderRadius: 99, background: 'var(--border)' }}>
+                        <div style={{ height: '100%', borderRadius: 99, background: 'var(--primary)', width: `${Math.max((count / maxFeat) * 100, count > 0 ? 2 : 0)}%`, transition: 'width 0.4s ease' }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* History bars */}
+              <div>
+                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.625rem' }}>API call history</div>
+                <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-end', height: 80 }}>
+                  {usage.history.map(({ month, apiCalls }) => (
+                    <div key={month} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.375rem', height: '100%', justifyContent: 'flex-end' }}>
+                      <span style={{ fontSize: '0.6875rem', fontWeight: 600, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>{apiCalls.toLocaleString()}</span>
+                      <div style={{ width: '100%', background: 'var(--border)', borderRadius: 4, overflow: 'hidden', height: `${Math.max((apiCalls / maxHist) * 52, apiCalls > 0 ? 4 : 0)}px` }}>
+                        <div style={{ width: '100%', height: '100%', background: 'var(--primary)', borderRadius: 4 }} />
+                      </div>
+                      <span style={{ fontSize: '0.625rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{fmtMonth(month)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Section>
+          );
+        })()}
 
         {/* Features */}
         <Section title="Features" icon={Shield}>

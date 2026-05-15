@@ -10,7 +10,7 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
-import Redis from 'ioredis';
+import { redis } from './lib/redis';
 import morgan from 'morgan';
 import { config } from './config/server';
 import { setupSwagger } from './config/swagger';
@@ -53,12 +53,9 @@ import exportRoutes from './routes/exports';
 import analyticsRoutes from './routes/analytics';
 import performanceReviewsRoutes from './routes/performance-reviews';
 import documentsRoutes from './routes/documents';
+import { usageCounter } from './middleware/usageCounter';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
-const redis = process.env['REDIS_URL'] ? new Redis(process.env['REDIS_URL']) : null;
-if (redis) {
-  redis.on('error', (err) => console.warn('[Redis] connection error:', err.message));
-}
 const masterPrisma = new MasterPrismaClient({
   datasources: { db: { url: process.env['MASTER_DATABASE_URL'] } },
 });
@@ -118,6 +115,7 @@ app.use('/api', generalLimiter as unknown as express.RequestHandler);
 app.use('/api', resolveTenantMiddleware as unknown as express.RequestHandler);
 app.use('/api', getTenantDbMiddleware as unknown as express.RequestHandler);
 app.use('/api', requireActiveTenant as unknown as express.RequestHandler);
+app.use('/api', usageCounter);
 
 app.use('/api/public/jobs', publicJobsRoutes);
 

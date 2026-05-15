@@ -4,6 +4,7 @@ import { AuthService } from '../services/authService';
 import { auditService } from '../services/auditService';
 import { config } from '../config/server';
 import type { CreateUserRequest, LoginRequest } from '../types';
+import { redis } from '../lib/redis';
 
 const authService = new AuthService();
 
@@ -36,6 +37,12 @@ export class AuthController {
       const { authResponse, rawRefreshToken } = await authService.login(data, getDb(req), getSlug(req));
       res.cookie(REFRESH_COOKIE, rawRefreshToken, REFRESH_COOKIE_OPTS);
       auditService.log(getDb(req), auditService.fromReq(req), 'LOGIN', 'Auth', authResponse.user.id).catch(() => null);
+      if (redis) {
+        const slug = getSlug(req);
+        const d = new Date();
+        const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        void redis.incr(`usage:${slug}:${month}:logins`);
+      }
       res.json({ success: true, message: 'Login successful', data: authResponse });
     } catch (error) {
       res.status(401).json({ success: false, message: error instanceof Error ? error.message : 'Login failed' });

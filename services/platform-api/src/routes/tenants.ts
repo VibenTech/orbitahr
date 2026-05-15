@@ -2,7 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
-import { masterPrisma } from '../index';
+import { masterPrisma, redis } from '../index';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
 import { activeUserSeatUsage, getTenantDb, disconnectTenantDb, invalidateTenantCache } from '@worksyncpro/shared-middleware';
 import type { PlatformJwtPayload } from '@worksyncpro/shared-types';
@@ -350,6 +350,58 @@ router.post('/:id/impersonate', async (req: Request, res: Response, next: NextFu
       tenantUrl: `https://${tenant.subdomain}`,
       adminEmail: adminUser.email,
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/platform/tenants/:id/usage
+router.get('/:id/usage', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const tenant = await masterPrisma.tenant.findUnique({
+      where: { id: req.params['id'] },
+      select: { slug: true, secretsPath: true },
+    });
+    if (!tenant) { res.status(404).json({ error: 'Tenant not found' }); return; }
+
+    const now = new Date();
+    const months = Array.from({ length: 3 }, (_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    });
+    const current = months[0]!;
+    const features = ['attendance', 'payroll', 'jobs', 'leave', 'projects', 'employees', 'documents', 'assets', 'communication'];
+
+    const redisKeys = [
+      `usage:${tenant.slug}:${current}:api`,
+      `usage:${tenant.slug}:${current}:logins`,
+      ...features.map((f) => `usage:${tenant.slug}:${current}:feat:${f}`),
+      ...months.slice(1).map((m) => `usage:${tenant.slug}:${m}:api`),
+    ];
+    const vals = redis ? await redis.mget(...redisKeys) : redisKeys.map(() => null);
+
+    const parse = (v: string | null | undefined) => parseInt(v ?? '0', 10) || 0;
+    const apiCallsNow  = parse(vals[0]);
+    const loginsNow    = parse(vals[1]);
+    const featureUsage = Object.fromEntries(features.map((f, i) => [f, parse(vals[2 + i])]));
+    const history = [
+      { month: current, apiCalls: apiCallsNow },
+      ...months.slice(1).map((m, i) => ({ month: m, apiCalls: parse(vals[2 + features.length + i]) })),
+    ];
+
+    let storageBytes = 0;
+    let activeUsers  = 0;
+    if (tenant.secretsPath) {
+      const db = await getTenantDb(tenant.slug, tenant.secretsPath);
+      const [agg, uc] = await Promise.all([
+        db.employeeDocument.aggregate({ _sum: { sizeBytes: true } }),
+        db.user.count({ where: { isActive: true } }),
+      ]);
+      storageBytes = agg._sum.sizeBytes ?? 0;
+      activeUsers  = uc;
+    }
+
+    res.json({ currentMonth: current, apiCallsThisMonth: apiCallsNow, loginsThisMonth: loginsNow, storageBytes, activeUsers, featureUsage, history });
   } catch (err) {
     next(err);
   }

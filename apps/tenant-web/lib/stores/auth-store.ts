@@ -165,16 +165,17 @@ export const useAuthStore = create<AuthState>()(
               isInitialized: true,
             })
           }
-        } catch (error) {
-          if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
-            toastErrorWithCause('Unable to restore your session', error)
-            redirectToLogin()
-          }
+        } catch {
+          // Session expired or network error — the 401 handler in ApiClient
+          // already called redirectToLogin(), so just clear state silently.
           set({
             user: null,
             isAuthenticated: false,
             isInitialized: true,
           })
+          if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
+            redirectToLogin()
+          }
         }
       },
 
