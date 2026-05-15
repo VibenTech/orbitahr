@@ -277,8 +277,62 @@ export interface Role {
   permissions: Permission[]
 }
 
+// ── Overtime Approval types ───────────────────────────────────────────────────
+export interface AttendanceWithOvertime {
+  id: string
+  userId: string
+  date: string
+  checkIn: string | null
+  checkOut: string | null
+  overtimeHours: number | null
+  totalHours: number | null
+  approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED'
+  approvalNotes: string | null
+  approvedAt: string | null
+  user: {
+    id: string
+    firstName: string
+    lastName: string
+    avatarUrl: string | null
+    department: { name: string } | null
+  }
+}
+
+// ── Leave Encashment types ────────────────────────────────────────────────────
+export interface LeaveEncashment {
+  id: string
+  userId: string
+  leaveTypeId: string
+  year: number
+  daysRequested: number
+  amountPerDay: number
+  totalAmount: number
+  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  notes: string | null
+  reviewNotes: string | null
+  reviewedAt: string | null
+  user: { id: string; firstName: string; lastName: string }
+  leaveType: { id: string; name: string }
+  reviewer: { id: string; firstName: string; lastName: string } | null
+}
+
+export interface LeaveBalance {
+  leaveTypeId: string
+  leaveTypeName: string
+  totalDays: number
+  usedDays: number
+  remainingDays: number
+}
+
+export interface LeaveTypeOption {
+  id: string
+  name: string
+  maxDaysPerYear: number
+  isPaid: boolean
+}
+
 class ApiClient {
-  private async request<T>(
+  async request<T>(
     endpoint: string,
     options: RequestInit = {}
   ): Promise<ApiResponse<T>> {
@@ -1981,6 +2035,207 @@ class ApiClient {
 
   async createPerformanceAssignment(body: Record<string, unknown>): Promise<ApiResponse<any>> {
     return this.request('/api/performance/assignments', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  // ── Timesheet endpoints ────────────────────────────────────────────────────
+
+  async getTimesheetWeek(weekStart?: string): Promise<ApiResponse<{
+    entries: {
+      id: string;
+      taskId: string;
+      userId: string;
+      date: string;
+      hours: number;
+      description: string | null;
+      task: { id: string; title: string; project: { id: string; name: string } };
+    }[];
+    totalHours: number;
+    weekStart: string;
+    weekEnd: string;
+  }>> {
+    const q = weekStart ? `?weekStart=${encodeURIComponent(weekStart)}` : '';
+    return this.request(`/api/timesheets/week${q}`);
+  }
+
+  async logTime(data: {
+    taskId: string;
+    date: string;
+    hours: number;
+    description?: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/timesheets', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateTimeEntry(id: string, data: {
+    hours?: number;
+    description?: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request(`/api/timesheets/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteTimeEntry(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/timesheets/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // ── Overtime Approval ─────────────────────────────────────────────────────
+
+  async getOvertimeRecords(query: { status?: string; page?: number } = {}): Promise<ApiResponse<AttendanceWithOvertime[]>> {
+    const params = new URLSearchParams();
+    if (query.status) params.append('status', query.status);
+    if (query.page) params.append('page', query.page.toString());
+    const qs = params.toString();
+    return this.request(`/api/overtime${qs ? `?${qs}` : ''}`);
+  }
+
+  async approveOvertime(id: string, notes?: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/overtime/${id}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ notes }),
+    });
+  }
+
+  async rejectOvertime(id: string, notes?: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/overtime/${id}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ notes }),
+    });
+  }
+
+  async getOvertimeStats(): Promise<ApiResponse<{ pending: number; approved: number; rejected: number }>> {
+    return this.request('/api/overtime/stats');
+  }
+
+  // ── Leave Encashment ──────────────────────────────────────────────────────
+
+  async getLeaveEncashments(query: { status?: string; page?: number } = {}): Promise<ApiResponse<LeaveEncashment[]>> {
+    const params = new URLSearchParams();
+    if (query.status) params.append('status', query.status);
+    if (query.page) params.append('page', query.page.toString());
+    const qs = params.toString();
+    return this.request(`/api/leave-encashments${qs ? `?${qs}` : ''}`);
+  }
+
+  async requestLeaveEncashment(data: {
+    leaveTypeId: string;
+    daysRequested: number;
+    amountPerDay: number;
+    notes?: string;
+  }): Promise<ApiResponse<LeaveEncashment>> {
+    return this.request('/api/leave-encashments', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async approveLeaveEncashment(id: string, reviewNotes?: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/leave-encashments/${id}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ reviewNotes }),
+    });
+  }
+
+  async rejectLeaveEncashment(id: string, reviewNotes?: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/leave-encashments/${id}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ reviewNotes }),
+    });
+  }
+
+  async cancelLeaveEncashment(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/leave-encashments/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // ── Expense Claims ─────────────────────────────────────────────────────────
+
+  async getExpenseClaims(params?: {
+    status?: string;
+    page?: number;
+  }): Promise<ApiResponse<any[]>> {
+    const p = new URLSearchParams();
+    if (params?.status) p.set('status', params.status);
+    if (params?.page) p.set('page', String(params.page));
+    const q = p.toString();
+    return this.request(`/api/expenses${q ? `?${q}` : ''}`);
+  }
+
+  async getExpenseClaim(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/expenses/${encodeURIComponent(id)}`);
+  }
+
+  async createExpenseClaim(body: {
+    title: string;
+    description?: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/expenses', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  async submitExpenseClaim(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/expenses/${encodeURIComponent(id)}/submit`, {
+      method: 'POST',
+    });
+  }
+
+  async approveExpenseClaim(id: string, notes?: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/expenses/${encodeURIComponent(id)}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ notes }),
+    });
+  }
+
+  async rejectExpenseClaim(id: string, notes?: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/expenses/${encodeURIComponent(id)}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ notes }),
+    });
+  }
+
+  async markExpensePaid(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/expenses/${encodeURIComponent(id)}/mark-paid`, {
+      method: 'POST',
+    });
+  }
+
+  async deleteExpenseClaim(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/expenses/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async addExpenseItem(
+    claimId: string,
+    body: {
+      description: string;
+      amount: number;
+      category: string;
+      date: string;
+      receiptUrl?: string;
+      receiptKey?: string;
+    },
+  ): Promise<ApiResponse<any>> {
+    return this.request(`/api/expenses/${encodeURIComponent(claimId)}/items`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  async removeExpenseItem(claimId: string, itemId: string): Promise<ApiResponse<any>> {
+    return this.request(
+      `/api/expenses/${encodeURIComponent(claimId)}/items/${encodeURIComponent(itemId)}`,
+      { method: 'DELETE' },
+    );
   }
 }
 

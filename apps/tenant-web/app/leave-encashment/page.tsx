@@ -1,0 +1,707 @@
+"use client"
+
+import { useState, useMemo } from "react"
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
+import { Banknote, CalendarDays, CheckCircle2, XCircle, Plus } from "lucide-react"
+
+import { ProtectedRoute } from "@/components/auth/protected-route-v2"
+import { ClientOnly } from "@/components/client-only"
+import { useUser } from "@/lib/stores/auth-store"
+import {
+  apiClient,
+  type LeaveEncashment,
+  type LeaveBalance,
+  type LeaveTypeOption,
+} from "@/lib/api"
+
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Textarea } from "@/components/ui/textarea"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+  SheetFooter,
+} from "@/components/ui/sheet"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import { Separator } from "@/components/ui/separator"
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+type EncashStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+type StatusFilter = EncashStatus | 'ALL'
+
+function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })
+}
+
+function StatusBadge({ status }: { status: EncashStatus }) {
+  const map: Record<EncashStatus, { label: string; className: string }> = {
+    PENDING:  { label: "Pending",  className: "bg-amber-100 text-amber-800 border-amber-200" },
+    APPROVED: { label: "Approved", className: "bg-green-100 text-green-800 border-green-200" },
+    REJECTED: { label: "Rejected", className: "bg-red-100 text-red-800 border-red-200"   },
+  }
+  const { label, className } = map[status]
+  return <Badge variant="outline" className={className}>{label}</Badge>
+}
+
+// ── Review notes dialog (for HR/Admin reject) ─────────────────────────────────
+
+interface ReviewDialogProps {
+  record: LeaveEncashment
+  action: "approve" | "reject"
+  onConfirm: (id: string, reviewNotes: string) => void
+  isPending: boolean
+}
+
+function ReviewDialog({ record, action, onConfirm, isPending }: ReviewDialogProps) {
+  const [notes, setNotes] = useState("")
+  const [open, setOpen] = useState(false)
+
+  function handleConfirm() {
+    onConfirm(record.id, notes)
+    setOpen(false)
+    setNotes("")
+  }
+
+  const isReject = action === "reject"
+
+  return (
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger asChild>
+        {isReject ? (
+          <Button size="sm" variant="outline" className="border-red-200 text-red-700 hover:bg-red-50">
+            Reject
+          </Button>
+        ) : (
+          <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white">
+            Approve
+          </Button>
+        )}
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {isReject ? "Reject" : "Approve"} Leave Encashment
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {isReject ? "Reject" : "Approve"} encashment request for{" "}
+            <span className="font-medium text-foreground">
+              {record.user.firstName} {record.user.lastName}
+            </span>{" "}
+            — {record.daysRequested} day(s) of {record.leaveType.name} (total:{" "}
+            <span className="font-medium">${record.totalAmount.toFixed(2)}</span>).
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {isReject && (
+          <div className="py-2">
+            <Textarea
+              placeholder="Review notes (optional)…"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={3}
+            />
+          </div>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel onClick={() => setNotes("")}>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={handleConfirm}
+            disabled={isPending}
+            className={isReject ? "bg-red-600 hover:bg-red-700 text-white" : "bg-green-600 hover:bg-green-700 text-white"}
+          >
+            Confirm {isReject ? "Reject" : "Approve"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+// ── Cancel dialog (employee) ──────────────────────────────────────────────────
+
+function CancelDialog({ record, onConfirm, isPending }: { record: LeaveEncashment; onConfirm: (id: string) => void; isPending: boolean }) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button size="sm" variant="outline" className="border-gray-300 text-gray-700 hover:bg-gray-50">
+          Cancel
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Cancel Request</AlertDialogTitle>
+          <AlertDialogDescription>
+            Cancel your encashment request for {record.daysRequested} day(s) of{" "}
+            {record.leaveType.name}? This action cannot be undone.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep Request</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => onConfirm(record.id)}
+            disabled={isPending}
+            className="bg-destructive hover:bg-destructive/90 text-white"
+          >
+            Yes, Cancel
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+// ── Request encashment sheet ───────────────────────────────────────────────────
+
+interface RequestSheetProps {
+  open: boolean
+  onOpenChange: (v: boolean) => void
+  leaveTypes: LeaveTypeOption[]
+  balances: LeaveBalance[]
+  onSubmit: (data: { leaveTypeId: string; daysRequested: number; amountPerDay: number; notes?: string }) => void
+  isPending: boolean
+}
+
+function RequestEncashmentSheet({ open, onOpenChange, leaveTypes, balances, onSubmit, isPending }: RequestSheetProps) {
+  const [leaveTypeId, setLeaveTypeId] = useState("")
+  const [days, setDays] = useState("")
+  const [amountPerDay, setAmountPerDay] = useState("")
+  const [notes, setNotes] = useState("")
+
+  const selectedBalance = useMemo(
+    () => balances.find((b) => b.leaveTypeId === leaveTypeId),
+    [balances, leaveTypeId],
+  )
+
+  const maxDays = selectedBalance?.remainingDays ?? 0
+  const parsedDays = parseFloat(days) || 0
+  const parsedAmt = parseFloat(amountPerDay) || 0
+  const total = parsedDays * parsedAmt
+
+  const isValid =
+    leaveTypeId !== "" &&
+    parsedDays >= 1 &&
+    parsedDays <= maxDays &&
+    parsedAmt > 0
+
+  function handleSubmit() {
+    if (!isValid) return
+    onSubmit({
+      leaveTypeId,
+      daysRequested: parsedDays,
+      amountPerDay: parsedAmt,
+      notes: notes.trim() || undefined,
+    })
+  }
+
+  function resetForm() {
+    setLeaveTypeId("")
+    setDays("")
+    setAmountPerDay("")
+    setNotes("")
+  }
+
+  function handleOpenChange(v: boolean) {
+    if (!v) resetForm()
+    onOpenChange(v)
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={handleOpenChange}>
+      <SheetContent className="sm:max-w-md overflow-y-auto">
+        <SheetHeader>
+          <SheetTitle>Request Leave Encashment</SheetTitle>
+          <SheetDescription>Convert unused leave days to cash compensation.</SheetDescription>
+        </SheetHeader>
+
+        <div className="space-y-5 py-6">
+          {/* Leave type */}
+          <div className="space-y-1.5">
+            <Label>Leave Type</Label>
+            <Select value={leaveTypeId} onValueChange={(v) => { setLeaveTypeId(v); setDays("") }}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select a leave type…" />
+              </SelectTrigger>
+              <SelectContent>
+                {leaveTypes.map((lt) => {
+                  const bal = balances.find((b) => b.leaveTypeId === lt.id)
+                  const remaining = bal?.remainingDays ?? 0
+                  return (
+                    <SelectItem key={lt.id} value={lt.id} disabled={remaining < 1}>
+                      <span>{lt.name}</span>
+                      <span className="ml-2 text-xs text-muted-foreground">
+                        ({remaining} day{remaining !== 1 ? "s" : ""} remaining)
+                      </span>
+                    </SelectItem>
+                  )
+                })}
+              </SelectContent>
+            </Select>
+            {selectedBalance && (
+              <p className="text-xs text-muted-foreground">
+                Remaining balance: <span className="font-medium text-foreground">{selectedBalance.remainingDays} day(s)</span>
+              </p>
+            )}
+          </div>
+
+          {/* Days to encash */}
+          <div className="space-y-1.5">
+            <Label htmlFor="enc-days">Days to Encash</Label>
+            <Input
+              id="enc-days"
+              type="number"
+              min={1}
+              max={maxDays}
+              placeholder={`1 – ${maxDays}`}
+              value={days}
+              onChange={(e) => setDays(e.target.value)}
+              disabled={!leaveTypeId}
+            />
+            {days !== "" && parsedDays > maxDays && (
+              <p className="text-xs text-red-600">Cannot exceed remaining balance ({maxDays} day(s)).</p>
+            )}
+          </div>
+
+          {/* Amount per day */}
+          <div className="space-y-1.5">
+            <Label htmlFor="enc-amount">Amount per Day ($)</Label>
+            <Input
+              id="enc-amount"
+              type="number"
+              min={0}
+              step={0.01}
+              placeholder="e.g. 150.00"
+              value={amountPerDay}
+              onChange={(e) => setAmountPerDay(e.target.value)}
+            />
+          </div>
+
+          {/* Computed total */}
+          {parsedDays > 0 && parsedAmt > 0 && (
+            <div className="rounded-lg border border-border bg-muted/40 px-4 py-3 flex items-center justify-between">
+              <span className="text-sm text-muted-foreground">Estimated Total</span>
+              <span className="text-lg font-bold">
+                ${total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+            </div>
+          )}
+
+          {/* Notes */}
+          <div className="space-y-1.5">
+            <Label htmlFor="enc-notes">Notes <span className="text-muted-foreground font-normal">(optional)</span></Label>
+            <Textarea
+              id="enc-notes"
+              placeholder="Additional context…"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={3}
+            />
+          </div>
+        </div>
+
+        <SheetFooter className="flex gap-2">
+          <Button variant="outline" onClick={() => handleOpenChange(false)}>Cancel</Button>
+          <Button onClick={handleSubmit} disabled={!isValid || isPending}>
+            {isPending ? "Submitting…" : "Submit Request"}
+          </Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+// ── Leave balance cards (employee) ────────────────────────────────────────────
+
+function LeaveBalanceCards({ balances, isLoading }: { balances: LeaveBalance[]; isLoading: boolean }) {
+  if (isLoading) {
+    return (
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <Card key={i}>
+            <CardContent className="p-4 space-y-2">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-6 w-16" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    )
+  }
+
+  if (balances.length === 0) return null
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {balances.map((b) => (
+        <Card key={b.leaveTypeId}>
+          <CardContent className="p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{b.leaveTypeName}</p>
+                <p className="text-2xl font-bold mt-1">{b.remainingDays}</p>
+                <p className="text-xs text-muted-foreground">of {b.totalDays} days remaining</p>
+              </div>
+              <div className="h-9 w-9 rounded-lg bg-blue-50 flex items-center justify-center flex-shrink-0">
+                <CalendarDays className="h-4 w-4 text-blue-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  )
+}
+
+// ── Encashment row ─────────────────────────────────────────────────────────────
+
+interface EncashRowProps {
+  record: LeaveEncashment
+  isApprover: boolean
+  onApprove: (id: string, notes: string) => void
+  onReject: (id: string, notes: string) => void
+  onCancel: (id: string) => void
+  actioning: boolean
+}
+
+function EncashRow({ record, isApprover, onApprove, onReject, onCancel, actioning }: EncashRowProps) {
+  return (
+    <tr className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors">
+      <td className="px-4 py-3 text-sm whitespace-nowrap">{record.year}</td>
+      <td className="px-4 py-3">
+        {isApprover ? (
+          <div className="min-w-0">
+            <p className="text-sm font-medium">
+              {record.user.firstName} {record.user.lastName}
+            </p>
+          </div>
+        ) : (
+          <p className="text-sm">{record.leaveType.name}</p>
+        )}
+      </td>
+      {isApprover && (
+        <td className="px-4 py-3 text-sm">{record.leaveType.name}</td>
+      )}
+      <td className="px-4 py-3 text-sm whitespace-nowrap text-center">{record.daysRequested}</td>
+      <td className="px-4 py-3 text-sm whitespace-nowrap">
+        ${record.amountPerDay.toFixed(2)}
+      </td>
+      <td className="px-4 py-3 text-sm font-semibold whitespace-nowrap">
+        ${record.totalAmount.toFixed(2)}
+      </td>
+      <td className="px-4 py-3">
+        <StatusBadge status={record.status} />
+      </td>
+      <td className="px-4 py-3">
+        {isApprover && record.status === "PENDING" ? (
+          <div className="flex items-center gap-2">
+            <ReviewDialog
+              record={record}
+              action="approve"
+              onConfirm={onApprove}
+              isPending={actioning}
+            />
+            <ReviewDialog
+              record={record}
+              action="reject"
+              onConfirm={onReject}
+              isPending={actioning}
+            />
+          </div>
+        ) : !isApprover && record.status === "PENDING" ? (
+          <CancelDialog record={record} onConfirm={onCancel} isPending={actioning} />
+        ) : record.reviewNotes ? (
+          <span className="text-xs text-muted-foreground max-w-[140px] truncate block" title={record.reviewNotes}>
+            {record.reviewNotes}
+          </span>
+        ) : (
+          <span className="text-xs text-muted-foreground">—</span>
+        )}
+      </td>
+    </tr>
+  )
+}
+
+// ── Table skeleton ─────────────────────────────────────────────────────────────
+
+function TableSkeleton({ cols }: { cols: number }) {
+  return (
+    <div className="space-y-2 p-4">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="flex gap-4">
+          {Array.from({ length: cols }).map((_, c) => (
+            <Skeleton key={c} className="h-8 flex-1" />
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// ── Empty state ────────────────────────────────────────────────────────────────
+
+function EmptyState({ label }: { label: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-14 gap-3 text-center">
+      <div className="h-14 w-14 rounded-full bg-muted flex items-center justify-center">
+        <Banknote className="h-7 w-7 text-muted-foreground" />
+      </div>
+      <p className="font-medium">No records found</p>
+      <p className="text-sm text-muted-foreground">{label}</p>
+    </div>
+  )
+}
+
+// ── Main content ───────────────────────────────────────────────────────────────
+
+function LeaveEncashmentContent() {
+  const user = useUser()
+  const qc = useQueryClient()
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL")
+  const [sheetOpen, setSheetOpen] = useState(false)
+
+  const isApprover = user?.role === "ADMIN" || user?.role === "HR"
+
+  // Fetch encashment records
+  const { data: recordsData, isLoading: recordsLoading } = useQuery({
+    queryKey: ["leave-encashments", statusFilter],
+    queryFn: () => {
+      const status = statusFilter !== "ALL" ? statusFilter : undefined
+      return apiClient.getLeaveEncashments({ status })
+    },
+    enabled: !!user,
+  })
+
+  const records: LeaveEncashment[] = (recordsData?.data ?? []) as LeaveEncashment[]
+
+  // Employee-only: leave balances
+  const { data: balancesData, isLoading: balancesLoading } = useQuery({
+    queryKey: ["leave-balance"],
+    queryFn: () => apiClient.request<LeaveBalance[]>('/api/leave/balance'),
+    enabled: !isApprover && !!user,
+  })
+
+  const balances: LeaveBalance[] = (balancesData?.data ?? []) as LeaveBalance[]
+
+  // Employee-only: leave types for form
+  const { data: typesData } = useQuery({
+    queryKey: ["leave-types-list"],
+    queryFn: () => apiClient.request<LeaveTypeOption[]>('/api/leave-types'),
+    enabled: !isApprover && !!user,
+  })
+
+  const leaveTypes: LeaveTypeOption[] = (typesData?.data ?? []) as LeaveTypeOption[]
+
+  // Mutations
+  const requestMut = useMutation({
+    mutationFn: (d: { leaveTypeId: string; daysRequested: number; amountPerDay: number; notes?: string }) =>
+      apiClient.requestLeaveEncashment(d),
+    onSuccess: () => {
+      toast.success("Encashment request submitted")
+      setSheetOpen(false)
+      void qc.invalidateQueries({ queryKey: ["leave-encashments"] })
+    },
+    onError: (err: Error) => toast.error(err.message ?? "Failed to submit"),
+  })
+
+  const approveMut = useMutation({
+    mutationFn: ({ id, notes }: { id: string; notes: string }) => apiClient.approveLeaveEncashment(id, notes),
+    onSuccess: () => {
+      toast.success("Encashment approved")
+      void qc.invalidateQueries({ queryKey: ["leave-encashments"] })
+    },
+    onError: (err: Error) => toast.error(err.message ?? "Failed to approve"),
+  })
+
+  const rejectMut = useMutation({
+    mutationFn: ({ id, notes }: { id: string; notes: string }) => apiClient.rejectLeaveEncashment(id, notes),
+    onSuccess: () => {
+      toast.success("Encashment rejected")
+      void qc.invalidateQueries({ queryKey: ["leave-encashments"] })
+    },
+    onError: (err: Error) => toast.error(err.message ?? "Failed to reject"),
+  })
+
+  const cancelMut = useMutation({
+    mutationFn: (id: string) => apiClient.cancelLeaveEncashment(id),
+    onSuccess: () => {
+      toast.success("Request cancelled")
+      void qc.invalidateQueries({ queryKey: ["leave-encashments"] })
+    },
+    onError: (err: Error) => toast.error(err.message ?? "Failed to cancel"),
+  })
+
+  const actioning = approveMut.isPending || rejectMut.isPending || cancelMut.isPending
+
+  // Columns
+  const colCount = isApprover ? 8 : 7
+
+  return (
+    <div className="container max-w-6xl py-8 space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Leave Encashment</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Convert unused leave balance to cash</p>
+        </div>
+        {!isApprover && (
+          <Button onClick={() => setSheetOpen(true)}>
+            <Plus className="h-4 w-4 mr-2" />
+            Request Encashment
+          </Button>
+        )}
+      </div>
+
+      {/* Employee: leave balance cards */}
+      {!isApprover && (
+        <div className="space-y-3">
+          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Your Leave Balance</h2>
+          <LeaveBalanceCards balances={balances} isLoading={balancesLoading} />
+        </div>
+      )}
+
+      {/* HR/Admin: status filter */}
+      {isApprover && (
+        <>
+          <Tabs value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
+            <TabsList>
+              <TabsTrigger value="ALL">All</TabsTrigger>
+              <TabsTrigger value="PENDING">
+                <div className="flex items-center gap-1.5">
+                  <span>Pending</span>
+                </div>
+              </TabsTrigger>
+              <TabsTrigger value="APPROVED">Approved</TabsTrigger>
+              <TabsTrigger value="REJECTED">Rejected</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <Separator />
+        </>
+      )}
+
+      {/* Table */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div>
+              <CardTitle className="text-base">
+                {isApprover ? "Encashment Requests" : "My Requests"}
+              </CardTitle>
+              <CardDescription>
+                {isApprover
+                  ? "Approve or reject pending encashment requests."
+                  : "Your submitted leave encashment requests."}
+              </CardDescription>
+            </div>
+            {/* Icon summary */}
+            <div className="flex items-center gap-4 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1">
+                <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
+                Approved
+              </span>
+              <span className="flex items-center gap-1">
+                <XCircle className="h-3.5 w-3.5 text-red-500" />
+                Rejected
+              </span>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          {recordsLoading ? (
+            <TableSkeleton cols={colCount} />
+          ) : records.length === 0 ? (
+            <EmptyState
+              label={
+                isApprover
+                  ? "No encashment requests match the selected filter."
+                  : "You have not submitted any encashment requests yet."
+              }
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead className="border-b border-border bg-muted/40">
+                  <tr>
+                    <th className="px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Year</th>
+                    <th className="px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                      {isApprover ? "Employee" : "Leave Type"}
+                    </th>
+                    {isApprover && (
+                      <th className="px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Leave Type</th>
+                    )}
+                    <th className="px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide text-center">Days</th>
+                    <th className="px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Rate/Day</th>
+                    <th className="px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Total</th>
+                    <th className="px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Status</th>
+                    <th className="px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {records.map((r) => (
+                    <EncashRow
+                      key={r.id}
+                      record={r}
+                      isApprover={isApprover}
+                      onApprove={(id, notes) => approveMut.mutate({ id, notes })}
+                      onReject={(id, notes) => rejectMut.mutate({ id, notes })}
+                      onCancel={(id) => cancelMut.mutate(id)}
+                      actioning={actioning}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Request sheet */}
+      {!isApprover && (
+        <RequestEncashmentSheet
+          open={sheetOpen}
+          onOpenChange={setSheetOpen}
+          leaveTypes={leaveTypes}
+          balances={balances}
+          onSubmit={(d) => requestMut.mutate(d)}
+          isPending={requestMut.isPending}
+        />
+      )}
+    </div>
+  )
+}
+
+// ── Page ───────────────────────────────────────────────────────────────────────
+
+export default function LeaveEncashmentPage() {
+  return (
+    <ProtectedRoute>
+      <ClientOnly>
+        <LeaveEncashmentContent />
+      </ClientOnly>
+    </ProtectedRoute>
+  )
+}

@@ -54,6 +54,10 @@ import analyticsRoutes from './routes/analytics';
 import performanceReviewsRoutes from './routes/performance-reviews';
 import documentsRoutes from './routes/documents';
 import announcementRoutes from './routes/announcements';
+import timesheetRoutes from './routes/timesheets';
+import expenseRoutes from './routes/expenses';
+import overtimeRoutes from './routes/overtime';
+import leaveEncashmentRoutes from './routes/leave-encashment';
 import { usageCounter } from './middleware/usageCounter';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
@@ -174,6 +178,10 @@ app.use('/api/analytics', analyticsRoutes);
 app.use('/api/performance', performanceReviewsRoutes);
 app.use('/api/documents', documentsRoutes);
 app.use('/api/announcements', announcementRoutes);
+app.use('/api/timesheets', timesheetRoutes);
+app.use('/api/expenses', expenseRoutes);
+app.use('/api/overtime', overtimeRoutes);
+app.use('/api/leave-encashments', leaveEncashmentRoutes);
 
 // Wire project controller broadcast to task SSE
 setBroadcast(broadcastTaskUpdate);

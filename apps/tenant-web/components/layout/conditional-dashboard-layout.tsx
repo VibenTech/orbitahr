@@ -31,6 +31,7 @@ export function ConditionalDashboardLayout({ children }: ConditionalDashboardLay
     '/performance-reviews',
     '/announcements',
     '/audit-logs',
+    '/timesheet',
   ]
 
   const shouldUseDashboardLayout = dashboardRoutes.some((route) => pathname.startsWith(route))

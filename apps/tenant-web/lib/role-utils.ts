@@ -107,6 +107,8 @@ export function canAccessRoute(userRole: string, route: string): boolean {
     "/team": ["MANAGER", "ADMIN", "HR"],
     // Project management routes (authenticated)
     "/projects": ["ADMIN", "MANAGER", "EMPLOYEE"],
+    // Timesheet routes
+    "/timesheet": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
     // Asset management routes
     "/assets": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
     "/communication": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
@@ -154,6 +156,7 @@ export const NAV_FEATURE_REQUIREMENTS: Record<string, string> = {
   'Jobs API test': 'job-api-tester',
   'Communication': 'communication',
   'Projects': 'projects',
+  'Timesheet': 'timesheet',
   'Dev Test': 'dev-test',
   'Assets': 'assets',
   'Analytics': 'analytics',
@@ -181,6 +184,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "My documents", href: "/documents" },
     { name: "Jobs", href: "/jobs" },
     { name: "Projects", href: "/projects" },
+    { name: "Timesheet", href: "/timesheet" },
     { name: "Assets", href: "/assets" },
     { name: "Communication", href: "/communication" },
     { name: "Announcements", href: "/announcements" },
@@ -197,6 +201,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Org chart", href: "/org-chart" },
     { name: "My documents", href: "/documents" },
     { name: "Projects", href: "/projects" },
+    { name: "Timesheet", href: "/timesheet" },
     { name: "Assets", href: "/assets" },
     { name: "Communication", href: "/communication" },
     { name: "Announcements", href: "/announcements" },
@@ -215,6 +220,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "My documents", href: "/documents" },
     { name: "Jobs", href: "/jobs" },
     { name: "Assets", href: "/assets" },
+    { name: "Timesheet", href: "/timesheet" },
     { name: "Communication", href: "/communication" },
     { name: "Announcements", href: "/announcements" },
     { name: "Audit Log", href: "/audit-logs" },
@@ -228,6 +234,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Performance reviews", href: "/performance-reviews" },
     { name: "My documents", href: "/documents" },
     { name: "Projects", href: "/projects" },
+    { name: "Timesheet", href: "/timesheet" },
     { name: "Assets", href: "/assets" },
     { name: "Communication", href: "/communication" },
     { name: "Announcements", href: "/announcements" },

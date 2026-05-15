@@ -63,6 +63,14 @@ enum ProjectStatus {
   CANCELLED
 }
 
+enum ExpenseStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  PAID
+}
+
 enum TaskStatus {
   TODO
   IN_PROGRESS
@@ -303,6 +311,12 @@ model User {
   workingHours            Int?                   @default(40)
   basicSalary             Decimal?               @db.Decimal(10, 2)
   salary                  Decimal?               @db.Decimal(10, 2)
+  emergencyContactName     String?
+  emergencyContactPhone    String?
+  emergencyContactRelation String?
+  bankAccountNumber        String?
+  bankName                 String?
+  bankBranchCode           String?
   createdAt               DateTime               @default(now())
   updatedAt               DateTime               @updatedAt
   approvedAttendances     Attendance[]           @relation("AttendanceApprover")
@@ -347,6 +361,12 @@ model User {
   employeeDocuments       EmployeeDocument[]     @relation("EmployeeDocuments")
   uploadedDocuments       EmployeeDocument[]     @relation("DocumentUploader")
   messageReadReceipts     MessageRead[]
+  createdAnnouncements    Announcement[]         @relation("AnnouncementCreator")
+  timeEntries             TimeEntry[]
+  expenseClaims           ExpenseClaim[]         @relation("ExpenseClaimUser")
+  reviewedExpenses        ExpenseClaim[]         @relation("ExpenseReviewer")
+  leaveEncashments        LeaveEncashment[]      @relation("EncashmentUser")
+  reviewedEncashments     LeaveEncashment[]      @relation("EncashmentReviewer")
   department              Department?            @relation(fields: [departmentId], references: [id])
   manager                 User?                  @relation("UserManager", fields: [managerId], references: [id])
   subordinates            User[]                 @relation("UserManager")

@@ -1,0 +1,751 @@
+"use client"
+
+import { useState, useMemo } from "react"
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
+import {
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Plus,
+  Pencil,
+  Trash2,
+  CalendarDays,
+} from "lucide-react"
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  ResponsiveContainer,
+  Tooltip,
+  Cell,
+} from "recharts"
+
+import { ProtectedRoute } from "@/components/auth/protected-route-v2"
+import { ClientOnly } from "@/components/client-only"
+import { apiClient } from "@/lib/api"
+import { useUser } from "@/lib/stores/auth-store"
+
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Separator } from "@/components/ui/separator"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+
+// ── Types ──────────────────────────────────────────────────────────────────────
+
+export interface TimeEntry {
+  id: string
+  taskId: string
+  userId: string
+  date: string // ISO date
+  hours: number
+  description: string | null
+  task: { id: string; title: string; project: { id: string; name: string } }
+}
+
+interface AssignedTask {
+  id: string
+  title: string
+  project: { id: string; name: string }
+}
+
+// ── Date helpers ───────────────────────────────────────────────────────────────
+
+/** Parse an ISO date string without timezone shift. */
+function parseDate(iso: string): Date {
+  return new Date(iso + "T00:00:00")
+}
+
+/** Return the Monday of the week containing `date`. */
+function getMondayOf(date: Date): Date {
+  const d = new Date(date)
+  const day = d.getDay() // 0=Sun…6=Sat
+  const diff = day === 0 ? -6 : 1 - day
+  d.setDate(d.getDate() + diff)
+  d.setHours(0, 0, 0, 0)
+  return d
+}
+
+/** Format a Date as "YYYY-MM-DD". */
+function toISODate(date: Date): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, "0")
+  const d = String(date.getDate()).padStart(2, "0")
+  return `${y}-${m}-${d}`
+}
+
+/** Format a Date like "May 12". */
+function formatShort(date: Date): string {
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+}
+
+/** Format a Date as full display "May 12, 2026". */
+function formatFull(date: Date): string {
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+}
+
+const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+const DAY_FULL  = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+/** Return an array of the 7 Date objects for the week starting on `monday`. */
+function getWeekDays(monday: Date): Date[] {
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday)
+    d.setDate(monday.getDate() + i)
+    return d
+  })
+}
+
+// ── Skeleton ───────────────────────────────────────────────────────────────────
+
+function TimesheetSkeleton() {
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-9 w-32" />
+      </div>
+      {/* Week grid skeleton */}
+      <Card>
+        <CardContent className="p-4">
+          <div className="grid grid-cols-7 gap-2">
+            {Array.from({ length: 7 }, (_, i) => (
+              <div key={i} className="flex flex-col items-center gap-2">
+                <Skeleton className="h-4 w-8" />
+                <Skeleton className="h-16 w-full rounded-lg" />
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+      {/* Summary skeleton */}
+      <Card>
+        <CardContent className="p-4 space-y-3">
+          {Array.from({ length: 3 }, (_, i) => (
+            <div key={i} className="flex items-center gap-3">
+              <Skeleton className="h-10 w-10 rounded-full" />
+              <div className="flex-1 space-y-1">
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className="h-3 w-24" />
+              </div>
+              <Skeleton className="h-4 w-12" />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+// ── Log Time Dialog ────────────────────────────────────────────────────────────
+
+interface LogTimeDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  tasks: AssignedTask[]
+  /** Pre-filled date ("YYYY-MM-DD"). */
+  initialDate?: string
+  /** If set, we're editing an existing entry. */
+  editingEntry?: TimeEntry | null
+  onSuccess: () => void
+}
+
+function LogTimeDialog({
+  open,
+  onOpenChange,
+  tasks,
+  initialDate,
+  editingEntry,
+  onSuccess,
+}: LogTimeDialogProps) {
+  const [taskId, setTaskId] = useState(editingEntry?.taskId ?? "")
+  const [date, setDate] = useState(editingEntry?.date ?? initialDate ?? toISODate(new Date()))
+  const [hours, setHours] = useState<string>(editingEntry ? String(editingEntry.hours) : "1")
+  const [description, setDescription] = useState(editingEntry?.description ?? "")
+  const [submitting, setSubmitting] = useState(false)
+
+  // Re-initialise when the dialog opens
+  const resetForm = (entry?: TimeEntry | null, preDate?: string) => {
+    setTaskId(entry?.taskId ?? "")
+    setDate(entry?.date ?? preDate ?? toISODate(new Date()))
+    setHours(entry ? String(entry.hours) : "1")
+    setDescription(entry?.description ?? "")
+  }
+
+  // Keep state in sync when `editingEntry` / `initialDate` change
+  useMemo(() => {
+    if (open) resetForm(editingEntry, initialDate)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, editingEntry, initialDate])
+
+  const isEditing = !!editingEntry
+
+  const handleSubmit = async () => {
+    if (!taskId) { toast.error("Please select a task"); return }
+    const h = parseFloat(hours)
+    if (!h || h < 0.25 || h > 24) { toast.error("Hours must be between 0.25 and 24"); return }
+
+    setSubmitting(true)
+    try {
+      if (isEditing) {
+        const res = await apiClient.updateTimeEntry(editingEntry!.id, {
+          hours: h,
+          description: description.trim() || undefined,
+        })
+        if (!res.success) throw new Error(res.message || "Failed to update entry")
+        toast.success("Time entry updated")
+      } else {
+        const res = await apiClient.logTime({
+          taskId,
+          date,
+          hours: h,
+          description: description.trim() || undefined,
+        })
+        if (!res.success) throw new Error(res.message || "Failed to log time")
+        toast.success("Time logged")
+      }
+      onSuccess()
+      onOpenChange(false)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Something went wrong")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { if (!submitting) onOpenChange(v) }}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{isEditing ? "Edit Time Entry" : "Log Time"}</DialogTitle>
+          <DialogDescription>
+            {isEditing
+              ? "Update the hours or description for this entry."
+              : "Record time spent on a task."}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          {/* Task selector — disabled when editing (task already set) */}
+          <div className="space-y-1.5">
+            <Label htmlFor="task-select">Task</Label>
+            <Select
+              value={taskId}
+              onValueChange={setTaskId}
+              disabled={isEditing}
+            >
+              <SelectTrigger id="task-select">
+                <SelectValue placeholder="Select a task…" />
+              </SelectTrigger>
+              <SelectContent>
+                {tasks.length === 0 && (
+                  <SelectItem value="__none__" disabled>
+                    No tasks assigned to you
+                  </SelectItem>
+                )}
+                {tasks.map((t) => (
+                  <SelectItem key={t.id} value={t.id}>
+                    {t.project.name} — {t.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Date — read-only when clicking a specific day cell */}
+          <div className="space-y-1.5">
+            <Label htmlFor="log-date">Date</Label>
+            <Input
+              id="log-date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              disabled={isEditing}
+            />
+          </div>
+
+          {/* Hours */}
+          <div className="space-y-1.5">
+            <Label htmlFor="log-hours">Hours</Label>
+            <Input
+              id="log-hours"
+              type="number"
+              step={0.25}
+              min={0.25}
+              max={24}
+              value={hours}
+              onChange={(e) => setHours(e.target.value)}
+              placeholder="e.g. 2.5"
+            />
+          </div>
+
+          {/* Description */}
+          <div className="space-y-1.5">
+            <Label htmlFor="log-desc">Description <span className="text-muted-foreground">(optional)</span></Label>
+            <Textarea
+              id="log-desc"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="What did you work on?"
+              rows={3}
+              className="resize-none"
+            />
+          </div>
+
+          <div className="flex gap-3 pt-1">
+            <Button
+              variant="outline"
+              className="flex-1"
+              onClick={() => onOpenChange(false)}
+              disabled={submitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              className="flex-1"
+              onClick={handleSubmit}
+              disabled={submitting}
+            >
+              {submitting ? "Saving…" : isEditing ? "Save Changes" : "Log Time"}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Weekly bar chart ───────────────────────────────────────────────────────────
+
+function WeeklyBarChart({ data }: { data: { day: string; hours: number; isToday: boolean }[] }) {
+  return (
+    <ResponsiveContainer width="100%" height={80}>
+      <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: 4 }} barSize={20}>
+        <XAxis
+          dataKey="day"
+          tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
+          axisLine={false}
+          tickLine={false}
+        />
+        <Tooltip
+          cursor={{ fill: "hsl(var(--muted)/0.3)" }}
+          content={({ active, payload, label }) => {
+            if (!active || !payload?.length) return null
+            return (
+              <div className="rounded-lg border bg-popover/95 px-3 py-2 text-xs shadow-lg">
+                <p className="font-semibold mb-0.5">{label}</p>
+                <p className="text-muted-foreground">{payload[0]?.value}h logged</p>
+              </div>
+            )
+          }}
+        />
+        <Bar dataKey="hours" radius={[3, 3, 0, 0]}>
+          {data.map((entry, i) => (
+            <Cell
+              key={i}
+              fill={
+                entry.isToday
+                  ? "hsl(var(--primary))"
+                  : entry.hours > 0
+                  ? "hsl(var(--primary)/0.55)"
+                  : "hsl(var(--muted)/0.5)"
+              }
+            />
+          ))}
+        </Bar>
+      </BarChart>
+    </ResponsiveContainer>
+  )
+}
+
+// ── Main content ───────────────────────────────────────────────────────────────
+
+function TimesheetContent() {
+  const _user = useUser()
+  const queryClient = useQueryClient()
+
+  // Week navigation state — starts on the current Monday
+  const [weekStart, setWeekStart] = useState<string>(() =>
+    toISODate(getMondayOf(new Date()))
+  )
+
+  // Dialog state
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [dialogDate, setDialogDate] = useState<string | undefined>()
+  const [editingEntry, setEditingEntry] = useState<TimeEntry | null>(null)
+
+  // ── Data fetching ────────────────────────────────────────────────────────────
+
+  const { data: timesheetRes, isLoading: timesheetLoading } = useQuery({
+    queryKey: ["timesheet", weekStart],
+    queryFn: () => apiClient.getTimesheetWeek(weekStart),
+  })
+
+  const { data: tasksRes, isLoading: tasksLoading } = useQuery({
+    queryKey: ["myAssignedTasks"],
+    queryFn: () => apiClient.request<AssignedTask[]>("/api/tasks?assignedToMe=true"),
+    staleTime: 5 * 60 * 1000,
+  })
+
+  const entries: TimeEntry[] = timesheetRes?.data?.entries ?? []
+  const totalHours: number   = timesheetRes?.data?.totalHours ?? 0
+  const assignedTasks: AssignedTask[] = (tasksRes?.data ?? []) as AssignedTask[]
+
+  // ── Delete mutation ──────────────────────────────────────────────────────────
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiClient.deleteTimeEntry(id),
+    onSuccess: () => {
+      toast.success("Entry deleted")
+      void queryClient.invalidateQueries({ queryKey: ["timesheet", weekStart] })
+    },
+    onError: (err: Error) => toast.error(err.message),
+  })
+
+  // ── Derived week data ────────────────────────────────────────────────────────
+
+  const monday = useMemo(() => parseDate(weekStart), [weekStart])
+  const weekDays = useMemo(() => getWeekDays(monday), [monday])
+  const sunday  = weekDays[6]
+  const todayIso = toISODate(new Date())
+
+  /** Hours per day map: ISO date → total hours */
+  const hoursPerDay = useMemo(() => {
+    const map: Record<string, number> = {}
+    for (const e of entries) {
+      map[e.date] = (map[e.date] ?? 0) + e.hours
+    }
+    return map
+  }, [entries])
+
+  /** Entries grouped by day, sorted newest-first */
+  const entriesByDay = useMemo(() => {
+    const groups: Record<string, TimeEntry[]> = {}
+    for (const e of entries) {
+      if (!groups[e.date]) groups[e.date] = []
+      groups[e.date].push(e)
+    }
+    return groups
+  }, [entries])
+
+  /** Bar chart data */
+  const chartData = useMemo(() =>
+    weekDays.map((d, i) => ({
+      day: DAY_NAMES[i],
+      hours: hoursPerDay[toISODate(d)] ?? 0,
+      isToday: toISODate(d) === todayIso,
+    })),
+    [weekDays, hoursPerDay, todayIso]
+  )
+
+  // ── Handlers ─────────────────────────────────────────────────────────────────
+
+  const goToPrevWeek = () => {
+    const d = parseDate(weekStart)
+    d.setDate(d.getDate() - 7)
+    setWeekStart(toISODate(d))
+  }
+
+  const goToNextWeek = () => {
+    const d = parseDate(weekStart)
+    d.setDate(d.getDate() + 7)
+    setWeekStart(toISODate(d))
+  }
+
+  const goToCurrentWeek = () => {
+    setWeekStart(toISODate(getMondayOf(new Date())))
+  }
+
+  const openLogDialog = (date: string) => {
+    setEditingEntry(null)
+    setDialogDate(date)
+    setDialogOpen(true)
+  }
+
+  const openEditDialog = (entry: TimeEntry) => {
+    setEditingEntry(entry)
+    setDialogDate(undefined)
+    setDialogOpen(true)
+  }
+
+  const handleDialogSuccess = () => {
+    void queryClient.invalidateQueries({ queryKey: ["timesheet", weekStart] })
+  }
+
+  const handleDelete = (id: string) => {
+    if (!confirm("Delete this time entry?")) return
+    deleteMutation.mutate(id)
+  }
+
+  const isCurrentWeek = weekStart === toISODate(getMondayOf(new Date()))
+
+  // ── Render ────────────────────────────────────────────────────────────────────
+
+  if (timesheetLoading) {
+    return <TimesheetSkeleton />
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Timesheet</h1>
+          <p className="text-muted-foreground text-sm mt-0.5">
+            Track and manage your logged hours
+          </p>
+        </div>
+        <Button
+          size="sm"
+          onClick={() => openLogDialog(todayIso)}
+          disabled={tasksLoading}
+        >
+          <Plus className="w-4 h-4 mr-1.5" />
+          Log Time
+        </Button>
+      </div>
+
+      {/* Week navigation */}
+      <div className="flex items-center gap-3">
+        <Button variant="outline" size="icon" onClick={goToPrevWeek}>
+          <ChevronLeft className="w-4 h-4" />
+        </Button>
+        <div className="flex-1 text-center">
+          <span className="font-semibold text-sm sm:text-base">
+            {formatShort(monday)} – {formatFull(sunday)}
+          </span>
+        </div>
+        <Button variant="outline" size="icon" onClick={goToNextWeek}>
+          <ChevronRight className="w-4 h-4" />
+        </Button>
+        {!isCurrentWeek && (
+          <Button variant="outline" size="sm" onClick={goToCurrentWeek}>
+            Today
+          </Button>
+        )}
+      </div>
+
+      {/* Weekly summary + bar chart */}
+      <Card>
+        <CardHeader className="pb-2">
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="text-base">Weekly Summary</CardTitle>
+              <CardDescription>Hours logged per day</CardDescription>
+            </div>
+            <div className="text-right">
+              <p className="text-2xl font-bold">{totalHours.toFixed(1)}</p>
+              <p className="text-xs text-muted-foreground">total hours</p>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="pt-0">
+          <WeeklyBarChart data={chartData} />
+        </CardContent>
+      </Card>
+
+      {/* 7-column grid */}
+      <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+        {weekDays.map((day, i) => {
+          const iso = toISODate(day)
+          const dayHours = hoursPerDay[iso] ?? 0
+          const isToday = iso === todayIso
+
+          return (
+            <button
+              key={iso}
+              type="button"
+              onClick={() => openLogDialog(iso)}
+              className={[
+                "flex flex-col items-center gap-1 rounded-xl border p-1.5 sm:p-2 transition-colors cursor-pointer text-left",
+                "hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                isToday
+                  ? "border-primary bg-primary/5"
+                  : dayHours > 0
+                  ? "border-border bg-muted/20"
+                  : "border-dashed border-muted-foreground/30",
+              ].join(" ")}
+            >
+              <span
+                className={[
+                  "text-[10px] sm:text-xs font-semibold uppercase tracking-wider",
+                  isToday ? "text-primary" : "text-muted-foreground",
+                ].join(" ")}
+              >
+                {DAY_NAMES[i]}
+              </span>
+              <span
+                className={[
+                  "text-xs sm:text-sm font-bold",
+                  isToday ? "text-primary" : "text-foreground",
+                ].join(" ")}
+              >
+                {day.getDate()}
+              </span>
+              <span
+                className={[
+                  "text-[10px] sm:text-xs",
+                  dayHours > 0 ? "text-foreground font-medium" : "text-muted-foreground",
+                ].join(" ")}
+              >
+                {dayHours > 0 ? `${dayHours}h` : "—"}
+              </span>
+              <Plus className="w-3 h-3 text-muted-foreground opacity-0 group-hover:opacity-100" />
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Entries list */}
+      {entries.length === 0 ? (
+        <Card className="border-dashed">
+          <CardContent className="py-16">
+            <div className="flex flex-col items-center gap-3 text-center">
+              <div className="rounded-full bg-muted p-4">
+                <Clock className="w-8 h-8 text-muted-foreground" />
+              </div>
+              <p className="text-base font-medium">No time logged this week</p>
+              <p className="text-sm text-muted-foreground max-w-xs">
+                Click any day in the grid above or use the button to log your first entry.
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-1"
+                onClick={() => openLogDialog(todayIso)}
+                disabled={tasksLoading}
+              >
+                <CalendarDays className="w-4 h-4 mr-1.5" />
+                Log your first entry
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-4">
+          {weekDays.map((day, i) => {
+            const iso = toISODate(day)
+            const dayEntries = entriesByDay[iso]
+            if (!dayEntries?.length) return null
+
+            return (
+              <Card key={iso}>
+                <CardHeader className="pb-3 pt-4 px-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-sm">{DAY_FULL[i]}</span>
+                      <span className="text-xs text-muted-foreground">{formatShort(day)}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="secondary">
+                        {dayEntries.reduce((s, e) => s + e.hours, 0).toFixed(1)}h
+                      </Badge>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        onClick={() => openLogDialog(iso)}
+                        title="Add entry"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="px-4 pb-4 pt-0 space-y-2">
+                  {dayEntries.map((entry, idx) => (
+                    <div key={entry.id}>
+                      {idx > 0 && <Separator className="my-2" />}
+                      <div className="flex items-start gap-3">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-sm font-medium truncate">{entry.task.title}</span>
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] px-1.5 py-0 shrink-0"
+                            >
+                              {entry.task.project.name}
+                            </Badge>
+                          </div>
+                          {entry.description && (
+                            <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                              {entry.description}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <span className="text-sm font-semibold tabular-nums">
+                            {entry.hours}h
+                          </span>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7"
+                            onClick={() => openEditDialog(entry)}
+                            title="Edit"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-destructive hover:text-destructive"
+                            onClick={() => handleDelete(entry.id)}
+                            disabled={deleteMutation.isPending}
+                            title="Delete"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Log / Edit dialog */}
+      <LogTimeDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        tasks={assignedTasks}
+        initialDate={dialogDate}
+        editingEntry={editingEntry}
+        onSuccess={handleDialogSuccess}
+      />
+    </div>
+  )
+}
+
+// ── Page export ────────────────────────────────────────────────────────────────
+
+export default function TimesheetPage() {
+  return (
+    <ProtectedRoute>
+      <ClientOnly>
+        <TimesheetContent />
+      </ClientOnly>
+    </ProtectedRoute>
+  )
+}
