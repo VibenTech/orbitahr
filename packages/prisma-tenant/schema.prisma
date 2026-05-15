@@ -468,6 +468,64 @@ model InAppNotification {
   @@map("in_app_notifications")
 }
 
+model Announcement {
+  id          String    @id @default(uuid())
+  title       String
+  content     String
+  isPinned    Boolean   @default(false)
+  targetRole  String?
+  expiresAt   DateTime?
+  createdById String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdBy   User      @relation("AnnouncementCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([isPinned, createdAt])
+  @@index([createdAt])
+  @@map("announcements")
+}
+
+model ExpenseClaim {
+  id           String        @id @default(uuid())
+  userId       String
+  title        String
+  description  String?
+  totalAmount  Decimal       @default(0) @db.Decimal(10, 2)
+  currency     String        @default("USD")
+  status       ExpenseStatus @default(DRAFT)
+  submittedAt  DateTime?
+  reviewedById String?
+  reviewedAt   DateTime?
+  reviewNotes  String?
+  paidAt       DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  user         User          @relation("ExpenseClaimUser", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer     User?         @relation("ExpenseReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  items        ExpenseItem[]
+
+  @@index([userId])
+  @@index([status])
+  @@map("expense_claims")
+}
+
+model ExpenseItem {
+  id          String       @id @default(uuid())
+  claimId     String
+  description String
+  amount      Decimal      @db.Decimal(10, 2)
+  category    String
+  receiptUrl  String?
+  receiptKey  String?
+  date        DateTime
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  claim       ExpenseClaim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@index([claimId])
+  @@map("expense_items")
+}
+
 model SalaryAllowance {
   id        String   @id @default(uuid())
   userId    String
@@ -571,8 +629,9 @@ model LeaveType {
   isActive         Boolean                @default(true)
   createdAt        DateTime               @default(now())
   updatedAt        DateTime               @updatedAt
-  leaveRequests    LeaveRequest[]
-  employeeBalances EmployeeLeaveBalance[]
+  leaveRequests     LeaveRequest[]
+  employeeBalances  EmployeeLeaveBalance[]
+  leaveEncashments  LeaveEncashment[]
 
   @@map("leave_types")
 }
@@ -630,6 +689,30 @@ model EmployeeLeaveBalance {
 
   @@unique([userId, leaveTypeId, year])
   @@map("employee_leave_balances")
+}
+
+model LeaveEncashment {
+  id              String          @id @default(uuid())
+  userId          String
+  leaveTypeId     String
+  year            Int
+  daysRequested   Int
+  amountPerDay    Decimal         @db.Decimal(10, 2)
+  totalAmount     Decimal        @db.Decimal(10, 2)
+  status          ApprovalStatus  @default(PENDING)
+  notes           String?
+  reviewedById    String?
+  reviewedAt      DateTime?
+  reviewNotes     String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  user            User           @relation("EncashmentUser", fields: [userId], references: [id], onDelete: Cascade)
+  leaveType       LeaveType      @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+  reviewer        User?          @relation("EncashmentReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([status])
+  @@map("leave_encashments")
 }
 
 model Payroll {
@@ -829,11 +912,29 @@ model Task {
   updatedAt   DateTime      @updatedAt
   comments    TaskComment[]
   users       TaskUser[]
+  timeEntries TimeEntry[]
   createdBy   User          @relation("TaskCreator", fields: [createdById], references: [id], onDelete: Cascade)
   project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([projectId, status])
   @@map("tasks")
+}
+
+model TimeEntry {
+  id          String   @id @default(uuid())
+  taskId      String
+  userId      String
+  date        DateTime @db.Date
+  hours       Float
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, userId, date])
+  @@index([userId, date])
+  @@map("time_entries")
 }
 
 model TaskUser {
