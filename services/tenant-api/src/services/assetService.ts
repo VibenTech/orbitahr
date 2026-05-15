@@ -255,9 +255,13 @@ export async function assignAsset(id: string, data: AssignAssetData, assignedByI
   import('../services/emailService').then(({ emailService }) => {
     const assignee = (updated as any).assignedTo;
     if (assignee?.email) {
-      emailService.sendAssetAssigned(assignee.email, assignee.firstName, updated.name, updated.assetTag).catch(() => null);
+      emailService
+        .sendAssetAssigned(assignee.email, assignee.firstName, updated.name, updated.assetTag)
+        .catch((err) => console.error('[assetService] assignment notify email failed:', err));
     }
-  }).catch(() => null);
+  }).catch((err) =>
+    console.error('[assetService] assignment notify setup failed:', err),
+  );
 
   return updated;
 }
