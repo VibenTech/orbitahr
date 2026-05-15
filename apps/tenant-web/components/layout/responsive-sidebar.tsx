@@ -35,6 +35,7 @@ import {
   Package,
   Sparkles,
   ClipboardCheck,
+  FlaskConical,
 } from "lucide-react"
 import { useAuthStore } from "@/lib/stores/auth-store"
 import { useNavigationStore } from "@/lib/stores/navigation-store"
@@ -93,6 +94,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     "Assets": Package,
     "Communication": MessageSquare,
     "Dev Test": ClipboardCheck,
+    "Jobs API test": FlaskConical,
     "Settings": Settings,
     "Profile": User,
     "Reports": BarChart3,
@@ -116,9 +118,17 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     router.push("/login")
   }
 
-  /** Match exact path or nested routes (e.g. Dev Test highlights on /dev-test/take/...) */
-  const isNavActive = (href: string) =>
-    pathname === href || (href.length > 1 && pathname.startsWith(`${href}/`))
+  /** Match exact path or nested routes; exclude Jobs parent highlight on utility routes under /jobs/. */
+  const isNavActive = (href: string) => {
+    if (pathname === href) return true
+    if (href.length <= 1) return false
+    if (!pathname.startsWith(`${href}/`)) return false
+    if (href === "/jobs") {
+      const rest = pathname.slice("/jobs/".length)
+      if (rest.startsWith("api-tester") || rest.startsWith("career-api-docs")) return false
+    }
+    return true
+  }
 
   return (
     <div className="h-screen bg-background flex flex-col">

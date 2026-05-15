@@ -133,6 +133,7 @@ const ROUTE_PERMISSIONS: Record<string, string[]> = {
   "/leave": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
   "/payroll": ["ADMIN", "HR", "EMPLOYEE", "MANAGER"],
   "/jobs": ["ADMIN", "HR"],
+  "/jobs/api-tester": ["ADMIN"],
   "/settings": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
   "/profile": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
   "/team": ["MANAGER", "ADMIN", "HR"],

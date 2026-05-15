@@ -101,6 +101,7 @@ export function canAccessRoute(userRole: string, route: string): boolean {
     "/leave": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
     "/payroll": ["ADMIN", "HR", "EMPLOYEE", "MANAGER"],
     "/jobs": ["ADMIN", "HR"],
+    "/jobs/api-tester": ["ADMIN"],
     "/settings": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
     "/profile": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
     "/team": ["MANAGER", "ADMIN", "HR"],
@@ -145,6 +146,7 @@ export const NAV_FEATURE_REQUIREMENTS: Record<string, string> = {
   'Payroll': 'payroll',
   'My Payroll': 'payroll',
   'Jobs': 'recruitment',
+  'Jobs API test': 'job-api-tester',
   'Communication': 'communication',
   'Projects': 'projects',
   'Dev Test': 'dev-test',
@@ -160,6 +162,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
   ADMIN: [
     { name: "Dashboard", href: "/dashboard" },
     { name: "Dev Test", href: "/dev-test" },
+    { name: "Jobs API test", href: "/jobs/api-tester" },
     { name: "Employees", href: "/employees" },
     { name: "Team", href: "/team" },
     { name: "Attendance", href: "/attendance" },
