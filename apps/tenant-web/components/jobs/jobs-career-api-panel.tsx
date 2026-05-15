@@ -20,7 +20,7 @@ import { useUser } from "@/lib/stores/auth-store"
 import { apiClient } from "@/lib/api"
 import { useTenantFeatures } from "@/hooks/use-feature-flag"
 import { toast } from "sonner"
-import { ClipboardCheck, Copy, ExternalLink, KeyRound } from "lucide-react"
+import { BookOpen, ClipboardCheck, Copy, ExternalLink, KeyRound } from "lucide-react"
 import { toastErrorWithCause } from "@/lib/toast-errors"
 
 export function JobsCareerApiPanel() {
@@ -212,11 +212,18 @@ export function JobsCareerApiPanel() {
               Schemas plus copy-paste examples (curl and fetch). Slightly tighter rate limits than listings.
             </p>
             <code className="block text-xs whitespace-pre-wrap rounded-md bg-muted p-3 break-all">{docsFullUrl}</code>
-            <Button variant="outline" size="sm" asChild className="w-fit">
-              <Link href={docsFullUrl} target="_blank" rel="noreferrer">
-                <ExternalLink className="h-3.5 w-3.5 mr-1.5" /> Open docs JSON (new tab)
-              </Link>
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" asChild className="w-fit">
+                <Link href="/jobs/career-api-docs">
+                  <BookOpen className="h-3.5 w-3.5 mr-1.5" /> View reference page
+                </Link>
+              </Button>
+              <Button variant="outline" size="sm" asChild className="w-fit">
+                <Link href={docsFullUrl} target="_blank" rel="noreferrer">
+                  <ExternalLink className="h-3.5 w-3.5 mr-1.5" /> Open docs JSON (new tab)
+                </Link>
+              </Button>
+            </div>
           </div>
         </div>
 
