@@ -24,6 +24,7 @@ import {
   UserPlus,
   Trash2,
 } from 'lucide-react';
+import { tenantFeatureLabel } from '@/lib/tenant-features';
 import { ResetPasswordModal } from './reset-password-modal';
 import { CreateAdminUserModal } from './create-admin-user-modal';
 import { EditTenantModal } from '../edit-tenant-modal';
@@ -318,7 +319,9 @@ export default function TenantDetailPage() {
           ) : (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
               {tenant.features.map((f) => (
-                <span key={f} className="admin-chip active" style={{ cursor: 'default' }}>{f}</span>
+                <span key={f} className="admin-chip active" style={{ cursor: 'default' }} title={f}>
+                  {tenantFeatureLabel(f)}
+                </span>
               ))}
             </div>
           )}

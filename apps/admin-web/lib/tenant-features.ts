@@ -1,0 +1,31 @@
+/**
+ * Tenant feature flags persisted on the master tenant row (platform API).
+ * `id` is stored in DB; `label` (and optional `hint`) are for Admin Web only.
+ */
+export const TENANT_FEATURE_OPTIONS = [
+  { id: 'dev-test', label: 'Dev tests' },
+  { id: 'assets', label: 'Assets' },
+  { id: 'attendance', label: 'Attendance' },
+  { id: 'payroll', label: 'Payroll' },
+  { id: 'leave', label: 'Leave' },
+  { id: 'recruitment', label: 'Recruitment / jobs' },
+  {
+    id: 'job-api-tester',
+    label: 'Career site API tester',
+    hint:
+      'Lets workspace admins open Jobs → API test in tenant-web to call the public careers API (GET/POST). Recruitment must also be enabled for that tenant.',
+  },
+  { id: 'communication', label: 'Communication' },
+  { id: 'projects', label: 'Projects' },
+] as const satisfies ReadonlyArray<{ id: string; label: string; hint?: string }>;
+
+export type TenantFeatureId = (typeof TENANT_FEATURE_OPTIONS)[number]['id'];
+
+/** Ordered ids for payloads and “enable all”. */
+export const TENANT_FEATURE_IDS: TenantFeatureId[] = TENANT_FEATURE_OPTIONS.map((o) => o.id);
+
+/** Human-readable label for tenant detail badges; falls back to the raw stored id. */
+export function tenantFeatureLabel(featureId: string): string {
+  const found = TENANT_FEATURE_OPTIONS.find((o) => o.id === featureId);
+  return found?.label ?? featureId;
+}

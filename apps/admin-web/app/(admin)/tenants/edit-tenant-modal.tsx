@@ -2,20 +2,10 @@
 
 import { useState } from 'react';
 import { api, type Tenant } from '@/lib/api';
+import { TENANT_FEATURE_IDS, TENANT_FEATURE_OPTIONS } from '@/lib/tenant-features';
 import { X, Loader2 } from 'lucide-react';
 
 const PLANS = ['STARTER', 'GROWTH', 'ENTERPRISE'];
-const FEATURES = [
-  'dev-test',
-  'assets',
-  'attendance',
-  'payroll',
-  'leave',
-  'recruitment',
-  'job-api-tester',
-  'communication',
-  'projects',
-];
 
 interface Props {
   tenant: Tenant;
@@ -46,7 +36,7 @@ export function EditTenantModal({ tenant, onClose, onUpdated }: Props) {
   };
 
   const enableAllFeatures = () => {
-    setForm((prev) => ({ ...prev, features: [...FEATURES] }));
+    setForm((prev) => ({ ...prev, features: [...TENANT_FEATURE_IDS] }));
   };
 
   const clearAllFeatures = () => {
@@ -127,7 +117,20 @@ export function EditTenantModal({ tenant, onClose, onUpdated }: Props) {
 
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
-                <label className="admin-label">Features</label>
+                <label className="admin-label">
+                  Features
+                  <span
+                    style={{
+                      display: 'block',
+                      fontWeight: 400,
+                      marginTop: '0.125rem',
+                      fontSize: '0.6875rem',
+                      color: 'var(--text-muted)',
+                    }}
+                  >
+                    Turn on Career site API tester so workspace admins get Jobs → API test (tenant still needs Recruitment).
+                  </span>
+                </label>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
                   <button type="button" className="admin-btn admin-btn-ghost" onClick={enableAllFeatures}>
                     Enable all
@@ -138,14 +141,15 @@ export function EditTenantModal({ tenant, onClose, onUpdated }: Props) {
                 </div>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.125rem' }}>
-                {FEATURES.map((f) => (
+                {TENANT_FEATURE_OPTIONS.map((opt) => (
                   <button
-                    key={f}
+                    key={opt.id}
                     type="button"
-                    onClick={() => toggleFeature(f)}
-                    className={`admin-chip${form.features.includes(f) ? ' active' : ''}`}
+                    title={opt.hint ?? opt.label}
+                    onClick={() => toggleFeature(opt.id)}
+                    className={`admin-chip${form.features.includes(opt.id) ? ' active' : ''}`}
                   >
-                    {f}
+                    {opt.label}
                   </button>
                 ))}
               </div>

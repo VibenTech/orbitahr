@@ -2,20 +2,10 @@
 
 import { useState } from 'react';
 import { api } from '@/lib/api';
+import { TENANT_FEATURE_IDS, TENANT_FEATURE_OPTIONS } from '@/lib/tenant-features';
 import { X, Loader2 } from 'lucide-react';
 
 const PLANS = ['STARTER', 'GROWTH', 'ENTERPRISE'];
-const FEATURES = [
-  'dev-test',
-  'assets',
-  'attendance',
-  'payroll',
-  'leave',
-  'recruitment',
-  'job-api-tester',
-  'communication',
-  'projects',
-];
 
 interface Props {
   onClose: () => void;
@@ -48,7 +38,7 @@ export function NewTenantModal({ onClose, onCreated }: Props) {
   };
 
   const enableAllFeatures = () => {
-    setForm((prev) => ({ ...prev, features: [...FEATURES] }));
+    setForm((prev) => ({ ...prev, features: [...TENANT_FEATURE_IDS] }));
   };
 
   const clearAllFeatures = () => {
@@ -170,14 +160,15 @@ export function NewTenantModal({ onClose, onCreated }: Props) {
                 </div>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.125rem' }}>
-                {FEATURES.map((f) => (
+                {TENANT_FEATURE_OPTIONS.map((opt) => (
                   <button
-                    key={f}
+                    key={opt.id}
                     type="button"
-                    onClick={() => toggleFeature(f)}
-                    className={`admin-chip${form.features.includes(f) ? ' active' : ''}`}
+                    title={opt.hint ?? opt.label}
+                    onClick={() => toggleFeature(opt.id)}
+                    className={`admin-chip${form.features.includes(opt.id) ? ' active' : ''}`}
                   >
-                    {f}
+                    {opt.label}
                   </button>
                 ))}
               </div>

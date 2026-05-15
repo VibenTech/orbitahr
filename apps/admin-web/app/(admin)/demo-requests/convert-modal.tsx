@@ -2,10 +2,22 @@
 
 import { useState } from 'react';
 import { api, type DemoRequest } from '@/lib/api';
+import { TENANT_FEATURE_OPTIONS } from '@/lib/tenant-features';
 import { X, Loader2, Mail, User, Eye, EyeOff } from 'lucide-react';
 
 const PLANS = ['STARTER', 'GROWTH', 'ENTERPRISE'];
-const FEATURES = ['dev-test', 'attendance', 'payroll', 'leave', 'recruitment', 'job-api-tester', 'communication'];
+
+/** Narrower checklist for demo → tenant provisioning (subset of production flags). */
+const DEMO_CONVERT_FEATURE_IDS = new Set([
+  'dev-test',
+  'attendance',
+  'payroll',
+  'leave',
+  'recruitment',
+  'job-api-tester',
+  'communication',
+]);
+const CONVERT_FEATURE_OPTIONS = TENANT_FEATURE_OPTIONS.filter((o) => DEMO_CONVERT_FEATURE_IDS.has(o.id));
 
 interface Props {
   demoRequest: DemoRequest;
@@ -147,14 +159,15 @@ export function ConvertModal({ demoRequest, onClose, onConverted }: Props) {
             <div>
               <label className="admin-label">Features</label>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.125rem' }}>
-                {FEATURES.map((f) => (
+                {CONVERT_FEATURE_OPTIONS.map((opt) => (
                   <button
-                    key={f}
+                    key={opt.id}
                     type="button"
-                    onClick={() => toggleFeature(f)}
-                    className={`admin-chip${form.features.includes(f) ? ' active' : ''}`}
+                    title={opt.hint ?? opt.label}
+                    onClick={() => toggleFeature(opt.id)}
+                    className={`admin-chip${form.features.includes(opt.id) ? ' active' : ''}`}
                   >
-                    {f}
+                    {opt.label}
                   </button>
                 ))}
               </div>
