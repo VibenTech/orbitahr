@@ -1,0 +1,229 @@
+"use client"
+
+import { useMemo, useState } from "react"
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { CalendarClock, Plus } from "lucide-react"
+import { toast } from "sonner"
+
+import { ProtectedRoute } from "@/components/auth/protected-route-v2"
+import { ClientOnly } from "@/components/client-only"
+import { useUser } from "@/lib/stores/auth-store"
+import { apiClient } from "@/lib/api"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { useEmployees } from "@/lib/hooks/use-employees"
+
+function weekRangeIsoMonday(reference: Date): string {
+  const d = new Date(reference)
+  const day = d.getDay()
+  const diff = day === 0 ? -6 : 1 - day
+  d.setDate(d.getDate() + diff)
+  return d.toISOString().slice(0, 10)
+}
+
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+function ShiftsContent() {
+  const user = useUser()
+  const qc = useQueryClient()
+  const role = user?.role ?? "EMPLOYEE"
+  const isHr = role === "ADMIN" || role === "HR"
+  const [weekStart, setWeekStart] = useState(() => weekRangeIsoMonday(new Date()))
+  const [scheduleUserId, setScheduleUserId] = useState<string>("")
+  const { data: employees = [] } = useEmployees({ limit: 400 })
+
+  const effectiveUserId = useMemo(() => {
+    if (isHr && scheduleUserId) return scheduleUserId
+    return user?.id ?? ""
+  }, [isHr, scheduleUserId, user?.id])
+
+  const { data: shiftPayload, isLoading } = useQuery({
+    queryKey: ["work-shifts", weekStart, effectiveUserId],
+    queryFn: async () => {
+      const r = await apiClient.listWorkShifts(weekStart, isHr && scheduleUserId ? scheduleUserId : undefined)
+      if (!r.success) throw new Error(r.message || "Failed")
+      return r as { success: boolean; data?: any[]; meta?: { userId: string } }
+    },
+    enabled: !!effectiveUserId,
+  })
+
+  const shifts = shiftPayload?.data ?? []
+
+  const weekDates = useMemo(() => {
+    const start = new Date(weekStart + "T12:00:00")
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(start)
+      d.setDate(start.getDate() + i)
+      return d.toISOString().slice(0, 10)
+    })
+  }, [weekStart])
+
+  const [assignDate, setAssignDate] = useState("")
+  const [startTime, setStartTime] = useState("09:00")
+  const [endTime, setEndTime] = useState("17:00")
+  const [label, setLabel] = useState("")
+
+  const saveShift = useMutation({
+    mutationFn: async () => {
+      if (!assignDate || !effectiveUserId) throw new Error("Pick date and employee")
+      const r = await apiClient.upsertWorkShift({
+        userId: effectiveUserId,
+        workDate: assignDate,
+        startTime,
+        endTime,
+        label: label.trim() || undefined,
+      })
+      if (!r.success) throw new Error(r.message || "Save failed")
+      return r.data
+    },
+    onSuccess: () => {
+      toast.success("Shift saved")
+      void qc.invalidateQueries({ queryKey: ["work-shifts"] })
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+
+  const shiftByDate = useMemo(() => {
+    const m: Record<string, any> = {}
+    for (const s of shifts) {
+      const key =
+        typeof s.workDate === "string" ? s.workDate.slice(0, 10) : new Date(s.workDate).toISOString().slice(0, 10)
+      m[key] = s
+    }
+    return m
+  }, [shifts])
+
+  return (
+    <div className="container max-w-4xl py-8 space-y-8">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+          <CalendarClock className="h-7 w-7" />
+          {isHr ? "Schedules" : "My schedule"}
+        </h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Week-level shift times. Standard attendance rules still apply; this shows planned hours.
+        </p>
+      </div>
+
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base">Week of</CardTitle>
+          <CardDescription>Monday-based week.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-4 items-end">
+          <div className="space-y-2">
+            <Label htmlFor="ws">Week start (Monday)</Label>
+            <Input id="ws" type="date" value={weekStart} onChange={(e) => setWeekStart(e.target.value)} />
+          </div>
+          {isHr && (
+            <div className="space-y-2 min-w-[220px]">
+              <Label>Employee</Label>
+              <Select value={scheduleUserId || "_self_none"} onValueChange={(v) => setScheduleUserId(v === "_self_none" ? "" : v)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Your own (leave empty)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="_self_none">— Select employee —</SelectItem>
+                  {employees.map((e: any) => (
+                    <SelectItem key={e.id} value={e.id}>
+                      {e.firstName} {e.lastName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">This week</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <BrandSpinner />
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">
+              {weekDates.map((date, i) => {
+                const s = shiftByDate[date]
+                return (
+                  <div key={date} className="border rounded-lg p-2 text-center min-h-[88px]">
+                    <p className="text-[10px] uppercase text-muted-foreground">{DAYS[i]}</p>
+                    <p className="text-xs font-mono mb-1">{date.slice(5)}</p>
+                    {s ? (
+                      <>
+                        <p className="text-xs font-semibold">
+                          {s.startTime}–{s.endTime}
+                        </p>
+                        {s.label && <p className="text-[10px] text-muted-foreground truncate">{s.label}</p>}
+                      </>
+                    ) : (
+                      <p className="text-[10px] text-muted-foreground">Default / unset</p>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {isHr && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Plus className="h-4 w-4" />
+              Assign or override shift
+            </CardTitle>
+            <CardDescription>One row per employee per day. Updates existing slot for that day.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="space-y-2">
+              <Label>Date</Label>
+              <Input type="date" value={assignDate} onChange={(e) => setAssignDate(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label>Start (HH:mm)</Label>
+              <Input value={startTime} onChange={(e) => setStartTime(e.target.value)} placeholder="09:00" />
+            </div>
+            <div className="space-y-2">
+              <Label>End (HH:mm)</Label>
+              <Input value={endTime} onChange={(e) => setEndTime(e.target.value)} placeholder="17:00" />
+            </div>
+            <div className="space-y-2 sm:col-span-2 lg:col-span-3">
+              <Label>Label (optional)</Label>
+              <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Opening shift" />
+            </div>
+            <Button
+              disabled={saveShift.isPending || !assignDate || !effectiveUserId || !isHr}
+              onClick={() => saveShift.mutate()}
+            >
+              Save shift
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  )
+}
+
+export default function ShiftsPage() {
+  return (
+    <ProtectedRoute>
+      <ClientOnly>
+        <ShiftsContent />
+      </ClientOnly>
+    </ProtectedRoute>
+  )
+}

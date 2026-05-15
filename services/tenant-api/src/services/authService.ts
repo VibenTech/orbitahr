@@ -246,8 +246,9 @@ export class AuthService {
       select: {
         id: true, email: true, firstName: true, lastName: true,
         role: true, roleId: true, avatar: true, avatarUrl: true, phone: true, address: true,
+        city: true, country: true,
         dateOfBirth: true, hireDate: true, isActive: true, isOnboarded: true,
-        positionId: true, salary: true,
+        positionId: true, salary: true, employmentType: true, jobType: true, workingHours: true,
         department: { select: { id: true, name: true } },
         manager: { select: { id: true, firstName: true, lastName: true, email: true } },
         position: {
@@ -305,6 +306,7 @@ export class AuthService {
         select: {
           id: true, email: true, firstName: true, lastName: true, role: true,
           phone: true, address: true, city: true, country: true, dateOfBirth: true, hireDate: true,
+          employmentType: true,
           emergencyContactName: true, emergencyContactPhone: true, emergencyContactRelation: true,
           jobType: true, workingHours: true,
           department: { select: { id: true, name: true } },

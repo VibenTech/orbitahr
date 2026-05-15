@@ -27,6 +27,10 @@ const validateCreateEmployee = [
   body('dateOfBirth').optional().isISO8601().withMessage('Valid date of birth is required'),
   body('phone').optional().isMobilePhone('any').withMessage('Valid phone number is required'),
   body('jobType').optional().isIn(['ONSITE', 'REMOTE', 'HYBRID']).withMessage('Valid job type is required'),
+  body('employmentType')
+    .optional()
+    .isIn(['FULL_TIME', 'PART_TIME', 'CONTRACTOR', 'INTERN'])
+    .withMessage('Valid employment type is required'),
   body('workingHours').optional().isInt({ min: 1, max: 80 }).withMessage('Working hours must be between 1 and 80'),
   validateRequest
 ];
@@ -98,6 +102,10 @@ const validateUpdateEmployee = [
     throw new Error('Valid manager ID is required');
   }),
   body('jobType').optional().isIn(['ONSITE', 'REMOTE', 'HYBRID']).withMessage('Valid job type is required'),
+  body('employmentType')
+    .optional()
+    .isIn(['FULL_TIME', 'PART_TIME', 'CONTRACTOR', 'INTERN'])
+    .withMessage('Valid employment type is required'),
   body('workingHours').optional().isInt({ min: 1, max: 80 }).withMessage('Working hours must be between 1 and 80'),
   body('basicSalary').optional().custom((value) => {
     if (value === null || value === undefined || value === '') {

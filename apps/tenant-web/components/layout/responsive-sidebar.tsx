@@ -257,7 +257,6 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
            <nav className={`flex-1 min-h-0 overflow-y-auto ${sidebarCollapsed ? "p-2" : "p-4"} space-y-2`}>
              {navigationItems.map((item) => {
                const active = isNavActive(item.href)
-               const isDevTest = item.href === "/dev-test"
                return (
                <Link
                  key={item.href}
@@ -267,9 +266,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                  } rounded-lg text-sm font-medium transition-colors group relative ${
                    active
                      ? "bg-primary text-primary-foreground"
-                     : isDevTest
-                       ? "text-foreground ring-1 ring-primary/30 bg-gradient-to-br from-primary/12 via-background to-violet-500/5 hover:from-primary/18 hover:ring-primary/40"
-                       : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                     : "text-muted-foreground hover:text-foreground hover:bg-muted"
                  }`}
                  title={sidebarCollapsed ? item.label : undefined}
                >
@@ -317,7 +314,6 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             <nav className="flex flex-col space-y-2 p-4 flex-1 overflow-y-auto">
               {navigationItems.map((item) => {
                 const active = isNavActive(item.href)
-                const isDevTest = item.href === "/dev-test"
                 return (
                 <Link
                   key={item.href}
@@ -326,9 +322,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                   className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                     active
                       ? "bg-primary text-primary-foreground"
-                      : isDevTest
-                        ? "text-foreground ring-1 ring-primary/30 bg-gradient-to-br from-primary/12 via-background to-violet-500/5 hover:from-primary/18 hover:ring-primary/40"
-                        : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted"
                   }`}
                 >
                   <item.icon className="h-5 w-5 flex-shrink-0" />

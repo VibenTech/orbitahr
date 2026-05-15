@@ -31,6 +31,7 @@ interface FormData {
   managerId: string
   hireDate: string
   jobType: string
+  employmentType: string
   workingHours: number
   
   // Address
@@ -62,8 +63,9 @@ const initialFormData: FormData = {
   positionId: "",
   managerId: "none",
   hireDate: new Date().toISOString().split('T')[0],
-  jobType: "ONSITE",
-  workingHours: 40,
+    jobType: "ONSITE",
+    employmentType: "FULL_TIME",
+    workingHours: 40,
   address: "",
   city: "",
   country: "",
@@ -197,6 +199,7 @@ export default function NewEmployeePage() {
         managerId: formData.managerId === "none" ? undefined : formData.managerId || undefined,
         hireDate: formData.hireDate,
         jobType: formData.jobType as 'ONSITE' | 'REMOTE' | 'HYBRID',
+        employmentType: formData.employmentType as 'FULL_TIME' | 'PART_TIME' | 'CONTRACTOR' | 'INTERN',
         workingHours: formData.workingHours,
         address: formData.address,
         city: formData.city,
@@ -510,6 +513,20 @@ export default function NewEmployeePage() {
                     className={errors.hireDate ? 'border-red-500' : ''}
                   />
                   {errors.hireDate && <p className="text-sm text-red-500">{errors.hireDate}</p>}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="employmentType">Employment type *</Label>
+                  <Select value={formData.employmentType} onValueChange={(value) => handleInputChange('employmentType', value)}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="FULL_TIME">Full-time employee</SelectItem>
+                      <SelectItem value="PART_TIME">Part-time employee</SelectItem>
+                      <SelectItem value="CONTRACTOR">Contractor</SelectItem>
+                      <SelectItem value="INTERN">Intern</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="jobType">Job Type *</Label>

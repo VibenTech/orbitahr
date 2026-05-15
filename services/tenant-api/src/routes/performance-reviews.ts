@@ -13,6 +13,20 @@ router.use(authenticateToken);
 router.use(requireFeature('performance') as unknown as RequestHandler);
 
 router.get('/cycles', ctrl.listCycles.bind(ctrl));
+router.get(
+  '/cycles/:cycleId/assignments',
+  requireHR as unknown as RequestHandler,
+  param('cycleId').notEmpty(),
+  validateRequest,
+  ctrl.listCycleAssignments.bind(ctrl),
+);
+router.get(
+  '/cycles/:cycleId/subjects/:subjectUserId/summary',
+  param('cycleId').notEmpty(),
+  param('subjectUserId').notEmpty(),
+  validateRequest,
+  ctrl.getSubject360Summary.bind(ctrl),
+);
 router.get('/assignments/me', ctrl.listMyAssignments.bind(ctrl));
 router.get('/goals', ctrl.listGoals.bind(ctrl));
 
@@ -29,6 +43,7 @@ router.patch('/goals/:id', param('id').notEmpty(), validateRequest, ctrl.updateG
 
 router.post(
   '/assignments',
+  requireHR as unknown as RequestHandler,
   body('cycleId').notEmpty(),
   body('subjectUserId').notEmpty(),
   body('reviewerUserId').notEmpty(),

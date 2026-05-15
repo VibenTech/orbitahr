@@ -154,6 +154,24 @@ export class PerformanceReviewController {
     );
   };
 
+  listCycleAssignments = async (req: Request, res: Response): Promise<void> => {
+    const r = await performance.listCycleAssignments(req.params['cycleId'] as string, getDb(req));
+    res.json(successResponse(r.data, r.message));
+  };
+
+  getSubject360Summary = async (req: Request, res: Response): Promise<void> => {
+    const r = await performance.getSubject360Summary(
+      req.params['cycleId'] as string,
+      req.params['subjectUserId'] as string,
+      req.user!.userId,
+      req.user!.role as string,
+      getDb(req),
+    );
+    res.status(r.success ? 200 : 403).json(
+      r.success ? successResponse(r.data, r.message) : errorResponse(r.message),
+    );
+  };
+
   submitResponse = async (req: Request, res: Response): Promise<void> => {
     const r = await performance.submitResponse(
       req.params['assignmentId'] as string,

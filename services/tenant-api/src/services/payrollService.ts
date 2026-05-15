@@ -48,6 +48,14 @@ export class PayrollService {
         };
       }
 
+      if ((user as { employmentType?: string }).employmentType === 'CONTRACTOR') {
+        return {
+          success: false,
+          message:
+            'Contractors are not on standard payroll runs. Record payments as vendor / off-cycle entries outside this flow.',
+        };
+      }
+
       // Check if payroll already exists for this user, month, and year
       const existingPayroll = await db.payroll.findUnique({
         where: {
@@ -780,7 +788,8 @@ export class PayrollService {
           isActive: true,
           role: {
             not: 'ADMIN'
-          }
+          },
+          employmentType: { not: 'CONTRACTOR' },
         },
         include: {
           position: true,

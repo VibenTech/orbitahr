@@ -13,12 +13,12 @@ export class EmployeeController {
       const db = getDb(req);
       const { email, password, firstName, lastName, role, departmentId, positionId,
         phone, address, city, country, dateOfBirth, hireDate,
-        managerId, jobType, workingHours, basicSalary, salary, allowances } = req.body;
+        managerId, jobType, employmentType, workingHours, basicSalary, salary, allowances } = req.body;
 
       const result = await employeeService.createEmployee(
         { email, password, firstName, lastName, role, departmentId, positionId,
           phone, address, city, country, dateOfBirth, hireDate,
-          managerId, jobType, workingHours, basicSalary, salary, allowances } as CreateEmployeeData,
+          managerId, jobType, employmentType, workingHours, basicSalary, salary, allowances } as CreateEmployeeData,
         db,
       );
 

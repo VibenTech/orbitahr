@@ -109,6 +109,7 @@ export default function EmployeeProfilePage() {
         managerId: employee.manager?.id || 'none',
         hireDate: formatDateForInput(employee.hireDate),
         jobType: employee.jobType || 'ONSITE',
+        employmentType: (employee as any).employmentType || 'FULL_TIME',
         workingHours: employee.workingHours || 40,
         address: employee.address || '',
         city: employee.city || '',
@@ -189,6 +190,7 @@ export default function EmployeeProfilePage() {
       if (formData.managerId !== undefined && formData.managerId !== 'none' && formData.managerId !== '') updateData.managerId = formData.managerId
       if (formData.hireDate !== undefined) updateData.hireDate = formData.hireDate
       if (formData.jobType !== undefined) updateData.jobType = formData.jobType
+      if (formData.employmentType !== undefined) updateData.employmentType = formData.employmentType
       if (formData.workingHours !== undefined) updateData.workingHours = formData.workingHours
       if (formData.address !== undefined) updateData.address = formData.address
       if (formData.city !== undefined) updateData.city = formData.city
@@ -235,6 +237,7 @@ export default function EmployeeProfilePage() {
         managerId: employee.manager?.id || 'none',
         hireDate: formatDateForInput(employee.hireDate),
         jobType: employee.jobType || 'ONSITE',
+        employmentType: (employee as any).employmentType || 'FULL_TIME',
         workingHours: employee.workingHours || 40,
         address: employee.address || '',
         city: employee.city || '',
@@ -277,6 +280,29 @@ export default function EmployeeProfilePage() {
   // Get status badge color
   const getStatusBadgeColor = (isActive: boolean) => {
     return isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+  }
+
+  const employmentLabels: Record<string, string> = {
+    FULL_TIME: 'Full-time',
+    PART_TIME: 'Part-time',
+    CONTRACTOR: 'Contractor',
+    INTERN: 'Intern',
+  }
+
+  function EmploymentTypeBadge({ type }: { type?: string | null }) {
+    const t = type ?? 'FULL_TIME'
+    const label = employmentLabels[t] ?? t.replace(/_/g, ' ')
+    const cls =
+      t === 'CONTRACTOR'
+        ? 'border-amber-600/60 bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-100 dark:border-amber-500/50'
+        : t === 'INTERN'
+          ? 'border-violet-500/40 bg-violet-50 text-violet-900 dark:bg-violet-950/40 dark:text-violet-100'
+          : 'border-border text-muted-foreground'
+    return (
+      <Badge variant="outline" className={`text-xs font-medium ${cls}`}>
+        {label}
+      </Badge>
+    )
   }
 
   // Format date
@@ -441,10 +467,11 @@ export default function EmployeeProfilePage() {
                 <div className="text-center w-full px-2">
                   <h3 className="text-xl font-semibold break-words leading-tight">{employee.firstName} {employee.lastName}</h3>
                   <p className="text-muted-foreground break-words leading-tight">{employee.position?.title || employee.role || 'No position'}</p>
-                  <div className="flex items-center justify-center space-x-2 mt-2">
+                  <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
                     <Badge className={getRoleBadgeColor(employee.role)}>
                       {employee.role}
                     </Badge>
+                    <EmploymentTypeBadge type={(employee as { employmentType?: string }).employmentType} />
                     <Badge className={getStatusBadgeColor(employee.isActive)}>
                       {employee.isActive ? 'Active' : 'Inactive'}
                     </Badge>
@@ -562,6 +589,12 @@ export default function EmployeeProfilePage() {
                       <Badge className={getRoleBadgeColor(employee.role)}>
                         {employee.role}
                       </Badge>
+                    </p>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-muted-foreground">Employment</label>
+                    <p className="text-sm">
+                      <EmploymentTypeBadge type={(employee as { employmentType?: string }).employmentType} />
                     </p>
                   </div>
                 </div>
@@ -802,6 +835,20 @@ export default function EmployeeProfilePage() {
                       {errors.hireDate && <p className="text-sm text-red-500">{errors.hireDate}</p>}
                     </div>
                     <div className="space-y-2">
+                      <Label htmlFor="employmentType">Employment type *</Label>
+                      <Select value={formData.employmentType || 'FULL_TIME'} onValueChange={(value) => handleInputChange('employmentType', value)}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="FULL_TIME">Full-time employee</SelectItem>
+                          <SelectItem value="PART_TIME">Part-time employee</SelectItem>
+                          <SelectItem value="CONTRACTOR">Contractor (excluded from standard payroll)</SelectItem>
+                          <SelectItem value="INTERN">Intern</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
                       <Label htmlFor="jobType">Job Type *</Label>
                       <Select value={formData.jobType} onValueChange={(value) => handleInputChange('jobType', value)}>
                         <SelectTrigger className={errors.jobType ? 'border-red-500' : ''}>
@@ -889,7 +936,11 @@ export default function EmployeeProfilePage() {
                   </div>
 
                   {/* Working Hours and Job Type */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <label className="text-sm font-medium text-muted-foreground">Employment</label>
+                      <p className="text-sm capitalize">{((employee as any).employmentType || 'FULL_TIME').toLowerCase().replace(/_/g, ' ')}</p>
+                    </div>
                     <div>
                       <label className="text-sm font-medium text-muted-foreground">Working Hours</label>
                       <p className="text-sm">{employee.workingHours || 0} hours/week</p>

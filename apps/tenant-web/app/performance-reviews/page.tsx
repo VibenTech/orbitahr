@@ -57,6 +57,16 @@ function PerformanceContent() {
   const [goalTitle, setGoalTitle] = useState("")
   const [seedCycle, setSeedCycle] = useState("")
   const [seedSubject, setSeedSubject] = useState("")
+  const [cockpitCycle, setCockpitCycle] = useState("")
+  const [cockpitRows, setCockpitRows] = useState<any[]>([])
+  const [cockpitLoading, setCockpitLoading] = useState(false)
+  const [addSubject, setAddSubject] = useState("")
+  const [addReviewer, setAddReviewer] = useState("")
+  const [addRelationship, setAddRelationship] = useState("PEER")
+  const [summaryCycle, setSummaryCycle] = useState("")
+  const [summarySubject, setSummarySubject] = useState("")
+  const [summaryData, setSummaryData] = useState<any>(null)
+  const [summaryLoading, setSummaryLoading] = useState(false)
 
   return (
     <div className="container max-w-4xl py-8 space-y-6">
@@ -66,9 +76,136 @@ function PerformanceContent() {
       <Tabs defaultValue="reviews" className="w-full">
         <TabsList className="flex flex-wrap h-auto gap-1">
           <TabsTrigger value="reviews">My reviews</TabsTrigger>
+          <TabsTrigger value="360-summary">360 summary</TabsTrigger>
           <TabsTrigger value="goals">Goals</TabsTrigger>
           {isHr ? <TabsTrigger value="hr">HR &amp; cycles</TabsTrigger> : null}
+          {isHr ? <TabsTrigger value="360-cockpit">360 matrix</TabsTrigger> : null}
         </TabsList>
+
+        <TabsContent value="360-summary" className="mt-4 space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>360° roll-up</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <select
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  value={summaryCycle}
+                  onChange={(e) => setSummaryCycle(e.target.value)}
+                >
+                  <option value="">Cycle</option>
+                  {cycles.map((c: any) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                {isHr || user?.role === "MANAGER" ? (
+                  <select
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                    value={summarySubject}
+                    onChange={(e) => setSummarySubject(e.target.value)}
+                  >
+                    <option value="">{isHr ? "Subject employee" : "Team member (or leave empty for yourself)"}</option>
+                    {(isHr
+                      ? employees
+                      : employees.filter(
+                          (e: any) => e.id === user?.id || e.managerId === user?.id || e.manager?.id === user?.id,
+                        )
+                    ).map((e: any) => (
+                      <option key={e.id} value={e.id}>
+                        {e.firstName} {e.lastName}
+                        {e.id === user?.id ? " (you)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <p className="text-sm text-muted-foreground flex items-center">Your own review roll-up.</p>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  disabled={!summaryCycle || summaryLoading || (isHr && !summarySubject)}
+                  onClick={() => {
+                    let sid: string | undefined
+                    if (isHr) sid = summarySubject
+                    else if (user?.role === "MANAGER") sid = summarySubject || user?.id
+                    else sid = user?.id
+                    if (!summaryCycle || !sid) return
+                    setSummaryLoading(true)
+                    void apiClient
+                      .getPerformanceSubjectSummary(summaryCycle, sid)
+                      .then((r) => {
+                        if (r.success) setSummaryData(r.data)
+                        else setMsg(r.message || "Failed summary")
+                      })
+                      .finally(() => setSummaryLoading(false))
+                  }}
+                >
+                  {summaryLoading ? "Loading…" : "Load summary"}
+                </Button>
+                <Button type="button" variant="ghost" size="sm" className="text-xs" onClick={() => setSummaryData(null)}>
+                  Clear
+                </Button>
+              </div>
+              {summaryData?.view === "hr" && (
+                <div className="border rounded-md overflow-x-auto text-sm">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b bg-muted/40">
+                        <th className="text-left p-2">Subject</th>
+                        <th className="text-left p-2">Reviewer</th>
+                        <th className="text-left p-2">Relationship</th>
+                        <th className="text-left p-2">Status</th>
+                        <th className="text-left p-2">Rating</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(summaryData.assignments ?? []).map((a: any) => (
+                        <tr key={a.id} className="border-b border-border/60">
+                          <td className="p-2">
+                            {a.subject?.firstName} {a.subject?.lastName}
+                          </td>
+                          <td className="p-2">
+                            {a.reviewer?.firstName} {a.reviewer?.lastName}
+                          </td>
+                          <td className="p-2">{a.relationship}</td>
+                          <td className="p-2">{a.status}</td>
+                          <td className="p-2">{a.response?.overallRating ?? "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {summaryData?.view === "rollup" && summaryData.byRelationship && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {Object.entries(summaryData.byRelationship).map(([rel, row]: [string, any]) => (
+                    <div key={rel} className="border rounded-lg p-3 space-y-1 text-sm">
+                      <p className="font-semibold">{rel.replace(/_/g, " ")}</p>
+                      <p className="text-muted-foreground">
+                        Submitted {row.submitted} / {row.total}
+                        {row.avgRating != null ? ` · Avg rating ${row.avgRating}` : ""}
+                      </p>
+                      {row.strengths && (
+                        <p className="text-xs mt-2">
+                          <span className="font-medium">Strengths:</span> {row.strengths}
+                        </p>
+                      )}
+                      {row.improvements && (
+                        <p className="text-xs">
+                          <span className="font-medium">Development:</span> {row.improvements}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
 
         <TabsContent value="reviews" className="mt-4 space-y-4">
           <Card>
@@ -315,6 +452,145 @@ function PerformanceContent() {
                   }}
                 >
                   Seed assignments
+                </Button>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        ) : null}
+        {isHr ? (
+          <TabsContent value="360-cockpit" className="mt-4 space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>360 assignment matrix</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex flex-wrap gap-2 items-end">
+                  <select
+                    className="flex h-10 min-w-[200px] rounded-md border border-input bg-background px-3 text-sm"
+                    value={cockpitCycle}
+                    onChange={(e) => setCockpitCycle(e.target.value)}
+                  >
+                    <option value="">Select cycle</option>
+                    {cycles.map((c: any) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={!cockpitCycle || cockpitLoading}
+                    onClick={() => {
+                      if (!cockpitCycle) return
+                      setCockpitLoading(true)
+                      void apiClient
+                        .listPerformanceCycleAssignments(cockpitCycle)
+                        .then((r) => {
+                          if (r.success) setCockpitRows((r.data as any[]) ?? [])
+                          else setMsg(r.message || "Could not load matrix")
+                        })
+                        .finally(() => setCockpitLoading(false))
+                    }}
+                  >
+                    {cockpitLoading ? "Loading…" : "Refresh matrix"}
+                  </Button>
+                </div>
+                {!!cockpitRows.length && (
+                  <div className="border rounded-md overflow-x-auto text-sm max-h-80 overflow-y-auto">
+                    <table className="w-full">
+                      <thead className="sticky top-0 bg-muted/90">
+                        <tr className="border-b">
+                          <th className="text-left p-2">Subject</th>
+                          <th className="text-left p-2">Reviewer</th>
+                          <th className="text-left p-2">Relationship</th>
+                          <th className="text-left p-2">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {cockpitRows.map((a: any) => (
+                          <tr key={a.id} className="border-b border-border/50">
+                            <td className="p-2">
+                              {a.subject?.firstName} {a.subject?.lastName}
+                            </td>
+                            <td className="p-2">
+                              {a.reviewer?.firstName} {a.reviewer?.lastName}
+                            </td>
+                            <td className="p-2">{a.relationship}</td>
+                            <td className="p-2">{a.status}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Add peer or extra reviewer</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-2 sm:grid-cols-2">
+                <select
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:col-span-2"
+                  value={addSubject}
+                  onChange={(e) => setAddSubject(e.target.value)}
+                >
+                  <option value="">Review subject (employee being rated)</option>
+                  {employees.map((e: any) => (
+                    <option key={e.id} value={e.id}>
+                      {e.firstName} {e.lastName}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:col-span-2"
+                  value={addReviewer}
+                  onChange={(e) => setAddReviewer(e.target.value)}
+                >
+                  <option value="">Reviewer</option>
+                  {employees.map((e: any) => (
+                    <option key={e.id} value={e.id}>
+                      {e.firstName} {e.lastName}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:col-span-2"
+                  value={addRelationship}
+                  onChange={(e) => setAddRelationship(e.target.value)}
+                >
+                  <option value="PEER">Peer</option>
+                  <option value="DIRECT_REPORT">Direct report</option>
+                  <option value="MANAGER">Manager</option>
+                  <option value="SELF">Self</option>
+                </select>
+                <Button
+                  type="button"
+                  className="sm:col-span-2"
+                  disabled={!cockpitCycle || !addSubject || !addReviewer}
+                  onClick={() => {
+                    void apiClient
+                      .createPerformanceAssignment({
+                        cycleId: cockpitCycle,
+                        subjectUserId: addSubject,
+                        reviewerUserId: addReviewer,
+                        relationship: addRelationship,
+                      })
+                      .then((r) => {
+                        if (!r.success) {
+                          setMsg(r.message || "Failed to add")
+                          return
+                        }
+                        setAddReviewer("")
+                        void apiClient.listPerformanceCycleAssignments(cockpitCycle).then((r2) => {
+                          if (r2.success) setCockpitRows((r2.data as any[]) ?? [])
+                        })
+                        load()
+                      })
+                  }}
+                >
+                  Add assignment
                 </Button>
               </CardContent>
             </Card>

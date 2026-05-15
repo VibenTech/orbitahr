@@ -47,6 +47,7 @@ export interface User {
   dateOfBirth?: string;
   hireDate: string;
   isActive: boolean;
+  employmentType?: 'FULL_TIME' | 'PART_TIME' | 'CONTRACTOR' | 'INTERN';
   jobType?: 'ONSITE' | 'REMOTE' | 'HYBRID';
   workingHours?: number;
   basicSalary?: number;
@@ -116,6 +117,7 @@ export interface RegisterRequest {
   dateOfBirth?: string;
   hireDate: string;
   managerId?: string;
+  employmentType?: 'FULL_TIME' | 'PART_TIME' | 'CONTRACTOR' | 'INTERN';
   jobType?: 'ONSITE' | 'REMOTE' | 'HYBRID';
   workingHours?: number;
   basicSalary?: number;
@@ -2037,6 +2039,18 @@ class ApiClient {
     return this.request('/api/performance/assignments', { method: 'POST', body: JSON.stringify(body) });
   }
 
+  async listPerformanceCycleAssignments(cycleId: string): Promise<ApiResponse<any[]>> {
+    return this.request(
+      `/api/performance/cycles/${encodeURIComponent(cycleId)}/assignments`,
+    );
+  }
+
+  async getPerformanceSubjectSummary(cycleId: string, subjectUserId: string): Promise<ApiResponse<any>> {
+    return this.request(
+      `/api/performance/cycles/${encodeURIComponent(cycleId)}/subjects/${encodeURIComponent(subjectUserId)}/summary`,
+    );
+  }
+
   // ── Timesheet endpoints ────────────────────────────────────────────────────
 
   async getTimesheetWeek(weekStart?: string): Promise<ApiResponse<{
@@ -2236,6 +2250,103 @@ class ApiClient {
       `/api/expenses/${encodeURIComponent(claimId)}/items/${encodeURIComponent(itemId)}`,
       { method: 'DELETE' },
     );
+  }
+
+  // ── Pulse / eNPS ───────────────────────────────────────────────────────────
+
+  async getPulseCurrent(): Promise<ApiResponse<{
+    survey: {
+      id: string
+      title: string
+      prompt: string | null
+      closesAt: string | null
+      createdAt: string
+    } | null
+    alreadyResponded: boolean
+  }>> {
+    return this.request('/api/pulse/current');
+  }
+
+  async submitPulseResponse(body: {
+    score: number
+    comment?: string
+    surveyId?: string
+  }): Promise<ApiResponse<unknown>> {
+    return this.request('/api/pulse/respond', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  async createPulseSurvey(body: {
+    title: string
+    prompt?: string
+    closesAt?: string
+  }): Promise<ApiResponse<unknown>> {
+    return this.request('/api/pulse/surveys', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  async getPulseStats(surveyId?: string): Promise<ApiResponse<{
+    survey: {
+      id: string
+      title: string
+      prompt: string | null
+      isActive: boolean
+      closesAt: string | null
+      createdAt: string
+    } | null
+    total: number
+    promoters: number
+    passives: number
+    detractors: number
+    enps: number | null
+  }>> {
+    const q = surveyId ? `?surveyId=${encodeURIComponent(surveyId)}` : '';
+    return this.request(`/api/pulse/stats${q}`);
+  }
+
+  // ── Succession planning (HR) ────────────────────────────────────────────────
+
+  async listSuccessionCandidates(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/succession');
+  }
+
+  async createSuccessionCandidate(body: {
+    positionId: string
+    userId: string
+    readiness?: string
+    notes?: string
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/succession', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async deleteSuccessionCandidate(id: string): Promise<ApiResponse<null>> {
+    return this.request(`/api/succession/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  // ── Work shifts ─────────────────────────────────────────────────────────────
+
+  async listWorkShifts(weekStart: string, userId?: string): Promise<ApiResponse<any[]>> {
+    const p = new URLSearchParams({ weekStart });
+    if (userId) p.set('userId', userId);
+    return this.request(`/api/shifts?${p.toString()}`);
+  }
+
+  async upsertWorkShift(body: {
+    userId: string
+    workDate: string
+    startTime: string
+    endTime: string
+    label?: string
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/shifts', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async deleteWorkShift(id: string): Promise<ApiResponse<null>> {
+    return this.request(`/api/shifts/${encodeURIComponent(id)}`, { method: 'DELETE' });
   }
 }
 

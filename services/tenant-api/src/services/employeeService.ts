@@ -25,6 +25,7 @@ export interface CreateEmployeeData {
   hireDate: string;
   managerId?: string;
   jobType?: 'ONSITE' | 'REMOTE' | 'HYBRID';
+  employmentType?: 'FULL_TIME' | 'PART_TIME' | 'CONTRACTOR' | 'INTERN';
   workingHours?: number;
   basicSalary?: number;
   salary?: number;
@@ -46,6 +47,7 @@ export interface UpdateEmployeeData {
   managerId?: string;
   isActive?: boolean;
   jobType?: 'ONSITE' | 'REMOTE' | 'HYBRID';
+  employmentType?: 'FULL_TIME' | 'PART_TIME' | 'CONTRACTOR' | 'INTERN';
   workingHours?: number;
   basicSalary?: number;
   salary?: number;
@@ -78,7 +80,7 @@ const USER_SELECT = {
   id: true, email: true, firstName: true, lastName: true,
   role: true, avatar: true, phone: true, address: true, city: true, country: true,
   dateOfBirth: true, hireDate: true, isActive: true, positionId: true,
-  jobType: true, workingHours: true, basicSalary: true, salary: true,
+  employmentType: true, jobType: true, workingHours: true, basicSalary: true, salary: true,
   createdAt: true, updatedAt: true,
   department: { select: { id: true, name: true } },
   manager: { select: { id: true, firstName: true, lastName: true, email: true } },
@@ -110,6 +112,7 @@ export class EmployeeService {
         hireDate: new Date(data.hireDate),
         managerId: data.managerId,
         jobType: data.jobType ?? 'ONSITE',
+        employmentType: data.employmentType ?? 'FULL_TIME',
         workingHours: data.workingHours ?? 40,
         basicSalary: data.basicSalary ? new Prisma.Decimal(data.basicSalary) : null,
         salary: data.salary ? new Prisma.Decimal(data.salary) : null,
@@ -202,6 +205,7 @@ export class EmployeeService {
       ...(data.dateOfBirth && { dateOfBirth: new Date(data.dateOfBirth) }),
       ...(data.managerId && { managerId: data.managerId }),
       ...(data.jobType && { jobType: data.jobType }),
+      ...(data.employmentType && { employmentType: data.employmentType }),
       ...(data.workingHours && { workingHours: data.workingHours }),
       ...(data.basicSalary && { basicSalary: new Prisma.Decimal(data.basicSalary) }),
       ...(data.salary && { salary: new Prisma.Decimal(data.salary) }),

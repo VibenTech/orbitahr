@@ -258,6 +258,119 @@ export class PerformanceReviewService {
     return { success: true, message: 'Assignments seeded', data: { created } };
   }
 
+  /** HR: full assignment matrix for a cycle. */
+  async listCycleAssignments(cycleId: string, db: PrismaClient): Promise<ApiResponse<unknown[]>> {
+    const rows = await db.performanceReviewAssignment.findMany({
+      where: { cycleId },
+      orderBy: [{ subjectUserId: 'asc' }, { relationship: 'asc' }],
+      include: {
+        subject: { select: { id: true, firstName: true, lastName: true, email: true } },
+        reviewer: { select: { id: true, firstName: true, lastName: true, email: true } },
+        response: { select: { overallRating: true, submittedAt: true, strengths: true, improvements: true } },
+      },
+    });
+    return { success: true, message: 'Assignments', data: rows };
+  }
+
+  /**
+   * Aggregated 360 view: HR sees full matrix; subject & their manager see rollup
+   * (peer scores averaged, no peer free-text to protect anonymity).
+   */
+  async getSubject360Summary(
+    cycleId: string,
+    subjectUserId: string,
+    viewerId: string,
+    viewerRole: string,
+    db: PrismaClient,
+  ): Promise<ApiResponse<unknown>> {
+    const subject = await db.user.findUnique({
+      where: { id: subjectUserId },
+      select: { id: true, firstName: true, lastName: true, managerId: true },
+    });
+    if (!subject) return { success: false, message: 'Subject not found' };
+
+    const isHr = viewerRole === 'ADMIN' || viewerRole === 'HR';
+    const isSelf = viewerId === subjectUserId;
+    const isManager = subject.managerId === viewerId;
+
+    if (!isHr && !isSelf && !isManager) {
+      return { success: false, message: 'Not allowed to view this summary' };
+    }
+
+    const rows = await db.performanceReviewAssignment.findMany({
+      where: { cycleId, subjectUserId },
+      include: {
+        reviewer: { select: { id: true, firstName: true, lastName: true } },
+        response: true,
+      },
+    });
+
+    if (isHr) {
+      return {
+        success: true,
+        message: 'Full matrix',
+        data: { view: 'hr', subject, assignments: rows },
+      };
+    }
+
+    const rels = ['SELF', 'MANAGER', 'PEER', 'DIRECT_REPORT'] as const;
+    const byRelationship: Record<
+      string,
+      {
+        total: number;
+        submitted: number;
+        avgRating: number | null;
+        strengths?: string | null;
+        improvements?: string | null;
+      }
+    > = {};
+
+    for (const rel of rels) {
+      const subset = rows.filter((r) => r.relationship === rel);
+      const submittedRows = subset.filter((r) => r.response?.submittedAt);
+      const ratings = submittedRows
+        .map((r) => r.response?.overallRating)
+        .filter((n): n is number => n != null);
+      const avgRating = ratings.length
+        ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10
+        : null;
+
+      let strengths: string | null | undefined;
+      let improvements: string | null | undefined;
+
+      if (rel === 'PEER') {
+        strengths = undefined;
+        improvements = undefined;
+      } else if (rel === 'SELF' && isSelf) {
+        const r0 = submittedRows.find((r) => r.reviewer.id === subjectUserId);
+        strengths = r0?.response?.strengths ?? null;
+        improvements = r0?.response?.improvements ?? null;
+      } else if (rel === 'MANAGER' && (isSelf || isManager)) {
+        const r0 = submittedRows[0];
+        strengths = r0?.response?.strengths ?? null;
+        improvements = r0?.response?.improvements ?? null;
+      } else if (rel === 'DIRECT_REPORT' && (isSelf || isManager)) {
+        const r0 = submittedRows[0];
+        strengths = r0?.response?.strengths ?? null;
+        improvements = r0?.response?.improvements ?? null;
+      }
+
+      byRelationship[rel] = {
+        total: subset.length,
+        submitted: submittedRows.length,
+        avgRating,
+        strengths,
+        improvements,
+      };
+    }
+
+    return {
+      success: true,
+      message: 'Summary',
+      data: { view: 'rollup', subject, byRelationship },
+    };
+  }
+
   async submitResponse(
     assignmentId: string,
     reviewerUserId: string,

@@ -111,6 +111,31 @@ export default function EmployeesPage() {
     return isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
   }
 
+  const employmentTypeLabel: Record<string, string> = {
+    FULL_TIME: "Full-time",
+    PART_TIME: "Part-time",
+    CONTRACTOR: "Contractor",
+    INTERN: "Intern",
+  }
+
+  function EmploymentTypeBadge({ type }: { type?: string | null }) {
+    const t = type ?? "FULL_TIME"
+    const label = employmentTypeLabel[t] ?? t.replace(/_/g, " ")
+    const cls =
+      t === "CONTRACTOR"
+        ? "border-amber-600/60 bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-100 dark:border-amber-500/50"
+        : t === "INTERN"
+          ? "border-violet-500/40 bg-violet-50 text-violet-900 dark:bg-violet-950/40 dark:text-violet-100"
+          : t === "PART_TIME"
+            ? "border-border text-muted-foreground"
+            : "border-border text-muted-foreground"
+    return (
+      <Badge variant="outline" className={`text-xs font-medium ${cls}`}>
+        {label}
+      </Badge>
+    )
+  }
+
   if (employeesError) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
@@ -329,6 +354,7 @@ export default function EmployeesPage() {
                   <TableRow>
                     <TableHead>Employee</TableHead>
                     <TableHead>Role</TableHead>
+                    <TableHead>Employment</TableHead>
                     <TableHead>Department</TableHead>
                     <TableHead>Contact</TableHead>
                     <TableHead>Status</TableHead>
@@ -361,6 +387,9 @@ export default function EmployeesPage() {
                         <Badge className={getRoleBadgeColor(employee.role)}>
                           {employee.role}
                         </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <EmploymentTypeBadge type={(employee as { employmentType?: string }).employmentType} />
                       </TableCell>
                       <TableCell>
                         {employee.department?.name || 'No department'}

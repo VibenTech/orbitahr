@@ -1,0 +1,114 @@
+import { Router } from 'express';
+import type { Request, Response } from 'express';
+import { randomUUID } from 'crypto';
+import { authenticateToken, requireHR } from '../middleware/auth';
+import { body, param, query } from 'express-validator';
+import { validateRequest } from '../middleware/validation';
+
+const router = Router();
+router.use(authenticateToken);
+
+function db(req: Request) {
+  return (req as any).db as any;
+}
+function uid(req: Request) {
+  return req.user!.userId;
+}
+function role(req: Request): string {
+  return (req.user as any)?.role ?? 'EMPLOYEE';
+}
+
+function parseDay(isoDate: string): Date {
+  const [y, m, d] = isoDate.split('-').map((x) => parseInt(x, 10));
+  return new Date(Date.UTC(y, m - 1, d));
+}
+
+/** GET /api/shifts?weekStart=YYYY-MM-DD&userId= optional (HR only) */
+router.get(
+  '/',
+  [query('weekStart').matches(/^\d{4}-\d{2}-\d{2}$/), validateRequest],
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const weekStart = req.query.weekStart as string;
+      const start = parseDay(weekStart);
+      const end = new Date(start);
+      end.setUTCDate(start.getUTCDate() + 6);
+
+      let targetUserId = uid(req);
+      const qUser = req.query.userId as string | undefined;
+      if (qUser && ['ADMIN', 'HR'].includes(role(req))) {
+        targetUserId = qUser;
+      }
+
+      const rows = await db(req).workShift.findMany({
+        where: { userId: targetUserId, workDate: { gte: start, lte: end } },
+        orderBy: { workDate: 'asc' },
+      });
+      res.json({ success: true, data: rows, meta: { weekStart, userId: targetUserId } });
+    } catch (e) {
+      res.status(500).json({
+        success: false,
+        message: e instanceof Error ? e.message : 'Failed',
+      });
+    }
+  },
+);
+
+router.post(
+  '/',
+  requireHR as any,
+  [
+    body('userId').notEmpty(),
+    body('workDate').matches(/^\d{4}-\d{2}-\d{2}$/),
+    body('startTime').matches(/^\d{2}:\d{2}$/),
+    body('endTime').matches(/^\d{2}:\d{2}$/),
+    body('label').optional().isString(),
+    validateRequest,
+  ],
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const day = parseDay(req.body.workDate as string);
+      const row = await db(req).workShift.upsert({
+        where: {
+          userId_workDate: { userId: req.body.userId as string, workDate: day },
+        },
+        create: {
+          id: randomUUID(),
+          userId: req.body.userId as string,
+          workDate: day,
+          startTime: req.body.startTime as string,
+          endTime: req.body.endTime as string,
+          label: req.body.label ?? null,
+        },
+        update: {
+          startTime: req.body.startTime as string,
+          endTime: req.body.endTime as string,
+          label: req.body.label ?? null,
+        },
+      });
+      res.status(201).json({ success: true, data: row });
+    } catch (e) {
+      res.status(500).json({
+        success: false,
+        message: e instanceof Error ? e.message : 'Failed to save shift',
+      });
+    }
+  },
+);
+
+router.delete(
+  '/:id',
+  requireHR as any,
+  param('id').notEmpty(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      await db(req).workShift.delete({ where: { id: req.params.id as string } });
+      res.json({ success: true, data: null });
+    } catch {
+      res.status(404).json({ success: false, message: 'Not found' });
+    }
+  },
+);
+
+export default router;
