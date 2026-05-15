@@ -2,7 +2,7 @@
  * Tenant feature flags persisted on the master tenant row (platform API).
  * `id` is stored in DB; `label` (and optional `hint`) are for Admin Web only.
  */
-export const TENANT_FEATURE_OPTIONS = [
+const TENANT_FEATURE_OPTIONS_RAW = [
   { id: 'dev-test', label: 'Dev tests' },
   { id: 'assets', label: 'Assets' },
   { id: 'attendance', label: 'Attendance' },
@@ -17,9 +17,16 @@ export const TENANT_FEATURE_OPTIONS = [
   },
   { id: 'communication', label: 'Communication' },
   { id: 'projects', label: 'Projects' },
-] as const satisfies ReadonlyArray<{ id: string; label: string; hint?: string }>;
+] as const;
 
-export type TenantFeatureId = (typeof TENANT_FEATURE_OPTIONS)[number]['id'];
+export type TenantFeatureId = (typeof TENANT_FEATURE_OPTIONS_RAW)[number]['id'];
+
+/** Use this export in UI; optional `hint` is modeled explicitly so consumers can use `opt.hint`. */
+export const TENANT_FEATURE_OPTIONS: ReadonlyArray<{
+  id: TenantFeatureId;
+  label: string;
+  hint?: string;
+}> = TENANT_FEATURE_OPTIONS_RAW;
 
 /** Ordered ids for payloads and “enable all”. */
 export const TENANT_FEATURE_IDS: TenantFeatureId[] = TENANT_FEATURE_OPTIONS.map((o) => o.id);

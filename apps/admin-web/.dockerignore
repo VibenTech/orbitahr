@@ -1,0 +1,15 @@
+# Dependencies — Dockerfile installs via bun install; copying host tree breaks COPY . .
+node_modules
+
+# Next.js output — must be produced inside the image
+.next
+out
+
+# Local env and tooling
+.env*
+.git
+.gitignore
+
+# Misc
+*.md
+.DS_Store
