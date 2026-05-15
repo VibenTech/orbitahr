@@ -1,4 +1,5 @@
 import { PrismaClient, Prisma } from '@prisma/tenant-client';
+import { ensureResendSuccess } from '../lib/resend-result';
 import type { ApiResponse, PaginatedResponse } from '../types';
 
 
@@ -750,6 +751,7 @@ export class PayrollService {
           },
         ],
       });
+      ensureResendSuccess(emailResult, '[payrollService] payslip');
 
       console.log(`Payroll email sent to ${payroll.user.email} for ${monthName} ${payroll.year} (ID: ${emailResult.data?.id})`);
 
@@ -1067,9 +1069,10 @@ export class PayrollService {
             from: process.env.RESEND_FROM_EMAIL || 'noreply@worksyncpro.systems',
             to: payroll.user.email,
             subject: subject,
-            html: emailHtml
+            html: emailHtml,
           });
 
+          ensureResendSuccess(emailResult, '[payrollService] payslip-batch');
           emailsSent++;
           console.log(`Payroll email sent to ${payroll.user.email} for ${monthName} ${targetYear} (ID: ${emailResult.data?.id})`);
         } catch (error) {

@@ -258,6 +258,8 @@ export async function assignAsset(id: string, data: AssignAssetData, assignedByI
       emailService
         .sendAssetAssigned(assignee.email, assignee.firstName, updated.name, updated.assetTag)
         .catch((err) => console.error('[assetService] assignment notify email failed:', err));
+    } else {
+      console.warn('[assetService] assignment notify skipped — assignee has no email', assignee?.id ?? '(unknown)');
     }
   }).catch((err) =>
     console.error('[assetService] assignment notify setup failed:', err),

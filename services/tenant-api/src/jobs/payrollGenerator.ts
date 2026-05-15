@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@prisma/tenant-client';
+import { ensureResendSuccess } from '../lib/resend-result';
 import { PayrollSettingsService } from '../services/payrollSettingsService';
 import { PayrollService } from '../services/payrollService';
 import { Resend } from 'resend';
@@ -102,12 +103,13 @@ export class PayrollGenerator {
 
       for (const user of notificationUsers) {
         try {
-          await this.resend.emails.send({
+          const sendResult = await this.resend.emails.send({
             from: process.env['RESEND_FROM_EMAIL'] || 'noreply@worksyncpro.systems',
             to: user.email,
             subject,
             html,
           });
+          ensureResendSuccess(sendResult, '[payrollGenerator]');
         } catch (error) {
           console.error(`Failed to send notification to ${user.email}:`, error);
         }

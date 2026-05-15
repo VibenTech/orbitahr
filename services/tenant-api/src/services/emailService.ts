@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import { ensureResendSuccess } from '../lib/resend-result';
 import { config } from '../config/server';
 
 class EmailService {
@@ -17,7 +18,8 @@ class EmailService {
   private async send(to: string, subject: string, html: string): Promise<void> {
     try {
       const client = this.getClient();
-      await client.emails.send({ from: config.resendFromEmail, to, subject, html });
+      const result = await client.emails.send({ from: config.resendFromEmail, to, subject, html });
+      ensureResendSuccess(result, '[emailService]');
     } catch (err) {
       console.error('[emailService] Failed to send email:', err);
       throw err;
