@@ -30,7 +30,7 @@ export const generalLimiter = rateLimit({
 // Strict rate limiting for auth endpoints
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 50, // limit each IP to 5 requests per windowMs
+  max: 60, // 60 attempts per 15 min per IP (failed attempts only)
   message: {
     success: false,
     message: 'Too many authentication attempts, please try again later.',
@@ -43,7 +43,7 @@ export const authLimiter = rateLimit({
 // Moderate rate limiting for sensitive operations
 export const sensitiveLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 20, // limit each IP to 20 requests per windowMs
+  max: 100, // 100 requests per 15 min per IP
   message: {
     success: false,
     message: 'Too many requests for this operation, please try again later.',
@@ -55,7 +55,7 @@ export const sensitiveLimiter = rateLimit({
 // Loose rate limiting for general operations
 export const looseLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 200, // limit each IP to 200 requests per windowMs
+  max: 1000, // 1000 requests per 15 min per IP
   message: {
     success: false,
     message: 'Too many requests, please try again later.',

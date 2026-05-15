@@ -180,32 +180,26 @@ const ROUTE_PERMISSIONS: Record<string, string[]> = {
 // Public routes that don't require authentication
 const PUBLIC_ROUTES = ["/", "/login", "/signup", "/pricing", "/features", "/about", "/contact"]
 
+// Pure (non-hook) route access check — safe to call outside React render cycles
+export function checkRouteAccess(route: string, role: string | null | undefined): boolean {
+  if (!role) return false
+
+  const allowedRoles = ROUTE_PERMISSIONS[route]
+  if (allowedRoles) return allowedRoles.includes(role)
+
+  for (const [baseRoute, roles] of Object.entries(ROUTE_PERMISSIONS)) {
+    if (route.startsWith(baseRoute + '/')) return roles.includes(role)
+  }
+
+  if (PUBLIC_ROUTES.includes(route)) return true
+
+  return false
+}
+
 // Hook that takes route as parameter to avoid function creation in selector
 export const useCanAccessRoute = (route: string) => {
   const userRole = useUserRole()
-  
-  if (!userRole) return false
-
-  // Check exact route match first
-  const allowedRoles = ROUTE_PERMISSIONS[route]
-  if (allowedRoles) {
-    return allowedRoles.includes(userRole)
-  }
-
-  // Check if route starts with any allowed parent route (for dynamic routes)
-  for (const [baseRoute, roles] of Object.entries(ROUTE_PERMISSIONS)) {
-    if (route.startsWith(baseRoute + "/")) {
-      return roles.includes(userRole)
-    }
-  }
-
-  // For public routes that don't require authentication
-  if (PUBLIC_ROUTES.includes(route)) {
-    return true
-  }
-
-  // All other routes require authentication and proper role
-  return false
+  return checkRouteAccess(route, userRole)
 }
 export const useDashboardRoute = () => useNavigationStore((state) => {
   const { userRole } = state

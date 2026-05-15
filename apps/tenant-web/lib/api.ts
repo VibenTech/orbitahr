@@ -334,9 +334,28 @@ export interface LeaveTypeOption {
 }
 
 class ApiClient {
+  // Singleton refresh promise so concurrent 401s don't trigger multiple refresh calls
+  private refreshPromise: Promise<boolean> | null = null;
+
+  private async tryRefreshToken(): Promise<boolean> {
+    if (!this.refreshPromise) {
+      this.refreshPromise = fetch('/api/auth/refresh', {
+        method: 'POST',
+        credentials: 'same-origin',
+      })
+        .then((r) => r.ok)
+        .catch(() => false)
+        .finally(() => {
+          this.refreshPromise = null;
+        });
+    }
+    return this.refreshPromise;
+  }
+
   async request<T>(
     endpoint: string,
-    options: RequestInit = {}
+    options: RequestInit = {},
+    _isRetry = false,
   ): Promise<ApiResponse<T>> {
     const config: RequestInit = {
       ...options,
@@ -351,6 +370,22 @@ class ApiClient {
       const response = await fetch(endpoint, config);
 
       if (!response.ok) {
+        // On 401, attempt a silent token refresh then retry once.
+        // Skip if we are already on the login page or this is already a retry.
+        if (
+          response.status === 401 &&
+          !_isRetry &&
+          typeof window !== 'undefined' &&
+          !window.location.pathname.includes('/login')
+        ) {
+          const refreshed = await this.tryRefreshToken();
+          if (refreshed) {
+            return this.request<T>(endpoint, options, true);
+          }
+          redirectToLogin();
+          throw new Error('Session expired. Please log in again.');
+        }
+
         let errorMessage = `HTTP error! status: ${response.status}`;
         try {
           const errorData = await response.json();
@@ -359,13 +394,9 @@ class ApiClient {
           errorMessage = response.statusText || errorMessage;
         }
 
-        // 401 means session expired or never authenticated. The proxy returns
-        // 401 in both cases — only redirect when we're not already on /login
-        // (so failed login attempts surface their error in the form instead).
-        if (response.status === 401) {
-          if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
-            redirectToLogin();
-          }
+        // 401 on login page — let the form show the error
+        if (response.status === 401 && typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
+          redirectToLogin();
         }
 
         throw new Error(errorMessage);
@@ -1899,15 +1930,26 @@ class ApiClient {
       body: form,
     });
     if (!response.ok) {
+      if (response.status === 401 && typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
+        const refreshed = await this.tryRefreshToken();
+        if (refreshed) {
+          // Retry the upload once after refresh
+          const retryResponse = await fetch('/api/uploads', {
+            method: 'POST',
+            credentials: 'same-origin',
+            body: form,
+          });
+          if (retryResponse.ok) return retryResponse.json();
+        }
+        redirectToLogin();
+        throw new Error('Session expired. Please log in again.');
+      }
       let errorMessage = `HTTP error! status: ${response.status}`;
       try {
         const errorData = await response.json();
         errorMessage = errorData.message || errorMessage;
       } catch {
         errorMessage = response.statusText || errorMessage;
-      }
-      if (response.status === 401 && typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
-        redirectToLogin();
       }
       throw new Error(errorMessage);
     }

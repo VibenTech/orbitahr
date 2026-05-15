@@ -3,7 +3,7 @@
 import { useEffect } from "react"
 import { useRouter, usePathname } from "next/navigation"
 import { useUser, useIsAuthenticated, useIsInitialized } from "@/lib/stores/auth-store"
-import { useCanAccessRoute } from "@/lib/stores/navigation-store"
+import { checkRouteAccess } from "@/lib/stores/navigation-store"
 import { Card, CardContent } from "@/components/ui/card"
 import { Loader2 } from "lucide-react"
 
@@ -18,7 +18,11 @@ export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) 
   const isInitialized = useIsInitialized()
   const router = useRouter()
   const pathname = usePathname()
-  const canAccessRoute = useCanAccessRoute(pathname)
+
+  // Use the auth store's user role directly so we don't depend on the navigation
+  // store's userRole (which is set asynchronously and may still be null when this
+  // component first renders, causing a spurious redirect to /dashboard).
+  const canAccessRoute = checkRouteAccess(pathname, user?.role)
 
   useEffect(() => {
     if (!isInitialized) return
@@ -29,7 +33,6 @@ export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) 
     }
 
     if (user && requiredRole && !requiredRole.includes(user.role)) {
-      // Redirect to dashboard if user doesn't have required role
       router.push("/dashboard")
       return
     }

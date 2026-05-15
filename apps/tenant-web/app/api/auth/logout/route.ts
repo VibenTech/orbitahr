@@ -20,6 +20,7 @@ export async function POST() {
   }
 
   cookieStore.delete('auth_token');
+  cookieStore.delete('refresh_token');
   cookieStore.delete('tenant_slug');
   return NextResponse.json({ success: true });
 }

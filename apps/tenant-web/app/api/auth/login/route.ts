@@ -70,6 +70,21 @@ export async function POST(req: NextRequest) {
     maxAge: 60 * 60 * 24 * 30,
   });
 
+  // Capture the refresh token set by the backend and store it in a Next.js cookie
+  const setCookieHeader = upstream.headers.get('set-cookie');
+  if (setCookieHeader) {
+    const match = setCookieHeader.match(/refreshToken=([^;]+)/);
+    if (match) {
+      cookieStore.set('refresh_token', match[1], {
+        httpOnly: true,
+        secure: isProd,
+        sameSite: 'strict',
+        path: '/',
+        maxAge: 60 * 60 * 24 * 7,
+      });
+    }
+  }
+
   return NextResponse.json({
     success: true,
     message: data.message,
