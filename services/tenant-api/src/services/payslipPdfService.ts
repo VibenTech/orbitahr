@@ -32,7 +32,8 @@ export function generatePayslipPdfBuffer(input: PayslipPdfInput): Promise<Buffer
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
-    const c = doc as PDFDocument & { fillColor: (color: string) => PDFDocument };
+    type PdfDoc = InstanceType<typeof PDFDocument>;
+    const c = doc as PdfDoc & { fillColor: (color: string) => PdfDoc };
 
     doc.fontSize(18).text('Payslip', { continued: false });
     doc.moveDown(0.3);
