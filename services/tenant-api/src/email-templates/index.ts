@@ -1,0 +1,8 @@
+export { renderAssetAssignedEmail } from './asset-assigned';
+export { renderInterviewScheduledEmail } from './interview-scheduled';
+export { renderInviteEmail } from './invite';
+export { renderLeaveApprovedEmail } from './leave-approved';
+export { renderLeaveRejectedEmail } from './leave-rejected';
+export { renderPasswordResetEmail } from './password-reset';
+export { renderPayslipReadyEmail } from './payslip-ready';
+export { renderTaskAssignedEmail } from './task-assigned';

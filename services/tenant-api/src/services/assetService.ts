@@ -1,4 +1,11 @@
 import type { PrismaClient } from '@prisma/tenant-client';
+import { config } from '../config/server';
+
+function assetsPortalUrl(): string | undefined {
+  const raw = config.frontendUrl.split(',')[0]?.trim();
+  if (!raw) return undefined;
+  return `${raw.replace(/\/$/, '')}/assets`;
+}
 
 export interface CreateAssetData {
   name: string;
@@ -256,7 +263,7 @@ export async function assignAsset(id: string, data: AssignAssetData, assignedByI
     const assignee = (updated as any).assignedTo;
     if (assignee?.email) {
       emailService
-        .sendAssetAssigned(assignee.email, assignee.firstName, updated.name, updated.assetTag)
+        .sendAssetAssigned(assignee.email, assignee.firstName, updated.name, updated.assetTag, assetsPortalUrl())
         .catch((err) => console.error('[assetService] assignment notify email failed:', err));
     } else {
       console.warn('[assetService] assignment notify skipped — assignee has no email', assignee?.id ?? '(unknown)');
