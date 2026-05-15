@@ -8,6 +8,7 @@
 import { Router } from 'express';
 import { authenticateToken, requireAdmin, requireHR, requireManagerOrAdmin } from '../middleware/auth';
 import * as assetController from '../controllers/assetController';
+import { looseLimiter } from '../middleware/rateLimiting';
 
 const router = Router();
 
@@ -29,7 +30,7 @@ const router = Router();
  *       404:
  *         description: Asset not found
  */
-router.get('/public/tag/:assetTag', assetController.getAssetPublic);
+router.get('/public/tag/:assetTag', looseLimiter as any, assetController.getAssetPublic);
 
 router.use(authenticateToken as any);
 

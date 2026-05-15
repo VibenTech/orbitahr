@@ -79,7 +79,6 @@ export function SortableTaskCard({ task, columnId, onTaskClick }: SortableTaskCa
       onClick={(e) => {
         e.stopPropagation();
         if (onTaskClick) {
-          console.log('SortableTaskCard clicked:', task);
           onTaskClick(task);
         }
       }}

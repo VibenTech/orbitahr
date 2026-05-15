@@ -43,6 +43,13 @@ export function StoreProvider({ children }: StoreProviderProps) {
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
   }, [isInitialized, refreshPermissions])
 
+  // Force logout if user has not completed onboarding via invite link
+  useEffect(() => {
+    if (isInitialized && user && user.isOnboarded === false) {
+      void useAuthStore.getState().logout()
+    }
+  }, [isInitialized, user])
+
   // Update navigation store when user changes
   useEffect(() => {
     if (user && user.role) {

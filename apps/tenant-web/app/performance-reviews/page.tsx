@@ -5,22 +5,178 @@ import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 import { apiClient } from "@/lib/api"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useUser } from "@/lib/stores/auth-store"
 import { useEmployees } from "@/lib/hooks/use-employees"
+import { CheckCircle2, Clock, Loader2, Star } from "lucide-react"
+
+function cycleStatusBadge(status: string) {
+  if (status === "ACTIVE") return <Badge className="bg-emerald-500/15 text-emerald-700 border-emerald-300/40 dark:text-emerald-300">{status}</Badge>
+  if (status === "CLOSED") return <Badge variant="secondary">{status}</Badge>
+  return <Badge variant="outline">{status}</Badge>
+}
+
+function relationshipLabel(rel: string) {
+  return rel.replace(/_/g, " ")
+}
+
+function CompleteReviewDialog({
+  assignment,
+  open,
+  onClose,
+  onDone,
+}: {
+  assignment: any
+  open: boolean
+  onClose: () => void
+  onDone: () => void
+}) {
+  const [strengths, setStrengths] = useState("")
+  const [improvements, setImprovements] = useState("")
+  const [rating, setRating] = useState(3)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  function reset() {
+    setStrengths("")
+    setImprovements("")
+    setRating(3)
+    setError(null)
+  }
+
+  function handleClose() {
+    reset()
+    onClose()
+  }
+
+  function handleSubmit() {
+    setBusy(true)
+    setError(null)
+    void apiClient
+      .submitPerformanceReview(assignment.id, {
+        strengths,
+        improvements,
+        overallRating: rating,
+      })
+      .then((r) => {
+        if (r.success) {
+          reset()
+          onDone()
+          onClose()
+        } else {
+          setError(r.message || "Failed to submit review")
+        }
+      })
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setBusy(false))
+  }
+
+  if (!assignment) return null
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose() }}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>
+            Complete review — {assignment.subject?.firstName} {assignment.subject?.lastName}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 pt-1">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span className="font-medium text-foreground">{relationshipLabel(assignment.relationship)}</span>
+            {assignment.cycle?.name && (
+              <span>· {assignment.cycle.name}</span>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>Overall rating</Label>
+            <div className="flex gap-1.5">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setRating(n)}
+                  className={`flex items-center gap-1 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
+                    rating === n
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+                  }`}
+                >
+                  <Star className={`h-3.5 w-3.5 ${rating >= n ? "fill-current" : ""}`} />
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="strengths">Strengths</Label>
+            <Textarea
+              id="strengths"
+              placeholder="What does this person do well?"
+              value={strengths}
+              onChange={(e) => setStrengths(e.target.value)}
+              rows={3}
+              disabled={busy}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="improvements">Areas for improvement</Label>
+            <Textarea
+              id="improvements"
+              placeholder="What could they improve?"
+              value={improvements}
+              onChange={(e) => setImprovements(e.target.value)}
+              rows={3}
+              disabled={busy}
+            />
+          </div>
+
+          {error && <p className="text-sm text-destructive">{error}</p>}
+
+          <div className="flex justify-end gap-2 pt-1">
+            <Button type="button" variant="outline" onClick={handleClose} disabled={busy}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={handleSubmit} disabled={busy}>
+              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Submit review
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
 
 function PerformanceContent() {
   const user = useUser()
   const isHr = user?.role === "HR" || user?.role === "ADMIN"
+  const isManager = user?.role === "MANAGER"
+  const isEmployeeOrManager = !isHr
+
   const [assignments, setAssignments] = useState<any[]>([])
   const [cycles, setCycles] = useState<any[]>([])
   const [goals, setGoals] = useState<any[]>([])
   const [scales, setScales] = useState<any[]>([])
   const [msg, setMsg] = useState<string | null>(null)
   const { data: employees = [] } = useEmployees({ limit: 300 })
+
+  const [selectedAssignment, setSelectedAssignment] = useState<any>(null)
+  const [reviewDialogOpen, setReviewDialogOpen] = useState(false)
 
   const load = useCallback(() => {
     void apiClient.listPerformanceCycles().then((r) => {
@@ -43,6 +199,9 @@ function PerformanceContent() {
   useEffect(() => {
     load()
   }, [load])
+
+  const pendingAssignments = assignments.filter((a) => a.status === "PENDING" && !a.response?.submittedAt)
+  const completedAssignments = assignments.filter((a) => a.status === "SUBMITTED" || a.response?.submittedAt)
 
   const [scaleName, setScaleName] = useState("")
   const [scaleLevelsJson, setScaleLevelsJson] = useState(
@@ -70,17 +229,196 @@ function PerformanceContent() {
 
   return (
     <div className="container max-w-4xl py-8 space-y-6">
-      <h1 className="text-2xl font-semibold">Performance reviews</h1>
+      <div>
+        <h1 className="text-2xl font-semibold">Performance reviews</h1>
+        {pendingAssignments.length > 0 && (
+          <p className="text-sm text-muted-foreground mt-1">
+            You have{" "}
+            <span className="font-medium text-foreground">{pendingAssignments.length}</span>{" "}
+            pending review{pendingAssignments.length !== 1 ? "s" : ""} to complete.
+          </p>
+        )}
+      </div>
       {msg && <p className="text-destructive text-sm">{msg}</p>}
 
       <Tabs defaultValue="reviews" className="w-full">
         <TabsList className="flex flex-wrap h-auto gap-1">
-          <TabsTrigger value="reviews">My reviews</TabsTrigger>
+          <TabsTrigger value="reviews" className="relative">
+            My reviews
+            {pendingAssignments.length > 0 && (
+              <span className="ml-1.5 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
+                {pendingAssignments.length}
+              </span>
+            )}
+          </TabsTrigger>
           <TabsTrigger value="360-summary">360 summary</TabsTrigger>
           <TabsTrigger value="goals">Goals</TabsTrigger>
           {isHr ? <TabsTrigger value="hr">HR &amp; cycles</TabsTrigger> : null}
           {isHr ? <TabsTrigger value="360-cockpit">360 matrix</TabsTrigger> : null}
         </TabsList>
+
+        <TabsContent value="reviews" className="mt-4 space-y-4">
+          {/* Cycles overview */}
+          {cycles.length > 0 && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base">Active review cycles</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="divide-y divide-border">
+                  {cycles.map((c) => (
+                    <div key={c.id} className="flex items-center justify-between py-2.5 gap-3">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="text-sm font-medium">{c.name}</p>
+                          {cycleStatusBadge(c.status)}
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {new Date(c.startsAt).toLocaleDateString()} – {new Date(c.endsAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                      {isHr && c._count?.assignments != null && (
+                        <div className="text-right flex-shrink-0">
+                          <p className="text-sm font-semibold">{c._count.assignments}</p>
+                          <p className="text-xs text-muted-foreground">assignments</p>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {!cycles.length && (
+                  <p className="text-sm text-muted-foreground">No cycles yet.</p>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Pending assignments */}
+          {isEmployeeOrManager && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-amber-500" />
+                  Pending reviews
+                  {pendingAssignments.length > 0 && (
+                    <Badge variant="destructive" className="text-xs">
+                      {pendingAssignments.length}
+                    </Badge>
+                  )}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {pendingAssignments.length === 0 ? (
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                    All reviews completed — great work!
+                  </div>
+                ) : (
+                  <div className="divide-y divide-border">
+                    {pendingAssignments.map((a) => (
+                      <div key={a.id} className="flex items-center justify-between py-3 gap-3">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium">
+                            {a.subject?.firstName} {a.subject?.lastName}
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            {relationshipLabel(a.relationship)}
+                            {a.cycle?.name ? ` · ${a.cycle.name}` : ""}
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setSelectedAssignment(a)
+                            setReviewDialogOpen(true)
+                          }}
+                        >
+                          Complete review
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* HR pending assignments inline */}
+          {isHr && pendingAssignments.length > 0 && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-amber-500" />
+                  My pending reviews
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="divide-y divide-border">
+                  {pendingAssignments.map((a) => (
+                    <div key={a.id} className="flex items-center justify-between py-3 gap-3">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium">
+                          {a.subject?.firstName} {a.subject?.lastName}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {relationshipLabel(a.relationship)}
+                          {a.cycle?.name ? ` · ${a.cycle.name}` : ""}
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setSelectedAssignment(a)
+                          setReviewDialogOpen(true)
+                        }}
+                      >
+                        Complete review
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Completed assignments */}
+          {completedAssignments.length > 0 && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                  Completed reviews
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="divide-y divide-border">
+                  {completedAssignments.map((a) => (
+                    <div key={a.id} className="flex items-center gap-3 py-2.5">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium">
+                          {a.subject?.firstName} {a.subject?.lastName}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {relationshipLabel(a.relationship)}
+                          {a.cycle?.name ? ` · ${a.cycle.name}` : ""}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        {a.response?.overallRating && (
+                          <span className="flex items-center gap-0.5">
+                            <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                            {a.response.overallRating}/5
+                          </span>
+                        )}
+                        <Badge variant="secondary" className="text-[10px]">Submitted</Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
 
         <TabsContent value="360-summary" className="mt-4 space-y-4">
           <Card>
@@ -101,7 +439,7 @@ function PerformanceContent() {
                     </option>
                   ))}
                 </select>
-                {isHr || user?.role === "MANAGER" ? (
+                {isHr || isManager ? (
                   <select
                     className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                     value={summarySubject}
@@ -131,7 +469,7 @@ function PerformanceContent() {
                   onClick={() => {
                     let sid: string | undefined
                     if (isHr) sid = summarySubject
-                    else if (user?.role === "MANAGER") sid = summarySubject || user?.id
+                    else if (isManager) sid = summarySubject || user?.id
                     else sid = user?.id
                     if (!summaryCycle || !sid) return
                     setSummaryLoading(true)
@@ -203,47 +541,6 @@ function PerformanceContent() {
                   ))}
                 </div>
               )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="reviews" className="mt-4 space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Active cycles</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ul className="text-sm space-y-1">
-                {cycles.map((c) => (
-                  <li key={c.id}>
-                    {c.name} — {c.status} ({new Date(c.startsAt).toLocaleDateString()} –{" "}
-                    {new Date(c.endsAt).toLocaleDateString()})
-                    {c._count?.assignments != null ? ` · ${c._count.assignments} assignments` : ""}
-                  </li>
-                ))}
-                {!cycles.length && <li className="text-muted-foreground">No cycles yet.</li>}
-              </ul>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>My review assignments (360° incl. manager &amp; self)</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {assignments.map((a) => (
-                <div key={a.id} className="border border-border rounded-md p-3 space-y-2">
-                  <p className="text-sm font-medium">
-                    {a.subject?.firstName} {a.subject?.lastName} · {a.relationship} · {a.status}
-                  </p>
-                  {a.response?.submittedAt ? (
-                    <p className="text-xs text-muted-foreground">Submitted</p>
-                  ) : (
-                    <ReviewForm assignmentId={a.id} onDone={load} />
-                  )}
-                </div>
-              ))}
-              {!assignments.length && <p className="text-sm text-muted-foreground">No assignments.</p>}
             </CardContent>
           </Card>
         </TabsContent>
@@ -597,61 +894,16 @@ function PerformanceContent() {
           </TabsContent>
         ) : null}
       </Tabs>
-    </div>
-  )
-}
 
-function ReviewForm({ assignmentId, onDone }: { assignmentId: string; onDone: () => void }) {
-  const [strengths, setStrengths] = useState("")
-  const [improvements, setImprovements] = useState("")
-  const [rating, setRating] = useState(3)
-  const [busy, setBusy] = useState(false)
-
-  return (
-    <div className="space-y-2">
-      <p className="text-xs text-muted-foreground">Overall rating</p>
-      <div className="flex flex-wrap gap-1">
-        {[1, 2, 3, 4, 5].map((n) => (
-          <Button
-            key={n}
-            type="button"
-            size="sm"
-            variant={rating === n ? "default" : "outline"}
-            onClick={() => setRating(n)}
-          >
-            {n}
-          </Button>
-        ))}
-      </div>
-      <Textarea
-        placeholder="Strengths"
-        value={strengths}
-        onChange={(e) => setStrengths(e.target.value)}
-        rows={2}
-      />
-      <Textarea
-        placeholder="Areas for improvement"
-        value={improvements}
-        onChange={(e) => setImprovements(e.target.value)}
-        rows={2}
-      />
-      <Button
-        size="sm"
-        disabled={busy}
-        onClick={() => {
-          setBusy(true)
-          void apiClient
-            .submitPerformanceReview(assignmentId, {
-              strengths,
-              improvements,
-              overallRating: rating,
-            })
-            .then(() => onDone())
-            .finally(() => setBusy(false))
+      <CompleteReviewDialog
+        assignment={selectedAssignment}
+        open={reviewDialogOpen}
+        onClose={() => {
+          setReviewDialogOpen(false)
+          setSelectedAssignment(null)
         }}
-      >
-        Submit
-      </Button>
+        onDone={load}
+      />
     </div>
   )
 }

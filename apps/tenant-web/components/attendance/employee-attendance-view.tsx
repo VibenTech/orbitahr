@@ -694,7 +694,6 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                     type="button"
                     variant={location === "office" ? "default" : "outline"}
                     onClick={() => {
-                      console.log('Setting location to office')
                       setLocation("office")
                     }}
                     disabled={currentStatus === "checked_out"}
@@ -706,7 +705,6 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                     type="button"
                     variant={location === "remote" ? "default" : "outline"}
                     onClick={() => {
-                      console.log('Setting location to remote')
                       if (attendanceRules && !attendanceRules.remoteWorkAllowed) {
                         toast.error("Remote work is not allowed by your company's attendance policy.")
                         return

@@ -189,7 +189,9 @@ export function NotificationsPopover() {
                 </Button>
               </div>
             ) : notifications.length === 0 ? (
-              <div className="px-3 py-10 text-center text-sm text-muted-foreground">No notifications yet</div>
+              <div className="py-8 text-center text-sm text-muted-foreground">
+                You're all caught up
+              </div>
             ) : (
               notifications.map((n, i) => {
                 const Icon = iconFor(n.type)

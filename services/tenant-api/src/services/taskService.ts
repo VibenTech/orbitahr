@@ -1,11 +1,15 @@
 import type { PrismaClient } from '@prisma/tenant-client';
 import type { ApiResponse } from '../types';
+import { NotificationService } from './notificationService';
+
+const notificationService = new NotificationService();
 
 export interface CreateTaskData {
   title: string;
   description?: string;
   status?: string;   // free-text, matches a kanbanColumn.id
   priority?: string;
+  storyPoints?: number | null;
   dueDate?: string;
   projectId: string;
   assignedUserIds?: string[];
@@ -16,6 +20,7 @@ export interface UpdateTaskData {
   description?: string;
   status?: string;   // free-text
   priority?: string;
+  storyPoints?: number | null;
   dueDate?: string | null;
   assignedUserIds?: string[];
 }
@@ -104,6 +109,7 @@ export class TaskService {
         description: data.description,
         status: (data.status ?? 'TODO') as any,
         priority: (data.priority ?? 'MEDIUM') as any,
+        storyPoints: data.storyPoints ?? null,
         dueDate: data.dueDate ? new Date(data.dueDate) : null,
         projectId: data.projectId,
         createdById,
@@ -130,6 +136,10 @@ export class TaskService {
           emailService.sendTaskAssigned(assignee.email, assignee.firstName, data.title, project.name, dueDate).catch(() => null);
         }
       }).catch(() => null);
+
+      data.assignedUserIds.forEach((uid) => {
+        notificationService.create(uid, 'Task assigned', `You have been assigned: "${data.title}"`, db).catch(() => {});
+      });
     }
 
     return { success: true, message: 'Task created successfully', data: task };
@@ -189,6 +199,10 @@ export class TaskService {
           data: data.assignedUserIds.map((userId) => ({ taskId, userId })),
           skipDuplicates: true,
         });
+
+        data.assignedUserIds.forEach((uid) => {
+          notificationService.create(uid, 'Task assigned', `You have been assigned: "${existing.title}"`, db).catch(() => {});
+        });
       }
     }
 
@@ -199,6 +213,7 @@ export class TaskService {
         ...(data.description !== undefined && { description: data.description }),
         ...(data.status !== undefined && { status: data.status as any }),
         ...(data.priority !== undefined && { priority: data.priority as any }),
+        ...(data.storyPoints !== undefined && { storyPoints: data.storyPoints }),
         ...(data.dueDate !== undefined && {
           dueDate: data.dueDate ? new Date(data.dueDate) : null,
         }),

@@ -14,6 +14,7 @@ datasource db {
 enum PlanType {
   FREE
   STARTER
+  PROFESSIONAL
   GROWTH
   ENTERPRISE
 }

@@ -1,6 +1,9 @@
 import { PrismaClient, Prisma } from '@prisma/tenant-client';
 import { ensureResendSuccess } from '../lib/resend-result';
 import type { ApiResponse, PaginatedResponse } from '../types';
+import { NotificationService } from './notificationService';
+
+const notificationService = new NotificationService();
 
 
 export interface CreatePayrollData {
@@ -384,6 +387,16 @@ export class PayrollService {
             p.payslipUrl ?? undefined,
           ).catch(() => null);
         }).catch(() => null);
+
+        if (data.status === 'PROCESSED') {
+          const p = updatedPayroll as any;
+          notificationService.create(
+            existingPayroll.userId,
+            'Payroll processed',
+            `Your payroll for ${p.month}/${p.year} has been processed.`,
+            db,
+          ).catch(() => {});
+        }
       }
 
       return {

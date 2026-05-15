@@ -94,9 +94,6 @@ export function RichTextEditor({
     // This is a more aggressive approach - convert paragraphs that look like headers
     processedHtml = processedHtml.replace(/<p[^>]*>(HELLO|hello2|test|title|heading)[^<]*<\/p>/gi, '<h2>$1</h2>');
     
-    console.log('Original HTML:', html);
-    console.log('Processed HTML:', processedHtml);
-    
     return processedHtml;
   };
 

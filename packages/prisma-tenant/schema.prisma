@@ -905,6 +905,7 @@ model Task {
   status      String        @default("TODO")
   // Free-text priority — matches a taskPriority.id on the parent project
   priority    String        @default("MEDIUM")
+  storyPoints Int?          @map("story_points")
   dueDate     DateTime?
   projectId   String
   createdById String

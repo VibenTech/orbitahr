@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
-import { CheckCircle2, Loader2, Mail, MapPin, Phone, Clock } from "lucide-react"
+import { CheckCircle2, Loader2, Mail, Phone, Clock } from "lucide-react"
 import Link from "next/link"
 
 export default function ContactPage() {
@@ -182,38 +182,24 @@ export default function ContactPage() {
                     </div>
                     <div>
                       <h3 className="font-serif font-semibold">Email</h3>
-                      <p className="text-muted-foreground">support@worksyncpro.com</p>
+                      <p className="text-muted-foreground">{process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'support@worksyncpro.com'}</p>
                     </div>
                   </CardContent>
                 </Card>
 
-                <Card className="border-0 shadow-sm">
-                  <CardContent className="flex items-center space-x-4 p-6">
-                    <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
-                      <Phone className="h-6 w-6 text-primary" />
-                    </div>
-                    <div>
-                      <h3 className="font-serif font-semibold">Phone</h3>
-                      <p className="text-muted-foreground">+1 (555) 123-4567</p>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card className="border-0 shadow-sm">
-                  <CardContent className="flex items-center space-x-4 p-6">
-                    <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
-                      <MapPin className="h-6 w-6 text-primary" />
-                    </div>
-                    <div>
-                      <h3 className="font-serif font-semibold">Office</h3>
-                      <p className="text-muted-foreground">
-                        123 Business Ave, Suite 100
-                        <br />
-                        San Francisco, CA 94105
-                      </p>
-                    </div>
-                  </CardContent>
-                </Card>
+                {process.env.NEXT_PUBLIC_SUPPORT_PHONE && (
+                  <Card className="border-0 shadow-sm">
+                    <CardContent className="flex items-center space-x-4 p-6">
+                      <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
+                        <Phone className="h-6 w-6 text-primary" />
+                      </div>
+                      <div>
+                        <h3 className="font-serif font-semibold">Phone</h3>
+                        <p className="text-muted-foreground">{process.env.NEXT_PUBLIC_SUPPORT_PHONE}</p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
 
                 <Card className="border-0 shadow-sm">
                   <CardContent className="flex items-center space-x-4 p-6">

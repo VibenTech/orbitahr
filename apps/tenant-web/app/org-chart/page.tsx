@@ -4,8 +4,9 @@ import { useEffect, useMemo, useState } from "react"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 import { apiClient } from "@/lib/api"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Building2, ChevronDown, ChevronRight, Minus, Plus, Search, Users } from "lucide-react"
+import { Building2, ChevronDown, Minus, Printer, Plus, Search, Users } from "lucide-react"
 
 interface Node {
   id: string
@@ -339,6 +340,15 @@ function OrgChartContent() {
               Clear
             </button>
           )}
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex items-center gap-1.5 text-xs print:hidden"
+            onClick={() => window.print()}
+          >
+            <Printer className="h-3.5 w-3.5" />
+            Export
+          </Button>
         </div>
 
         {/* Tree */}

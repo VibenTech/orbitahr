@@ -52,6 +52,10 @@ export default function GroupChatPage() {
   useEffect(() => {
     loadGroup()
     loadMessages()
+    const id = setInterval(() => {
+      if (document.visibilityState === 'visible') loadMessages({ skipMark: true })
+    }, 3000)
+    return () => clearInterval(id)
   }, [groupId])
 
   useEffect(() => {

@@ -51,7 +51,8 @@ export default function CommunicationHome() {
     })
     void apiClient.getCommunicationGroups().then((r) => {
       if (r.success && Array.isArray(r.data)) setGroups(r.data)
-    })
+      else setLoadErr(r.message || "Could not load groups")
+    }).catch(() => setLoadErr("Could not load groups"))
   }
 
   useEffect(() => {

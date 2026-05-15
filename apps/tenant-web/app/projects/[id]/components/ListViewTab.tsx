@@ -11,8 +11,11 @@ import {
   Flag,
   MessageSquare,
   Plus,
+  Trash2,
 } from "lucide-react"
-import { KanbanColumn, TaskPriorityConfig, useCreateTask, useDeleteTask, useProjectTasks } from "@/lib/hooks/use-tasks"
+import { KanbanColumn, TaskPriorityConfig, useCreateTask, useDeleteTask, useProjectTasks, taskKeys } from "@/lib/hooks/use-tasks"
+import { useQueryClient } from "@tanstack/react-query"
+import { apiClient } from "@/lib/api"
 import { TaskDetailModal } from "./TaskDetailModal"
 import { CreateTaskModal } from "./CreateTaskModal"
 
@@ -127,8 +130,22 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
   const sourceTasks = liveTasks.length > 0 ? liveTasks : tasks
   const deleteTask = useDeleteTask(projectId)
   const createTask = useCreateTask(projectId)
+  const queryClient = useQueryClient()
   const [selectedTask, setSelectedTask] = useState<any | null>(null)
   const [createTaskOpen, setCreateTaskOpen] = useState(false)
+  const [selectedTasks, setSelectedTasks] = useState<string[]>([])
+
+  const handleBulkDelete = async () => {
+    await Promise.all(selectedTasks.map(id => apiClient.deleteTask(id)))
+    queryClient.invalidateQueries({ queryKey: taskKeys.byProject(projectId) })
+    setSelectedTasks([])
+  }
+
+  const toggleTaskSelection = (taskId: string) => {
+    setSelectedTasks((prev) =>
+      prev.includes(taskId) ? prev.filter((id) => id !== taskId) : [...prev, taskId],
+    )
+  }
 
   const normalizedTasks = useMemo(
     () =>
@@ -177,8 +194,18 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
 
   return (
     <div className="space-y-4">
+      {selectedTasks.length > 0 && (
+        <div className="flex items-center gap-2 p-2 bg-muted rounded-md">
+          <span className="text-sm">{selectedTasks.length} selected</span>
+          <Button size="sm" variant="destructive" onClick={handleBulkDelete}>
+            <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setSelectedTasks([])}>Clear</Button>
+        </div>
+      )}
       <div className="overflow-hidden rounded-xl border border-border bg-surface-raised">
-        <div className="grid grid-cols-[1fr_100px_100px_120px_80px] gap-4 border-b border-border bg-surface-sunken px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <div className="grid grid-cols-[24px_1fr_100px_100px_120px_80px] gap-4 border-b border-border bg-surface-sunken px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <span />
           <span>Task</span>
           <span>Status</span>
           <span>Priority</span>
@@ -189,14 +216,20 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
         {normalizedTasks.map((task: any) => {
           const done = task.subtasksUi.filter((s: any) => s.completed).length
           const total = task.subtasksUi.length
+          const isChecked = selectedTasks.includes(task.id)
           return (
-            <button
+            <div
               key={task.id}
-              onClick={() => setSelectedTask(task)}
-              className="grid w-full grid-cols-[1fr_100px_100px_120px_80px] gap-4 border-b border-border px-5 py-3.5 text-left transition-colors last:border-b-0 hover:bg-accent/50"
-              type="button"
+              className="grid w-full grid-cols-[24px_1fr_100px_100px_120px_80px] gap-4 border-b border-border px-5 py-3.5 text-left transition-colors last:border-b-0 hover:bg-accent/50 items-center"
             >
-              <div className="flex min-w-0 items-center gap-3">
+              <input
+                type="checkbox"
+                checked={isChecked}
+                onChange={() => toggleTaskSelection(task.id)}
+                onClick={(e) => e.stopPropagation()}
+                className="h-4 w-4 cursor-pointer"
+              />
+              <div className="flex min-w-0 items-center gap-3 cursor-pointer" onClick={() => setSelectedTask(task)}>
                 {statusIcon[task.statusUi]}
                 <div className="min-w-0">
                   <div className="truncate text-sm font-medium text-foreground">{task.title}</div>
@@ -235,7 +268,7 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
               </div>
 
               <div className="flex items-center text-xs text-muted-foreground">{task.dueDateUi || "No due"}</div>
-            </button>
+            </div>
           )
         })}
 

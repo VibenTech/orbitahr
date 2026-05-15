@@ -76,10 +76,14 @@ app.set('trust proxy', Number(process.env['TRUST_PROXY_HOPS'] ?? '1') || 1);
 
 app.use(helmet());
 
+const publicJobsCorsOrigins: string[] | true = process.env['PUBLIC_JOBS_CORS_ORIGINS']
+  ? process.env['PUBLIC_JOBS_CORS_ORIGINS'].split(',').map((s) => s.trim())
+  : true;
+
 app.use(
   '/api/public/jobs',
   cors({
-    origin: true,
+    origin: publicJobsCorsOrigins,
     credentials: false,
     methods: ['GET', 'HEAD', 'POST', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Tenant-Slug', 'X-Job-Board-Apply-Secret'],

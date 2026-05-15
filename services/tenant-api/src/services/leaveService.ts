@@ -1,5 +1,8 @@
 import { PrismaClient, Prisma, LeaveStatus } from '@prisma/tenant-client';
 import type { ApiResponse, PaginatedResponse } from '../types';
+import { NotificationService } from './notificationService';
+
+const notificationService = new NotificationService();
 
 
 export interface CreateLeaveRequestData {
@@ -818,6 +821,8 @@ export class LeaveService {
           const end = leaveRequest.endDate.toDateString();
           emailService.sendLeaveApproved(user.email, user.firstName, leaveRequest.leaveTypeId, start, end).catch(() => null);
         }).catch((err) => console.warn('[email] sendLeaveApproved failed:', err));
+
+        notificationService.create(leaveRequest.userId, 'Leave request approved', 'Your leave request has been approved.', db).catch(() => {});
       }
 
       return {
@@ -928,6 +933,8 @@ export class LeaveService {
           leaveRequest.startDate.toDateString(), leaveRequest.endDate.toDateString(), rejectionReason,
         ).catch(() => null);
       }).catch(() => null);
+
+      notificationService.create(leaveRequest.userId, 'Leave request rejected', 'Your leave request has been rejected.', db).catch(() => {});
 
       return {
         success: true,

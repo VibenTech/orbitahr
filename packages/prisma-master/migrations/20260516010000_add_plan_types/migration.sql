@@ -1,0 +1,2 @@
+-- AlterEnum: add PROFESSIONAL value to PlanType
+ALTER TYPE "PlanType" ADD VALUE IF NOT EXISTS 'PROFESSIONAL';

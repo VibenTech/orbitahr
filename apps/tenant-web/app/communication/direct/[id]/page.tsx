@@ -45,6 +45,10 @@ export default function DirectChatPage() {
 
   useEffect(() => {
     load()
+    const id = setInterval(() => {
+      if (document.visibilityState === 'visible') load()
+    }, 3000)
+    return () => clearInterval(id)
   }, [otherUserId])
 
   useEffect(() => {

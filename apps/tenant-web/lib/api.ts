@@ -47,6 +47,7 @@ export interface User {
   dateOfBirth?: string;
   hireDate: string;
   isActive: boolean;
+  isOnboarded?: boolean;
   employmentType?: 'FULL_TIME' | 'PART_TIME' | 'CONTRACTOR' | 'INTERN';
   jobType?: 'ONSITE' | 'REMOTE' | 'HYBRID';
   workingHours?: number;
@@ -462,6 +463,27 @@ class ApiClient {
 
   async eraseMyData(): Promise<ApiResponse<any>> {
     return this.request('/api/auth/my-data', { method: 'DELETE' });
+  }
+
+  async forgotPassword(email: string): Promise<ApiResponse<any>> {
+    return this.request('/api/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  }
+
+  async resetPassword(token: string, newPassword: string): Promise<ApiResponse<any>> {
+    return this.request('/api/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ token, newPassword }),
+    });
+  }
+
+  async acceptInvite(token: string, newPassword: string, profileData: { firstName: string; lastName: string }): Promise<ApiResponse<any>> {
+    return this.request('/api/auth/accept-invite', {
+      method: 'POST',
+      body: JSON.stringify({ token, newPassword, ...profileData }),
+    });
   }
 
   async getAuditLogs(params?: Record<string, string | number>): Promise<ApiResponse<any>> {
@@ -1697,6 +1719,7 @@ class ApiClient {
     description?: string;
     status?: string;
     priority?: string;
+    storyPoints?: number | null;
     dueDate?: string;
     projectId: string;
     assignedUserIds?: string[];
@@ -1717,6 +1740,7 @@ class ApiClient {
       description?: string;
       status?: string;
       priority?: string;
+      storyPoints?: number | null;
       dueDate?: string | null;
       assignedUserIds?: string[];
       tags?: string[];
