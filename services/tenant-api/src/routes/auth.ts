@@ -70,6 +70,8 @@ router.get('/profile', authenticateToken, authController.getProfile);
 router.put('/profile', authenticateToken, authController.updateProfile);
 router.post('/change-password', authenticateToken, validateChangePassword, authController.changePassword);
 router.post('/logout', authenticateToken, authController.logout);
+router.get('/my-data', authenticateToken, authController.getMyData);
+router.delete('/my-data', authenticateToken, authController.eraseMyData);
 
 // ── Admin/HR only ─────────────────────────────────────────────────────────────
 

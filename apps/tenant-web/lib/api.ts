@@ -369,6 +369,40 @@ class ApiClient {
     });
   }
 
+  async getMyData(): Promise<ApiResponse<any>> {
+    return this.request('/api/auth/my-data');
+  }
+
+  async eraseMyData(): Promise<ApiResponse<any>> {
+    return this.request('/api/auth/my-data', { method: 'DELETE' });
+  }
+
+  async getAuditLogs(params?: Record<string, string | number>): Promise<ApiResponse<any>> {
+    const q = params ? '?' + new URLSearchParams(params as Record<string, string>).toString() : '';
+    return this.request(`/api/audit-logs${q}`);
+  }
+
+  async getAnnouncements(params?: { page?: number; limit?: number }): Promise<ApiResponse<any>> {
+    const q = params ? '?' + new URLSearchParams(params as any).toString() : '';
+    return this.request(`/api/announcements${q}`);
+  }
+
+  async createAnnouncement(data: { title: string; content: string; isPinned?: boolean; targetRole?: string | null; expiresAt?: string | null }): Promise<ApiResponse<any>> {
+    return this.request('/api/announcements', { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  async updateAnnouncement(id: string, data: Partial<{ title: string; content: string; isPinned: boolean; targetRole: string | null; expiresAt: string | null }>): Promise<ApiResponse<any>> {
+    return this.request(`/api/announcements/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+  }
+
+  async deleteAnnouncement(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/announcements/${id}`, { method: 'DELETE' });
+  }
+
+  async getUpcomingCelebrations(days = 30): Promise<ApiResponse<any>> {
+    return this.request(`/api/employees/upcoming-celebrations?days=${days}`);
+  }
+
   async verifyToken(): Promise<ApiResponse<any>> {
     return this.request('/api/auth/verify-token', {
       method: 'POST',

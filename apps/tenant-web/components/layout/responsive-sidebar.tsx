@@ -36,6 +36,8 @@ import {
   ClipboardCheck,
   FlaskConical,
   Vault,
+  Megaphone,
+  Shield,
 } from "lucide-react"
 import { useAuthStore } from "@/lib/stores/auth-store"
 import { useNavigationStore } from "@/lib/stores/navigation-store"
@@ -99,6 +101,8 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     "Settings": Settings,
     "Profile": User,
     "Reports": BarChart3,
+    "Announcements": Megaphone,
+    "Audit Log": Shield,
   }
 
   const navigationItems = (() => {

@@ -22,6 +22,7 @@ import {
   RefreshCw
 } from "lucide-react"
 import Link from "next/link"
+import { CelebrationsWidget } from "@/components/dashboard/celebrations-widget"
 
 export function HRDashboard() {
   const user = useUser()
@@ -253,6 +254,10 @@ export function HRDashboard() {
             </div>
           </CardContent>
         </Card>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <CelebrationsWidget />
       </div>
     </div>
   )

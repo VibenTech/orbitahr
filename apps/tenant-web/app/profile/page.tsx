@@ -7,9 +7,20 @@ import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import { Separator } from "@/components/ui/separator"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 import {
   User,
   Mail,
@@ -24,346 +35,400 @@ import {
   Shield,
   AlertCircle,
   RefreshCw,
+  HeartHandshake,
+  Landmark,
+  Download,
+  Trash2,
+  Globe,
+  CreditCard,
 } from "lucide-react"
 import { useUser } from "@/lib/stores/auth-store"
 import { toast } from "sonner"
 import { apiClient } from "@/lib/api"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 
-interface EditForm {
+interface SelfServiceForm {
   phone: string
   address: string
+  city: string
+  country: string
   dateOfBirth: string
+  emergencyContactName: string
+  emergencyContactPhone: string
+  emergencyContactRelation: string
+  bankAccountNumber: string
+  bankName: string
+  bankBranchCode: string
+}
+
+function Field({ label, value, editing, id, type = "text", onChange, placeholder }: {
+  label: string; value: string; editing: boolean; id: string; type?: string
+  onChange: (v: string) => void; placeholder?: string
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      {editing ? (
+        <Input id={id} type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+      ) : (
+        <p className="text-sm py-2 text-foreground">{value || <span className="text-muted-foreground italic">Not provided</span>}</p>
+      )}
+    </div>
+  )
 }
 
 export default function EmployeeProfilePage() {
   const user = useUser()
   const queryClient = useQueryClient()
-  const [isEditing, setIsEditing] = useState(false)
-  const [editForm, setEditForm] = useState<EditForm>({ phone: "", address: "", dateOfBirth: "" })
+  const [activeTab, setActiveTab] = useState("personal")
+  const [editing, setEditing] = useState<string | null>(null)
+  const [form, setForm] = useState<SelfServiceForm>({
+    phone: "", address: "", city: "", country: "", dateOfBirth: "",
+    emergencyContactName: "", emergencyContactPhone: "", emergencyContactRelation: "",
+    bankAccountNumber: "", bankName: "", bankBranchCode: "",
+  })
 
   const { data: profile, isLoading, error, refetch } = useQuery({
     queryKey: ["profile"],
     queryFn: async () => {
-      const response = await apiClient.getProfile()
-      if (!response.success) throw new Error(response.message || "Failed to load profile")
-      return response.data
+      const res = await apiClient.getProfile()
+      if (!res.success) throw new Error(res.message || "Failed to load profile")
+      return res.data
     },
   })
 
   const updateMutation = useMutation({
-    mutationFn: async (data: Partial<EditForm>) => {
-      const response = await apiClient.updateProfile(data as any)
-      if (!response.success) throw new Error(response.message || "Failed to update profile")
-      return response.data
+    mutationFn: async (data: Partial<SelfServiceForm>) => {
+      const res = await apiClient.updateProfile(data as any)
+      if (!res.success) throw new Error(res.message || "Failed to update")
+      return res.data
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["profile"] })
-      setIsEditing(false)
-      toast.success("Profile updated successfully!")
+      setEditing(null)
+      toast.success("Saved successfully")
     },
-    onError: (error: Error) => {
-      toast.error(error.message || "Failed to save profile")
-    },
+    onError: (e: Error) => toast.error(e.message),
   })
 
-  const handleEdit = () => {
-    setEditForm({
-      phone: profile?.phone || "",
-      address: profile?.address || "",
-      dateOfBirth: profile?.dateOfBirth
-        ? new Date(profile.dateOfBirth).toISOString().split("T")[0]
-        : "",
+  const exportMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiClient.getMyData()
+      if (!res.success) throw new Error(res.message || "Export failed")
+      return res.data
+    },
+    onSuccess: (data) => {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a"); a.href = url; a.download = "my-data.json"; a.click()
+      URL.revokeObjectURL(url)
+      toast.success("Data exported successfully")
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+
+  const eraseMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiClient.eraseMyData()
+      if (!res.success) throw new Error(res.message || "Erasure failed")
+      return res.data
+    },
+    onSuccess: () => toast.success("Personal data erased"),
+    onError: (e: Error) => toast.error(e.message),
+  })
+
+  const startEdit = (section: string) => {
+    if (!profile) return
+    setForm({
+      phone: profile.phone || "",
+      address: profile.address || "",
+      city: profile.city || "",
+      country: profile.country || "",
+      dateOfBirth: profile.dateOfBirth ? new Date(profile.dateOfBirth).toISOString().split("T")[0] : "",
+      emergencyContactName: profile.emergencyContactName || "",
+      emergencyContactPhone: profile.emergencyContactPhone || "",
+      emergencyContactRelation: profile.emergencyContactRelation || "",
+      bankAccountNumber: profile.bankAccountNumber || "",
+      bankName: profile.bankName || "",
+      bankBranchCode: profile.bankBranchCode || "",
     })
-    setIsEditing(true)
+    setEditing(section)
   }
 
-  const handleCancel = () => {
-    setIsEditing(false)
-  }
-
-  const handleSave = () => {
-    const updates: Partial<EditForm> = {}
-    if (editForm.phone !== (profile?.phone || "")) updates.phone = editForm.phone
-    if (editForm.address !== (profile?.address || "")) updates.address = editForm.address
-    if (editForm.dateOfBirth) {
-      const existing = profile?.dateOfBirth
-        ? new Date(profile.dateOfBirth).toISOString().split("T")[0]
-        : ""
-      if (editForm.dateOfBirth !== existing) updates.dateOfBirth = editForm.dateOfBirth
+  const saveSection = (section: string) => {
+    if (!profile) return
+    const keys: Record<string, (keyof SelfServiceForm)[]> = {
+      personal: ["phone", "address", "city", "country", "dateOfBirth"],
+      emergency: ["emergencyContactName", "emergencyContactPhone", "emergencyContactRelation"],
+      bank: ["bankAccountNumber", "bankName", "bankBranchCode"],
+    }
+    const updates: Partial<SelfServiceForm> = {}
+    for (const k of keys[section] ?? []) {
+      if (form[k] !== (profile[k as keyof typeof profile] || "")) updates[k] = form[k]
     }
     updateMutation.mutate(updates)
   }
 
-  const formatDate = (date: string | Date | null | undefined) => {
-    if (!date) return "Not provided"
-    return new Date(date).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    })
-  }
+  const fmt = (d: string | Date | null | undefined) =>
+    d ? new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : "Not provided"
 
-  const getInitials = (firstName: string, lastName: string) =>
-    `${firstName[0]}${lastName[0]}`.toUpperCase()
+  const initials = (p: any) => `${p?.firstName?.[0] ?? ""}${p?.lastName?.[0] ?? ""}`.toUpperCase()
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-100">
-        <div className="text-center">
-          <BrandSpinner />
-          <p className="text-muted-foreground mt-2">Loading profile...</p>
-        </div>
-      </div>
-    )
-  }
-
-  if (error || !profile) {
-    return (
-      <div className="flex items-center justify-center min-h-100">
-        <div className="text-center space-y-4">
-          <AlertCircle className="h-8 w-8 text-destructive mx-auto" />
-          <p className="text-destructive">{(error as Error)?.message || "Profile not found"}</p>
-          <Button onClick={() => refetch()}>
-            <RefreshCw className="mr-2 h-4 w-4" />
-            Retry
-          </Button>
-        </div>
-      </div>
-    )
-  }
+  if (isLoading) return (
+    <div className="flex min-h-[50vh] items-center justify-center"><BrandSpinner /></div>
+  )
+  if (error || !profile) return (
+    <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4">
+      <AlertCircle className="h-8 w-8 text-destructive" />
+      <p className="text-destructive">{(error as Error)?.message || "Profile not found"}</p>
+      <Button onClick={() => refetch()}><RefreshCw className="h-4 w-4 mr-2" />Retry</Button>
+    </div>
+  )
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col space-y-4 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">My Profile</h1>
-          <p className="text-muted-foreground mt-1">
-            View and manage your personal information
-          </p>
-        </div>
-        <div className="flex items-center space-x-2">
-          {!isEditing ? (
-            <Button onClick={handleEdit}>
-              <Edit className="h-4 w-4 mr-2" />
-              Edit Profile
-            </Button>
-          ) : (
-            <div className="flex space-x-2">
-              <Button variant="outline" onClick={handleCancel}>
-                <X className="h-4 w-4 mr-2" />
-                Cancel
-              </Button>
-              <Button onClick={handleSave} disabled={updateMutation.isPending}>
-                <Save className="h-4 w-4 mr-2" />
-                {updateMutation.isPending ? "Saving..." : "Save Changes"}
-              </Button>
+    <div className="container max-w-5xl py-6 space-y-6">
+      {/* Header card */}
+      <Card>
+        <CardContent className="p-6">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+            <Avatar className="h-20 w-20 text-xl">
+              <AvatarImage src={profile.avatarUrl || profile.avatar || ""} />
+              <AvatarFallback>{initials(profile)}</AvatarFallback>
+            </Avatar>
+            <div className="flex-1 min-w-0">
+              <h1 className="text-2xl font-bold">{profile.firstName} {profile.lastName}</h1>
+              <p className="text-muted-foreground text-sm mt-0.5">{profile.email}</p>
+              <div className="flex flex-wrap gap-2 mt-2">
+                <Badge variant="secondary">{profile.role}</Badge>
+                {profile.department?.name && <Badge variant="outline">{profile.department.name}</Badge>}
+                {!profile.isActive && <Badge variant="destructive">Inactive</Badge>}
+              </div>
             </div>
-          )}
-        </div>
-      </div>
+            <div className="text-sm text-muted-foreground text-right space-y-1">
+              <p>Joined {fmt(profile.hireDate)}</p>
+              {profile.manager && <p>Reports to {profile.manager.firstName} {profile.manager.lastName}</p>}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Personal Information */}
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="personal"><User className="h-4 w-4 mr-1.5 hidden sm:inline" />Personal</TabsTrigger>
+          <TabsTrigger value="emergency"><HeartHandshake className="h-4 w-4 mr-1.5 hidden sm:inline" />Emergency</TabsTrigger>
+          <TabsTrigger value="bank"><Landmark className="h-4 w-4 mr-1.5 hidden sm:inline" />Bank</TabsTrigger>
+          <TabsTrigger value="privacy"><Shield className="h-4 w-4 mr-1.5 hidden sm:inline" />Privacy</TabsTrigger>
+        </TabsList>
+
+        {/* ── Personal ─────────────────────────────────────── */}
+        <TabsContent value="personal">
           <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <User className="h-5 w-5 text-primary" />
-                Personal Information
-              </CardTitle>
-              <CardDescription>Your basic personal details and contact information</CardDescription>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <div>
+                <CardTitle className="text-base">Personal Information</CardTitle>
+                <CardDescription>Your contact and personal details</CardDescription>
+              </div>
+              {editing === "personal" ? (
+                <div className="flex gap-2">
+                  <Button size="sm" variant="outline" onClick={() => setEditing(null)}><X className="h-4 w-4 mr-1" />Cancel</Button>
+                  <Button size="sm" onClick={() => saveSection("personal")} disabled={updateMutation.isPending}><Save className="h-4 w-4 mr-1" />{updateMutation.isPending ? "Saving…" : "Save"}</Button>
+                </div>
+              ) : (
+                <Button size="sm" variant="outline" onClick={() => startEdit("personal")}><Edit className="h-4 w-4 mr-1" />Edit</Button>
+              )}
             </CardHeader>
-            <CardContent className="space-y-6">
-              {/* Avatar + Name */}
-              <div className="flex flex-col sm:flex-row items-start sm:items-center space-y-4 sm:space-y-0 sm:space-x-6">
-                <Avatar className="h-24 w-24">
-                  <AvatarImage src={profile.avatar || "/placeholder.svg"} />
-                  <AvatarFallback className="text-lg">
-                    {getInitials(profile.firstName, profile.lastName)}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-xl font-semibold">
-                    {profile.firstName} {profile.lastName}
-                  </h3>
-                  <p className="text-muted-foreground">{profile.department?.name || "—"}</p>
-                  <div className="flex items-center gap-2 mt-2">
-                    <Badge variant="secondary">{profile.role}</Badge>
-                    {!profile.isActive && (
-                      <Badge variant="destructive">Inactive</Badge>
-                    )}
-                  </div>
+            <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-2">
+              <div className="space-y-1.5">
+                <Label>Email Address</Label>
+                <div className="flex items-center gap-2 py-2">
+                  <Mail className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm">{profile.email}</span>
                 </div>
               </div>
+              <Field label="Phone Number" id="phone" value={form.phone} editing={editing === "personal"}
+                onChange={(v) => setForm((f) => ({ ...f, phone: v }))} placeholder="+1 (555) 000-0000" />
+              <Field label="Date of Birth" id="dob" type="date" value={form.dateOfBirth} editing={editing === "personal"}
+                onChange={(v) => setForm((f) => ({ ...f, dateOfBirth: v }))} />
+              <div />
+              <Field label="Street Address" id="address" value={form.address} editing={editing === "personal"}
+                onChange={(v) => setForm((f) => ({ ...f, address: v }))} placeholder="123 Main St" />
+              <Field label="City" id="city" value={form.city} editing={editing === "personal"}
+                onChange={(v) => setForm((f) => ({ ...f, city: v }))} placeholder="New York" />
+              <Field label="Country" id="country" value={form.country} editing={editing === "personal"}
+                onChange={(v) => setForm((f) => ({ ...f, country: v }))} placeholder="United States" />
 
-              <Separator />
-
-              {/* Contact fields */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Email Address</Label>
-                  <div className="flex items-center space-x-2">
-                    <Mail className="h-4 w-4 text-muted-foreground" />
-                    <span>{profile.email}</span>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="phone">Phone Number</Label>
-                  {isEditing ? (
-                    <Input
-                      id="phone"
-                      value={editForm.phone}
-                      onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))}
-                      placeholder="+1 (555) 000-0000"
-                    />
-                  ) : (
-                    <div className="flex items-center space-x-2">
-                      <Phone className="h-4 w-4 text-muted-foreground" />
-                      <span>{profile.phone || "Not provided"}</span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="space-y-2 sm:col-span-2">
-                  <Label htmlFor="address">Address</Label>
-                  {isEditing ? (
-                    <Textarea
-                      id="address"
-                      value={editForm.address}
-                      onChange={(e) => setEditForm((f) => ({ ...f, address: e.target.value }))}
-                      rows={2}
-                      placeholder="Your address..."
-                    />
-                  ) : (
-                    <div className="flex items-start space-x-2">
+              {editing !== "personal" && (
+                <>
+                  <div className="sm:col-span-2"><Separator /></div>
+                  <div className="space-y-1.5">
+                    <Label>Address</Label>
+                    <div className="flex items-start gap-2 py-2">
                       <MapPin className="h-4 w-4 text-muted-foreground mt-0.5" />
-                      <span>{profile.address || "Not provided"}</span>
+                      <span className="text-sm">{[profile.address, profile.city, profile.country].filter(Boolean).join(", ") || "Not provided"}</span>
                     </div>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="dob">Date of Birth</Label>
-                  {isEditing ? (
-                    <Input
-                      id="dob"
-                      type="date"
-                      value={editForm.dateOfBirth}
-                      onChange={(e) => setEditForm((f) => ({ ...f, dateOfBirth: e.target.value }))}
-                    />
-                  ) : (
-                    <div className="flex items-center space-x-2">
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Date of Birth</Label>
+                    <div className="flex items-center gap-2 py-2">
                       <Calendar className="h-4 w-4 text-muted-foreground" />
-                      <span>{formatDate(profile.dateOfBirth)}</span>
+                      <span className="text-sm">{fmt(profile.dateOfBirth)}</span>
+                    </div>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ── Emergency Contact ────────────────────────────── */}
+        <TabsContent value="emergency">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <div>
+                <CardTitle className="text-base">Emergency Contact</CardTitle>
+                <CardDescription>Who to contact in case of emergency</CardDescription>
+              </div>
+              {editing === "emergency" ? (
+                <div className="flex gap-2">
+                  <Button size="sm" variant="outline" onClick={() => setEditing(null)}><X className="h-4 w-4 mr-1" />Cancel</Button>
+                  <Button size="sm" onClick={() => saveSection("emergency")} disabled={updateMutation.isPending}><Save className="h-4 w-4 mr-1" />{updateMutation.isPending ? "Saving…" : "Save"}</Button>
+                </div>
+              ) : (
+                <Button size="sm" variant="outline" onClick={() => startEdit("emergency")}><Edit className="h-4 w-4 mr-1" />Edit</Button>
+              )}
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-2">
+              <Field label="Contact Name" id="ec-name" value={form.emergencyContactName} editing={editing === "emergency"}
+                onChange={(v) => setForm((f) => ({ ...f, emergencyContactName: v }))} placeholder="Jane Doe" />
+              <Field label="Phone Number" id="ec-phone" value={form.emergencyContactPhone} editing={editing === "emergency"}
+                onChange={(v) => setForm((f) => ({ ...f, emergencyContactPhone: v }))} placeholder="+1 (555) 000-0000" />
+              <Field label="Relationship" id="ec-rel" value={form.emergencyContactRelation} editing={editing === "emergency"}
+                onChange={(v) => setForm((f) => ({ ...f, emergencyContactRelation: v }))} placeholder="Spouse, Parent, Sibling…" />
+
+              {editing !== "emergency" && (
+                <div className="sm:col-span-2 bg-muted/40 rounded-lg p-4 space-y-2 text-sm">
+                  <div className="flex items-center gap-2">
+                    <HeartHandshake className="h-4 w-4 text-muted-foreground" />
+                    <span className="font-medium">{profile.emergencyContactName || "Not provided"}</span>
+                    {profile.emergencyContactRelation && <Badge variant="outline" className="text-xs">{profile.emergencyContactRelation}</Badge>}
+                  </div>
+                  {profile.emergencyContactPhone && (
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <Phone className="h-4 w-4" />{profile.emergencyContactPhone}
                     </div>
                   )}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Professional Information */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Briefcase className="h-5 w-5 text-primary" />
-                Professional Information
-              </CardTitle>
-              <CardDescription>Your employment details</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Department</Label>
-                  <div className="flex items-center space-x-2">
-                    <Building className="h-4 w-4 text-muted-foreground" />
-                    <span>{profile.department?.name || "Not assigned"}</span>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label>Role</Label>
-                  <div className="flex items-center space-x-2">
-                    <Shield className="h-4 w-4 text-muted-foreground" />
-                    <span>{profile.role}</span>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label>Hire Date</Label>
-                  <div className="flex items-center space-x-2">
-                    <Calendar className="h-4 w-4 text-muted-foreground" />
-                    <span>{formatDate(profile.hireDate)}</span>
-                  </div>
-                </div>
-
-                {profile.manager && (
-                  <div className="space-y-2">
-                    <Label>Manager</Label>
-                    <div className="flex items-center space-x-2">
-                      <User className="h-4 w-4 text-muted-foreground" />
-                      <span>
-                        {profile.manager.firstName} {profile.manager.lastName}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Right Column */}
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <User className="h-5 w-5 text-primary" />
-                Account Summary
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Status</span>
-                <Badge variant={profile.isActive ? "default" : "destructive"}>
-                  {profile.isActive ? "Active" : "Inactive"}
-                </Badge>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Role</span>
-                <span className="font-medium">{profile.role}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Department</span>
-                <span className="font-medium">{profile.department?.name || "—"}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Joined</span>
-                <span className="font-medium">
-                  {profile.hireDate
-                    ? new Date(profile.hireDate).toLocaleDateString("en-US", {
-                        month: "short",
-                        year: "numeric",
-                      })
-                    : "—"}
-                </span>
-              </div>
-              {profile.manager && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Manager</span>
-                  <span className="font-medium">
-                    {profile.manager.firstName} {profile.manager.lastName}
-                  </span>
                 </div>
               )}
             </CardContent>
           </Card>
-        </div>
-      </div>
+        </TabsContent>
+
+        {/* ── Bank Details ──────────────────────────────────── */}
+        <TabsContent value="bank">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <div>
+                <CardTitle className="text-base">Bank Details</CardTitle>
+                <CardDescription>Used for payroll disbursement — stored securely</CardDescription>
+              </div>
+              {editing === "bank" ? (
+                <div className="flex gap-2">
+                  <Button size="sm" variant="outline" onClick={() => setEditing(null)}><X className="h-4 w-4 mr-1" />Cancel</Button>
+                  <Button size="sm" onClick={() => saveSection("bank")} disabled={updateMutation.isPending}><Save className="h-4 w-4 mr-1" />{updateMutation.isPending ? "Saving…" : "Save"}</Button>
+                </div>
+              ) : (
+                <Button size="sm" variant="outline" onClick={() => startEdit("bank")}><Edit className="h-4 w-4 mr-1" />Edit</Button>
+              )}
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-2">
+              <Field label="Bank Name" id="bank-name" value={form.bankName} editing={editing === "bank"}
+                onChange={(v) => setForm((f) => ({ ...f, bankName: v }))} placeholder="Chase Bank" />
+              <Field label="Account Number" id="bank-acc" value={form.bankAccountNumber} editing={editing === "bank"}
+                onChange={(v) => setForm((f) => ({ ...f, bankAccountNumber: v }))} placeholder="**** **** 1234" />
+              <Field label="Routing / Branch Code" id="bank-branch" value={form.bankBranchCode} editing={editing === "bank"}
+                onChange={(v) => setForm((f) => ({ ...f, bankBranchCode: v }))} placeholder="021000021" />
+
+              {editing !== "bank" && (
+                <div className="sm:col-span-2 bg-muted/40 rounded-lg p-4 space-y-2 text-sm">
+                  <div className="flex items-center gap-2">
+                    <Landmark className="h-4 w-4 text-muted-foreground" />
+                    <span className="font-medium">{profile.bankName || "Not provided"}</span>
+                  </div>
+                  {profile.bankAccountNumber && (
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <CreditCard className="h-4 w-4" />
+                      {"•".repeat(8) + profile.bankAccountNumber.slice(-4)}
+                    </div>
+                  )}
+                  {profile.bankBranchCode && (
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <Globe className="h-4 w-4" />Branch code: {profile.bankBranchCode}
+                    </div>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ── Privacy & Data (GDPR) ─────────────────────────── */}
+        <TabsContent value="privacy">
+          <div className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2"><Download className="h-4 w-4" />Export My Data</CardTitle>
+                <CardDescription>Download a copy of all personal data we hold about you (GDPR Article 20)</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Your export will include: profile information, attendance records, leave requests, and payroll summaries.
+                  Bank account numbers are not included in exports.
+                </p>
+                <Button onClick={() => exportMutation.mutate()} disabled={exportMutation.isPending}>
+                  <Download className="h-4 w-4 mr-2" />
+                  {exportMutation.isPending ? "Preparing export…" : "Download My Data"}
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card className="border-destructive/40">
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2 text-destructive"><Trash2 className="h-4 w-4" />Right to Erasure</CardTitle>
+                <CardDescription>Request deletion of your personal data (GDPR Article 17)</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground mb-4">
+                  This will permanently erase your personal details, attendance history, and leave records.
+                  Your account will remain active but stripped of personal information. This action cannot be undone.
+                </p>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="destructive" disabled={eraseMutation.isPending}>
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      {eraseMutation.isPending ? "Erasing…" : "Erase My Personal Data"}
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This will permanently delete your phone number, address, date of birth, emergency contact,
+                        bank details, attendance records, and leave history. This cannot be undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction className="bg-destructive hover:bg-destructive/90" onClick={() => eraseMutation.mutate()}>
+                        Yes, erase my data
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

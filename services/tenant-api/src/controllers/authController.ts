@@ -113,6 +113,26 @@ export class AuthController {
     }
   }
 
+  // GET /api/auth/my-data  (GDPR export)
+  async getMyData(req: Request, res: Response): Promise<void> {
+    try {
+      const data = await authService.getMyData(req.user!.userId, getDb(req));
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error instanceof Error ? error.message : 'Export failed' });
+    }
+  }
+
+  // DELETE /api/auth/my-data  (GDPR erasure)
+  async eraseMyData(req: Request, res: Response): Promise<void> {
+    try {
+      const result = await authService.eraseMyData(req.user!.userId, getDb(req));
+      res.json({ success: true, message: result.message });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error instanceof Error ? error.message : 'Erasure failed' });
+    }
+  }
+
   // POST /api/auth/change-password
   async changePassword(req: Request, res: Response): Promise<void> {
     try {

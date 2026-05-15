@@ -53,6 +53,7 @@ import exportRoutes from './routes/exports';
 import analyticsRoutes from './routes/analytics';
 import performanceReviewsRoutes from './routes/performance-reviews';
 import documentsRoutes from './routes/documents';
+import announcementRoutes from './routes/announcements';
 import { usageCounter } from './middleware/usageCounter';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
@@ -172,6 +173,7 @@ app.use('/api/exports', exportRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/performance', performanceReviewsRoutes);
 app.use('/api/documents', documentsRoutes);
+app.use('/api/announcements', announcementRoutes);
 
 // Wire project controller broadcast to task SSE
 setBroadcast(broadcastTaskUpdate);

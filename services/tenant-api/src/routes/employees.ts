@@ -642,6 +642,42 @@ router.post('/:id/allowances', authenticateToken, requireHR, validateEmployeeId,
 router.put('/:id/allowances/:allowanceId', authenticateToken, requireHR, validateEmployeeId, validateAllowanceId, validateAllowanceUpdate, employeeController.updateAllowance);
 router.delete('/:id/allowances/:allowanceId', authenticateToken, requireHR, validateEmployeeId, validateAllowanceId, employeeController.deleteAllowance);
 
+// GET /api/employees/upcoming-celebrations — birthdays & work anniversaries in next 30 days
+router.get('/upcoming-celebrations', authenticateToken, async (req, res) => {
+  try {
+    const db = req.db as any;
+    const days = Math.min(90, parseInt(req.query.days as string) || 30);
+    const users = await db.user.findMany({
+      where: { isActive: true },
+      select: { id: true, firstName: true, lastName: true, avatarUrl: true, dateOfBirth: true, hireDate: true, department: { select: { name: true } } },
+    });
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const results: { id: string; name: string; avatarUrl: string | null; dept: string | null; type: 'birthday' | 'anniversary'; years: number | null; date: string; daysAway: number }[] = [];
+
+    for (const u of users) {
+      const checkDate = (d: Date, type: 'birthday' | 'anniversary') => {
+        const thisYear = new Date(today.getFullYear(), d.getMonth(), d.getDate());
+        const nextYear = new Date(today.getFullYear() + 1, d.getMonth(), d.getDate());
+        const candidate = thisYear >= today ? thisYear : nextYear;
+        const diff = Math.round((candidate.getTime() - today.getTime()) / 86400000);
+        if (diff >= 0 && diff <= days) {
+          const years = type === 'anniversary' ? today.getFullYear() - new Date(d).getFullYear() : null;
+          results.push({ id: u.id, name: `${u.firstName} ${u.lastName}`, avatarUrl: u.avatarUrl ?? null, dept: u.department?.name ?? null, type, years, date: candidate.toISOString().slice(0, 10), daysAway: diff });
+        }
+      };
+      if (u.dateOfBirth) checkDate(new Date(u.dateOfBirth), 'birthday');
+      if (u.hireDate) checkDate(new Date(u.hireDate), 'anniversary');
+    }
+
+    results.sort((a, b) => a.daysAway - b.daysAway);
+    res.json({ success: true, data: results });
+  } catch (e) {
+    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed to fetch celebrations' });
+  }
+});
+
 // ── Bulk operations ──────────────────────────────────────────────────────────
 
 router.post(

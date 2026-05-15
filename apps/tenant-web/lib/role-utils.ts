@@ -183,6 +183,8 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Projects", href: "/projects" },
     { name: "Assets", href: "/assets" },
     { name: "Communication", href: "/communication" },
+    { name: "Announcements", href: "/announcements" },
+    { name: "Audit Log", href: "/audit-logs" },
     { name: "Settings", href: "/settings" }
   ],
   MANAGER: [
@@ -197,6 +199,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Projects", href: "/projects" },
     { name: "Assets", href: "/assets" },
     { name: "Communication", href: "/communication" },
+    { name: "Announcements", href: "/announcements" },
     { name: "Profile", href: "/profile" },
   ],
   HR: [
@@ -212,7 +215,9 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "My documents", href: "/documents" },
     { name: "Jobs", href: "/jobs" },
     { name: "Assets", href: "/assets" },
-    { name: "Communication", href: "/communication" }
+    { name: "Communication", href: "/communication" },
+    { name: "Announcements", href: "/announcements" },
+    { name: "Audit Log", href: "/audit-logs" },
   ],
   EMPLOYEE: [
     { name: "Dashboard", href: "/dashboard" },
@@ -225,6 +230,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Projects", href: "/projects" },
     { name: "Assets", href: "/assets" },
     { name: "Communication", href: "/communication" },
+    { name: "Announcements", href: "/announcements" },
     { name: "Profile", href: "/profile" }
   ]
 }

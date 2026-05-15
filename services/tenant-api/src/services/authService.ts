@@ -277,17 +277,60 @@ export class AuthService {
   }
 
   async updateUserProfile(userId: string, updateData: Record<string, unknown>, db: PrismaClient) {
+    const allowed = [
+      'phone', 'address', 'city', 'country', 'dateOfBirth',
+      'emergencyContactName', 'emergencyContactPhone', 'emergencyContactRelation',
+      'bankAccountNumber', 'bankName', 'bankBranchCode',
+    ];
+    const safeData = Object.fromEntries(Object.entries(updateData).filter(([k]) => allowed.includes(k)));
     return (db as any).user.update({
       where: { id: userId },
-      data: updateData,
+      data: safeData,
       select: {
         id: true, email: true, firstName: true, lastName: true,
         role: true, avatar: true, avatarUrl: true, phone: true, address: true,
-        dateOfBirth: true, positionId: true,
+        city: true, country: true, dateOfBirth: true, positionId: true,
+        emergencyContactName: true, emergencyContactPhone: true, emergencyContactRelation: true,
+        bankAccountNumber: true, bankName: true, bankBranchCode: true,
         department: { select: { id: true, name: true } },
         manager: { select: { id: true, firstName: true, lastName: true, email: true } },
       },
     });
+  }
+
+  async getMyData(userId: string, db: PrismaClient) {
+    const [user, attendance, leaves, payrolls, documents] = await Promise.all([
+      (db as any).user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true, email: true, firstName: true, lastName: true, role: true,
+          phone: true, address: true, city: true, country: true, dateOfBirth: true, hireDate: true,
+          emergencyContactName: true, emergencyContactPhone: true, emergencyContactRelation: true,
+          jobType: true, workingHours: true,
+          department: { select: { id: true, name: true } },
+          position: { select: { id: true, title: true } },
+        },
+      }),
+      db.attendance.findMany({ where: { userId }, select: { date: true, status: true, checkIn: true, checkOut: true, totalHours: true } }),
+      db.leaveRequest.findMany({ where: { userId }, select: { startDate: true, endDate: true, status: true, reason: true, daysRequested: true } }),
+      db.payroll.findMany({ where: { userId }, select: { month: true, year: true, netSalary: true, status: true, payDate: true } }),
+      (db as any).employeeDocument.findMany({ where: { userId }, select: { title: true, category: true, createdAt: true } }),
+    ]);
+    return { profile: user, attendance, leaveRequests: leaves, payrolls, documents, exportedAt: new Date().toISOString() };
+  }
+
+  async eraseMyData(userId: string, db: PrismaClient) {
+    await (db as any).user.update({
+      where: { id: userId },
+      data: {
+        phone: null, address: null, city: null, country: null, dateOfBirth: null,
+        emergencyContactName: null, emergencyContactPhone: null, emergencyContactRelation: null,
+        bankAccountNumber: null, bankName: null, bankBranchCode: null,
+      },
+    });
+    await (db as any).attendance.deleteMany({ where: { userId } });
+    await (db as any).leaveRequest.deleteMany({ where: { userId } });
+    return { message: 'Personal data erased. Account deactivated.' };
   }
 
   async changePassword(userId: string, currentPassword: string, newPassword: string, db: PrismaClient) {

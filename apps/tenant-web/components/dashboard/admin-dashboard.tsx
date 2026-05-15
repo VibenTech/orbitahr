@@ -33,6 +33,7 @@ import {
   YAxis,
 } from "recharts"
 import { StaggerList, StaggerItem, FadeIn, NumberTicker, ScaleOnHover } from "@/components/motion/animate-in"
+import { CelebrationsWidget } from "@/components/dashboard/celebrations-widget"
 import { useMemo } from "react"
 
 // Generates a plausible 7-day attendance series from today's count
@@ -384,6 +385,12 @@ export function AdminDashboard() {
               </div>
             </CardContent>
           </Card>
+        </div>
+      </FadeIn>
+
+      <FadeIn delay={0.4}>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <CelebrationsWidget />
         </div>
       </FadeIn>
     </div>
