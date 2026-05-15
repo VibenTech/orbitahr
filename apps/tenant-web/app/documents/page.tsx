@@ -291,7 +291,11 @@ function AddDocumentDialog({
 
 function DocumentsContent() {
   const user = useUser()
-  const isHrAdmin = user?.role === "ADMIN" || user?.role === "HR"
+  const isAdmin = user?.role === "ADMIN"
+  const isHR = user?.role === "HR"
+  const isHrAdmin = isAdmin || isHR
+  // Admin has no personal documents — they must select an employee
+  const hasOwnDocs = !isAdmin
 
   const [docs, setDocs] = useState<Doc[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -304,7 +308,7 @@ function DocumentsContent() {
   // Upload dialog
   const [dialogOpen, setDialogOpen] = useState(false)
 
-  // HR employee picker
+  // HR/Admin employee picker (admin starts with no selection)
   const [viewUserId, setViewUserId] = useState<string>("")
   const [employees, setEmployees] = useState<{ id: string; firstName: string; lastName: string }[]>([])
 
@@ -314,8 +318,16 @@ function DocumentsContent() {
 
   const targetUserId = isHrAdmin && viewUserId ? viewUserId : undefined
   const targetEmployee = viewUserId ? employees.find((e) => e.id === viewUserId) : null
+  // Admin can only upload when viewing a specific employee; everyone else can always upload
+  const canUpload = hasOwnDocs || !!viewUserId
 
   const load = () => {
+    // Admin with no employee selected — show empty state without a fetch
+    if (isAdmin && !viewUserId) {
+      setDocs([])
+      setLoading(false)
+      return
+    }
     setLoadError(null)
     setLoading(true)
     void apiClient
@@ -364,7 +376,8 @@ function DocumentsContent() {
     return acc
   }, {})
 
-  const uploadUserId = targetUserId ?? user?.id ?? ""
+  // Admin uploads to the selected employee; HR/others upload to themselves (or selected employee)
+  const uploadUserId = viewUserId || (hasOwnDocs ? user?.id ?? "" : "")
 
   return (
     <div className="flex flex-col h-full min-h-[calc(100vh-8rem)]">
@@ -379,25 +392,31 @@ function DocumentsContent() {
             Securely store offer letters, NDAs, ID copies, certificates, and contracts.
           </p>
         </div>
-        <Button onClick={() => setDialogOpen(true)} className="flex-shrink-0">
-          <Plus className="h-4 w-4 mr-2" />
-          Add document
-        </Button>
+        {canUpload && (
+          <Button onClick={() => setDialogOpen(true)} className="flex-shrink-0">
+            <Plus className="h-4 w-4 mr-2" />
+            Add document
+          </Button>
+        )}
       </div>
 
-      {/* ── HR employee picker ─────────────────────────────────────────── */}
+      {/* ── HR / Admin employee picker ──────────────────────────────── */}
       {isHrAdmin && (
         <div className="flex flex-wrap items-center gap-3 mb-4 p-3 rounded-lg bg-muted/40 border border-border">
           <p className="text-sm font-medium text-muted-foreground">Viewing vault for:</p>
           <Select
-            value={viewUserId || "__self__"}
-            onValueChange={(v) => setViewUserId(v === "__self__" ? "" : v)}
+            value={viewUserId || (hasOwnDocs ? "__self__" : "__none__")}
+            onValueChange={(v) => setViewUserId(v === "__self__" || v === "__none__" ? "" : v)}
           >
             <SelectTrigger className="h-8 w-52 text-sm">
-              <SelectValue placeholder="My documents" />
+              <SelectValue placeholder={isAdmin ? "Select an employee…" : "My documents"} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="__self__">My documents</SelectItem>
+              {/* HR sees their own vault; Admin does not */}
+              {hasOwnDocs && <SelectItem value="__self__">My documents</SelectItem>}
+              {isAdmin && !viewUserId && (
+                <SelectItem value="__none__" disabled>Select an employee…</SelectItem>
+              )}
               {employees
                 .filter((e) => e.id !== user?.id)
                 .map((e) => (
@@ -407,7 +426,7 @@ function DocumentsContent() {
                 ))}
             </SelectContent>
           </Select>
-          {targetEmployee && (
+          {targetEmployee ? (
             <span className="text-xs text-muted-foreground">
               Showing{" "}
               <span className="font-medium text-foreground">
@@ -415,6 +434,8 @@ function DocumentsContent() {
               </span>
               &apos;s vault
             </span>
+          ) : isAdmin && (
+            <span className="text-xs text-muted-foreground">Select an employee to view their documents</span>
           )}
         </div>
       )}
@@ -481,19 +502,30 @@ function DocumentsContent() {
       ) : filtered.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center py-20 text-center border border-dashed border-border rounded-xl bg-muted/20">
           <Vault className="h-10 w-10 text-muted-foreground/30 mb-3" />
-          <p className="text-sm font-medium text-muted-foreground">
-            {docs.length === 0 ? "No documents yet" : "No documents match your filters"}
-          </p>
-          {docs.length === 0 && (
-            <p className="text-xs text-muted-foreground mt-1 mb-4">
-              Add your first document to get started.
-            </p>
-          )}
-          {docs.length === 0 && (
-            <Button size="sm" onClick={() => setDialogOpen(true)}>
-              <Plus className="h-3.5 w-3.5 mr-1.5" />
-              Add document
-            </Button>
+          {isAdmin && !viewUserId ? (
+            <>
+              <p className="text-sm font-medium text-muted-foreground">Select an employee above</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Choose an employee from the picker to view their document vault.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-medium text-muted-foreground">
+                {docs.length === 0 ? "No documents yet" : "No documents match your filters"}
+              </p>
+              {docs.length === 0 && canUpload && (
+                <>
+                  <p className="text-xs text-muted-foreground mt-1 mb-4">
+                    Add the first document to get started.
+                  </p>
+                  <Button size="sm" onClick={() => setDialogOpen(true)}>
+                    <Plus className="h-3.5 w-3.5 mr-1.5" />
+                    Add document
+                  </Button>
+                </>
+              )}
+            </>
           )}
         </div>
       ) : (
