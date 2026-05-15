@@ -19,7 +19,11 @@ function role(req: Request): string {
 }
 
 function parseDay(isoDate: string): Date {
-  const [y, m, d] = isoDate.split('-').map((x) => parseInt(x, 10));
+  const parts = isoDate.split('-');
+  if (parts.length !== 3) throw new Error('Invalid date');
+  const y = parseInt(parts[0]!, 10);
+  const m = parseInt(parts[1]!, 10);
+  const d = parseInt(parts[2]!, 10);
   return new Date(Date.UTC(y, m - 1, d));
 }
 

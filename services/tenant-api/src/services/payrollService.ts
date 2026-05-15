@@ -790,7 +790,7 @@ export class PayrollService {
             not: 'ADMIN'
           },
           employmentType: { not: 'CONTRACTOR' },
-        },
+        } as any,
         include: {
           position: true,
           department: true,
@@ -831,8 +831,9 @@ export class PayrollService {
           const totalSalary = employee.salary ? Number(employee.salary) : basicSalary;
           
           // Calculate allowances from actual salary allowances in database
-          const allowances = employee.salaryAllowances 
-            ? employee.salaryAllowances.reduce((sum, allowance) => sum + Number(allowance.amount), 0)
+          const allowanceRows = (employee as typeof employee & { salaryAllowances?: { amount: unknown }[] }).salaryAllowances;
+          const allowances = allowanceRows?.length
+            ? allowanceRows.reduce((sum: number, allowance: { amount: unknown }) => sum + Number(allowance.amount), 0)
             : 0;
           
           // Calculate net salary: basic salary + allowances - deductions

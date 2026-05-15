@@ -106,10 +106,10 @@ export class CommunicationService {
             project: { select: { id: true, name: true } },
           },
         },
-      },
+      } as any,
     });
     if (!membership) return { success: false, message: 'Group not found or access denied' };
-    return { success: true, message: 'Group', data: membership.group };
+    return { success: true, message: 'Group', data: (membership as unknown as { group: unknown }).group };
   }
 
   async getDirectMessages(
@@ -366,7 +366,7 @@ export class CommunicationService {
         NOT: {
           readReceipts: { some: { userId } },
         },
-      },
+      } as any,
       select: { id: true },
     });
 

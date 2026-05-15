@@ -1,6 +1,22 @@
 import type { PrismaClient } from '@prisma/tenant-client';
 import type { ApiResponse } from '../types';
 
+/** Models in schema but missing from checked-in `@prisma/tenant-client` until `prisma generate` succeeds. */
+function xdb(db: PrismaClient): any {
+  return db;
+}
+
+type Subject360AssignmentRow = {
+  relationship: string;
+  reviewer: { id: string; firstName: string; lastName: string };
+  response: {
+    submittedAt: Date | null;
+    overallRating: number | null;
+    strengths: string | null;
+    improvements: string | null;
+  } | null;
+};
+
 export class EmployeeDocumentService {
   async list(
     viewerId: string,
@@ -12,7 +28,7 @@ export class EmployeeDocumentService {
     if (userId !== viewerId && viewerRole !== 'ADMIN' && viewerRole !== 'HR') {
       return { success: false, message: 'You can only view your own documents' };
     }
-    const docs = await db.employeeDocument.findMany({
+    const docs = await xdb(db).employeeDocument.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' },
       include: { uploadedBy: { select: { id: true, firstName: true, lastName: true, email: true } } },
@@ -37,7 +53,7 @@ export class EmployeeDocumentService {
     if (data.userId !== viewerId && viewerRole !== 'ADMIN' && viewerRole !== 'HR') {
       return { success: false, message: 'Only HR/Admin can upload documents for other users' };
     }
-    const doc = await db.employeeDocument.create({
+    const doc = await xdb(db).employeeDocument.create({
       data: {
         userId: data.userId,
         category: data.category,
@@ -53,12 +69,12 @@ export class EmployeeDocumentService {
   }
 
   async delete(viewerId: string, viewerRole: string, id: string, db: PrismaClient): Promise<ApiResponse<null>> {
-    const doc = await db.employeeDocument.findUnique({ where: { id } });
+    const doc = await xdb(db).employeeDocument.findUnique({ where: { id } });
     if (!doc) return { success: false, message: 'Document not found' };
     if (doc.userId !== viewerId && viewerRole !== 'ADMIN' && viewerRole !== 'HR') {
       return { success: false, message: 'Not allowed to delete this document' };
     }
-    await db.employeeDocument.delete({ where: { id } });
+    await xdb(db).employeeDocument.delete({ where: { id } });
     return { success: true, message: 'Document removed', data: null };
   }
 }
@@ -66,7 +82,7 @@ export class EmployeeDocumentService {
 export class PerformanceReviewService {
   // ── Rating scales ─────────────────────────────────────────────────────────
   async listScales(db: PrismaClient): Promise<ApiResponse<unknown[]>> {
-    const rows = await db.performanceRatingScale.findMany({ orderBy: { name: 'asc' } });
+    const rows = await xdb(db).performanceRatingScale.findMany({ orderBy: { name: 'asc' } });
     return { success: true, message: 'Scales', data: rows };
   }
 
@@ -74,7 +90,7 @@ export class PerformanceReviewService {
     data: { name: string; levels: unknown },
     db: PrismaClient,
   ): Promise<ApiResponse<unknown>> {
-    const row = await db.performanceRatingScale.create({
+    const row = await xdb(db).performanceRatingScale.create({
       data: { name: data.name, levels: data.levels as any },
     });
     return { success: true, message: 'Scale created', data: row };
@@ -82,7 +98,7 @@ export class PerformanceReviewService {
 
   // ── Cycles ─────────────────────────────────────────────────────────────────
   async listCycles(db: PrismaClient): Promise<ApiResponse<unknown[]>> {
-    const rows = await db.performanceCycle.findMany({
+    const rows = await xdb(db).performanceCycle.findMany({
       orderBy: { startsAt: 'desc' },
       include: { ratingScale: true, _count: { select: { goals: true, assignments: true } } },
     });
@@ -101,7 +117,7 @@ export class PerformanceReviewService {
     },
     db: PrismaClient,
   ): Promise<ApiResponse<unknown>> {
-    const row = await db.performanceCycle.create({
+    const row = await xdb(db).performanceCycle.create({
       data: {
         name: data.name,
         description: data.description,
@@ -129,7 +145,7 @@ export class PerformanceReviewService {
     db: PrismaClient,
   ): Promise<ApiResponse<unknown>> {
     try {
-      const row = await db.performanceCycle.update({ where: { id }, data: data as any });
+      const row = await xdb(db).performanceCycle.update({ where: { id }, data: data as any });
       return { success: true, message: 'Cycle updated', data: row };
     } catch {
       return { success: false, message: 'Cycle not found' };
@@ -150,7 +166,7 @@ export class PerformanceReviewService {
     else if (viewerRole === 'EMPLOYEE' || viewerRole === 'MANAGER') {
       where.userId = viewerId;
     }
-    const rows = await db.performanceGoal.findMany({
+    const rows = await xdb(db).performanceGoal.findMany({
       where: where as any,
       orderBy: { createdAt: 'desc' },
       include: { cycle: { select: { id: true, name: true, status: true } }, user: { select: { id: true, firstName: true, lastName: true } } },
@@ -174,7 +190,7 @@ export class PerformanceReviewService {
     if (data.userId !== actorId && actorRole !== 'ADMIN' && actorRole !== 'HR') {
       return { success: false, message: 'Only HR/Admin can create goals for others' };
     }
-    const row = await db.performanceGoal.create({
+    const row = await xdb(db).performanceGoal.create({
       data: {
         cycleId: data.cycleId,
         userId: data.userId,
@@ -194,7 +210,7 @@ export class PerformanceReviewService {
     actorRole: string,
     db: PrismaClient,
   ): Promise<ApiResponse<unknown>> {
-    const existing = await db.performanceGoal.findUnique({ where: { id }, select: { userId: true } });
+    const existing = await xdb(db).performanceGoal.findUnique({ where: { id }, select: { userId: true } });
     if (!existing) {
       return { success: false, message: 'Goal not found' };
     }
@@ -202,7 +218,7 @@ export class PerformanceReviewService {
       return { success: false, message: 'You can only update your own goals unless you are HR or Admin' };
     }
     try {
-      const row = await db.performanceGoal.update({ where: { id }, data: data as any });
+      const row = await xdb(db).performanceGoal.update({ where: { id }, data: data as any });
       return { success: true, message: 'Goal updated', data: row };
     } catch {
       return { success: false, message: 'Goal not found' };
@@ -211,7 +227,7 @@ export class PerformanceReviewService {
 
   // ── 360 assignments & responses ────────────────────────────────────────────
   async listMyAssignments(reviewerUserId: string, cycleId: string | undefined, db: PrismaClient): Promise<ApiResponse<unknown[]>> {
-    const rows = await db.performanceReviewAssignment.findMany({
+    const rows = await xdb(db).performanceReviewAssignment.findMany({
       where: { reviewerUserId, ...(cycleId ? { cycleId } : {}) },
       orderBy: { createdAt: 'desc' },
       include: {
@@ -233,7 +249,7 @@ export class PerformanceReviewService {
     db: PrismaClient,
   ): Promise<ApiResponse<unknown>> {
     try {
-      const row = await db.performanceReviewAssignment.create({ data });
+      const row = await xdb(db).performanceReviewAssignment.create({ data });
       return { success: true, message: 'Assignment created', data: row };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'Failed';
@@ -256,7 +272,7 @@ export class PerformanceReviewService {
     let created = 0;
     for (const p of pairs) {
       try {
-        await db.performanceReviewAssignment.create({
+        await xdb(db).performanceReviewAssignment.create({
           data: { cycleId, subjectUserId, reviewerUserId: p.reviewerUserId, relationship: p.relationship },
         });
         created++;
@@ -269,7 +285,7 @@ export class PerformanceReviewService {
 
   /** HR: full assignment matrix for a cycle. */
   async listCycleAssignments(cycleId: string, db: PrismaClient): Promise<ApiResponse<unknown[]>> {
-    const rows = await db.performanceReviewAssignment.findMany({
+    const rows = await xdb(db).performanceReviewAssignment.findMany({
       where: { cycleId },
       orderBy: [{ subjectUserId: 'asc' }, { relationship: 'asc' }],
       include: {
@@ -306,13 +322,13 @@ export class PerformanceReviewService {
       return { success: false, message: 'Not allowed to view this summary' };
     }
 
-    const rows = await db.performanceReviewAssignment.findMany({
+    const rows = (await xdb(db).performanceReviewAssignment.findMany({
       where: { cycleId, subjectUserId },
       include: {
         reviewer: { select: { id: true, firstName: true, lastName: true } },
         response: true,
       },
-    });
+    })) as Subject360AssignmentRow[];
 
     if (isHr) {
       return {
@@ -391,11 +407,11 @@ export class PerformanceReviewService {
     },
     db: PrismaClient,
   ): Promise<ApiResponse<unknown>> {
-    const a = await db.performanceReviewAssignment.findUnique({ where: { id: assignmentId } });
+    const a = await xdb(db).performanceReviewAssignment.findUnique({ where: { id: assignmentId } });
     if (!a) return { success: false, message: 'Assignment not found' };
     if (a.reviewerUserId !== reviewerUserId) return { success: false, message: 'Not your assignment' };
 
-    const row = await db.performanceReviewResponse.upsert({
+    const row = await xdb(db).performanceReviewResponse.upsert({
       where: { assignmentId },
       create: {
         assignmentId,
@@ -414,7 +430,7 @@ export class PerformanceReviewService {
       },
     });
 
-    await db.performanceReviewAssignment.update({
+    await xdb(db).performanceReviewAssignment.update({
       where: { id: assignmentId },
       data: { status: 'SUBMITTED' },
     });

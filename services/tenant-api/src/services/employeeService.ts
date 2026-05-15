@@ -117,7 +117,7 @@ export class EmployeeService {
         basicSalary: data.basicSalary ? new Prisma.Decimal(data.basicSalary) : null,
         salary: data.salary ? new Prisma.Decimal(data.salary) : null,
         isActive: true,
-      },
+      } as any,
       select: USER_SELECT,
     });
 
