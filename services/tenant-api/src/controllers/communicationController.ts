@@ -6,6 +6,43 @@ import { CommunicationService } from '../services/communicationService';
 const communicationService = new CommunicationService();
 
 export class CommunicationController {
+  async listDirectThreads(req: Request, res: Response) {
+    try {
+      const userId = req.user!.userId;
+      const result = await communicationService.listDirectThreads(userId, getDb(req));
+      return res.status(200).json(successResponse(result.data, result.message));
+    } catch (error) {
+      console.error('Error in listDirectThreads:', error);
+      return res.status(500).json(errorResponse('Internal server error'));
+    }
+  }
+
+  async markDirectThreadRead(req: Request, res: Response) {
+    try {
+      const userId = req.user!.userId;
+      const peerId = req.body['peerId'] as string;
+      const result = await communicationService.markDirectThreadRead(userId, peerId, getDb(req));
+      if (!result.success) return res.status(400).json(errorResponse(result.message));
+      return res.status(200).json(successResponse(result.data, result.message));
+    } catch (error) {
+      console.error('Error in markDirectThreadRead:', error);
+      return res.status(500).json(errorResponse('Internal server error'));
+    }
+  }
+
+  async getGroup(req: Request, res: Response) {
+    try {
+      const userId = req.user!.userId;
+      const groupId = req.params['groupId'] as string;
+      const result = await communicationService.getGroupForUser(groupId, userId, getDb(req));
+      if (!result.success) return res.status(404).json(errorResponse(result.message));
+      return res.status(200).json(successResponse(result.data, result.message));
+    } catch (error) {
+      console.error('Error in getGroup:', error);
+      return res.status(500).json(errorResponse('Internal server error'));
+    }
+  }
+
   async getDirectMessages(req: Request, res: Response) {
     try {
       const userId = req.user!.userId;
@@ -94,6 +131,19 @@ export class CommunicationController {
       return res.status(200).json(successResponse(result.data, result.message, result.pagination));
     } catch (error) {
       console.error('Error in getGroupMessages:', error);
+      return res.status(500).json(errorResponse('Internal server error'));
+    }
+  }
+
+  async markGroupChannelRead(req: Request, res: Response) {
+    try {
+      const userId = req.user!.userId;
+      const groupId = req.params['groupId'] as string;
+      const result = await communicationService.markGroupChannelRead(groupId, userId, getDb(req));
+      if (!result.success) return res.status(403).json(errorResponse(result.message));
+      return res.status(200).json(successResponse(result.data, result.message));
+    } catch (error) {
+      console.error('Error in markGroupChannelRead:', error);
       return res.status(500).json(errorResponse('Internal server error'));
     }
   }

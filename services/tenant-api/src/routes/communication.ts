@@ -9,12 +9,21 @@ const communicationController = new CommunicationController();
 
 router.use(authenticateToken);
 
-// Direct messages
+// Direct messages (static paths before :peerId)
+router.get('/messages/direct/threads', communicationController.listDirectThreads.bind(communicationController));
+
+router.patch(
+  '/messages/direct/read',
+  body('peerId').notEmpty().withMessage('peerId is required'),
+  validateRequest,
+  communicationController.markDirectThreadRead.bind(communicationController),
+);
+
 router.get(
   '/messages/direct/:peerId',
   param('peerId').notEmpty().withMessage('Peer user ID is required'),
   query('page').optional().isInt({ min: 1 }),
-  query('limit').optional().isInt({ min: 1, max: 100 }),
+  query('limit').optional().isInt({ min: 1, max: 200 }),
   validateRequest,
   communicationController.getDirectMessages.bind(communicationController),
 );
@@ -37,6 +46,13 @@ router.patch(
 
 // Groups
 router.get('/groups', communicationController.getGroups.bind(communicationController));
+
+router.get(
+  '/groups/:groupId',
+  param('groupId').notEmpty().withMessage('Group ID is required'),
+  validateRequest,
+  communicationController.getGroup.bind(communicationController),
+);
 
 router.post(
   '/groups',
@@ -65,9 +81,16 @@ router.get(
   '/groups/:groupId/messages',
   param('groupId').notEmpty().withMessage('Group ID is required'),
   query('page').optional().isInt({ min: 1 }),
-  query('limit').optional().isInt({ min: 1, max: 100 }),
+  query('limit').optional().isInt({ min: 1, max: 200 }),
   validateRequest,
   communicationController.getGroupMessages.bind(communicationController),
+);
+
+router.patch(
+  '/groups/:groupId/read',
+  param('groupId').notEmpty().withMessage('Group ID is required'),
+  validateRequest,
+  communicationController.markGroupChannelRead.bind(communicationController),
 );
 
 router.post(

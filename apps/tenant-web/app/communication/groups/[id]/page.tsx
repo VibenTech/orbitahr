@@ -6,7 +6,7 @@ import { useUser } from "@/lib/stores/auth-store"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { sendMessage, getConversationById, getMessages, type GroupConversation } from "@/lib/communication"
+import { apiClient } from "@/lib/api"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 
@@ -15,14 +15,43 @@ export default function GroupChatPage() {
   const groupId = params.id
   const user = useUser()
   const [text, setText] = useState("")
-  const [group, setGroup] = useState<GroupConversation | undefined>(undefined)
-  const [messages, setMessages] = useState(() => getMessages(groupId))
+  const [group, setGroup] = useState<any>(null)
+  const [messages, setMessages] = useState<any[]>([])
+  const [err, setErr] = useState<string | null>(null)
   const endRef = useRef<HTMLDivElement | null>(null)
 
+  const title = useMemo(() => group?.name ?? groupId, [group, groupId])
+
+  const loadGroup = () => {
+    if (!groupId) return
+    void apiClient.getCommunicationGroup(groupId).then((r) => {
+      if (r.success && r.data) setGroup(r.data)
+      else setErr(r.message || "Could not load channel")
+    })
+  }
+
+  const loadMessages = (opts?: { skipMark?: boolean }) => {
+    if (!groupId) return
+    void apiClient.getGroupMessages(groupId, 1, 200).then((r) => {
+      if (r.success && Array.isArray(r.data)) {
+        setMessages(r.data)
+        if (!opts?.skipMark) {
+          void apiClient
+            .markGroupChannelRead(groupId)
+            .then(() =>
+              apiClient.getGroupMessages(groupId, 1, 200).then((r2) => {
+                if (r2.success && Array.isArray(r2.data)) setMessages(r2.data)
+              }),
+            )
+            .catch(() => null)
+        }
+      } else if (!r.success) setErr(r.message || "Could not load messages")
+    })
+  }
+
   useEffect(() => {
-    const convo = getConversationById(groupId)
-    if (convo && convo.type === "group") setGroup(convo)
-    setMessages(getMessages(groupId))
+    loadGroup()
+    loadMessages()
   }, [groupId])
 
   useEffect(() => {
@@ -30,13 +59,24 @@ export default function GroupChatPage() {
   }, [messages])
 
   const onSend = () => {
-    if (!user || !text.trim()) return
-    sendMessage(groupId, user.id, text.trim())
-    setText("")
-    setMessages(getMessages(groupId))
+    if (!user || !text.trim() || !groupId) return
+    void apiClient
+      .sendCommunicationMessage({ content: text.trim(), groupId })
+      .then((r) => {
+        if (r.success) {
+          setText("")
+          loadMessages({ skipMark: true })
+        } else setErr(r.message || "Send failed")
+      })
+      .catch(() => setErr("Send failed"))
   }
 
-  const title = useMemo(() => group?.name ?? groupId, [group, groupId])
+  const channelHint =
+    group?.channelType === "DEPARTMENT"
+      ? "Department channel"
+      : group?.channelType === "PROJECT"
+        ? "Project channel"
+        : "Group"
 
   return (
     <div className="max-w-4xl mx-auto p-6">
@@ -48,16 +88,38 @@ export default function GroupChatPage() {
                 <ArrowLeft className="w-4 h-4 mr-1" /> Back
               </Link>
             </Button>
-            <CardTitle>{title}</CardTitle>
+            <div>
+              <CardTitle>{title}</CardTitle>
+              <p className="text-xs text-muted-foreground mt-1 capitalize">
+                {channelHint}
+                {group?.department?.name ? ` · ${group.department.name}` : ""}
+                {group?.project?.name ? ` · ${group.project.name}` : ""}
+              </p>
+            </div>
           </div>
         </CardHeader>
         <CardContent>
+          {err && <p className="text-destructive text-sm mb-2">{err}</p>}
           <div className="h-[55vh] overflow-y-auto space-y-2 border rounded-md p-3 bg-background">
             {messages.map((m) => (
               <div key={m.id} className={`flex ${m.senderId === user?.id ? "justify-end" : "justify-start"}`}>
-                <div className={`px-3 py-2 rounded-md max-w-[75%] ${m.senderId === user?.id ? "bg-primary text-primary-foreground" : "bg-accent"}`}>
+                <div
+                  className={`px-3 py-2 rounded-md max-w-[75%] ${
+                    m.senderId === user?.id ? "bg-primary text-primary-foreground" : "bg-accent"
+                  }`}
+                >
+                  <div className="text-xs opacity-80 mb-0.5">
+                    {m.sender?.firstName} {m.sender?.lastName}
+                  </div>
                   <div className="text-sm whitespace-pre-wrap break-words">{m.content}</div>
-                  <div className="text-[10px] opacity-70 mt-1">{m.createdAt.slice(0, 19).replace("T", " ")}</div>
+                  <div className="text-[10px] opacity-70 mt-1">
+                    {new Date(m.createdAt).toLocaleString()}
+                  </div>
+                  {m.readReceipts?.length > 0 && m.senderId === user?.id && (
+                    <div className="text-[10px] opacity-60 mt-1">
+                      Read by {m.readReceipts.length} member(s)
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -80,5 +142,3 @@ export default function GroupChatPage() {
     </div>
   )
 }
-
-

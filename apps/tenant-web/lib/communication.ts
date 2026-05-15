@@ -164,7 +164,7 @@ export function getOrCreateDirectConversation(currentUserId: string, otherUserId
 }
 
 export function canCreateGroup(user: User): boolean {
-  return user.role === "admin" || user.role === "manager"
+  return user.role === "ADMIN" || user.role === "MANAGER"
 }
 
 export function createGroup(user: User, name: string, memberIds: string[]): GroupConversation {

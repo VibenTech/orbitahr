@@ -25,6 +25,93 @@ export interface CreateGroupData {
 }
 
 export class CommunicationService {
+  /** Recent DM partners with last message preview and unread counts (for inbox). */
+  async listDirectThreads(userId: string, db: PrismaClient): Promise<ApiResponse<any[]>> {
+    const recent = await db.message.findMany({
+      where: {
+        groupId: null,
+        OR: [{ senderId: userId }, { receiverId: userId }],
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 800,
+      include: {
+        sender: { select: { id: true, firstName: true, lastName: true, avatar: true } },
+        receiver: { select: { id: true, firstName: true, lastName: true, avatar: true } },
+      },
+    });
+
+    const threadByPeer = new Map<
+      string,
+      (typeof recent)[0] & { peer: { id: string; firstName: string; lastName: string; avatar: string | null } }
+    >();
+    for (const m of recent) {
+      const peerId = m.senderId === userId ? m.receiverId! : m.senderId;
+      if (threadByPeer.has(peerId)) continue;
+      const peer = m.senderId === peerId ? m.sender : m.receiver!;
+      threadByPeer.set(peerId, { ...m, peer });
+    }
+
+    const unreads = await db.message.groupBy({
+      by: ['senderId'],
+      where: {
+        receiverId: userId,
+        isRead: false,
+        groupId: null,
+      },
+      _count: { _all: true },
+    });
+    const unreadMap = new Map(unreads.map((u) => [u.senderId, u._count._all]));
+
+    const data = [...threadByPeer.values()]
+      .map((row) => ({
+        peerId: row.peer.id,
+        peer: row.peer,
+        lastMessage: {
+          id: row.id,
+          content: row.content,
+          createdAt: row.createdAt,
+          senderId: row.senderId,
+        },
+        unreadCount: unreadMap.get(row.peer.id) ?? 0,
+      }))
+      .sort((a, b) => new Date(b.lastMessage.createdAt).getTime() - new Date(a.lastMessage.createdAt).getTime());
+
+    return { success: true, message: 'Threads', data };
+  }
+
+  /** Mark all DMs from a peer to the current user as read. */
+  async markDirectThreadRead(userId: string, peerId: string, db: PrismaClient): Promise<ApiResponse<{ updated: number }>> {
+    const r = await db.message.updateMany({
+      where: {
+        groupId: null,
+        senderId: peerId,
+        receiverId: userId,
+        isRead: false,
+      },
+      data: { isRead: true },
+    });
+    return { success: true, message: 'Marked read', data: { updated: r.count } };
+  }
+
+  async getGroupForUser(groupId: string, userId: string, db: PrismaClient): Promise<ApiResponse<any>> {
+    const membership = await db.groupMember.findUnique({
+      where: { groupId_userId: { groupId, userId } },
+      include: {
+        group: {
+          include: {
+            members: {
+              include: { user: { select: { id: true, firstName: true, lastName: true, avatar: true } } },
+            },
+            department: { select: { id: true, name: true } },
+            project: { select: { id: true, name: true } },
+          },
+        },
+      },
+    });
+    if (!membership) return { success: false, message: 'Group not found or access denied' };
+    return { success: true, message: 'Group', data: membership.group };
+  }
+
   async getDirectMessages(
     userId: string,
     peerId: string,
@@ -41,10 +128,10 @@ export class CommunicationService {
       groupId: null,
     };
 
-    const [data, total] = await Promise.all([
+    const [raw, total] = await Promise.all([
       db.message.findMany({
         where,
-        orderBy: { createdAt: 'asc' },
+        orderBy: { createdAt: 'desc' },
         skip,
         take: limit,
         include: {
@@ -54,6 +141,7 @@ export class CommunicationService {
       }),
       db.message.count({ where }),
     ]);
+    const data = [...raw].reverse();
 
     return {
       success: true,
@@ -234,10 +322,10 @@ export class CommunicationService {
     const skip = (page - 1) * limit;
     const where = { groupId };
 
-    const [data, total] = await Promise.all([
+    const [raw, total] = await Promise.all([
       db.message.findMany({
         where,
-        orderBy: { createdAt: 'asc' },
+        orderBy: { createdAt: 'desc' },
         skip,
         take: limit,
         include: {
@@ -249,12 +337,49 @@ export class CommunicationService {
       } as Db),
       db.message.count({ where }),
     ]);
+    const data = [...raw].reverse();
     return {
       success: true,
       message: 'Group messages retrieved successfully',
       data,
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
+  }
+
+  /** Record MessageRead for all peer messages in the channel the viewer has not yet acknowledged. */
+  async markGroupChannelRead(
+    groupId: string,
+    userId: string,
+    db: PrismaClient,
+  ): Promise<ApiResponse<{ created: number }>> {
+    const membership = await db.groupMember.findUnique({
+      where: { groupId_userId: { groupId, userId } },
+    });
+    if (!membership) {
+      return { success: false, message: 'You are not a member of this channel' };
+    }
+
+    const pending = await db.message.findMany({
+      where: {
+        groupId,
+        senderId: { not: userId },
+        NOT: {
+          readReceipts: { some: { userId } },
+        },
+      },
+      select: { id: true },
+    });
+
+    if (!pending.length) {
+      return { success: true, message: 'Channel already read', data: { created: 0 } };
+    }
+
+    await (db as Db).messageRead.createMany({
+      data: pending.map((m) => ({ messageId: m.id, userId })),
+      skipDuplicates: true,
+    });
+
+    return { success: true, message: 'Channel marked read', data: { created: pending.length } };
   }
 
   async addGroupMember(

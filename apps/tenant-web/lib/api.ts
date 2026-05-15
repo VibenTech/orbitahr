@@ -1794,6 +1794,160 @@ class ApiClient {
     const q = p.toString();
     return this.request(`/api/performance/goals${q ? `?${q}` : ''}`);
   }
+
+  /** FormData upload to tenant-api (do not use JSON Content-Type). */
+  async uploadFile(
+    file: File,
+    options?: { category?: 'avatars' | 'documents' | 'payslips' | 'resumes' },
+  ): Promise<ApiResponse<{ url: string; objectKey: string; category?: string }>> {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('category', options?.category ?? 'documents');
+    const response = await fetch('/api/uploads', {
+      method: 'POST',
+      credentials: 'same-origin',
+      body: form,
+    });
+    if (!response.ok) {
+      let errorMessage = `HTTP error! status: ${response.status}`;
+      try {
+        const errorData = await response.json();
+        errorMessage = errorData.message || errorMessage;
+      } catch {
+        errorMessage = response.statusText || errorMessage;
+      }
+      if (response.status === 401 && typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
+        redirectToLogin();
+      }
+      throw new Error(errorMessage);
+    }
+    return response.json();
+  }
+
+  // ── Communication (tenant feature: communication) ─────────────────────────
+
+  async listCommunicationThreads(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/communication/messages/direct/threads');
+  }
+
+  async getDirectMessages(peerId: string, page = 1, limit = 100): Promise<PaginatedResponse<any>> {
+    return this.request(
+      `/api/communication/messages/direct/${encodeURIComponent(peerId)}?page=${page}&limit=${limit}`,
+    );
+  }
+
+  async sendCommunicationMessage(body: {
+    content: string;
+    receiverId?: string;
+    groupId?: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/communication/messages', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  async markMessageRead(messageId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/communication/messages/${encodeURIComponent(messageId)}/read`, {
+      method: 'PATCH',
+    });
+  }
+
+  async markDirectThreadRead(peerId: string): Promise<ApiResponse<any>> {
+    return this.request('/api/communication/messages/direct/read', {
+      method: 'PATCH',
+      body: JSON.stringify({ peerId }),
+    });
+  }
+
+  async getCommunicationGroups(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/communication/groups');
+  }
+
+  async getCommunicationGroup(groupId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/communication/groups/${encodeURIComponent(groupId)}`);
+  }
+
+  async createCommunicationGroup(body: {
+    name: string;
+    description?: string;
+    memberIds?: string[];
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/communication/groups', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  async getGroupMessages(groupId: string, page = 1, limit = 150): Promise<PaginatedResponse<any>> {
+    return this.request(
+      `/api/communication/groups/${encodeURIComponent(groupId)}/messages?page=${page}&limit=${limit}`,
+    );
+  }
+
+  async markGroupChannelRead(groupId: string): Promise<ApiResponse<{ created: number }>> {
+    return this.request(`/api/communication/groups/${encodeURIComponent(groupId)}/read`, {
+      method: 'PATCH',
+    });
+  }
+
+  async ensureDepartmentChannel(departmentId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/communication/groups/channel/department/${encodeURIComponent(departmentId)}`, {
+      method: 'POST',
+    });
+  }
+
+  async ensureProjectChannel(projectId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/communication/groups/channel/project/${encodeURIComponent(projectId)}`, {
+      method: 'POST',
+    });
+  }
+
+  // ── Performance (HR) ───────────────────────────────────────────────────────
+
+  async listPerformanceRatingScales(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/performance/rating-scales');
+  }
+
+  async createPerformanceRatingScale(body: { name: string; levels: unknown }): Promise<ApiResponse<any>> {
+    return this.request('/api/performance/rating-scales', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  async createPerformanceCycle(body: Record<string, unknown>): Promise<ApiResponse<any>> {
+    return this.request('/api/performance/cycles', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async updatePerformanceCycle(id: string, body: Record<string, unknown>): Promise<ApiResponse<any>> {
+    return this.request(`/api/performance/cycles/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+  }
+
+  async createPerformanceGoal(body: Record<string, unknown>): Promise<ApiResponse<any>> {
+    return this.request('/api/performance/goals', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async updatePerformanceGoal(id: string, body: Record<string, unknown>): Promise<ApiResponse<any>> {
+    return this.request(`/api/performance/goals/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+  }
+
+  async seedPerformanceAssignments(cycleId: string, subjectUserId: string): Promise<ApiResponse<any>> {
+    return this.request(
+      `/api/performance/cycles/${encodeURIComponent(cycleId)}/seed/${encodeURIComponent(subjectUserId)}`,
+      { method: 'POST' },
+    );
+  }
+
+  async createPerformanceAssignment(body: Record<string, unknown>): Promise<ApiResponse<any>> {
+    return this.request('/api/performance/assignments', { method: 'POST', body: JSON.stringify(body) });
+  }
 }
 
 // Create and export API client instance
