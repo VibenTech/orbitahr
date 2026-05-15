@@ -180,6 +180,15 @@ export class EmployeeController {
     }
   };
 
+  getOrgChart = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const result = await employeeService.getOrgChart(getDb(req));
+      res.status(200).json(successResponse(result.data, result.message));
+    } catch (err) {
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  };
+
   bulkDeactivate = async (req: Request, res: Response): Promise<void> => {
     try {
       const { ids } = req.body as { ids: string[] };

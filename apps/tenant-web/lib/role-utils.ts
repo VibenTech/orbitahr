@@ -109,6 +109,11 @@ export function canAccessRoute(userRole: string, route: string): boolean {
     "/projects": ["ADMIN", "MANAGER", "EMPLOYEE"],
     // Asset management routes
     "/assets": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+    "/communication": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+    "/analytics": ["ADMIN", "HR"],
+    "/performance-reviews": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+    "/org-chart": ["ADMIN", "MANAGER", "HR"],
+    "/documents": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
 
     // Dev Test routes (authenticated)
     "/dev-test": ["ADMIN", "EMPLOYEE"],
@@ -151,6 +156,8 @@ export const NAV_FEATURE_REQUIREMENTS: Record<string, string> = {
   'Projects': 'projects',
   'Dev Test': 'dev-test',
   'Assets': 'assets',
+  'Analytics': 'analytics',
+  'Performance reviews': 'performance',
 }
 
 // Navigation items for each role
@@ -168,6 +175,10 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Attendance", href: "/attendance" },
     { name: "Leave Management", href: "/leave" },
     { name: "Payroll", href: "/payroll" },
+    { name: "Analytics", href: "/analytics" },
+    { name: "Performance reviews", href: "/performance-reviews" },
+    { name: "Org chart", href: "/org-chart" },
+    { name: "My documents", href: "/documents" },
     { name: "Jobs", href: "/jobs" },
     { name: "Projects", href: "/projects" },
     { name: "Assets", href: "/assets" },
@@ -180,6 +191,9 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Attendance", href: "/attendance" },
     { name: "Leave Management", href: "/leave" },
     { name: "My Payroll", href: "/payroll" },
+    { name: "Performance reviews", href: "/performance-reviews" },
+    { name: "Org chart", href: "/org-chart" },
+    { name: "My documents", href: "/documents" },
     { name: "Projects", href: "/projects" },
     { name: "Assets", href: "/assets" },
     { name: "Communication", href: "/communication" },
@@ -192,6 +206,10 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Attendance", href: "/attendance" },
     { name: "Leave Management", href: "/leave" },
     { name: "Payroll", href: "/payroll" },
+    { name: "Analytics", href: "/analytics" },
+    { name: "Performance reviews", href: "/performance-reviews" },
+    { name: "Org chart", href: "/org-chart" },
+    { name: "My documents", href: "/documents" },
     { name: "Jobs", href: "/jobs" },
     { name: "Assets", href: "/assets" },
     { name: "Communication", href: "/communication" }
@@ -202,6 +220,8 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "My Attendance", href: "/attendance" },
     { name: "Leave Management", href: "/leave" },
     { name: "My Payroll", href: "/payroll" },
+    { name: "Performance reviews", href: "/performance-reviews" },
+    { name: "My documents", href: "/documents" },
     { name: "Projects", href: "/projects" },
     { name: "Assets", href: "/assets" },
     { name: "Communication", href: "/communication" },

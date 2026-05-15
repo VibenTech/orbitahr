@@ -20,8 +20,14 @@ Companion to [CLAUDE.md](CLAUDE.md) at repo root. Prefer **Bun** (`bun`, `bunx`)
 
 ## Migrations (tenant + master)
 
-- **Never use `prisma db push`** for tracked environments; use named migrations under `packages/prisma-tenant/migrations/` (and prisma-master equivalents). Commit SQL + schema together.
-- See [CLAUDE.md](CLAUDE.md) for dev vs CI (`migrate.yml` / `infra/scripts/migrate.sh`).
+- **Only add or edit SQL under `packages/prisma-tenant/migrations/` (and prisma-master equivalents) when `schema.prisma` changes.** Keep migration names timestamped; commit schema + migration together.
+- **Do not run `prisma migrate dev`, `migrate deploy`, or `db push` yourself in agent sessions unless the user explicitly asks.** Provisioning / CI (`migrate.yml`, `infra/scripts/migrate.sh`) applies migrations in deployed environments.
+- **Never use `prisma db push`** for tracked environments; use named migrations only.
+- If the user asks you to push commits or run deploy commands against shared infrastructure, **confirm with them before doing so** and summarize what changed (schema, APIs, UI, fixes).
+
+## Pushes / git
+
+- **Do not `git push` without explicit user approval.** After substantive work, briefly report what was implemented and what they should run locally (e.g. `bun x prisma generate`, migrate deploy in their pipeline).
 
 ## Public job board / Career API
 

@@ -1,6 +1,7 @@
 import PDFDocument from 'pdfkit';
 import type { Response } from 'express';
 import type { PrismaClient } from '@prisma/tenant-client';
+import { AnalyticsService } from './analyticsService';
 
 // ── CSV helpers ────────────────────────────────────────────────────────────────
 
@@ -240,4 +241,70 @@ export async function exportLeave(
       pdfTable(doc, headers, rows);
     });
   }
+}
+
+export async function exportAnalyticsReport(
+  format: 'csv' | 'pdf',
+  res: Response,
+  db: PrismaClient,
+): Promise<void> {
+  const result = await new AnalyticsService().getDashboard(db);
+  if (!result.success || !result.data) {
+    res.status(500).json({ success: false, message: result.message ?? 'Failed to load analytics' });
+    return;
+  }
+  const d = result.data;
+
+  if (format === 'csv') {
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="analytics-summary.csv"');
+    res.write('\uFEFF');
+    res.write('section,key,value\n');
+    for (const row of d.attendanceHeatmap) {
+      res.write(`attendance_day,${row.date},"present=${row.present};absent=${row.absent};late=${row.late}"\n`);
+    }
+    for (const row of d.headcountTrend) {
+      res.write(`headcount,${row.month},${row.activeUsers}\n`);
+    }
+    res.write(`leave_util,approved_days,${d.leaveUtilization.totalApprovedDays}\n`);
+    res.write(`leave_util,allocated_days,${d.leaveUtilization.totalAllocatedDays}\n`);
+    res.write(`leave_util,rate_pct,${d.leaveUtilization.utilizationRate ?? ''}\n`);
+    for (const row of d.payrollCostByDepartment) {
+      res.write(`payroll_dept,"${row.departmentName}",${row.totalNet}\n`);
+    }
+    res.write(
+      `projects,completion,${d.projectCompletionRate.total}|${d.projectCompletionRate.completed}|${d.projectCompletionRate.rate ?? ''}\n`,
+    );
+    res.end();
+    return;
+  }
+
+  sendPdf(res, 'analytics-summary.pdf', (doc) => {
+    doc.font('Helvetica-Bold').fontSize(16).text('HR Analytics Summary', { align: 'center' });
+    doc.moveDown();
+    doc.fontSize(10).text(`Generated: ${new Date().toLocaleString()}`, { align: 'right' });
+    doc.moveDown();
+    doc.font('Helvetica-Bold').text('Leave utilization');
+    doc.font('Helvetica');
+    doc.text(`Year: ${d.leaveUtilization.year}`);
+    doc.text(`Approved days: ${d.leaveUtilization.totalApprovedDays}`);
+    doc.text(`Allocated days (balances): ${d.leaveUtilization.totalAllocatedDays}`);
+    doc.text(`Utilization rate: ${d.leaveUtilization.utilizationRate ?? 'n/a'}%`);
+    doc.moveDown();
+    doc.font('Helvetica-Bold').text('Payroll cost by department');
+    doc.font('Helvetica');
+    for (const row of d.payrollCostByDepartment) {
+      doc.text(`${row.departmentName}: ${row.totalNet} (${row.employeeCount} records)`);
+    }
+    doc.moveDown();
+    doc.font('Helvetica-Bold').text('Projects');
+    doc.font('Helvetica');
+    doc.text(`Completed: ${d.projectCompletionRate.completed} / ${d.projectCompletionRate.total}`);
+    doc.text(`Rate: ${d.projectCompletionRate.rate ?? 'n/a'}%`);
+    doc.moveDown();
+    doc.font('Helvetica-Bold').text('Attendance (last 20 days in range)');
+    doc.font('Helvetica');
+    const tail = d.attendanceHeatmap.slice(-20);
+    pdfTable(doc, ['Date', 'Present', 'Absent', 'Late'], tail.map((r) => [r.date, r.present, r.absent, r.late]));
+  });
 }

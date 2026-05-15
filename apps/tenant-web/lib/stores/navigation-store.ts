@@ -6,9 +6,12 @@ import {
     Clock,
     DollarSign,
     FileText,
+    Folder,
     FolderKanban,
     Home,
+    Network,
     Settings,
+    Target,
     User,
     Users
 } from 'lucide-react'
@@ -98,6 +101,10 @@ const ICON_MAP: Record<string, any> = {
   "Settings": Settings,
   "Team": Users,
   "Reports": BarChart3,
+  "Analytics": BarChart3,
+  "Performance reviews": Target,
+  "Org chart": Network,
+  "My documents": Folder,
   "My Attendance": Clock,
   "My Payroll": DollarSign,
   "Profile": User
@@ -146,6 +153,11 @@ const ROUTE_PERMISSIONS: Record<string, string[]> = {
 
   // Communication routes
   "/communication": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+
+  "/analytics": ["ADMIN", "HR"],
+  "/performance-reviews": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/org-chart": ["ADMIN", "MANAGER", "HR"],
+  "/documents": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
 
   // Dev Test routes
   "/dev-test": ["ADMIN", "EMPLOYEE"],

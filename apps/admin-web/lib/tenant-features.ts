@@ -16,6 +16,8 @@ const TENANT_FEATURE_OPTIONS_RAW = [
       'Lets workspace admins open Jobs → API test in tenant-web to call the public careers API (GET/POST). Recruitment must also be enabled for that tenant.',
   },
   { id: 'communication', label: 'Communication' },
+  { id: 'analytics', label: 'Analytics & reporting' },
+  { id: 'performance', label: 'Performance reviews' },
   { id: 'projects', label: 'Projects' },
 ] as const;
 

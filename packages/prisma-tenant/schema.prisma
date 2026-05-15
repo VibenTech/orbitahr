@@ -172,6 +172,31 @@ enum AssetCondition {
   DAMAGED
 }
 
+enum PerformanceCycleStatus {
+  DRAFT
+  ACTIVE
+  CLOSED
+}
+
+enum PerformanceGoalStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum ReviewAssignmentStatus {
+  PENDING
+  SUBMITTED
+}
+
+enum ReviewerRelationship {
+  SELF
+  MANAGER
+  PEER
+  DIRECT_REPORT
+}
+
 // ─── Models ─────────────────────────────────────────────
 
 model Role {
@@ -221,6 +246,7 @@ model Department {
   positions   Position[]
   projects    Project[]
   users       User[]
+  chatGroups  Group[]
 
   @@map("departments")
 }
@@ -315,6 +341,12 @@ model User {
   managedAssets           Asset[]                @relation("AssetManager")
   assetHistory            AssetHistory[]         @relation("AssetHistoryAssignee")
   managedAssetHistory     AssetHistory[]         @relation("AssetHistoryManager")
+  reviewSubjects          PerformanceReviewAssignment[] @relation("ReviewSubject")
+  reviewReviews           PerformanceReviewAssignment[] @relation("ReviewReviewer")
+  performanceGoals        PerformanceGoal[]
+  employeeDocuments       EmployeeDocument[]     @relation("EmployeeDocuments")
+  uploadedDocuments       EmployeeDocument[]     @relation("DocumentUploader")
+  messageReadReceipts     MessageRead[]
   department              Department?            @relation(fields: [departmentId], references: [id])
   manager                 User?                  @relation("UserManager", fields: [managerId], references: [id])
   subordinates            User[]                 @relation("UserManager")
@@ -723,6 +755,7 @@ model Project {
   createdBy     User          @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: Cascade)
   department    Department?   @relation(fields: [departmentId], references: [id])
   tasks         Task[]
+  chatGroups    Group[]
 
   @@map("projects")
 }
@@ -788,29 +821,51 @@ model TaskComment {
 }
 
 model Message {
-  id         String   @id @default(uuid())
+  id         String        @id @default(uuid())
   content    String
   senderId   String
   receiverId String?
   groupId    String?
-  isRead     Boolean  @default(false)
-  createdAt  DateTime @default(now())
-  group      Group?   @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  receiver   User?    @relation("MessageReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
-  sender     User     @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  isRead     Boolean       @default(false)
+  createdAt  DateTime      @default(now())
+  readReceipts MessageRead[]
+  group      Group?        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  receiver   User?         @relation("MessageReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  sender     User          @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
 
   @@map("messages")
 }
 
-model Group {
-  id          String        @id @default(uuid())
-  name        String
-  description String?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-  members     GroupMember[]
-  messages    Message[]
+model MessageRead {
+  id        String   @id @default(uuid())
+  messageId String
+  userId    String
+  readAt    DateTime @default(now())
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([messageId, userId])
+  @@index([userId])
+  @@map("message_reads")
+}
+
+model Group {
+  id           String       @id @default(uuid())
+  name         String
+  description  String?
+  /// CUSTOM | DEPARTMENT | PROJECT
+  channelType  String       @default("CUSTOM")
+  departmentId String?
+  projectId    String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  members      GroupMember[]
+  messages     Message[]
+  department   Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  project      Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([departmentId])
+  @@index([projectId])
   @@map("groups")
 }
 
@@ -981,4 +1036,104 @@ model AssetHistory {
 
   @@index([assetId])
   @@map("asset_history")
+}
+
+model PerformanceRatingScale {
+  id        String             @id @default(uuid())
+  name      String
+  levels    Json
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  cycles    PerformanceCycle[]
+
+  @@map("performance_rating_scales")
+}
+
+model PerformanceCycle {
+  id              String                        @id @default(uuid())
+  name            String
+  description     String?
+  startsAt        DateTime
+  endsAt          DateTime
+  status          PerformanceCycleStatus        @default(DRAFT)
+  ratingScaleId   String?
+  allowPeerReview Boolean                       @default(true)
+  createdAt       DateTime                      @default(now())
+  updatedAt       DateTime                      @updatedAt
+  ratingScale     PerformanceRatingScale?       @relation(fields: [ratingScaleId], references: [id])
+  goals           PerformanceGoal[]
+  assignments     PerformanceReviewAssignment[]
+
+  @@map("performance_cycles")
+}
+
+model PerformanceGoal {
+  id          String                @id @default(uuid())
+  cycleId     String
+  userId      String
+  title       String
+  description String?
+  target      String?
+  status      PerformanceGoalStatus @default(NOT_STARTED)
+  dueDate     DateTime?
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  cycle       PerformanceCycle      @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  user        User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([cycleId, userId])
+  @@map("performance_goals")
+}
+
+model PerformanceReviewAssignment {
+  id             String                     @id @default(uuid())
+  cycleId        String
+  subjectUserId  String
+  reviewerUserId String
+  relationship   ReviewerRelationship
+  status         ReviewAssignmentStatus     @default(PENDING)
+  createdAt      DateTime                   @default(now())
+  updatedAt      DateTime                   @updatedAt
+  cycle          PerformanceCycle           @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  subject        User                       @relation("ReviewSubject", fields: [subjectUserId], references: [id], onDelete: Cascade)
+  reviewer       User                       @relation("ReviewReviewer", fields: [reviewerUserId], references: [id], onDelete: Cascade)
+  response       PerformanceReviewResponse?
+
+  @@unique([cycleId, subjectUserId, reviewerUserId])
+  @@index([subjectUserId])
+  @@index([reviewerUserId])
+  @@map("performance_review_assignments")
+}
+
+model PerformanceReviewResponse {
+  id              String                      @id @default(uuid())
+  assignmentId    String                      @unique
+  criterionScores Json?
+  overallRating   Int?
+  strengths       String?                     @db.Text
+  improvements    String?                     @db.Text
+  submittedAt     DateTime?
+  createdAt       DateTime                    @default(now())
+  updatedAt       DateTime                    @updatedAt
+  assignment      PerformanceReviewAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+
+  @@map("performance_review_responses")
+}
+
+model EmployeeDocument {
+  id           String   @id @default(uuid())
+  userId       String
+  category     String
+  title        String
+  fileUrl      String
+  objectKey    String?
+  mimeType     String?
+  sizeBytes    Int?
+  uploadedById String
+  createdAt    DateTime @default(now())
+  user         User     @relation("EmployeeDocuments", fields: [userId], references: [id], onDelete: Cascade)
+  uploadedBy   User     @relation("DocumentUploader", fields: [uploadedById], references: [id])
+
+  @@index([userId])
+  @@map("employee_documents")
 }

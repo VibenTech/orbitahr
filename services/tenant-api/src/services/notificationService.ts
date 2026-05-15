@@ -52,4 +52,18 @@ export class NotificationService {
       throw new Error('Notification not found');
     }
   }
+
+  /** In-app alert for messaging (feature: communication). */
+  createCommunicationAlert(userId: string, title: string, message: string, actionUrl: string, db: PrismaClient) {
+    return db.inAppNotification.create({
+      data: {
+        userId,
+        title,
+        message,
+        category: 'communication',
+        type: 'info',
+        actionUrl,
+      },
+    });
+  }
 }

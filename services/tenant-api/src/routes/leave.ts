@@ -634,6 +634,8 @@ router.post('/requests/:id/reject', authenticateToken, validateLeaveRequestId, v
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
+router.get('/calendar', authenticateToken, leaveController.getLeaveCalendar);
+
 router.get('/stats', authenticateToken, leaveController.getLeaveStats);
 
 // Leave Types and Balances

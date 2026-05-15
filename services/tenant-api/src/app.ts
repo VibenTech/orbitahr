@@ -50,6 +50,9 @@ import communicationRoutes from './routes/communication';
 import uploadRoutes from './routes/uploads';
 import auditLogRoutes from './routes/audit-logs';
 import exportRoutes from './routes/exports';
+import analyticsRoutes from './routes/analytics';
+import performanceReviewsRoutes from './routes/performance-reviews';
+import documentsRoutes from './routes/documents';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
 const redis = process.env['REDIS_URL'] ? new Redis(process.env['REDIS_URL']) : null;
@@ -169,6 +172,9 @@ app.use('/api/communication', requireFeature('communication') as unknown as expr
 app.use('/api/uploads', uploadRoutes);
 app.use('/api/audit-logs', auditLogRoutes);
 app.use('/api/exports', exportRoutes);
+app.use('/api/analytics', analyticsRoutes);
+app.use('/api/performance', performanceReviewsRoutes);
+app.use('/api/documents', documentsRoutes);
 
 // Wire project controller broadcast to task SSE
 setBroadcast(broadcastTaskUpdate);

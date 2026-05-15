@@ -708,12 +708,39 @@ export class PayrollService {
         </html>
       `;
 
-      // Send email
+      // Send email with payslip PDF attachment
+      const { generatePayslipPdfBuffer } = await import('./payslipPdfService');
+      const payrollSettings = await db.payrollSettings.findFirst();
+      const currency = payrollSettings?.currency ?? 'USD';
+
+      const pdfBuffer = await generatePayslipPdfBuffer({
+        employeeName: `${payroll.user.firstName} ${payroll.user.lastName}`,
+        email: payroll.user.email,
+        department: payroll.user.department?.name,
+        position: payroll.user.position?.title,
+        month: payroll.month,
+        year: payroll.year,
+        baseSalary: Number(payroll.baseSalary),
+        allowances: Number(payroll.allowances),
+        deductions: Number(payroll.deductions),
+        netSalary: Number(payroll.netSalary),
+        status: payroll.status,
+        payDate: payroll.payDate,
+        currency,
+      });
+      const pdfBase64 = pdfBuffer.toString('base64');
+
       const emailResult = await resend.emails.send({
         from: process.env.RESEND_FROM_EMAIL || 'noreply@worksyncpro.systems',
         to: payroll.user.email,
         subject: subject,
-        html: emailHtml
+        html: emailHtml,
+        attachments: [
+          {
+            filename: `payslip-${payroll.year}-${String(payroll.month).padStart(2, '0')}.pdf`,
+            content: pdfBase64,
+          },
+        ],
       });
 
       console.log(`Payroll email sent to ${payroll.user.email} for ${monthName} ${payroll.year} (ID: ${emailResult.data?.id})`);

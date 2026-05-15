@@ -54,6 +54,15 @@ export interface EmployeeFilters {
   managerId?: string;
 }
 
+export interface OrgChartNode {
+  id: string;
+  name: string;
+  title: string | null;
+  departmentName: string | null;
+  managerId: string | null;
+  children: OrgChartNode[];
+}
+
 interface DeleteEmployeeActor {
   userId: string;
   role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
@@ -334,5 +343,49 @@ export class EmployeeService {
       })),
       skipDuplicates: true,
     });
+  }
+
+  async getOrgChart(db: PrismaClient): Promise<ApiResponse<{ roots: OrgChartNode[] }>> {
+    const users = await db.user.findMany({
+      where: { isActive: true },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        managerId: true,
+        department: { select: { name: true } },
+        position: { select: { title: true } },
+      },
+    });
+
+    const byId = new Map<string, OrgChartNode>();
+    for (const u of users) {
+      byId.set(u.id, {
+        id: u.id,
+        name: `${u.firstName} ${u.lastName}`.trim(),
+        title: u.position?.title ?? null,
+        departmentName: u.department?.name ?? null,
+        managerId: u.managerId,
+        children: [],
+      });
+    }
+
+    const roots: OrgChartNode[] = [];
+    for (const node of byId.values()) {
+      if (node.managerId && byId.has(node.managerId)) {
+        byId.get(node.managerId)!.children.push(node);
+      } else {
+        roots.push(node);
+      }
+    }
+
+    const sortTree = (n: OrgChartNode) => {
+      n.children.sort((a, b) => a.name.localeCompare(b.name));
+      n.children.forEach(sortTree);
+    };
+    roots.sort((a, b) => a.name.localeCompare(b.name));
+    roots.forEach(sortTree);
+
+    return { success: true, message: 'Organization chart', data: { roots } };
   }
 }

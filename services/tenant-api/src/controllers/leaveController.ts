@@ -335,6 +335,44 @@ export class LeaveController {
     }
   }
 
+  getLeaveCalendar = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const fromRaw = req.query['from'] as string;
+      const toRaw = req.query['to'] as string;
+      if (!fromRaw || !toRaw) {
+        res.status(400).json(errorResponse('Query params from and to (ISO dates) are required'));
+        return;
+      }
+      const from = new Date(fromRaw);
+      const to = new Date(toRaw);
+      if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) {
+        res.status(400).json(errorResponse('Invalid from/to date'));
+        return;
+      }
+
+      const result = await this.leaveService.getLeaveCalendar(
+        {
+          viewerId: req.user!.userId,
+          viewerRole: req.user!.role as string,
+          from,
+          to,
+          departmentId: req.query['departmentId'] as string | undefined,
+          managerId: req.query['managerId'] as string | undefined,
+        },
+        getDb(req),
+      );
+
+      if (result.success) {
+        res.status(200).json(successResponse(result.data, result.message));
+      } else {
+        res.status(400).json(errorResponse(result.message, (result as any).error));
+      }
+    } catch (error) {
+      console.error('Get leave calendar controller error:', error);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  };
+
   getLeaveStats = async (req: Request, res: Response): Promise<void> => {
     try {
       const userId = req.query.userId as string;

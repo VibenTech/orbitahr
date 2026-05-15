@@ -1280,6 +1280,70 @@ export class LeaveService {
     }
   }
 
+  async getLeaveCalendar(
+    params: {
+      viewerId: string;
+      viewerRole: string;
+      from: Date;
+      to: Date;
+      departmentId?: string;
+      managerId?: string;
+    },
+    db: PrismaClient,
+  ): Promise<ApiResponse<{ events: unknown[] }>> {
+    const approvedStatuses: LeaveStatus[] = ['APPROVED', 'HR_APPROVED', 'MANAGER_APPROVED'];
+
+    let userFilter: Prisma.UserWhereInput = { isActive: true };
+
+    if (params.viewerRole === 'EMPLOYEE') {
+      userFilter.id = params.viewerId;
+    } else if (params.viewerRole === 'MANAGER') {
+      userFilter.OR = [{ id: params.viewerId }, { managerId: params.viewerId }];
+    }
+
+    if (params.departmentId && (params.viewerRole === 'ADMIN' || params.viewerRole === 'HR')) {
+      userFilter = { ...userFilter, departmentId: params.departmentId };
+    }
+    if (params.managerId && (params.viewerRole === 'ADMIN' || params.viewerRole === 'HR')) {
+      userFilter = { ...userFilter, managerId: params.managerId };
+    }
+
+    const users = await db.user.findMany({ where: userFilter, select: { id: true } });
+    const userIds = users.map((u) => u.id);
+    if (!userIds.length) {
+      return { success: true, message: 'No team members in scope', data: { events: [] } };
+    }
+
+    const requests = await db.leaveRequest.findMany({
+      where: {
+        userId: { in: userIds },
+        status: { in: approvedStatuses },
+        startDate: { lte: params.to },
+        endDate: { gte: params.from },
+      },
+      include: {
+        user: { select: { id: true, firstName: true, lastName: true, email: true, department: { select: { name: true } } } },
+        leaveType: { select: { id: true, name: true } },
+      },
+      orderBy: { startDate: 'asc' },
+    });
+
+    const events = requests.map((r) => ({
+      id: r.id,
+      userId: r.userId,
+      employeeName: `${r.user.firstName} ${r.user.lastName}`.trim(),
+      email: r.user.email,
+      departmentName: r.user.department?.name ?? null,
+      leaveType: r.leaveType.name,
+      startDate: r.startDate,
+      endDate: r.endDate,
+      status: r.status,
+      isHalfDay: r.isHalfDay,
+    }));
+
+    return { success: true, message: 'Leave calendar', data: { events } };
+  }
+
   // Update employee leave balance
   private async updateEmployeeLeaveBalance(
     userId: string,

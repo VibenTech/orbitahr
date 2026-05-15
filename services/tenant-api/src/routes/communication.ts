@@ -47,6 +47,20 @@ router.post(
   communicationController.createGroup.bind(communicationController),
 );
 
+router.post(
+  '/groups/channel/department/:departmentId',
+  param('departmentId').notEmpty(),
+  validateRequest,
+  communicationController.ensureDepartmentChannel.bind(communicationController),
+);
+
+router.post(
+  '/groups/channel/project/:projectId',
+  param('projectId').notEmpty(),
+  validateRequest,
+  communicationController.ensureProjectChannel.bind(communicationController),
+);
+
 router.get(
   '/groups/:groupId/messages',
   param('groupId').notEmpty().withMessage('Group ID is required'),

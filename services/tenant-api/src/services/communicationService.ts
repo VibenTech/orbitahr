@@ -1,5 +1,11 @@
 import { PrismaClient } from '@prisma/tenant-client';
 import type { ApiResponse, PaginatedResponse } from '../types';
+import { NotificationService } from './notificationService';
+
+/** Cast for models/fields added in schema before `prisma generate` refreshes `@prisma/tenant-client`. */
+type Db = any;
+
+const notifications = new NotificationService();
 
 export interface SendMessageData {
   senderId: string;
@@ -13,6 +19,9 @@ export interface CreateGroupData {
   description?: string;
   createdById: string;
   memberIds?: string[];
+  departmentId?: string;
+  projectId?: string;
+  channelType?: string;
 }
 
 export class CommunicationService {
@@ -91,12 +100,62 @@ export class CommunicationService {
       },
     });
 
+    const senderName =
+      `${message.sender.firstName} ${message.sender.lastName}`.trim() || 'Someone';
+    const preview = data.content.length > 120 ? `${data.content.slice(0, 117)}…` : data.content;
+
+    try {
+      if (data.receiverId) {
+        await notifications.createCommunicationAlert(
+          data.receiverId,
+          'New direct message',
+          `${senderName}: ${preview}`,
+          `/communication/direct/${data.senderId}`,
+          db,
+        );
+      } else if (data.groupId) {
+        const others = await db.groupMember.findMany({
+          where: { groupId: data.groupId, userId: { not: data.senderId } },
+          select: { userId: true },
+        });
+        await Promise.all(
+          others.map((m) =>
+            notifications
+              .createCommunicationAlert(
+                m.userId,
+                'New channel message',
+                `${senderName}: ${preview}`,
+                `/communication/groups/${data.groupId}`,
+                db,
+              )
+              .catch(() => null),
+          ),
+        );
+      }
+    } catch (e) {
+      console.warn('[communication] notification:', e);
+    }
+
     return { success: true, message: 'Message sent', data: message };
   }
 
   async markAsRead(messageId: string, userId: string, db: PrismaClient): Promise<ApiResponse<any>> {
     const msg = await db.message.findUnique({ where: { id: messageId } });
     if (!msg) return { success: false, message: 'Message not found' };
+
+    if (msg.groupId) {
+      const membership = await db.groupMember.findUnique({
+        where: { groupId_userId: { groupId: msg.groupId, userId } },
+      });
+      if (!membership) return { success: false, message: 'You are not a member of this channel' };
+      await (db as Db).messageRead.upsert({
+        where: { messageId_userId: { messageId, userId } },
+        create: { messageId, userId },
+        update: { readAt: new Date() },
+      });
+      return { success: true, message: 'Read receipt recorded', data: { messageId, userId } };
+    }
+
     if (msg.receiverId !== userId) {
       return { success: false, message: 'You cannot mark this message as read' };
     }
@@ -131,6 +190,9 @@ export class CommunicationService {
       data: {
         name: data.name,
         description: data.description,
+        channelType: data.channelType ?? 'CUSTOM',
+        departmentId: data.departmentId ?? null,
+        projectId: data.projectId ?? null,
         members: {
           create: [
             { userId: data.createdById, role: 'admin' },
@@ -139,7 +201,7 @@ export class CommunicationService {
               .map((id) => ({ userId: id, role: 'member' })),
           ],
         },
-      },
+      } as Db,
       include: {
         members: {
           include: { user: { select: { id: true, firstName: true, lastName: true, avatar: true } } },
@@ -180,11 +242,13 @@ export class CommunicationService {
         take: limit,
         include: {
           sender: { select: { id: true, firstName: true, lastName: true, avatar: true } },
+          readReceipts: {
+            include: { user: { select: { id: true, firstName: true, lastName: true } } },
+          },
         },
-      }),
+      } as Db),
       db.message.count({ where }),
     ]);
-
     return {
       success: true,
       message: 'Group messages retrieved successfully',
@@ -238,5 +302,108 @@ export class CommunicationService {
       where: { groupId_userId: { groupId, userId } },
     });
     return { success: true, message: 'Member removed from group' };
+  }
+
+  /** Ensures a single department channel exists and syncs active department members. */
+  async ensureDepartmentChannel(departmentId: string, actorId: string, db: PrismaClient): Promise<ApiResponse<any>> {
+    const dept = await db.department.findUnique({
+      where: { id: departmentId },
+      include: { users: { where: { isActive: true }, select: { id: true } } },
+    });
+    if (!dept) return { success: false, message: 'Department not found' };
+
+    let group: Db = await db.group.findFirst({
+      where: { departmentId, channelType: 'DEPARTMENT' } as Db,
+      include: { members: true },
+    });
+
+    const memberIds = new Set(dept.users.map((u) => u.id));
+    if (dept.managerId) memberIds.add(dept.managerId);
+    memberIds.add(actorId);
+
+    if (!group) {
+      group = await db.group.create({
+        data: {
+          name: `${dept.name} — channel`,
+          description: `Department channel for ${dept.name}`,
+          channelType: 'DEPARTMENT',
+          departmentId,
+          members: {
+            create: [...memberIds].map((uid) => ({
+              userId: uid,
+              role: uid === actorId ? 'admin' : 'member',
+            })),
+          },
+        } as Db,
+        include: { members: true },
+      });
+      return { success: true, message: 'Department channel created', data: group };
+    }
+
+    const existingIds = new Set(group.members.map((m: { userId: string }) => m.userId));
+    const toAdd = [...memberIds].filter((id) => !existingIds.has(id));
+    if (toAdd.length) {
+      await db.groupMember.createMany({
+        data: toAdd.map((uid) => ({ groupId: group!.id, userId: uid, role: 'member' })),
+        skipDuplicates: true,
+      });
+    }
+    const refreshed = await db.group.findUnique({
+      where: { id: group.id },
+      include: { members: { include: { user: { select: { id: true, firstName: true, lastName: true, avatar: true } } } } },
+    });
+    return { success: true, message: 'Department channel ready', data: refreshed };
+  }
+
+  async ensureProjectChannel(projectId: string, actorId: string, db: PrismaClient): Promise<ApiResponse<any>> {
+    const project = await db.project.findUnique({
+      where: { id: projectId },
+      include: { users: { include: { user: { select: { id: true, isActive: true } } } } },
+    });
+    if (!project) return { success: false, message: 'Project not found' };
+
+    let group: Db = await db.group.findFirst({
+      where: { projectId, channelType: 'PROJECT' } as Db,
+      include: { members: true },
+    });
+
+    const memberIds = new Set(
+      project.users.filter((pu) => pu.user.isActive).map((pu) => pu.userId),
+    );
+    memberIds.add(project.createdById);
+    memberIds.add(actorId);
+
+    if (!group) {
+      group = await db.group.create({
+        data: {
+          name: `${project.name} — project`,
+          description: `Project channel`,
+          channelType: 'PROJECT',
+          projectId,
+          members: {
+            create: [...memberIds].map((uid) => ({
+              userId: uid,
+              role: uid === actorId ? 'admin' : 'member',
+            })),
+          },
+        } as Db,
+        include: { members: true },
+      });
+      return { success: true, message: 'Project channel created', data: group };
+    }
+
+    const existingIds = new Set(group.members.map((m: { userId: string }) => m.userId));
+    const toAdd = [...memberIds].filter((id) => !existingIds.has(id));
+    if (toAdd.length) {
+      await db.groupMember.createMany({
+        data: toAdd.map((uid) => ({ groupId: group!.id, userId: uid, role: 'member' })),
+        skipDuplicates: true,
+      });
+    }
+    const refreshed = await db.group.findUnique({
+      where: { id: group.id },
+      include: { members: { include: { user: { select: { id: true, firstName: true, lastName: true, avatar: true } } } } },
+    });
+    return { success: true, message: 'Project channel ready', data: refreshed };
   }
 }

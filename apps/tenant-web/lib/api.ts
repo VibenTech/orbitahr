@@ -1733,6 +1733,67 @@ class ApiClient {
   async deleteRole(id: string): Promise<ApiResponse<void>> {
     return this.request(`/api/roles/${id}`, { method: 'DELETE' });
   }
+
+  async getAnalyticsSummary(query?: Record<string, string | number>): Promise<ApiResponse<any>> {
+    const q = query ? new URLSearchParams(query as any).toString() : '';
+    return this.request(`/api/analytics/summary${q ? `?${q}` : ''}`);
+  }
+
+  getAnalyticsExportUrl(format: 'csv' | 'pdf'): string {
+    const q = new URLSearchParams({ format }).toString();
+    return `/api/analytics/export?${q}`;
+  }
+
+  async getOrgChart(): Promise<ApiResponse<any>> {
+    return this.request('/api/employees/org-chart');
+  }
+
+  async getLeaveCalendar(params: { from: string; to: string; departmentId?: string; managerId?: string }): Promise<ApiResponse<any>> {
+    const q = new URLSearchParams(params as any).toString();
+    return this.request(`/api/leave/calendar?${q}`);
+  }
+
+  async listDocuments(userId?: string): Promise<ApiResponse<any>> {
+    const q = userId ? `?userId=${encodeURIComponent(userId)}` : '';
+    return this.request(`/api/documents${q}`);
+  }
+
+  async createDocument(data: {
+    userId: string;
+    category: string;
+    title: string;
+    fileUrl: string;
+    objectKey?: string;
+    mimeType?: string;
+    sizeBytes?: number;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/documents', { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  async deleteDocument(id: string): Promise<ApiResponse<void>> {
+    return this.request(`/api/documents/${id}`, { method: 'DELETE' });
+  }
+
+  async listPerformanceCycles(): Promise<ApiResponse<any>> {
+    return this.request('/api/performance/cycles');
+  }
+
+  async listMyReviewAssignments(cycleId?: string): Promise<ApiResponse<any>> {
+    const q = cycleId ? `?cycleId=${encodeURIComponent(cycleId)}` : '';
+    return this.request(`/api/performance/assignments/me${q}`);
+  }
+
+  async submitPerformanceReview(assignmentId: string, body: Record<string, unknown>): Promise<ApiResponse<any>> {
+    return this.request(`/api/performance/responses/${assignmentId}`, { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async listPerformanceGoals(cycleId?: string, userId?: string): Promise<ApiResponse<any>> {
+    const p = new URLSearchParams();
+    if (cycleId) p.set('cycleId', cycleId);
+    if (userId) p.set('userId', userId);
+    const q = p.toString();
+    return this.request(`/api/performance/goals${q ? `?${q}` : ''}`);
+  }
 }
 
 // Create and export API client instance

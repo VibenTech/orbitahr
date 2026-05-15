@@ -67,10 +67,10 @@ export class CommunicationController {
   async createGroup(req: Request, res: Response) {
     try {
       const createdById = req.user!.userId;
-      const { name, description, memberIds } = req.body;
+      const { name, description, memberIds, departmentId, projectId, channelType } = req.body;
 
       const result = await communicationService.createGroup(
-        { name, description, createdById, memberIds },
+        { name, description, createdById, memberIds, departmentId, projectId, channelType },
         getDb(req),
       );
 
@@ -123,6 +123,32 @@ export class CommunicationController {
       return res.status(200).json(successResponse(null, result.message));
     } catch (error) {
       console.error('Error in removeGroupMember:', error);
+      return res.status(500).json(errorResponse('Internal server error'));
+    }
+  }
+
+  async ensureDepartmentChannel(req: Request, res: Response) {
+    try {
+      const departmentId = req.params['departmentId'] as string;
+      const actorId = req.user!.userId;
+      const result = await communicationService.ensureDepartmentChannel(departmentId, actorId, getDb(req));
+      if (!result.success) return res.status(400).json(errorResponse(result.message));
+      return res.status(200).json(successResponse(result.data, result.message));
+    } catch (error) {
+      console.error('ensureDepartmentChannel:', error);
+      return res.status(500).json(errorResponse('Internal server error'));
+    }
+  }
+
+  async ensureProjectChannel(req: Request, res: Response) {
+    try {
+      const projectId = req.params['projectId'] as string;
+      const actorId = req.user!.userId;
+      const result = await communicationService.ensureProjectChannel(projectId, actorId, getDb(req));
+      if (!result.success) return res.status(400).json(errorResponse(result.message));
+      return res.status(200).json(successResponse(result.data, result.message));
+    } catch (error) {
+      console.error('ensureProjectChannel:', error);
       return res.status(500).json(errorResponse('Internal server error'));
     }
   }

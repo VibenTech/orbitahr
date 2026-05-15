@@ -1,0 +1,84 @@
+import { Router } from 'express';
+import type { RequestHandler } from 'express';
+import { body, param } from 'express-validator';
+import { requireFeature } from '@worksyncpro/shared-middleware';
+import { PerformanceReviewController } from '../controllers/hrModulesController';
+import { authenticateToken, requireHR } from '../middleware/auth';
+import { validateRequest } from '../middleware/validation';
+
+const router = Router();
+const ctrl = new PerformanceReviewController();
+
+router.use(authenticateToken);
+router.use(requireFeature('performance') as unknown as RequestHandler);
+
+router.get('/cycles', ctrl.listCycles.bind(ctrl));
+router.get('/assignments/me', ctrl.listMyAssignments.bind(ctrl));
+router.get('/goals', ctrl.listGoals.bind(ctrl));
+
+router.post(
+  '/goals',
+  body('cycleId').notEmpty(),
+  body('userId').notEmpty(),
+  body('title').notEmpty().trim(),
+  validateRequest,
+  ctrl.createGoal.bind(ctrl),
+);
+
+router.patch('/goals/:id', param('id').notEmpty(), validateRequest, ctrl.updateGoal.bind(ctrl));
+
+router.post(
+  '/assignments',
+  body('cycleId').notEmpty(),
+  body('subjectUserId').notEmpty(),
+  body('reviewerUserId').notEmpty(),
+  body('relationship').isIn(['SELF', 'MANAGER', 'PEER', 'DIRECT_REPORT']),
+  validateRequest,
+  ctrl.createAssignment.bind(ctrl),
+);
+
+router.post(
+  '/cycles/:cycleId/seed/:subjectUserId',
+  param('cycleId').notEmpty(),
+  param('subjectUserId').notEmpty(),
+  validateRequest,
+  requireHR as unknown as RequestHandler,
+  ctrl.seedAssignments.bind(ctrl),
+);
+
+router.post(
+  '/responses/:assignmentId',
+  param('assignmentId').notEmpty(),
+  validateRequest,
+  ctrl.submitResponse.bind(ctrl),
+);
+
+router.get('/rating-scales', requireHR as unknown as RequestHandler, ctrl.listScales.bind(ctrl));
+router.post(
+  '/rating-scales',
+  requireHR as unknown as RequestHandler,
+  body('name').notEmpty().trim(),
+  body('levels').notEmpty(),
+  validateRequest,
+  ctrl.createScale.bind(ctrl),
+);
+
+router.post(
+  '/cycles',
+  requireHR as unknown as RequestHandler,
+  body('name').notEmpty().trim(),
+  body('startsAt').isISO8601(),
+  body('endsAt').isISO8601(),
+  validateRequest,
+  ctrl.createCycle.bind(ctrl),
+);
+
+router.patch(
+  '/cycles/:id',
+  requireHR as unknown as RequestHandler,
+  param('id').notEmpty(),
+  validateRequest,
+  ctrl.updateCycle.bind(ctrl),
+);
+
+export default router;
