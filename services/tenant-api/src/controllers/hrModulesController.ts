@@ -121,10 +121,19 @@ export class PerformanceReviewController {
   updateGoal = async (req: Request, res: Response): Promise<void> => {
     const body = { ...req.body };
     if (body.dueDate !== undefined) body.dueDate = body.dueDate ? new Date(body.dueDate) : null;
-    const r = await performance.updateGoal(req.params['id'] as string, body, getDb(req));
-    res.status(r.success ? 200 : 404).json(
-      r.success ? successResponse(r.data, r.message) : errorResponse(r.message),
+    const r = await performance.updateGoal(
+      req.params['id'] as string,
+      body,
+      req.user!.userId,
+      req.user!.role as string,
+      getDb(req),
     );
+    if (!r.success) {
+      const forbidden = r.message === 'You can only update your own goals unless you are HR or Admin';
+      res.status(forbidden ? 403 : 404).json(errorResponse(r.message ?? 'Not found'));
+      return;
+    }
+    res.status(200).json(successResponse(r.data, r.message));
   };
 
   listMyAssignments = async (req: Request, res: Response): Promise<void> => {

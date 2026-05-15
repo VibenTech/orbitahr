@@ -116,6 +116,64 @@ router.get('/', authenticateToken, requireAdmin, testController.getAllTests);
  */
 router.post('/', authenticateToken, requireAdmin, validateCreateTest, testController.createTest);
 
+// Static one-segment paths before GET /:id (otherwise "invitations" / "attempts" are treated as test ids)
+
+/**
+ * @swagger
+ * /api/tests/invitations:
+ *   get:
+ *     summary: Get user's test invitations
+ *     tags: [Tests]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Invitations retrieved successfully
+ *       401:
+ *         description: Unauthorized
+ */
+router.get('/invitations', authenticateToken, testController.getUserInvitations);
+
+/**
+ * @swagger
+ * /api/tests/attempts:
+ *   get:
+ *     summary: Get user's test attempts
+ *     tags: [Tests]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Test attempts retrieved successfully
+ *       401:
+ *         description: Unauthorized
+ */
+router.get('/attempts', authenticateToken, testController.getUserAttempts);
+
+/**
+ * @swagger
+ * /api/tests/attempts/{attemptId}:
+ *   get:
+ *     summary: Get test attempt details
+ *     tags: [Tests]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: attemptId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Test attempt retrieved successfully
+ *       404:
+ *         description: Test attempt not found
+ *       401:
+ *         description: Unauthorized
+ */
+router.get('/attempts/:attemptId', authenticateToken, testController.getAttemptDetails);
+
 /**
  * @swagger
  * /api/tests/{id}:
@@ -429,34 +487,6 @@ router.post('/:testId/invite', authenticateToken, requireAdmin, validateTestInvi
 
 /**
  * @swagger
- * /api/tests/invitations:
- *   get:
- *     summary: Get user's test invitations
- *     tags: [Tests]
- *     security:
- *       - bearerAuth: []
- *     responses:
- *       200:
- *         description: Invitations retrieved successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 data:
- *                   type: array
- *                   items:
- *                     $ref: '#/components/schemas/TestInvitation'
- *       401:
- *         description: Unauthorized
- */
-router.get('/invitations', authenticateToken, testController.getUserInvitations);
-
-/**
- * @swagger
  * /api/tests/invitations/{invitationId}/accept:
  *   post:
  *     summary: Accept test invitation
@@ -646,86 +676,5 @@ router.post('/:testId/submit-answer', authenticateToken, testController.submitAn
  *         description: Unauthorized
  */
 router.post('/:testId/submit', authenticateToken, testController.submitTest);
-
-/**
- * @swagger
- * /api/tests/attempts:
- *   get:
- *     summary: Get user's test attempts
- *     tags: [Tests]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: query
- *         name: page
- *         schema:
- *           type: integer
- *           default: 1
- *         description: Page number
- *       - in: query
- *         name: limit
- *         schema:
- *           type: integer
- *           default: 10
- *         description: Items per page
- *     responses:
- *       200:
- *         description: Test attempts retrieved successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 data:
- *                   type: object
- *                   properties:
- *                     attempts:
- *                       type: array
- *                       items:
- *                         $ref: '#/components/schemas/TestAttempt'
- *                     pagination:
- *                       $ref: '#/components/schemas/Pagination'
- *       401:
- *         description: Unauthorized
- */
-router.get('/attempts', authenticateToken, testController.getUserAttempts);
-
-/**
- * @swagger
- * /api/tests/attempts/{attemptId}:
- *   get:
- *     summary: Get test attempt details
- *     tags: [Tests]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: attemptId
- *         required: true
- *         schema:
- *           type: string
- *         description: Attempt ID
- *     responses:
- *       200:
- *         description: Test attempt retrieved successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 data:
- *                   $ref: '#/components/schemas/TestAttempt'
- *       404:
- *         description: Test attempt not found
- *       401:
- *         description: Unauthorized
- */
-router.get('/attempts/:attemptId', authenticateToken, testController.getAttemptDetails);
 
 export default router;

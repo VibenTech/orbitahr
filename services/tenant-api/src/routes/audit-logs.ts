@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import type { PrismaClient } from '@prisma/tenant-client';
-import { authenticateToken, requireAdmin } from '../middleware/auth';
+import { authenticateToken, requireHR } from '../middleware/auth';
 
 const router = Router();
 
@@ -13,7 +13,7 @@ function getDb(req: Request): PrismaClient {
  * @swagger
  * /api/audit-logs:
  *   get:
- *     summary: Get paginated audit log (Admin only)
+ *     summary: Get paginated audit log (Admin and HR)
  *     tags: [AuditLog]
  *     security:
  *       - bearerAuth: []
@@ -58,7 +58,7 @@ function getDb(req: Request): PrismaClient {
  *       200:
  *         description: Audit logs retrieved
  */
-router.get('/', authenticateToken, requireAdmin as any, async (req: Request, res: Response): Promise<void> => {
+router.get('/', authenticateToken, requireHR as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req) as any;
     const page = Math.max(1, parseInt(req.query.page as string) || 1);

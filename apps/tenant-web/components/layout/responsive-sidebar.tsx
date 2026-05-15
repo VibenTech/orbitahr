@@ -38,6 +38,11 @@ import {
   Vault,
   Megaphone,
   Shield,
+  HeartPulse,
+  CalendarClock,
+  GitBranch,
+  Network,
+  ClipboardList,
 } from "lucide-react"
 import { useAuthStore } from "@/lib/stores/auth-store"
 import { useNavigationStore } from "@/lib/stores/navigation-store"
@@ -103,6 +108,12 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     "Reports": BarChart3,
     "Announcements": Megaphone,
     "Audit Log": Shield,
+    "Team pulse": HeartPulse,
+    "Schedules": CalendarClock,
+    "My schedule": CalendarClock,
+    "Succession": GitBranch,
+    "Org chart": Network,
+    "Performance reviews": ClipboardList,
   }
 
   const navigationItems = (() => {

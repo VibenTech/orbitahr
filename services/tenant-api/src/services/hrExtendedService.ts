@@ -190,8 +190,17 @@ export class PerformanceReviewService {
   async updateGoal(
     id: string,
     data: Partial<{ title: string; description: string | null; target: string | null; status: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'; dueDate: Date | null }>,
+    actorId: string,
+    actorRole: string,
     db: PrismaClient,
   ): Promise<ApiResponse<unknown>> {
+    const existing = await db.performanceGoal.findUnique({ where: { id }, select: { userId: true } });
+    if (!existing) {
+      return { success: false, message: 'Goal not found' };
+    }
+    if (existing.userId !== actorId && actorRole !== 'ADMIN' && actorRole !== 'HR') {
+      return { success: false, message: 'You can only update your own goals unless you are HR or Admin' };
+    }
     try {
       const row = await db.performanceGoal.update({ where: { id }, data: data as any });
       return { success: true, message: 'Goal updated', data: row };

@@ -107,23 +107,28 @@ const ICON_MAP: Record<string, any> = {
   "My documents": Folder,
   "My Attendance": Clock,
   "My Payroll": DollarSign,
-  "Profile": User
+  "Profile": User,
+  "Team pulse": Target,
+  "Schedules": Clock,
+  "My schedule": Clock,
+  "Succession": Network,
+  "Announcements": FileText,
+  "Audit Log": Settings,
+  "Timesheet": FileText,
 }
 
 // Memoized navigation items hook
 export const useNavigationItems = () => {
   const userRole = useUserRole()
-  
+
   if (!userRole) return []
 
-  // Get role-specific navigation items
   const roleItems = ROLE_NAVIGATION_ITEMS[userRole] || []
-  
-  // Create navigation items with icons
-  const navigationItemsWithIcons = roleItems.map(item => ({
+
+  const navigationItemsWithIcons = roleItems.map((item) => ({
     ...item,
     icon: ICON_MAP[item.name] || Home,
-    roles: [userRole] // Each item is specific to the current user role
+    roles: [userRole],
   }))
 
   return [BASE_NAVIGATION_ITEM, ...navigationItemsWithIcons]
@@ -133,7 +138,7 @@ export const useNavigationItems = () => {
 const ROUTE_PERMISSIONS: Record<string, string[]> = {
   // Dashboard routes
   "/dashboard": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  
+
   // Core feature routes
   "/employees": ["ADMIN", "HR"],
   "/attendance": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
@@ -144,9 +149,10 @@ const ROUTE_PERMISSIONS: Record<string, string[]> = {
   "/settings": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
   "/profile": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
   "/team": ["MANAGER", "ADMIN", "HR"],
-  
+
   // Project management routes
   "/projects": ["ADMIN", "MANAGER", "EMPLOYEE"],
+  "/timesheet": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
 
   // Asset management routes
   "/assets": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
@@ -156,8 +162,16 @@ const ROUTE_PERMISSIONS: Record<string, string[]> = {
 
   "/analytics": ["ADMIN", "HR"],
   "/performance-reviews": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/pulse": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/succession": ["ADMIN", "HR"],
+  "/shifts": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
   "/org-chart": ["ADMIN", "MANAGER", "HR"],
   "/documents": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/announcements": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/audit-logs": ["ADMIN", "HR"],
+  "/expenses": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/overtime-approval": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/leave-encashment": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
 
   // Dev Test routes
   "/dev-test": ["ADMIN", "EMPLOYEE"],
