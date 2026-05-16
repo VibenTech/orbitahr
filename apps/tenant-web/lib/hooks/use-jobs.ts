@@ -42,6 +42,7 @@ export interface JobApplication {
   candidateEmail: string
   candidatePhone?: string
   resume?: string
+  resumeUrl?: string
   coverLetter?: string
   experience?: string
   status: 'APPLIED' | 'REVIEWED' | 'SHORTLISTED' | 'INTERVIEW_SCHEDULED' | 'INTERVIEWED' | 'OFFERED' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN'
@@ -247,9 +248,13 @@ export const useUpdateJobApplication = () => {
       const response = await apiClient.updateJobApplication(id, data as any)
       return response.data as JobApplication
     },
-    onSuccess: (_, { data }) => {
-      queryClient.invalidateQueries({ queryKey: ['job-applications', data.jobId] })
-      queryClient.invalidateQueries({ queryKey: ['job', data.jobId] })
+    onSuccess: (application) => {
+      const jobId = application?.jobId ?? (application as { job?: { id?: string } })?.job?.id
+      if (!jobId) return
+      void queryClient.invalidateQueries({ queryKey: ['job-applications', jobId] })
+      void queryClient.invalidateQueries({ queryKey: ['job', jobId] })
+      void queryClient.invalidateQueries({ queryKey: ['jobs'] })
+      void queryClient.invalidateQueries({ queryKey: ['job-stats'] })
     },
   })
 }
@@ -278,9 +283,11 @@ export const useCreateInterview = () => {
       return response.data as Interview
     },
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['interviews'] })
-      queryClient.invalidateQueries({ queryKey: ['job-applications', variables.jobId] })
-      queryClient.invalidateQueries({ queryKey: ['job', variables.jobId] })
+      void queryClient.invalidateQueries({ queryKey: ['interviews'] })
+      void queryClient.invalidateQueries({ queryKey: ['job-applications', variables.jobId] })
+      void queryClient.invalidateQueries({ queryKey: ['job', variables.jobId] })
+      void queryClient.invalidateQueries({ queryKey: ['jobs'] })
+      void queryClient.invalidateQueries({ queryKey: ['job-stats'] })
     },
   })
 }
@@ -293,10 +300,16 @@ export const useUpdateInterview = () => {
       const response = await apiClient.updateInterview(id, data as any)
       return response.data as Interview
     },
-    onSuccess: (_, { data }) => {
-      queryClient.invalidateQueries({ queryKey: ['interviews'] })
-      queryClient.invalidateQueries({ queryKey: ['job-applications', data.jobId] })
-      queryClient.invalidateQueries({ queryKey: ['job', data.jobId] })
+    onSuccess: (interview) => {
+      void queryClient.invalidateQueries({ queryKey: ['interviews'] })
+      const jobId =
+        interview?.jobId ??
+        (interview as { job?: { id?: string } })?.job?.id
+      if (!jobId) return
+      void queryClient.invalidateQueries({ queryKey: ['job-applications', jobId] })
+      void queryClient.invalidateQueries({ queryKey: ['job', jobId] })
+      void queryClient.invalidateQueries({ queryKey: ['jobs'] })
+      void queryClient.invalidateQueries({ queryKey: ['job-stats'] })
     },
   })
 }
@@ -310,7 +323,10 @@ export const useDeleteInterview = () => {
       return response.data
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['interviews'] })
+      void queryClient.invalidateQueries({ queryKey: ['interviews'] })
+      void queryClient.invalidateQueries({ queryKey: ['job'] })
+      void queryClient.invalidateQueries({ queryKey: ['jobs'] })
+      void queryClient.invalidateQueries({ queryKey: ['job-stats'] })
     },
   })
 }

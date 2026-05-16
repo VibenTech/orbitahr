@@ -1,12 +1,22 @@
 
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState, useEffect } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
+import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Textarea } from "@/components/ui/textarea"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   AlertDialog,
@@ -18,13 +28,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { 
-  ArrowLeft, 
-  Edit, 
-  Trash2, 
-  Users, 
-  Calendar, 
-  MapPin, 
+import {
+  ArrowLeft,
+  Edit,
+  Trash2,
+  Users,
+  Calendar,
+  MapPin,
   DollarSign,
   Clock,
   User,
@@ -35,14 +45,143 @@ import {
   Eye,
   CheckCircle,
   XCircle,
-  RefreshCw
+  ExternalLink,
+  CalendarPlus,
+  Ban,
+  PencilLine,
+  Search,
+  Loader2,
 } from "lucide-react"
-import { useJob, useDeleteJob, useUpdateJobApplication } from "@/lib/hooks/use-jobs"
+import {
+  useJob,
+  useDeleteJob,
+  useUpdateJobApplication,
+  useCreateInterview,
+  useUpdateInterview,
+  useEligibleInterviewers,
+  type JobApplication,
+  type Interview,
+} from "@/lib/hooks/use-jobs"
 import { useUser } from "@/lib/stores/auth-store"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 import { toast } from "sonner"
 import { formatDate } from "@/lib/attendance"
 import Link from "next/link"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+
+type ApplicationViewModel = {
+  id: string
+  candidateName: string
+  candidateEmail: string
+  candidatePhone?: string
+  status: string
+  appliedDate?: string
+  experience?: string
+  rating?: number
+  notes?: string
+  coverLetter?: string
+  resume?: string
+  resumeUrl?: string
+  rejectionReason?: string
+}
+
+function resolveResumeFileUrl(application: { resumeUrl?: string; resume?: string }): string | null {
+  const rawUrl = application.resumeUrl?.trim()
+  if (rawUrl) {
+    if (/^https?:\/\//i.test(rawUrl)) return rawUrl
+    if (typeof window === "undefined") return rawUrl.startsWith("/") ? rawUrl : `/${rawUrl}`
+    return new URL(rawUrl.startsWith("/") ? rawUrl : `/${rawUrl}`, window.location.origin).href
+  }
+  const resume = application.resume?.trim()
+  if (resume && /^https?:\/\//i.test(resume)) return resume
+  return null
+}
+
+function isPlaintextResume(application: { resume?: string }) {
+  const resume = application.resume?.trim()
+  return Boolean(resume && !/^https?:\/\//i.test(resume))
+}
+
+function toDateInputValue(iso: string | undefined) {
+  if (!iso) return ""
+  try {
+    return new Date(iso).toISOString().slice(0, 10)
+  } catch {
+    return iso.slice(0, 10)
+  }
+}
+
+type InterviewFormDraft = {
+  scheduledDate: string
+  scheduledTime: string
+  type: Interview["type"]
+  interviewer: string
+  interviewerId: string
+  location: string
+  meetingLink: string
+  notes: string
+}
+
+function interviewDraftFromRow(iv: Interview): InterviewFormDraft {
+  return {
+    scheduledDate: toDateInputValue(iv.scheduledDate),
+    scheduledTime: iv.scheduledTime ?? "",
+    type: (iv.type as Interview["type"]) ?? "VIDEO",
+    interviewer: iv.interviewer ?? "",
+    interviewerId: iv.interviewerId ?? "",
+    location: iv.location ?? "",
+    meetingLink: iv.meetingLink ?? "",
+    notes: iv.notes ?? "",
+  }
+}
+
+function defaultScheduleDraft(): InterviewFormDraft {
+  const d = new Date()
+  const next = `${d.toISOString().slice(0, 10)}`
+  return {
+    scheduledDate: next,
+    scheduledTime: "10:00",
+    type: "VIDEO",
+    interviewer: "",
+    interviewerId: "",
+    location: "",
+    meetingLink: "",
+    notes: "",
+  }
+}
+
+function applicationCanScheduleInterview(a: Pick<JobApplication, "status">): boolean {
+  return a.status !== "REJECTED" && a.status !== "WITHDRAWN"
+}
+
+const APPLICATION_FILTER_STATUSES = [
+  "all",
+  "APPLIED",
+  "REVIEWED",
+  "SHORTLISTED",
+  "INTERVIEW_SCHEDULED",
+  "INTERVIEWED",
+  "OFFERED",
+  "ACCEPTED",
+  "REJECTED",
+  "WITHDRAWN",
+] satisfies Array<"all" | JobApplication["status"]>
+
+const INTERVIEW_STAGE_TYPES: Interview["type"][] = [
+  "PHONE",
+  "VIDEO",
+  "IN_PERSON",
+  "TECHNICAL",
+  "HR",
+  "FINAL",
+]
 
 export default function JobDetailPage() {
   const params = useParams()
@@ -53,9 +192,62 @@ export default function JobDetailPage() {
   const { data: job, isLoading, error } = useJob(jobId)
   const deleteJobMutation = useDeleteJob()
   const updateApplicationMutation = useUpdateJobApplication()
+  const createInterviewMutation = useCreateInterview()
+  const updateInterviewMutation = useUpdateInterview()
+
+  const { data: eligibleInterviewers = [], isLoading: eligibleLoading } = useEligibleInterviewers()
 
   const [activeTab, setActiveTab] = useState("overview")
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
+  const [viewApplication, setViewApplication] = useState<ApplicationViewModel | null>(null)
+  const [pendingApplicationId, setPendingApplicationId] = useState<string | null>(null)
+  const [appSearch, setAppSearch] = useState("")
+  const [applicationStatusFilter, setApplicationStatusFilter] =
+    useState<(typeof APPLICATION_FILTER_STATUSES)[number]>("all")
+  const [selectedApplicationIds, setSelectedApplicationIds] = useState<string[]>([])
+  const [bulkActionBusy, setBulkActionBusy] = useState(false)
+  const [scheduleTarget, setScheduleTarget] = useState<JobApplication | null>(null)
+  const [scheduleDraft, setScheduleDraft] = useState<InterviewFormDraft>(() => defaultScheduleDraft())
+  const [scheduleSubmitting, setScheduleSubmitting] = useState(false)
+  type ActiveInterviewUi = {
+    interview: Interview
+    editing: boolean
+    draft: InterviewFormDraft
+  }
+  const [activeInterviewUi, setActiveInterviewUi] = useState<ActiveInterviewUi | null>(null)
+  const [interviewSaveBusy, setInterviewSaveBusy] = useState(false)
+  const [interviewCancelId, setInterviewCancelId] = useState<string | null>(null)
+
+  const role = user?.role
+  const canScreenCandidates = role === "ADMIN" || role === "HR" || role === "MANAGER"
+  const canScheduleInterview = role === "ADMIN" || role === "HR"
+  const canModifyInterviewBooking = role === "ADMIN" || role === "HR" || role === "MANAGER"
+
+  const filteredApplications = useMemo(() => {
+    if (!job) return []
+    const applications = ((job as Record<string, unknown>).applications ?? []) as JobApplication[]
+    const needle = appSearch.trim().toLowerCase()
+    return applications.filter((a) => {
+      const matchPipe =
+        applicationStatusFilter === "all" || a.status === applicationStatusFilter
+      const matchSearch =
+        !needle ||
+        a.candidateName.toLowerCase().includes(needle) ||
+        a.candidateEmail.toLowerCase().includes(needle)
+      return matchPipe && matchSearch
+    })
+  }, [job, appSearch, applicationStatusFilter])
+
+  useEffect(() => {
+    if (!job || !scheduleTarget) return
+    const d = defaultScheduleDraft()
+    const first = eligibleInterviewers[0]
+    if (first) {
+      d.interviewerId = first.id
+      d.interviewer = `${first.firstName} ${first.lastName}`.trim()
+    }
+    setScheduleDraft(d)
+  }, [job, scheduleTarget, eligibleInterviewers])
 
   const handleDeleteJob = async () => {
     try {
@@ -69,16 +261,206 @@ export default function JobDetailPage() {
   }
 
   const handleApplicationStatusChange = async (applicationId: string, status: string) => {
+    setPendingApplicationId(applicationId)
     try {
       await updateApplicationMutation.mutateAsync({
         id: applicationId,
-        data: { status: status as any }
+        data: { status: status as JobApplication["status"] },
       })
       toast.success("Application status updated")
-    } catch (error) {
+    } catch {
       toast.error("Failed to update application status")
+    } finally {
+      setPendingApplicationId(null)
     }
   }
+
+  const openResumeInNewTab = (application: { resumeUrl?: string; resume?: string }) => {
+    const url = resolveResumeFileUrl(application)
+    if (!url || typeof window === "undefined") {
+      toast.error("No resume file is available for this candidate")
+      return
+    }
+    window.open(url, "_blank", "noopener,noreferrer")
+  }
+
+  const toggleApplicationSelected = (id: string, checked: boolean) => {
+    setSelectedApplicationIds((prev) =>
+      checked
+        ? prev.includes(id)
+          ? prev
+          : [...prev, id]
+        : prev.filter((x) => x !== id)
+    )
+  }
+
+  const toggleSelectAllFiltered = () => {
+    const ids = filteredApplications.map((a) => a.id)
+    const allSelected =
+      ids.length > 0 && ids.every((id) => selectedApplicationIds.includes(id))
+    if (allSelected) {
+      setSelectedApplicationIds((prev) =>
+        prev.filter((id) => !ids.includes(id))
+      )
+    } else {
+      setSelectedApplicationIds((prev) => Array.from(new Set([...prev, ...ids])))
+    }
+  }
+
+  const clearApplicationSelection = () => setSelectedApplicationIds([])
+
+  const runBulkApplicationStatus = async (
+    status: JobApplication["status"]
+  ) => {
+    if (selectedApplicationIds.length === 0 || !canScreenCandidates) return
+    setBulkActionBusy(true)
+    try {
+      await Promise.all(
+        selectedApplicationIds.map((id) =>
+          updateApplicationMutation.mutateAsync({
+            id,
+            data: { status },
+          })
+        )
+      )
+      toast.success(`Updated ${selectedApplicationIds.length} application(s)`)
+      clearApplicationSelection()
+    } catch {
+      toast.error("One or more updates failed")
+    } finally {
+      setBulkActionBusy(false)
+    }
+  }
+
+  const openScheduleDialog = (a: JobApplication) => setScheduleTarget(a)
+
+  const submitScheduleInterview = async () => {
+    if (!job || !scheduleTarget) return
+    if (!scheduleDraft.scheduledDate || !scheduleDraft.scheduledTime.trim()) {
+      toast.error("Pick a date and time for the interview")
+      return
+    }
+    const interviewer = scheduleDraft.interviewer.trim()
+    if (!interviewer) {
+      toast.error("Choose who will conduct the interview")
+      return
+    }
+    setScheduleSubmitting(true)
+    try {
+      await createInterviewMutation.mutateAsync({
+        jobId: job.id,
+        applicationId: scheduleTarget.id,
+        scheduledDate: `${scheduleDraft.scheduledDate}T12:00:00.000Z`,
+        scheduledTime: scheduleDraft.scheduledTime.trim(),
+        type: scheduleDraft.type,
+        interviewer,
+        interviewerId: scheduleDraft.interviewerId || undefined,
+        location: scheduleDraft.location.trim() || undefined,
+        meetingLink: scheduleDraft.meetingLink.trim() || undefined,
+        notes: scheduleDraft.notes.trim() || undefined,
+      })
+      await updateApplicationMutation.mutateAsync({
+        id: scheduleTarget.id,
+        data: { status: "INTERVIEW_SCHEDULED" },
+      })
+      toast.success("Interview scheduled")
+      setScheduleTarget(null)
+      clearApplicationSelection()
+    } catch {
+      toast.error("Failed to schedule interview")
+    } finally {
+      setScheduleSubmitting(false)
+    }
+  }
+
+  const openInterviewPanel = (interviewRow: Interview) => {
+    setActiveInterviewUi({
+      interview: interviewRow,
+      editing: false,
+      draft: interviewDraftFromRow(interviewRow),
+    })
+  }
+
+  const resetInterviewDraft = () =>
+    setActiveInterviewUi((prev) =>
+      prev
+        ? { ...prev, editing: false, draft: interviewDraftFromRow(prev.interview) }
+        : null
+    )
+
+  const saveInterviewReschedule = async () => {
+    if (!activeInterviewUi) return
+    const { draft, interview } = activeInterviewUi
+    if (!draft.scheduledDate || !draft.scheduledTime.trim() || !draft.interviewer.trim()) {
+      toast.error("Date, time, and interviewer are required")
+      return
+    }
+    setInterviewSaveBusy(true)
+    try {
+      await updateInterviewMutation.mutateAsync({
+        id: interview.id,
+        data: {
+          scheduledDate: `${draft.scheduledDate}T12:00:00.000Z`,
+          scheduledTime: draft.scheduledTime.trim(),
+          type: draft.type,
+          interviewer: draft.interviewer.trim(),
+          interviewerId: draft.interviewerId || undefined,
+          location: draft.location.trim() || undefined,
+          meetingLink: draft.meetingLink.trim() || undefined,
+          notes: draft.notes.trim() || undefined,
+          status:
+            interview.status === "COMPLETED" || interview.status === "CANCELLED"
+              ? undefined
+              : "RESCHEDULED",
+        },
+      })
+      toast.success("Interview updated")
+      setActiveInterviewUi(null)
+    } catch {
+      toast.error("Failed to update interview")
+    } finally {
+      setInterviewSaveBusy(false)
+    }
+  }
+
+  const confirmInterviewCancel = async () => {
+    if (!interviewCancelId) return
+    setInterviewSaveBusy(true)
+    try {
+      await updateInterviewMutation.mutateAsync({
+        id: interviewCancelId,
+        data: { status: "CANCELLED" },
+      })
+      toast.success("Interview cancelled")
+      setInterviewCancelId(null)
+      setActiveInterviewUi(null)
+    } catch {
+      toast.error("Failed to cancel interview")
+    } finally {
+      setInterviewSaveBusy(false)
+    }
+  }
+
+  const getInterviewStatusBadge = (status: string) => {
+    switch (status) {
+      case "SCHEDULED":
+        return <Badge className="bg-blue-100 text-blue-800">Scheduled</Badge>
+      case "IN_PROGRESS":
+        return <Badge className="bg-amber-100 text-amber-900">In progress</Badge>
+      case "COMPLETED":
+        return <Badge className="bg-green-100 text-green-800">Completed</Badge>
+      case "CANCELLED":
+        return <Badge className="bg-gray-100 text-gray-700">Cancelled</Badge>
+      case "RESCHEDULED":
+        return <Badge className="bg-violet-100 text-violet-800">Rescheduled</Badge>
+      case "NO_SHOW":
+        return <Badge className="bg-red-100 text-red-800">No-show</Badge>
+      default:
+        return <Badge variant="outline">{status.replace(/_/g, " ")}</Badge>
+    }
+  }
+
+  const formatInterviewStageType = (t: string) => t.replace(/_/g, " ")
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -172,6 +554,15 @@ export default function JobDetailPage() {
     applications: (job as any).applications || [],
     interviews: (job as any).interviews || []
   }
+
+  const applicationsList = jobWithDefaults.applications as JobApplication[]
+  const scheduleBulkTarget =
+    selectedApplicationIds.length === 1
+      ? applicationsList.find((a) => a.id === selectedApplicationIds[0])
+      : undefined
+
+  const interviewAllowsBookingMutations = (status: Interview["status"]) =>
+    status !== "COMPLETED" && status !== "CANCELLED"
 
   return (
     <div className="space-y-6">
@@ -366,94 +757,294 @@ export default function JobDetailPage() {
         <TabsContent value="applications">
           <Card>
             <CardHeader>
-              <CardTitle>Job Applications</CardTitle>
-              <CardDescription>
-                {jobWithDefaults._count.applications} applications received
-              </CardDescription>
+              <div className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
+                <div>
+                  <CardTitle>Job Applications</CardTitle>
+                  <CardDescription>
+                    {jobWithDefaults._count.applications} applications received · showing{" "}
+                    {filteredApplications.length} matching your filters
+                  </CardDescription>
+                </div>
+              </div>
             </CardHeader>
             <CardContent>
-              {jobWithDefaults.applications.length === 0 ? (
+              {applicationsList.length === 0 ? (
                 <div className="text-center py-8">
                   <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                   <h3 className="text-lg font-semibold mb-2">No applications yet</h3>
                   <p className="text-muted-foreground">Applications will appear here when candidates apply</p>
                 </div>
+              ) : filteredApplications.length === 0 ? (
+                <div className="text-center py-8">
+                  <Search className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                  <h3 className="text-lg font-semibold mb-2">No matching applications</h3>
+                  <p className="text-muted-foreground mb-4">
+                    Try clearing search or widening the pipeline filter.
+                  </p>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setApplicationStatusFilter("all")
+                      setAppSearch("")
+                    }}
+                  >
+                    Reset filters
+                  </Button>
+                </div>
               ) : (
                 <div className="space-y-4">
-                  {jobWithDefaults.applications.map((application: any) => (
-                    <Card key={application.id}>
-                      <CardContent className="pt-4">
-                        <div className="flex items-center justify-between">
-                          <div className="space-y-2">
-                            <div className="flex items-center gap-2">
-                              <h3 className="font-semibold">{application.candidateName}</h3>
-                              {getApplicationStatusBadge(application.status)}
-                            </div>
-                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                              <Mail className="h-3 w-3" />
-                              <span>{application.candidateEmail}</span>
-                            </div>
-                            {application.candidatePhone && (
-                              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                <Phone className="h-3 w-3" />
-                                <span>{application.candidatePhone}</span>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="relative min-w-[200px] flex-1">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        className="pl-9"
+                        placeholder="Search name or email"
+                        value={appSearch}
+                        onChange={(event) => setAppSearch(event.target.value)}
+                      />
+                    </div>
+                    <Select
+                      value={applicationStatusFilter}
+                      onValueChange={(v: (typeof APPLICATION_FILTER_STATUSES)[number]) =>
+                        setApplicationStatusFilter(v)
+                      }
+                    >
+                      <SelectTrigger className="w-[200px]" size="sm">
+                        <SelectValue placeholder="Pipeline" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {APPLICATION_FILTER_STATUSES.map((s) => (
+                          <SelectItem key={s} value={s}>
+                            {s === "all" ? "All stages" : s.replace(/_/g, " ")}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {canScreenCandidates ? (
+                      <div className="flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2">
+                        <Checkbox
+                          id="applications-select-visible"
+                          checked={
+                            filteredApplications.length > 0 &&
+                            filteredApplications.every((application) =>
+                              selectedApplicationIds.includes(application.id)
+                            )
+                          }
+                          onCheckedChange={() => toggleSelectAllFiltered()}
+                          disabled={
+                            filteredApplications.length === 0 ||
+                            bulkActionBusy ||
+                            scheduleSubmitting
+                          }
+                          aria-labelledby="applications-select-visible-label"
+                        />
+                        <Label
+                          id="applications-select-visible-label"
+                          htmlFor="applications-select-visible"
+                          className="cursor-pointer text-xs font-normal"
+                        >
+                          Select visible ({filteredApplications.length})
+                        </Label>
+                      </div>
+                    ) : null}
+                  </div>
+                  {canScreenCandidates && selectedApplicationIds.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-3">
+                      <span className="text-sm font-medium">
+                        {selectedApplicationIds.length} selected
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={clearApplicationSelection}
+                        disabled={bulkActionBusy || scheduleSubmitting}
+                      >
+                        Clear
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={bulkActionBusy || pendingApplicationId !== null}
+                        onClick={() => runBulkApplicationStatus("REVIEWED")}
+                      >
+                        {bulkActionBusy ? (
+                          <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+                        ) : null}
+                        Mark reviewed
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={bulkActionBusy || pendingApplicationId !== null}
+                        onClick={() => runBulkApplicationStatus("SHORTLISTED")}
+                      >
+                        Bulk shortlist
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={bulkActionBusy || pendingApplicationId !== null}
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => runBulkApplicationStatus("REJECTED")}
+                      >
+                        Bulk reject
+                      </Button>
+                      {canScheduleInterview && scheduleBulkTarget && applicationCanScheduleInterview(scheduleBulkTarget) ? (
+                        <Button
+                          type="button"
+                          variant="default"
+                          size="sm"
+                          onClick={() => openScheduleDialog(scheduleBulkTarget)}
+                          disabled={scheduleSubmitting || bulkActionBusy}
+                        >
+                          <CalendarPlus className="mr-2 h-3 w-3" />
+                          Schedule interview
+                        </Button>
+                      ) : canScheduleInterview && selectedApplicationIds.length > 1 ? (
+                        <span className="text-xs text-muted-foreground">
+                          Bulk schedule: pick one applicant.
+                        </span>
+                      ) : null}
+                    </div>
+                  )}
+                  {filteredApplications.map((application) => {
+                    const selectable = selectedApplicationIds.includes(application.id)
+                    return (
+                      <Card key={application.id}>
+                        <CardContent className="pt-4">
+                          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+                            <div className="flex gap-3">
+                              {canScreenCandidates ? (
+                                <div className="pt-1">
+                                  <Checkbox
+                                    checked={selectable}
+                                    onCheckedChange={(value) =>
+                                      toggleApplicationSelected(
+                                        application.id,
+                                        Boolean(value === true),
+                                      )}
+                                    aria-label={`Select ${application.candidateName}`}
+                                    disabled={
+                                      bulkActionBusy ||
+                                      scheduleSubmitting ||
+                                      pendingApplicationId === application.id
+                                    }
+                                  />
+                                </div>
+                              ) : null}
+                              <div className="space-y-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <h3 className="font-semibold">{application.candidateName}</h3>
+                                  {getApplicationStatusBadge(application.status)}
+                                </div>
+                                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                  <Mail className="h-3 w-3" />
+                                  <span>{application.candidateEmail}</span>
+                                </div>
+                                {application.candidatePhone && (
+                                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                    <Phone className="h-3 w-3" />
+                                    <span>{application.candidatePhone}</span>
+                                  </div>
+                                )}
+                                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                  <Clock className="h-3 w-3" />
+                                  <span>Applied {formatDate(application.appliedDate)}</span>
+                                </div>
+                                {application.experience && (
+                                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                    <User className="h-3 w-3" />
+                                    <span>{application.experience} years experience</span>
+                                  </div>
+                                )}
+                                {application.rating && (
+                                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                    <Star className="h-3 w-3" />
+                                    <span>{application.rating}/5 rating</span>
+                                  </div>
+                                )}
                               </div>
-                            )}
-                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                              <Clock className="h-3 w-3" />
-                              <span>Applied {formatDate(application.appliedDate)}</span>
                             </div>
-                            {application.experience && (
-                              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                <User className="h-3 w-3" />
-                                <span>{application.experience} years experience</span>
-                              </div>
-                            )}
-                            {application.rating && (
-                              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                <Star className="h-3 w-3" />
-                                <span>{application.rating}/5 rating</span>
-                              </div>
-                            )}
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            {application.resume && (
-                              <Button variant="outline" size="sm">
-                                <FileText className="mr-2 h-3 w-3" />
-                                Resume
+                            <div className="flex flex-wrap items-center gap-2">
+                              {(resolveResumeFileUrl(application) != null ||
+                                isPlaintextResume(application)) && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    const fileUrl = resolveResumeFileUrl(application)
+                                    if (fileUrl != null) {
+                                      openResumeInNewTab(application)
+                                      return
+                                    }
+                                    setViewApplication(application as ApplicationViewModel)
+                                  }}
+                                >
+                                  <FileText className="mr-2 h-3 w-3" />
+                                  Resume
+                                </Button>
+                              )}
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setViewApplication(application as ApplicationViewModel)}
+                              >
+                                <Eye className="mr-2 h-3 w-3" />
+                                View
                               </Button>
-                            )}
-                            <Button variant="outline" size="sm">
-                              <Eye className="mr-2 h-3 w-3" />
-                              View
-                            </Button>
-                            {(user?.role === 'ADMIN' || user?.role === 'HR' || user?.role === 'MANAGER') && (
-                              <div className="flex items-center space-x-1">
+                              {canScheduleInterview && applicationCanScheduleInterview(application) && (
                                 <Button
                                   variant="outline"
                                   size="sm"
-                                  onClick={() => handleApplicationStatusChange(application.id, 'SHORTLISTED')}
-                                  disabled={updateApplicationMutation.isPending}
+                                  onClick={() => openScheduleDialog(application)}
+                                  disabled={scheduleSubmitting}
                                 >
-                                  <CheckCircle className="mr-2 h-3 w-3" />
-                                  Shortlist
+                                  <CalendarPlus className="mr-2 h-3 w-3" />
+                                  Schedule
                                 </Button>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => handleApplicationStatusChange(application.id, 'REJECTED')}
-                                  disabled={updateApplicationMutation.isPending}
-                                >
-                                  <XCircle className="mr-2 h-3 w-3" />
-                                  Reject
-                                </Button>
-                              </div>
-                            )}
+                              )}
+                              {canScreenCandidates ? (
+                                <div className="flex flex-wrap items-center gap-1">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() =>
+                                      handleApplicationStatusChange(application.id, "SHORTLISTED")
+                                    }
+                                    disabled={
+                                      pendingApplicationId === application.id ||
+                                      bulkActionBusy
+                                    }
+                                  >
+                                    <CheckCircle className="mr-2 h-3 w-3" />
+                                    Shortlist
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() =>
+                                      handleApplicationStatusChange(application.id, "REJECTED")
+                                    }
+                                    disabled={
+                                      pendingApplicationId === application.id ||
+                                      bulkActionBusy
+                                    }
+                                  >
+                                    <XCircle className="mr-2 h-3 w-3" />
+                                    Reject
+                                  </Button>
+                                </div>
+                              ) : null}
+                            </div>
                           </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
+                        </CardContent>
+                      </Card>
+                    )
+                  })}
                 </div>
               )}
             </CardContent>
@@ -466,7 +1057,7 @@ export default function JobDetailPage() {
             <CardHeader>
               <CardTitle>Interviews</CardTitle>
               <CardDescription>
-                {jobWithDefaults._count.interviews} interviews scheduled
+                {jobWithDefaults._count.interviews} interviews for this job · update status without leaving the hiring flow
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -474,44 +1065,103 @@ export default function JobDetailPage() {
                 <div className="text-center py-8">
                   <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                   <h3 className="text-lg font-semibold mb-2">No interviews scheduled</h3>
-                  <p className="text-muted-foreground">Schedule interviews for shortlisted candidates</p>
+                  <p className="text-muted-foreground mb-6">
+                    Shortlist applicants, then admins and HR can schedule from the Applications tab.
+                  </p>
+                  {(user?.role === "ADMIN" || user?.role === "HR") && applicationsList.some(applicationCanScheduleInterview) ? (
+                    <Button variant="outline" onClick={() => setActiveTab("applications")}>
+                      Go to Applications
+                    </Button>
+                  ) : null}
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {jobWithDefaults.interviews.map((interview: any) => (
-                    <Card key={interview.id}>
-                      <CardContent className="pt-4">
-                        <div className="flex items-center justify-between">
-                          <div className="space-y-2">
-                            <div className="flex items-center gap-2">
-                              <h3 className="font-semibold">{interview.application.candidateName}</h3>
-                              <Badge variant="outline">{interview.type}</Badge>
-                            </div>
-                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                              <Calendar className="h-3 w-3" />
-                              <span>{formatDate(interview.scheduledDate)} at {interview.scheduledTime}</span>
-                            </div>
-                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                              <User className="h-3 w-3" />
-                              <span>Interviewer: {interview.interviewer}</span>
-                            </div>
-                            {interview.location && (
-                              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                <MapPin className="h-3 w-3" />
-                                <span>{interview.location}</span>
+                  {(jobWithDefaults.interviews as Interview[]).map((interviewRow) => {
+                    const actionable = interviewAllowsBookingMutations(interviewRow.status)
+                    return (
+                      <Card key={interviewRow.id}>
+                        <CardContent className="pt-4">
+                          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+                            <div className="space-y-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="font-semibold">{interviewRow.application?.candidateName}</h3>
+                                <Badge variant="outline">{formatInterviewStageType(interviewRow.type)}</Badge>
+                                {getInterviewStatusBadge(interviewRow.status)}
                               </div>
-                            )}
+                              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                <Calendar className="h-3 w-3" />
+                                <span>
+                                  {formatDate(interviewRow.scheduledDate)} at {interviewRow.scheduledTime}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                <User className="h-3 w-3" />
+                                <span>Interviewer: {interviewRow.interviewer}</span>
+                              </div>
+                              {interviewRow.location ? (
+                                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                  <MapPin className="h-3 w-3" />
+                                  <span>{interviewRow.location}</span>
+                                </div>
+                              ) : null}
+                              {interviewRow.meetingLink ? (
+                                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                  <ExternalLink className="h-3 w-3" />
+                                  <a
+                                    href={interviewRow.meetingLink}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-primary underline-offset-4 hover:underline"
+                                  >
+                                    Meeting link
+                                  </a>
+                                </div>
+                              ) : null}
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openInterviewPanel(interviewRow)}
+                              >
+                                <Eye className="mr-2 h-3 w-3" />
+                                View
+                              </Button>
+                              {canModifyInterviewBooking && actionable ? (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() =>
+                                    setActiveInterviewUi({
+                                      interview: interviewRow,
+                                      editing: true,
+                                      draft: interviewDraftFromRow(interviewRow),
+                                    })
+                                  }
+                                  disabled={interviewSaveBusy}
+                                >
+                                  <PencilLine className="mr-2 h-3 w-3" />
+                                  Reschedule
+                                </Button>
+                              ) : null}
+                              {canModifyInterviewBooking && actionable ? (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="text-destructive hover:text-destructive"
+                                  onClick={() => setInterviewCancelId(interviewRow.id)}
+                                  disabled={interviewSaveBusy}
+                                >
+                                  <Ban className="mr-2 h-3 w-3" />
+                                  Cancel
+                                </Button>
+                              ) : null}
+                            </div>
                           </div>
-                          <div className="flex items-center space-x-2">
-                            <Button variant="outline" size="sm">
-                              <Eye className="mr-2 h-3 w-3" />
-                              View
-                            </Button>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
+                        </CardContent>
+                      </Card>
+                    )
+                  })}
                 </div>
               )}
             </CardContent>
@@ -571,6 +1221,616 @@ export default function JobDetailPage() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <Dialog
+        open={viewApplication !== null}
+        onOpenChange={(open) => {
+          if (!open) setViewApplication(null)
+        }}
+      >
+        <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{viewApplication?.candidateName ?? "Application"}</DialogTitle>
+            <DialogDescription>
+              Application details for &ldquo;{job.title}&rdquo;.
+            </DialogDescription>
+          </DialogHeader>
+          {viewApplication && (
+            <div className="space-y-4 text-sm">
+              <div className="flex flex-wrap items-center gap-2">{getApplicationStatusBadge(viewApplication.status)}</div>
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">Email</p>
+                <p className="mt-0.5 flex items-center gap-2">
+                  <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <a href={`mailto:${viewApplication.candidateEmail}`} className="text-primary underline-offset-4 hover:underline">
+                    {viewApplication.candidateEmail}
+                  </a>
+                </p>
+              </div>
+              {viewApplication.candidatePhone && (
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">Phone</p>
+                  <p className="mt-0.5 flex items-center gap-2">
+                    <Phone className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <a href={`tel:${viewApplication.candidatePhone}`} className="text-primary underline-offset-4 hover:underline">
+                      {viewApplication.candidatePhone}
+                    </a>
+                  </p>
+                </div>
+              )}
+              {viewApplication.appliedDate && (
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">Applied</p>
+                  <p className="mt-0.5 flex items-center gap-2 text-foreground">
+                    <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    {formatDate(viewApplication.appliedDate)}
+                  </p>
+                </div>
+              )}
+              {viewApplication.experience !== undefined && viewApplication.experience !== "" && (
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">Experience</p>
+                  <p className="mt-1 whitespace-pre-wrap text-foreground">{viewApplication.experience}</p>
+                </div>
+              )}
+              {viewApplication.rating != null && (
+                <div className="flex items-center gap-2">
+                  <Star className="h-4 w-4 text-muted-foreground" />
+                  <span>
+                    Rating: {viewApplication.rating}/5
+                  </span>
+                </div>
+              )}
+              {viewApplication.coverLetter && (
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">Cover letter</p>
+                  <p className="mt-1 whitespace-pre-wrap text-foreground">{viewApplication.coverLetter}</p>
+                </div>
+              )}
+              {viewApplication.notes && (
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">Internal notes</p>
+                  <p className="mt-1 whitespace-pre-wrap text-foreground">{viewApplication.notes}</p>
+                </div>
+              )}
+              {viewApplication.rejectionReason && (
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">Rejection reason</p>
+                  <p className="mt-1 whitespace-pre-wrap text-foreground">{viewApplication.rejectionReason}</p>
+                </div>
+              )}
+              {isPlaintextResume(viewApplication) && (
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">Resume (text)</p>
+                  <p className="mt-1 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-md border bg-muted/40 p-2 text-foreground">
+                    {viewApplication.resume}
+                  </p>
+                </div>
+              )}
+              {resolveResumeFileUrl(viewApplication) != null && (
+                <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto" onClick={() => openResumeInNewTab(viewApplication)}>
+                  <ExternalLink className="mr-2 h-4 w-4" />
+                  Open resume file
+                </Button>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={activeInterviewUi !== null}
+        onOpenChange={(open) => {
+          if (!open && !interviewSaveBusy) setActiveInterviewUi(null)
+        }}
+      >
+        <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {activeInterviewUi?.editing ? "Update interview slot" : "Interview details"}
+            </DialogTitle>
+            <DialogDescription>
+              {activeInterviewUi?.interview.application?.candidateName
+                ? `Candidate · ${activeInterviewUi.interview.application.candidateName}`
+                : job.title}{" "}
+              · Stage {activeInterviewUi ? formatInterviewStageType(activeInterviewUi.interview.type) : ""}
+            </DialogDescription>
+          </DialogHeader>
+          {activeInterviewUi && (
+            <>
+              {!activeInterviewUi.editing ? (
+                <div className="space-y-4 text-sm">
+                  <div className="flex flex-wrap gap-2">
+                    {getInterviewStatusBadge(activeInterviewUi.interview.status)}
+                  </div>
+                  <div>
+                    <p className="text-xs font-medium text-muted-foreground">When</p>
+                    <p className="mt-1 flex items-center gap-2 text-foreground">
+                      <Calendar className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      {formatDate(activeInterviewUi.interview.scheduledDate)} at{" "}
+                      {activeInterviewUi.interview.scheduledTime}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-medium text-muted-foreground">Interviewer</p>
+                    <p className="mt-1 flex items-center gap-2">
+                      <User className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      {activeInterviewUi.interview.interviewer}
+                      {activeInterviewUi.interview.interviewerUser?.email ? (
+                        <span className="text-muted-foreground">
+                          ({activeInterviewUi.interview.interviewerUser.email})
+                        </span>
+                      ) : null}
+                    </p>
+                  </div>
+                  {activeInterviewUi.interview.location ? (
+                    <div>
+                      <p className="text-xs font-medium text-muted-foreground">Location</p>
+                      <p className="mt-1 flex items-center gap-2">
+                        <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        {activeInterviewUi.interview.location}
+                      </p>
+                    </div>
+                  ) : null}
+                  {activeInterviewUi.interview.meetingLink ? (
+                    <div>
+                      <p className="text-xs font-medium text-muted-foreground">Meeting link</p>
+                      <a
+                        href={activeInterviewUi.interview.meetingLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1 inline-flex items-center gap-2 text-primary underline-offset-4 hover:underline"
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                        Join meeting
+                      </a>
+                    </div>
+                  ) : null}
+                  {activeInterviewUi.interview.notes ? (
+                    <div>
+                      <p className="text-xs font-medium text-muted-foreground">Notes</p>
+                      <p className="mt-1 whitespace-pre-wrap text-foreground">{activeInterviewUi.interview.notes}</p>
+                    </div>
+                  ) : null}
+                  {activeInterviewUi.interview.feedback ? (
+                    <div>
+                      <p className="text-xs font-medium text-muted-foreground">Feedback</p>
+                      <p className="mt-1 whitespace-pre-wrap text-foreground">
+                        {activeInterviewUi.interview.feedback}
+                      </p>
+                    </div>
+                  ) : null}
+                  {(activeInterviewUi.interview.rating != null ||
+                    activeInterviewUi.interview.duration != null) && (
+                    <div className="flex flex-wrap gap-4 text-foreground">
+                      {activeInterviewUi.interview.rating != null && (
+                        <span className="flex items-center gap-2">
+                          <Star className="h-4 w-4 text-muted-foreground" />
+                          {activeInterviewUi.interview.rating}/5
+                        </span>
+                      )}
+                      {activeInterviewUi.interview.duration != null && (
+                        <span className="flex items-center gap-2">
+                          <Clock className="h-4 w-4 text-muted-foreground" />
+                          {activeInterviewUi.interview.duration} minutes
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="grid gap-3 text-sm">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div>
+                      <Label htmlFor="intr-date">Date</Label>
+                      <Input
+                        id="intr-date"
+                        type="date"
+                        value={activeInterviewUi.draft.scheduledDate}
+                        className="mt-1"
+                        onChange={(e) =>
+                          setActiveInterviewUi((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  draft: { ...prev.draft, scheduledDate: e.target.value },
+                                }
+                              : prev
+                          )
+                        }
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="intr-time">Start time</Label>
+                      <Input
+                        id="intr-time"
+                        type="time"
+                        value={activeInterviewUi.draft.scheduledTime}
+                        className="mt-1"
+                        onChange={(e) =>
+                          setActiveInterviewUi((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  draft: { ...prev.draft, scheduledTime: e.target.value },
+                                }
+                              : prev
+                          )
+                        }
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <Label>Stage type</Label>
+                    <Select
+                      value={activeInterviewUi.draft.type}
+                      onValueChange={(v) =>
+                        setActiveInterviewUi((prev) =>
+                          prev
+                            ? { ...prev, draft: { ...prev.draft, type: v as Interview["type"] } }
+                            : prev
+                        )
+                      }
+                    >
+                      <SelectTrigger className="w-full mt-1">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {INTERVIEW_STAGE_TYPES.map((t) => (
+                          <SelectItem key={t} value={t}>
+                            {formatInterviewStageType(t)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label>Interviewer</Label>
+                    <Select
+                      value={activeInterviewUi.draft.interviewerId || "__unassigned"}
+                      onValueChange={(value) =>
+                        setActiveInterviewUi((prev) => {
+                          if (!prev) return prev
+                          if (value === "__unassigned") {
+                            return {
+                              ...prev,
+                              draft: { ...prev.draft, interviewerId: "", interviewer: "" },
+                            }
+                          }
+                          const person = eligibleInterviewers.find((p) => p.id === value)
+                          return person
+                            ? {
+                                ...prev,
+                                draft: {
+                                  ...prev.draft,
+                                  interviewerId: person.id,
+                                  interviewer:
+                                    `${person.firstName} ${person.lastName}`.trim(),
+                                },
+                              }
+                            : prev
+                        })
+                      }
+                    >
+                      <SelectTrigger className="w-full mt-1">
+                        <SelectValue
+                          placeholder={eligibleLoading ? "Loading roster…" : "Assign interviewer"}
+                        />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__unassigned">Unassigned</SelectItem>
+                        {eligibleInterviewers.map((person) => (
+                          <SelectItem key={person.id} value={person.id}>
+                            {`${person.firstName} ${person.lastName}`.trim()} ({person.role})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="intr-loc">Location</Label>
+                    <Input
+                      id="intr-loc"
+                      className="mt-1"
+                      value={activeInterviewUi.draft.location}
+                      onChange={(e) =>
+                        setActiveInterviewUi((prev) =>
+                          prev
+                            ? { ...prev, draft: { ...prev.draft, location: e.target.value } }
+                            : prev
+                        )
+                      }
+                      placeholder="Optional room or venue"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="intr-link">Meeting link</Label>
+                    <Input
+                      id="intr-link"
+                      className="mt-1"
+                      value={activeInterviewUi.draft.meetingLink}
+                      onChange={(e) =>
+                        setActiveInterviewUi((prev) =>
+                          prev
+                            ? { ...prev, draft: { ...prev.draft, meetingLink: e.target.value } }
+                            : prev
+                        )
+                      }
+                      placeholder="https://..."
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="intr-notes">Internal notes</Label>
+                    <Textarea
+                      id="intr-notes"
+                      className="mt-1"
+                      rows={3}
+                      value={activeInterviewUi.draft.notes}
+                      onChange={(e) =>
+                        setActiveInterviewUi((prev) =>
+                          prev ? { ...prev, draft: { ...prev.draft, notes: e.target.value } } : prev
+                        )
+                      }
+                    />
+                  </div>
+                </div>
+              )}
+              <DialogFooter className="gap-2 sm:gap-0">
+                {!activeInterviewUi.editing ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setActiveInterviewUi(null)}
+                    >
+                      Close
+                    </Button>
+                    {canModifyInterviewBooking &&
+                    interviewAllowsBookingMutations(activeInterviewUi.interview.status) ? (
+                      <>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() =>
+                            setActiveInterviewUi((prev) =>
+                              prev ? { ...prev, editing: true } : prev
+                            )
+                          }
+                        >
+                          <PencilLine className="mr-2 h-4 w-4" />
+                          Edit
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          onClick={() => {
+                            const tid = activeInterviewUi.interview.id
+                            setActiveInterviewUi(null)
+                            setInterviewCancelId(tid)
+                          }}
+                        >
+                          Cancel interview
+                        </Button>
+                      </>
+                    ) : null}
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => resetInterviewDraft()}
+                      disabled={interviewSaveBusy}
+                    >
+                      Discard edits
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => saveInterviewReschedule()}
+                      disabled={interviewSaveBusy}
+                    >
+                      {interviewSaveBusy ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : null}
+                      Save updates
+                    </Button>
+                  </>
+                )}
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={scheduleTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !scheduleSubmitting) setScheduleTarget(null)
+        }}
+      >
+        <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Schedule interview</DialogTitle>
+            <DialogDescription>
+              {scheduleTarget
+                ? `Plan a conversation with ${scheduleTarget.candidateName}.`
+                : "Invite a shortlisted candidate."}
+            </DialogDescription>
+          </DialogHeader>
+          {scheduleTarget ? (
+            <div className="grid gap-3 text-sm">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">Candidate</p>
+                <p className="font-medium">{scheduleTarget.candidateName}</p>
+                <p className="text-xs text-muted-foreground">{scheduleTarget.candidateEmail}</p>
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="sch-date">Date</Label>
+                  <Input
+                    id="sch-date"
+                    type="date"
+                    className="mt-1"
+                    value={scheduleDraft.scheduledDate}
+                    onChange={(e) =>
+                      setScheduleDraft((draft) => ({ ...draft, scheduledDate: e.target.value }))
+                    }
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="sch-time">Start time</Label>
+                  <Input
+                    id="sch-time"
+                    type="time"
+                    className="mt-1"
+                    value={scheduleDraft.scheduledTime}
+                    onChange={(e) =>
+                      setScheduleDraft((draft) => ({ ...draft, scheduledTime: e.target.value }))
+                    }
+                  />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label>Stage type</Label>
+                <Select
+                  value={scheduleDraft.type}
+                  onValueChange={(v) =>
+                    setScheduleDraft((draft) => ({ ...draft, type: v as Interview["type"] }))
+                  }
+                >
+                  <SelectTrigger className="w-full mt-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {INTERVIEW_STAGE_TYPES.map((t) => (
+                      <SelectItem key={t} value={t}>
+                        {formatInterviewStageType(t)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label>Interviewer</Label>
+                <Select
+                  value={scheduleDraft.interviewerId || "__unassigned"}
+                  onValueChange={(value) => {
+                    setScheduleDraft((draft) => {
+                      if (value === "__unassigned") {
+                        return { ...draft, interviewerId: "", interviewer: "" }
+                      }
+                      const person = eligibleInterviewers.find((p) => p.id === value)
+                      return person
+                        ? {
+                            ...draft,
+                            interviewerId: person.id,
+                            interviewer: `${person.firstName} ${person.lastName}`.trim(),
+                          }
+                        : draft
+                    })
+                  }}
+                >
+                  <SelectTrigger className="w-full mt-1">
+                    <SelectValue placeholder="Assign interviewer" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__unassigned">Unassigned</SelectItem>
+                    {eligibleInterviewers.map((person) => (
+                      <SelectItem key={person.id} value={person.id}>
+                        {`${person.firstName} ${person.lastName}`.trim()} ({person.role})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="sch-loc">Location</Label>
+                <Input
+                  id="sch-loc"
+                  className="mt-1"
+                  placeholder="Conference room · optional"
+                  value={scheduleDraft.location}
+                  onChange={(e) =>
+                    setScheduleDraft((draft) => ({ ...draft, location: e.target.value }))
+                  }
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="sch-link">Meeting link</Label>
+                <Input
+                  id="sch-link"
+                  className="mt-1"
+                  placeholder="Video link · optional"
+                  value={scheduleDraft.meetingLink}
+                  onChange={(e) =>
+                    setScheduleDraft((draft) => ({ ...draft, meetingLink: e.target.value }))
+                  }
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="sch-notes">Notes</Label>
+                <Textarea
+                  id="sch-notes"
+                  rows={3}
+                  value={scheduleDraft.notes}
+                  className="mt-1"
+                  onChange={(e) =>
+                    setScheduleDraft((draft) => ({ ...draft, notes: e.target.value }))
+                  }
+                />
+              </div>
+            </div>
+          ) : null}
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              type="button"
+              disabled={scheduleSubmitting}
+              onClick={() => setScheduleTarget(null)}
+            >
+              Close
+            </Button>
+            <Button type="button" onClick={() => submitScheduleInterview()} disabled={scheduleSubmitting}>
+              {scheduleSubmitting ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <CalendarPlus className="mr-2 h-4 w-4" />
+              )}
+              Confirm schedule
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog
+        open={interviewCancelId !== null}
+        onOpenChange={(open) => {
+          if (!open && !interviewSaveBusy) setInterviewCancelId(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel this interview?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The candidate will retain their pipeline status on this job; you can schedule again from Applications.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={interviewSaveBusy}>Back</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(e) => {
+                e.preventDefault()
+                confirmInterviewCancel()
+              }}
+              disabled={interviewSaveBusy}
+            >
+              {interviewSaveBusy ? "Working…" : "Cancel interview"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
