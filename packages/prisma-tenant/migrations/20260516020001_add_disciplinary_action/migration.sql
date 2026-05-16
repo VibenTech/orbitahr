@@ -15,5 +15,11 @@ CREATE TABLE IF NOT EXISTS "disciplinary_actions" (
   CONSTRAINT "disciplinary_actions_pkey" PRIMARY KEY ("id")
 );
 CREATE INDEX IF NOT EXISTS "disciplinary_actions_user_id_idx" ON "disciplinary_actions"("user_id");
-ALTER TABLE "disciplinary_actions" ADD CONSTRAINT "disciplinary_actions_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "disciplinary_actions" ADD CONSTRAINT "disciplinary_actions_issued_by_id_fkey" FOREIGN KEY ("issued_by_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+DO $$ BEGIN
+  ALTER TABLE "disciplinary_actions" ADD CONSTRAINT "disciplinary_actions_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$ BEGIN
+  ALTER TABLE "disciplinary_actions" ADD CONSTRAINT "disciplinary_actions_issued_by_id_fkey" FOREIGN KEY ("issued_by_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;

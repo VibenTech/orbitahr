@@ -23,5 +23,11 @@ CREATE TABLE IF NOT EXISTS "benefit_enrollments" (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS "benefit_enrollments_user_plan_key" ON "benefit_enrollments"("user_id", "plan_id");
 CREATE INDEX IF NOT EXISTS "benefit_enrollments_user_id_idx" ON "benefit_enrollments"("user_id");
-ALTER TABLE "benefit_enrollments" ADD CONSTRAINT "benefit_enrollments_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "benefit_enrollments" ADD CONSTRAINT "benefit_enrollments_plan_id_fkey" FOREIGN KEY ("plan_id") REFERENCES "benefit_plans"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+  ALTER TABLE "benefit_enrollments" ADD CONSTRAINT "benefit_enrollments_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$ BEGIN
+  ALTER TABLE "benefit_enrollments" ADD CONSTRAINT "benefit_enrollments_plan_id_fkey" FOREIGN KEY ("plan_id") REFERENCES "benefit_plans"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;

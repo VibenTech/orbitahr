@@ -10,5 +10,11 @@ CREATE TABLE IF NOT EXISTS "salary_revisions" (
   CONSTRAINT "salary_revisions_pkey" PRIMARY KEY ("id")
 );
 CREATE INDEX IF NOT EXISTS "salary_revisions_user_id_idx" ON "salary_revisions"("user_id");
-ALTER TABLE "salary_revisions" ADD CONSTRAINT "salary_revisions_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "salary_revisions" ADD CONSTRAINT "salary_revisions_revised_by_id_fkey" FOREIGN KEY ("revised_by_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+DO $$ BEGIN
+  ALTER TABLE "salary_revisions" ADD CONSTRAINT "salary_revisions_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$ BEGIN
+  ALTER TABLE "salary_revisions" ADD CONSTRAINT "salary_revisions_revised_by_id_fkey" FOREIGN KEY ("revised_by_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;

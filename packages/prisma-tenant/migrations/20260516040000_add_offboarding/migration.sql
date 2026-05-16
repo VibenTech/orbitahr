@@ -15,8 +15,14 @@ CREATE TABLE IF NOT EXISTS "offboarding_processes" (
   CONSTRAINT "offboarding_processes_pkey" PRIMARY KEY ("id")
 );
 CREATE UNIQUE INDEX IF NOT EXISTS "offboarding_processes_user_id_key" ON "offboarding_processes"("user_id");
-ALTER TABLE "offboarding_processes" ADD CONSTRAINT "offboarding_processes_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "offboarding_processes" ADD CONSTRAINT "offboarding_processes_initiated_by_id_fkey" FOREIGN KEY ("initiated_by_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+DO $$ BEGIN
+  ALTER TABLE "offboarding_processes" ADD CONSTRAINT "offboarding_processes_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$ BEGIN
+  ALTER TABLE "offboarding_processes" ADD CONSTRAINT "offboarding_processes_initiated_by_id_fkey" FOREIGN KEY ("initiated_by_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 CREATE TABLE IF NOT EXISTS "offboarding_tasks" (
   "id" TEXT NOT NULL,
@@ -31,8 +37,14 @@ CREATE TABLE IF NOT EXISTS "offboarding_tasks" (
   CONSTRAINT "offboarding_tasks_pkey" PRIMARY KEY ("id")
 );
 CREATE INDEX IF NOT EXISTS "offboarding_tasks_process_id_idx" ON "offboarding_tasks"("process_id");
-ALTER TABLE "offboarding_tasks" ADD CONSTRAINT "offboarding_tasks_process_id_fkey" FOREIGN KEY ("process_id") REFERENCES "offboarding_processes"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "offboarding_tasks" ADD CONSTRAINT "offboarding_tasks_assigned_to_id_fkey" FOREIGN KEY ("assigned_to_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$ BEGIN
+  ALTER TABLE "offboarding_tasks" ADD CONSTRAINT "offboarding_tasks_process_id_fkey" FOREIGN KEY ("process_id") REFERENCES "offboarding_processes"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$ BEGIN
+  ALTER TABLE "offboarding_tasks" ADD CONSTRAINT "offboarding_tasks_assigned_to_id_fkey" FOREIGN KEY ("assigned_to_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 CREATE TABLE IF NOT EXISTS "exit_interviews" (
   "id" TEXT NOT NULL,
@@ -45,5 +57,11 @@ CREATE TABLE IF NOT EXISTS "exit_interviews" (
   CONSTRAINT "exit_interviews_pkey" PRIMARY KEY ("id")
 );
 CREATE UNIQUE INDEX IF NOT EXISTS "exit_interviews_process_id_key" ON "exit_interviews"("process_id");
-ALTER TABLE "exit_interviews" ADD CONSTRAINT "exit_interviews_process_id_fkey" FOREIGN KEY ("process_id") REFERENCES "offboarding_processes"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "exit_interviews" ADD CONSTRAINT "exit_interviews_conducted_by_id_fkey" FOREIGN KEY ("conducted_by_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$ BEGIN
+  ALTER TABLE "exit_interviews" ADD CONSTRAINT "exit_interviews_process_id_fkey" FOREIGN KEY ("process_id") REFERENCES "offboarding_processes"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$ BEGIN
+  ALTER TABLE "exit_interviews" ADD CONSTRAINT "exit_interviews_conducted_by_id_fkey" FOREIGN KEY ("conducted_by_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
