@@ -1,0 +1,13 @@
+-- No-op: physical schema already matches via earlier migrations.
+--
+-- The Prisma datamodel was updated to add @map(...) / @@map(...) so the
+-- generated client uses snake_case column names (user_id, created_at, etc.)
+-- that already exist in PostgreSQL. No ALTER TABLE is required.
+--
+-- DDL for these tables was introduced in:
+--   20260516020000_add_salary_revision
+--   20260516020001_add_disciplinary_action
+--   20260516030000_add_contract_templates
+--   20260516040000_add_offboarding
+--   20260516050000_add_benefits
+SELECT 1;
