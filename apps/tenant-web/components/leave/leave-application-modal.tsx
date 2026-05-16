@@ -25,6 +25,7 @@ import { useCreateLeaveRequest, useLeaveTypes, useLeaveBalances } from "@/lib/ho
 import { toast } from "sonner"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
+import { useOfflineQueue } from "@/hooks/use-offline-queue"
 
 interface LeaveFormData {
   startDate: Date | undefined
@@ -43,7 +44,8 @@ interface LeaveApplicationModalProps {
 
 export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveApplicationModalProps) {
   const user = useUser()
-  
+  const { isOnline, queueLeave } = useOfflineQueue()
+
   // React Query hooks
   const createLeaveRequestMutation = useCreateLeaveRequest()
   const { data: leaveTypes = [], isLoading: typesLoading } = useLeaveTypes()
@@ -118,34 +120,41 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
     return Object.keys(newErrors).length === 0
   }
 
+  const resetForm = () => {
+    setFormData({ startDate: undefined, endDate: undefined, type: "", reason: "", isHalfDay: false, halfDayType: "first_half" })
+    setErrors({})
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     if (!validateForm()) {
       toast.error("Please fix the errors in the form")
       return
     }
 
-    try {
-      await createLeaveRequestMutation.mutateAsync({
-        startDate: formData.startDate?.toISOString().split('T')[0] || '',
-        endDate: formData.endDate?.toISOString().split('T')[0] || '',
-        leaveType: formData.type,
-        reason: formData.reason,
-        isHalfDay: formData.isHalfDay,
-        notes: formData.isHalfDay ? `Half day: ${formData.halfDayType}` : undefined
-      })
+    const payload = {
+      startDate: formData.startDate?.toISOString().split('T')[0] || '',
+      endDate: formData.endDate?.toISOString().split('T')[0] || '',
+      leaveType: formData.type,
+      reason: formData.reason,
+      isHalfDay: formData.isHalfDay,
+      notes: formData.isHalfDay ? `Half day: ${formData.halfDayType}` : undefined,
+    }
 
-      // Reset form
-      setFormData({
-        startDate: undefined,
-        endDate: undefined,
-        type: "",
-        reason: "",
-        isHalfDay: false,
-        halfDayType: "first_half"
-      })
-      setErrors({})
+    // Queue for later if offline — BFF cookies will handle auth on sync
+    if (!isOnline) {
+      await queueLeave(payload)
+      toast.success("You're offline — leave request saved and will sync automatically when reconnected.")
+      resetForm()
+      onOpenChange(false)
+      onSuccess?.()
+      return
+    }
+
+    try {
+      await createLeaveRequestMutation.mutateAsync(payload)
+      resetForm()
       onOpenChange(false)
       onSuccess?.()
     } catch {

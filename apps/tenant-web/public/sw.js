@@ -1,16 +1,13 @@
-const CACHE = 'wsp-shell-v1';
+const CACHE = 'wsp-shell-v2';
 const OFFLINE_URL = '/offline';
 
-// Pre-cache the offline page so we can serve it without a network
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE).then((cache) => cache.add(OFFLINE_URL))
   );
-  // Activate immediately — don't wait for old tabs to close
   self.skipWaiting();
 });
 
-// Remove stale cache versions on activation
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
@@ -24,10 +21,9 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Only intercept same-origin GET requests
   if (request.method !== 'GET' || url.origin !== location.origin) return;
 
-  // ── Static Next.js bundles: cache-first ──────────────────────────────────
+  // Static Next.js bundles: cache-first
   if (url.pathname.startsWith('/_next/static/')) {
     event.respondWith(
       caches.match(request).then(
@@ -45,7 +41,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // ── API calls: network-first, 503 JSON on failure ────────────────────────
+  // API calls: network-first, 503 JSON on failure
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(
       fetch(request).catch(async () => {
@@ -60,7 +56,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // ── Page navigations: network-first, offline fallback ────────────────────
+  // Page navigations: network-first, offline fallback
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request).catch(() =>
@@ -70,10 +66,13 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
-// ── Background sync: flush pending attendance check-ins ──────────────────────
+// Background sync: flush both attendance check-ins and leave requests
 self.addEventListener('sync', (event) => {
   if (event.tag === 'attendance-sync') {
     event.waitUntil(flushPendingCheckIns());
+  }
+  if (event.tag === 'leave-sync') {
+    event.waitUntil(flushPendingLeaves());
   }
 });
 
@@ -97,12 +96,47 @@ async function flushPendingCheckIns() {
   }
 }
 
-// Minimal IndexedDB helpers (no external lib in SW scope)
+async function flushPendingLeaves() {
+  const db = await openIdb();
+  const tx = db.transaction('pending-leaves', 'readwrite');
+  const store = tx.objectStore('pending-leaves');
+  const all = await promisify(store.getAll());
+  for (const item of all) {
+    try {
+      const res = await fetch('/api/leave/request', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(item.authHeader ? { Authorization: item.authHeader } : {}),
+          ...(item.tenantSlug ? { 'X-Tenant-Slug': item.tenantSlug } : {}),
+        },
+        body: JSON.stringify(item.body),
+      });
+      if (res.ok) {
+        await promisify(store.delete(item.id));
+        // Notify all clients so the leave list refreshes
+        const clients = await self.clients.matchAll({ type: 'window' });
+        clients.forEach((c) => c.postMessage({ type: 'LEAVE_SYNCED' }));
+      }
+    } catch {
+      // Will retry on next sync event
+    }
+  }
+}
+
+// Minimal IndexedDB helpers — version 2 adds pending-leaves store
 function openIdb() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open('wsp-offline', 1);
-    req.onupgradeneeded = () => {
-      req.result.createObjectStore('pending-checkins', { keyPath: 'id', autoIncrement: true });
+    const req = indexedDB.open('wsp-offline', 2);
+    req.onupgradeneeded = (event) => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('pending-checkins')) {
+        db.createObjectStore('pending-checkins', { keyPath: 'id', autoIncrement: true });
+      }
+      if (!db.objectStoreNames.contains('pending-leaves')) {
+        db.createObjectStore('pending-leaves', { keyPath: 'id', autoIncrement: true });
+      }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);

@@ -52,6 +52,7 @@ import { getNavigationItemsForRole } from "@/lib/role-utils"
 import { useTenantFeatures } from "@/hooks/use-feature-flag"
 import { NotificationsPopover } from "@/components/layout/notifications-popover"
 import { getTenantDisplayName } from "@/lib/tenant-display-name"
+import { OfflineBanner } from "@/components/pwa/offline-banner"
 
 interface DashboardLayoutProps {
   children: React.ReactNode
@@ -299,6 +300,9 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
            {children}
          </main>
        </div>
+
+      {/* Offline / back-online banner */}
+      <OfflineBanner />
 
       {/* Mobile Sidebar Overlay */}
       {mobileMenuOpen && (
