@@ -1,5 +1,7 @@
 import type { PrismaClient } from '@prisma/tenant-client';
 
+function xdb(prisma: PrismaClient): any { return prisma; }
+
 const USER_SELECT = { id: true, firstName: true, lastName: true, email: true };
 
 export const disciplinaryService = {
@@ -15,7 +17,7 @@ export const disciplinaryService = {
     },
     db: PrismaClient,
   ) {
-    const action = await db.disciplinaryAction.create({
+    const action = await xdb(db).disciplinaryAction.create({
       data: {
         userId: data.userId,
         type: data.type as any,
@@ -42,7 +44,7 @@ export const disciplinaryService = {
     if (filters.status) where.status = filters.status;
     if (filters.type) where.type = filters.type;
 
-    const actions = await db.disciplinaryAction.findMany({
+    const actions = await xdb(db).disciplinaryAction.findMany({
       where,
       orderBy: { createdAt: 'desc' },
       include: {
@@ -54,7 +56,7 @@ export const disciplinaryService = {
   },
 
   async getById(id: string, db: PrismaClient) {
-    const action = await db.disciplinaryAction.findUnique({
+    const action = await xdb(db).disciplinaryAction.findUnique({
       where: { id },
       include: {
         user: { select: USER_SELECT },
@@ -78,7 +80,7 @@ export const disciplinaryService = {
       updateData.resolvedAt = new Date(data.resolvedAt);
     }
 
-    const action = await db.disciplinaryAction.update({
+    const action = await xdb(db).disciplinaryAction.update({
       where: { id },
       data: updateData,
       include: {
@@ -90,7 +92,7 @@ export const disciplinaryService = {
   },
 
   async delete(id: string, db: PrismaClient) {
-    await db.disciplinaryAction.delete({ where: { id } });
+    await xdb(db).disciplinaryAction.delete({ where: { id } });
     return { success: true, message: 'Disciplinary action deleted' };
   },
 };

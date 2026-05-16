@@ -1,5 +1,7 @@
 import type { PrismaClient } from '@prisma/tenant-client';
 
+function xdb(prisma: PrismaClient): any { return prisma; }
+
 const USER_SELECT = { id: true, firstName: true, lastName: true, email: true };
 
 export const salaryRevisionService = {
@@ -14,7 +16,7 @@ export const salaryRevisionService = {
     },
     db: PrismaClient,
   ) {
-    const revision = await db.salaryRevision.create({
+    const revision = await xdb(db).salaryRevision.create({
       data: {
         userId: data.userId,
         previousSalary: data.previousSalary,
@@ -32,7 +34,7 @@ export const salaryRevisionService = {
   },
 
   async listByUser(userId: string, db: PrismaClient) {
-    const revisions = await db.salaryRevision.findMany({
+    const revisions = await xdb(db).salaryRevision.findMany({
       where: { userId },
       orderBy: { effectiveDate: 'desc' },
       include: {
@@ -43,7 +45,7 @@ export const salaryRevisionService = {
   },
 
   async listAll(db: PrismaClient) {
-    const revisions = await db.salaryRevision.findMany({
+    const revisions = await xdb(db).salaryRevision.findMany({
       orderBy: { createdAt: 'desc' },
       include: {
         user: { select: USER_SELECT },

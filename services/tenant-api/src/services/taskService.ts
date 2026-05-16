@@ -109,10 +109,10 @@ export class TaskService {
         description: data.description,
         status: (data.status ?? 'TODO') as any,
         priority: (data.priority ?? 'MEDIUM') as any,
-        storyPoints: data.storyPoints ?? null,
         dueDate: data.dueDate ? new Date(data.dueDate) : null,
         projectId: data.projectId,
         createdById,
+        ...(data.storyPoints != null ? { storyPoints: data.storyPoints } as any : {}),
         ...(data.assignedUserIds?.length
           ? {
               users: {

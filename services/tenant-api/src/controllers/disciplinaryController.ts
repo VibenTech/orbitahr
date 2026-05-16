@@ -42,7 +42,7 @@ export const listActions = async (req: Request, res: Response): Promise<void> =>
 export const getAction = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
-    const result = await disciplinaryService.getById(req.params.id, db);
+    const result = await disciplinaryService.getById(req.params.id as string, db);
     if (!result) {
       res.status(404).json({ success: false, message: 'Disciplinary action not found' });
       return;
@@ -57,7 +57,7 @@ export const updateAction = async (req: Request, res: Response): Promise<void> =
   try {
     const db = getDb(req);
     const { status, notes, resolvedAt } = req.body;
-    const result = await disciplinaryService.update(req.params.id, { status, notes, resolvedAt }, db);
+    const result = await disciplinaryService.update(req.params.id as string, { status, notes, resolvedAt }, db);
     res.json(result);
   } catch (err: any) {
     res.status(500).json({ success: false, message: err.message });
@@ -67,7 +67,7 @@ export const updateAction = async (req: Request, res: Response): Promise<void> =
 export const deleteAction = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
-    const result = await disciplinaryService.delete(req.params.id, db);
+    const result = await disciplinaryService.delete(req.params.id as string, db);
     res.json(result);
   } catch (err: any) {
     res.status(500).json({ success: false, message: err.message });

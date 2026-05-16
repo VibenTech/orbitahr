@@ -36,7 +36,7 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
       res.status(403).json({ success: false, message: 'Forbidden' });
       return;
     }
-    const template = await contractTemplateService.getTemplate(req.params.id, getDb(req));
+    const template = await contractTemplateService.getTemplate(req.params.id as string, getDb(req));
     res.json({ success: true, data: template });
   } catch (e) {
     const err = e as Error & { status?: number };
@@ -93,7 +93,7 @@ router.put(
         return;
       }
       const template = await contractTemplateService.updateTemplate(
-        req.params.id,
+        req.params.id as string,
         {
           name: req.body.name,
           type: req.body.type,
@@ -117,7 +117,7 @@ router.delete('/:id', async (req: Request, res: Response): Promise<void> => {
       res.status(403).json({ success: false, message: 'Only admins can delete contract templates' });
       return;
     }
-    await contractTemplateService.deleteTemplate(req.params.id, getDb(req));
+    await contractTemplateService.deleteTemplate(req.params.id as string, getDb(req));
     res.json({ success: true, message: 'Template deleted' });
   } catch (e) {
     const err = e as Error & { status?: number };
@@ -134,8 +134,8 @@ router.post('/:templateId/generate/:employeeId', async (req: Request, res: Respo
     }
     const tenantSlug = (req as any).tenant?.slug ?? 'unknown';
     const result = await contractTemplateService.generateContract(
-      req.params.templateId,
-      req.params.employeeId,
+      req.params.templateId as string,
+      req.params.employeeId as string,
       tenantSlug,
       uid(req),
       getDb(req),

@@ -34,7 +34,7 @@ export const createRevision = async (req: Request, res: Response): Promise<void>
 export const getRevisionsForUser = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
-    const { userId } = req.params;
+    const userId = req.params.userId as string;
     const result = await salaryRevisionService.listByUser(userId, db);
     res.json(result);
   } catch (err: any) {
