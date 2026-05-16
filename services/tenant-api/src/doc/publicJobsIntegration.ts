@@ -83,7 +83,11 @@ export function buildPublicJobsIntegrationDoc(tenantApiBaseUrl: string, tenantSl
     },
     requiredHeaders: [
       { name: 'X-Tenant-Slug', description: `Workspace slug (example: ${tenantSlug}). Required for tenant routing.` },
-      { name: 'Content-Type', description: 'application/json for POST /applications.' },
+      {
+        name: 'Content-Type',
+        description:
+          'POST /applications: use application/json for text-only fields, or multipart/form-data to attach resumeFile (PDF/Word, max 10 MB) alongside the same text fields.',
+      },
     ],
     rateLimits: [
       { scope: 'GET /v1, /v1/listings, /v1/listings/:id', limit: '120 requests / minute / IP / workspace', note: 'Returns 429 with Retry-After when exceeded.' },
@@ -110,7 +114,11 @@ export function buildPublicJobsIntegrationDoc(tenantApiBaseUrl: string, tenantSl
     },
     requiredHeaders: [
       { name: 'X-Tenant-Slug', description: `Workspace slug (example: ${tenantSlug}). Required for tenant routing.` },
-      { name: 'Content-Type', description: 'application/json for POST /applications.' },
+      {
+        name: 'Content-Type',
+        description:
+          'POST /applications: use application/json for text-only fields, or multipart/form-data to attach resumeFile (PDF/Word, max 10 MB) alongside the same text fields.',
+      },
     ],
     rateLimits: [
       { scope: 'GET /v1, /v1/listings, /v1/listings/:id', limit: '120 requests / minute / IP / workspace', note: 'Returns 429 with Retry-After when exceeded.' },
@@ -212,7 +220,8 @@ export function buildPublicJobsIntegrationDoc(tenantApiBaseUrl: string, tenantSl
           candidateName: 'string 1–200 chars',
           candidateEmail: 'valid email',
           candidatePhone: 'optional string ≤ 40',
-          resume: 'optional text (e.g. base64 PDF) ≤ 500k chars — prefer hosting file & sending URL-length limited excerpt',
+          resume: 'optional text ≤ 500k chars (JSON body or multipart field)',
+          resumeFile: 'optional binary — field name resumeFile; PDF or Word only; max 10 MB (multipart only)',
           coverLetter: 'optional string ≤ 50k chars',
           experience: 'optional string ≤ 20k chars',
         },
@@ -223,6 +232,7 @@ export function buildPublicJobsIntegrationDoc(tenantApiBaseUrl: string, tenantSl
           'data.candidateName / candidateEmail': 'echo of submitted applicant',
           'data.status': 'ApplicationStatus enum string (e.g. APPLIED)',
           'data.appliedDate': 'ISO8601 timestamp when persisted',
+          'data.resumeUrl': 'present when a resumeFile was stored (tenant-relative URL to the file)',
         },
         successStatusCode: 201,
         sampleSuccessResponse: {
@@ -235,6 +245,7 @@ export function buildPublicJobsIntegrationDoc(tenantApiBaseUrl: string, tenantSl
             candidateEmail: 'jane@example.com',
             status: 'APPLIED',
             appliedDate: '2026-05-14T22:05:39.342Z',
+            resumeUrl: '/api/uploads/tenants/example/resumes/1700000000000-abc123.pdf',
           },
         },
         examples: {
@@ -246,19 +257,19 @@ export function buildPublicJobsIntegrationDoc(tenantApiBaseUrl: string, tenantSl
             `  -d '{"jobId":"<JOB_UUID>","candidateName":"Jane Doe","candidateEmail":"jane@example.com","coverLetter":"..."}'`,
           javascriptFetchListing: '',
           javascriptFetchApply:
+            `const fd = new FormData();\n` +
+            `fd.append("jobId", jobIdUuid);\n` +
+            `fd.append("candidateName", candidateName);\n` +
+            `fd.append("candidateEmail", candidateEmail);\n` +
+            `// fd.append("resume", optionalPlainText);\n` +
+            `fd.append("resumeFile", resumeFileFromInput); // File from <input type="file">\n` +
             `await fetch("${applyUrl}", {\n` +
             `  method: "POST",\n` +
             `  headers: {\n` +
-            `    "Content-Type": "application/json",\n` +
             `    "X-Tenant-Slug": "${tenantSlug}",\n` +
             `    "Authorization": "Bearer YOUR_APPLY_SECRET",\n` +
             `  },\n` +
-            `  body: JSON.stringify({\n` +
-            `    jobId: jobIdUuid,\n` +
-            `    candidateName,\n` +
-            `    candidateEmail,\n` +
-            `    coverLetter,\n` +
-            `  }),\n` +
+            `  body: fd,\n` +
             `});`,
         },
       },

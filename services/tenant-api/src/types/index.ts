@@ -183,6 +183,7 @@ export interface CreateJobApplicationDto {
   candidateEmail: string;
   candidatePhone?: string;
   resume?: string;
+  resumeUrl?: string;
   coverLetter?: string;
   experience?: string;
   status?: ApplicationStatus;

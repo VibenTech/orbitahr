@@ -72,6 +72,7 @@ export function JobsApiTesterPanel() {
   const [applyCandidateEmail, setApplyCandidateEmail] = useState("api-test@example.com")
   const [applyCandidatePhone, setApplyCandidatePhone] = useState("")
   const [applyResume, setApplyResume] = useState("")
+  const [applyResumeFile, setApplyResumeFile] = useState<File | null>(null)
   const [applyCoverLetter, setApplyCoverLetter] = useState("")
   const [applyExperience, setApplyExperience] = useState("")
 
@@ -342,7 +343,7 @@ export function JobsApiTesterPanel() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="apply-resume">Resume (optional)</Label>
+                <Label htmlFor="apply-resume">Resume (optional — plain text)</Label>
                 <Textarea
                   id="apply-resume"
                   rows={5}
@@ -351,7 +352,21 @@ export function JobsApiTesterPanel() {
                   value={applyResume}
                   onChange={(e) => setApplyResume(e.target.value)}
                 />
-                <p className="text-xs text-muted-foreground">Max 500,000 characters. Plain text or a hosted file URL.</p>
+                <p className="text-xs text-muted-foreground">Max 500,000 characters. Or attach a file below (PDF / Word, max 10 MB).</p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="apply-resume-file">Resume file (optional)</Label>
+                <Input
+                  id="apply-resume-file"
+                  type="file"
+                  accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  className="cursor-pointer text-sm"
+                  onChange={(e) => setApplyResumeFile(e.target.files?.[0] ?? null)}
+                />
+                {applyResumeFile ? (
+                  <p className="text-xs text-muted-foreground">Selected: {applyResumeFile.name}</p>
+                ) : null}
               </div>
 
               <div className="space-y-2">
@@ -385,6 +400,24 @@ export function JobsApiTesterPanel() {
                 disabled={loading || !applySecret.trim() || !applyJobId.trim() || !applyCandidateName.trim() || !applyCandidateEmail.trim()}
                 onClick={() =>
                   run(async () => {
+                    if (applyResumeFile) {
+                      const fd = new FormData()
+                      fd.append("jobId", applyJobId.trim())
+                      fd.append("candidateName", applyCandidateName.trim())
+                      fd.append("candidateEmail", applyCandidateEmail.trim())
+                      if (applyCandidatePhone.trim()) fd.append("candidatePhone", applyCandidatePhone.trim())
+                      if (applyResume.trim()) fd.append("resume", applyResume.trim())
+                      fd.append("resumeFile", applyResumeFile)
+                      if (applyCoverLetter.trim()) fd.append("coverLetter", applyCoverLetter.trim())
+                      if (applyExperience.trim()) fd.append("experience", applyExperience.trim())
+                      return runPublicRequest(`${PUBLIC_BASE}/applications`, {
+                        method: "POST",
+                        headers: {
+                          Authorization: `Bearer ${applySecret.trim()}`,
+                        },
+                        body: fd,
+                      })
+                    }
                     const payload: Record<string, string> = {
                       jobId: applyJobId.trim(),
                       candidateName: applyCandidateName.trim(),

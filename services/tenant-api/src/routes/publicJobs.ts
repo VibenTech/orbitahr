@@ -1,4 +1,5 @@
-import { Router, type RequestHandler } from 'express';
+import { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
+import multer from 'multer';
 import { requireFeature } from '@worksyncpro/shared-middleware';
 import { body, param } from 'express-validator';
 import { PublicJobController } from '../controllers/publicJobController';
@@ -12,6 +13,33 @@ import { validateRequest } from '../middleware/validation';
 
 const router = Router();
 const ctl = new PublicJobController();
+
+const resumeUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+});
+
+/** JSON and multipart both POST here — run multer only for multipart so fields populate `req.body`. */
+function maybeResumeUpload(req: Request, res: Response, next: NextFunction): void {
+  const ct = req.get('content-type') ?? '';
+  if (ct.toLowerCase().includes('multipart/form-data')) {
+    resumeUpload.single('resumeFile')(req, res, (err: unknown) => {
+      if (err) {
+        const message =
+          err && typeof err === 'object' && 'code' in err && (err as { code?: string }).code === 'LIMIT_FILE_SIZE'
+            ? 'Resume file exceeds 10 MB limit'
+            : err instanceof Error
+              ? err.message
+              : 'Upload error';
+        res.status(400).json({ success: false, message });
+        return;
+      }
+      next();
+    });
+    return;
+  }
+  next();
+}
 
 /** express-rate-limit uses typings that may not match dual @types/express resolutions in the monorepo. */
 const readLimit = publicJobsReadLimiter as unknown as RequestHandler;
@@ -33,6 +61,7 @@ router.get(
 router.post(
   '/v1/applications',
   applyLimit,
+  maybeResumeUpload,
   [
     body('jobId').isUUID().withMessage('Valid job UUID required'),
     body('candidateName').trim().isLength({ min: 1, max: 200 }).withMessage('Name is required'),
