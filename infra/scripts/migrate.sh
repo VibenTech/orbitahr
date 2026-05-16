@@ -178,27 +178,29 @@ for DB_NAME in "${TENANT_DB_LIST[@]}"; do
       || { log_tenant_migrate_fail "${DB_NAME}" "baseline (migrate resolve) failed — skipping deploy for this DB"; FAILED=$((FAILED + 1)); FAILED_TENANTS+=("${DB_NAME}"); continue; }
   fi
 
-  # Resolve any migrations that are stuck in a failed state (started but never finished).
-  # This happens when a migration partially runs then errors — Prisma blocks all future
-  # deploys until the failure is explicitly resolved. We mark each as rolled-back so the
-  # now-idempotent SQL can safely re-run on the next deploy.
-  FAILED_MIGS=$(docker exec -e PGPASSWORD="${TENANT_DB_PASSWORD}" wsp-tenant-db psql \
+  # Resolve any migrations stuck in a failed state (started_at set, finished_at NULL,
+  # rolled_back_at NULL). Excludes already-rolled-back rows so a previous resolve + new
+  # failure doesn't produce duplicate names. Parses results line-by-line — tr -d strips
+  # newlines and would concatenate multiple names into one broken string.
+  FAILED_MIGS_RAW=$(docker exec -e PGPASSWORD="${TENANT_DB_PASSWORD}" wsp-tenant-db psql \
     -U "${TENANT_DB_USER}" -d "${DB_NAME}" \
-    -tAc "SELECT migration_name FROM \"_prisma_migrations\" WHERE finished_at IS NULL AND started_at IS NOT NULL" \
-    2>/dev/null | tr -d '[:space:]' || echo "")
-  if [[ -n "${FAILED_MIGS}" ]]; then
-    log "  [${DB_NAME}] Found failed migration(s): ${FAILED_MIGS} — resolving as rolled-back..."
-    for MIG_NAME in ${FAILED_MIGS}; do
-      docker compose --env-file .env run --rm --no-deps \
-        -e DATABASE_URL="${DATABASE_URL}" \
-        -v "${DEPLOY_DIR}/packages/prisma-tenant/migrations:/workspace/packages/prisma-tenant/migrations:ro" \
-        -v "${DEPLOY_DIR}/packages/prisma-tenant/schema.prisma:/workspace/packages/prisma-tenant/schema.prisma:ro" \
-        tenant-api \
-        sh -c "bunx prisma migrate resolve --rolled-back \"${MIG_NAME}\" --schema=/workspace/packages/prisma-tenant/schema.prisma" \
-        2>&1 | tee -a "${LOG_FILE}" \
-        || warn "  [${DB_NAME}] Could not resolve failed migration '${MIG_NAME}' — deploy may still fail"
-    done
-  fi
+    -tAc "SELECT migration_name FROM \"_prisma_migrations\" WHERE finished_at IS NULL AND started_at IS NOT NULL AND rolled_back_at IS NULL" \
+    2>/dev/null || echo "")
+  while IFS= read -r MIG_NAME || [[ -n "${MIG_NAME}" ]]; do
+    MIG_NAME="${MIG_NAME//$'\r'/}"
+    MIG_NAME="${MIG_NAME#"${MIG_NAME%%[![:space:]]*}"}"
+    MIG_NAME="${MIG_NAME%"${MIG_NAME##*[![:space:]]}"}"
+    [[ -z "${MIG_NAME}" ]] && continue
+    log "  [${DB_NAME}] Resolving failed migration as rolled-back: ${MIG_NAME}"
+    docker compose --env-file .env run --rm --no-deps \
+      -e DATABASE_URL="${DATABASE_URL}" \
+      -v "${DEPLOY_DIR}/packages/prisma-tenant/migrations:/workspace/packages/prisma-tenant/migrations:ro" \
+      -v "${DEPLOY_DIR}/packages/prisma-tenant/schema.prisma:/workspace/packages/prisma-tenant/schema.prisma:ro" \
+      tenant-api \
+      sh -c "bunx prisma migrate resolve --rolled-back \"${MIG_NAME}\" --schema=/workspace/packages/prisma-tenant/schema.prisma" \
+      2>&1 | tee -a "${LOG_FILE}" \
+      || warn "  [${DB_NAME}] Could not resolve failed migration '${MIG_NAME}' — deploy may still fail"
+  done < <(printf '%s\n' "${FAILED_MIGS_RAW}")
 
   if docker compose --env-file .env run --rm --no-deps \
       -e DATABASE_URL="${DATABASE_URL}" \
