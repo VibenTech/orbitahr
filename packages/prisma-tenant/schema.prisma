@@ -801,18 +801,30 @@ model Payroll {
 
 model SalaryRevision {
   id             String   @id @default(uuid())
-  userId         String
-  previousSalary Decimal  @db.Decimal(10, 2)
-  newSalary      Decimal  @db.Decimal(10, 2)
-  effectiveDate  DateTime
+  userId         String   @map("user_id")
+  previousSalary Decimal  @db.Decimal(10, 2) @map("previous_salary")
+  newSalary      Decimal  @db.Decimal(10, 2) @map("new_salary")
+  effectiveDate  DateTime @map("effective_date")
   reason         String?
-  revisedById    String
-  createdAt      DateTime @default(now())
+  revisedById    String   @map("revised_by_id")
+  createdAt      DateTime @default(now()) @map("created_at")
   user           User     @relation("SalaryRevisions", fields: [userId], references: [id], onDelete: Cascade)
   revisedBy      User     @relation("SalaryRevisedBy", fields: [revisedById], references: [id])
 
   @@index([userId])
   @@map("salary_revisions")
+}
+
+model ContractTemplate {
+  id        String   @id @default(uuid())
+  name      String
+  type      String
+  body      String   @db.Text
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("contract_templates")
 }
 
 model PayrollSettings {
@@ -1430,16 +1442,16 @@ model WorkShift {
 
 model DisciplinaryAction {
   id          String             @id @default(uuid())
-  userId      String
+  userId      String             @map("user_id")
   type        DisciplinaryType
   description String             @db.Text
-  actionDate  DateTime
+  actionDate  DateTime           @map("action_date")
   status      DisciplinaryStatus @default(ACTIVE)
-  issuedById  String
-  resolvedAt  DateTime?
+  issuedById  String             @map("issued_by_id")
+  resolvedAt  DateTime?          @map("resolved_at")
   notes       String?            @db.Text
-  createdAt   DateTime           @default(now())
-  updatedAt   DateTime           @updatedAt
+  createdAt   DateTime           @default(now()) @map("created_at")
+  updatedAt   DateTime           @updatedAt @map("updated_at")
   user        User               @relation("DisciplinaryActions", fields: [userId], references: [id], onDelete: Cascade)
   issuedBy    User               @relation("DisciplinaryIssuedBy", fields: [issuedById], references: [id])
 
@@ -1449,14 +1461,14 @@ model DisciplinaryAction {
 
 model OffboardingProcess {
   id              String             @id @default(uuid())
-  userId          String             @unique
-  initiatedById   String
+  userId          String             @unique @map("user_id")
+  initiatedById   String             @map("initiated_by_id")
   reason          OffboardingReason
-  lastWorkingDate DateTime
+  lastWorkingDate DateTime           @map("last_working_date")
   status          OffboardingStatus  @default(IN_PROGRESS)
   notes           String?            @db.Text
-  createdAt       DateTime           @default(now())
-  updatedAt       DateTime           @updatedAt
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
   employee        User               @relation("OffboardingEmployee", fields: [userId], references: [id], onDelete: Cascade)
   initiatedBy     User               @relation("OffboardingInitiator", fields: [initiatedById], references: [id])
   tasks           OffboardingTask[]
@@ -1466,17 +1478,17 @@ model OffboardingProcess {
 }
 
 model OffboardingTask {
-  id          String                  @id @default(uuid())
-  processId   String
-  title       String
-  category    OffboardingTaskCategory
-  assignedToId String?
-  completedAt DateTime?
-  dueDate     DateTime?
-  notes       String?                 @db.Text
-  createdAt   DateTime                @default(now())
-  process     OffboardingProcess      @relation(fields: [processId], references: [id], onDelete: Cascade)
-  assignedTo  User?                   @relation("OffboardingTaskAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  id           String                  @id @default(uuid())
+  processId    String                  @map("process_id")
+  title        String
+  category     OffboardingTaskCategory
+  assignedToId String?                 @map("assigned_to_id")
+  completedAt  DateTime?               @map("completed_at")
+  dueDate      DateTime?               @map("due_date")
+  notes        String?                 @db.Text
+  createdAt    DateTime                @default(now()) @map("created_at")
+  process      OffboardingProcess      @relation(fields: [processId], references: [id], onDelete: Cascade)
+  assignedTo   User?                   @relation("OffboardingTaskAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
 
   @@index([processId])
   @@map("offboarding_tasks")
@@ -1484,12 +1496,12 @@ model OffboardingTask {
 
 model ExitInterview {
   id            String             @id @default(uuid())
-  processId     String             @unique
+  processId     String             @unique @map("process_id")
   responses     Json               @default("{}")
-  conductedById String?
-  conductedAt   DateTime?
+  conductedById String?            @map("conducted_by_id")
+  conductedAt   DateTime?          @map("conducted_at")
   rating        Int?
-  createdAt     DateTime           @default(now())
+  createdAt     DateTime           @default(now()) @map("created_at")
   process       OffboardingProcess @relation(fields: [processId], references: [id], onDelete: Cascade)
   conductedBy   User?              @relation("ExitInterviewConductor", fields: [conductedById], references: [id], onDelete: SetNull)
 
@@ -1501,9 +1513,9 @@ model BenefitPlan {
   name        String
   description String?             @db.Text
   type        BenefitType
-  isActive    Boolean             @default(true)
-  createdAt   DateTime            @default(now())
-  updatedAt   DateTime            @updatedAt
+  isActive    Boolean             @default(true) @map("is_active")
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @updatedAt @map("updated_at")
   enrollments BenefitEnrollment[]
 
   @@map("benefit_plans")
@@ -1511,11 +1523,11 @@ model BenefitPlan {
 
 model BenefitEnrollment {
   id         String           @id @default(uuid())
-  userId     String
-  planId     String
-  enrolledAt DateTime         @default(now())
+  userId     String           @map("user_id")
+  planId     String           @map("plan_id")
+  enrolledAt DateTime         @default(now()) @map("enrolled_at")
   status     EnrollmentStatus @default(PENDING)
-  updatedAt  DateTime         @updatedAt
+  updatedAt  DateTime         @updatedAt @map("updated_at")
   user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   plan       BenefitPlan      @relation(fields: [planId], references: [id], onDelete: Cascade)
 
