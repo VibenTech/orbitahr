@@ -38,6 +38,9 @@ export function ConditionalDashboardLayout({ children }: ConditionalDashboardLay
     '/expenses',
     '/overtime-approval',
     '/leave-encashment',
+    '/disciplinary',
+    '/offboarding',
+    '/benefits',
   ]
 
   const shouldUseDashboardLayout = dashboardRoutes.some((route) => pathname.startsWith(route))

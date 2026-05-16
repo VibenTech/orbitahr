@@ -8,12 +8,14 @@ import {
     FileText,
     Folder,
     FolderKanban,
+    Gift,
     Home,
     Network,
     Settings,
     ShieldAlert,
     Target,
     User,
+    UserX,
     Users
 } from 'lucide-react'
 import { create } from 'zustand'
@@ -117,6 +119,8 @@ const ICON_MAP: Record<string, any> = {
   "Audit Log": Settings,
   "Timesheet": FileText,
   "Disciplinary": ShieldAlert,
+  "Offboarding": UserX,
+  "Benefits": Gift,
 }
 
 // Memoized navigation items hook
@@ -172,6 +176,8 @@ const ROUTE_PERMISSIONS: Record<string, string[]> = {
   "/announcements": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
   "/audit-logs": ["ADMIN", "HR"],
   "/disciplinary": ["ADMIN", "HR"],
+  "/offboarding": ["ADMIN", "HR"],
+  "/benefits": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
   "/expenses": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
   "/overtime-approval": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
   "/leave-encashment": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
