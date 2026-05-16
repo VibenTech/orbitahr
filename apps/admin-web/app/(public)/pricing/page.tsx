@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react"
 import Link from "next/link"
-import { ArrowRight, Check, Minus, ChevronDown, Shield, RefreshCw, Award, Users, Star, Zap, TrendingUp } from "lucide-react"
+import { ArrowRight, Check, Minus, ChevronDown, Shield, RefreshCw, Award, Users, Star, Zap, TrendingUp, Lock, Globe, HeadphonesIcon, Building2, ChevronRight } from "lucide-react"
 
 function useScrollReveal() {
   useEffect(() => {
@@ -24,13 +24,25 @@ const featureRows = [
     { name: "Custom employee fields",    s: "5",   p: "Unlimited", e: "Unlimited" },
     { name: "Self-service portal",       s: true,  p: true,  e: true  },
     { name: "Onboarding checklists",     s: false, p: true,  e: true  },
+    { name: "Offboarding workflows",     s: false, p: true,  e: true  },
+    { name: "Custom workflows",          s: false, p: false, e: true  },
   ]},
-  { category: "Attendance", features: [
+  { category: "Attendance & Scheduling", features: [
     { name: "Clock-in / clock-out",      s: true,  p: true,  e: true  },
     { name: "GPS geofencing",            s: false, p: true,  e: true  },
     { name: "Biometric sync",            s: false, p: true,  e: true  },
     { name: "Shift scheduling",          s: true,  p: true,  e: true  },
     { name: "Overtime rules",            s: false, p: true,  e: true  },
+    { name: "Multi-location support",    s: false, p: true,  e: true  },
+    { name: "Kiosk mode",                s: false, p: false, e: true  },
+  ]},
+  { category: "Leave Management", features: [
+    { name: "Leave requests & approvals", s: true,  p: true,  e: true  },
+    { name: "Leave policy builder",       s: "3 policies", p: "Unlimited", e: "Unlimited" },
+    { name: "Leave balance tracking",     s: true,  p: true,  e: true  },
+    { name: "Holiday calendar",           s: "1 region",   p: "5 regions",  e: "Unlimited"  },
+    { name: "FMLA / statutory compliance",s: false, p: true,  e: true  },
+    { name: "Carry-forward rules",        s: false, p: true,  e: true  },
   ]},
   { category: "Payroll", features: [
     { name: "Payroll processing",        s: true,  p: true,  e: true  },
@@ -39,6 +51,25 @@ const featureRows = [
     { name: "Direct bank transfer",      s: false, p: true,  e: true  },
     { name: "Benefits management",       s: false, p: true,  e: true  },
     { name: "Multi-currency payroll",    s: false, p: false, e: true  },
+    { name: "EOR / contractor payments", s: false, p: false, e: true  },
+  ]},
+  { category: "Recruitment & Hiring", features: [
+    { name: "Job listings (public portal)", s: true,  p: true,  e: true  },
+    { name: "Applicant tracking",           s: "50 apps/mo", p: "Unlimited", e: "Unlimited" },
+    { name: "Interview scheduling",         s: false, p: true,  e: true  },
+    { name: "Offer letter generation",      s: false, p: true,  e: true  },
+    { name: "Branded careers page",         s: false, p: true,  e: true  },
+    { name: "AI candidate scoring",         s: false, p: false, e: true  },
+    { name: "Bulk hiring / high-volume",    s: false, p: false, e: true  },
+  ]},
+  { category: "Reporting & Analytics", features: [
+    { name: "Standard reports",          s: true,  p: true,  e: true  },
+    { name: "Export (CSV / Excel)",      s: true,  p: true,  e: true  },
+    { name: "Custom report builder",     s: false, p: true,  e: true  },
+    { name: "AI-powered insights",       s: false, p: true,  e: true  },
+    { name: "Scheduled email reports",   s: false, p: true,  e: true  },
+    { name: "Advanced BI / data warehouse export", s: false, p: false, e: true  },
+    { name: "Dedicated analytics dashboard", s: false, p: false, e: true  },
   ]},
   { category: "Integrations & Security", features: [
     { name: "Slack & Teams integration", s: false, p: true,  e: true  },
@@ -46,7 +77,18 @@ const featureRows = [
     { name: "Custom API access",         s: false, p: true,  e: true  },
     { name: "Audit logs",                s: false, p: true,  e: true  },
     { name: "SOC 2 Type II",            s: true,  p: true,  e: true  },
-    { name: "Dedicated CSM",            s: false, p: false, e: true  },
+    { name: "IP allowlisting",           s: false, p: false, e: true  },
+    { name: "Custom data retention",     s: false, p: false, e: true  },
+  ]},
+  { category: "Support & Services", features: [
+    { name: "Documentation & help center", s: true, p: true, e: true  },
+    { name: "Community forum",             s: true, p: true, e: true  },
+    { name: "Email support",               s: true, p: true, e: true  },
+    { name: "Priority support (SLA 4hr)", s: false, p: true, e: true  },
+    { name: "Onboarding session",          s: false, p: "1 session", e: "Dedicated CSM" },
+    { name: "Custom SLA (99.99% uptime)", s: false, p: false, e: true  },
+    { name: "24/7 phone & Slack support", s: false, p: false, e: true  },
+    { name: "Custom implementation plan", s: false, p: false, e: true  },
   ]},
 ]
 
@@ -396,8 +438,143 @@ export default function PricingPage() {
         </div>
       </section>
 
-      {/* ── FAQ ──────────────────────────────────────────── */}
+      {/* ── Enterprise section ───────────────────────────── */}
       <section style={{ background:"var(--surface)",padding:"5rem 0",borderTop:"1px solid var(--border)" }}>
+        <div className="container">
+          {/* Header */}
+          <div className="reveal" style={{ textAlign:"center",marginBottom:"3.5rem" }}>
+            <span className="section-badge shimmer-badge" style={{ marginBottom:"1rem" }}>
+              <Building2 size={10} style={{ display:"inline",marginRight:"6px",verticalAlign:"-1px" }} />
+              Enterprise
+            </span>
+            <h2 className="font-serif" style={{ fontSize:"clamp(1.75rem,3vw,2.5rem)",color:"var(--text-primary)",marginBottom:"1rem" }}>
+              Built for orgs that can&apos;t afford <span className="shimmer-text">downtime</span>
+            </h2>
+            <p style={{ fontSize:"1.0625rem",color:"var(--text-muted)",maxWidth:"40rem",margin:"0 auto",lineHeight:1.75 }}>
+              When you have hundreds of employees across multiple regions, you need more than software — you need a partner. WorkSyncPro Enterprise gives you dedicated humans, custom contracts, and SLAs with teeth.
+            </p>
+          </div>
+
+          {/* Feature grid */}
+          <div style={{ display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(17rem, 1fr))",gap:"1.25rem",marginBottom:"3rem" }}>
+            {[
+              {
+                icon: Users,
+                title: "Dedicated Customer Success",
+                desc: "A named CSM who knows your org, attends your QBRs, and owns your outcome — not a ticketing queue.",
+              },
+              {
+                icon: Globe,
+                title: "Global Payroll (50+ countries)",
+                desc: "Multi-currency payroll, country-specific tax tables, and EOR/contractor payments all from one platform.",
+              },
+              {
+                icon: Lock,
+                title: "SSO, IP Allowlisting & Audit Logs",
+                desc: "SAML 2.0 / OIDC for any IdP, per-IP access control, and immutable audit logs for compliance teams.",
+              },
+              {
+                icon: HeadphonesIcon,
+                title: "24/7 Phone & Slack Support",
+                desc: "A direct Slack channel with your CSM plus 24/7 phone support for Sev-1 incidents. 99.99% uptime SLA.",
+              },
+              {
+                icon: Shield,
+                title: "SOC 2 Type II + Custom DPA",
+                desc: "Independently audited. GDPR/CCPA-ready. We'll sign your DPA, MSA, or security questionnaire.",
+              },
+              {
+                icon: Zap,
+                title: "Custom Integrations & Webhooks",
+                desc: "Need a custom connector to your ERP, identity provider, or BI platform? Our engineering team builds it.",
+              },
+            ].map(({ icon: Icon, title, desc }, i) => (
+              <div
+                key={i}
+                className={`reveal sheen lift delay-${i + 1}`}
+                style={{ padding:"1.5rem",borderRadius:"1rem",border:"1px solid var(--border)",background:"var(--background)",display:"flex",flexDirection:"column",gap:"0.75rem" }}
+              >
+                <div style={{ width:"2.75rem",height:"2.75rem",borderRadius:"0.875rem",background:"linear-gradient(135deg, var(--primary-glow), color-mix(in srgb, var(--accent-secondary, var(--primary-hover)) 10%, transparent))",border:"1px solid color-mix(in srgb, var(--primary) 20%, transparent)",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0 }}>
+                  <Icon size={18} color="var(--primary)" />
+                </div>
+                <h3 style={{ fontSize:"0.9375rem",fontWeight:600,color:"var(--text-primary)",lineHeight:1.35 }}>{title}</h3>
+                <p style={{ fontSize:"0.875rem",color:"var(--text-muted)",lineHeight:1.65,margin:0 }}>{desc}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Enterprise CTA banner */}
+          <div
+            className="reveal sheen"
+            style={{
+              borderRadius:"1.5rem",
+              padding:"3rem 2.5rem",
+              background:"linear-gradient(135deg, color-mix(in srgb, var(--primary) 8%, var(--background)), color-mix(in srgb, var(--accent-secondary, var(--primary-hover)) 6%, var(--background)))",
+              border:"1px solid color-mix(in srgb, var(--primary) 22%, transparent)",
+              display:"flex",
+              flexWrap:"wrap",
+              alignItems:"center",
+              justifyContent:"space-between",
+              gap:"2rem",
+              position:"relative",
+              overflow:"hidden",
+            }}
+          >
+            <div aria-hidden="true" style={{ position:"absolute",top:"-40%",right:"-5%",width:"320px",height:"320px",borderRadius:"50%",background:"radial-gradient(circle, var(--primary-glow) 0%, transparent 70%)",filter:"blur(48px)",pointerEvents:"none",opacity:0.6 }} />
+            <div style={{ position:"relative",zIndex:1,flex:"1 1 24rem" }}>
+              <p className="font-mono" style={{ fontSize:"0.6875rem",textTransform:"uppercase",letterSpacing:"0.1em",color:"var(--primary)",marginBottom:"0.625rem" }}>Enterprise plan</p>
+              <h3 className="font-serif" style={{ fontSize:"clamp(1.5rem,2.5vw,2rem)",color:"var(--text-primary)",marginBottom:"0.75rem",lineHeight:1.2 }}>
+                Let&apos;s build a plan around <em>your</em> requirements
+              </h3>
+              <p style={{ fontSize:"0.9375rem",color:"var(--text-muted)",lineHeight:1.7,maxWidth:"36rem",marginBottom:"1.5rem" }}>
+                Custom seat tiers, volume discounts, multi-region data residency, and bespoke SLAs. Most enterprise deals close in under two weeks.
+              </p>
+              <div style={{ display:"flex",flexWrap:"wrap",gap:"1.5rem",fontSize:"0.8125rem",color:"var(--text-muted)" }}>
+                {["No long-term lock-in","Annual or multi-year contracts","Net-30 invoicing available"].map((t, i) => (
+                  <span key={i} style={{ display:"inline-flex",alignItems:"center",gap:"0.375rem" }}>
+                    <Check size={13} color="var(--primary)" strokeWidth={2.5} />
+                    {t}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div style={{ position:"relative",zIndex:1,display:"flex",flexDirection:"column",gap:"0.75rem",minWidth:"220px" }}>
+              <Link
+                href="/contact?plan=enterprise"
+                style={{
+                  display:"inline-flex",alignItems:"center",justifyContent:"center",gap:"0.5rem",
+                  padding:"0.9375rem 1.75rem",borderRadius:"0.625rem",
+                  background:"linear-gradient(135deg, var(--primary), var(--accent-secondary, var(--primary-hover)))",
+                  color:"#ffffff",fontWeight:600,fontSize:"0.9375rem",textDecoration:"none",
+                  boxShadow:"0 8px 24px -6px var(--primary-glow)",
+                  transition:"all 0.25s var(--ease-spring)",
+                }}
+                onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.transform="translateY(-2px)"; el.style.boxShadow="0 14px 32px -6px var(--primary-glow)" }}
+                onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.transform=""; el.style.boxShadow="0 8px 24px -6px var(--primary-glow)" }}
+              >
+                Contact sales <ChevronRight size={15} />
+              </Link>
+              <Link
+                href="/demo"
+                style={{
+                  display:"inline-flex",alignItems:"center",justifyContent:"center",gap:"0.5rem",
+                  padding:"0.9375rem 1.75rem",borderRadius:"0.625rem",
+                  background:"transparent",border:"1px solid color-mix(in srgb, var(--primary) 35%, transparent)",
+                  color:"var(--primary)",fontWeight:600,fontSize:"0.9375rem",textDecoration:"none",
+                  transition:"all 0.25s var(--ease-spring)",
+                }}
+                onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.background="color-mix(in srgb, var(--primary) 8%, transparent)" }}
+                onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.background="transparent" }}
+              >
+                Book a demo <ArrowRight size={15} />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── FAQ ──────────────────────────────────────────── */}
+      <section style={{ background:"var(--background)",padding:"5rem 0",borderTop:"1px solid var(--border)" }}>
         <div className="container" style={{ maxWidth:"52rem",margin:"0 auto" }}>
           <div className="reveal" style={{ textAlign:"center",marginBottom:"3rem" }}>
             <span className="section-badge shimmer-badge" style={{ marginBottom:"1rem" }}>FAQ</span>
