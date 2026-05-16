@@ -101,12 +101,14 @@ function ProcessDetail({
   onStatusChange,
   onExitInterviewSaved,
   isHrAdmin,
+  canEditExitInterview,
 }: {
   process: OffboardingProcess
   onTaskToggle: (taskId: string) => void
   onStatusChange: (id: string, status: string) => void
   onExitInterviewSaved: (id: string) => void
   isHrAdmin: boolean
+  canEditExitInterview: boolean
 }) {
   const [exitOpen, setExitOpen] = useState(false)
   const [exitResponses, setExitResponses] = useState<Record<string, string>>({})
@@ -242,9 +244,11 @@ function ProcessDetail({
             <FileText className="h-4 w-4 text-muted-foreground" />
             <span className="text-sm font-medium">Exit Interview</span>
           </div>
-          <Button size="sm" variant="outline" onClick={() => setExitOpen(true)}>
-            {process.exitInterview ? "Edit" : "Conduct"}
-          </Button>
+          {canEditExitInterview && (
+            <Button size="sm" variant="outline" onClick={() => setExitOpen(true)}>
+              {process.exitInterview ? "Edit" : "Conduct"}
+            </Button>
+          )}
         </div>
         {process.exitInterview ? (
           <div className="text-sm text-muted-foreground space-y-1">
@@ -310,6 +314,7 @@ function ProcessDetail({
 function OffboardingContent() {
   const user = useUser()
   const isHrAdmin = user?.role === "ADMIN" || user?.role === "HR"
+  const isManager = user?.role === "MANAGER"
 
   const [processes, setProcesses] = useState<OffboardingProcess[]>([])
   const [loading, setLoading] = useState(true)
@@ -427,7 +432,11 @@ function OffboardingContent() {
             <h1 className="text-xl font-semibold">Offboarding</h1>
           </div>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Manage employee exit processes, checklists, and exit interviews.
+            {isHrAdmin
+              ? "Manage employee exit processes, checklists, and exit interviews."
+              : isManager
+                ? "View exit processes and checklists for your direct reports."
+                : "Your exit process, checklist, and exit interview."}
           </p>
         </div>
         {isHrAdmin && (
@@ -446,6 +455,10 @@ function OffboardingContent() {
             <p className="text-xs text-muted-foreground mt-1">
               Initiate an offboarding when an employee departs.
             </p>
+          ) : isManager ? (
+            <p className="text-xs text-muted-foreground mt-1">
+              None of your direct reports have an active offboarding process.
+            </p>
           ) : (
             <p className="text-xs text-muted-foreground mt-1">
               You do not have an active exit process. If you are leaving the company, HR will open one for you.
@@ -463,6 +476,7 @@ function OffboardingContent() {
               return (
                 <button
                   key={p.id}
+                  type="button"
                   onClick={() => setSelectedId(isActive ? null : p.id)}
                   className={`w-full text-left p-3 rounded-xl border transition-colors ${isActive ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40"}`}
                 >
@@ -502,6 +516,9 @@ function OffboardingContent() {
                     onStatusChange={handleStatusChange}
                     onExitInterviewSaved={handleExitInterviewSaved}
                     isHrAdmin={isHrAdmin}
+                    canEditExitInterview={
+                      isHrAdmin || (!!user?.id && user.id === selected.employee.id)
+                    }
                   />
                 </CardContent>
               </Card>

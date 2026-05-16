@@ -59,6 +59,8 @@ export interface ApiResponse<T = unknown> {
   message: string;
   data?: T;
   error?: string;
+  /** Echoed from X-Request-Id for client ↔ ops correlation on failures. */
+  requestId?: string;
 }
 
 export interface PaginatedResponse<T> extends ApiResponse<T[]> {

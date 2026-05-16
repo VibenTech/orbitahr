@@ -12,6 +12,9 @@ import express from 'express';
 import helmet from 'helmet';
 import { redis } from './lib/redis';
 import morgan from 'morgan';
+import type { Request } from 'express';
+import { logApiError } from './lib/logger';
+import { requestIdMiddleware } from './middleware/requestId';
 import { config } from './config/server';
 import { setupSwagger } from './config/swagger';
 import { generalLimiter } from './middleware/rateLimiting';
@@ -79,6 +82,10 @@ const app = express();
 
 app.set('trust proxy', Number(process.env['TRUST_PROXY_HOPS'] ?? '1') || 1);
 
+app.use(requestIdMiddleware);
+
+morgan.token('reqId', (req) => (req as Request).requestId ?? '-');
+
 app.use(helmet());
 
 const publicJobsCorsOrigins: string[] | true = process.env['PUBLIC_JOBS_CORS_ORIGINS']
@@ -118,7 +125,11 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Tenant-Slug', 'X-Job-Board-Apply-Secret'],
 }));
 
-app.use(config.isDevelopment ? morgan('dev') : morgan('combined'));
+app.use(
+  config.isDevelopment
+    ? morgan(':reqId :method :url :status :response-time ms - :res[content-length]')
+    : morgan(':reqId :remote-addr :method :url :status :res[content-length] :response-time ms'),
+);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
@@ -207,16 +218,21 @@ app.use('/api/benefits', benefitsRoutes);
 setBroadcast(broadcastTaskUpdate);
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
-app.use((_req, res) => {
-  res.status(404).json({ success: false, message: 'Route not found' });
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: 'Route not found',
+    ...(req.requestId && { requestId: req.requestId }),
+  });
 });
 
 // ── Global error handler ──────────────────────────────────────────────────────
-app.use((err: Error & { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  console.error('Global error handler:', err);
+app.use((err: Error & { status?: number }, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  logApiError(req, 'express.unhandled_error', err);
   res.status(err.status ?? 500).json({
     success: false,
     message: config.isDevelopment ? err.message : 'Internal server error',
+    ...(req.requestId && { requestId: req.requestId }),
     ...(config.isDevelopment && { stack: err.stack }),
   });
 });

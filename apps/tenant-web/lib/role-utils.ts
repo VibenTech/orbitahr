@@ -115,7 +115,7 @@ export const AUTH_ROUTE_ROLES: Record<string, UserRole[]> = {
   "/announcements": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
   "/audit-logs": ["ADMIN", "HR"],
   "/disciplinary": ["ADMIN", "HR"],
-  "/offboarding": ["ADMIN", "HR", "EMPLOYEE"],
+  "/offboarding": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
   "/benefits": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
   "/expenses": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
   "/overtime-approval": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
@@ -219,6 +219,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Announcements", href: "/announcements" },
     { name: "Team pulse", href: "/pulse" },
     { name: "Benefits", href: "/benefits" },
+    { name: "Offboarding", href: "/offboarding" },
     { name: "Profile", href: "/profile" },
   ],
   HR: [

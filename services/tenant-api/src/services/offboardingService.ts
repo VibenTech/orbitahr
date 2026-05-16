@@ -1,8 +1,9 @@
 import { PrismaClient, UserRole } from '@prisma/tenant-client';
 import type { ApiResponse } from '../types';
 
-function db(prisma: PrismaClient): any {
-  return prisma;
+/** Offboarding models exist at runtime; Prisma client typings in-repo may lag until `prisma generate`. */
+function db(prisma: PrismaClient) {
+  return prisma as any;
 }
 
 function normalizeRating(value: unknown): number | null {
@@ -27,6 +28,13 @@ const DEFAULT_TASKS = [
   { title: 'Sign exit NDA / non-compete if applicable', category: 'LEGAL' },
   { title: 'Return confidential documents', category: 'LEGAL' },
 ];
+
+const processListInclude = {
+  employee: { select: { id: true, firstName: true, lastName: true, email: true, department: { select: { name: true } } } },
+  initiatedBy: { select: { id: true, firstName: true, lastName: true } },
+  tasks: true,
+  exitInterview: true,
+};
 
 export class OffboardingService {
   async initiate(
@@ -55,12 +63,7 @@ export class OffboardingService {
   async list(prisma: PrismaClient): Promise<ApiResponse<any[]>> {
     const rows = await db(prisma).offboardingProcess.findMany({
       orderBy: { createdAt: 'desc' },
-      include: {
-        employee: { select: { id: true, firstName: true, lastName: true, email: true, department: { select: { name: true } } } },
-        initiatedBy: { select: { id: true, firstName: true, lastName: true } },
-        tasks: true,
-        exitInterview: true,
-      },
+      include: processListInclude,
     });
     return { success: true, message: 'Offboarding processes', data: rows };
   }
@@ -70,12 +73,17 @@ export class OffboardingService {
     const rows = await db(prisma).offboardingProcess.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' },
-      include: {
-        employee: { select: { id: true, firstName: true, lastName: true, email: true, department: { select: { name: true } } } },
-        initiatedBy: { select: { id: true, firstName: true, lastName: true } },
-        tasks: true,
-        exitInterview: true,
-      },
+      include: processListInclude,
+    });
+    return { success: true, message: 'Offboarding processes', data: rows };
+  }
+
+  /** Manager view: offboarding for direct reports only. */
+  async listForManager(managerUserId: string, prisma: PrismaClient): Promise<ApiResponse<any[]>> {
+    const rows = await db(prisma).offboardingProcess.findMany({
+      where: { employee: { managerId: managerUserId } },
+      orderBy: { createdAt: 'desc' },
+      include: processListInclude,
     });
     return { success: true, message: 'Offboarding processes', data: rows };
   }
@@ -84,7 +92,17 @@ export class OffboardingService {
     const row = await db(prisma).offboardingProcess.findUnique({
       where: { id },
       include: {
-        employee: { select: { id: true, firstName: true, lastName: true, email: true, department: { select: { name: true } }, position: { select: { title: true } } } },
+        employee: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            managerId: true,
+            department: { select: { name: true } },
+            position: { select: { title: true } },
+          },
+        },
         initiatedBy: { select: { id: true, firstName: true, lastName: true } },
         tasks: { include: { assignedTo: { select: { id: true, firstName: true, lastName: true } } }, orderBy: { createdAt: 'asc' } },
         exitInterview: true,
@@ -108,14 +126,22 @@ export class OffboardingService {
   ): Promise<ApiResponse<any>> {
     const task = await db(prisma).offboardingTask.findUnique({
       where: { id: taskId },
-      include: { process: { select: { userId: true } } },
+      include: {
+        process: {
+          include: {
+            employee: { select: { managerId: true } },
+          },
+        },
+      },
     });
     if (!task) return { success: false, message: 'Task not found' };
 
     const isHr = actor.role === UserRole.ADMIN || actor.role === UserRole.HR;
     const isLeavingEmployee = task.process.userId === actor.userId;
     const isAssignee = task.assignedToId === actor.userId;
-    if (!isHr && !isLeavingEmployee && !isAssignee) {
+    const isManagerOfLeaver =
+      actor.role === UserRole.MANAGER && task.process.employee.managerId === actor.userId;
+    if (!isHr && !isLeavingEmployee && !isAssignee && !isManagerOfLeaver) {
       return { success: false, message: 'Access denied' };
     }
 

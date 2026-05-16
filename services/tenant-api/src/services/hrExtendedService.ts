@@ -25,8 +25,20 @@ export class EmployeeDocumentService {
     db: PrismaClient,
   ): Promise<ApiResponse<unknown[]>> {
     let userId = queryUserId ?? viewerId;
-    if (userId !== viewerId && viewerRole !== 'ADMIN' && viewerRole !== 'HR') {
-      return { success: false, message: 'You can only view your own documents' };
+    if (userId !== viewerId) {
+      if (viewerRole === 'ADMIN' || viewerRole === 'HR') {
+        // may list any user's documents
+      } else if (viewerRole === 'MANAGER') {
+        const target = await xdb(db).user.findUnique({
+          where: { id: userId },
+          select: { managerId: true },
+        });
+        if (target?.managerId !== viewerId) {
+          return { success: false, message: 'You can only view your own or your team documents' };
+        }
+      } else {
+        return { success: false, message: 'You can only view your own documents' };
+      }
     }
     const docs = await xdb(db).employeeDocument.findMany({
       where: { userId },

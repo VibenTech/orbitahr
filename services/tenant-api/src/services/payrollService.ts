@@ -259,6 +259,7 @@ export class PayrollService {
               lastName: true,
               email: true,
               role: true,
+              managerId: true,
               department: {
                 select: {
                   id: true,

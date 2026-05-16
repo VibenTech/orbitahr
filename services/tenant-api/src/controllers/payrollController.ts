@@ -4,6 +4,7 @@ import { PayrollService } from '../services/payrollService';
 import { auditService } from '../services/auditService';
 import { successResponse, errorResponse } from '../utils/response';
 import { generatePayslipPdfBuffer } from '../services/payslipPdfService';
+import { logApiError } from '../lib/logger';
 
 const payrollService = new PayrollService();
 
@@ -38,8 +39,8 @@ export class PayrollController {
 
       return res.status(201).json(successResponse(result.data, result.message));
     } catch (error) {
-      console.error('Error in createPayroll:', error);
-      return res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'payroll.createPayroll', error);
+      return res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
   }
 
@@ -97,8 +98,8 @@ export class PayrollController {
 
       return res.status(200).json(successResponse(result.data, result.message, result.pagination));
     } catch (error) {
-      console.error('Error in getPayrolls:', error);
-      return res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'payroll.getPayrolls', error);
+      return res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
   }
 
@@ -123,17 +124,14 @@ export class PayrollController {
         return res.status(403).json(errorResponse('Access denied'));
       }
 
-      if (userRole === 'MANAGER') {
-        const employee = await payrollService.getPayrollById(id, getDb(req));
-        if (!employee.success || employee.data?.user?.managerId !== currentUserId) {
-          return res.status(403).json(errorResponse('Access denied'));
-        }
+      if (userRole === 'MANAGER' && result.data.user?.managerId !== currentUserId) {
+        return res.status(403).json(errorResponse('Access denied'));
       }
 
       return res.status(200).json(successResponse(result.data, result.message));
     } catch (error) {
-      console.error('Error in getPayrollById:', error);
-      return res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'payroll.getPayrollById', error);
+      return res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
   }
 
@@ -176,8 +174,8 @@ export class PayrollController {
 
       return res.status(200).json(successResponse(result.data, result.message));
     } catch (error) {
-      console.error('Error in updatePayroll:', error);
-      return res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'payroll.updatePayroll', error);
+      return res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
   }
 
@@ -202,8 +200,8 @@ export class PayrollController {
 
       return res.status(200).json(successResponse(null, result.message));
     } catch (error) {
-      console.error('Error in deletePayroll:', error);
-      return res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'payroll.deletePayroll', error);
+      return res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
   }
 
@@ -226,8 +224,8 @@ export class PayrollController {
 
       return res.status(200).json(successResponse(result.data, result.message));
     } catch (error) {
-      console.error('Error in getPayrollStats:', error);
-      return res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'payroll.getPayrollStats', error);
+      return res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
   }
 
@@ -254,8 +252,8 @@ export class PayrollController {
 
       return res.status(200).json(successResponse(result.data, result.message));
     } catch (error) {
-      console.error('Error in bulkProcessPayrolls:', error);
-      return res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'payroll.bulkProcessPayrolls', error);
+      return res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
   }
 
@@ -282,8 +280,8 @@ export class PayrollController {
 
       return res.status(200).json(successResponse(result.data, result.message));
     } catch (error) {
-      console.error('Error in bulkPayPayrolls:', error);
-      return res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'payroll.bulkPayPayrolls', error);
+      return res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
   }
 
@@ -309,8 +307,8 @@ export class PayrollController {
 
       return res.status(200).json(successResponse(result.data, result.message));
     } catch (error) {
-      console.error('Error in sendPayrollEmail:', error);
-      return res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'payroll.sendPayrollEmail', error);
+      return res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
   }
 
@@ -331,8 +329,8 @@ export class PayrollController {
 
       return res.status(200).json(successResponse(result.data, result.message));
     } catch (error) {
-      console.error('Error in generatePayrolls:', error);
-      return res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'payroll.generatePayrolls', error);
+      return res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
   }
 
@@ -353,8 +351,8 @@ export class PayrollController {
 
       return res.status(200).json(successResponse(result.data, result.message));
     } catch (error) {
-      console.error('Error in processPayrolls:', error);
-      return res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'payroll.processPayrolls', error);
+      return res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
   }
 
@@ -406,8 +404,8 @@ export class PayrollController {
       res.setHeader('Content-Length', pdf.length);
       return res.send(pdf);
     } catch (error) {
-      console.error('Error in downloadPayslip:', error);
-      return res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'payroll.downloadPayslip', error);
+      return res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
   }
 }

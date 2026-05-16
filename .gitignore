@@ -36,6 +36,8 @@ yarn-debug.log*
 # OS
 .DS_Store
 Thumbs.db
+*.swp
+*~
 
 # Uploads (local dev only)
 /data/uploads/

@@ -5,6 +5,7 @@ import { authenticateToken, requireEmployee, requireHR } from '../middleware/aut
 import { UserRole } from '../types';
 import { validateRequest } from '../middleware/validation';
 import { getDb } from '../utils/getDb';
+import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { OffboardingService } from '../services/offboardingService';
 
@@ -13,20 +14,23 @@ const svc = new OffboardingService();
 
 router.use(authenticateToken);
 
-// List: HR/Admin sees all; employees see only their own process(es).
+// List: HR/Admin — all; Manager — direct reports; Employee — own process(es).
 router.get(
   '/',
   requireEmployee,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const isHr = req.user!.role === UserRole.ADMIN || req.user!.role === UserRole.HR;
-      const r = isHr
-        ? await svc.list(getDb(req))
-        : await svc.listForEmployee(req.user!.userId, getDb(req));
+      const role = req.user!.role;
+      const r =
+        role === UserRole.ADMIN || role === UserRole.HR
+          ? await svc.list(getDb(req))
+          : role === UserRole.MANAGER
+            ? await svc.listForManager(req.user!.userId, getDb(req))
+            : await svc.listForEmployee(req.user!.userId, getDb(req));
       res.json(successResponse(r.data, r.message));
     } catch (err) {
-      console.error('offboarding GET /', err);
-      res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'offboarding.GET_list', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
   },
 );
@@ -42,23 +46,26 @@ router.get(
         res.status(404).json(errorResponse(r.message));
         return;
       }
-      const row = r.data as { userId: string };
+      const row = r.data as { userId: string; employee: { managerId: string | null } };
       const isHr = req.user!.role === UserRole.ADMIN || req.user!.role === UserRole.HR;
-      if (!isHr && row.userId !== req.user!.userId) {
+      const isSelf = row.userId === req.user!.userId;
+      const isManager =
+        req.user!.role === UserRole.MANAGER && row.employee?.managerId === req.user!.userId;
+      if (!isHr && !isSelf && !isManager) {
         res.status(403).json(errorResponse('Access denied'));
         return;
       }
       res.json(successResponse(r.data, r.message));
     } catch (err) {
-      console.error('offboarding GET /:id', err);
-      res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'offboarding.GET_by_id', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
   },
 );
 
 router.post(
   '/',
-  requireHR as any,
+  requireHR,
   body('userId').notEmpty(),
   body('reason').notEmpty(),
   body('lastWorkingDate').isISO8601(),
@@ -72,15 +79,15 @@ router.post(
       );
       res.status(r.success ? 201 : 400).json(r.success ? successResponse(r.data, r.message) : errorResponse(r.message));
     } catch (err) {
-      console.error('offboarding POST /', err);
-      res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'offboarding.POST_initiate', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
   },
 );
 
 router.patch(
   '/:id/status',
-  requireHR as any,
+  requireHR,
   param('id').notEmpty(),
   body('status').isIn(['IN_PROGRESS', 'COMPLETED', 'CANCELLED']),
   validateRequest,
@@ -89,8 +96,8 @@ router.patch(
       const r = await svc.updateStatus(req.params['id'] as string, req.body.status, getDb(req));
       res.status(r.success ? 200 : 404).json(r.success ? successResponse(r.data, r.message) : errorResponse(r.message));
     } catch (err) {
-      console.error('offboarding PATCH /:id/status', err);
-      res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'offboarding.PATCH_status', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
   },
 );
@@ -111,8 +118,8 @@ router.patch(
       }
       res.status(r.success ? 200 : 404).json(r.success ? successResponse(r.data, r.message) : errorResponse(r.message));
     } catch (err) {
-      console.error('offboarding PATCH task toggle', err);
-      res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'offboarding.PATCH_task_toggle', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
   },
 );
@@ -140,8 +147,8 @@ router.post(
       }
       res.json(successResponse(r.data, r.message));
     } catch (err) {
-      console.error('offboarding POST exit-interview', err);
-      res.status(500).json(errorResponse('Internal server error'));
+      logApiError(req, 'offboarding.POST_exit_interview', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
     }
   },
 );

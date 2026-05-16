@@ -6,7 +6,7 @@ export const createRevision = async (req: Request, res: Response): Promise<void>
   try {
     const db = getDb(req);
     const { userId, previousSalary, newSalary, effectiveDate, reason } = req.body;
-    const revisedById = (req as any).user.userId;
+    const revisedById = req.user!.userId;
     if (!userId || previousSalary == null || newSalary == null || !effectiveDate) {
       res.status(400).json({
         success: false,

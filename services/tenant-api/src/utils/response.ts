@@ -1,4 +1,4 @@
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import type { ApiResponse, PaginatedResponse } from '../types';
 
 export class ResponseHelper {
@@ -77,12 +77,15 @@ export function successResponse<T>(data: T, message: string = 'Success', paginat
   return response;
 }
 
-export function errorResponse(message: string = 'Error', error?: string) {
+export function errorResponse(message: string = 'Error', error?: string, req?: Pick<Request, 'requestId'>) {
   const response: ApiResponse = {
     success: false,
     message,
     error,
   };
+  if (req?.requestId) {
+    response.requestId = req.requestId;
+  }
   return response;
 }
 

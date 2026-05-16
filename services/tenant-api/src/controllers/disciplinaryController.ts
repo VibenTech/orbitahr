@@ -6,7 +6,7 @@ export const createAction = async (req: Request, res: Response): Promise<void> =
   try {
     const db = getDb(req);
     const { userId, type, description, actionDate, status, notes } = req.body;
-    const issuedById = (req as any).user.userId;
+    const issuedById = req.user!.userId;
     if (!userId || !type || !description || !actionDate) {
       res.status(400).json({
         success: false,

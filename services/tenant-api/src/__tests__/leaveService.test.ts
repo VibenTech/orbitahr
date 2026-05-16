@@ -32,6 +32,16 @@ function makeDb(overrides: Record<string, any> = {}) {
       findMany: mock(async () => []),
     },
     employeeLeaveBalance: {
+      findUnique: mock(async () => ({
+        id: 'bal-1',
+        userId: 'user-1',
+        leaveTypeId: 'lt-1',
+        year: new Date().getFullYear(),
+        totalDays: 20,
+        usedDays: 5,
+        remainingDays: 15,
+        leaveType: { name: 'Annual Leave' },
+      })),
       findFirst: mock(async () => ({
         id: 'bal-1',
         userId: 'user-1',
@@ -51,6 +61,9 @@ function makeDb(overrides: Record<string, any> = {}) {
         requireHrLeaveApproval: true,
         requireAdminLeaveApproval: false,
       })),
+    },
+    publicHoliday: {
+      findMany: mock(async () => []),
     },
   };
 
@@ -116,18 +129,20 @@ describe('LeaveService — days calculation (via createLeaveRequest)', () => {
 
 describe('LeaveService — leave balance guard', () => {
   it('rejects request when remaining balance is insufficient', async () => {
+    const lowBal = {
+      id: 'bal-1',
+      userId: 'user-1',
+      leaveTypeId: 'lt-1',
+      year: new Date().getFullYear(),
+      totalDays: 5,
+      usedDays: 4,
+      remainingDays: 1,
+      leaveType: { name: 'Annual Leave' },
+    };
     const db = makeDb({
       employeeLeaveBalance: {
-        findFirst: mock(async () => ({
-          id: 'bal-1',
-          userId: 'user-1',
-          leaveTypeId: 'lt-1',
-          year: 2024,
-          totalDays: 5,
-          usedDays: 4,
-          remainingDays: 1,
-          leaveType: { name: 'Annual Leave' },
-        })),
+        findUnique: mock(async () => lowBal),
+        findFirst: mock(async () => lowBal),
         update: mock(async (d: any) => d),
         upsert: mock(async (d: any) => d),
       },
