@@ -33,6 +33,8 @@ import {
 } from "lucide-react"
 import { useUserPayrolls } from "@/lib/hooks/use-payroll"
 import { useUser } from "@/lib/stores/auth-store"
+import { apiClient } from "@/lib/api"
+import { toast } from "sonner"
 
 interface Payroll {
   id: string
@@ -67,6 +69,7 @@ interface Payroll {
 export function EmployeePayrollPanel() {
   const user = useUser()
   const [activeTab, setActiveTab] = useState("current")
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const [searchTerm, setSearchTerm] = useState("")
   const [filterStatus, setFilterStatus] = useState("all")
   const [filterMonth, setFilterMonth] = useState("all")
@@ -127,47 +130,16 @@ export function EmployeePayrollPanel() {
     return months[month - 1]
   }
 
-  const handleDownloadPdf = (payroll: Payroll) => {
-    const payslipHtml = `
-      <html>
-        <head>
-          <title>Payslip - ${getMonthName(payroll.month)} ${payroll.year}</title>
-          <style>
-            body { font-family: Arial, sans-serif; margin: 32px; color: #111827; }
-            h1 { margin-bottom: 4px; }
-            .meta { color: #6b7280; margin-bottom: 20px; }
-            .section { border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
-            .row { display: flex; justify-content: space-between; margin: 6px 0; }
-            .total { font-weight: 700; font-size: 18px; border-top: 1px solid #e5e7eb; padding-top: 8px; margin-top: 8px; }
-          </style>
-        </head>
-        <body>
-          <h1>Payslip</h1>
-          <p class="meta">${getMonthName(payroll.month)} ${payroll.year}</p>
-          <div class="section">
-            <div class="row"><span>Employee</span><span>${payroll.user?.firstName || ''} ${payroll.user?.lastName || ''}</span></div>
-            <div class="row"><span>Email</span><span>${payroll.user?.email || 'N/A'}</span></div>
-            <div class="row"><span>Department</span><span>${payroll.user?.department?.name || 'No Department'}</span></div>
-            <div class="row"><span>Position</span><span>${payroll.user?.position?.title || 'No Position'}</span></div>
-          </div>
-          <div class="section">
-            <div class="row"><span>Base Salary</span><span>${formatCurrency(payroll.baseSalary)}</span></div>
-            <div class="row"><span>Allowances</span><span>+${formatCurrency(payroll.allowances)}</span></div>
-            <div class="row"><span>Deductions</span><span>-${formatCurrency(payroll.deductions)}</span></div>
-            <div class="row total"><span>Net Salary</span><span>${formatCurrency(payroll.netSalary)}</span></div>
-          </div>
-        </body>
-      </html>
-    `
-
-    const printWindow = window.open("", "_blank", "width=900,height=700")
-    if (!printWindow) return
-
-    printWindow.document.open()
-    printWindow.document.write(payslipHtml)
-    printWindow.document.close()
-    printWindow.focus()
-    printWindow.print()
+  const handleDownloadPdf = async (payroll: Payroll) => {
+    setDownloadingId(payroll.id)
+    try {
+      const filename = `payslip-${getMonthName(payroll.month)}-${payroll.year}.pdf`
+      await apiClient.downloadPayslipPdf(payroll.id, filename)
+    } catch {
+      toast.error('Failed to download payslip')
+    } finally {
+      setDownloadingId(null)
+    }
   }
 
   if (payrollsLoading) {
@@ -418,9 +390,9 @@ export function EmployeePayrollPanel() {
                                     </div>
 
                                     <div className="flex justify-end space-x-2">
-                                      <Button variant="outline" size="sm" onClick={() => handleDownloadPdf(payroll)}>
+                                      <Button variant="outline" size="sm" onClick={() => handleDownloadPdf(payroll)} disabled={downloadingId === payroll.id}>
                                         <Download className="h-4 w-4 mr-2" />
-                                        Download PDF
+                                        {downloadingId === payroll.id ? 'Downloading…' : 'Download PDF'}
                                       </Button>
                                     </div>
                                   </div>

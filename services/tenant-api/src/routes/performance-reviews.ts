@@ -62,6 +62,14 @@ router.post(
 );
 
 router.post(
+  '/peer-nominations',
+  body('cycleId').notEmpty(),
+  body('reviewerUserId').notEmpty(),
+  validateRequest,
+  ctrl.nominatePeer.bind(ctrl),
+);
+
+router.post(
   '/responses/:assignmentId',
   param('assignmentId').notEmpty(),
   validateRequest,

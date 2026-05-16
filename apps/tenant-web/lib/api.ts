@@ -1903,6 +1903,10 @@ class ApiClient {
     return this.request(`/api/documents${q}`);
   }
 
+  async listPolicyDocuments(): Promise<ApiResponse<any>> {
+    return this.request('/api/documents/policies');
+  }
+
   async createDocument(data: {
     userId: string;
     category: string;
@@ -2092,6 +2096,54 @@ class ApiClient {
       method: 'PATCH',
       body: JSON.stringify(body),
     });
+  }
+
+  async nominatePeer(body: { cycleId: string; reviewerUserId: string }): Promise<ApiResponse<any>> {
+    return this.request('/api/performance/peer-nominations', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  // ── Contract Templates ─────────────────────────────────────────────────────
+
+  async getContractTemplates(): Promise<ApiResponse<any>> {
+    return this.request('/api/contracts');
+  }
+
+  async getContractTemplate(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/contracts/${encodeURIComponent(id)}`);
+  }
+
+  async createContractTemplate(body: Record<string, unknown>): Promise<ApiResponse<any>> {
+    return this.request('/api/contracts', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async updateContractTemplate(id: string, body: Record<string, unknown>): Promise<ApiResponse<any>> {
+    return this.request(`/api/contracts/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(body) });
+  }
+
+  async deleteContractTemplate(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/contracts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  async generateContract(templateId: string, employeeId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/contracts/${encodeURIComponent(templateId)}/generate/${encodeURIComponent(employeeId)}`, { method: 'POST' });
+  }
+
+  // ── Payslip PDF download ───────────────────────────────────────────────────
+
+  async downloadPayslipPdf(payrollId: string, filename: string): Promise<void> {
+    const response = await fetch(`/api/payroll/${encodeURIComponent(payrollId)}/payslip`, {
+      credentials: 'same-origin',
+    });
+    if (!response.ok) throw new Error(`Failed to download payslip: ${response.status}`);
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   }
 
   async seedPerformanceAssignments(cycleId: string, subjectUserId: string): Promise<ApiResponse<any>> {
@@ -2447,6 +2499,63 @@ class ApiClient {
 
   async deleteDisciplinaryAction(id: string): Promise<ApiResponse<any>> {
     return this.request(`/api/disciplinary/${id}`, { method: 'DELETE' })
+  }
+
+  // ── Offboarding ────────────────────────────────────────────────────────────
+
+  async listOffboardingProcesses(): Promise<ApiResponse<any>> {
+    return this.request('/api/offboarding');
+  }
+
+  async getOffboardingProcess(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/offboarding/${encodeURIComponent(id)}`);
+  }
+
+  async initiateOffboarding(body: { userId: string; reason: string; lastWorkingDate: string; notes?: string }): Promise<ApiResponse<any>> {
+    return this.request('/api/offboarding', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async updateOffboardingStatus(id: string, status: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/offboarding/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+  }
+
+  async toggleOffboardingTask(taskId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/offboarding/tasks/${encodeURIComponent(taskId)}/toggle`, { method: 'PATCH' });
+  }
+
+  async submitExitInterview(processId: string, body: { responses: Record<string, string>; rating?: number }): Promise<ApiResponse<any>> {
+    return this.request(`/api/offboarding/${encodeURIComponent(processId)}/exit-interview`, { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  // ── Benefits ───────────────────────────────────────────────────────────────
+
+  async listBenefitPlans(): Promise<ApiResponse<any>> {
+    return this.request('/api/benefits/plans');
+  }
+
+  async listBenefitPlansWithEnrollment(): Promise<ApiResponse<any>> {
+    return this.request('/api/benefits/plans/me');
+  }
+
+  async createBenefitPlan(body: { name: string; description?: string; type: string; isActive?: boolean }): Promise<ApiResponse<any>> {
+    return this.request('/api/benefits/plans', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async updateBenefitPlan(id: string, body: Partial<{ name: string; description: string; type: string; isActive: boolean }>): Promise<ApiResponse<any>> {
+    return this.request(`/api/benefits/plans/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(body) });
+  }
+
+  async deleteBenefitPlan(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/benefits/plans/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  async enrollBenefit(body: { planId: string; status: string; userId?: string }): Promise<ApiResponse<any>> {
+    return this.request('/api/benefits/enroll', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async listBenefitEnrollments(userId?: string): Promise<ApiResponse<any>> {
+    const q = userId ? `?userId=${encodeURIComponent(userId)}` : '';
+    return this.request(`/api/benefits/enrollments${q}`);
   }
 }
 

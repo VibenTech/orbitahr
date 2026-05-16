@@ -3,6 +3,7 @@ import type{ Request, Response } from 'express';
 import { PayrollService } from '../services/payrollService';
 import { auditService } from '../services/auditService';
 import { successResponse, errorResponse } from '../utils/response';
+import { generatePayslipPdfBuffer } from '../services/payslipPdfService';
 
 const payrollService = new PayrollService();
 
@@ -353,6 +354,59 @@ export class PayrollController {
       return res.status(200).json(successResponse(result.data, result.message));
     } catch (error) {
       console.error('Error in processPayrolls:', error);
+      return res.status(500).json(errorResponse('Internal server error'));
+    }
+  }
+
+  async downloadPayslip(req: Request, res: Response) {
+    try {
+      const id = req.params['id'] as string;
+      const userRole = req.user?.role;
+      const currentUserId = req.user?.userId;
+
+      const result = await payrollService.getPayrollById(id, getDb(req));
+      if (!result.success) {
+        return res.status(404).json(errorResponse(result.message));
+      }
+
+      const payroll = result.data;
+
+      if (userRole === 'EMPLOYEE' && payroll.userId !== currentUserId) {
+        return res.status(403).json(errorResponse('Access denied'));
+      }
+      if (userRole === 'MANAGER' && payroll.user?.managerId !== currentUserId) {
+        return res.status(403).json(errorResponse('Access denied'));
+      }
+
+      const db = getDb(req);
+      const settings = await (db as any).payrollSettings.findFirst();
+      const currency: string = settings?.currency ?? 'USD';
+
+      const pdf = await generatePayslipPdfBuffer({
+        employeeName: `${payroll.user?.firstName ?? ''} ${payroll.user?.lastName ?? ''}`.trim(),
+        email: payroll.user?.email ?? '',
+        department: payroll.user?.department?.name ?? null,
+        position: payroll.user?.position?.title ?? null,
+        month: payroll.month,
+        year: payroll.year,
+        baseSalary: payroll.baseSalary,
+        allowances: payroll.allowances ?? 0,
+        deductions: payroll.deductions ?? 0,
+        netSalary: payroll.netSalary,
+        status: payroll.status,
+        payDate: payroll.payDate ? new Date(payroll.payDate) : null,
+        currency,
+      });
+
+      const monthName = new Date(payroll.year, payroll.month - 1).toLocaleString('default', { month: 'long' });
+      const filename = `payslip-${monthName}-${payroll.year}.pdf`;
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Content-Length', pdf.length);
+      return res.send(pdf);
+    } catch (error) {
+      console.error('Error in downloadPayslip:', error);
       return res.status(500).json(errorResponse('Internal server error'));
     }
   }

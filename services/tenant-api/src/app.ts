@@ -63,6 +63,9 @@ import successionRoutes from './routes/succession';
 import shiftsRoutes from './routes/shifts';
 import salaryRevisionRoutes from './routes/salaryRevision';
 import disciplinaryRoutes from './routes/disciplinary';
+import contractTemplatesRoutes from './routes/contractTemplates';
+import offboardingRoutes from './routes/offboarding';
+import benefitsRoutes from './routes/benefits';
 import { usageCounter } from './middleware/usageCounter';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
@@ -196,6 +199,9 @@ app.use('/api/succession', successionRoutes);
 app.use('/api/shifts', shiftsRoutes);
 app.use('/api/salary-revisions', salaryRevisionRoutes);
 app.use('/api/disciplinary', disciplinaryRoutes);
+app.use('/api/contracts', contractTemplatesRoutes);
+app.use('/api/offboarding', offboardingRoutes);
+app.use('/api/benefits', benefitsRoutes);
 
 // Wire project controller broadcast to task SSE
 setBroadcast(broadcastTaskUpdate);

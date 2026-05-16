@@ -122,6 +122,8 @@ export function canAccessRoute(userRole: string, route: string): boolean {
     "/announcements": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
     "/audit-logs": ["ADMIN", "HR"],
     "/disciplinary": ["ADMIN", "HR"],
+    "/offboarding": ["ADMIN", "HR"],
+    "/benefits": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
     "/expenses": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
     "/overtime-approval": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
     "/leave-encashment": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
@@ -201,6 +203,8 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Announcements", href: "/announcements" },
     { name: "Team pulse", href: "/pulse" },
     { name: "Disciplinary", href: "/disciplinary" },
+    { name: "Offboarding", href: "/offboarding" },
+    { name: "Benefits", href: "/benefits" },
     { name: "Audit Log", href: "/audit-logs" },
     { name: "Settings", href: "/settings" }
   ],
@@ -220,6 +224,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Communication", href: "/communication" },
     { name: "Announcements", href: "/announcements" },
     { name: "Team pulse", href: "/pulse" },
+    { name: "Benefits", href: "/benefits" },
     { name: "Profile", href: "/profile" },
   ],
   HR: [
@@ -242,6 +247,8 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Announcements", href: "/announcements" },
     { name: "Team pulse", href: "/pulse" },
     { name: "Disciplinary", href: "/disciplinary" },
+    { name: "Offboarding", href: "/offboarding" },
+    { name: "Benefits", href: "/benefits" },
     { name: "Audit Log", href: "/audit-logs" },
     { name: "Profile", href: "/profile" },
     { name: "Settings", href: "/settings" },
@@ -261,6 +268,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Communication", href: "/communication" },
     { name: "Announcements", href: "/announcements" },
     { name: "Team pulse", href: "/pulse" },
+    { name: "Benefits", href: "/benefits" },
     { name: "Profile", href: "/profile" }
   ]
 }

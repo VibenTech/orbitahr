@@ -45,7 +45,9 @@ import {
   TrendingUp,
   RefreshCw,
   Plus,
-  History
+  History,
+  ShieldAlert,
+  UserX,
 } from "lucide-react"
 import Link from "next/link"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
@@ -76,6 +78,21 @@ export default function EmployeeProfilePage() {
   })
   const [salarySubmitting, setSalarySubmitting] = useState(false)
 
+  const [disciplinaryActions, setDisciplinaryActions] = useState<any[]>([])
+  const [disciplinaryLoading, setDisciplinaryLoading] = useState(false)
+  const [showDisciplinaryDialog, setShowDisciplinaryDialog] = useState(false)
+  const [disciplinaryForm, setDisciplinaryForm] = useState({
+    type: "",
+    description: "",
+    actionDate: "",
+    notes: "",
+  })
+  const [disciplinarySubmitting, setDisciplinarySubmitting] = useState(false)
+
+  const [showOffboardingDialog, setShowOffboardingDialog] = useState(false)
+  const [offboardingForm, setOffboardingForm] = useState({ reason: "", lastWorkingDate: "", notes: "" })
+  const [offboardingSubmitting, setOffboardingSubmitting] = useState(false)
+
   const employeeId = params.id as string
 
   // React Query hooks
@@ -100,9 +117,25 @@ export default function EmployeeProfilePage() {
     }
   }
 
+  const loadDisciplinaryActions = async (id: string) => {
+    setDisciplinaryLoading(true)
+    try {
+      const res = await apiClient.getDisciplinaryActions({ userId: id })
+      if (res.success) setDisciplinaryActions(res.data ?? [])
+    } catch {
+      // silently ignore
+    } finally {
+      setDisciplinaryLoading(false)
+    }
+  }
+
   useEffect(() => {
     if (employeeId) loadSalaryRevisions(employeeId)
   }, [employeeId])
+
+  useEffect(() => {
+    if (employeeId && isAdminOrHR) loadDisciplinaryActions(employeeId)
+  }, [employeeId, isAdminOrHR])
 
   const handleSalaryRevisionSubmit = async () => {
     if (!salaryForm.newSalary || !salaryForm.effectiveDate) {
@@ -1258,6 +1291,112 @@ export default function EmployeeProfilePage() {
               )}
             </CardContent>
           </Card>
+          {/* Disciplinary Actions */}
+          {isAdminOrHR && (
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center gap-2">
+                    <ShieldAlert className="h-5 w-5 text-destructive" />
+                    Disciplinary Actions
+                  </CardTitle>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setDisciplinaryForm({ type: "", description: "", actionDate: "", notes: "" })
+                      setShowDisciplinaryDialog(true)
+                    }}
+                  >
+                    <Plus className="mr-2 h-4 w-4" />
+                    Log Action
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="p-0">
+                {disciplinaryLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <BrandSpinner />
+                  </div>
+                ) : disciplinaryActions.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-8 text-muted-foreground gap-1">
+                    <ShieldAlert className="h-8 w-8" />
+                    <p className="text-sm">No disciplinary actions on record</p>
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Issued By</TableHead>
+                        <TableHead>Description</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {disciplinaryActions.map((action: any) => (
+                        <TableRow key={action.id}>
+                          <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
+                            {new Date(action.actionDate).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="text-xs">
+                              {action.type.replace(/_/g, " ")}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant="outline"
+                              className={`text-xs ${action.status === "ACTIVE" ? "border-destructive/30 bg-destructive/10 text-destructive" : action.status === "RESOLVED" ? "border-green-300 bg-green-50 text-green-800" : "text-muted-foreground"}`}
+                            >
+                              {action.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {action.issuedBy?.firstName} {action.issuedBy?.lastName}
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground max-w-[200px] truncate">
+                            {action.description}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Offboarding */}
+          {isAdminOrHR && (
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center gap-2">
+                    <UserX className="h-5 w-5 text-muted-foreground" />
+                    Offboarding
+                  </CardTitle>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setOffboardingForm({ reason: "", lastWorkingDate: "", notes: "" })
+                      setShowOffboardingDialog(true)
+                    }}
+                  >
+                    <UserX className="mr-2 h-4 w-4" />
+                    Initiate Offboarding
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">
+                  Start the offboarding process for this employee. This will create a checklist and exit interview workflow.
+                </p>
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
 
@@ -1312,6 +1451,170 @@ export default function EmployeeProfilePage() {
             </Button>
             <Button onClick={handleSalaryRevisionSubmit} disabled={salarySubmitting}>
               {salarySubmitting ? "Saving..." : "Save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showDisciplinaryDialog} onOpenChange={(open) => { if (!open) setShowDisciplinaryDialog(false) }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Log Disciplinary Action</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Type *</Label>
+              <Select value={disciplinaryForm.type} onValueChange={(v) => setDisciplinaryForm((p) => ({ ...p, type: v }))}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {[
+                    { value: "VERBAL_WARNING", label: "Verbal Warning" },
+                    { value: "WRITTEN_WARNING", label: "Written Warning" },
+                    { value: "FINAL_WARNING", label: "Final Warning" },
+                    { value: "SUSPENSION", label: "Suspension" },
+                    { value: "PIP", label: "PIP" },
+                    { value: "TERMINATION", label: "Termination" },
+                  ].map((t) => (
+                    <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Action Date *</Label>
+              <Input
+                type="date"
+                value={disciplinaryForm.actionDate}
+                onChange={(e) => setDisciplinaryForm((p) => ({ ...p, actionDate: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Description *</Label>
+              <Textarea
+                rows={3}
+                placeholder="Describe the incident..."
+                value={disciplinaryForm.description}
+                onChange={(e) => setDisciplinaryForm((p) => ({ ...p, description: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Notes (optional)</Label>
+              <Textarea
+                rows={2}
+                placeholder="Any additional notes..."
+                value={disciplinaryForm.notes}
+                onChange={(e) => setDisciplinaryForm((p) => ({ ...p, notes: e.target.value }))}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDisciplinaryDialog(false)} disabled={disciplinarySubmitting}>
+              Cancel
+            </Button>
+            <Button
+              disabled={disciplinarySubmitting || !disciplinaryForm.type || !disciplinaryForm.description || !disciplinaryForm.actionDate}
+              onClick={async () => {
+                setDisciplinarySubmitting(true)
+                try {
+                  const res = await apiClient.createDisciplinaryAction({
+                    userId: employeeId,
+                    type: disciplinaryForm.type,
+                    description: disciplinaryForm.description,
+                    actionDate: disciplinaryForm.actionDate,
+                    notes: disciplinaryForm.notes || undefined,
+                  })
+                  if (res.success) {
+                    toast.success("Disciplinary action logged")
+                    setShowDisciplinaryDialog(false)
+                    loadDisciplinaryActions(employeeId)
+                  } else {
+                    toast.error(res.message ?? "Failed to log action")
+                  }
+                } catch (e: any) {
+                  toast.error(e.message ?? "Failed to log action")
+                } finally {
+                  setDisciplinarySubmitting(false)
+                }
+              }}
+            >
+              {disciplinarySubmitting ? "Logging..." : "Log Action"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Offboarding dialog */}
+      <Dialog open={showOffboardingDialog} onOpenChange={(v) => { if (!v) setShowOffboardingDialog(false) }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Initiate Offboarding</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Reason *</Label>
+              <Select value={offboardingForm.reason} onValueChange={(v) => setOffboardingForm((p) => ({ ...p, reason: v }))}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select reason" />
+                </SelectTrigger>
+                <SelectContent>
+                  {[
+                    { value: "RESIGNATION", label: "Resignation" },
+                    { value: "TERMINATION", label: "Termination" },
+                    { value: "RETIREMENT", label: "Retirement" },
+                    { value: "END_OF_CONTRACT", label: "End of Contract" },
+                    { value: "OTHER", label: "Other" },
+                  ].map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Last Working Date *</Label>
+              <Input
+                type="date"
+                value={offboardingForm.lastWorkingDate}
+                onChange={(e) => setOffboardingForm((p) => ({ ...p, lastWorkingDate: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Notes</Label>
+              <Textarea
+                rows={3}
+                value={offboardingForm.notes}
+                onChange={(e) => setOffboardingForm((p) => ({ ...p, notes: e.target.value }))}
+                placeholder="Any additional context…"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowOffboardingDialog(false)} disabled={offboardingSubmitting}>Cancel</Button>
+            <Button
+              disabled={offboardingSubmitting || !offboardingForm.reason || !offboardingForm.lastWorkingDate}
+              onClick={async () => {
+                setOffboardingSubmitting(true)
+                try {
+                  const r = await apiClient.initiateOffboarding({
+                    userId: employeeId,
+                    reason: offboardingForm.reason,
+                    lastWorkingDate: offboardingForm.lastWorkingDate,
+                    notes: offboardingForm.notes || undefined,
+                  })
+                  if (r.success) {
+                    toast.success("Offboarding initiated")
+                    setShowOffboardingDialog(false)
+                    router.push("/offboarding")
+                  } else {
+                    toast.error(r.message || "Failed to initiate offboarding")
+                  }
+                } catch {
+                  toast.error("Failed to initiate offboarding")
+                } finally {
+                  setOffboardingSubmitting(false)
+                }
+              }}
+            >
+              {offboardingSubmitting ? "Initiating…" : "Initiate Offboarding"}
             </Button>
           </DialogFooter>
         </DialogContent>

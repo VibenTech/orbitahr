@@ -71,6 +71,7 @@ const CATEGORY_META: Record<string, { label: string; pill: string; dot: string }
   ID_COPY:      { label: "ID Copy",       pill: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-300/40", dot: "bg-emerald-500" },
   CERTIFICATE:  { label: "Certificate",   pill: "bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-300/40", dot: "bg-violet-500" },
   CONTRACT:     { label: "Contract",      pill: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-300/40",     dot: "bg-rose-500" },
+  POLICY:       { label: "Policy",        pill: "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-300/40", dot: "bg-indigo-500" },
   OTHER:        { label: "Other",         pill: "bg-muted text-muted-foreground border-border",                            dot: "bg-muted-foreground" },
 }
 
@@ -100,6 +101,176 @@ function fmtDate(iso: string) {
     month: "short",
     year: "numeric",
   })
+}
+
+// ── Policy Documents Section ──────────────────────────────────────────────────
+
+function PolicyDocumentsSection({ canManage, uploaderId }: { canManage: boolean; uploaderId: string }) {
+  const [docs, setDocs] = useState<Doc[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [title, setTitle] = useState("")
+  const [uploading, setUploading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const load = () => {
+    setLoading(true)
+    setError(null)
+    void apiClient
+      .listPolicyDocuments()
+      .then((r) => {
+        if (r.success) setDocs(Array.isArray(r.data) ? (r.data as Doc[]) : [])
+        else setError(r.message || "Failed to load policy documents")
+      })
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setLoading(false))
+  }
+
+  useEffect(() => { load() }, [])
+
+  function resetForm() {
+    setTitle("")
+    setFormError(null)
+    if (fileInputRef.current) fileInputRef.current.value = ""
+  }
+
+  function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!title.trim()) {
+      setFormError("Enter a title before uploading")
+      e.target.value = ""
+      return
+    }
+    setUploading(true)
+    setFormError(null)
+    void apiClient
+      .uploadFile(file, { category: "documents" })
+      .then((r) => {
+        const payload = r.data as { url?: string; objectKey?: string } | undefined
+        if (r.success && payload?.url) {
+          setSaving(true)
+          void apiClient
+            .createDocument({ userId: uploaderId, category: "POLICY", title: title.trim(), fileUrl: payload.url, objectKey: payload.objectKey, mimeType: file.type, sizeBytes: file.size })
+            .then((res) => {
+              if (res.success) { resetForm(); setDialogOpen(false); load() }
+              else setFormError(res.message || "Save failed")
+            })
+            .catch((err: Error) => setFormError(err.message))
+            .finally(() => setSaving(false))
+        } else {
+          setFormError(r.message || "Upload failed")
+        }
+      })
+      .catch((err: Error) => setFormError(err.message))
+      .finally(() => {
+        setUploading(false)
+        if (fileInputRef.current) fileInputRef.current.value = ""
+      })
+  }
+
+  const busy = uploading || saving
+
+  return (
+    <div className="mb-8">
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-2">
+          <FileText className="h-5 w-5 text-indigo-500" />
+          <h2 className="text-base font-semibold">Company Policies</h2>
+          {docs.length > 0 && (
+            <span className="text-xs font-medium bg-muted px-1.5 py-0.5 rounded-full">{docs.length}</span>
+          )}
+        </div>
+        {canManage && (
+          <Button size="sm" variant="outline" onClick={() => setDialogOpen(true)}>
+            <Plus className="h-3.5 w-3.5 mr-1.5" />
+            Add policy
+          </Button>
+        )}
+      </div>
+
+      {error && <p className="text-sm text-destructive mb-2">{error}</p>}
+
+      {loading ? (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground py-4">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading policies…
+        </div>
+      ) : docs.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-border bg-muted/20 py-8 text-center">
+          <FileText className="h-8 w-8 mx-auto text-muted-foreground/30 mb-2" />
+          <p className="text-sm text-muted-foreground">No company policies published yet</p>
+        </div>
+      ) : (
+        <div className="rounded-xl border border-border bg-card overflow-hidden divide-y divide-border">
+          {docs.map((doc) => (
+            <div key={doc.id} className="group flex items-center gap-3 px-4 py-3 hover:bg-muted/40 transition-colors">
+              <div className="flex-shrink-0 flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500/10">
+                <FileText className="h-5 w-5 text-indigo-500" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-foreground truncate">{doc.title}</p>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5">
+                  <span className="text-xs text-muted-foreground">{fmtDate(doc.createdAt)}</span>
+                  {fmtSize(doc.sizeBytes) && <span className="text-xs text-muted-foreground">{fmtSize(doc.sizeBytes)}</span>}
+                </div>
+              </div>
+              <div className="flex items-center gap-1 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" asChild>
+                  <a href={doc.fileUrl} target="_blank" rel="noreferrer" title="Open">
+                    <ExternalLink className="h-4 w-4" />
+                  </a>
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <Dialog open={dialogOpen} onOpenChange={(v) => { if (!v) { resetForm(); setDialogOpen(false) } }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Upload className="h-4 w-4" />
+              Add policy document
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="policy-title">Title</Label>
+              <Input
+                id="policy-title"
+                placeholder="e.g. Code of Conduct"
+                value={title}
+                onChange={(e) => { setTitle(e.target.value); setFormError(null) }}
+                disabled={busy}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="policy-file">File</Label>
+              <input
+                id="policy-file"
+                ref={fileInputRef}
+                type="file"
+                className="block w-full text-sm text-muted-foreground file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border file:border-border file:text-sm file:font-medium file:bg-muted file:text-foreground hover:file:bg-muted/80 cursor-pointer"
+                disabled={busy}
+                onChange={handleFile}
+              />
+            </div>
+            {busy && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                {uploading ? "Uploading…" : "Saving…"}
+              </div>
+            )}
+            {formError && <p className="text-sm text-destructive">{formError}</p>}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
 }
 
 // ── Add Document Dialog ───────────────────────────────────────────────────────
@@ -381,6 +552,9 @@ function DocumentsContent() {
 
   return (
     <div className="flex flex-col h-full min-h-[calc(100vh-8rem)]">
+      {/* ── Policy Documents ──────────────────────────────────────────────── */}
+      <PolicyDocumentsSection canManage={isHrAdmin} uploaderId={user?.id ?? ""} />
+
       {/* ── Header ──────────────────────────────────────────────────────── */}
       <div className="flex items-start justify-between gap-4 mb-5">
         <div>

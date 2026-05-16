@@ -43,6 +43,8 @@ import {
   GitBranch,
   Network,
   ClipboardList,
+  UserX,
+  Gift,
 } from "lucide-react"
 import { useAuthStore } from "@/lib/stores/auth-store"
 import { useNavigationStore } from "@/lib/stores/navigation-store"
@@ -114,6 +116,8 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     "Succession": GitBranch,
     "Org chart": Network,
     "Performance reviews": ClipboardList,
+    "Offboarding": UserX,
+    "Benefits": Gift,
   }
 
   const navigationItems = (() => {

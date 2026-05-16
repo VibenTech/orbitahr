@@ -152,6 +152,23 @@ export class PerformanceReviewController {
     );
   };
 
+  nominatePeer = async (req: Request, res: Response): Promise<void> => {
+    const { cycleId, reviewerUserId } = req.body as { cycleId: string; reviewerUserId: string };
+    const subjectUserId = req.user!.userId;
+    const db = getDb(req);
+
+    const cycle = await (db as any).performanceCycle.findUnique({ where: { id: cycleId }, select: { id: true, status: true } });
+    if (!cycle || cycle.status !== 'ACTIVE') {
+      res.status(400).json(errorResponse('Cycle not found or not active'));
+      return;
+    }
+
+    const r = await performance.createAssignment({ cycleId, subjectUserId, reviewerUserId, relationship: 'PEER' }, db);
+    res.status(r.success ? 201 : 400).json(
+      r.success ? successResponse(r.data, 'Peer nomination submitted') : errorResponse(r.message),
+    );
+  };
+
   seedAssignments = async (req: Request, res: Response): Promise<void> => {
     const r = await performance.seedDefaultAssignments(
       req.params['cycleId'] as string,

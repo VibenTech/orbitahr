@@ -357,10 +357,38 @@ function CycleSummaryCard({ cycle, assignments }: { cycle: any; assignments: any
   )
 }
 
-function PeerNominationSection({ employees, currentUserId }: { employees: any[]; currentUserId?: string }) {
+function PeerNominationSection({
+  employees,
+  currentUserId,
+  cycles,
+}: {
+  employees: any[]
+  currentUserId?: string
+  cycles: any[]
+}) {
   const [selectedPeer, setSelectedPeer] = useState("")
+  const [selectedCycle, setSelectedCycle] = useState("")
+  const [loading, setLoading] = useState(false)
 
   const peers = employees.filter((e: any) => e.id !== currentUserId)
+  const activeCycles = cycles.filter((c: any) => c.status === "ACTIVE")
+
+  function handleNominate() {
+    if (!selectedPeer || !selectedCycle) return
+    setLoading(true)
+    void apiClient
+      .nominatePeer({ cycleId: selectedCycle, reviewerUserId: selectedPeer })
+      .then((r) => {
+        if (r.success) {
+          toast.success("Peer nomination submitted — HR will confirm the assignment.")
+          setSelectedPeer("")
+        } else {
+          toast.error(r.message || "Failed to nominate peer")
+        }
+      })
+      .catch(() => toast.error("Failed to nominate peer"))
+      .finally(() => setLoading(false))
+  }
 
   return (
     <Card>
@@ -369,32 +397,45 @@ function PeerNominationSection({ employees, currentUserId }: { employees: any[];
       </CardHeader>
       <CardContent className="space-y-3">
         <p className="text-sm text-muted-foreground">
-          Nominate a colleague to review your performance. Your manager will confirm the assignment.
+          Nominate a colleague to review your performance. HR will confirm the assignment.
         </p>
-        <div className="flex gap-2">
-          <select
-            className="flex h-10 flex-1 rounded-md border border-input bg-background px-3 text-sm"
-            value={selectedPeer}
-            onChange={(e) => setSelectedPeer(e.target.value)}
-          >
-            <option value="">Select a colleague…</option>
-            {peers.map((e: any) => (
-              <option key={e.id} value={e.id}>
-                {e.firstName} {e.lastName}
-              </option>
-            ))}
-          </select>
-          <Button
-            type="button"
-            disabled={!selectedPeer}
-            onClick={() => {
-              toast.info("Feature coming soon — your manager will assign reviewers.")
-              setSelectedPeer("")
-            }}
-          >
-            Send request
-          </Button>
-        </div>
+        {activeCycles.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No active review cycles at the moment.</p>
+        ) : (
+          <div className="space-y-2">
+            <select
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              value={selectedCycle}
+              onChange={(e) => setSelectedCycle(e.target.value)}
+            >
+              <option value="">Select cycle…</option>
+              {activeCycles.map((c: any) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+            <div className="flex gap-2">
+              <select
+                className="flex h-10 flex-1 rounded-md border border-input bg-background px-3 text-sm"
+                value={selectedPeer}
+                onChange={(e) => setSelectedPeer(e.target.value)}
+              >
+                <option value="">Select a colleague…</option>
+                {peers.map((e: any) => (
+                  <option key={e.id} value={e.id}>
+                    {e.firstName} {e.lastName}
+                  </option>
+                ))}
+              </select>
+              <Button
+                type="button"
+                disabled={!selectedPeer || !selectedCycle || loading}
+                onClick={handleNominate}
+              >
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Send request"}
+              </Button>
+            </div>
+          </div>
+        )}
       </CardContent>
     </Card>
   )
@@ -662,7 +703,7 @@ function PerformanceContent() {
             </Card>
           )}
 
-          <PeerNominationSection employees={employees} currentUserId={user?.id} />
+          <PeerNominationSection employees={employees} currentUserId={user?.id} cycles={cycles} />
         </TabsContent>
 
         <TabsContent value="360-summary" className="mt-4 space-y-4">
@@ -802,15 +843,35 @@ function PerformanceContent() {
             <CardContent>
               <ul className="text-sm space-y-2">
                 {goals.map((g) => (
-                  <li key={g.id} className="border-b border-border/60 pb-2">
-                    <span className="font-medium">{g.title}</span>
-                    <span className="text-muted-foreground"> — {g.status}</span>
-                    {g.cycle?.name ? (
-                      <div className="text-xs text-muted-foreground">Cycle: {g.cycle.name}</div>
-                    ) : null}
+                  <li key={g.id} className="border-b border-border/60 pb-2 flex items-start justify-between gap-3">
+                    <div className="flex-1 min-w-0">
+                      <span className="font-medium">{g.title}</span>
+                      {g.cycle?.name ? (
+                        <div className="text-xs text-muted-foreground">Cycle: {g.cycle.name}</div>
+                      ) : null}
+                    </div>
+                    <select
+                      className="flex h-7 rounded-md border border-input bg-background px-2 text-xs shrink-0"
+                      value={g.status}
+                      onChange={(e) => {
+                        void apiClient.updatePerformanceGoal(g.id, { status: e.target.value }).then((r) => {
+                          if (r.success) {
+                            toast.success("Goal updated")
+                            load()
+                          } else {
+                            toast.error(r.message || "Failed to update goal")
+                          }
+                        })
+                      }}
+                    >
+                      <option value="NOT_STARTED">Not started</option>
+                      <option value="IN_PROGRESS">In progress</option>
+                      <option value="COMPLETED">Completed</option>
+                      <option value="CANCELLED">Cancelled</option>
+                    </select>
                   </li>
                 ))}
-                {!goals.length && <li className="text-muted-foreground">No goals.</li>}
+                {!goals.length && <li className="text-muted-foreground">No goals yet.</li>}
               </ul>
             </CardContent>
           </Card>

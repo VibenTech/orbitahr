@@ -71,6 +71,11 @@ router.delete('/:id',
   payrollController.deletePayroll.bind(payrollController)
 );
 
+// Download payslip PDF
+router.get('/:id/payslip',
+  payrollController.downloadPayslip.bind(payrollController)
+);
+
 // Send payroll email to user (HR/Admin only)
 router.post('/:id/send-email',
   requireHR,

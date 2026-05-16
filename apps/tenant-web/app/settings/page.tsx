@@ -32,6 +32,7 @@ import {
   CalendarDays,
   Briefcase,
   DollarSign,
+  FileText,
 } from "lucide-react"
 
 import { apiClient } from "@/lib/api"
@@ -46,6 +47,7 @@ import { HolidayManagement } from "@/components/settings/holiday-management"
 import { AttendanceRulesManagement } from "@/components/settings/attendance-rules-management"
 import { LeaveSettings } from "@/components/settings/leave-settings"
 import { RolesManagement } from "@/components/settings/roles-management"
+import { ContractTemplates } from "@/components/settings/contract-templates"
 
 export default function SettingsPage() {
   const user = useUser()
@@ -146,6 +148,7 @@ export default function SettingsPage() {
       'attendance-rules': 'Attendance Rules',
       'leave-settings': 'Leave Settings',
       'roles': 'Roles & Permissions',
+      'contract-templates': 'Contract Templates',
       'appearance': 'Appearance',
       'security': 'Security',
     }
@@ -216,13 +219,22 @@ export default function SettingsPage() {
                 </>
               )}
               {canManageRoles && (
-                <TabsTrigger
-                  value="roles"
-                  className="flex items-center gap-2 justify-start w-full"
-                >
-                  <ShieldCheck className="h-4 w-4" />
-                  Roles & Permissions
-                </TabsTrigger>
+                <>
+                  <TabsTrigger
+                    value="roles"
+                    className="flex items-center gap-2 justify-start w-full"
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    Roles & Permissions
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="contract-templates"
+                    className="flex items-center gap-2 justify-start w-full"
+                  >
+                    <FileText className="h-4 w-4" />
+                    Contract Templates
+                  </TabsTrigger>
+                </>
               )}
               <TabsTrigger
                 value="appearance"
@@ -460,6 +472,13 @@ export default function SettingsPage() {
           </TabsContent>
         )}
 
+        {/* Contract Templates Tab */}
+        {canManageRoles && (
+          <TabsContent value="contract-templates" className="space-y-6">
+            <ContractTemplates />
+          </TabsContent>
+        )}
+
         {/* Payroll Settings Tab - Hidden */}
         {/* {canManageSettings && (
           <TabsContent value="payroll-settings" className="space-y-6">
@@ -486,6 +505,7 @@ export default function SettingsPage() {
                     {activeTab === 'attendance-rules' && <Clock className="h-4 w-4" />}
                     {activeTab === 'leave-settings' && <Settings className="h-4 w-4" />}
                     {activeTab === 'roles' && <ShieldCheck className="h-4 w-4" />}
+                    {activeTab === 'contract-templates' && <FileText className="h-4 w-4" />}
                     {activeTab === 'appearance' && <Palette className="h-4 w-4" />}
                     {activeTab === 'security' && <Shield className="h-4 w-4" />}
                     {getTabDisplayName(activeTab)}
@@ -534,12 +554,20 @@ export default function SettingsPage() {
                   </>
                 )}
                 {canManageRoles && (
-                  <SelectItem value="roles">
-                    <div className="flex items-center gap-2">
-                      <ShieldCheck className="h-4 w-4" />
-                      Roles & Permissions
-                    </div>
-                  </SelectItem>
+                  <>
+                    <SelectItem value="roles">
+                      <div className="flex items-center gap-2">
+                        <ShieldCheck className="h-4 w-4" />
+                        Roles & Permissions
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="contract-templates">
+                      <div className="flex items-center gap-2">
+                        <FileText className="h-4 w-4" />
+                        Contract Templates
+                      </div>
+                    </SelectItem>
+                  </>
                 )}
                 <SelectItem value="appearance">
                   <div className="flex items-center gap-2">
@@ -681,6 +709,20 @@ export default function SettingsPage() {
                 <CardContent className="p-6">
                   <div className="text-center">
                     <p className="text-muted-foreground">Only admins can manage roles and permissions.</p>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          <TabsContent value="contract-templates" className="space-y-6">
+            {canManageRoles ? (
+              <ContractTemplates />
+            ) : (
+              <Card>
+                <CardContent className="p-6">
+                  <div className="text-center">
+                    <p className="text-muted-foreground">Only admins can manage contract templates.</p>
                   </div>
                 </CardContent>
               </Card>

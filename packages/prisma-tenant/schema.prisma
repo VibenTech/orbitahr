@@ -236,6 +236,44 @@ enum ReviewerRelationship {
   DIRECT_REPORT
 }
 
+enum OffboardingReason {
+  RESIGNATION
+  TERMINATION
+  RETIREMENT
+  END_OF_CONTRACT
+  OTHER
+}
+
+enum OffboardingStatus {
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum OffboardingTaskCategory {
+  IT
+  HR
+  FINANCE
+  MANAGER
+  LEGAL
+}
+
+enum BenefitType {
+  HEALTH
+  DENTAL
+  VISION
+  PENSION
+  LIFE_INSURANCE
+  OTHER
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  WAIVED
+  PENDING
+  CANCELLED
+}
+
 // ─── Models ─────────────────────────────────────────────
 
 model Role {
@@ -408,6 +446,11 @@ model User {
   salaryRevisionsBy     SalaryRevision[]       @relation("SalaryRevisedBy")
   disciplinaryActions   DisciplinaryAction[]   @relation("DisciplinaryActions")
   disciplinaryIssuedBy  DisciplinaryAction[]   @relation("DisciplinaryIssuedBy")
+  offboardingProcess    OffboardingProcess?    @relation("OffboardingEmployee")
+  initiatedOffboardings OffboardingProcess[]   @relation("OffboardingInitiator")
+  assignedOffboardingTasks OffboardingTask[]   @relation("OffboardingTaskAssignee")
+  conductedExitInterviews ExitInterview[]      @relation("ExitInterviewConductor")
+  benefitEnrollments    BenefitEnrollment[]
   department              Department?            @relation(fields: [departmentId], references: [id])
   manager                 User?                  @relation("UserManager", fields: [managerId], references: [id])
   subordinates            User[]                 @relation("UserManager")
@@ -1402,4 +1445,81 @@ model DisciplinaryAction {
 
   @@index([userId])
   @@map("disciplinary_actions")
+}
+
+model OffboardingProcess {
+  id              String             @id @default(uuid())
+  userId          String             @unique
+  initiatedById   String
+  reason          OffboardingReason
+  lastWorkingDate DateTime
+  status          OffboardingStatus  @default(IN_PROGRESS)
+  notes           String?            @db.Text
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  employee        User               @relation("OffboardingEmployee", fields: [userId], references: [id], onDelete: Cascade)
+  initiatedBy     User               @relation("OffboardingInitiator", fields: [initiatedById], references: [id])
+  tasks           OffboardingTask[]
+  exitInterview   ExitInterview?
+
+  @@map("offboarding_processes")
+}
+
+model OffboardingTask {
+  id          String                  @id @default(uuid())
+  processId   String
+  title       String
+  category    OffboardingTaskCategory
+  assignedToId String?
+  completedAt DateTime?
+  dueDate     DateTime?
+  notes       String?                 @db.Text
+  createdAt   DateTime                @default(now())
+  process     OffboardingProcess      @relation(fields: [processId], references: [id], onDelete: Cascade)
+  assignedTo  User?                   @relation("OffboardingTaskAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  @@index([processId])
+  @@map("offboarding_tasks")
+}
+
+model ExitInterview {
+  id            String             @id @default(uuid())
+  processId     String             @unique
+  responses     Json               @default("{}")
+  conductedById String?
+  conductedAt   DateTime?
+  rating        Int?
+  createdAt     DateTime           @default(now())
+  process       OffboardingProcess @relation(fields: [processId], references: [id], onDelete: Cascade)
+  conductedBy   User?              @relation("ExitInterviewConductor", fields: [conductedById], references: [id], onDelete: SetNull)
+
+  @@map("exit_interviews")
+}
+
+model BenefitPlan {
+  id          String              @id @default(uuid())
+  name        String
+  description String?             @db.Text
+  type        BenefitType
+  isActive    Boolean             @default(true)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  enrollments BenefitEnrollment[]
+
+  @@map("benefit_plans")
+}
+
+model BenefitEnrollment {
+  id         String           @id @default(uuid())
+  userId     String
+  planId     String
+  enrolledAt DateTime         @default(now())
+  status     EnrollmentStatus @default(PENDING)
+  updatedAt  DateTime         @updatedAt
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan       BenefitPlan      @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, planId])
+  @@index([userId])
+  @@map("benefit_enrollments")
 }
