@@ -164,7 +164,7 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
 
   const handleDateChange = (field: 'startDate' | 'endDate', date: Date | undefined) => {
     setFormData(prev => ({ ...prev, [field]: date }))
-    
+
     // Clear errors for this field
     if (errors[field]) {
       setErrors(prev => {
@@ -173,18 +173,6 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
         return newErrors
       })
     }
-  }
-
-  const resetForm = () => {
-    setFormData({
-      startDate: undefined,
-      endDate: undefined,
-      type: "",
-      reason: "",
-      isHalfDay: false,
-      halfDayType: "first_half"
-    })
-    setErrors({})
   }
 
   if (!user) return null
