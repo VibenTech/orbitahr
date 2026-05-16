@@ -1,7 +1,14 @@
 import path from 'path';
 import type { Request, Response } from 'express';
+import type { Readable } from 'node:stream';
 import type { PrismaClient } from '@prisma/tenant-client';
 import { storageService, type FileCategory } from '../services/storageService';
+
+function paramString(v: string | string[] | undefined): string | undefined {
+  if (v === undefined) return undefined;
+  const s = Array.isArray(v) ? v[0] : v;
+  return typeof s === 'string' ? s : undefined;
+}
 
 const VALID_CATEGORIES: FileCategory[] = ['avatars', 'documents', 'payslips', 'resumes'];
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
@@ -77,7 +84,14 @@ export class UploadController {
   // GET /api/uploads/tenants/:slug/:category/:filename — auth-gated file proxy
   async serveFile(req: Request, res: Response): Promise<void> {
     try {
-      const { slug, category, filename } = req.params;
+      const slug = paramString(req.params.slug);
+      const category = paramString(req.params.category);
+      const filenameRaw = paramString(req.params.filename);
+
+      if (!slug || !category || !filenameRaw) {
+        res.status(400).json({ success: false, message: 'Missing path parameters' });
+        return;
+      }
 
       if (!VALID_CATEGORIES.includes(category as FileCategory)) {
         res.status(400).json({ success: false, message: 'Invalid file category' });
@@ -91,7 +105,7 @@ export class UploadController {
 
       let decoded: string;
       try {
-        decoded = decodeURIComponent(filename);
+        decoded = decodeURIComponent(filenameRaw);
       } catch {
         res.status(400).json({ success: false, message: 'Invalid filename' });
         return;
@@ -121,7 +135,7 @@ export class UploadController {
         res.setHeader('Content-Disposition', 'inline');
       }
 
-      const stream = await storageService.getObject(objectKey);
+      const stream: Readable = await storageService.getObject(objectKey);
       stream.on('error', () => {
         stream.destroy();
         if (!res.headersSent) {

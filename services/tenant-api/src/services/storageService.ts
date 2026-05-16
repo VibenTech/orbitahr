@@ -1,7 +1,18 @@
 import { Client as MinioClient } from 'minio';
+import type { Readable } from 'node:stream';
 import { config } from '../config/server';
 import crypto from 'crypto';
 import path from 'path';
+
+/** MinIO client typings omit statObject in some releases; runtime supports it. */
+type MinioObjectStat = {
+  size: number;
+  metaData?: Record<string, string>;
+};
+
+type MinioClientWithStat = MinioClient & {
+  statObject(bucketName: string, objectName: string): Promise<MinioObjectStat>;
+};
 
 type FileCategory = 'avatars' | 'documents' | 'payslips' | 'resumes';
 
@@ -75,14 +86,16 @@ class StorageService {
     return this.getClient().presignedGetObject(config.minioBucket, objectKey, expirySeconds);
   }
 
-  async getObject(objectKey: string): Promise<NodeJS.ReadableStream> {
-    return this.getClient().getObject(config.minioBucket, objectKey);
+  async getObject(objectKey: string): Promise<Readable> {
+    const stream = await this.getClient().getObject(config.minioBucket, objectKey);
+    return stream as Readable;
   }
 
   /** Object metadata + size (for setting Content-Type when proxying downloads). */
   async statObject(objectKey: string): Promise<{ size: number; metaData: Record<string, string> }> {
     await this.ensureBucket();
-    const stat = await this.getClient().statObject(config.minioBucket, objectKey);
+    const client = this.getClient() as MinioClientWithStat;
+    const stat = await client.statObject(config.minioBucket, objectKey);
     return {
       size: stat.size,
       metaData: (stat.metaData ?? {}) as Record<string, string>,
