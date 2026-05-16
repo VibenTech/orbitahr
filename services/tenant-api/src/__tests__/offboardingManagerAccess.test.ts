@@ -10,7 +10,9 @@ describe('OffboardingService listForManager', () => {
     await svc.listForManager('mgr-9', db);
 
     expect(findMany).toHaveBeenCalled();
-    const arg = findMany.mock.calls[0][0];
+    const firstInvocation = findMany.mock.calls[0] as [unknown] | undefined;
+    expect(firstInvocation).toBeDefined();
+    const arg = firstInvocation![0] as { where: unknown };
     expect(arg.where).toEqual({ employee: { managerId: 'mgr-9' } });
   });
 });
