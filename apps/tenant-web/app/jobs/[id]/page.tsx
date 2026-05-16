@@ -64,6 +64,7 @@ import {
 } from "@/lib/hooks/use-jobs"
 import { useUser } from "@/lib/stores/auth-store"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { RichTextHtml } from "@/components/ui/rich-text-html"
 import { toast } from "sonner"
 import { formatDate } from "@/lib/attendance"
 import Link from "next/link"
@@ -89,11 +90,16 @@ type ApplicationViewModel = {
   coverLetter?: string
   resume?: string
   resumeUrl?: string
+  resume_url?: string
   rejectionReason?: string
 }
 
-function resolveResumeFileUrl(application: { resumeUrl?: string; resume?: string }): string | null {
-  const rawUrl = application.resumeUrl?.trim()
+function resolveResumeFileUrl(application: {
+  resumeUrl?: string
+  resume_url?: string
+  resume?: string
+}): string | null {
+  const rawUrl = (application.resumeUrl ?? application.resume_url)?.trim()
   if (rawUrl) {
     if (/^https?:\/\//i.test(rawUrl)) return rawUrl
     if (typeof window === "undefined") return rawUrl.startsWith("/") ? rawUrl : `/${rawUrl}`
@@ -275,13 +281,17 @@ export default function JobDetailPage() {
     }
   }
 
-  const openResumeInNewTab = (application: { resumeUrl?: string; resume?: string }) => {
+  const openResumeInNewTab = (application: {
+    resumeUrl?: string
+    resume_url?: string
+    resume?: string
+  }) => {
     const url = resolveResumeFileUrl(application)
     if (!url || typeof window === "undefined") {
       toast.error("No resume file is available for this candidate")
       return
     }
-    window.open(url, "_blank", "noopener,noreferrer")
+    window.open(url, "_blank", "noopener")
   }
 
   const toggleApplicationSelected = (id: string, checked: boolean) => {
@@ -670,9 +680,7 @@ export default function JobDetailPage() {
                   <CardTitle>Job Description</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="prose max-w-none">
-                    <p className="whitespace-pre-wrap">{job.description}</p>
-                  </div>
+                  <RichTextHtml html={job.description} className="max-w-none" />
                 </CardContent>
               </Card>
 
@@ -682,9 +690,7 @@ export default function JobDetailPage() {
                     <CardTitle>Requirements</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="prose max-w-none">
-                      <p className="whitespace-pre-wrap">{job.requirements}</p>
-                    </div>
+                    <RichTextHtml html={job.requirements} className="max-w-none" />
                   </CardContent>
                 </Card>
               )}
@@ -695,9 +701,7 @@ export default function JobDetailPage() {
                     <CardTitle>Benefits</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="prose max-w-none">
-                      <p className="whitespace-pre-wrap">{job.benefits}</p>
-                    </div>
+                    <RichTextHtml html={job.benefits} className="max-w-none" />
                   </CardContent>
                 </Card>
               )}

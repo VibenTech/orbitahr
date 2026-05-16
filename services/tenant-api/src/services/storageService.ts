@@ -79,6 +79,16 @@ class StorageService {
     return this.getClient().getObject(config.minioBucket, objectKey);
   }
 
+  /** Object metadata + size (for setting Content-Type when proxying downloads). */
+  async statObject(objectKey: string): Promise<{ size: number; metaData: Record<string, string> }> {
+    await this.ensureBucket();
+    const stat = await this.getClient().statObject(config.minioBucket, objectKey);
+    return {
+      size: stat.size,
+      metaData: (stat.metaData ?? {}) as Record<string, string>,
+    };
+  }
+
   async deleteObject(objectKey: string): Promise<void> {
     await this.getClient().removeObject(config.minioBucket, objectKey);
   }

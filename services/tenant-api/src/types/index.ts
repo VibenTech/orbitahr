@@ -194,6 +194,7 @@ export interface UpdateJobApplicationDto {
   candidateEmail?: string;
   candidatePhone?: string;
   resume?: string;
+  resumeUrl?: string;
   coverLetter?: string;
   experience?: string;
   status?: ApplicationStatus;

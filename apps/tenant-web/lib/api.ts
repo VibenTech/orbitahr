@@ -1489,6 +1489,7 @@ class ApiClient {
     candidateEmail: string;
     candidatePhone?: string;
     resume?: string;
+    resumeUrl?: string;
     coverLetter?: string;
     experience?: string;
     status?: string;
@@ -1506,6 +1507,7 @@ class ApiClient {
     candidateEmail?: string;
     candidatePhone?: string;
     resume?: string;
+    resumeUrl?: string;
     coverLetter?: string;
     experience?: string;
     status?: string;

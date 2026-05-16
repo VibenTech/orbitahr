@@ -43,6 +43,7 @@ export interface JobApplication {
   candidatePhone?: string
   resume?: string
   resumeUrl?: string
+  resume_url?: string
   coverLetter?: string
   experience?: string
   status: 'APPLIED' | 'REVIEWED' | 'SHORTLISTED' | 'INTERVIEW_SCHEDULED' | 'INTERVIEWED' | 'OFFERED' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN'

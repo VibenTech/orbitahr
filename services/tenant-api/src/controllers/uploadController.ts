@@ -1,3 +1,4 @@
+import path from 'path';
 import type { Request, Response } from 'express';
 import type { PrismaClient } from '@prisma/tenant-client';
 import { storageService, type FileCategory } from '../services/storageService';
@@ -14,6 +15,14 @@ const ALLOWED_MIME: Record<FileCategory, string[]> = {
   resumes:   ['application/pdf', 'application/msword',
               'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
 };
+
+function mimeFromFilename(filename: string): string | undefined {
+  const ext = path.extname(filename).toLowerCase();
+  if (ext === '.pdf') return 'application/pdf';
+  if (ext === '.doc') return 'application/msword';
+  if (ext === '.docx') return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  return undefined;
+}
 
 function getDb(req: Request): PrismaClient {
   return req.db as PrismaClient;
@@ -69,11 +78,63 @@ export class UploadController {
   async serveFile(req: Request, res: Response): Promise<void> {
     try {
       const { slug, category, filename } = req.params;
-      const objectKey = `tenants/${slug}/${category}/${filename}`;
+
+      if (!VALID_CATEGORIES.includes(category as FileCategory)) {
+        res.status(400).json({ success: false, message: 'Invalid file category' });
+        return;
+      }
+
+      if (req.tenant && slug !== req.tenant.slug) {
+        res.status(403).json({ success: false, message: 'File path does not match this workspace' });
+        return;
+      }
+
+      let decoded: string;
+      try {
+        decoded = decodeURIComponent(filename);
+      } catch {
+        res.status(400).json({ success: false, message: 'Invalid filename' });
+        return;
+      }
+      if (!decoded || decoded.includes('..') || decoded.includes('/') || decoded.includes('\\')) {
+        res.status(400).json({ success: false, message: 'Invalid filename' });
+        return;
+      }
+
+      const objectKey = `tenants/${slug}/${category}/${decoded}`;
+      const stat = await storageService.statObject(objectKey);
+      const md = stat.metaData;
+      let contentType =
+        md['content-type'] ??
+        md['Content-Type'] ??
+        mimeFromFilename(decoded);
+      if (!contentType) contentType = 'application/octet-stream';
+
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Length', String(stat.size));
+      res.setHeader('Cache-Control', 'private, max-age=3600');
+      if (
+        contentType === 'application/pdf' ||
+        contentType === 'application/msword' ||
+        contentType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      ) {
+        res.setHeader('Content-Disposition', 'inline');
+      }
+
       const stream = await storageService.getObject(objectKey);
+      stream.on('error', () => {
+        stream.destroy();
+        if (!res.headersSent) {
+          res.status(500).end();
+        } else {
+          res.destroy();
+        }
+      });
       stream.pipe(res);
-    } catch (error) {
-      res.status(404).json({ success: false, message: 'File not found' });
+    } catch {
+      if (!res.headersSent) {
+        res.status(404).json({ success: false, message: 'File not found' });
+      }
     }
   }
 
