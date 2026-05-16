@@ -147,6 +147,12 @@ export class JobService {
             scheduledDate: 'desc',
           },
         },
+        _count: {
+          select: {
+            applications: true,
+            interviews: true,
+          },
+        },
       },
     })
   }

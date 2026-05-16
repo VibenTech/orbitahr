@@ -557,12 +557,19 @@ export default function JobDetailPage() {
     )
   }
 
-  // Ensure job has the required properties with fallbacks
+  // Ensure job has the required properties with fallbacks.
+  // getJobById historically omitted _count; derive from loaded arrays when missing.
+  const applications = ((job as Record<string, unknown>).applications ?? []) as JobApplication[]
+  const interviews = ((job as Record<string, unknown>).interviews ?? []) as Interview[]
+  const apiCount = job._count
   const jobWithDefaults = {
     ...job,
-    _count: job._count || { applications: 0, interviews: 0 },
-    applications: (job as any).applications || [],
-    interviews: (job as any).interviews || []
+    _count: {
+      applications: Math.max(apiCount?.applications ?? 0, applications.length),
+      interviews: Math.max(apiCount?.interviews ?? 0, interviews.length),
+    },
+    applications,
+    interviews,
   }
 
   const applicationsList = jobWithDefaults.applications as JobApplication[]
