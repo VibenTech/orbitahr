@@ -1,8 +1,15 @@
-import { PrismaClient } from '@prisma/tenant-client';
+import { PrismaClient, UserRole } from '@prisma/tenant-client';
 import type { ApiResponse } from '../types';
 
 function db(prisma: PrismaClient): any {
   return prisma;
+}
+
+function normalizeRating(value: unknown): number | null {
+  if (value === undefined || value === null || value === '') return null;
+  const n = typeof value === 'number' ? value : parseInt(String(value), 10);
+  if (!Number.isInteger(n) || n < 1 || n > 5) return null;
+  return n;
 }
 
 const DEFAULT_TASKS = [
@@ -58,6 +65,21 @@ export class OffboardingService {
     return { success: true, message: 'Offboarding processes', data: rows };
   }
 
+  /** Employee self-service: only their own exit process (if any). */
+  async listForEmployee(userId: string, prisma: PrismaClient): Promise<ApiResponse<any[]>> {
+    const rows = await db(prisma).offboardingProcess.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        employee: { select: { id: true, firstName: true, lastName: true, email: true, department: { select: { name: true } } } },
+        initiatedBy: { select: { id: true, firstName: true, lastName: true } },
+        tasks: true,
+        exitInterview: true,
+      },
+    });
+    return { success: true, message: 'Offboarding processes', data: rows };
+  }
+
   async getById(id: string, prisma: PrismaClient): Promise<ApiResponse<any>> {
     const row = await db(prisma).offboardingProcess.findUnique({
       where: { id },
@@ -73,13 +95,30 @@ export class OffboardingService {
   }
 
   async updateStatus(id: string, status: string, prisma: PrismaClient): Promise<ApiResponse<any>> {
+    const exists = await db(prisma).offboardingProcess.findUnique({ where: { id }, select: { id: true } });
+    if (!exists) return { success: false, message: 'Not found' };
     const row = await db(prisma).offboardingProcess.update({ where: { id }, data: { status } });
     return { success: true, message: 'Status updated', data: row };
   }
 
-  async completeTask(taskId: string, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const task = await db(prisma).offboardingTask.findUnique({ where: { id: taskId } });
+  async completeTask(
+    taskId: string,
+    prisma: PrismaClient,
+    actor: { userId: string; role: UserRole },
+  ): Promise<ApiResponse<any>> {
+    const task = await db(prisma).offboardingTask.findUnique({
+      where: { id: taskId },
+      include: { process: { select: { userId: true } } },
+    });
     if (!task) return { success: false, message: 'Task not found' };
+
+    const isHr = actor.role === UserRole.ADMIN || actor.role === UserRole.HR;
+    const isLeavingEmployee = task.process.userId === actor.userId;
+    const isAssignee = task.assignedToId === actor.userId;
+    if (!isHr && !isLeavingEmployee && !isAssignee) {
+      return { success: false, message: 'Access denied' };
+    }
+
     const updated = await db(prisma).offboardingTask.update({
       where: { id: taskId },
       data: { completedAt: task.completedAt ? null : new Date() },
@@ -91,11 +130,28 @@ export class OffboardingService {
     processId: string,
     data: { responses: Record<string, string>; rating?: number; conductedById?: string },
     prisma: PrismaClient,
+    actor: { userId: string; role: UserRole },
   ): Promise<ApiResponse<any>> {
+    const ratingNorm = normalizeRating(data.rating);
+    if (data.rating !== undefined && data.rating !== null && ratingNorm === null) {
+      return { success: false, message: 'Rating must be an integer from 1 to 5' };
+    }
+
+    const processRow = await db(prisma).offboardingProcess.findUnique({
+      where: { id: processId },
+      select: { userId: true },
+    });
+    if (!processRow) return { success: false, message: 'Process not found' };
+
+    const isHr = actor.role === UserRole.ADMIN || actor.role === UserRole.HR;
+    if (!isHr && processRow.userId !== actor.userId) {
+      return { success: false, message: 'Access denied' };
+    }
+
     const existing = await db(prisma).exitInterview.findUnique({ where: { processId } });
     const payload = {
       responses: data.responses,
-      rating: data.rating ?? null,
+      rating: ratingNorm,
       conductedById: data.conductedById ?? null,
       conductedAt: new Date(),
     };

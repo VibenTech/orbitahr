@@ -125,11 +125,20 @@ function ProcessDetail({
 
   async function handleExitSubmit(e: React.FormEvent) {
     e.preventDefault()
+    let ratingOut: number | undefined
+    if (exitRating.trim() !== "") {
+      const n = Number.parseInt(exitRating, 10)
+      if (Number.isNaN(n) || n < 1 || n > 5) {
+        toast.error("Overall rating must be between 1 and 5")
+        return
+      }
+      ratingOut = n
+    }
     setSubmittingExit(true)
     try {
       const r = await apiClient.submitExitInterview(process.id, {
         responses: exitResponses,
-        rating: exitRating ? parseInt(exitRating) : undefined,
+        rating: ratingOut,
       })
       if (r.success) {
         toast.success("Exit interview saved")
@@ -203,9 +212,10 @@ function ProcessDetail({
           </div>
           <div className="space-y-1.5">
             {tasks.map((task) => (
-              <div
+              <button
                 key={task.id}
-                className="flex items-center gap-3 p-2.5 rounded-lg border border-border hover:bg-muted/40 transition-colors cursor-pointer"
+                type="button"
+                className="flex w-full items-center gap-3 p-2.5 rounded-lg border border-border hover:bg-muted/40 transition-colors text-left"
                 onClick={() => onTaskToggle(task.id)}
               >
                 {task.completedAt ? (
@@ -219,7 +229,7 @@ function ProcessDetail({
                 {task.completedAt && (
                   <span className="text-xs text-muted-foreground">{fmtDate(task.completedAt)}</span>
                 )}
-              </div>
+              </button>
             ))}
           </div>
         </div>
@@ -316,14 +326,20 @@ function OffboardingContent() {
     try {
       const r = await apiClient.listOffboardingProcesses()
       if (r.success) setProcesses(Array.isArray(r.data) ? r.data as OffboardingProcess[] : [])
+      else toast.error(r.message || "Could not load offboarding data")
     } catch {
-      // ignore
+      toast.error("Could not load offboarding data")
     } finally {
       setLoading(false)
     }
   }, [])
 
   useEffect(() => { void load() }, [load])
+
+  useEffect(() => {
+    if (loading || processes.length !== 1 || selectedId !== null) return
+    setSelectedId(processes[0].id)
+  }, [loading, processes, selectedId])
 
   useEffect(() => {
     if (!isHrAdmin) return
@@ -426,9 +442,13 @@ function OffboardingContent() {
         <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border rounded-xl text-center">
           <UserX className="h-10 w-10 text-muted-foreground/30 mb-3" />
           <p className="text-sm font-medium text-muted-foreground">No offboarding processes</p>
-          {isHrAdmin && (
+          {isHrAdmin ? (
             <p className="text-xs text-muted-foreground mt-1">
               Initiate an offboarding when an employee departs.
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground mt-1">
+              You do not have an active exit process. If you are leaving the company, HR will open one for you.
             </p>
           )}
         </div>

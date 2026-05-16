@@ -1,4 +1,4 @@
-import { ROLE_NAVIGATION_ITEMS, UserRole } from '@/lib/role-utils'
+import { ROLE_NAVIGATION_ITEMS, UserRole, AUTH_ROUTE_ROLES } from '@/lib/role-utils'
 import {
     BarChart3,
     Briefcase,
@@ -140,52 +140,6 @@ export const useNavigationItems = () => {
   return [BASE_NAVIGATION_ITEM, ...navigationItemsWithIcons]
 }
 
-// Route permissions configuration
-const ROUTE_PERMISSIONS: Record<string, string[]> = {
-  // Dashboard routes
-  "/dashboard": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-
-  // Core feature routes
-  "/employees": ["ADMIN", "HR"],
-  "/attendance": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
-  "/leave": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
-  "/payroll": ["ADMIN", "HR", "EMPLOYEE", "MANAGER"],
-  "/jobs": ["ADMIN", "HR"],
-  "/jobs/api-tester": ["ADMIN"],
-  "/settings": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/profile": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/team": ["MANAGER", "ADMIN", "HR"],
-
-  // Project management routes
-  "/projects": ["ADMIN", "MANAGER", "EMPLOYEE"],
-  "/timesheet": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-
-  // Asset management routes
-  "/assets": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-
-  // Communication routes
-  "/communication": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-
-  "/analytics": ["ADMIN", "HR"],
-  "/performance-reviews": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/pulse": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/succession": ["ADMIN", "HR"],
-  "/shifts": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/org-chart": ["ADMIN", "MANAGER", "HR"],
-  "/documents": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/announcements": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/audit-logs": ["ADMIN", "HR"],
-  "/disciplinary": ["ADMIN", "HR"],
-  "/offboarding": ["ADMIN", "HR"],
-  "/benefits": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
-  "/expenses": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/overtime-approval": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/leave-encashment": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-
-  // Dev Test routes
-  "/dev-test": ["ADMIN", "EMPLOYEE"],
-}
-
 // Public routes that don't require authentication
 const PUBLIC_ROUTES = ["/", "/login", "/signup", "/pricing", "/features", "/about", "/contact"]
 
@@ -193,11 +147,11 @@ const PUBLIC_ROUTES = ["/", "/login", "/signup", "/pricing", "/features", "/abou
 export function checkRouteAccess(route: string, role: string | null | undefined): boolean {
   if (!role) return false
 
-  const allowedRoles = ROUTE_PERMISSIONS[route]
-  if (allowedRoles) return allowedRoles.includes(role)
+  const allowedRoles = AUTH_ROUTE_ROLES[route]
+  if (allowedRoles) return allowedRoles.includes(role as UserRole)
 
-  for (const [baseRoute, roles] of Object.entries(ROUTE_PERMISSIONS)) {
-    if (route.startsWith(baseRoute + '/')) return roles.includes(role)
+  for (const [baseRoute, roles] of Object.entries(AUTH_ROUTE_ROLES)) {
+    if (route.startsWith(baseRoute + '/')) return roles.includes(role as UserRole)
   }
 
   if (PUBLIC_ROUTES.includes(route)) return true

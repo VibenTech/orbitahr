@@ -83,54 +83,48 @@ export function getNavigationItemsForRole(
   })
 }
 
-export function canAccessRoute(userRole: string, route: string): boolean {
-  // Define all authenticated routes with their allowed roles
-  const routePermissions: Record<string, UserRole[]> = {
-    // Dashboard routes
-    "/dashboard": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-    "/dashboard/admin": ["ADMIN"],
-    "/dashboard/manager": ["MANAGER"],
-    "/dashboard/hr": ["HR"],
-    "/dashboard/employee": ["EMPLOYEE"],
-    "/dashboard/employee/my-attendance": ["EMPLOYEE"],
-    "/dashboard/employee/profile": ["EMPLOYEE"],
-    
-    // Core feature routes
-    "/employees": ["ADMIN", "HR"],
-    "/attendance": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
-    "/leave": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
-    "/payroll": ["ADMIN", "HR", "EMPLOYEE", "MANAGER"],
-    "/jobs": ["ADMIN", "HR"],
-    "/jobs/api-tester": ["ADMIN"],
-    "/settings": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-    "/profile": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-    "/team": ["MANAGER", "ADMIN", "HR"],
-    // Project management routes (authenticated)
-    "/projects": ["ADMIN", "MANAGER", "EMPLOYEE"],
-    // Timesheet routes
-    "/timesheet": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-    // Asset management routes
-    "/assets": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-    "/communication": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-    "/analytics": ["ADMIN", "HR"],
-    "/performance-reviews": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-    "/pulse": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-    "/succession": ["ADMIN", "HR"],
-    "/shifts": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-    "/org-chart": ["ADMIN", "MANAGER", "HR"],
-    "/documents": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-    "/announcements": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-    "/audit-logs": ["ADMIN", "HR"],
-    "/disciplinary": ["ADMIN", "HR"],
-    "/offboarding": ["ADMIN", "HR"],
-    "/benefits": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
-    "/expenses": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-    "/overtime-approval": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-    "/leave-encashment": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+/** Single source of truth for pathname → allowed roles (also used by navigation-store `checkRouteAccess`). */
+export const AUTH_ROUTE_ROLES: Record<string, UserRole[]> = {
+  "/dashboard": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/dashboard/admin": ["ADMIN"],
+  "/dashboard/manager": ["MANAGER"],
+  "/dashboard/hr": ["HR"],
+  "/dashboard/employee": ["EMPLOYEE"],
+  "/dashboard/employee/my-attendance": ["EMPLOYEE"],
+  "/dashboard/employee/profile": ["EMPLOYEE"],
+  "/employees": ["ADMIN", "HR"],
+  "/attendance": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
+  "/leave": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
+  "/payroll": ["ADMIN", "HR", "EMPLOYEE", "MANAGER"],
+  "/jobs": ["ADMIN", "HR"],
+  "/jobs/api-tester": ["ADMIN"],
+  "/settings": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/profile": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/team": ["MANAGER", "ADMIN", "HR"],
+  "/projects": ["ADMIN", "MANAGER", "EMPLOYEE"],
+  "/timesheet": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/assets": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/communication": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/analytics": ["ADMIN", "HR"],
+  "/performance-reviews": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/pulse": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/succession": ["ADMIN", "HR"],
+  "/shifts": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/org-chart": ["ADMIN", "MANAGER", "HR"],
+  "/documents": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/announcements": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/audit-logs": ["ADMIN", "HR"],
+  "/disciplinary": ["ADMIN", "HR"],
+  "/offboarding": ["ADMIN", "HR", "EMPLOYEE"],
+  "/benefits": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
+  "/expenses": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/overtime-approval": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/leave-encashment": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/dev-test": ["ADMIN", "EMPLOYEE"],
+}
 
-    // Dev Test routes (authenticated)
-    "/dev-test": ["ADMIN", "EMPLOYEE"],
-  }
+export function canAccessRoute(userRole: string, route: string): boolean {
+  const routePermissions = AUTH_ROUTE_ROLES
 
   // Check exact route match first
   const allowedRoles = routePermissions[route]
@@ -269,6 +263,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Announcements", href: "/announcements" },
     { name: "Team pulse", href: "/pulse" },
     { name: "Benefits", href: "/benefits" },
+    { name: "Offboarding", href: "/offboarding" },
     { name: "Profile", href: "/profile" }
   ]
 }
