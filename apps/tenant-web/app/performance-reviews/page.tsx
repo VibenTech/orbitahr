@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Progress } from "@/components/ui/progress"
 import {
   Dialog,
   DialogContent,
@@ -19,7 +20,8 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useUser } from "@/lib/stores/auth-store"
 import { useEmployees } from "@/lib/hooks/use-employees"
-import { CheckCircle2, Clock, Loader2, Star } from "lucide-react"
+import { CheckCircle2, Clock, Loader2, Plus, Star, Users } from "lucide-react"
+import { toast } from "sonner"
 
 function cycleStatusBadge(status: string) {
   if (status === "ACTIVE") return <Badge className="bg-emerald-500/15 text-emerald-700 border-emerald-300/40 dark:text-emerald-300">{status}</Badge>
@@ -162,6 +164,242 @@ function CompleteReviewDialog({
   )
 }
 
+function AddGoalDialog({
+  open,
+  onClose,
+  onDone,
+  cycles,
+}: {
+  open: boolean
+  onClose: () => void
+  onDone: () => void
+  cycles: any[]
+}) {
+  const [title, setTitle] = useState("")
+  const [description, setDescription] = useState("")
+  const [targetDate, setTargetDate] = useState("")
+  const [cycleId, setCycleId] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  function reset() {
+    setTitle("")
+    setDescription("")
+    setTargetDate("")
+    setCycleId("")
+    setError(null)
+  }
+
+  function handleClose() {
+    reset()
+    onClose()
+  }
+
+  function handleSubmit() {
+    if (!title.trim()) {
+      setError("Title is required")
+      return
+    }
+    setBusy(true)
+    setError(null)
+    void apiClient
+      .createPerformanceGoal({
+        title: title.trim(),
+        ...(description.trim() && { description: description.trim() }),
+        ...(targetDate && { targetDate }),
+        ...(cycleId && { cycleId }),
+      })
+      .then((r) => {
+        if (r.success) {
+          reset()
+          onDone()
+          onClose()
+          toast.success("Goal created")
+        } else {
+          setError(r.message || "Failed to create goal")
+        }
+      })
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setBusy(false))
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose() }}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Add goal</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 pt-1">
+          <div className="space-y-1.5">
+            <Label htmlFor="goal-title">Title <span className="text-destructive">*</span></Label>
+            <Input
+              id="goal-title"
+              placeholder="e.g. Complete React certification"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              disabled={busy}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="goal-description">Description</Label>
+            <Textarea
+              id="goal-description"
+              placeholder="Optional details about this goal"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={3}
+              disabled={busy}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="goal-target-date">Target date</Label>
+            <Input
+              id="goal-target-date"
+              type="date"
+              value={targetDate}
+              onChange={(e) => setTargetDate(e.target.value)}
+              disabled={busy}
+            />
+          </div>
+
+          {cycles.length > 0 && (
+            <div className="space-y-1.5">
+              <Label htmlFor="goal-cycle">Review cycle (optional)</Label>
+              <select
+                id="goal-cycle"
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                value={cycleId}
+                onChange={(e) => setCycleId(e.target.value)}
+                disabled={busy}
+              >
+                <option value="">None</option>
+                {cycles.map((c: any) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {error && <p className="text-sm text-destructive">{error}</p>}
+
+          <div className="flex justify-end gap-2 pt-1">
+            <Button type="button" variant="outline" onClick={handleClose} disabled={busy}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={handleSubmit} disabled={busy || !title.trim()}>
+              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Create goal
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function CycleSummaryCard({ cycle, assignments }: { cycle: any; assignments: any[] }) {
+  const cycleAssignments = assignments.filter((a) => a.cycleId === cycle.id || a.cycle?.id === cycle.id)
+  const total = cycleAssignments.length
+  const completed = cycleAssignments.filter(
+    (a) => a.status === "SUBMITTED" || a.response?.submittedAt,
+  ).length
+  const pending = total - completed
+  const pct = total > 0 ? Math.round((completed / total) * 100) : 0
+
+  const ratings = cycleAssignments
+    .map((a) => a.response?.overallRating)
+    .filter((r): r is number => typeof r === "number" && r > 0)
+  const avgRating = ratings.length > 0
+    ? (ratings.reduce((s, r) => s + r, 0) / ratings.length).toFixed(1)
+    : null
+
+  return (
+    <Card className="border-emerald-200/60 bg-emerald-50/30 dark:border-emerald-800/40 dark:bg-emerald-950/20">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base flex items-center gap-2">
+          <Users className="h-4 w-4 text-emerald-600" />
+          Cycle summary — {cycle.name}
+          {cycleStatusBadge(cycle.status)}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="grid grid-cols-3 gap-3 text-center">
+          <div>
+            <p className="text-xl font-bold">{total}</p>
+            <p className="text-xs text-muted-foreground">Total assignments</p>
+          </div>
+          <div>
+            <p className="text-xl font-bold text-emerald-600">{completed}</p>
+            <p className="text-xs text-muted-foreground">Completed</p>
+          </div>
+          <div>
+            <p className="text-xl font-bold text-amber-500">{pending}</p>
+            <p className="text-xs text-muted-foreground">Pending</p>
+          </div>
+        </div>
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>Completion</span>
+            <span className="font-medium text-foreground">{pct}%</span>
+          </div>
+          <Progress value={pct} className="h-2" />
+        </div>
+        {avgRating && (
+          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+            <span>Average rating: <span className="font-medium text-foreground">{avgRating}/5</span></span>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function PeerNominationSection({ employees, currentUserId }: { employees: any[]; currentUserId?: string }) {
+  const [selectedPeer, setSelectedPeer] = useState("")
+
+  const peers = employees.filter((e: any) => e.id !== currentUserId)
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">Request peer review</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-sm text-muted-foreground">
+          Nominate a colleague to review your performance. Your manager will confirm the assignment.
+        </p>
+        <div className="flex gap-2">
+          <select
+            className="flex h-10 flex-1 rounded-md border border-input bg-background px-3 text-sm"
+            value={selectedPeer}
+            onChange={(e) => setSelectedPeer(e.target.value)}
+          >
+            <option value="">Select a colleague…</option>
+            {peers.map((e: any) => (
+              <option key={e.id} value={e.id}>
+                {e.firstName} {e.lastName}
+              </option>
+            ))}
+          </select>
+          <Button
+            type="button"
+            disabled={!selectedPeer}
+            onClick={() => {
+              toast.info("Feature coming soon — your manager will assign reviewers.")
+              setSelectedPeer("")
+            }}
+          >
+            Send request
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
 function PerformanceContent() {
   const user = useUser()
   const isHr = user?.role === "HR" || user?.role === "ADMIN"
@@ -177,6 +415,7 @@ function PerformanceContent() {
 
   const [selectedAssignment, setSelectedAssignment] = useState<any>(null)
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false)
+  const [addGoalOpen, setAddGoalOpen] = useState(false)
 
   const load = useCallback(() => {
     void apiClient.listPerformanceCycles().then((r) => {
@@ -240,6 +479,10 @@ function PerformanceContent() {
         )}
       </div>
       {msg && <p className="text-destructive text-sm">{msg}</p>}
+
+      {isHr && cycles.filter((c) => c.status === "ACTIVE").map((cycle) => (
+        <CycleSummaryCard key={cycle.id} cycle={cycle} assignments={assignments} />
+      ))}
 
       <Tabs defaultValue="reviews" className="w-full">
         <TabsList className="flex flex-wrap h-auto gap-1">
@@ -418,6 +661,8 @@ function PerformanceContent() {
               </CardContent>
             </Card>
           )}
+
+          <PeerNominationSection employees={employees} currentUserId={user?.id} />
         </TabsContent>
 
         <TabsContent value="360-summary" className="mt-4 space-y-4">
@@ -547,8 +792,12 @@ function PerformanceContent() {
 
         <TabsContent value="goals" className="mt-4">
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between pb-3">
               <CardTitle>My goals</CardTitle>
+              <Button size="sm" onClick={() => setAddGoalOpen(true)}>
+                <Plus className="mr-1.5 h-4 w-4" />
+                Add goal
+              </Button>
             </CardHeader>
             <CardContent>
               <ul className="text-sm space-y-2">
@@ -894,6 +1143,13 @@ function PerformanceContent() {
           </TabsContent>
         ) : null}
       </Tabs>
+
+      <AddGoalDialog
+        open={addGoalOpen}
+        onClose={() => setAddGoalOpen(false)}
+        onDone={load}
+        cycles={cycles}
+      />
 
       <CompleteReviewDialog
         assignment={selectedAssignment}

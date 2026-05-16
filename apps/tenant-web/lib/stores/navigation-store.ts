@@ -11,6 +11,7 @@ import {
     Home,
     Network,
     Settings,
+    ShieldAlert,
     Target,
     User,
     Users
@@ -115,6 +116,7 @@ const ICON_MAP: Record<string, any> = {
   "Announcements": FileText,
   "Audit Log": Settings,
   "Timesheet": FileText,
+  "Disciplinary": ShieldAlert,
 }
 
 // Memoized navigation items hook
@@ -169,6 +171,7 @@ const ROUTE_PERMISSIONS: Record<string, string[]> = {
   "/documents": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
   "/announcements": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
   "/audit-logs": ["ADMIN", "HR"],
+  "/disciplinary": ["ADMIN", "HR"],
   "/expenses": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
   "/overtime-approval": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
   "/leave-encashment": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],

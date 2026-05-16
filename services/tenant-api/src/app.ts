@@ -61,6 +61,8 @@ import leaveEncashmentRoutes from './routes/leave-encashment';
 import pulseRoutes from './routes/pulse';
 import successionRoutes from './routes/succession';
 import shiftsRoutes from './routes/shifts';
+import salaryRevisionRoutes from './routes/salaryRevision';
+import disciplinaryRoutes from './routes/disciplinary';
 import { usageCounter } from './middleware/usageCounter';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
@@ -192,6 +194,8 @@ app.use('/api/leave-encashments', leaveEncashmentRoutes);
 app.use('/api/pulse', pulseRoutes);
 app.use('/api/succession', successionRoutes);
 app.use('/api/shifts', shiftsRoutes);
+app.use('/api/salary-revisions', salaryRevisionRoutes);
+app.use('/api/disciplinary', disciplinaryRoutes);
 
 // Wire project controller broadcast to task SSE
 setBroadcast(broadcastTaskUpdate);

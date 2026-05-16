@@ -121,6 +121,7 @@ export function canAccessRoute(userRole: string, route: string): boolean {
     "/documents": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
     "/announcements": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
     "/audit-logs": ["ADMIN", "HR"],
+    "/disciplinary": ["ADMIN", "HR"],
     "/expenses": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
     "/overtime-approval": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
     "/leave-encashment": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
@@ -199,6 +200,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Communication", href: "/communication" },
     { name: "Announcements", href: "/announcements" },
     { name: "Team pulse", href: "/pulse" },
+    { name: "Disciplinary", href: "/disciplinary" },
     { name: "Audit Log", href: "/audit-logs" },
     { name: "Settings", href: "/settings" }
   ],
@@ -239,6 +241,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Communication", href: "/communication" },
     { name: "Announcements", href: "/announcements" },
     { name: "Team pulse", href: "/pulse" },
+    { name: "Disciplinary", href: "/disciplinary" },
     { name: "Audit Log", href: "/audit-logs" },
     { name: "Profile", href: "/profile" },
     { name: "Settings", href: "/settings" },

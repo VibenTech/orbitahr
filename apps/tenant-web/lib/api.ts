@@ -2414,6 +2414,40 @@ class ApiClient {
   async deleteWorkShift(id: string): Promise<ApiResponse<null>> {
     return this.request(`/api/shifts/${encodeURIComponent(id)}`, { method: 'DELETE' });
   }
+
+  // ── Salary Revisions ──────────────────────────────────────────────────────
+
+  async getSalaryRevisions(userId?: string): Promise<ApiResponse<any>> {
+    const path = userId ? `/api/salary-revisions/${userId}` : '/api/salary-revisions'
+    return this.request(path)
+  }
+
+  async createSalaryRevision(data: { userId: string; previousSalary: number; newSalary: number; effectiveDate: string; reason?: string }): Promise<ApiResponse<any>> {
+    return this.request('/api/salary-revisions', { method: 'POST', body: JSON.stringify(data) })
+  }
+
+  // ── Disciplinary Actions ──────────────────────────────────────────────────
+
+  async getDisciplinaryActions(filters?: { userId?: string; status?: string; type?: string }): Promise<ApiResponse<any>> {
+    const params = new URLSearchParams()
+    if (filters?.userId) params.set('userId', filters.userId)
+    if (filters?.status) params.set('status', filters.status)
+    if (filters?.type) params.set('type', filters.type)
+    const query = params.toString()
+    return this.request(`/api/disciplinary${query ? `?${query}` : ''}`)
+  }
+
+  async createDisciplinaryAction(data: { userId: string; type: string; description: string; actionDate: string; notes?: string }): Promise<ApiResponse<any>> {
+    return this.request('/api/disciplinary', { method: 'POST', body: JSON.stringify(data) })
+  }
+
+  async updateDisciplinaryAction(id: string, data: { status?: string; notes?: string; resolvedAt?: string }): Promise<ApiResponse<any>> {
+    return this.request(`/api/disciplinary/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+  }
+
+  async deleteDisciplinaryAction(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/disciplinary/${id}`, { method: 'DELETE' })
+  }
 }
 
 // Create and export API client instance

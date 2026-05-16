@@ -13,6 +13,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -23,26 +25,27 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Combobox } from "@/components/ui/combobox"
-import { 
-  ArrowLeft, 
-  Mail, 
-  Phone, 
-  MapPin, 
-  Calendar, 
-  User, 
-  Building, 
-  Users, 
-  Edit, 
-  Trash2, 
-  DollarSign, 
-  Clock, 
+import {
+  ArrowLeft,
+  Mail,
+  Phone,
+  MapPin,
+  Calendar,
+  User,
+  Building,
+  Users,
+  Edit,
+  Trash2,
+  DollarSign,
+  Clock,
   Briefcase,
   Home,
   Globe,
   CreditCard,
   TrendingUp,
   RefreshCw,
-  Plus
+  Plus,
+  History
 } from "lucide-react"
 import Link from "next/link"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
@@ -50,6 +53,7 @@ import { useUser } from "@/lib/stores/auth-store"
 import { useEmployees, useEmployee, useDeleteEmployee, useUpdateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeeManagers } from "@/lib/hooks/use-employees"
 import { toast } from "sonner"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { apiClient } from "@/lib/api"
 
 export default function EmployeeProfilePage() {
   const params = useParams()
@@ -59,6 +63,18 @@ export default function EmployeeProfilePage() {
   const [isEditing, setIsEditing] = useState(false)
   const [formData, setFormData] = useState<any>({})
   const [errors, setErrors] = useState<Record<string, string | undefined>>({})
+
+  const isAdminOrHR = currentUser?.role === "ADMIN" || currentUser?.role === "HR"
+  const [salaryRevisions, setSalaryRevisions] = useState<any[]>([])
+  const [salaryHistoryLoading, setSalaryHistoryLoading] = useState(false)
+  const [showSalaryDialog, setShowSalaryDialog] = useState(false)
+  const [salaryForm, setSalaryForm] = useState({
+    previousSalary: "",
+    newSalary: "",
+    effectiveDate: "",
+    reason: "",
+  })
+  const [salarySubmitting, setSalarySubmitting] = useState(false)
 
   const employeeId = params.id as string
 
@@ -71,6 +87,51 @@ export default function EmployeeProfilePage() {
   const { data: departments = [] } = useEmployeeDepartments()
   const { data: positions = [], isLoading: positionsLoading } = useEmployeePositionsByDepartment(formData.departmentId)
   const { data: managers = [] } = useEmployeeManagers()
+
+  const loadSalaryRevisions = async (id: string) => {
+    setSalaryHistoryLoading(true)
+    try {
+      const res = await apiClient.getSalaryRevisions(id)
+      if (res.success) setSalaryRevisions(res.data ?? [])
+    } catch {
+      // silently ignore
+    } finally {
+      setSalaryHistoryLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (employeeId) loadSalaryRevisions(employeeId)
+  }, [employeeId])
+
+  const handleSalaryRevisionSubmit = async () => {
+    if (!salaryForm.newSalary || !salaryForm.effectiveDate) {
+      toast.error("New salary and effective date are required")
+      return
+    }
+    setSalarySubmitting(true)
+    try {
+      const res = await apiClient.createSalaryRevision({
+        userId: employeeId,
+        previousSalary: Number(salaryForm.previousSalary) || 0,
+        newSalary: Number(salaryForm.newSalary),
+        effectiveDate: salaryForm.effectiveDate,
+        reason: salaryForm.reason || undefined,
+      })
+      if (res.success) {
+        toast.success("Salary revision recorded")
+        setShowSalaryDialog(false)
+        setSalaryForm({ previousSalary: "", newSalary: "", effectiveDate: "", reason: "" })
+        loadSalaryRevisions(employeeId)
+      } else {
+        toast.error(res.message ?? "Failed to record revision")
+      }
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to record revision")
+    } finally {
+      setSalarySubmitting(false)
+    }
+  }
 
   // Calculate total salary based on basic salary and allowances
   const calculateTotalSalary = (basicSalary: number, allowances: Array<{ name: string; amount: number }>) => {
@@ -1114,8 +1175,147 @@ export default function EmployeeProfilePage() {
               </div>
             </CardContent>
           </Card>
+
+          {/* Salary History */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle className="flex items-center gap-2">
+                  <History className="h-5 w-5" />
+                  Salary History
+                </CardTitle>
+                {isAdminOrHR && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setSalaryForm({
+                        previousSalary: employee.basicSalary ? String(employee.basicSalary) : "",
+                        newSalary: "",
+                        effectiveDate: "",
+                        reason: "",
+                      })
+                      setShowSalaryDialog(true)
+                    }}
+                  >
+                    <Plus className="mr-2 h-4 w-4" />
+                    Record Salary Change
+                  </Button>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              {salaryHistoryLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <BrandSpinner />
+                </div>
+              ) : salaryRevisions.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-8 text-muted-foreground gap-1">
+                  <DollarSign className="h-8 w-8" />
+                  <p className="text-sm">No salary revisions recorded</p>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Effective Date</TableHead>
+                      <TableHead>Previous</TableHead>
+                      <TableHead>New</TableHead>
+                      <TableHead>Change</TableHead>
+                      <TableHead>Reason</TableHead>
+                      <TableHead>Revised By</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {salaryRevisions.map((rev) => {
+                      const diff = Number(rev.newSalary) - Number(rev.previousSalary)
+                      const isPositive = diff >= 0
+                      return (
+                        <TableRow key={rev.id}>
+                          <TableCell className="text-sm">{formatDate(rev.effectiveDate)}</TableCell>
+                          <TableCell className="text-sm">
+                            ${Number(rev.previousSalary).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </TableCell>
+                          <TableCell className="text-sm font-medium">
+                            ${Number(rev.newSalary).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </TableCell>
+                          <TableCell>
+                            <span className={`text-sm font-medium ${isPositive ? "text-green-600" : "text-destructive"}`}>
+                              {isPositive ? "+" : ""}{diff.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </span>
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground max-w-[160px] truncate">
+                            {rev.reason || "—"}
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {rev.revisedBy?.firstName} {rev.revisedBy?.lastName}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
         </div>
       </div>
+
+      <Dialog open={showSalaryDialog} onOpenChange={(open) => { if (!open) setShowSalaryDialog(false) }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Record Salary Change</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Previous Salary</Label>
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="0.00"
+                value={salaryForm.previousSalary}
+                onChange={(e) => setSalaryForm((p) => ({ ...p, previousSalary: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>New Salary *</Label>
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="0.00"
+                value={salaryForm.newSalary}
+                onChange={(e) => setSalaryForm((p) => ({ ...p, newSalary: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Effective Date *</Label>
+              <Input
+                type="date"
+                value={salaryForm.effectiveDate}
+                onChange={(e) => setSalaryForm((p) => ({ ...p, effectiveDate: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Reason</Label>
+              <Input
+                placeholder="e.g. Annual review, promotion..."
+                value={salaryForm.reason}
+                onChange={(e) => setSalaryForm((p) => ({ ...p, reason: e.target.value }))}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowSalaryDialog(false)} disabled={salarySubmitting}>
+              Cancel
+            </Button>
+            <Button onClick={handleSalaryRevisionSubmit} disabled={salarySubmitting}>
+              {salarySubmitting ? "Saving..." : "Save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete Confirmation */}
       <AlertDialog open={showDeleteModal} onOpenChange={(v) => !v && setShowDeleteModal(false)}>

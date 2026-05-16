@@ -107,6 +107,22 @@ enum SuccessionReadiness {
   DEVELOPING
 }
 
+enum DisciplinaryType {
+  VERBAL_WARNING
+  WRITTEN_WARNING
+  FINAL_WARNING
+  SUSPENSION
+  PIP
+  TERMINATION
+}
+
+enum DisciplinaryStatus {
+  ACTIVE
+  RESOLVED
+  APPEALED
+  WITHDRAWN
+}
+
 enum JobTypeEnum {
   FULL_TIME
   PART_TIME
@@ -388,6 +404,10 @@ model User {
   pulseSurveyResponses    PulseSurveyResponse[]
   workShifts              WorkShift[]
   successionCandidates  SuccessionCandidate[]  @relation("SuccessionCandidateUser")
+  salaryRevisions       SalaryRevision[]       @relation("SalaryRevisions")
+  salaryRevisionsBy     SalaryRevision[]       @relation("SalaryRevisedBy")
+  disciplinaryActions   DisciplinaryAction[]   @relation("DisciplinaryActions")
+  disciplinaryIssuedBy  DisciplinaryAction[]   @relation("DisciplinaryIssuedBy")
   department              Department?            @relation(fields: [departmentId], references: [id])
   manager                 User?                  @relation("UserManager", fields: [managerId], references: [id])
   subordinates            User[]                 @relation("UserManager")
@@ -734,6 +754,22 @@ model Payroll {
 
   @@unique([userId, month, year])
   @@map("payroll")
+}
+
+model SalaryRevision {
+  id             String   @id @default(uuid())
+  userId         String
+  previousSalary Decimal  @db.Decimal(10, 2)
+  newSalary      Decimal  @db.Decimal(10, 2)
+  effectiveDate  DateTime
+  reason         String?
+  revisedById    String
+  createdAt      DateTime @default(now())
+  user           User     @relation("SalaryRevisions", fields: [userId], references: [id], onDelete: Cascade)
+  revisedBy      User     @relation("SalaryRevisedBy", fields: [revisedById], references: [id])
+
+  @@index([userId])
+  @@map("salary_revisions")
 }
 
 model PayrollSettings {
@@ -1347,4 +1383,23 @@ model WorkShift {
   @@unique([userId, workDate])
   @@index([workDate])
   @@map("work_shifts")
+}
+
+model DisciplinaryAction {
+  id          String             @id @default(uuid())
+  userId      String
+  type        DisciplinaryType
+  description String             @db.Text
+  actionDate  DateTime
+  status      DisciplinaryStatus @default(ACTIVE)
+  issuedById  String
+  resolvedAt  DateTime?
+  notes       String?            @db.Text
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  user        User               @relation("DisciplinaryActions", fields: [userId], references: [id], onDelete: Cascade)
+  issuedBy    User               @relation("DisciplinaryIssuedBy", fields: [issuedById], references: [id])
+
+  @@index([userId])
+  @@map("disciplinary_actions")
 }
