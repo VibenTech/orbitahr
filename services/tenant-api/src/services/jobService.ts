@@ -29,12 +29,12 @@ export class JobService {
     })
   }
 
-  async getJobs(filters?: {
+  async getJobs(db: PrismaClient, filters?: {
     status?: JobStatus
     department?: string
     type?: string
     isActive?: boolean
-  }, db: PrismaClient) {
+  }) {
     const where: any = {}
 
     if (filters?.status) where.status = filters.status
@@ -205,9 +205,9 @@ export class JobService {
     })
   }
 
-  async getJobApplications(jobId: string, filters?: {
+  async getJobApplications(jobId: string, db: PrismaClient, filters?: {
     status?: ApplicationStatus
-  }, db: PrismaClient) {
+  }) {
     const where: any = {
       job: {
         id: jobId,
@@ -354,11 +354,11 @@ export class JobService {
     return interview;
   }
 
-  async getInterviews(filters?: {
+  async getInterviews(db: PrismaClient, filters?: {
     status?: InterviewStatus
     interviewerId?: string
     jobId?: string
-  }, db: PrismaClient) {
+  }) {
     const where: any = {}
 
     if (filters?.status) where.status = filters.status

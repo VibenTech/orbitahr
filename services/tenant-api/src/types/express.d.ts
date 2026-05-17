@@ -11,6 +11,7 @@ declare global {
         email: string;
         role: UserRole;
         tenantSlug: string;
+        departmentId?: string | null;
       };
       db?: PrismaClient;
       tenant?: TenantContext;

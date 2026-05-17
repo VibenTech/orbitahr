@@ -60,6 +60,7 @@ export const authenticateToken = async (
         email: true,
         role: true,
         roleId: true,
+        departmentId: true,
         isActive: true,
         position: {
           select: {
@@ -91,6 +92,7 @@ export const authenticateToken = async (
       email: user.email,
       role: user.role,
       roleId: user.roleId ?? user.roleRef?.id ?? '',
+      departmentId: user.departmentId,
       permissions: allPermissions,
       tenantSlug: decoded.tenantSlug,
     };
