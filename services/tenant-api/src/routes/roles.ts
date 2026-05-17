@@ -57,8 +57,8 @@ function getDb(req: Request): PrismaClient {
  *       409:
  *         description: Role name already exists
  */
-// GET /api/roles — list all roles with their permission keys
-router.get('/', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+// GET /api/roles — list all roles with their permission keys (Admin only)
+router.get('/', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
   try {
     const roles = await getDb(req).role.findMany({
       orderBy: { createdAt: 'asc' },
@@ -97,8 +97,8 @@ router.get('/', authenticateToken, async (req: Request, res: Response): Promise<
  *       200:
  *         description: Permissions listed successfully
  */
-// GET /api/roles/permissions — list all available permissions grouped
-router.get('/permissions', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+// GET /api/roles/permissions — list all available permissions grouped (Admin only)
+router.get('/permissions', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
   try {
     const permissions = await getDb(req).permission.findMany({ orderBy: [{ group: 'asc' }, { label: 'asc' }] });
     res.json({ success: true, data: permissions });

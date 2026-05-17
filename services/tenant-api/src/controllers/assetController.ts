@@ -133,7 +133,9 @@ export const getCategories = async (req: Request, res: Response): Promise<void> 
 export const getStats = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
-    const stats = await assetService.getAssetStats(db);
+    const user = req.user!;
+    const departmentId = user.role === 'MANAGER' ? (user.departmentId ?? undefined) : undefined;
+    const stats = await assetService.getAssetStats(db, departmentId);
     res.json({ success: true, data: stats });
   } catch (err) {
     res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Internal server error') });

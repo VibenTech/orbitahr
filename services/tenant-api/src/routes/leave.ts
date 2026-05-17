@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { LeaveController } from '../controllers/leaveController';
-import { authenticateToken, requireHR, requireAdmin } from '../middleware/auth';
+import { authenticateToken, requireHR, requireAdmin, requireSelfOrManagerAccess } from '../middleware/auth';
 import { body, param, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 
@@ -654,7 +654,7 @@ router.get('/stats', authenticateToken, leaveController.getLeaveStats);
 
 // Leave Types and Balances
 router.get('/types', authenticateToken, leaveController.getLeaveTypes);
-router.get('/balances/:userId', authenticateToken, leaveController.getLeaveBalances);
+router.get('/balances/:userId', authenticateToken, requireSelfOrManagerAccess, leaveController.getLeaveBalances);
 
 // Bulk approve/reject/cancel leave requests — HR/Admin only
 router.post('/bulk/approve', authenticateToken, requireHR, leaveController.bulkApproveLeaveRequests);
@@ -795,7 +795,7 @@ router.post('/holidays', authenticateToken, requireHR, validateCreateHoliday, le
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
-router.get('/holidays', authenticateToken, leaveController.getHolidays);
+router.get('/holidays', authenticateToken, query('year').optional().isInt({ min: 2000, max: 2100 }).withMessage('year must be a valid year'), validateRequest, leaveController.getHolidays);
 
 /**
  * @swagger

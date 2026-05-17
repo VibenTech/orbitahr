@@ -30,7 +30,7 @@ export interface AttendanceFilters {
 }
 
 export class AttendanceService {
-  async createAttendance(data: CreateAttendanceData, createdBy: string, db: PrismaClient): Promise<ApiResponse<any>> {
+  async createAttendance(data: CreateAttendanceData, db: PrismaClient): Promise<ApiResponse<any>> {
     try {
       // Check if attendance already exists for this user on this date
       const existingAttendance = await db.attendance.findFirst({
@@ -352,23 +352,6 @@ export class AttendanceService {
       const endOfDay = new Date(today);
       endOfDay.setHours(23, 59, 59, 999);
 
-      const existingAttendance = await db.attendance.findFirst({
-        where: {
-          userId,
-          date: {
-            gte: today,
-            lte: endOfDay
-          }
-        }
-      });
-
-      if (existingAttendance && existingAttendance.checkIn) {
-        return {
-          success: false,
-          message: 'Already checked in today'
-        };
-      }
-
       const now = new Date();
       let status: 'PRESENT' | 'LATE' = 'PRESENT';
 
@@ -387,72 +370,93 @@ export class AttendanceService {
         status = 'LATE';
       }
 
-      if (existingAttendance) {
-        // Update existing record
-        const updatedAttendance = await db.attendance.update({
-          where: { id: existingAttendance.id },
-          data: {
-            checkIn: now,
-            status: status
-          },
-          include: {
-            user: {
-              select: {
-                id: true,
-                firstName: true,
-                lastName: true,
-                email: true,
-                role: true,
-                department: {
-                  select: {
-                    id: true,
-                    name: true
-                  }
-                }
-              }
+      const result = await db.$transaction(async (tx) => {
+        const existingAttendance = await tx.attendance.findFirst({
+          where: {
+            userId,
+            date: {
+              gte: today,
+              lte: endOfDay
             }
           }
         });
 
-        return {
-          success: true,
-          message: `Checked in successfully${status === 'LATE' ? ' (Late)' : ''}`,
-          data: updatedAttendance
-        };
-      } else {
-        // Create new record
-        const attendance = await db.attendance.create({
-                  data: {
-          userId,
-          date: today,
-          checkIn: now,
-          status: status
-        },
-          include: {
-            user: {
-              select: {
-                id: true,
-                firstName: true,
-                lastName: true,
-                email: true,
-                role: true,
-                department: {
-                  select: {
-                    id: true,
-                    name: true
+        if (existingAttendance && existingAttendance.checkIn) {
+          return {
+            success: false,
+            message: 'Already checked in today'
+          };
+        }
+
+        if (existingAttendance) {
+          // Update existing record
+          const updatedAttendance = await tx.attendance.update({
+            where: { id: existingAttendance.id },
+            data: {
+              checkIn: now,
+              status: status
+            },
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  firstName: true,
+                  lastName: true,
+                  email: true,
+                  role: true,
+                  department: {
+                    select: {
+                      id: true,
+                      name: true
+                    }
                   }
                 }
               }
             }
-          }
-        });
+          });
 
-        return {
-          success: true,
-          message: `Checked in successfully${status === 'LATE' ? ' (Late)' : ''}`,
-          data: attendance
-        };
-      }
+          return {
+            success: true,
+            message: `Checked in successfully${status === 'LATE' ? ' (Late)' : ''}`,
+            data: updatedAttendance
+          };
+        } else {
+          // Create new record
+          const attendance = await tx.attendance.create({
+            data: {
+              userId,
+              date: today,
+              checkIn: now,
+              status: status
+            },
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  firstName: true,
+                  lastName: true,
+                  email: true,
+                  role: true,
+                  department: {
+                    select: {
+                      id: true,
+                      name: true
+                    }
+                  }
+                }
+              }
+            }
+          });
+
+          return {
+            success: true,
+            message: `Checked in successfully${status === 'LATE' ? ' (Late)' : ''}`,
+            data: attendance
+          };
+        }
+      });
+
+      return result;
     } catch (error) {
       console.error('Error checking in:', error);
       return {

@@ -3,7 +3,18 @@ import { cookies } from 'next/headers';
 
 const API_URL = process.env.PLATFORM_API_URL || 'http://localhost:4001';
 
-const HOP_BY_HOP = new Set([
+const ALLOWED_FORWARD_HEADERS = new Set([
+  'content-type',
+  'accept',
+  'accept-encoding',
+  'accept-language',
+  'user-agent',
+  'x-request-id',
+  'x-forwarded-for',
+  'x-real-ip',
+]);
+
+const HOP_BY_HOP_RESP = new Set([
   'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization',
   'te', 'trailers', 'transfer-encoding', 'upgrade',
   'host', 'content-length',
@@ -17,9 +28,8 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
 
   const headers = new Headers();
   req.headers.forEach((v, k) => {
-    if (!HOP_BY_HOP.has(k.toLowerCase())) headers.set(k, v);
+    if (ALLOWED_FORWARD_HEADERS.has(k.toLowerCase())) headers.set(k, v);
   });
-  headers.delete('cookie');
 
   const isPublic = segments.startsWith('public/') || segments.startsWith('public');
   if (!isPublic) {
@@ -32,18 +42,35 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     headers,
     redirect: 'manual',
     cache: 'no-store',
+    signal: AbortSignal.timeout(15_000),
   };
   if (!['GET', 'HEAD'].includes(req.method)) {
     init.body = req.body;
     (init as RequestInit & { duplex: string }).duplex = 'half';
   }
 
-  const upstream = await fetch(upstreamUrl, init);
+  let upstream: Response;
+  try {
+    upstream = await fetch(upstreamUrl, init);
+  } catch (err: any) {
+    const isTimeout =
+      err?.name === 'TimeoutError' ||
+      err?.cause?.code === 'UND_ERR_HEADERS_TIMEOUT' ||
+      err?.cause?.code === 'UND_ERR_CONNECT_TIMEOUT';
+    const status = isTimeout ? 504 : 502;
+    const message = isTimeout
+      ? 'API request timed out. The backend service may be unavailable.'
+      : 'Unable to reach the backend service.';
+    return new Response(JSON.stringify({ success: false, message }), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
 
   const respHeaders = new Headers();
   upstream.headers.forEach((v, k) => {
     const key = k.toLowerCase();
-    if (HOP_BY_HOP.has(key)) return;
+    if (HOP_BY_HOP_RESP.has(key)) return;
     if (key === 'set-cookie') return;
     respHeaders.set(k, v);
   });

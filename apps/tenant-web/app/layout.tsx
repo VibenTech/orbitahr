@@ -9,6 +9,7 @@ import { ThemeProvider, themeInitScript } from "@/components/theme/theme-provide
 import { ThemeSwitcher } from "@/components/theme/theme-switcher"
 import { ServiceWorkerInit } from "@/components/pwa/service-worker-init"
 import { InstallPrompt } from "@/components/pwa/install-prompt"
+import { ErrorBoundary } from "@/components/error-boundary"
 
 export const metadata: Metadata = {
   title: "WorkSyncPro - Modern HRMS Solution",
@@ -52,9 +53,11 @@ export default function RootLayout({
         <QueryProvider>
           <StoreProvider>
             <ThemeProvider>
-              <ConditionalDashboardLayout>
-                {children}
-              </ConditionalDashboardLayout>
+              <ErrorBoundary>
+                <ConditionalDashboardLayout>
+                  {children}
+                </ConditionalDashboardLayout>
+              </ErrorBoundary>
               <ThemeSwitcher />
               <Toaster />
               <ServiceWorkerInit />

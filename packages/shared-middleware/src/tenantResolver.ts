@@ -101,6 +101,11 @@ export async function resolveTenantMiddleware(
     return;
   }
 
+  if (!slug || !/^[a-z0-9-]{3,63}$/.test(slug)) {
+    res.status(400).json({ success: false, message: 'Invalid workspace identifier' });
+    return;
+  }
+
   try {
     req.tenant = await getTenantContext(slug);
     next();

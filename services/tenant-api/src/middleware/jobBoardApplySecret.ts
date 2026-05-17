@@ -20,6 +20,7 @@ export function extractJobBoardApplySecret(req: Request): string | undefined {
 
 /**
  * Verifies bcrypt-stored tenant apply secret before accepting public applications.
+ * Always runs bcrypt.compare to avoid timing side-channels when no secret is configured.
  */
 export async function requireJobBoardApplySecret(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -27,20 +28,16 @@ export async function requireJobBoardApplySecret(req: Request, res: Response, ne
     const db = getDb(req);
     const settings = await settingsService.getOrCreate(db);
 
-    if (!plain || !settings.applicationSecretHash) {
-      res
-        .status(401)
-        .json(errorResponse(
-          settings.applicationSecretHash
-            ? 'Missing integration secret — send Authorization: Bearer <secret> or X-Job-Board-Apply-Secret.'
-            : 'Applications are disabled until HR generates an apply secret under Jobs → Website integration.',
-        ));
-      return;
-    }
+    const DUMMY_HASH = '$2b$10$invalidhashpaddingtomakethisconst.ant.length.aaaaaa';
+    const hashToCompare = settings.applicationSecretHash ?? DUMMY_HASH;
+    const matches = plain ? await bcrypt.compare(plain, hashToCompare) : false;
 
-    const matches = await bcrypt.compare(plain, settings.applicationSecretHash);
-    if (!matches) {
-      res.status(401).json(errorResponse('Invalid integration secret.'));
+    if (!matches || !settings.applicationSecretHash) {
+      res.status(401).json(errorResponse(
+        !settings.applicationSecretHash
+          ? 'Applications are disabled until HR generates an apply secret.'
+          : 'Invalid or missing integration secret.',
+      ));
       return;
     }
 

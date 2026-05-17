@@ -6,9 +6,11 @@
  */
 
 import { Router } from 'express';
+import { query } from 'express-validator';
 import { authenticateToken, requireAdmin, requireHR, requireManagerOrAdmin } from '../middleware/auth';
 import * as assetController from '../controllers/assetController';
 import { looseLimiter } from '../middleware/rateLimiting';
+import { validateRequest } from '../middleware/validation';
 
 const router = Router();
 
@@ -95,7 +97,12 @@ router.use(authenticateToken as any);
  *       201:
  *         description: Asset created
  */
-router.get('/', assetController.listAssets);
+router.get(
+  '/',
+  query('status').optional().isIn(['AVAILABLE', 'IN_USE', 'MAINTENANCE', 'RETIRED']).withMessage('Invalid status value'),
+  validateRequest,
+  assetController.listAssets,
+);
 
 /**
  * @swagger

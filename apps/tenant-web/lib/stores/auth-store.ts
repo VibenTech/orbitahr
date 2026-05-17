@@ -35,6 +35,7 @@ interface AuthState {
   isLoading: boolean
   isAuthenticated: boolean
   isInitialized: boolean
+  initError: string | null
 
   // Actions
   login: (email: string, password: string, slug?: string) => Promise<boolean>
@@ -53,6 +54,7 @@ export const useAuthStore = create<AuthState>()(
       isLoading: false,
       isAuthenticated: false,
       isInitialized: false,
+      initError: null,
 
       login: async (email: string, password: string, slug?: string) => {
         set({ isLoading: true })
@@ -160,6 +162,7 @@ export const useAuthStore = create<AuthState>()(
       },
 
       initialize: async () => {
+        set({ initError: null })
         const { user } = get()
 
         try {
@@ -205,6 +208,7 @@ export const useAuthStore = create<AuthState>()(
             user: null,
             isAuthenticated: false,
             isInitialized: true,
+            initError: 'Session could not be loaded. Please refresh the page.',
           })
           if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
             redirectToLogin()
@@ -229,7 +233,6 @@ export const useAuthStore = create<AuthState>()(
         }
       }),
       partialize: (state) => ({
-        user: userForLocalStorage(state.user),
         isAuthenticated: state.isAuthenticated,
       }),
       skipHydration: true,
@@ -242,6 +245,7 @@ export const useUser = () => useAuthStore((state) => state.user)
 export const useIsAuthenticated = () => useAuthStore((state) => state.isAuthenticated)
 export const useIsLoading = () => useAuthStore((state) => state.isLoading)
 export const useIsInitialized = () => useAuthStore((state) => state.isInitialized)
+export const useInitError = () => useAuthStore((state) => state.initError)
 
 export const useLogin = () => useAuthStore((state) => state.login)
 export const useLogout = () => useAuthStore((state) => state.logout)

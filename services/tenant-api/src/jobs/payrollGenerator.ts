@@ -53,13 +53,25 @@ export class PayrollGenerator {
 
           // Pass salary values as numbers parsed from their Decimal string representation
           // to preserve precision (avoid IEEE-754 float truncation before Decimal wrapping).
+          const rawAllowances = String(settings.defaultAllowances ?? 0);
+          const parsedAllowances = parseFloat(rawAllowances);
+          if (isNaN(parsedAllowances) || parsedAllowances < 0) {
+            result.errors.push(`Invalid value for allowances: ${rawAllowances}`);
+            continue;
+          }
+          const rawDeductions = String(settings.defaultDeductions ?? 0);
+          const parsedDeductions = parseFloat(rawDeductions);
+          if (isNaN(parsedDeductions) || parsedDeductions < 0) {
+            result.errors.push(`Invalid value for deductions: ${rawDeductions}`);
+            continue;
+          }
           const payrollResult = await payrollService.createPayroll({
             userId: user.id,
             month: currentMonth,
             year: currentYear,
             baseSalary: parseFloat(String(user.basicSalary)),
-            allowances: parseFloat(String(settings.defaultAllowances ?? 0)),
-            deductions: parseFloat(String(settings.defaultDeductions ?? 0)),
+            allowances: parsedAllowances,
+            deductions: parsedDeductions,
           }, db);
 
           if (payrollResult.success) {

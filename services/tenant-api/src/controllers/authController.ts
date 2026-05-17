@@ -10,11 +10,14 @@ import { publicServerErrorMessage } from '../utils/publicError';
 const authService = new AuthService();
 
 const REFRESH_COOKIE = 'refreshToken';
+if (!config.isProduction) {
+  console.warn('[auth] Refresh cookie is NOT secure (HTTP allowed). This is only safe on localhost — never expose this to a shared network.');
+}
 const REFRESH_COOKIE_OPTS = {
   httpOnly: true,
   secure: config.isProduction,
   sameSite: 'strict' as const,
-  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in ms
+  maxAge: 7 * 24 * 60 * 60 * 1000,
   path: '/api/auth',
 };
 

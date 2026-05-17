@@ -319,7 +319,7 @@ model Department {
   isActive    Boolean    @default(true)
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
-  manager     User?      @relation("DepartmentManager", fields: [managerId], references: [id])
+  manager     User?      @relation("DepartmentManager", fields: [managerId], references: [id], onDelete: SetNull)
   positions   Position[]
   projects    Project[]
   users       User[]
@@ -337,8 +337,8 @@ model Position {
   isActive     Boolean              @default(true)
   createdAt    DateTime             @default(now())
   updatedAt    DateTime             @updatedAt
-  department   Department?          @relation(fields: [departmentId], references: [id])
-  role         Role?                @relation(fields: [roleId], references: [id])
+  department   Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  role         Role?                @relation(fields: [roleId], references: [id], onDelete: SetNull)
   users        User[]
   permissions  PositionPermission[]
   successionCandidates SuccessionCandidate[]
@@ -363,7 +363,7 @@ model User {
   firstName               String
   lastName                String
   role                    UserRole               @default(EMPLOYEE)
-  roleId                  String                 @default("20000000-0000-0000-0000-000000000004")
+  roleId                  String?
   avatar                  String?
   phone                   String?
   address                 String?
@@ -451,12 +451,16 @@ model User {
   assignedOffboardingTasks OffboardingTask[]   @relation("OffboardingTaskAssignee")
   conductedExitInterviews ExitInterview[]      @relation("ExitInterviewConductor")
   benefitEnrollments    BenefitEnrollment[]
-  department              Department?            @relation(fields: [departmentId], references: [id])
-  manager                 User?                  @relation("UserManager", fields: [managerId], references: [id])
+  department              Department?            @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  manager                 User?                  @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
   subordinates            User[]                 @relation("UserManager")
-  position                Position?              @relation(fields: [positionId], references: [id])
-  roleRef                 Role?                  @relation(fields: [roleId], references: [id])
+  position                Position?              @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  roleRef                 Role?                  @relation(fields: [roleId], references: [id], onDelete: SetNull)
 
+  @@index([departmentId])
+  @@index([managerId])
+  @@index([positionId])
+  @@index([roleId])
   @@map("users")
 }
 
@@ -639,12 +643,14 @@ model Attendance {
   validationNotes   String?
   createdAt         DateTime       @default(now())
   updatedAt         DateTime       @updatedAt
-  approver          User?          @relation("AttendanceApprover", fields: [approvedBy], references: [id])
+  approver          User?          @relation("AttendanceApprover", fields: [approvedBy], references: [id], onDelete: SetNull)
   user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, date])
+  @@index([userId])
   @@index([date])
   @@index([checkIn])
+  @@index([checkOut])
   @@map("attendance")
 }
 
@@ -726,10 +732,10 @@ model LeaveRequest {
   rejectionReason   String?
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
-  adminApprover     User?       @relation("AdminLeaveApprover", fields: [adminApprovedBy], references: [id])
-  hrApprover        User?       @relation("HRLeaveApprover", fields: [hrApprovedBy], references: [id])
-  managerApprover   User?       @relation("ManagerLeaveApprover", fields: [managerApprovedBy], references: [id])
-  rejector          User?       @relation("LeaveRejector", fields: [rejectedBy], references: [id])
+  adminApprover     User?       @relation("AdminLeaveApprover", fields: [adminApprovedBy], references: [id], onDelete: SetNull)
+  hrApprover        User?       @relation("HRLeaveApprover", fields: [hrApprovedBy], references: [id], onDelete: SetNull)
+  managerApprover   User?       @relation("ManagerLeaveApprover", fields: [managerApprovedBy], references: [id], onDelete: SetNull)
+  rejector          User?       @relation("LeaveRejector", fields: [rejectedBy], references: [id], onDelete: SetNull)
   user              User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   leaveType         LeaveType   @relation(fields: [leaveTypeId], references: [id])
 
@@ -754,6 +760,8 @@ model EmployeeLeaveBalance {
   leaveType     LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
 
   @@unique([userId, leaveTypeId, year])
+  @@index([year])
+  @@index([userId, year])
   @@map("employee_leave_balances")
 }
 
@@ -773,7 +781,7 @@ model LeaveEncashment {
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
   user            User           @relation("EncashmentUser", fields: [userId], references: [id], onDelete: Cascade)
-  leaveType       LeaveType      @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+  leaveType       LeaveType      @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
   reviewer        User?          @relation("EncashmentReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
 
   @@index([userId])
@@ -799,6 +807,7 @@ model Payroll {
   user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, month, year])
+  @@index([userId])
   @@index([year, month, status])
   @@map("payroll")
 }
@@ -810,12 +819,14 @@ model SalaryRevision {
   newSalary      Decimal  @db.Decimal(10, 2) @map("new_salary")
   effectiveDate  DateTime @map("effective_date")
   reason         String?
-  revisedById    String   @map("revised_by_id")
+  revisedById    String?  @map("revised_by_id")
   createdAt      DateTime @default(now()) @map("created_at")
   user           User     @relation("SalaryRevisions", fields: [userId], references: [id], onDelete: Cascade)
-  revisedBy      User     @relation("SalaryRevisedBy", fields: [revisedById], references: [id])
+  revisedBy      User     @relation("SalaryRevisedBy", fields: [revisedById], references: [id], onDelete: SetNull)
 
   @@index([userId])
+  @@index([revisedById])
+  @@index([effectiveDate])
   @@map("salary_revisions")
 }
 
@@ -925,6 +936,7 @@ model JobApplication {
   rejector        User?             @relation("ApplicationRejector", fields: [rejectedBy], references: [id])
   interviews      Interview[]
 
+  @@index([jobId])
   @@map("job_applications")
 }
 
@@ -1013,6 +1025,7 @@ model Task {
   project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([projectId, status])
+  @@index([createdById])
   @@map("tasks")
 }
 
@@ -1460,6 +1473,7 @@ model DisciplinaryAction {
   issuedBy    User               @relation("DisciplinaryIssuedBy", fields: [issuedById], references: [id])
 
   @@index([userId])
+  @@index([issuedById])
   @@map("disciplinary_actions")
 }
 

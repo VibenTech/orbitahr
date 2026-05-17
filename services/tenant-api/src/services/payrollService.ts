@@ -321,10 +321,20 @@ export class PayrollService {
       });
 
       if (!existingPayroll) {
-        return {
-          success: false,
-          message: 'Payroll not found'
+        return { success: false, message: 'Payroll record not found' };
+      }
+
+      // Enforce valid status transitions
+      if (data.status && data.status !== existingPayroll.status) {
+        const validTransitions: Record<string, string[]> = {
+          PENDING: ['PROCESSED'],
+          PROCESSED: ['PAID'],
+          PAID: [],
         };
+        const allowed = validTransitions[existingPayroll.status as string] ?? [];
+        if (!allowed.includes(data.status)) {
+          return { success: false, message: `Cannot transition payroll from ${existingPayroll.status} to ${data.status}` };
+        }
       }
 
       // Net = base + allowances + overtime + bonus − deductions (OT/bonus are not DB columns; they fold into net).
@@ -413,8 +423,8 @@ export class PayrollService {
             p.month, p.year,
             `${p.netSalary}`,
             p.payslipUrl ?? undefined,
-          ).catch(() => null);
-        }).catch(() => null);
+          ).catch((err: unknown) => console.warn('[payroll] payslip email failed:', err));
+        }).catch((err: unknown) => console.warn('[payroll] emailService import failed:', err));
 
         if (data.status === 'PROCESSED') {
           const p = updatedPayroll as any;
@@ -423,7 +433,7 @@ export class PayrollService {
             'Payroll processed',
             `Your payroll for ${p.month}/${p.year} has been processed.`,
             db,
-          ).catch(() => {});
+          ).catch((err: unknown) => console.warn('[payroll] notification create failed:', err));
         }
         if (data.status === 'PAID') {
           const p = updatedPayroll as any;

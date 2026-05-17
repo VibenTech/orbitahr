@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import multer from 'multer';
+import { body } from 'express-validator';
 import { authenticateToken } from '../middleware/auth';
 import { uploadController } from '../controllers/uploadController';
 
@@ -43,7 +44,14 @@ const upload = multer({
  *       201:
  *         description: File uploaded successfully
  */
-router.post('/', authenticateToken, upload.single('file'), uploadController.upload);
+router.post(
+  '/',
+  authenticateToken,
+  upload.single('file'),
+  body('entityType').optional().isIn(['user', 'payroll', 'application']).withMessage('Invalid entity type'),
+  body('entityId').optional().isUUID().withMessage('entityId must be a valid UUID'),
+  uploadController.upload,
+);
 
 /**
  * @swagger

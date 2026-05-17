@@ -1,14 +1,26 @@
 import express from 'express';
+import { timingSafeEqual } from 'crypto';
 import { provisionTenant, deprovisionTenant } from './provision';
 
 const app = express();
 app.use(express.json());
 
 const PROVISIONING_SECRET = process.env['PROVISIONING_SECRET'];
+if (!PROVISIONING_SECRET || PROVISIONING_SECRET.length < 32) {
+  console.error('[provisioning-engine] PROVISIONING_SECRET must be at least 32 characters. Refusing to start.');
+  process.exit(1);
+}
 
 function verifySecret(req: express.Request, res: express.Response): boolean {
-  const secret = req.headers['x-provisioning-secret'];
-  if (!PROVISIONING_SECRET || secret !== PROVISIONING_SECRET) {
+  const provided = req.headers['x-provisioning-secret'];
+  if (typeof provided !== 'string') {
+    res.status(401).json({ error: 'Invalid provisioning secret' });
+    return false;
+  }
+  const a = Buffer.from(provided);
+  const b = Buffer.from(PROVISIONING_SECRET!);
+  const match = a.length === b.length && timingSafeEqual(a, b);
+  if (!match) {
     res.status(401).json({ error: 'Invalid provisioning secret' });
     return false;
   }

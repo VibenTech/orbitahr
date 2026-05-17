@@ -15,6 +15,13 @@ const RESUME_FILE_MIMES = new Set([
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ]);
 
+function getActualMimeType(buffer: Buffer): string | null {
+  if (buffer[0] === 0x25 && buffer[1] === 0x50 && buffer[2] === 0x44 && buffer[3] === 0x46) return 'application/pdf';
+  if (buffer[0] === 0x50 && buffer[1] === 0x4b) return 'application/zip'; // could be docx
+  if (buffer[0] === 0xd0 && buffer[1] === 0xcf) return 'application/msword'; // old doc format
+  return null;
+}
+
 export class PublicJobController {
   /** Full integration guide + schemas + copy-paste examples (JSON). */
   getDocumentation = async (req: Request, res: Response): Promise<void> => {
@@ -102,7 +109,18 @@ export class PublicJobController {
           res.status(400).json(errorResponse('Resume file must be PDF or Word (.doc, .docx)'));
           return;
         }
-        const tenantSlug = req.tenant?.slug ?? 'default';
+        // Server-side MIME validation via magic bytes (requires multer memoryStorage)
+        const actualMime = getActualMimeType(file.buffer);
+        const allowed = ['application/pdf', 'application/zip', 'application/msword'];
+        if (!actualMime || !allowed.includes(actualMime)) {
+          res.status(400).json({ success: false, message: 'Invalid file type. Only PDF and Word documents are accepted.' });
+          return;
+        }
+        const tenantSlug = req.tenant?.slug;
+        if (!tenantSlug) {
+          res.status(400).json({ success: false, message: 'Workspace not found' });
+          return;
+        }
         try {
           const { url } = await storageService.upload(
             tenantSlug,

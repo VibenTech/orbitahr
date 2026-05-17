@@ -22,8 +22,6 @@ export class AttendanceController {
         isManual
       } = req.body;
 
-      const createdBy = req.user!.userId;
-
       const attendanceData: CreateAttendanceData = {
         userId,
         date,
@@ -34,7 +32,7 @@ export class AttendanceController {
         isManual
       };
 
-      const result = await this.attendanceService.createAttendance(attendanceData, createdBy, getDb(req));
+      const result = await this.attendanceService.createAttendance(attendanceData, getDb(req));
 
       if (result.success) {
         res.status(201).json(successResponse(result.data, result.message));

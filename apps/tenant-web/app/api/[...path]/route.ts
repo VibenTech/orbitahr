@@ -4,10 +4,16 @@ import { getTenantSlugForRequest } from '@/lib/tenant-slug-for-request';
 
 const API_URL = process.env.TENANT_API_URL || 'http://localhost:4002';
 
-const HOP_BY_HOP = new Set([
-  'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization',
-  'te', 'trailers', 'transfer-encoding', 'upgrade',
-  'host', 'content-length',
+const ALLOWED_FORWARD_HEADERS = new Set([
+  'content-type',
+  'accept',
+  'accept-encoding',
+  'accept-language',
+  'user-agent',
+  'x-tenant-slug',
+  'x-request-id',
+  'x-forwarded-for',
+  'x-real-ip',
 ]);
 
 const PUBLIC_PATHS = new Set([
@@ -26,9 +32,8 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
 
   const upstreamHeaders = new Headers();
   req.headers.forEach((v, k) => {
-    if (!HOP_BY_HOP.has(k.toLowerCase())) upstreamHeaders.set(k, v);
+    if (ALLOWED_FORWARD_HEADERS.has(k.toLowerCase())) upstreamHeaders.set(k, v);
   });
-  upstreamHeaders.delete('cookie');
 
   const slug = await getTenantSlugForRequest();
   if (slug) upstreamHeaders.set('x-tenant-slug', slug);
@@ -68,10 +73,15 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     });
   }
 
+  const HOP_BY_HOP_RESP = new Set([
+    'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization',
+    'te', 'trailers', 'transfer-encoding', 'upgrade',
+    'host', 'content-length',
+  ]);
   const respHeaders = new Headers();
   upstream.headers.forEach((v, k) => {
     const key = k.toLowerCase();
-    if (HOP_BY_HOP.has(key)) return;
+    if (HOP_BY_HOP_RESP.has(key)) return;
     if (key === 'set-cookie') return;
     respHeaders.set(k, v);
   });

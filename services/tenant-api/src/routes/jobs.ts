@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { JobController } from '../controllers/jobController'
-import { authenticateToken } from '../middleware/auth'
+import { authenticateToken, requireAdmin, requireHR } from '../middleware/auth'
 import { validateRequest } from '../middleware/validation'
 import { body, param, query } from 'express-validator'
 
@@ -13,6 +13,7 @@ router.use(authenticateToken)
 // Job CRUD routes
 router.post(
   '/',
+  requireHR,
   [
     body('title').notEmpty().withMessage('Title is required'),
     body('description').notEmpty().withMessage('Description is required'),
@@ -159,6 +160,7 @@ router.get(
 
 router.put(
   '/:id',
+  requireHR,
   [
     param('id').isUUID().withMessage('Invalid job ID'),
     body('title').optional().notEmpty().withMessage('Title cannot be empty'),
@@ -178,6 +180,7 @@ router.put(
 
 router.delete(
   '/:id',
+  requireAdmin,
   [
     param('id').isUUID().withMessage('Invalid job ID'),
   ],

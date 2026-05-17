@@ -32,14 +32,14 @@ router.get('/goals', ctrl.listGoals.bind(ctrl));
 
 router.post(
   '/goals',
-  body('cycleId').notEmpty(),
-  body('userId').notEmpty(),
-  body('title').notEmpty().trim(),
+  body('cycleId').notEmpty().withMessage('cycleId is required'),
+  body('userId').notEmpty().withMessage('userId is required'),
+  body('title').notEmpty().isLength({ min: 1, max: 200 }).trim().withMessage('title is required and must be under 200 chars'),
   validateRequest,
   ctrl.createGoal.bind(ctrl),
 );
 
-router.patch('/goals/:id', param('id').notEmpty(), validateRequest, ctrl.updateGoal.bind(ctrl));
+router.patch('/goals/:id', param('id').isUUID().withMessage('id must be a valid UUID'), validateRequest, ctrl.updateGoal.bind(ctrl));
 
 router.post(
   '/assignments',
@@ -99,7 +99,7 @@ router.post(
 router.patch(
   '/cycles/:id',
   requireHR as unknown as RequestHandler,
-  param('id').notEmpty(),
+  param('id').isUUID().withMessage('id must be a valid UUID'),
   validateRequest,
   ctrl.updateCycle.bind(ctrl),
 );

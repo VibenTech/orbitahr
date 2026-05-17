@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { authenticateToken, requireHR } from '../middleware/auth';
-import { body } from 'express-validator';
+import { body, param } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { publicServerErrorMessage } from '../utils/publicError';
 import { expenseService } from '../services/expenseService';
@@ -34,7 +34,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
   }
 });
 
-router.get('/:id', async (req: Request, res: Response): Promise<void> => {
+router.get('/:id', param('id').notEmpty().withMessage('ID is required'), validateRequest, async (req: Request, res: Response): Promise<void> => {
   try {
     const claim = await expenseService.getClaimById(db(req), req.params.id as string);
     if (!claim) {
@@ -51,7 +51,7 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
   }
 });
 
-router.post('/', [body('title').notEmpty(), body('description').optional().isString(), validateRequest], async (req: Request, res: Response): Promise<void> => {
+router.post('/', [body('title').notEmpty(), body('description').optional().isString(), body('notes').optional().isLength({ max: 1000 }).withMessage('notes must not exceed 1000 characters'), validateRequest], async (req: Request, res: Response): Promise<void> => {
   try {
     const claim = await expenseService.createDraftClaim(db(req), uid(req), req.body.title, req.body.description ?? null);
     res.status(201).json({ success: true, data: claim });
@@ -61,6 +61,7 @@ router.post('/', [body('title').notEmpty(), body('description').optional().isStr
 });
 
 router.post('/:id/items', [
+  param('id').notEmpty().withMessage('ID is required'),
   body('description').notEmpty(),
   body('amount').isFloat({ min: 0.01 }),
   body('category').notEmpty(),
@@ -95,7 +96,7 @@ router.post('/:id/items', [
   }
 });
 
-router.delete('/:id/items/:itemId', async (req: Request, res: Response): Promise<void> => {
+router.delete('/:id/items/:itemId', [param('id').notEmpty().withMessage('ID is required'), param('itemId').notEmpty().withMessage('itemId is required'), validateRequest], async (req: Request, res: Response): Promise<void> => {
   try {
     const result = await expenseService.removeItemFromDraft(db(req), req.params.id as string, req.params.itemId as string, uid(req));
     if ('error' in result) {
@@ -108,7 +109,7 @@ router.delete('/:id/items/:itemId', async (req: Request, res: Response): Promise
   }
 });
 
-router.post('/:id/submit', async (req: Request, res: Response): Promise<void> => {
+router.post('/:id/submit', param('id').notEmpty().withMessage('ID is required'), validateRequest, async (req: Request, res: Response): Promise<void> => {
   try {
     const result = await expenseService.submitClaim(db(req), req.params.id as string, uid(req));
     if ('error' in result) {
@@ -129,7 +130,7 @@ router.post('/:id/submit', async (req: Request, res: Response): Promise<void> =>
   }
 });
 
-router.post('/:id/approve', requireHR as any, [body('notes').optional().isString().isLength({ max: 1000 }), validateRequest], async (req: Request, res: Response): Promise<void> => {
+router.post('/:id/approve', requireHR as any, [param('id').notEmpty().withMessage('ID is required'), body('notes').optional().isLength({ max: 1000 }).withMessage('notes must not exceed 1000 characters'), validateRequest], async (req: Request, res: Response): Promise<void> => {
   try {
     const updated = await expenseService.approveClaim(db(req), req.params.id as string, uid(req), req.body.notes ?? null);
     res.json({ success: true, data: updated });
@@ -138,7 +139,7 @@ router.post('/:id/approve', requireHR as any, [body('notes').optional().isString
   }
 });
 
-router.post('/:id/reject', requireHR as any, [body('notes').optional().isString().isLength({ max: 1000 }), validateRequest], async (req: Request, res: Response): Promise<void> => {
+router.post('/:id/reject', requireHR as any, [param('id').notEmpty().withMessage('ID is required'), body('notes').optional().isLength({ max: 1000 }).withMessage('notes must not exceed 1000 characters'), validateRequest], async (req: Request, res: Response): Promise<void> => {
   try {
     const updated = await expenseService.rejectClaim(db(req), req.params.id as string, uid(req), req.body.notes ?? null);
     res.json({ success: true, data: updated });
@@ -147,7 +148,7 @@ router.post('/:id/reject', requireHR as any, [body('notes').optional().isString(
   }
 });
 
-router.post('/:id/mark-paid', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.post('/:id/mark-paid', requireHR as any, param('id').notEmpty().withMessage('ID is required'), validateRequest, async (req: Request, res: Response): Promise<void> => {
   try {
     const updated = await expenseService.markPaid(db(req), req.params.id as string);
     res.json({ success: true, data: updated });
@@ -156,7 +157,7 @@ router.post('/:id/mark-paid', requireHR as any, async (req: Request, res: Respon
   }
 });
 
-router.delete('/:id', async (req: Request, res: Response): Promise<void> => {
+router.delete('/:id', param('id').notEmpty().withMessage('ID is required'), validateRequest, async (req: Request, res: Response): Promise<void> => {
   try {
     const result = await expenseService.deleteDraftClaim(db(req), req.params.id as string, uid(req));
     if ('error' in result) {

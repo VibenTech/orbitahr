@@ -2,6 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
+import rateLimit from 'express-rate-limit';
 import { masterPrisma, redis } from '../index';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
 import { activeUserSeatUsage, getTenantDb, disconnectTenantDb, invalidateTenantCache } from '@worksyncpro/shared-middleware';
@@ -11,10 +12,25 @@ import { platformFail, platformOk } from '../utils/platformJson';
 const router = Router();
 router.use(requirePlatformAuth);
 
+const impersonateLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  message: { success: false, message: 'Too many impersonation attempts. Try again later.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // GET /api/platform/tenants
-router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
+router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const tenants = await masterPrisma.tenant.findMany({ orderBy: { createdAt: 'desc' } });
+    const page = Math.max(1, parseInt(String(req.query['page'] ?? '1'), 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(String(req.query['limit'] ?? '20'), 10) || 20));
+    const skip = (page - 1) * limit;
+
+    const [tenants, total] = await Promise.all([
+      masterPrisma.tenant.findMany({ orderBy: { createdAt: 'desc' }, skip, take: limit }),
+      masterPrisma.tenant.count(),
+    ]);
 
     const enriched = await Promise.all(
       tenants.map(async (t) => {
@@ -31,7 +47,7 @@ router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
       }),
     );
 
-    platformOk(res, enriched);
+    platformOk(res, { tenants: enriched, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
   } catch (err) {
     next(err);
   }
@@ -281,6 +297,17 @@ router.post('/:id/admin-user', async (req: Request, res: Response, next: NextFun
     });
     await invalidateTenantCache(tenant.slug);
 
+    const actor = (req.platformAdmin as PlatformJwtPayload).email;
+    console.log(JSON.stringify({
+      level: 'info',
+      event: 'platform_admin_user_created',
+      actor,
+      targetTenant: tenant.slug,
+      newUserEmail: user.email,
+      newUserRole: user.role,
+      timestamp: new Date().toISOString(),
+    }));
+
     platformOk(res, { user, adminEmail: user.email }, 201);
   } catch (err) {
     next(err);
@@ -317,7 +344,7 @@ router.post('/:id/reset-password', async (req: Request, res: Response, next: Nex
 });
 
 // POST /api/platform/tenants/:id/impersonate
-router.post('/:id/impersonate', async (req: Request, res: Response, next: NextFunction) => {
+router.post('/:id/impersonate', impersonateLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const tenant = await masterPrisma.tenant.findUnique({ where: { id: req.params['id'] } });
     if (!tenant) { platformFail(res, 404, 'Not found'); return; }
@@ -341,7 +368,7 @@ router.post('/:id/impersonate', async (req: Request, res: Response, next: NextFu
         isImpersonated: true,
       },
       process.env['JWT_SECRET']!,
-      { expiresIn: '1h' },
+      { expiresIn: '15m' },
     );
 
     console.log(JSON.stringify({

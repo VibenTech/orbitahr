@@ -72,6 +72,7 @@ router.post(
   body('category').notEmpty().trim(),
   body('title').notEmpty().trim(),
   body('fileUrl').notEmpty().trim(),
+  body('url').optional().isURL().withMessage('url must be a valid URL'),
   validateRequest,
   ctrl.create.bind(ctrl),
 );

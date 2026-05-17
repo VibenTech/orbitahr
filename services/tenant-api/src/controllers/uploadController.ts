@@ -64,7 +64,11 @@ export class UploadController {
         return;
       }
 
-      const tenantSlug = req.tenant?.slug ?? 'default';
+      const tenantSlug = req.tenant?.slug;
+      if (!tenantSlug) {
+        res.status(400).json({ success: false, message: 'Workspace not found' });
+        return;
+      }
       const { objectKey, url } = await storageService.upload(
         tenantSlug, category, file.originalname, file.mimetype, file.buffer,
       );
@@ -99,7 +103,7 @@ export class UploadController {
         return;
       }
 
-      if (req.tenant && slug !== req.tenant.slug) {
+      if (!req.tenant || slug !== req.tenant.slug) {
         res.status(403).json({ success: false, message: 'File path does not match this workspace' });
         return;
       }
@@ -156,6 +160,11 @@ export class UploadController {
   // GET /api/uploads/presign?key=...
   async presign(req: Request, res: Response): Promise<void> {
     try {
+      if (req.tenant?.slug && req.user?.tenantSlug && req.user.tenantSlug !== req.tenant.slug) {
+        res.status(403).json({ success: false, message: 'Token tenant mismatch' });
+        return;
+      }
+
       const key = req.query.key as string;
       if (!key) { res.status(400).json({ success: false, message: 'key query param required' }); return; }
 
@@ -173,6 +182,10 @@ export class UploadController {
   }
 
   private async linkToEntity(db: PrismaClient, entityType: string, entityId: string, category: FileCategory, url: string): Promise<void> {
+    const ALLOWED_ENTITY_TYPES = ['user', 'payroll', 'application'] as const;
+    if (entityType && !ALLOWED_ENTITY_TYPES.includes(entityType as any)) {
+      throw new Error(`Invalid entity type: ${entityType}`);
+    }
     const db_ = db as any;
     if (entityType === 'user' && category === 'avatars') {
       await db_.user.update({ where: { id: entityId }, data: { avatarUrl: url } });

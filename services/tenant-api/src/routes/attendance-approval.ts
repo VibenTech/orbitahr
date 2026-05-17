@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { AttendanceApprovalController } from '../controllers/attendanceApprovalController';
-import { authenticateToken } from '../middleware/auth';
+import { authenticateToken, requireHR } from '../middleware/auth';
 import { body, param } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 
@@ -10,11 +10,11 @@ const approvalController = new AttendanceApprovalController();
 // Apply authentication to all routes
 router.use(authenticateToken);
 
-// Get pending approvals
-router.get('/pending', approvalController.getPendingApprovals);
+// Get pending approvals — HR/Admin only
+router.get('/pending', requireHR, approvalController.getPendingApprovals);
 
-// Get approval statistics
-router.get('/stats', approvalController.getApprovalStats);
+// Get approval statistics — HR/Admin only
+router.get('/stats', requireHR, approvalController.getApprovalStats);
 
 // Get attendances by approval status
 router.get('/status/:status', 

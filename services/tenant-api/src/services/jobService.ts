@@ -34,7 +34,7 @@ export class JobService {
     department?: string
     type?: string
     isActive?: boolean
-  }, db?: PrismaClient) {
+  }, db: PrismaClient) {
     const where: any = {}
 
     if (filters?.status) where.status = filters.status
@@ -43,7 +43,7 @@ export class JobService {
     if (filters?.type) where.type = filters.type
     where.isActive = filters?.isActive !== undefined ? filters.isActive : true
 
-    return await db!.job.findMany({
+    return await db.job.findMany({
       where,
       include: {
         createdBy: {
@@ -207,7 +207,7 @@ export class JobService {
 
   async getJobApplications(jobId: string, filters?: {
     status?: ApplicationStatus
-  }, db?: PrismaClient) {
+  }, db: PrismaClient) {
     const where: any = {
       job: {
         id: jobId,
@@ -216,7 +216,7 @@ export class JobService {
 
     if (filters?.status) where.status = filters.status
 
-    return await db!.jobApplication.findMany({
+    return await db.jobApplication.findMany({
       where,
       include: {
         job: {
@@ -358,14 +358,14 @@ export class JobService {
     status?: InterviewStatus
     interviewerId?: string
     jobId?: string
-  }, db?: PrismaClient) {
+  }, db: PrismaClient) {
     const where: any = {}
 
     if (filters?.status) where.status = filters.status
     if (filters?.interviewerId) where.interviewerId = filters.interviewerId
     if (filters?.jobId) where.jobId = filters.jobId
 
-    return await db!.interview.findMany({
+    return await db.interview.findMany({
       where,
       include: {
         job: {

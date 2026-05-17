@@ -83,8 +83,9 @@ router.get('/', authenticateToken, requireHR, attendanceController.getAttendance
 router.post('/', authenticateToken, requireHR, validateCreateAttendance, attendanceController.createAttendance);
 
 // HR/Admin check-in / check-out on behalf of a user
-router.post('/users/:userId/check-in', authenticateToken, requireHR, attendanceController.checkInForUser);
-router.post('/users/:userId/check-out', authenticateToken, requireHR, attendanceController.checkOutForUser);
+const validateUserId = [param('userId').isUUID().withMessage('userId must be a valid UUID'), validateRequest];
+router.post('/users/:userId/check-in', authenticateToken, requireHR, validateUserId, attendanceController.checkInForUser);
+router.post('/users/:userId/check-out', authenticateToken, requireHR, validateUserId, attendanceController.checkOutForUser);
 
 router.get('/:id', authenticateToken, validateAttendanceId, attendanceController.getAttendanceById);
 

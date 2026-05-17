@@ -1,6 +1,6 @@
 "use client"
 
-import { useUser } from "@/lib/stores/auth-store"
+import { useUser, useIsInitialized } from "@/lib/stores/auth-store"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
@@ -11,8 +11,15 @@ import { ManagerDashboard } from "@/components/dashboard/manager-dashboard"
 
 function DashboardContent() {
   const user = useUser()
+  const isInitialized = useIsInitialized()
 
-  if (!user) return null
+  if (!isInitialized || !user) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+      </div>
+    )
+  }
 
   // Render role-specific dashboard component
   switch (user.role) {

@@ -55,11 +55,13 @@ router.delete(
   taskController.bulkDelete,
 );
 
+const validateProjectId = [param('projectId').isUUID().withMessage('projectId must be a valid UUID'), validateRequest];
+
 // SSE stream — must be before /:id routes
-router.get('/project/:projectId/stream', authenticateToken, taskController.streamProjectTasks);
+router.get('/project/:projectId/stream', authenticateToken, validateProjectId, taskController.streamProjectTasks);
 
 // Task CRUD
-router.get('/project/:projectId', authenticateToken, taskController.getTasksByProject);
+router.get('/project/:projectId', authenticateToken, validateProjectId, taskController.getTasksByProject);
 router.get('/:id', authenticateToken, validateTaskId, taskController.getTaskById);
 router.post('/', authenticateToken, validateCreate, taskController.createTask);
 router.put('/:id', authenticateToken, validateTaskId, validateUpdate, taskController.updateTask);
@@ -79,6 +81,8 @@ router.post(
 router.delete(
   '/:id/comments/:commentId',
   authenticateToken,
+  param('commentId').isUUID().withMessage('commentId must be a valid UUID'),
+  validateRequest,
   taskController.deleteComment,
 );
 

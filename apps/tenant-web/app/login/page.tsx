@@ -140,11 +140,7 @@ function LoginForm() {
           )}
         />
 
-        <div className="flex items-center justify-between">
-          <label className="flex cursor-pointer items-center gap-2 text-sm">
-            <input type="checkbox" className="rounded accent-primary" />
-            Remember me
-          </label>
+        <div className="flex items-center justify-end">
           <Link href="/forgot-password" className="text-sm text-primary hover:underline">
             Forgot password?
           </Link>

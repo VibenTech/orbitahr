@@ -87,7 +87,13 @@ app.use(requestIdMiddleware);
 
 morgan.token('reqId', (req) => (req as Request).requestId ?? '-');
 
-app.use(helmet());
+app.use(helmet({
+  hsts: {
+    maxAge: 31536000,
+    includeSubDomains: true,
+    preload: true,
+  },
+}));
 
 const publicJobsCors: Parameters<typeof cors>[0] = {
   origin: (origin, callback) => {
@@ -113,6 +119,7 @@ const publicJobsCors: Parameters<typeof cors>[0] = {
       callback(new Error('Not allowed by CORS'));
       return;
     }
+    console.warn('[CORS] publicJobsCors is open to all origins in non-production. Set PUBLIC_JOBS_CORS_ORIGINS to restrict.');
     callback(null, true);
   },
   credentials: false,
@@ -247,13 +254,20 @@ app.use((req, res) => {
 });
 
 // ── Global error handler ──────────────────────────────────────────────────────
-app.use((err: Error & { status?: number }, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+app.use((err: Error & { status?: number; code?: string }, req: express.Request, res: express.Response, _next: express.NextFunction) => {
   logApiError(req, 'express.unhandled_error', err);
+  // Prisma errors expose schema/field details via err.message and err.meta — never forward those to clients
+  const isPrismaError = err.code?.startsWith('P') && typeof (err as any).clientVersion === 'string';
+  const safeMessage = isPrismaError
+    ? 'A database error occurred'
+    : config.isDevelopment
+      ? err.message
+      : 'Internal server error';
   res.status(err.status ?? 500).json({
     success: false,
-    message: config.isDevelopment ? err.message : 'Internal server error',
+    message: safeMessage,
     ...(req.requestId && { requestId: req.requestId }),
-    ...(config.isDevelopment && { stack: err.stack }),
+    ...(config.isDevelopment && !isPrismaError && { stack: err.stack }),
   });
 });
 

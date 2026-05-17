@@ -348,11 +348,14 @@ export async function getAssetHistory(id: string, page: number, limit: number, d
   return { data, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
 }
 
-export async function getAssetStats(db: PrismaClient) {
+export async function getAssetStats(db: PrismaClient, departmentId?: string) {
   const db_ = db as any;
+  const where = departmentId
+    ? { assignedTo: { departmentId } }
+    : {};
   const [total, byStatus] = await Promise.all([
-    db_.asset.count(),
-    db_.asset.groupBy({ by: ['status'], _count: { id: true } }),
+    db_.asset.count({ where }),
+    db_.asset.groupBy({ by: ['status'], _count: { id: true }, where }),
   ]);
   const statusMap: Record<string, number> = {};
   for (const row of byStatus) statusMap[row.status] = row._count.id;

@@ -29,6 +29,11 @@ async function applyMigrationsIfDev() {
 
 const startServer = async () => {
   try {
+    const requiredEnvVars = ['JWT_SECRET', 'PLATFORM_JWT_SECRET'];
+    for (const v of requiredEnvVars) {
+      if (!process.env[v]) throw new Error(`Missing required environment variable: ${v}`);
+    }
+
     await applyMigrationsIfDev();
     console.log('🔍 Starting server initialization...\n');
 

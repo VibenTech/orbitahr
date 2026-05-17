@@ -2,8 +2,24 @@ import fs from 'fs';
 import { PrismaClient } from '@prisma/tenant-client';
 import type { Request, Response, NextFunction } from 'express';
 
-// In-memory Prisma client pool: slug → PrismaClient
+// Maximum number of tenant PrismaClient instances to keep alive at once.
+// When the pool exceeds this limit the oldest entry is evicted and disconnected.
+const MAX_CLIENTS = 50;
+
+// LRU pool implemented with insertion-order Map semantics.
+// Map iteration order reflects insertion order; the first key is always
+// the least-recently-used entry.  On every cache hit the entry is deleted
+// and re-inserted so it moves to the "most-recently-used" tail position.
 const clientPool = new Map<string, PrismaClient>();
+
+function lruEvictIfNeeded(): void {
+  if (clientPool.size <= MAX_CLIENTS) return;
+  // The first key in iteration order is the oldest (least-recently-used).
+  const oldestKey = clientPool.keys().next().value as string;
+  const oldestClient = clientPool.get(oldestKey)!;
+  clientPool.delete(oldestKey);
+  oldestClient.$disconnect().catch(console.error);
+}
 
 /**
  * Missing secrets-file fallback is **local only** and never runs in production.
@@ -66,7 +82,12 @@ export async function getTenantDb(
   secretsPath: string,
 ): Promise<PrismaClient> {
   const cached = clientPool.get(slug);
-  if (cached) return cached;
+  if (cached) {
+    // Promote to MRU position so frequently-used tenants are not evicted.
+    clientPool.delete(slug);
+    clientPool.set(slug, cached);
+    return cached;
+  }
 
   const databaseUrl = readTenantDatabaseUrl(secretsPath);
   const client = new PrismaClient({
@@ -75,6 +96,7 @@ export async function getTenantDb(
 
   await client.$connect();
   clientPool.set(slug, client);
+  lruEvictIfNeeded();
   return client;
 }
 

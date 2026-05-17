@@ -9,21 +9,27 @@ export class NotificationService {
 
   async listForUser(
     userId: string,
-    db: PrismaClient,
     page = 1,
     limit = 20,
+    db: PrismaClient,
   ): Promise<{ items: unknown[]; total: number; unreadCount: number; page: number; limit: number; totalPages: number }> {
     const skip = (page - 1) * limit;
-    const [items, total, unreadCount] = await Promise.all([
-      db.inAppNotification.findMany({
-        where: { userId },
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take: limit,
-      }),
-      db.inAppNotification.count({ where: { userId } }),
-      db.inAppNotification.count({ where: { userId, isRead: false } }),
-    ]);
+    let items: unknown[], total: number, unreadCount: number;
+    try {
+      [items, total, unreadCount] = await Promise.all([
+        db.inAppNotification.findMany({
+          where: { userId },
+          orderBy: { createdAt: 'desc' },
+          skip,
+          take: limit,
+        }),
+        db.inAppNotification.count({ where: { userId } }),
+        db.inAppNotification.count({ where: { userId, isRead: false } }),
+      ]);
+    } catch (err) {
+      console.error('[NotificationService] listForUser failed:', err);
+      return { items: [], total: 0, unreadCount: 0, page, limit, totalPages: 0 };
+    }
     return { items, total, unreadCount, page, limit, totalPages: Math.ceil(total / limit) };
   }
 

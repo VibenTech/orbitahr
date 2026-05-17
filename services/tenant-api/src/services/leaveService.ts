@@ -824,6 +824,21 @@ export class LeaveService {
         });
 
         if (nextStatus === 'APPROVED') {
+          const currentYear = new Date().getFullYear();
+          const currentBalance = await tx.employeeLeaveBalance.findUnique({
+            where: {
+              userId_leaveTypeId_year: {
+                userId: leaveRequest.userId,
+                leaveTypeId: leaveRequest.leaveTypeId,
+                year: currentYear,
+              },
+            },
+          });
+          if (!currentBalance || currentBalance.remainingDays < leaveRequest.daysRequested) {
+            throw new Error(
+              `Insufficient leave balance: ${currentBalance?.remainingDays ?? 0} days remaining, ${leaveRequest.daysRequested} days requested`
+            );
+          }
           await this.updateEmployeeLeaveBalance(
             leaveRequest.userId,
             leaveRequest.leaveTypeId,
@@ -840,8 +855,8 @@ export class LeaveService {
         // Fire-and-forget email — never block the response
         import('../services/emailService').then(({ emailService }) => {
           const { user } = updatedLeave as any;
-          const start = leaveRequest.startDate.toDateString();
-          const end = leaveRequest.endDate.toDateString();
+          const start = leaveRequest.startDate.toISOString().split('T')[0]!;
+          const end = leaveRequest.endDate.toISOString().split('T')[0]!;
           emailService.sendLeaveApproved(user.email, user.firstName, leaveRequest.leaveType?.name ?? leaveRequest.leaveTypeId, start, end).catch(() => null);
         }).catch((err) => console.warn('[email] sendLeaveApproved failed:', err));
 
@@ -957,7 +972,7 @@ export class LeaveService {
         const { user } = updatedLeave as any;
         emailService.sendLeaveRejected(
           user.email, user.firstName, leaveRequest.leaveType?.name ?? leaveRequest.leaveTypeId,
-          leaveRequest.startDate.toDateString(), leaveRequest.endDate.toDateString(), rejectionReason,
+          leaveRequest.startDate.toISOString().split('T')[0]!, leaveRequest.endDate.toISOString().split('T')[0]!, rejectionReason,
         ).catch(() => null);
       }).catch(() => null);
 
@@ -1149,13 +1164,17 @@ export class LeaveService {
           await tx.leaveRequest.update({ where: { id }, data: { status: 'CANCELLED' } });
 
           if (leave.status === 'APPROVED' || leave.status === 'HR_APPROVED') {
-            await this.updateEmployeeLeaveBalance(
-              leave.userId,
-              leave.leaveTypeId,
-              (leave as any).daysRequested,
-              'restore',
-              tx as any
-            );
+            if (!leave.daysRequested) {
+              errors.push({ id, error: 'Leave request is missing daysRequested — balance not restored' });
+            } else {
+              await this.updateEmployeeLeaveBalance(
+                leave.userId,
+                leave.leaveTypeId,
+                leave.daysRequested,
+                'restore',
+                tx as any
+              );
+            }
           }
           cancelled.push(id);
         }

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import type { PrismaClient } from '@prisma/tenant-client';
 import { authenticateToken, requireHR } from '../middleware/auth';
+import { query, validationResult } from 'express-validator';
 import { publicServerErrorMessage } from '../utils/publicError';
 
 const router = Router();
@@ -59,7 +60,19 @@ function getDb(req: Request): PrismaClient {
  *       200:
  *         description: Audit logs retrieved
  */
-router.get('/', authenticateToken, requireHR as any, async (req: Request, res: Response): Promise<void> => {
+const validateAuditLogQuery = [
+  query('startDate').optional().isISO8601().withMessage('startDate must be a valid ISO 8601 date'),
+  query('endDate').optional().isISO8601().withMessage('endDate must be a valid ISO 8601 date'),
+  query('page').optional().isInt({ min: 1 }).withMessage('page must be a positive integer'),
+  query('limit').optional().isInt({ min: 1, max: 100 }).withMessage('limit must be between 1 and 100'),
+];
+
+router.get('/', authenticateToken, requireHR as any, validateAuditLogQuery, async (req: Request, res: Response): Promise<void> => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    res.status(400).json({ success: false, message: 'Validation error', errors: errors.array() });
+    return;
+  }
   try {
     const db = getDb(req) as any;
     const page = Math.max(1, parseInt(req.query.page as string) || 1);

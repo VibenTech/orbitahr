@@ -2,7 +2,7 @@
 
 import { useEffect } from "react"
 import { useRouter, usePathname } from "next/navigation"
-import { useUser, useIsAuthenticated, useIsInitialized } from "@/lib/stores/auth-store"
+import { useUser, useIsAuthenticated, useIsInitialized, useInitError } from "@/lib/stores/auth-store"
 import { checkRouteAccess } from "@/lib/stores/navigation-store"
 import { Card, CardContent } from "@/components/ui/card"
 import { Loader2 } from "lucide-react"
@@ -16,6 +16,7 @@ export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) 
   const user = useUser()
   const isAuthenticated = useIsAuthenticated()
   const isInitialized = useIsInitialized()
+  const initError = useInitError()
   const router = useRouter()
   const pathname = usePathname()
 
@@ -52,6 +53,14 @@ export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) 
             <span className="ml-2 text-muted-foreground">Loading...</span>
           </CardContent>
         </Card>
+      </div>
+    )
+  }
+
+  if (initError) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <p className="text-destructive">Session could not be loaded. Please refresh the page.</p>
       </div>
     )
   }

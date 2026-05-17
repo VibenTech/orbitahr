@@ -111,18 +111,24 @@ export class PayrollSettingsService {
           if (nextPayrollDate <= now) nextPayrollDate = new Date(now.getFullYear(), now.getMonth() + 1, payrollDay);
           break;
         case 'weekly': {
-          const daysUntil = (settings.payrollDayOfWeek! - now.getDay() + 7) % 7;
+          if (settings.payrollDayOfWeek === null || settings.payrollDayOfWeek === undefined) {
+            return { success: false, message: 'payrollDayOfWeek is required for this payroll cycle' };
+          }
+          const daysUntil = (settings.payrollDayOfWeek - now.getDay() + 7) % 7;
           nextPayrollDate = new Date(now);
           nextPayrollDate.setDate(now.getDate() + (daysUntil === 0 ? 7 : daysUntil));
           break;
         }
         case 'bi-weekly': {
+          if (settings.payrollDayOfWeek === null || settings.payrollDayOfWeek === undefined) {
+            return { success: false, message: 'payrollDayOfWeek is required for this payroll cycle' };
+          }
           const ref = new Date(now.getFullYear(), now.getMonth(), 1);
           const daysSince = Math.floor((now.getTime() - ref.getTime()) / 86400000);
           const weeksSince = Math.floor(daysSince / 7);
           const nextBiWeek = weeksSince + (weeksSince % 2 === 0 ? 2 : 1);
           nextPayrollDate = new Date(ref);
-          nextPayrollDate.setDate(ref.getDate() + nextBiWeek * 7 + settings.payrollDayOfWeek!);
+          nextPayrollDate.setDate(ref.getDate() + nextBiWeek * 7 + settings.payrollDayOfWeek);
           break;
         }
         default:

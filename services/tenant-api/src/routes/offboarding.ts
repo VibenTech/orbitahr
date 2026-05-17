@@ -22,7 +22,7 @@ router.get(
     try {
       const role = req.user!.role;
       const limitRaw = parseInt(String(req.query['limit'] ?? ''), 10);
-      const take = Number.isFinite(limitRaw) ? limitRaw : undefined;
+      const take = Number.isFinite(limitRaw) ? Math.min(100, limitRaw) : undefined;
       const r =
         role === UserRole.ADMIN || role === UserRole.HR
           ? await svc.list(getDb(req), { take })
