@@ -1,6 +1,7 @@
 {
   "name": "@worksyncpro/platform-web",
   "version": "0.1.0",
+  "description": "Web Application",
   "private": true,
   "scripts": {
     "dev": "next dev -p 3003",

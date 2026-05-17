@@ -1,6 +1,7 @@
 {
   "name": "@worksyncpro/platform-api",
   "version": "1.0.0",
+  "description": "Platform API Service",
   "private": true,
   "scripts": {
     "dev": "PORT=4001 bun --watch --env-file=../../.env src/index.ts",
