@@ -115,14 +115,14 @@ function ProcessDetail({
   const [exitRating, setExitRating] = useState<string>("")
   const [submittingExit, setSubmittingExit] = useState(false)
 
-  const tasksByCategory = process.tasks.reduce<Record<string, OffboardingTask[]>>((acc, t) => {
+  const tasksByCategory = (process.tasks || []).reduce<Record<string, OffboardingTask[]>>((acc, t) => {
     if (!acc[t.category]) acc[t.category] = []
     acc[t.category].push(t)
     return acc
   }, {})
 
-  const completedCount = process.tasks.filter((t) => t.completedAt).length
-  const totalCount = process.tasks.length
+  const completedCount = (process.tasks || []).filter((t) => t.completedAt).length
+  const totalCount = (process.tasks || []).length
   const progressPct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0
 
   async function handleExitSubmit(e: React.FormEvent) {
@@ -169,14 +169,14 @@ function ProcessDetail({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-semibold text-lg">
-            {process.employee.firstName} {process.employee.lastName}
+            {process.employee?.firstName || "Unknown"} {process.employee?.lastName || "Employee"}
           </h3>
           <p className="text-sm text-muted-foreground">
-            {process.employee.email}
-            {process.employee.department && ` · ${process.employee.department.name}`}
+            {process.employee?.email || "No email"}
+            {process.employee?.department && ` · ${process.employee.department.name}`}
           </p>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Last working day: <span className="font-medium text-foreground">{fmtDate(process.lastWorkingDate)}</span>
+            Last working day: <span className="font-medium text-foreground">{process.lastWorkingDate ? fmtDate(process.lastWorkingDate) : "N/A"}</span>
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -470,8 +470,8 @@ function OffboardingContent() {
           {/* Process list */}
           <div className="space-y-2">
             {processes.map((p) => {
-              const completed = p.tasks.filter((t) => t.completedAt).length
-              const total = p.tasks.length
+              const completed = (p.tasks || []).filter((t) => t.completedAt).length
+              const total = (p.tasks || []).length
               const isActive = p.id === selectedId
               return (
                 <button
@@ -483,10 +483,10 @@ function OffboardingContent() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-medium truncate">
-                        {p.employee.firstName} {p.employee.lastName}
+                        {p.employee?.firstName || "Unknown"} {p.employee?.lastName || "Employee"}
                       </p>
-                      <p className="text-xs text-muted-foreground">{p.reason.replace(/_/g, " ")}</p>
-                      <p className="text-xs text-muted-foreground">Last day: {fmtDate(p.lastWorkingDate)}</p>
+                      <p className="text-xs text-muted-foreground">{p.reason?.replace(/_/g, " ") || "No reason"}</p>
+                      <p className="text-xs text-muted-foreground">Last day: {p.lastWorkingDate ? fmtDate(p.lastWorkingDate) : "N/A"}</p>
                     </div>
                     <Badge className={`border text-[10px] shrink-0 ${STATUS_COLORS[p.status] ?? "bg-muted text-muted-foreground"}`}>
                       {p.status.replace("_", " ")}
@@ -517,7 +517,7 @@ function OffboardingContent() {
                     onExitInterviewSaved={handleExitInterviewSaved}
                     isHrAdmin={isHrAdmin}
                     canEditExitInterview={
-                      isHrAdmin || (!!user?.id && user.id === selected.employee.id)
+                      isHrAdmin || (!!user?.id && user.id === selected.employee?.id)
                     }
                   />
                 </CardContent>
