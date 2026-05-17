@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import * as assetService from '../services/assetService';
 import { auditService } from '../services/auditService';
 import { getDb } from '../utils/getDb';
+import { publicHttpErrorMessage, publicServerErrorMessage } from '../utils/publicError';
 
 export const listAssets = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -24,7 +25,7 @@ export const listAssets = async (req: Request, res: Response): Promise<void> => 
     const result = await assetService.listAssets(filters, db);
     res.json({ success: true, ...result });
   } catch (err) {
-    res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Internal server error') });
   }
 };
 
@@ -42,7 +43,10 @@ export const getAsset = async (req: Request, res: Response): Promise<void> => {
     res.json({ success: true, data: asset });
   } catch (err) {
     const status = err instanceof Error && err.message === 'Asset not found' ? 404 : 500;
-    res.status(status).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+    res.status(status).json({
+      success: false,
+      message: publicHttpErrorMessage(err, status, 'Internal server error'),
+    });
   }
 };
 
@@ -52,7 +56,7 @@ export const createAsset = async (req: Request, res: Response): Promise<void> =>
     const asset = await assetService.createAsset(req.body, req.user!.userId, db);
     res.status(201).json({ success: true, data: asset, message: 'Asset created successfully' });
   } catch (err) {
-    res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Internal server error') });
   }
 };
 
@@ -63,7 +67,10 @@ export const updateAsset = async (req: Request, res: Response): Promise<void> =>
     res.json({ success: true, data: asset, message: 'Asset updated successfully' });
   } catch (err) {
     const status = err instanceof Error && err.message === 'Asset not found' ? 404 : 500;
-    res.status(status).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+    res.status(status).json({
+      success: false,
+      message: publicHttpErrorMessage(err, status, 'Internal server error'),
+    });
   }
 };
 
@@ -77,7 +84,9 @@ export const assignAsset = async (req: Request, res: Response): Promise<void> =>
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Internal server error';
     const status = msg === 'Asset not found' ? 404 : msg.startsWith('Cannot assign') ? 400 : 500;
-    res.status(status).json({ success: false, message: msg });
+    res
+      .status(status)
+      .json({ success: false, message: publicHttpErrorMessage(err, status, 'Internal server error') });
   }
 };
 
@@ -91,7 +100,9 @@ export const unassignAsset = async (req: Request, res: Response): Promise<void> 
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Internal server error';
     const status = msg === 'Asset not found' ? 404 : msg === 'Asset is not currently assigned' ? 400 : 500;
-    res.status(status).json({ success: false, message: msg });
+    res
+      .status(status)
+      .json({ success: false, message: publicHttpErrorMessage(err, status, 'Internal server error') });
   }
 };
 
@@ -103,7 +114,9 @@ export const deleteAsset = async (req: Request, res: Response): Promise<void> =>
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Internal server error';
     const status = msg === 'Asset not found' ? 404 : msg.startsWith('Cannot delete') ? 400 : 500;
-    res.status(status).json({ success: false, message: msg });
+    res
+      .status(status)
+      .json({ success: false, message: publicHttpErrorMessage(err, status, 'Internal server error') });
   }
 };
 
@@ -113,7 +126,7 @@ export const getCategories = async (req: Request, res: Response): Promise<void> 
     const categories = await assetService.getAssetCategories(db);
     res.json({ success: true, data: categories });
   } catch (err) {
-    res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Internal server error') });
   }
 };
 
@@ -123,7 +136,7 @@ export const getStats = async (req: Request, res: Response): Promise<void> => {
     const stats = await assetService.getAssetStats(db);
     res.json({ success: true, data: stats });
   } catch (err) {
-    res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Internal server error') });
   }
 };
 
@@ -136,7 +149,7 @@ export const getAssetHistory = async (req: Request, res: Response): Promise<void
     const result = await assetService.getAssetHistory(id, page, limit, db);
     res.json({ success: true, ...result });
   } catch (err) {
-    res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Internal server error') });
   }
 };
 
@@ -148,6 +161,9 @@ export const getAssetPublic = async (req: Request, res: Response): Promise<void>
     res.json({ success: true, data: asset });
   } catch (err) {
     const status = err instanceof Error && err.message === 'Asset not found' ? 404 : 500;
-    res.status(status).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+    res.status(status).json({
+      success: false,
+      message: publicHttpErrorMessage(err, status, 'Internal server error'),
+    });
   }
 };

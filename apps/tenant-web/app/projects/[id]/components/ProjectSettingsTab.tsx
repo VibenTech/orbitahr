@@ -87,6 +87,7 @@ function SortableRow({ id, label, color, onDelete, onUpdate, canDelete }: Sortab
     >
       <button
         type="button"
+        aria-label="Drag to reorder"
         className="cursor-grab text-muted-foreground/40 hover:text-muted-foreground active:cursor-grabbing"
         {...listeners}
         {...attributes}
@@ -131,16 +132,16 @@ function SortableRow({ id, label, color, onDelete, onUpdate, canDelete }: Sortab
       <div className="flex items-center gap-1 ml-auto">
         {editing ? (
           <>
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={commit}>
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={commit} aria-label="Save changes">
               <Check className="h-3.5 w-3.5 text-green-600" />
             </Button>
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditing(false)}>
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditing(false)} aria-label="Cancel editing">
               <X className="h-3.5 w-3.5" />
             </Button>
           </>
         ) : (
           <>
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setDraft(label); setDraftColor(color); setEditing(true) }}>
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setDraft(label); setDraftColor(color); setEditing(true) }} aria-label={`Edit ${label}`}>
               <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
             </Button>
             <Button
@@ -150,6 +151,7 @@ function SortableRow({ id, label, color, onDelete, onUpdate, canDelete }: Sortab
               onClick={onDelete}
               disabled={!canDelete}
               title={canDelete ? "Delete" : "Cannot delete the last item"}
+              aria-label={canDelete ? `Delete ${label}` : "Cannot delete the last item"}
             >
               <Trash2 className="h-3.5 w-3.5" />
             </Button>

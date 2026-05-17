@@ -56,15 +56,21 @@ export class AnalyticsService {
       const end = new Date(ref.getFullYear(), ref.getMonth() + 1, 0, 23, 59, 59, 999);
       return { ref, end };
     });
-    const headcountCounts = await Promise.all(
-      monthRefs.map(({ end }) =>
-        db.user.count({ where: { isActive: true, hireDate: { lte: end } } })
-      )
-    );
-    const headcountTrend: AnalyticsDashboard['headcountTrend'] = monthRefs.map(({ ref }, idx) => ({
-      month: `${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, '0')}`,
-      activeUsers: headcountCounts[idx] ?? 0,
-    }));
+    const monthEnds = monthRefs.map(({ end }) => end.getTime());
+    const activeHires = await db.user.findMany({
+      where: { isActive: true, hireDate: { not: null } },
+      select: { hireDate: true },
+    });
+    const hireTimes = activeHires.map((u) => new Date(u.hireDate as Date).getTime());
+
+    const headcountTrend: AnalyticsDashboard['headcountTrend'] = monthRefs.map(({ ref }, idx) => {
+      const endT = monthEnds[idx]!;
+      const activeUsers = hireTimes.filter((t) => t <= endT).length;
+      return {
+        month: `${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, '0')}`,
+        activeUsers,
+      };
+    });
 
     const approvedLeaves = await db.leaveRequest.findMany({
       where: {

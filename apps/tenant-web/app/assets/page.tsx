@@ -232,7 +232,7 @@ export default function AssetsPage() {
                           {asset.assignedTo ? (
                             <div className="flex items-center gap-2">
                               <Avatar className="h-6 w-6">
-                                <AvatarImage src={asset.assignedTo.avatar} />
+                                <AvatarImage src={asset.assignedTo.avatar} alt={`${asset.assignedTo.firstName} ${asset.assignedTo.lastName} avatar`} />
                                 <AvatarFallback className="text-[10px]">
                                   {asset.assignedTo.firstName?.[0]}{asset.assignedTo.lastName?.[0]}
                                 </AvatarFallback>
@@ -246,8 +246,13 @@ export default function AssetsPage() {
                         <td className="px-4 py-3 text-right">
                           <DropdownMenu modal={false}>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon" className="h-8 w-8">
-                                <MoreHorizontal className="h-4 w-4" />
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8"
+                                aria-label={`Open actions for asset ${asset.name ?? asset.id}`}
+                              >
+                                <MoreHorizontal className="h-4 w-4" aria-hidden />
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">

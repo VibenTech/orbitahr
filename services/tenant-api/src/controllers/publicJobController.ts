@@ -5,6 +5,7 @@ import { JobService } from '../services/jobService';
 import { storageService } from '../services/storageService';
 import { getDb } from '../utils/getDb';
 import { errorResponse, successResponse } from '../utils/response';
+import { publicServerErrorMessage } from '../utils/publicError';
 
 const jobService = new JobService();
 
@@ -112,7 +113,7 @@ export class PublicJobController {
           );
           resumeUrl = url;
         } catch (e) {
-          res.status(500).json(errorResponse(e instanceof Error ? e.message : 'Failed to store resume file'));
+          res.status(500).json(errorResponse(publicServerErrorMessage(e, 'Failed to store resume file')));
           return;
         }
         if (!resumeText) {

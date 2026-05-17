@@ -18,6 +18,10 @@ const RESET_TOKEN_TTL_MINUTES = 60;
 const INVITE_TOKEN_BYTES = 32;
 const INVITE_TOKEN_TTL_DAYS = 7;
 
+/** bcrypt hash of the string "secret" — used only to normalize login timing when the email is unknown. */
+const BCRYPT_TIMING_BASELINE_HASH =
+  '$2a$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW';
+
 function hashToken(raw: string): string {
   return crypto.createHash('sha256').update(raw).digest('hex');
 }
@@ -145,11 +149,15 @@ export class AuthService {
       },
     });
 
-    if (!user) throw new Error('Invalid email or password');
-    if (!user.isActive) throw new Error('Account is deactivated');
-
-    const valid = await this.verifyPassword(password, user.password);
-    if (!valid) throw new Error('Invalid email or password');
+    // Always run bcrypt to reduce user-enumeration via timing or missing-user short-circuit.
+    const hashForCompare = user?.password ?? BCRYPT_TIMING_BASELINE_HASH;
+    const valid = await this.verifyPassword(password, hashForCompare);
+    if (!user || !valid) {
+      throw new Error('Invalid email or password');
+    }
+    if (!user.isActive) {
+      throw new Error('Invalid email or password');
+    }
 
     const positionPerms = user.position?.permissions.map((pp: any) => pp.permission.key) ?? [];
     const rolePerms = user.roleRef?.permissions.map((rp: any) => rp.permission.key) ?? [];
@@ -322,16 +330,25 @@ export class AuthService {
   }
 
   async eraseMyData(userId: string, db: PrismaClient) {
-    await (db as any).user.update({
-      where: { id: userId },
-      data: {
-        phone: null, address: null, city: null, country: null, dateOfBirth: null,
-        emergencyContactName: null, emergencyContactPhone: null, emergencyContactRelation: null,
-        bankAccountNumber: null, bankName: null, bankBranchCode: null,
-      },
+    // All three mutations run in a single transaction so a partial failure
+    // cannot leave PII fields cleared without the corresponding data deletions,
+    // or vice-versa. The account is also deactivated so the user cannot log in
+    // after requesting erasure (GDPR right-to-erasure).
+    await db.$transaction(async (tx) => {
+      await (tx as any).user.update({
+        where: { id: userId },
+        data: {
+          phone: null, address: null, city: null, country: null, dateOfBirth: null,
+          emergencyContactName: null, emergencyContactPhone: null, emergencyContactRelation: null,
+          bankAccountNumber: null, bankName: null, bankBranchCode: null,
+          isActive: false,
+        },
+      });
+      await (tx as any).attendance.deleteMany({ where: { userId } });
+      await (tx as any).leaveRequest.deleteMany({ where: { userId } });
     });
-    await (db as any).attendance.deleteMany({ where: { userId } });
-    await (db as any).leaveRequest.deleteMany({ where: { userId } });
+    // Revoke all active sessions so the now-deactivated account cannot be used.
+    await this.revokeAllUserTokens(userId, db);
     return { message: 'Personal data erased. Account deactivated.' };
   }
 
@@ -379,20 +396,25 @@ export class AuthService {
 
   async resetPassword(rawToken: string, newPassword: string, db: PrismaClient): Promise<void> {
     const tokenHash = hashToken(rawToken);
-    const stored = await (db as any).passwordResetToken.findUnique({ where: { tokenHash } });
+    const hashed = await this.hashPassword(newPassword);
 
-    if (!stored) throw new Error('Invalid or expired reset token');
-    if (stored.usedAt) throw new Error('Reset token has already been used');
-    if (stored.expiresAt < new Date()) throw new Error('Reset token has expired');
+    const userId = await db.$transaction(async (tx) => {
+      const stored = await (tx as any).passwordResetToken.findUnique({ where: { tokenHash } });
 
-    await (db as any).passwordResetToken.update({
-      where: { tokenHash },
-      data: { usedAt: new Date() },
+      if (!stored) throw new Error('Invalid or expired reset token');
+      if (stored.usedAt) throw new Error('Reset token has already been used');
+      if (stored.expiresAt < new Date()) throw new Error('Reset token has expired');
+
+      await (tx as any).passwordResetToken.update({
+        where: { tokenHash },
+        data: { usedAt: new Date() },
+      });
+
+      await tx.user.update({ where: { id: stored.userId }, data: { password: hashed } });
+      return stored.userId as string;
     });
 
-    const hashed = await this.hashPassword(newPassword);
-    await db.user.update({ where: { id: stored.userId }, data: { password: hashed } });
-    await this.revokeAllUserTokens(stored.userId, db);
+    await this.revokeAllUserTokens(userId, db);
   }
 
   // ── Invite flow ────────────────────────────────────────────────────────────
@@ -461,6 +483,10 @@ export class AuthService {
       ),
     );
 
+    // Hash the password BEFORE entering the transaction to avoid holding a DB
+    // connection open for ~300ms during the CPU-intensive bcrypt operation.
+    const hashed = await this.hashPassword(newPassword);
+
     return db.$transaction(async (tx) => {
       const claim = await (tx as any).inviteToken.updateMany({
         where: {
@@ -483,8 +509,6 @@ export class AuthService {
       if (!stored?.user) {
         throw new Error('Invalid invite link');
       }
-
-      const hashed = await this.hashPassword(newPassword);
       const user = await (tx as any).user.update({
         where: { id: stored.userId },
         data: {

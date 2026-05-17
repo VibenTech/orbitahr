@@ -114,6 +114,9 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
     ]).then(([deptRes, projRes]) => {
       if (deptRes.success && deptRes.data) setDepartment(deptRes.data)
       if (projRes.success && projRes.data) setProjects(projRes.data as Project[])
+    }).catch(() => {
+      toast.error("Could not load this space. Try again later.")
+    }).finally(() => {
       setLoading(false)
     })
   }, [id])

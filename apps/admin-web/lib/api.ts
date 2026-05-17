@@ -29,8 +29,23 @@ async function request<T>(
   }
 
   if (!res.ok) {
-    const body = (parsed ?? {}) as { error?: string; message?: string };
+    const body = (parsed ?? {}) as {
+      error?: string;
+      message?: string;
+      success?: boolean;
+    };
     throw new Error(body.message || body.error || `HTTP ${res.status}`);
+  }
+
+  if (
+    parsed &&
+    typeof parsed === 'object' &&
+    !Array.isArray(parsed) &&
+    'success' in parsed &&
+    (parsed as { success?: unknown }).success === true &&
+    'data' in parsed
+  ) {
+    return (parsed as { data: T }).data;
   }
 
   return parsed as T;

@@ -64,7 +64,7 @@ export function AssignAssetModal({ open, onClose, asset }: Props) {
                   <SelectItem key={emp.id} value={emp.id}>
                     <div className="flex items-center gap-2">
                       <Avatar className="h-5 w-5">
-                        <AvatarImage src={emp.avatar} />
+                        <AvatarImage src={emp.avatar} alt={`${emp.firstName} ${emp.lastName} avatar`} />
                         <AvatarFallback className="text-[10px]">
                           {emp.firstName?.[0]}{emp.lastName?.[0]}
                         </AvatarFallback>

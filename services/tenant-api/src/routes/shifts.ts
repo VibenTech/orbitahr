@@ -4,6 +4,7 @@ import { randomUUID } from 'crypto';
 import { authenticateToken, requireHR } from '../middleware/auth';
 import { body, param, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
+import { publicServerErrorMessage } from '../utils/publicError';
 
 const router = Router();
 router.use(authenticateToken);
@@ -52,7 +53,7 @@ router.get(
     } catch (e) {
       res.status(500).json({
         success: false,
-        message: e instanceof Error ? e.message : 'Failed',
+        message: publicServerErrorMessage(e, 'Failed'),
       });
     }
   },
@@ -94,7 +95,7 @@ router.post(
     } catch (e) {
       res.status(500).json({
         success: false,
-        message: e instanceof Error ? e.message : 'Failed to save shift',
+        message: publicServerErrorMessage(e, 'Failed to save shift'),
       });
     }
   },

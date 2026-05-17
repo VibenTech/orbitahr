@@ -168,7 +168,7 @@ export function AssetDetailSheet({ open, onClose, assetId }: Props) {
                   <CardContent className="p-4">
                     <div className="flex items-center gap-3">
                       <Avatar className="h-10 w-10 border-2 border-blue-100">
-                        <AvatarImage src={asset.assignedTo.avatar} />
+                        <AvatarImage src={asset.assignedTo.avatar} alt={`${asset.assignedTo.firstName} ${asset.assignedTo.lastName} avatar`} />
                         <AvatarFallback className="bg-blue-50 text-blue-700 text-sm font-medium">
                           {asset.assignedTo.firstName?.[0]}{asset.assignedTo.lastName?.[0]}
                         </AvatarFallback>

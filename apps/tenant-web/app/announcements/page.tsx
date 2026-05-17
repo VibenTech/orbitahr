@@ -214,7 +214,7 @@ function AnnouncementCard({ announcement, canManage, onEdit, onDelete }: Announc
 
         <div className="flex items-center gap-2 pt-1">
           <Avatar className="h-6 w-6 shrink-0">
-            <AvatarImage src={createdBy.avatarUrl ?? undefined} />
+            <AvatarImage src={createdBy.avatarUrl ?? undefined} alt={`${createdBy.firstName} ${createdBy.lastName} avatar`} />
             <AvatarFallback className="text-[10px]">
               {createdBy.firstName[0]}
               {createdBy.lastName[0]}

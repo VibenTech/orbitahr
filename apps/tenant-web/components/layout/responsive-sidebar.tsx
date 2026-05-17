@@ -159,12 +159,26 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           {/* Left Side */}
           <div className="flex items-center space-x-2">
             {/* Mobile Menu Button */}
-            <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="lg:hidden"
+              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            >
               {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
             </Button>
 
             {/* Desktop Sidebar Toggle */}
-            <Button variant="ghost" size="icon" className="hidden lg:flex" onClick={toggleCollapsed}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="hidden lg:flex"
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-expanded={!sidebarCollapsed}
+              onClick={toggleCollapsed}
+            >
               {sidebarCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
             </Button>
 
@@ -216,7 +230,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                     </p>
                   </div>
                   <Avatar className="h-8 w-8 ring-offset-background transition-[box-shadow] group-hover:ring-2 group-hover:ring-primary/30 group-data-[state=open]:ring-2 group-data-[state=open]:ring-primary/30">
-                    <AvatarImage src={user?.avatar || "/placeholder.svg"} />
+                    <AvatarImage src={user?.avatar || "/placeholder.svg"} alt={user ? `${user.firstName} ${user.lastName} avatar` : "User avatar"} />
                     <AvatarFallback>
                       {user?.firstName?.[0]}
                       {user?.lastName?.[0]}
@@ -354,7 +368,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             <div className="p-4 border-t border-border mt-auto">
               <div className="flex items-center gap-3 mb-3">
                 <Avatar className="h-10 w-10">
-                  <AvatarImage src={user?.avatar || "/placeholder.svg"} />
+                  <AvatarImage src={user?.avatar || "/placeholder.svg"} alt={user ? `${user.firstName} ${user.lastName} avatar` : "User avatar"} />
                   <AvatarFallback>
                     {user?.firstName?.[0]}
                     {user?.lastName?.[0]}

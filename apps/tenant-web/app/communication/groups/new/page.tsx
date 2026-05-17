@@ -8,6 +8,7 @@ import { apiClient } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { useEmployees } from "@/lib/hooks/use-employees"
@@ -75,12 +76,12 @@ export default function NewGroupPage() {
         <CardContent className="space-y-4">
           {err && <p className="text-destructive text-sm">{err}</p>}
           <div className="space-y-2">
-            <label className="text-sm font-medium">Name</label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Engineering announcements" />
+            <Label htmlFor="new-group-name">Name</Label>
+            <Input id="new-group-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Engineering announcements" />
           </div>
           <div className="space-y-2">
-            <label className="text-sm font-medium">Description (optional)</label>
-            <Input value={description} onChange={(e) => setDescription(e.target.value)} />
+            <Label htmlFor="new-group-description">Description (optional)</Label>
+            <Input id="new-group-description" value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
           <div className="space-y-2">
             <p className="text-sm font-medium">Members</p>

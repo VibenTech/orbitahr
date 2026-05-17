@@ -5,6 +5,7 @@ import { useParams } from "next/navigation"
 import { useUser } from "@/lib/stores/auth-store"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { apiClient } from "@/lib/api"
 import Link from "next/link"
@@ -19,6 +20,7 @@ export default function DirectChatPage() {
   const [messages, setMessages] = useState<any[]>([])
   const [title, setTitle] = useState(otherUserId)
   const [err, setErr] = useState<string | null>(null)
+  const [isSending, setIsSending] = useState(false)
   const endRef = useRef<HTMLDivElement | null>(null)
 
   const { data: employees = [] } = useEmployees({ limit: 300 })
@@ -56,7 +58,8 @@ export default function DirectChatPage() {
   }, [messages])
 
   const onSend = () => {
-    if (!user || !text.trim() || !otherUserId) return
+    if (!user || !text.trim() || !otherUserId || isSending) return
+    setIsSending(true)
     void apiClient
       .sendCommunicationMessage({ content: text.trim(), receiverId: otherUserId })
       .then((r) => {
@@ -66,6 +69,7 @@ export default function DirectChatPage() {
         } else setErr(r.message || "Send failed")
       })
       .catch(() => setErr("Send failed"))
+      .finally(() => setIsSending(false))
   }
 
   return (
@@ -105,7 +109,11 @@ export default function DirectChatPage() {
           </div>
 
           <div className="mt-3 flex gap-2">
+            <Label htmlFor="direct-chat-message" className="sr-only">
+              Message
+            </Label>
             <Input
+              id="direct-chat-message"
               placeholder="Type a message"
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -113,7 +121,7 @@ export default function DirectChatPage() {
                 if (e.key === "Enter") onSend()
               }}
             />
-            <Button onClick={onSend}>Send</Button>
+            <Button onClick={onSend} disabled={isSending}>Send</Button>
           </div>
         </CardContent>
       </Card>

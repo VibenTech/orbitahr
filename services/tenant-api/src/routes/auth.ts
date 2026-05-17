@@ -62,7 +62,7 @@ router.post(
   authController.acceptInvite,
 );
 
-router.post('/verify-token', authController.verifyToken);
+router.post('/verify-token', authenticateToken, authController.verifyToken);
 
 // ── Protected routes ──────────────────────────────────────────────────────────
 

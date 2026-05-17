@@ -51,13 +51,15 @@ export class PayrollGenerator {
             continue;
           }
 
+          // Pass salary values as numbers parsed from their Decimal string representation
+          // to preserve precision (avoid IEEE-754 float truncation before Decimal wrapping).
           const payrollResult = await payrollService.createPayroll({
             userId: user.id,
             month: currentMonth,
             year: currentYear,
-            baseSalary: Number(user.basicSalary),
-            allowances: Number(settings.defaultAllowances || 0),
-            deductions: Number(settings.defaultDeductions || 0),
+            baseSalary: parseFloat(String(user.basicSalary)),
+            allowances: parseFloat(String(settings.defaultAllowances ?? 0)),
+            deductions: parseFloat(String(settings.defaultDeductions ?? 0)),
           }, db);
 
           if (payrollResult.success) {

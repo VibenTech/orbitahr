@@ -3,6 +3,7 @@
 import { useUser } from "@/lib/stores/auth-store"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
+import { BrandSpinner } from "@/components/ui/brand-spinner"
 import { AdminDashboard } from "@/components/dashboard/admin-dashboard"
 import { EmployeeDashboard } from "@/components/dashboard/employee-dashboard"
 import { HRDashboard } from "@/components/dashboard/hr-dashboard"
@@ -31,7 +32,13 @@ function DashboardContent() {
 export default function DashboardPage() {
   return (
     <ProtectedRoute>
-      <ClientOnly>
+      <ClientOnly
+        fallback={
+          <div className="flex min-h-[40vh] items-center justify-center">
+            <BrandSpinner />
+          </div>
+        }
+      >
         <DashboardContent />
       </ClientOnly>
     </ProtectedRoute>

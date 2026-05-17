@@ -1,4 +1,5 @@
 import { describe, it, expect, mock } from 'bun:test';
+import { Prisma } from '@prisma/tenant-client';
 import { PayrollService } from '../services/payrollService';
 
 function makeDb(overrides: Record<string, any> = {}) {
@@ -116,5 +117,76 @@ describe('PayrollService.getPayrolls — pagination shape', () => {
     expect((result as any).pagination.page).toBe(1);
     expect((result as any).pagination.limit).toBe(10);
     expect((result as any).pagination.totalPages).toBe(1);
+  });
+});
+
+describe('PayrollService.generatePayrollsForCompany', () => {
+  it('returns failure when no eligible employees', async () => {
+    const db = makeDb({
+      user: {
+        ...makeDb().user,
+        findMany: mock(async () => []),
+      },
+    });
+    const result = await service.generatePayrollsForCompany(db);
+    expect(result.success).toBe(false);
+    expect(result.message).toMatch(/No employees/i);
+  });
+
+  it('creates payroll rows for employees missing a row for the period', async () => {
+    const employee = {
+      id: 'e1',
+      firstName: 'A',
+      lastName: 'B',
+      email: 'a@b.com',
+      basicSalary: new Prisma.Decimal(5000),
+      salaryAllowances: [],
+      position: null,
+      department: null,
+    };
+    const create = mock(async ({ data }: any) => ({ id: 'p-new', ...data }));
+    const db = makeDb({
+      user: {
+        ...makeDb().user,
+        findMany: mock(async () => [employee]),
+      },
+      payroll: {
+        ...makeDb().payroll,
+        findMany: mock(async () => []),
+        create,
+      },
+    });
+    const result = await service.generatePayrollsForCompany(db);
+    expect(result.success).toBe(true);
+    expect(create).toHaveBeenCalled();
+    expect((result as any).data.generated).toBe(1);
+  });
+});
+
+describe('PayrollService.processPayrollsForCompany', () => {
+  it('returns failure when no pending payrolls for the payroll period', async () => {
+    const db = makeDb({
+      payroll: {
+        ...makeDb().payroll,
+        updateMany: mock(async () => ({ count: 0 })),
+      },
+    });
+    const result = await service.processPayrollsForCompany(db);
+    expect(result.success).toBe(false);
+    expect(result.message).toMatch(/No pending payrolls/i);
+  });
+
+  it('completes when payrolls transition with no recipients to email', async () => {
+    const db = makeDb({
+      payroll: {
+        ...makeDb().payroll,
+        updateMany: mock(async () => ({ count: 1 })),
+        findMany: mock(async () => []),
+      },
+    });
+    const result = await service.processPayrollsForCompany(db);
+    expect(result.success).toBe(true);
+    expect((result as any).data.processed).toBe(0);
+    expect((result as any).data.emailsSent).toBe(0);
   });
 });

@@ -56,8 +56,9 @@ export class LeaveController {
         leaveTypeId = leaveType.id;
       }
 
+      const isPrivileged = ['HR', 'ADMIN', 'MANAGER'].includes(userRole);
       const leaveData: CreateLeaveRequestData = {
-        userId: req.body.userId || userId, // Allow HR/Admin to create for others
+        userId: isPrivileged ? (req.body.userId || userId) : userId,
         startDate: new Date(req.body.startDate),
         endDate: new Date(req.body.endDate),
         leaveTypeId: leaveTypeId,
@@ -85,7 +86,7 @@ export class LeaveController {
       const limit = parseInt(req.query.limit as string) || 10;
       
       const filters: LeaveFilters = {
-        userId: req.query.userId as string,
+        userId: req.user!.role === 'EMPLOYEE' ? req.user!.userId : req.query.userId as string,
         managerId: req.query.managerId as string,
         leaveTypeId: req.query.type as any,
         status: req.query.status as any,
@@ -224,6 +225,10 @@ export class LeaveController {
       const result = await this.leaveService.getLeaveRequestById(id, getDb(req));
 
       if (result.success) {
+        if (req.user!.role === 'EMPLOYEE' && result.data?.user?.id !== req.user!.userId) {
+          res.status(403).json(errorResponse('Access denied'));
+          return;
+        }
         res.status(200).json(successResponse(result.data, result.message));
       } else {
         res.status(404).json(errorResponse(result.message));

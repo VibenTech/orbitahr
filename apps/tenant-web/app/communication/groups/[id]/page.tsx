@@ -5,6 +5,7 @@ import { useParams } from "next/navigation"
 import { useUser } from "@/lib/stores/auth-store"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { apiClient } from "@/lib/api"
 import Link from "next/link"
@@ -131,7 +132,11 @@ export default function GroupChatPage() {
           </div>
 
           <div className="mt-3 flex gap-2">
+            <Label htmlFor="group-chat-message" className="sr-only">
+              Message
+            </Label>
             <Input
+              id="group-chat-message"
               placeholder="Type a message"
               value={text}
               onChange={(e) => setText(e.target.value)}

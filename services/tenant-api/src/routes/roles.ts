@@ -9,6 +9,7 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import type { PrismaClient } from '@prisma/tenant-client';
 import { authenticateToken, requireAdmin } from '../middleware/auth';
+import { publicServerErrorMessage } from '../utils/publicError';
 
 const router = Router();
 
@@ -80,7 +81,7 @@ router.get('/', authenticateToken, async (req: Request, res: Response): Promise<
 
     res.json({ success: true, data });
   } catch (error) {
-    res.status(500).json({ success: false, message: error instanceof Error ? error.message : 'Failed to fetch roles' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(error, 'Failed to fetch roles') });
   }
 });
 
@@ -102,7 +103,7 @@ router.get('/permissions', authenticateToken, async (req: Request, res: Response
     const permissions = await getDb(req).permission.findMany({ orderBy: [{ group: 'asc' }, { label: 'asc' }] });
     res.json({ success: true, data: permissions });
   } catch (error) {
-    res.status(500).json({ success: false, message: error instanceof Error ? error.message : 'Failed to fetch permissions' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(error, 'Failed to fetch permissions') });
   }
 });
 
@@ -157,7 +158,7 @@ router.post('/', authenticateToken, requireAdmin, async (req: Request, res: Resp
       },
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error instanceof Error ? error.message : 'Failed to create role' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(error, 'Failed to create role') });
   }
 });
 
@@ -248,7 +249,7 @@ router.put('/:id', authenticateToken, requireAdmin, async (req: Request, res: Re
       },
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error instanceof Error ? error.message : 'Failed to update role' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(error, 'Failed to update role') });
   }
 });
 
@@ -334,7 +335,7 @@ router.put('/:id/permissions', authenticateToken, requireAdmin, async (req: Requ
       },
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error instanceof Error ? error.message : 'Failed to update permissions' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(error, 'Failed to update permissions') });
   }
 });
 
@@ -368,7 +369,7 @@ router.delete('/:id', authenticateToken, requireAdmin, async (req: Request, res:
     await db.role.delete({ where: { id } });
     res.json({ success: true, message: 'Role deleted successfully' });
   } catch (error) {
-    res.status(500).json({ success: false, message: error instanceof Error ? error.message : 'Failed to delete role' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(error, 'Failed to delete role') });
   }
 });
 

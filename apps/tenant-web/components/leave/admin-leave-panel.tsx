@@ -17,6 +17,15 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import {
   CheckCircle,
   XCircle,
   Clock,
@@ -114,6 +123,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
   const [selectedLeaveRequest, setSelectedLeaveRequest] = useState<LeaveRequest | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [activeTab, setActiveTab] = useState("all")
+  const [deleteRequestId, setDeleteRequestId] = useState<string | null>(null)
 
   // React Query hooks
   const { 
@@ -159,14 +169,18 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
     }
   }
 
-  const handleDeleteRequest = async (requestId: string) => {
-    const confirmed = window.confirm("Delete this leave request permanently?")
-    if (!confirmed) return
+  const handleDeleteRequest = (requestId: string) => {
+    setDeleteRequestId(requestId)
+  }
 
+  const confirmDeleteRequest = async () => {
+    if (!deleteRequestId) return
     try {
-      await deleteLeaveRequestMutation.mutateAsync(requestId)
+      await deleteLeaveRequestMutation.mutateAsync(deleteRequestId)
     } catch {
       // mutation handles toast errors
+    } finally {
+      setDeleteRequestId(null)
     }
   }
 
@@ -994,6 +1008,23 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
         onClose={handleCloseModal}
         leaveRequest={selectedLeaveRequest}
       />
+
+      <AlertDialog open={deleteRequestId !== null} onOpenChange={(open) => !open && setDeleteRequestId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete leave request?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the leave request. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <Button variant="destructive" onClick={() => void confirmDeleteRequest()}>
+              Delete
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

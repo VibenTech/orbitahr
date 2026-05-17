@@ -187,7 +187,7 @@ function OvertimeRow({ record, isApprover, onApprove, onReject, approving, rejec
         <td className="px-4 py-3">
           <div className="flex items-center gap-2.5">
             <Avatar className="h-7 w-7 flex-shrink-0">
-              {record.user.avatarUrl && <AvatarImage src={record.user.avatarUrl} />}
+              {record.user.avatarUrl && <AvatarImage src={record.user.avatarUrl} alt={`${record.user.firstName} ${record.user.lastName} avatar`} />}
               <AvatarFallback className="text-[11px]">
                 {initials(record.user.firstName, record.user.lastName)}
               </AvatarFallback>

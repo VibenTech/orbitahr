@@ -29,11 +29,30 @@ const DEFAULT_TASKS = [
   { title: 'Return confidential documents', category: 'LEGAL' },
 ];
 
+const OFFBOARDING_LIST_DEFAULT_TAKE = 150;
+const OFFBOARDING_LIST_MAX_TAKE = 500;
+
+function normalizeListTake(raw?: number): number {
+  if (raw === undefined || !Number.isFinite(raw)) return OFFBOARDING_LIST_DEFAULT_TAKE;
+  return Math.min(Math.max(Math.trunc(raw), 1), OFFBOARDING_LIST_MAX_TAKE);
+}
+
 const processListInclude = {
   employee: { select: { id: true, firstName: true, lastName: true, email: true, department: { select: { name: true } } } },
   initiatedBy: { select: { id: true, firstName: true, lastName: true } },
-  tasks: true,
-  exitInterview: true,
+  tasks: {
+    orderBy: { createdAt: 'asc' as const },
+    select: {
+      id: true,
+      title: true,
+      category: true,
+      completedAt: true,
+      dueDate: true,
+      assignedToId: true,
+      assignedTo: { select: { id: true, firstName: true, lastName: true } },
+    },
+  },
+  exitInterview: { select: { id: true, conductedAt: true, rating: true } },
 };
 
 export class OffboardingService {
@@ -60,30 +79,36 @@ export class OffboardingService {
     return { success: true, message: 'Offboarding initiated', data: process };
   }
 
-  async list(prisma: PrismaClient): Promise<ApiResponse<any[]>> {
+  async list(prisma: PrismaClient, opts?: { take?: number }): Promise<ApiResponse<any[]>> {
+    const take = normalizeListTake(opts?.take);
     const rows = await db(prisma).offboardingProcess.findMany({
       orderBy: { createdAt: 'desc' },
       include: processListInclude,
+      take,
     });
     return { success: true, message: 'Offboarding processes', data: rows };
   }
 
   /** Employee self-service: only their own exit process (if any). */
-  async listForEmployee(userId: string, prisma: PrismaClient): Promise<ApiResponse<any[]>> {
+  async listForEmployee(userId: string, prisma: PrismaClient, opts?: { take?: number }): Promise<ApiResponse<any[]>> {
+    const take = normalizeListTake(opts?.take);
     const rows = await db(prisma).offboardingProcess.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' },
       include: processListInclude,
+      take,
     });
     return { success: true, message: 'Offboarding processes', data: rows };
   }
 
   /** Manager view: offboarding for direct reports only. */
-  async listForManager(managerUserId: string, prisma: PrismaClient): Promise<ApiResponse<any[]>> {
+  async listForManager(managerUserId: string, prisma: PrismaClient, opts?: { take?: number }): Promise<ApiResponse<any[]>> {
+    const take = normalizeListTake(opts?.take);
     const rows = await db(prisma).offboardingProcess.findMany({
       where: { employee: { managerId: managerUserId } },
       orderBy: { createdAt: 'desc' },
       include: processListInclude,
+      take,
     });
     return { success: true, message: 'Offboarding processes', data: rows };
   }

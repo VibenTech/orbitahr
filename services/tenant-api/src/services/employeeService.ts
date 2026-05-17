@@ -262,6 +262,9 @@ export class EmployeeService {
     return { success: true, message: 'Departments retrieved successfully', data: departments };
   }
 
+  /** Cap prevents unbounded manager directory responses on large tenants. */
+  private static readonly MANAGER_LIST_MAX = 2000;
+
   async getManagers(db: PrismaClient): Promise<ApiResponse<unknown[]>> {
     const managers = await db.user.findMany({
       where: { role: { in: ['ADMIN', 'MANAGER', 'HR'] }, isActive: true },
@@ -270,6 +273,7 @@ export class EmployeeService {
         department: { select: { id: true, name: true } },
       },
       orderBy: [{ role: 'asc' }, { firstName: 'asc' }],
+      take: EmployeeService.MANAGER_LIST_MAX,
     });
     return { success: true, message: 'Managers retrieved successfully', data: managers };
   }

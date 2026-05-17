@@ -4,6 +4,7 @@ import type { PrismaClient } from '@prisma/tenant-client';
 import { authenticateToken } from '../middleware/auth';
 import { body, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
+import { publicServerErrorMessage } from '../utils/publicError';
 
 const router = Router();
 router.use(authenticateToken);
@@ -35,7 +36,7 @@ router.get('/week', async (req: Request, res: Response): Promise<void> => {
     const totalHours = entries.reduce((s: number, e: any) => s + e.hours, 0);
     res.json({ success: true, data: { entries, totalHours, weekStart: weekStart.toISOString().slice(0, 10), weekEnd: weekEnd.toISOString().slice(0, 10) } });
   } catch (e) {
-    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
   }
 });
 
@@ -56,13 +57,17 @@ router.get('/my', async (req: Request, res: Response): Promise<void> => {
     ]);
     res.json({ success: true, data: entries, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
   } catch (e) {
-    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
   }
 });
 
-// GET /api/timesheets/task/:taskId — all entries for a task
+// GET /api/timesheets/task/:taskId — all entries for a task (MANAGER/HR/ADMIN only)
 router.get('/task/:taskId', async (req: Request, res: Response): Promise<void> => {
   try {
+    if (!['ADMIN', 'HR', 'MANAGER'].includes(req.user!.role)) {
+      res.status(403).json({ success: false, message: 'Access denied' });
+      return;
+    }
     const entries = await (db(req) as any).timeEntry.findMany({
       where: { taskId: req.params.taskId },
       include: { user: { select: { id: true, firstName: true, lastName: true, avatarUrl: true } } },
@@ -71,7 +76,7 @@ router.get('/task/:taskId', async (req: Request, res: Response): Promise<void> =
     const totalHours = entries.reduce((s: number, e: any) => s + e.hours, 0);
     res.json({ success: true, data: { entries, totalHours } });
   } catch (e) {
-    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
   }
 });
 
@@ -87,7 +92,7 @@ router.post('/', validateEntry, async (req: Request, res: Response): Promise<voi
     });
     res.status(201).json({ success: true, data: entry });
   } catch (e) {
-    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
   }
 });
 
@@ -100,7 +105,7 @@ router.put('/:id', [body('hours').isFloat({ min: 0.25, max: 24 }), body('descrip
     });
     res.json({ success: true, data: entry });
   } catch (e) {
-    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
   }
 });
 
@@ -110,7 +115,7 @@ router.delete('/:id', async (req: Request, res: Response): Promise<void> => {
     await (db(req) as any).timeEntry.delete({ where: { id: req.params.id, userId: uid(req) } });
     res.json({ success: true, message: 'Deleted' });
   } catch (e) {
-    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
   }
 });
 

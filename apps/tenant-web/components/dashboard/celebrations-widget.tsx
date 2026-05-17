@@ -68,7 +68,7 @@ export function CelebrationsWidget() {
           items.map((item) => (
             <div key={`${item.id}-${item.type}`} className="flex items-center gap-3">
               <Avatar className="h-9 w-9">
-                <AvatarImage src={item.avatarUrl ?? undefined} />
+                <AvatarImage src={item.avatarUrl ?? undefined} alt={`${item.name} avatar`} />
                 <AvatarFallback className="text-xs">{initials(item.name)}</AvatarFallback>
               </Avatar>
               <div className="flex-1 min-w-0">

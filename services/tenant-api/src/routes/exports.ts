@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import type { PrismaClient } from '@prisma/tenant-client';
 import { authenticateToken, requireHR } from '../middleware/auth';
 import * as exportService from '../services/exportService';
+import { publicServerErrorMessage } from '../utils/publicError';
 
 const router = Router();
 
@@ -38,7 +39,7 @@ router.get('/employees', authenticateToken, requireHR as any, async (req: Reques
   try {
     await exportService.exportEmployees(getFormat(req), res, getDb(req));
   } catch (err) {
-    res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Export failed' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Export failed') });
   }
 });
 
@@ -81,7 +82,7 @@ router.get('/payroll', authenticateToken, requireHR as any, async (req: Request,
       userId: req.query.userId as string | undefined,
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Export failed' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Export failed') });
   }
 });
 
@@ -126,7 +127,7 @@ router.get('/attendance', authenticateToken, requireHR as any, async (req: Reque
       userId: req.query.userId as string | undefined,
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Export failed' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Export failed') });
   }
 });
 
@@ -176,7 +177,7 @@ router.get('/leave', authenticateToken, requireHR as any, async (req: Request, r
       status: req.query.status as string | undefined,
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Export failed' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Export failed') });
   }
 });
 

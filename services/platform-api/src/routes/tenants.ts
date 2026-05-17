@@ -6,6 +6,7 @@ import { masterPrisma, redis } from '../index';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
 import { activeUserSeatUsage, getTenantDb, disconnectTenantDb, invalidateTenantCache } from '@worksyncpro/shared-middleware';
 import type { PlatformJwtPayload } from '@worksyncpro/shared-types';
+import { platformFail, platformOk } from '../utils/platformJson';
 
 const router = Router();
 router.use(requirePlatformAuth);
@@ -30,7 +31,7 @@ router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
       }),
     );
 
-    res.json(enriched);
+    platformOk(res, enriched);
   } catch (err) {
     next(err);
   }
@@ -40,7 +41,7 @@ router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
 router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const tenant = await masterPrisma.tenant.findUnique({ where: { id: req.params['id'] } });
-    if (!tenant) { res.status(404).json({ error: 'Not found' }); return; }
+    if (!tenant) { platformFail(res, 404, 'Not found'); return; }
 
     let stats = { userCount: 0, departmentCount: 0 };
     if (!tenant.deletedAt && tenant.secretsPath) {
@@ -56,7 +57,7 @@ router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
       }
     }
 
-    res.json({ ...tenant, ...stats });
+    platformOk(res, { ...tenant, ...stats });
   } catch (err) {
     next(err);
   }
@@ -75,10 +76,11 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
       slug, name, adminEmail, adminPassword, plan, features: features ?? [],
     }, {
       headers: { 'x-provisioning-secret': process.env['PROVISIONING_SECRET'] },
+      timeout: 30_000,
     });
 
     if (!result.data.success) {
-      res.status(500).json({ error: result.data.error });
+      platformFail(res, 500, result.data.error ?? 'Provision failed');
       return;
     }
 
@@ -86,12 +88,12 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
       await masterPrisma.tenant.update({ where: { slug }, data: { maxUsers } });
     }
 
-    res.status(201).json(result.data);
+    platformOk(res, result.data, 201);
   } catch (err) {
     if (axios.isAxiosError(err)) {
       const status = err.response?.status ?? 500;
       const message = err.response?.data?.error ?? err.response?.data?.message ?? err.message;
-      res.status(status).json({ error: message });
+      platformFail(res, status, String(message));
       return;
     }
     next(err);
@@ -106,7 +108,7 @@ router.put('/:id', async (req: Request, res: Response, next: NextFunction) => {
     };
 
     const tenant = await masterPrisma.tenant.findUnique({ where: { id: req.params['id'] } });
-    if (!tenant) { res.status(404).json({ error: 'Not found' }); return; }
+    if (!tenant) { platformFail(res, 404, 'Not found'); return; }
 
     if (isActive === false && tenant.isActive) {
       await disconnectTenantDb(tenant.slug);
@@ -126,7 +128,7 @@ router.put('/:id', async (req: Request, res: Response, next: NextFunction) => {
 
     await invalidateTenantCache(tenant.slug);
 
-    res.json(updated);
+    platformOk(res, updated);
   } catch (err) {
     next(err);
   }
@@ -136,14 +138,14 @@ router.put('/:id', async (req: Request, res: Response, next: NextFunction) => {
 router.post('/:id/suspend', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const tenant = await masterPrisma.tenant.findUnique({ where: { id: req.params['id'] } });
-    if (!tenant) { res.status(404).json({ error: 'Not found' }); return; }
-    if (tenant.deletedAt) { res.status(409).json({ error: 'Tenant is deleted' }); return; }
+    if (!tenant) { platformFail(res, 404, 'Not found'); return; }
+    if (tenant.deletedAt) { platformFail(res, 409, 'Tenant is deleted'); return; }
 
     await disconnectTenantDb(tenant.slug);
     await invalidateTenantCache(tenant.slug);
     await masterPrisma.tenant.update({ where: { id: tenant.id }, data: { isActive: false } });
 
-    res.json({ success: true, message: `Tenant ${tenant.slug} suspended` });
+    platformOk(res, { message: `Tenant ${tenant.slug} suspended` });
   } catch (err) {
     next(err);
   }
@@ -153,13 +155,13 @@ router.post('/:id/suspend', async (req: Request, res: Response, next: NextFuncti
 router.post('/:id/activate', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const tenant = await masterPrisma.tenant.findUnique({ where: { id: req.params['id'] } });
-    if (!tenant) { res.status(404).json({ error: 'Not found' }); return; }
-    if (tenant.deletedAt) { res.status(409).json({ error: 'Tenant is deleted' }); return; }
+    if (!tenant) { platformFail(res, 404, 'Not found'); return; }
+    if (tenant.deletedAt) { platformFail(res, 409, 'Tenant is deleted'); return; }
 
     await masterPrisma.tenant.update({ where: { id: tenant.id }, data: { isActive: true } });
     await invalidateTenantCache(tenant.slug);
 
-    res.json({ success: true, message: `Tenant ${tenant.slug} activated` });
+    platformOk(res, { message: `Tenant ${tenant.slug} activated` });
   } catch (err) {
     next(err);
   }
@@ -169,18 +171,18 @@ router.post('/:id/activate', async (req: Request, res: Response, next: NextFunct
 router.delete('/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { password } = req.body as { password?: string };
-    if (!password) { res.status(400).json({ error: 'Admin password is required' }); return; }
+    if (!password) { platformFail(res, 400, 'Admin password is required'); return; }
 
     const adminPayload = req.platformAdmin as PlatformJwtPayload;
     const admin = await masterPrisma.platformAdmin.findUnique({ where: { id: adminPayload.adminId } });
-    if (!admin) { res.status(401).json({ error: 'Admin not found' }); return; }
+    if (!admin) { platformFail(res, 401, 'Admin not found'); return; }
 
     const passwordValid = await bcrypt.compare(password, admin.passwordHash);
-    if (!passwordValid) { res.status(401).json({ error: 'Incorrect password' }); return; }
+    if (!passwordValid) { platformFail(res, 401, 'Incorrect password'); return; }
 
     const tenant = await masterPrisma.tenant.findUnique({ where: { id: req.params['id'] } });
-    if (!tenant) { res.status(404).json({ error: 'Not found' }); return; }
-    if (tenant.deletedAt) { res.status(409).json({ error: 'Tenant already deleted' }); return; }
+    if (!tenant) { platformFail(res, 404, 'Not found'); return; }
+    if (tenant.deletedAt) { platformFail(res, 409, 'Tenant already deleted'); return; }
 
     await disconnectTenantDb(tenant.slug);
     await invalidateTenantCache(tenant.slug);
@@ -188,19 +190,20 @@ router.delete('/:id', async (req: Request, res: Response, next: NextFunction) =>
     const deprovisionUrl = `${process.env['PROVISIONING_URL']}/deprovision`;
     const result = await axios.post(deprovisionUrl, { slug: tenant.slug }, {
       headers: { 'x-provisioning-secret': process.env['PROVISIONING_SECRET'] },
+      timeout: 30_000,
     });
 
     if (!result.data.success) {
-      res.status(500).json({ error: result.data.error ?? 'Deprovision failed' });
+      platformFail(res, 500, result.data.error ?? 'Deprovision failed');
       return;
     }
 
-    res.json({ success: true });
+    platformOk(res, { success: true });
   } catch (err) {
     if (axios.isAxiosError(err)) {
       const status = err.response?.status ?? 500;
       const message = err.response?.data?.error ?? err.response?.data?.message ?? err.message;
-      res.status(status).json({ error: message });
+      platformFail(res, status, String(message));
       return;
     }
     next(err);
@@ -219,19 +222,19 @@ router.post('/:id/admin-user', async (req: Request, res: Response, next: NextFun
 
     const trimmedEmail = typeof email === 'string' ? email.trim() : '';
     if (!trimmedEmail || !trimmedEmail.includes('@')) {
-      res.status(400).json({ error: 'Valid email is required' });
+      platformFail(res, 400, 'Valid email is required');
       return;
     }
     if (!password || password.length < 8) {
-      res.status(400).json({ error: 'Password must be at least 8 characters' });
+      platformFail(res, 400, 'Password must be at least 8 characters');
       return;
     }
 
     const tenant = await masterPrisma.tenant.findUnique({ where: { id: req.params['id'] } });
-    if (!tenant) { res.status(404).json({ error: 'Not found' }); return; }
-    if (tenant.deletedAt) { res.status(409).json({ error: 'Tenant is deleted' }); return; }
+    if (!tenant) { platformFail(res, 404, 'Not found'); return; }
+    if (tenant.deletedAt) { platformFail(res, 409, 'Tenant is deleted'); return; }
     if (!tenant.secretsPath) {
-      res.status(400).json({ error: 'Tenant has no database configuration' });
+      platformFail(res, 400, 'Tenant has no database configuration');
       return;
     }
 
@@ -239,14 +242,13 @@ router.post('/:id/admin-user', async (req: Request, res: Response, next: NextFun
 
     const existing = await db.user.findUnique({ where: { email: trimmedEmail } });
     if (existing) {
-      res.status(409).json({ error: 'A user with this email already exists in the tenant' });
+      platformFail(res, 409, 'A user with this email already exists in the tenant');
       return;
     }
 
     const currentSeats = await activeUserSeatUsage(db);
     if (currentSeats >= tenant.maxUsers) {
-      res.status(403).json({
-        error: 'User limit reached',
+      platformFail(res, 403, 'User limit reached', {
         current: currentSeats,
         limit: tenant.maxUsers,
         message: 'Upgrade the tenant plan before adding users',
@@ -279,11 +281,7 @@ router.post('/:id/admin-user', async (req: Request, res: Response, next: NextFun
     });
     await invalidateTenantCache(tenant.slug);
 
-    res.status(201).json({
-      success: true,
-      user,
-      adminEmail: user.email,
-    });
+    platformOk(res, { user, adminEmail: user.email }, 201);
   } catch (err) {
     next(err);
   }
@@ -294,25 +292,25 @@ router.post('/:id/reset-password', async (req: Request, res: Response, next: Nex
   try {
     const { newPassword } = req.body as { newPassword: string };
     if (!newPassword || newPassword.length < 8) {
-      res.status(400).json({ error: 'Password must be at least 8 characters' });
+      platformFail(res, 400, 'Password must be at least 8 characters');
       return;
     }
 
     const tenant = await masterPrisma.tenant.findUnique({ where: { id: req.params['id'] } });
-    if (!tenant) { res.status(404).json({ error: 'Not found' }); return; }
+    if (!tenant) { platformFail(res, 404, 'Not found'); return; }
     if (!tenant.secretsPath) {
-      res.status(400).json({ error: 'Tenant has no database configuration' });
+      platformFail(res, 400, 'Tenant has no database configuration');
       return;
     }
 
     const db = await getTenantDb(tenant.slug, tenant.secretsPath);
     const adminUser = await db.user.findFirst({ where: { role: 'ADMIN', isActive: true } });
-    if (!adminUser) { res.status(404).json({ error: 'No admin user found in tenant' }); return; }
+    if (!adminUser) { platformFail(res, 404, 'No admin user found in tenant'); return; }
 
     const hashed = await bcrypt.hash(newPassword, 12);
     await db.user.update({ where: { id: adminUser.id }, data: { password: hashed } });
 
-    res.json({ success: true, message: `Password updated for ${adminUser.email}` });
+    platformOk(res, { message: `Password updated for ${adminUser.email}` });
   } catch (err) {
     next(err);
   }
@@ -322,15 +320,15 @@ router.post('/:id/reset-password', async (req: Request, res: Response, next: Nex
 router.post('/:id/impersonate', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const tenant = await masterPrisma.tenant.findUnique({ where: { id: req.params['id'] } });
-    if (!tenant) { res.status(404).json({ error: 'Not found' }); return; }
+    if (!tenant) { platformFail(res, 404, 'Not found'); return; }
     if (!tenant.secretsPath) {
-      res.status(400).json({ error: 'Tenant has no database configuration' });
+      platformFail(res, 400, 'Tenant has no database configuration');
       return;
     }
 
     const db = await getTenantDb(tenant.slug, tenant.secretsPath);
     const adminUser = await db.user.findFirst({ where: { role: 'ADMIN', isActive: true } });
-    if (!adminUser) { res.status(404).json({ error: 'No admin user found in tenant' }); return; }
+    if (!adminUser) { platformFail(res, 404, 'No admin user found in tenant'); return; }
 
     const impersonator = (req.platformAdmin as PlatformJwtPayload).email;
     const token = jwt.sign(
@@ -340,12 +338,22 @@ router.post('/:id/impersonate', async (req: Request, res: Response, next: NextFu
         role: adminUser.role,
         tenantSlug: tenant.slug,
         impersonatedBy: impersonator,
+        isImpersonated: true,
       },
       process.env['JWT_SECRET']!,
       { expiresIn: '1h' },
     );
 
-    res.json({
+    console.log(JSON.stringify({
+      level: 'warn',
+      event: 'impersonation_token_issued',
+      impersonator,
+      targetTenant: tenant.slug,
+      targetUser: adminUser.email,
+      timestamp: new Date().toISOString(),
+    }));
+
+    platformOk(res, {
       token,
       tenantUrl: `https://${tenant.subdomain}`,
       adminEmail: adminUser.email,
@@ -362,7 +370,7 @@ router.get('/:id/usage', async (req: Request, res: Response, next: NextFunction)
       where: { id: req.params['id'] },
       select: { slug: true, secretsPath: true },
     });
-    if (!tenant) { res.status(404).json({ error: 'Tenant not found' }); return; }
+    if (!tenant) { platformFail(res, 404, 'Tenant not found'); return; }
 
     const now = new Date();
     const months = Array.from({ length: 3 }, (_, i) => {
@@ -406,7 +414,7 @@ router.get('/:id/usage', async (req: Request, res: Response, next: NextFunction)
       activeUsers  = uc;
     }
 
-    res.json({ currentMonth: current, apiCallsThisMonth: apiCallsNow, loginsThisMonth: loginsNow, storageBytes, activeUsers, featureUsage, history });
+    platformOk(res, { currentMonth: current, apiCallsThisMonth: apiCallsNow, loginsThisMonth: loginsNow, storageBytes, activeUsers, featureUsage, history });
   } catch (err) {
     next(err);
   }

@@ -8,6 +8,15 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -32,6 +41,7 @@ import {
   Archive,
   Trash2,
 } from "lucide-react"
+import { BrandSpinner } from "@/components/ui/brand-spinner"
 import Link from "next/link"
 import { useUser } from "@/lib/stores/auth-store"
 import { useRouter } from "next/navigation"
@@ -66,14 +76,16 @@ export default function ProjectsPage() {
   const [editDeptName, setEditDeptName] = useState("")
   const [editDeptDescription, setEditDeptDescription] = useState("")
   const [isDeptSubmitting, setIsDeptSubmitting] = useState(false)
+  const [deptConfirm, setDeptConfirm] = useState<{ type: "archive" | "delete"; dept: Department } | null>(null)
+  const [initialLoad, setInitialLoad] = useState(true)
 
   useEffect(() => {
-    apiClient.getDepartments().then((res) => {
-      if (res.success && res.data) setDepartments(res.data)
-    })
-    apiClient.getProjects({ limit: 100 }).then((res) => {
-      if (res.success && res.data) setProjects(res.data as Project[])
-    })
+    Promise.all([apiClient.getDepartments(), apiClient.getProjects({ limit: 100 })])
+      .then(([deptRes, projRes]) => {
+        if (deptRes.success && deptRes.data) setDepartments(deptRes.data)
+        if (projRes.success && projRes.data) setProjects(projRes.data as Project[])
+      })
+      .finally(() => setInitialLoad(false))
   }, [])
 
   const isEmployee = user?.role === "EMPLOYEE"
@@ -123,16 +135,25 @@ export default function ProjectsPage() {
 
   const handleArchiveDept = async (dept: Department, e: React.MouseEvent) => {
     e.stopPropagation()
-    if (!confirm(`Archive "${dept.name}"? It will be hidden from active spaces.`)) return
-    const res = await apiClient.updateDepartment(dept.id, { isActive: false })
-    if (res.success) await reloadDepartments()
+    setDeptConfirm({ type: "archive", dept })
   }
 
-  const handleDeleteDept = async (dept: Department, e: React.MouseEvent) => {
+  const handleDeleteDept = (dept: Department, e: React.MouseEvent) => {
     e.stopPropagation()
-    if (!confirm(`Delete "${dept.name}"? This cannot be undone.`)) return
-    const res = await apiClient.deleteDepartment(dept.id)
-    if (res.success) await reloadDepartments()
+    setDeptConfirm({ type: "delete", dept })
+  }
+
+  const confirmDeptAction = async () => {
+    if (!deptConfirm) return
+    const { type, dept } = deptConfirm
+    if (type === "archive") {
+      const res = await apiClient.updateDepartment(dept.id, { isActive: false })
+      if (res.success) await reloadDepartments()
+    } else {
+      const res = await apiClient.deleteDepartment(dept.id)
+      if (res.success) await reloadDepartments()
+    }
+    setDeptConfirm(null)
   }
 
   const handleCreateProject = async () => {
@@ -168,6 +189,12 @@ export default function ProjectsPage() {
 
   return (
     <div className="space-y-4 md:space-y-6">
+      {initialLoad ? (
+        <div className="flex justify-center py-24">
+          <BrandSpinner />
+        </div>
+      ) : (
+        <>
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex-1 min-w-0">
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight wrap-break-word">Project Management</h1>
@@ -296,6 +323,35 @@ export default function ProjectsPage() {
         )}
       </div>
 
+      <AlertDialog
+        open={deptConfirm !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeptConfirm(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {deptConfirm?.type === "delete" ? "Delete space?" : "Archive space?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {deptConfirm?.type === "delete"
+                ? `Delete "${deptConfirm.dept.name}"? This cannot be undone.`
+                : `Archive "${deptConfirm?.dept.name ?? ""}"? It will be hidden from active spaces.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <Button
+              variant={deptConfirm?.type === "delete" ? "destructive" : "default"}
+              onClick={() => void confirmDeptAction()}
+            >
+              {deptConfirm?.type === "delete" ? "Delete" : "Archive"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       {/* Edit Department Dialog */}
       <Dialog open={showEditDept} onOpenChange={(open) => { if (!isDeptSubmitting) setShowEditDept(open) }}>
         <DialogContent className="sm:max-w-md">
@@ -419,6 +475,8 @@ export default function ProjectsPage() {
           </div>
         </DialogContent>
       </Dialog>
+        </>
+      )}
     </div>
   )
 }

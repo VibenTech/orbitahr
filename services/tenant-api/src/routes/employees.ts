@@ -5,6 +5,7 @@ import { authenticateToken, requireAdmin, requireHR, requireRole, requireSelfOrM
 import { UserRole } from '../types';
 import { body, param, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
+import { publicServerErrorMessage } from '../utils/publicError';
 
 const router = Router();
 const employeeController = new EmployeeController();
@@ -488,7 +489,10 @@ router.get('/upcoming-celebrations', authenticateToken, async (req, res) => {
     const db = req.db as any;
     const days = Math.min(90, parseInt(req.query.days as string) || 30);
     const users = await db.user.findMany({
-      where: { isActive: true },
+      where: {
+        isActive: true,
+        OR: [{ dateOfBirth: { not: null } }, { hireDate: { not: null } }],
+      },
       select: { id: true, firstName: true, lastName: true, avatarUrl: true, dateOfBirth: true, hireDate: true, department: { select: { name: true } } },
     });
 
@@ -514,7 +518,10 @@ router.get('/upcoming-celebrations', authenticateToken, async (req, res) => {
     results.sort((a, b) => a.daysAway - b.daysAway);
     res.json({ success: true, data: results });
   } catch (e) {
-    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed to fetch celebrations' });
+    res.status(500).json({
+      success: false,
+      message: publicServerErrorMessage(e, 'Failed to fetch celebrations'),
+    });
   }
 });
 
@@ -609,7 +616,14 @@ router.get('/:id', authenticateToken, requireSelfOrManagerAccess, validateEmploy
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
-router.put('/:id', authenticateToken, requireHR, validateEmployeeId, validateUpdateEmployee, employeeController.updateEmployee);
+const requireAdminForRoleChange: RequestHandler = (req, res, next) => {
+  if (req.body.role !== undefined && req.user?.role !== 'ADMIN') {
+    res.status(403).json({ success: false, message: 'Only ADMIN can change employee roles' });
+    return;
+  }
+  next();
+};
+router.put('/:id', authenticateToken, requireHR, validateEmployeeId, validateUpdateEmployee, requireAdminForRoleChange, employeeController.updateEmployee);
 
 /**
  * @swagger

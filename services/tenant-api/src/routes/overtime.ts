@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { authenticateToken } from '../middleware/auth';
 import { body } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
+import { publicServerErrorMessage } from '../utils/publicError';
 
 const router = Router();
 router.use(authenticateToken);
@@ -90,7 +91,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
 
     res.json({ success: true, data: records, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
   } catch (e) {
-    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
   }
 });
 
@@ -115,7 +116,7 @@ router.get('/stats', async (req: Request, res: Response): Promise<void> => {
     ]);
     res.json({ success: true, data: { pending, approved, rejected } });
   } catch (e) {
-    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
   }
 });
 
@@ -144,7 +145,7 @@ router.post('/:id/approve', [body('notes').optional().isString(), validateReques
     });
     res.json({ success: true, data: updated });
   } catch (e) {
-    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
   }
 });
 
@@ -173,7 +174,7 @@ router.post('/:id/reject', [body('notes').optional().isString(), validateRequest
     });
     res.json({ success: true, data: updated });
   } catch (e) {
-    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
   }
 });
 

@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { authenticateToken, requireHR } from '../middleware/auth';
 import { body } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
+import { publicServerErrorMessage } from '../utils/publicError';
 
 const router = Router();
 router.use(authenticateToken);
@@ -37,7 +38,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     ]);
     res.json({ success: true, data: items, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
   } catch (e) {
-    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
   }
 });
 
@@ -69,7 +70,7 @@ router.post('/', [
     });
     res.status(201).json({ success: true, data: encashment });
   } catch (e) {
-    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
   }
 });
 
@@ -94,7 +95,7 @@ router.post('/:id/approve', requireHR as any, [body('reviewNotes').optional().is
     });
     res.json({ success: true, data: updated });
   } catch (e) {
-    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
   }
 });
 
@@ -107,7 +108,7 @@ router.post('/:id/reject', requireHR as any, [body('reviewNotes').optional().isS
     });
     res.json({ success: true, data: updated });
   } catch (e) {
-    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
   }
 });
 
@@ -119,7 +120,7 @@ router.delete('/:id', async (req: Request, res: Response): Promise<void> => {
     await db(req).leaveEncashment.delete({ where: { id: req.params.id } });
     res.json({ success: true, message: 'Request cancelled' });
   } catch (e) {
-    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
   }
 });
 

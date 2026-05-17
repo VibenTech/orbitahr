@@ -4,6 +4,7 @@ import type { PrismaClient } from '@prisma/tenant-client';
 import { authenticateToken, requireHR } from '../middleware/auth';
 import { body, param } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
+import { publicServerErrorMessage } from '../utils/publicError';
 
 const router = Router();
 
@@ -53,7 +54,7 @@ router.get('/', authenticateToken, async (req: Request, res: Response): Promise<
 
     res.json({ success: true, data: items, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
   } catch (e) {
-    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed to fetch announcements' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to fetch announcements') });
   }
 });
 
@@ -75,7 +76,7 @@ router.post('/', authenticateToken, requireHR as any, validateAnnouncement, asyn
     });
     res.status(201).json({ success: true, data: item });
   } catch (e) {
-    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed to create announcement' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to create announcement') });
   }
 });
 
@@ -95,7 +96,7 @@ router.put('/:id', authenticateToken, requireHR as any, [param('id').isUUID(), .
     });
     res.json({ success: true, data: item });
   } catch (e) {
-    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed to update announcement' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to update announcement') });
   }
 });
 
@@ -106,7 +107,7 @@ router.delete('/:id', authenticateToken, requireHR as any, async (req: Request, 
     await db.announcement.delete({ where: { id: req.params.id } });
     res.json({ success: true, message: 'Announcement deleted' });
   } catch (e) {
-    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed to delete announcement' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to delete announcement') });
   }
 });
 

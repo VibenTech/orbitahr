@@ -2,6 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import axios from 'axios';
 import { masterPrisma } from '../index';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
+import { platformFail, platformOk } from '../utils/platformJson';
 
 const router = Router();
 router.use(requirePlatformAuth);
@@ -24,7 +25,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
       }),
     ]);
 
-    res.json({ data: items, pagination: { page: parseInt(page), limit: parseInt(limit), total } });
+    platformOk(res, { data: items, pagination: { page: parseInt(page), limit: parseInt(limit), total } });
   } catch (err) {
     next(err);
   }
@@ -34,8 +35,8 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
 router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const item = await masterPrisma.demoRequest.findUnique({ where: { id: req.params['id'] } });
-    if (!item) { res.status(404).json({ error: 'Not found' }); return; }
-    res.json(item);
+    if (!item) { platformFail(res, 404, 'Not found'); return; }
+    platformOk(res, item);
   } catch (err) {
     next(err);
   }
@@ -49,7 +50,7 @@ router.put('/:id', async (req: Request, res: Response, next: NextFunction) => {
       where: { id: req.params['id'] },
       data: { ...(status && { status: status as never }), ...(notes !== undefined && { notes }) },
     });
-    res.json(updated);
+    platformOk(res, updated);
   } catch (err) {
     next(err);
   }
@@ -63,7 +64,7 @@ router.post('/:id/convert', async (req: Request, res: Response, next: NextFuncti
     };
 
     const demoReq = await masterPrisma.demoRequest.findUnique({ where: { id: req.params['id'] } });
-    if (!demoReq) { res.status(404).json({ error: 'Demo request not found' }); return; }
+    if (!demoReq) { platformFail(res, 404, 'Demo request not found'); return; }
 
     const provisionUrl = `${process.env['PROVISIONING_URL']}/provision`;
     const result = await axios.post(provisionUrl, {
@@ -74,7 +75,7 @@ router.post('/:id/convert', async (req: Request, res: Response, next: NextFuncti
     });
 
     if (!result.data.success) {
-      res.status(500).json({ error: result.data.error });
+      platformFail(res, 500, result.data.error ?? 'Provision failed');
       return;
     }
 
@@ -83,12 +84,12 @@ router.post('/:id/convert', async (req: Request, res: Response, next: NextFuncti
       data: { status: 'CONVERTED', convertedTenantId: result.data.tenantId },
     });
 
-    res.json(result.data);
+    platformOk(res, result.data);
   } catch (err) {
     if (axios.isAxiosError(err)) {
       const status = err.response?.status ?? 500;
       const message = err.response?.data?.error ?? err.response?.data?.message ?? err.message;
-      res.status(status).json({ error: message });
+      platformFail(res, status, String(message));
       return;
     }
     next(err);

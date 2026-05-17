@@ -2,6 +2,7 @@ import PDFDocument from 'pdfkit';
 import type { Response } from 'express';
 import type { PrismaClient } from '@prisma/tenant-client';
 import { AnalyticsService } from './analyticsService';
+import { publicServerErrorMessage } from '../utils/publicError';
 
 // ── CSV helpers ────────────────────────────────────────────────────────────────
 
@@ -250,7 +251,10 @@ export async function exportAnalyticsReport(
 ): Promise<void> {
   const result = await new AnalyticsService().getDashboard(db);
   if (!result.success || !result.data) {
-    res.status(500).json({ success: false, message: result.message ?? 'Failed to load analytics' });
+    res.status(500).json({
+      success: false,
+      message: publicServerErrorMessage(new Error((result as { message?: string }).message ?? ''), 'Failed to load analytics'),
+    });
     return;
   }
   const d = result.data;

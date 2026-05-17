@@ -5,6 +5,7 @@ import { auditService } from '../services/auditService';
 import { config } from '../config/server';
 import type { CreateUserRequest, LoginRequest } from '../types';
 import { redis } from '../lib/redis';
+import { publicServerErrorMessage } from '../utils/publicError';
 
 const authService = new AuthService();
 
@@ -69,7 +70,7 @@ export class AuthController {
   // POST /api/auth/logout
   async logout(req: Request, res: Response): Promise<void> {
     try {
-      const rawToken: string | undefined = req.cookies?.[REFRESH_COOKIE];
+      const rawToken: string | undefined = req.cookies?.[REFRESH_COOKIE] ?? req.body?.refreshToken;
       if (rawToken) {
         await authService.revokeRefreshToken(rawToken, getDb(req));
       }
@@ -119,7 +120,7 @@ export class AuthController {
       const data = await authService.getMyData(req.user!.userId, getDb(req));
       res.json({ success: true, data });
     } catch (error) {
-      res.status(500).json({ success: false, message: error instanceof Error ? error.message : 'Export failed' });
+      res.status(500).json({ success: false, message: publicServerErrorMessage(error, 'Export failed') });
     }
   }
 
@@ -129,7 +130,7 @@ export class AuthController {
       const result = await authService.eraseMyData(req.user!.userId, getDb(req));
       res.json({ success: true, message: result.message });
     } catch (error) {
-      res.status(500).json({ success: false, message: error instanceof Error ? error.message : 'Erasure failed' });
+      res.status(500).json({ success: false, message: publicServerErrorMessage(error, 'Erasure failed') });
     }
   }
 
@@ -166,7 +167,7 @@ export class AuthController {
       // Always 200 — never reveal whether email exists
       res.json({ success: true, message: 'If that email is registered, a reset link has been sent' });
     } catch (error) {
-      res.status(500).json({ success: false, message: error instanceof Error ? error.message : 'Failed to process request' });
+      res.status(500).json({ success: false, message: publicServerErrorMessage(error, 'Failed to process request') });
     }
   }
 

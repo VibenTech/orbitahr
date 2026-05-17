@@ -4,6 +4,7 @@ import { randomUUID } from 'crypto';
 import { authenticateToken, requireHR } from '../middleware/auth';
 import { body, param } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
+import { publicServerErrorMessage } from '../utils/publicError';
 
 const router = Router();
 
@@ -27,7 +28,7 @@ router.get('/', async (_req: Request, res: Response): Promise<void> => {
   } catch (e) {
     res.status(500).json({
       success: false,
-      message: e instanceof Error ? e.message : 'Failed to load succession data',
+      message: publicServerErrorMessage(e, 'Failed to load succession data'),
     });
   }
 });
@@ -67,7 +68,7 @@ router.post(
       }
       res.status(500).json({
         success: false,
-        message: e instanceof Error ? e.message : 'Failed to create candidate',
+        message: publicServerErrorMessage(e, 'Failed to create candidate'),
       });
     }
   },

@@ -4,6 +4,7 @@ import { body } from 'express-validator';
 import { authenticateToken } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 import * as contractTemplateService from '../services/contractTemplateService';
+import { publicHttpErrorMessage, publicServerErrorMessage } from '../utils/publicError';
 
 const router = Router();
 router.use(authenticateToken);
@@ -25,7 +26,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     const templates = await contractTemplateService.listTemplates(getDb(req));
     res.json({ success: true, data: templates });
   } catch (e) {
-    res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
   }
 });
 
@@ -40,7 +41,11 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
     res.json({ success: true, data: template });
   } catch (e) {
     const err = e as Error & { status?: number };
-    res.status(err.status ?? 500).json({ success: false, message: err.message ?? 'Failed' });
+    const status = err.status ?? 500;
+    res.status(status).json({
+      success: false,
+      message: publicHttpErrorMessage(e, status, 'Failed'),
+    });
   }
 });
 
@@ -71,7 +76,7 @@ router.post(
       );
       res.status(201).json({ success: true, data: template });
     } catch (e) {
-      res.status(500).json({ success: false, message: e instanceof Error ? e.message : 'Failed' });
+      res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
     }
   },
 );
@@ -105,7 +110,11 @@ router.put(
       res.json({ success: true, data: template });
     } catch (e) {
       const err = e as Error & { status?: number };
-      res.status(err.status ?? 500).json({ success: false, message: err.message ?? 'Failed' });
+      const status = err.status ?? 500;
+      res.status(status).json({
+        success: false,
+        message: publicHttpErrorMessage(e, status, 'Failed'),
+      });
     }
   },
 );
@@ -121,7 +130,11 @@ router.delete('/:id', async (req: Request, res: Response): Promise<void> => {
     res.json({ success: true, message: 'Template deleted' });
   } catch (e) {
     const err = e as Error & { status?: number };
-    res.status(err.status ?? 500).json({ success: false, message: err.message ?? 'Failed' });
+    const status = err.status ?? 500;
+    res.status(status).json({
+      success: false,
+      message: publicHttpErrorMessage(e, status, 'Failed'),
+    });
   }
 });
 
@@ -143,7 +156,11 @@ router.post('/:templateId/generate/:employeeId', async (req: Request, res: Respo
     res.status(201).json(result);
   } catch (e) {
     const err = e as Error & { status?: number };
-    res.status(err.status ?? 500).json({ success: false, message: err.message ?? 'Failed' });
+    const status = err.status ?? 500;
+    res.status(status).json({
+      success: false,
+      message: publicHttpErrorMessage(e, status, 'Failed'),
+    });
   }
 });
 

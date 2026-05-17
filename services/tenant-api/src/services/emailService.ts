@@ -28,7 +28,13 @@ class EmailService {
   private async send(to: string, subject: string, html: string): Promise<void> {
     try {
       const client = this.getClient();
-      const result = await client.emails.send({ from: config.resendFromEmail, to, subject, html });
+      const timeout = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Email send timed out after 10s')), 10_000),
+      );
+      const result = await Promise.race([
+        client.emails.send({ from: config.resendFromEmail, to, subject, html }),
+        timeout,
+      ]);
       ensureResendSuccess(result, '[emailService]');
     } catch (err) {
       console.error('[emailService] Failed to send email:', err);

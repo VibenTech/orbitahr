@@ -5,6 +5,7 @@ import { useDebounce } from "@/lib/hooks/use-debounce"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -237,10 +238,13 @@ export default function EmployeesPage() {
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             {/* Search */}
             <div className="space-y-2">
-              <label className="text-sm font-medium">Search</label>
+              <Label htmlFor="employee-filter-search" className="text-sm font-medium">
+                Search
+              </Label>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
                 <Input
+                  id="employee-filter-search"
                   placeholder="Search employees..."
                   value={searchTerm}
                   onChange={(e) => handleSearch(e.target.value)}
@@ -251,9 +255,11 @@ export default function EmployeesPage() {
 
             {/* Department Filter */}
             <div className="space-y-2">
-              <label className="text-sm font-medium">Department</label>
+              <Label htmlFor="employee-filter-department" className="text-sm font-medium">
+                Department
+              </Label>
               <Select value={selectedDepartment} onValueChange={(value) => handleFilterChange('department', value)}>
-                <SelectTrigger>
+                <SelectTrigger id="employee-filter-department">
                   <SelectValue placeholder="All Departments" />
                 </SelectTrigger>
                 <SelectContent>
@@ -269,9 +275,11 @@ export default function EmployeesPage() {
 
             {/* Role Filter */}
             <div className="space-y-2">
-              <label className="text-sm font-medium">Role</label>
+              <Label htmlFor="employee-filter-role" className="text-sm font-medium">
+                Role
+              </Label>
               <Select value={selectedRole} onValueChange={(value) => handleFilterChange('role', value)}>
-                <SelectTrigger>
+                <SelectTrigger id="employee-filter-role">
                   <SelectValue placeholder="All Roles" />
                 </SelectTrigger>
                 <SelectContent>
@@ -286,9 +294,11 @@ export default function EmployeesPage() {
 
             {/* Status Filter */}
             <div className="space-y-2">
-              <label className="text-sm font-medium">Status</label>
+              <Label htmlFor="employee-filter-status" className="text-sm font-medium">
+                Status
+              </Label>
               <Select value={selectedStatus} onValueChange={(value) => handleFilterChange('status', value)}>
-                <SelectTrigger>
+                <SelectTrigger id="employee-filter-status">
                   <SelectValue placeholder="All Status" />
                 </SelectTrigger>
                 <SelectContent>
@@ -368,7 +378,7 @@ export default function EmployeesPage() {
                       <TableCell>
                         <div className="flex items-center space-x-3">
                           <Avatar className="h-8 w-8">
-                            <AvatarImage src={employee.avatar} />
+                            <AvatarImage src={employee.avatar} alt={`${employee.firstName} ${employee.lastName} avatar`} />
                             <AvatarFallback>
                               {employee.firstName[0]}{employee.lastName[0]}
                             </AvatarFallback>
@@ -439,6 +449,13 @@ export default function EmployeesPage() {
                                 : employee.role === 'ADMIN' && activeAdmins.length <= 1
                                   ? 'Cannot delete the last admin'
                                   : undefined
+                            }
+                            aria-label={
+                              employee.id === user?.id
+                                ? 'You cannot delete your own account'
+                                : employee.role === 'ADMIN' && activeAdmins.length <= 1
+                                  ? 'Cannot delete the last admin'
+                                  : `Delete employee ${employee.firstName} ${employee.lastName}`
                             }
                           >
                             {deleteEmployeeMutation.isPending && employeeToDelete?.id === employee.id ? (

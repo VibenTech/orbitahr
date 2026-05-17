@@ -2,13 +2,11 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-if (process.env.NODE_ENV === 'production') {
-  if (!process.env.JWT_SECRET?.trim()) {
-    throw new Error('JWT_SECRET environment variable is required in production');
-  }
-  if (!process.env.JWT_REFRESH_SECRET?.trim() && !process.env.JWT_SECRET?.trim()) {
-    throw new Error('JWT_REFRESH_SECRET environment variable is required in production');
-  }
+if (!process.env.JWT_SECRET?.trim()) {
+  throw new Error('JWT_SECRET environment variable is required');
+}
+if (!process.env.JWT_REFRESH_SECRET?.trim()) {
+  throw new Error('JWT_REFRESH_SECRET environment variable is required');
 }
 
 export const config = {
@@ -20,9 +18,9 @@ export const config = {
   databaseUrl: process.env.DATABASE_URL || '',
 
   // JWT — access token short-lived; refresh token rotated on every use
-  jwtSecret: process.env.JWT_SECRET || 'dev-only-jwt-secret',
+  jwtSecret: process.env.JWT_SECRET!,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '15m',
-  jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET || 'dev-only-refresh-secret',
+  jwtRefreshSecret: process.env.JWT_REFRESH_SECRET!,
   jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
 
   // MinIO (S3-compatible)

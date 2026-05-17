@@ -18,6 +18,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Label } from "@/components/ui/label"
+import { BrandSpinner } from "@/components/ui/brand-spinner"
 
 type Thread = {
   peerId: string
@@ -32,6 +34,7 @@ export default function CommunicationHome() {
   const [threads, setThreads] = useState<Thread[]>([])
   const [groups, setGroups] = useState<any[]>([])
   const [loadErr, setLoadErr] = useState<string | null>(null)
+  const [initialLoading, setInitialLoading] = useState(true)
   const [peerPick, setPeerPick] = useState<string>("")
 
   const { data: allEmployees = [] } = useEmployees({ limit: 200 })
@@ -43,20 +46,29 @@ export default function CommunicationHome() {
     return map
   }, [allEmployees])
 
-  const load = () => {
-    setLoadErr(null)
-    void apiClient.listCommunicationThreads().then((r) => {
-      if (r.success && Array.isArray(r.data)) setThreads(r.data as Thread[])
-      else setLoadErr(r.message || "Could not load conversations")
-    })
-    void apiClient.getCommunicationGroups().then((r) => {
-      if (r.success && Array.isArray(r.data)) setGroups(r.data)
-      else setLoadErr(r.message || "Could not load groups")
-    }).catch(() => setLoadErr("Could not load groups"))
-  }
-
   useEffect(() => {
-    load()
+    setLoadErr(null)
+    let pending = 2
+    const done = () => {
+      pending -= 1
+      if (pending <= 0) setInitialLoading(false)
+    }
+    void apiClient
+      .listCommunicationThreads()
+      .then((r) => {
+        if (r.success && Array.isArray(r.data)) setThreads(r.data as Thread[])
+        else setLoadErr(r.message || "Could not load conversations")
+      })
+      .catch(() => setLoadErr("Could not load conversations"))
+      .finally(done)
+    void apiClient
+      .getCommunicationGroups()
+      .then((r) => {
+        if (r.success && Array.isArray(r.data)) setGroups(r.data)
+        else setLoadErr(r.message || "Could not load groups")
+      })
+      .catch(() => setLoadErr("Could not load groups"))
+      .finally(done)
   }, [])
 
   const filteredDirect = threads.filter((d) => {
@@ -76,6 +88,13 @@ export default function CommunicationHome() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
+      {initialLoading ? (
+        <div className="flex flex-col items-center justify-center py-24 gap-2">
+          <BrandSpinner />
+          <p className="text-sm text-muted-foreground">Loading conversations…</p>
+        </div>
+      ) : (
+        <>
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Communication</h1>
@@ -98,9 +117,12 @@ export default function CommunicationHome() {
           <CardTitle className="text-base">Start a direct message</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2 items-end">
-          <div className="flex-1 min-w-[200px]">
+          <div className="flex-1 min-w-[200px] space-y-2">
+            <Label htmlFor="comm-peer-select" className="text-sm font-medium">
+              Teammate
+            </Label>
             <Select value={peerPick || undefined} onValueChange={setPeerPick}>
-              <SelectTrigger>
+              <SelectTrigger id="comm-peer-select">
                 <SelectValue placeholder="Choose teammate" />
               </SelectTrigger>
               <SelectContent>
@@ -118,6 +140,16 @@ export default function CommunicationHome() {
         </CardContent>
       </Card>
 
+      <div className="space-y-2">
+        <Label htmlFor="comm-search">Search direct messages and groups</Label>
+        <Input
+          id="comm-search"
+          placeholder="Filter lists…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Card>
           <CardHeader className="flex-row items-center justify-between">
@@ -125,9 +157,7 @@ export default function CommunicationHome() {
               <MessageCircle className="w-5 h-5" /> Direct messages
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <Input placeholder="Search DMs" value={query} onChange={(e) => setQuery(e.target.value)} />
-            <div className="space-y-2">
+          <CardContent className="space-y-2">
               {filteredDirect.length === 0 && (
                 <p className="text-sm text-muted-foreground">No direct conversations yet</p>
               )}
@@ -169,7 +199,6 @@ export default function CommunicationHome() {
                   </Link>
                 )
               })}
-            </div>
           </CardContent>
         </Card>
 
@@ -179,16 +208,10 @@ export default function CommunicationHome() {
               <Users className="w-5 h-5" /> Groups & channels
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <Input
-              placeholder="Search groups"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            <div className="space-y-2">
-              {filteredGroups.length === 0 && (
-                <p className="text-sm text-muted-foreground">No groups yet</p>
-              )}
+          <CardContent className="space-y-2">
+            {filteredGroups.length === 0 && (
+              <p className="text-sm text-muted-foreground">No groups yet</p>
+            )}
               {filteredGroups.map((g: any) => (
                 <Link
                   key={g.id}
@@ -206,10 +229,11 @@ export default function CommunicationHome() {
                   </div>
                 </Link>
               ))}
-            </div>
           </CardContent>
         </Card>
       </div>
+        </>
+      )}
     </div>
   )
 }

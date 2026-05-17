@@ -16,6 +16,7 @@ import type { Request } from 'express';
 import { logApiError } from './lib/logger';
 import { requestIdMiddleware } from './middleware/requestId';
 import { config } from './config/server';
+import { publicServerErrorMessage } from './utils/publicError';
 import { setupSwagger } from './config/swagger';
 import { generalLimiter } from './middleware/rateLimiting';
 
@@ -179,7 +180,7 @@ app.get('/health', async (_req, res) => {
     res.status(503).json({
       success: false,
       message: 'Health check failed',
-      error: err instanceof Error ? err.message : 'Unknown error',
+      error: publicServerErrorMessage(err, 'Unknown error'),
     });
   }
 });

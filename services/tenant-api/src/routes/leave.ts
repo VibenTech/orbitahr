@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { LeaveController } from '../controllers/leaveController';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requireHR, requireAdmin } from '../middleware/auth';
 import { body, param, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 
@@ -398,7 +398,7 @@ router.get('/requests/:id', authenticateToken, validateLeaveRequestId, leaveCont
  *               $ref: '#/components/schemas/Error'
  */
 router.put('/requests/:id', authenticateToken, validateLeaveRequestId, validateUpdateLeaveRequest, leaveController.updateLeaveRequest);
-router.delete('/requests/:id', authenticateToken, validateLeaveRequestId, leaveController.deleteLeaveRequest);
+router.delete('/requests/:id', authenticateToken, requireAdmin, validateLeaveRequestId, leaveController.deleteLeaveRequest);
 
 /**
  * @swagger

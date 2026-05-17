@@ -90,8 +90,13 @@ export class DashboardService {
 
       const today = new Date(); today.setHours(0, 0, 0, 0);
       const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
-      const todayAttendance = await db.attendance.count({ where: { checkIn: { gte: today, lt: tomorrow } } });
-      const attendanceRate = totalEmployees > 0 ? Math.round((todayAttendance / totalEmployees) * 100) : 0;
+      const todaysAttendanceRows = await db.attendance.findMany({
+        where: { checkIn: { gte: today, lt: tomorrow } },
+        select: { userId: true },
+      });
+      const uniqueAttendeesToday = new Set(todaysAttendanceRows.map((r) => r.userId)).size;
+      const attendanceRate =
+        totalEmployees > 0 ? Math.round((uniqueAttendeesToday / totalEmployees) * 100) : 0;
 
       const now = new Date();
       const currentMonth = now.getMonth() + 1;
@@ -117,10 +122,6 @@ export class DashboardService {
         orderBy: { name: 'asc' },
       });
 
-      const todaysAttendanceRows = await db.attendance.findMany({
-        where: { checkIn: { gte: today, lt: tomorrow } },
-        select: { userId: true },
-      });
       const attendeeIds = [...new Set(todaysAttendanceRows.map((r) => r.userId))];
       const attendees =
         attendeeIds.length === 0

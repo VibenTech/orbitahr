@@ -37,7 +37,7 @@ export default function TermsOfServicePage() {
             </Button>
             <h1 className="text-4xl font-bold mb-4">Terms of Service</h1>
             <p className="text-muted-foreground text-lg">
-              Last updated: {new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+              Last updated: May 17, 2026
             </p>
           </div>
 

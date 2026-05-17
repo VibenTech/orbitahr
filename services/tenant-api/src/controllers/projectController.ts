@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { ProjectService } from '../services/projectService';
 import { getDb } from '../utils/getDb';
+import { publicServerErrorMessage } from '../utils/publicError';
 
 const projectService = new ProjectService();
 
@@ -44,7 +45,7 @@ export class ProjectController {
         pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
       });
     } catch (err) {
-      res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+      res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Internal server error') });
     }
   };
 
@@ -54,7 +55,7 @@ export class ProjectController {
       const result = await projectService.createProject(req.body, createdById, getDb(req));
       res.status(result.success ? 201 : 400).json(result);
     } catch (err) {
-      res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+      res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Internal server error') });
     }
   };
 
@@ -73,7 +74,7 @@ export class ProjectController {
       const result = await projectService.getProjects(page, limit, filters, getDb(req));
       res.json(result);
     } catch (err) {
-      res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+      res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Internal server error') });
     }
   };
 
@@ -82,7 +83,7 @@ export class ProjectController {
       const result = await projectService.getProjectById(req.params['id'] as string, getDb(req));
       res.status(result.success ? 200 : 404).json(result);
     } catch (err) {
-      res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+      res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Internal server error') });
     }
   };
 
@@ -91,7 +92,7 @@ export class ProjectController {
       const result = await projectService.updateProject(req.params['id'] as string, req.body, getDb(req));
       res.status(result.success ? 200 : 404).json(result);
     } catch (err) {
-      res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+      res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Internal server error') });
     }
   };
 
@@ -113,7 +114,7 @@ export class ProjectController {
       }
       res.status(result.success ? 200 : 404).json(result);
     } catch (err) {
-      res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+      res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Internal server error') });
     }
   };
 
@@ -132,7 +133,7 @@ export class ProjectController {
       }
       res.status(result.success ? 200 : 404).json(result);
     } catch (err) {
-      res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+      res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Internal server error') });
     }
   };
 
@@ -141,7 +142,7 @@ export class ProjectController {
       const result = await projectService.deleteProject(req.params['id'] as string, getDb(req));
       res.status(result.success ? 200 : 404).json(result);
     } catch (err) {
-      res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+      res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Internal server error') });
     }
   };
 
@@ -152,7 +153,7 @@ export class ProjectController {
       const result = await projectService.addProjectMember(projectId, { userId, role }, getDb(req));
       res.status(result.success ? 200 : 400).json(result);
     } catch (err) {
-      res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+      res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Internal server error') });
     }
   };
 
@@ -163,7 +164,7 @@ export class ProjectController {
       const result = await projectService.removeProjectMember(projectId, userId, getDb(req));
       res.status(result.success ? 200 : 400).json(result);
     } catch (err) {
-      res.status(500).json({ success: false, message: err instanceof Error ? err.message : 'Internal server error' });
+      res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Internal server error') });
     }
   };
 }

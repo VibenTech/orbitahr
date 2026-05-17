@@ -164,7 +164,9 @@ export default function NewEmployeePage() {
         break
       
       case 4: // Review
-        // No validation needed for review step
+        if (formData.password.trim() && formData.password.trim().length < 8) {
+          newErrors.password = 'Password must be at least 8 characters, or leave blank to auto-generate'
+        }
         break
     }
 
@@ -189,6 +191,8 @@ export default function NewEmployeePage() {
     if (!step1Valid) { setCurrentStep(1); return }
     if (!step2Valid) { setCurrentStep(2); return }
     if (!step3Valid) { setCurrentStep(3); return }
+    const step4Valid = validateStep(4)
+    if (!step4Valid) { setCurrentStep(4); return }
 
     try {
       const employeeData = {
@@ -830,7 +834,12 @@ export default function NewEmployeePage() {
                   onChange={(e) => handleInputChange('password', e.target.value)}
                   placeholder="Leave blank to auto-generate a secure temporary password"
                   minLength={8}
+                  aria-invalid={!!errors.password}
+                  className={errors.password ? 'border-destructive' : undefined}
                 />
+                {errors.password && (
+                  <p className="text-sm text-destructive">{errors.password}</p>
+                )}
                 <p className="text-xs text-muted-foreground">
                   If left blank, the server generates a random temporary password (user should reset on first login or use your invite flow).
                 </p>

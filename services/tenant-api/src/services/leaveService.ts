@@ -1,6 +1,13 @@
 import { PrismaClient, Prisma, LeaveStatus } from '@prisma/tenant-client';
 import type { ApiResponse, PaginatedResponse } from '../types';
 import { NotificationService } from './notificationService';
+import { calculateDaysRequested, getPublicHolidaysInRange } from './leaveComputation';
+import {
+  fetchLeaveApprovalPolicy,
+  canApproveAtLevel,
+  canRejectAtLevel,
+  getNextApprovalStatus,
+} from './leaveApprovalFlow';
 
 const notificationService = new NotificationService();
 
@@ -36,12 +43,6 @@ export interface LeaveFilters {
 
 export interface ApprovalData {
   comments?: string;
-}
-
-interface LeaveApprovalPolicy {
-  requireManagerLeaveApproval: boolean;
-  requireHrLeaveApproval: boolean;
-  requireAdminLeaveApproval: boolean;
 }
 
 export class LeaveService {
@@ -88,7 +89,7 @@ export class LeaveService {
         }
       }
 
-      const publicHolidays = await this.getPublicHolidaysInRange(db, data.startDate, data.endDate);
+      const publicHolidays = await getPublicHolidaysInRange(db, data.startDate, data.endDate);
       if (data.isHalfDay && publicHolidays.length > 0) {
         return {
           success: false,
@@ -96,7 +97,7 @@ export class LeaveService {
         };
       }
 
-      let daysRequested = this.calculateDaysRequested(data.startDate, data.endDate, data.isHalfDay);
+      let daysRequested = calculateDaysRequested(data.startDate, data.endDate, data.isHalfDay);
       if (!data.isHalfDay && publicHolidays.length > 0) {
         const chargeable = daysRequested - publicHolidays.length;
         if (chargeable < 1) {
@@ -569,7 +570,7 @@ export class LeaveService {
 
       // Calculate new days requested if dates changed
       const daysRequested = data.startDate && data.endDate 
-        ? this.calculateDaysRequested(data.startDate, data.endDate, data.isHalfDay)
+        ? calculateDaysRequested(data.startDate, data.endDate, data.isHalfDay)
         : existingLeave.daysRequested;
 
       const updateData: Prisma.LeaveRequestUpdateInput = {
@@ -703,19 +704,18 @@ export class LeaveService {
         };
       }
 
-      // Restore leave balance if the request had already been fully approved.
-      if (leaveRequest.status === 'APPROVED') {
-        await this.updateEmployeeLeaveBalance(
-          leaveRequest.userId,
-          leaveRequest.leaveTypeId,
-          leaveRequest.daysRequested,
-          'restore',
-          db
-        );
-      }
-
-      await db.leaveRequest.delete({
-        where: { id: leaveRequestId }
+      // Restore leave balance and delete the request atomically.
+      await db.$transaction(async (tx) => {
+        if (leaveRequest.status === 'APPROVED') {
+          await this.updateEmployeeLeaveBalance(
+            leaveRequest.userId,
+            leaveRequest.leaveTypeId,
+            leaveRequest.daysRequested,
+            'restore',
+            tx as unknown as PrismaClient,
+          );
+        }
+        await tx.leaveRequest.delete({ where: { id: leaveRequestId } });
       });
 
       return {
@@ -747,7 +747,8 @@ export class LeaveService {
           }
         },
         include: {
-          user: true
+          user: true,
+          leaveType: { select: { name: true } },
         }
       });
 
@@ -758,11 +759,11 @@ export class LeaveService {
         };
       }
 
-      const approvalPolicy = await this.getLeaveApprovalPolicy(db);
+      const approvalPolicy = await fetchLeaveApprovalPolicy(db);
 
       // Check if approver has permission to approve at current level
       const employeeHasManager = Boolean(leaveRequest.user.managerId);
-      const canApprove = this.canApproveAtLevel(
+      const canApprove = canApproveAtLevel(
         leaveRequest.status,
         approverRole,
         employeeHasManager,
@@ -776,7 +777,7 @@ export class LeaveService {
       }
 
       // Determine next status and update fields
-      const nextStatus = this.getNextApprovalStatus(
+      const nextStatus = getNextApprovalStatus(
         leaveRequest.status,
         approverRole,
         employeeHasManager,
@@ -841,7 +842,7 @@ export class LeaveService {
           const { user } = updatedLeave as any;
           const start = leaveRequest.startDate.toDateString();
           const end = leaveRequest.endDate.toDateString();
-          emailService.sendLeaveApproved(user.email, user.firstName, leaveRequest.leaveTypeId, start, end).catch(() => null);
+          emailService.sendLeaveApproved(user.email, user.firstName, leaveRequest.leaveType?.name ?? leaveRequest.leaveTypeId, start, end).catch(() => null);
         }).catch((err) => console.warn('[email] sendLeaveApproved failed:', err));
 
         notificationService.create(leaveRequest.userId, 'Leave request approved', 'Your leave request has been approved.', db).catch(() => {});
@@ -879,7 +880,8 @@ export class LeaveService {
         include: {
           user: {
             select: { managerId: true }
-          }
+          },
+          leaveType: { select: { name: true } },
         }
       });
 
@@ -890,11 +892,11 @@ export class LeaveService {
         };
       }
 
-      const approvalPolicy = await this.getLeaveApprovalPolicy(db);
+      const approvalPolicy = await fetchLeaveApprovalPolicy(db);
 
       // Check if rejector has permission to reject at current level
       const employeeHasManager = Boolean(leaveRequest.user.managerId);
-      const canReject = this.canRejectAtLevel(
+      const canReject = canRejectAtLevel(
         leaveRequest.status,
         rejectorRole,
         employeeHasManager,
@@ -954,7 +956,7 @@ export class LeaveService {
       import('../services/emailService').then(({ emailService }) => {
         const { user } = updatedLeave as any;
         emailService.sendLeaveRejected(
-          user.email, user.firstName, leaveRequest.leaveTypeId,
+          user.email, user.firstName, leaveRequest.leaveType?.name ?? leaveRequest.leaveTypeId,
           leaveRequest.startDate.toDateString(), leaveRequest.endDate.toDateString(), rejectionReason,
         ).catch(() => null);
       }).catch(() => null);
@@ -1023,113 +1025,6 @@ export class LeaveService {
         error: error instanceof Error ? error.message : 'Unknown error'
       };
     }
-  }
-
-  // Helper methods
-  private calculateDaysRequested(startDate: Date, endDate: Date, isHalfDay?: boolean): number {
-    const timeDiff = endDate.getTime() - startDate.getTime();
-    const daysDiff = Math.ceil(timeDiff / (1000 * 3600 * 24)) + 1; // +1 to include both start and end dates
-    
-    if (isHalfDay) {
-      return 0.5;
-    }
-    
-    return daysDiff;
-  }
-
-  private canApproveAtLevel(
-    currentStatus: LeaveStatus,
-    approverRole: string,
-    employeeHasManager: boolean,
-    policy: LeaveApprovalPolicy,
-  ): boolean {
-    const nextRole = this.getNextRequiredApproverRole(currentStatus, employeeHasManager, policy);
-    return nextRole === approverRole;
-  }
-
-  private canRejectAtLevel(
-    currentStatus: LeaveStatus,
-    rejectorRole: string,
-    employeeHasManager: boolean,
-    policy: LeaveApprovalPolicy,
-  ): boolean {
-    const nextRole = this.getNextRequiredApproverRole(currentStatus, employeeHasManager, policy);
-    return nextRole === rejectorRole;
-  }
-
-  private getNextApprovalStatus(
-    currentStatus: LeaveStatus,
-    approverRole: string,
-    employeeHasManager: boolean,
-    policy: LeaveApprovalPolicy,
-  ): LeaveStatus {
-    const stages = this.getApprovalStages(employeeHasManager, policy);
-    const roleIndex = stages.indexOf(approverRole);
-    if (roleIndex === -1) return currentStatus;
-
-    const isFinalApproval = roleIndex === stages.length - 1;
-    if (isFinalApproval) return 'APPROVED';
-
-    if (approverRole === 'MANAGER') return 'MANAGER_APPROVED';
-    if (approverRole === 'HR') return 'HR_APPROVED';
-    return currentStatus;
-  }
-
-  private getApprovalStages(employeeHasManager: boolean, policy: LeaveApprovalPolicy): string[] {
-    const stages: string[] = [];
-    if (policy.requireManagerLeaveApproval && employeeHasManager) stages.push('MANAGER');
-    if (policy.requireHrLeaveApproval) stages.push('HR');
-    if (policy.requireAdminLeaveApproval) stages.push('ADMIN');
-    return stages;
-  }
-
-  private getNextRequiredApproverRole(
-    currentStatus: LeaveStatus,
-    employeeHasManager: boolean,
-    policy: LeaveApprovalPolicy,
-  ): string | null {
-    const stages = this.getApprovalStages(employeeHasManager, policy);
-    if (stages.length === 0) return null;
-
-    if (currentStatus === 'PENDING') return stages[0] ?? null;
-
-    if (currentStatus === 'MANAGER_APPROVED') {
-      return stages.includes('HR') ? 'HR' : stages.includes('ADMIN') ? 'ADMIN' : null;
-    }
-
-    if (currentStatus === 'HR_APPROVED') {
-      return stages.includes('ADMIN') ? 'ADMIN' : null;
-    }
-
-    return null;
-  }
-
-  private async getLeaveApprovalPolicy(db: PrismaClient): Promise<LeaveApprovalPolicy> {
-    const rules = await db.attendanceRules.findFirst({
-      select: {
-        requireManagerLeaveApproval: true,
-        requireHrLeaveApproval: true,
-        requireAdminLeaveApproval: true,
-      },
-    });
-
-    return {
-      requireManagerLeaveApproval: rules?.requireManagerLeaveApproval ?? true,
-      requireHrLeaveApproval: rules?.requireHrLeaveApproval ?? true,
-      requireAdminLeaveApproval: rules?.requireAdminLeaveApproval ?? false,
-    };
-  }
-
-  private async getPublicHolidaysInRange(db: PrismaClient, startDate: Date, endDate: Date): Promise<any[]> {
-    return await db.publicHoliday.findMany({
-      where: {
-
-        date: {
-          gte: startDate,
-          lte: endDate
-        }
-      }
-    });
   }
 
   async bulkApproveLeaveRequests(
@@ -1227,8 +1122,14 @@ export class LeaveService {
     const cancelled: string[] = [];
     const errors: { id: string; error: string }[] = [];
 
+    const fetchedLeaves = await db.leaveRequest.findMany({ where: { id: { in: leaveRequestIds } } });
+    const leaveMap = new Map(fetchedLeaves.map((l) => [l.id, l]));
+
+    type CancelEntry = { id: string; leave: (typeof fetchedLeaves)[0] };
+    const toCancel: CancelEntry[] = [];
+
     for (const id of leaveRequestIds) {
-      const leave = await db.leaveRequest.findUnique({ where: { id } });
+      const leave = leaveMap.get(id);
       if (!leave) { errors.push({ id, error: 'Not found' }); continue; }
 
       const canCancel =
@@ -1239,20 +1140,26 @@ export class LeaveService {
       if (!canCancel) { errors.push({ id, error: 'Not authorized to cancel this request' }); continue; }
       if (leave.status === 'CANCELLED') { errors.push({ id, error: 'Already cancelled' }); continue; }
 
-      await db.$transaction(async (tx) => {
-        await tx.leaveRequest.update({ where: { id }, data: { status: 'CANCELLED' } });
+      toCancel.push({ id, leave });
+    }
 
-        if (leave.status === 'APPROVED' || leave.status === 'HR_APPROVED') {
-          await this.updateEmployeeLeaveBalance(
-            leave.userId,
-            leave.leaveTypeId,
-            (leave as any).daysRequested,
-            'restore',
-            tx as any
-          );
+    if (toCancel.length > 0) {
+      await db.$transaction(async (tx) => {
+        for (const { id, leave } of toCancel) {
+          await tx.leaveRequest.update({ where: { id }, data: { status: 'CANCELLED' } });
+
+          if (leave.status === 'APPROVED' || leave.status === 'HR_APPROVED') {
+            await this.updateEmployeeLeaveBalance(
+              leave.userId,
+              leave.leaveTypeId,
+              (leave as any).daysRequested,
+              'restore',
+              tx as any
+            );
+          }
+          cancelled.push(id);
         }
       });
-      cancelled.push(id);
     }
 
     return {
@@ -1399,45 +1306,51 @@ export class LeaveService {
   ): Promise<void> {
     try {
       const currentYear = new Date().getFullYear();
-      
-      const balance = await db.employeeLeaveBalance.findUnique({
-        where: {
-          userId_leaveTypeId_year: {
+      const daysDecimal = new Prisma.Decimal(days);
+
+      // Use atomic increment/decrement via Prisma's update with relative operators
+      // to avoid a read-modify-write race condition under concurrent approvals.
+      // remainingDays is always derived as totalDays - usedDays; we update it
+      // symmetrically so it stays consistent.
+      if (operation === 'deduct') {
+        const result = await (db as any).employeeLeaveBalance.updateMany({
+          where: {
             userId,
             leaveTypeId,
-            year: currentYear
-          }
+            year: currentYear,
+            remainingDays: { gte: Math.round(Number(daysDecimal)) }, // guard: enough balance remains
+          },
+          data: {
+            usedDays: { increment: Math.round(Number(daysDecimal)) },
+            remainingDays: { decrement: Math.round(Number(daysDecimal)) },
+          },
+        });
+        if (result.count === 0) {
+          console.error(`Leave balance deduction failed (insufficient balance or not found) for user ${userId}, leaveType ${leaveTypeId}, year ${currentYear}`);
         }
-      });
-
-      if (!balance) {
-        console.error(`No leave balance found for user ${userId}, leave type ${leaveTypeId}, year ${currentYear}`);
-        return;
-      }
-
-      let newUsedDays =
-        operation === 'deduct'
-          ? new Prisma.Decimal(balance.usedDays).plus(new Prisma.Decimal(days))
-          : new Prisma.Decimal(balance.usedDays).minus(new Prisma.Decimal(days));
-      if (operation === 'restore' && newUsedDays.lessThan(0)) {
-        newUsedDays = new Prisma.Decimal(0);
-      }
-
-      const newRemainingDays = new Prisma.Decimal(balance.totalDays).minus(newUsedDays);
-
-      await db.employeeLeaveBalance.update({
-        where: {
-          userId_leaveTypeId_year: {
-            userId,
-            leaveTypeId,
-            year: currentYear
-          }
-        },
-        data: {
-          usedDays: Math.round(Number(newUsedDays)),
-          remainingDays: Math.round(Number(newRemainingDays)),
+      } else {
+        // restore: clamp so usedDays never goes below 0
+        const balance = await db.employeeLeaveBalance.findUnique({
+          where: { userId_leaveTypeId_year: { userId, leaveTypeId, year: currentYear } },
+        });
+        if (!balance) {
+          console.error(`No leave balance found for user ${userId}, leave type ${leaveTypeId}, year ${currentYear}`);
+          return;
         }
-      });
+        const restoreAmount = Math.min(
+          Math.round(Number(daysDecimal)),
+          Math.round(Number(balance.usedDays)),
+        );
+        if (restoreAmount > 0) {
+          await (db as any).employeeLeaveBalance.updateMany({
+            where: { userId, leaveTypeId, year: currentYear },
+            data: {
+              usedDays: { decrement: restoreAmount },
+              remainingDays: { increment: restoreAmount },
+            },
+          });
+        }
+      }
 
       console.log(`Updated leave balance for user ${userId}: ${operation} ${days} days`);
     } catch (error) {

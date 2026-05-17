@@ -12,7 +12,8 @@ describe('OffboardingService listForManager', () => {
     expect(findMany).toHaveBeenCalled();
     const firstInvocation = findMany.mock.calls[0] as [unknown] | undefined;
     expect(firstInvocation).toBeDefined();
-    const arg = firstInvocation![0] as { where: unknown };
+    const arg = firstInvocation![0] as { where: unknown; take?: number };
     expect(arg.where).toEqual({ employee: { managerId: 'mgr-9' } });
+    expect(arg.take).toBe(150);
   });
 });

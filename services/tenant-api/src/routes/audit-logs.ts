@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import type { PrismaClient } from '@prisma/tenant-client';
 import { authenticateToken, requireHR } from '../middleware/auth';
+import { publicServerErrorMessage } from '../utils/publicError';
 
 const router = Router();
 
@@ -84,11 +85,12 @@ router.get('/', authenticateToken, requireHR as any, async (req: Request, res: R
 
     res.json({
       success: true,
+      message: 'Audit logs retrieved',
       data: logs,
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error instanceof Error ? error.message : 'Failed to fetch audit logs' });
+    res.status(500).json({ success: false, message: publicServerErrorMessage(error, 'Failed to fetch audit logs') });
   }
 });
 

@@ -76,7 +76,7 @@ export function EmployeePayrollPanel() {
   const [filterYear, setFilterYear] = useState(new Date().getFullYear().toString())
 
   // Fetch user's own payrolls only
-  const { data: payrollsData, isLoading: payrollsLoading } = useUserPayrolls(user?.id || "", {
+  const { data: payrollsData, isLoading: payrollsLoading, isError: payrollsError, error: payrollsErr, refetch } = useUserPayrolls(user?.id || "", {
     status: filterStatus === "all" ? undefined : filterStatus,
     month: filterMonth && filterMonth !== "all" ? parseInt(filterMonth) : undefined,
     year: filterYear ? parseInt(filterYear) : undefined,
@@ -149,6 +149,19 @@ export function EmployeePayrollPanel() {
           <BrandSpinner />
           <p className="mt-2 text-muted-foreground">Loading your payroll data...</p>
         </div>
+      </div>
+    )
+  }
+
+  if (payrollsError) {
+    const msg = payrollsErr instanceof Error ? payrollsErr.message : "Could not load payroll data."
+    return (
+      <div className="flex flex-col items-center justify-center gap-4 rounded-lg border border-destructive/30 bg-destructive/5 px-6 py-12 text-center max-w-md mx-auto">
+        <AlertCircle className="h-10 w-10 text-destructive shrink-0" />
+        <p className="text-sm text-destructive font-medium">{msg}</p>
+        <Button variant="outline" type="button" onClick={() => void refetch()}>
+          Try again
+        </Button>
       </div>
     )
   }

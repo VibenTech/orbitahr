@@ -14,10 +14,20 @@ const masterPrisma = new PrismaClient({
 
 function generateSecurePassword(length: number): string {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
-  const bytes = require('crypto').randomBytes(length);
-  return Array.from(bytes as Buffer)
-    .map((b: number) => chars[b % chars.length])
-    .join('');
+  // Rejection-sampling: discard bytes that fall in the modulo-biased tail so that
+  // every character in chars has an exactly equal probability of being selected.
+  // The unbiased ceiling is floor(256 / chars.length) * chars.length.
+  const unbiasedCeiling = Math.floor(256 / chars.length) * chars.length;
+  const result: string[] = [];
+  while (result.length < length) {
+    const bytes = require('crypto').randomBytes(length * 2) as Buffer;
+    for (const b of bytes) {
+      if (b >= unbiasedCeiling) continue; // reject biased byte
+      result.push(chars[b % chars.length]);
+      if (result.length === length) break;
+    }
+  }
+  return result.join('');
 }
 
 function validateSlug(slug: string): void {
@@ -86,7 +96,9 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
     if ((dbCheck.rowCount ?? 0) > 0) throw new Error(`Database already exists: ${dbName}`);
 
     // ── STEP 2: Create Postgres DB and user ──────────────
-    await pgClient.query(`CREATE USER "${dbUser}" WITH PASSWORD '${dbPassword}'`);
+    // Use dollar-quoting to safely embed the password without SQL injection risk,
+    // regardless of what special characters the generated password contains.
+    await pgClient.query(`CREATE USER "${dbUser}" WITH PASSWORD $password$${dbPassword}$password$`);
     await pgClient.query(`CREATE DATABASE "${dbName}" OWNER "${dbUser}"`);
     await pgClient.query(`GRANT ALL PRIVILEGES ON DATABASE "${dbName}" TO "${dbUser}"`);
     await pgClient.end();

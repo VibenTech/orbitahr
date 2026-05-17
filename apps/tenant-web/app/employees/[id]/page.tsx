@@ -553,7 +553,7 @@ export default function EmployeeProfilePage() {
             <CardContent className="pt-6">
               <div className="flex flex-col items-center space-y-4">
                 <Avatar className="h-24 w-24">
-                  <AvatarImage src={employee.avatar} />
+                  <AvatarImage src={employee.avatar} alt={`${employee.firstName} ${employee.lastName} avatar`} />
                   <AvatarFallback className="text-lg">
                     {employee.firstName[0]}{employee.lastName[0]}
                   </AvatarFallback>

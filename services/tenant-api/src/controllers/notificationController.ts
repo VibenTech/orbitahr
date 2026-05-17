@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import type { PrismaClient } from '@prisma/tenant-client';
 import { NotificationService } from '../services/notificationService';
 import { sendResponse } from '../utils/response';
+import { publicHttpErrorMessage, publicServerErrorMessage } from '../utils/publicError';
 
 const notificationService = new NotificationService();
 
@@ -27,11 +28,7 @@ export class NotificationController {
       const result = await notificationService.listForUser(userId, getDb(req), page, limit);
       sendResponse(res, 200, 'Notifications retrieved successfully', result);
     } catch (error) {
-      sendResponse(
-        res,
-        500,
-        error instanceof Error ? error.message : 'Failed to list notifications',
-      );
+      sendResponse(res, 500, publicServerErrorMessage(error, 'Failed to list notifications'));
     }
   };
 
@@ -47,7 +44,8 @@ export class NotificationController {
       sendResponse(res, 200, 'Notification marked as read', { id });
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Failed to update notification';
-      sendResponse(res, msg === 'Notification not found' ? 404 : 500, msg);
+      const status = msg === 'Notification not found' ? 404 : 500;
+      sendResponse(res, status, publicHttpErrorMessage(error, status, 'Failed to update notification'));
     }
   };
 
@@ -61,11 +59,7 @@ export class NotificationController {
       await notificationService.markAllRead(userId, getDb(req));
       sendResponse(res, 200, 'All notifications marked as read');
     } catch (error) {
-      sendResponse(
-        res,
-        500,
-        error instanceof Error ? error.message : 'Failed to mark all as read',
-      );
+      sendResponse(res, 500, publicServerErrorMessage(error, 'Failed to mark all as read'));
     }
   };
 
@@ -81,7 +75,8 @@ export class NotificationController {
       sendResponse(res, 200, 'Notification deleted', { id });
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Failed to delete notification';
-      sendResponse(res, msg === 'Notification not found' ? 404 : 500, msg);
+      const status = msg === 'Notification not found' ? 404 : 500;
+      sendResponse(res, status, publicHttpErrorMessage(error, status, 'Failed to delete notification'));
     }
   };
 }

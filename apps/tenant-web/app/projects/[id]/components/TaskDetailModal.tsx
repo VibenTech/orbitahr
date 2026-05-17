@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -564,6 +565,13 @@ export function TaskDetailModal({
   const [showTagsEditor, setShowTagsEditor] = useState(false)
   const [descriptionDraft, setDescriptionDraft] = useState("")
   const [tagsDraft, setTagsDraft] = useState("")
+  const [showSubtaskDialog, setShowSubtaskDialog] = useState(false)
+  const [subtaskTitleInput, setSubtaskTitleInput] = useState("")
+  const [showTitleDialog, setShowTitleDialog] = useState(false)
+  const [titleEditDraft, setTitleEditDraft] = useState("")
+  const [showTimeDialog, setShowTimeDialog] = useState(false)
+  const [timeSpentDraft, setTimeSpentDraft] = useState("")
+  const [timeEstimateDraft, setTimeEstimateDraft] = useState("")
 
   const hydrateTask = useCallback((incoming: RawTask | null) => {
     if (!incoming) return null
@@ -715,11 +723,54 @@ export function TaskDetailModal({
   }
 
   const addSubtask = () => {
-    const title = window.prompt("Subtask title")
-    if (!title?.trim()) return
-    const nextSubtasks = [...taskMeta.subtasks, { id: crypto.randomUUID(), title: title.trim(), completed: false }]
+    setSubtaskTitleInput("")
+    setShowSubtaskDialog(true)
+  }
+
+  const confirmAddSubtask = () => {
+    if (!subtaskTitleInput.trim()) return
+    const nextSubtasks = [
+      ...taskMeta.subtasks,
+      { id: crypto.randomUUID(), title: subtaskTitleInput.trim(), completed: false },
+    ]
     setTaskMeta((prev) => ({ ...prev, subtasks: nextSubtasks }))
     save({ taskMeta: { ...taskMeta, subtasks: nextSubtasks } })
+    setShowSubtaskDialog(false)
+  }
+
+  const confirmTitleEdit = () => {
+    const next = titleEditDraft.trim()
+    if (!next || !localTask || next === localTask.title) {
+      setShowTitleDialog(false)
+      return
+    }
+    setLocalTask((prev) => (prev ? { ...prev, title: next } : prev))
+    save({ title: next })
+    setShowTitleDialog(false)
+  }
+
+  const confirmTimeTracking = () => {
+    const spentNumber =
+      timeSpentDraft.trim() === "" ? taskMeta.actualHours : Number(timeSpentDraft)
+    const estimateNumber =
+      timeEstimateDraft.trim() === "" ? taskMeta.estimatedHours : Number(timeEstimateDraft)
+    if (
+      (timeSpentDraft.trim() !== "" && Number.isNaN(spentNumber)) ||
+      (timeEstimateDraft.trim() !== "" && Number.isNaN(estimateNumber))
+    ) {
+      return
+    }
+    save({
+      taskMeta: {
+        ...taskMeta,
+        actualHours: spentNumber == null || timeSpentDraft.trim() === "" ? taskMeta.actualHours : Number(spentNumber),
+        estimatedHours:
+          estimateNumber == null || timeEstimateDraft.trim() === ""
+            ? taskMeta.estimatedHours
+            : Number(estimateNumber),
+      },
+    })
+    setShowTimeDialog(false)
   }
 
   const openDescriptionEditor = () => {
@@ -762,11 +813,8 @@ export function TaskDetailModal({
             <h1
               className="cursor-text text-xl font-bold leading-tight text-foreground"
               onDoubleClick={() => {
-                const next = window.prompt("Task title", localTask.title)
-                if (next && next.trim() && next.trim() !== localTask.title) {
-                  setLocalTask((prev) => (prev ? { ...prev, title: next.trim() } : prev))
-                  save({ title: next.trim() })
-                }
+                setTitleEditDraft(localTask.title)
+                setShowTitleDialog(true)
               }}
             >
               {localTask.title}
@@ -895,18 +943,9 @@ export function TaskDetailModal({
                 type="button"
                 className="w-full rounded-md border border-border bg-surface-raised px-2.5 py-2 text-left"
                 onClick={() => {
-                  const spent = window.prompt("Spent hours", trackedValue)
-                  const estimate = window.prompt("Estimate hours", estimateValue)
-                  const spentNumber = spent === null || spent.trim() === "" ? taskMeta.actualHours : Number(spent)
-                  const estimateNumber = estimate === null || estimate.trim() === "" ? taskMeta.estimatedHours : Number(estimate)
-                  if ((spent !== null && Number.isNaN(spentNumber)) || (estimate !== null && Number.isNaN(estimateNumber))) return
-                  save({
-                    taskMeta: {
-                      ...taskMeta,
-                      actualHours: spentNumber == null ? null : Number(spentNumber),
-                      estimatedHours: estimateNumber == null ? null : Number(estimateNumber),
-                    },
-                  })
+                  setTimeSpentDraft(trackedValue)
+                  setTimeEstimateDraft(estimateValue)
+                  setShowTimeDialog(true)
                 }}
               >
                 <div className="flex items-center justify-between text-xs">
@@ -1016,6 +1055,104 @@ export function TaskDetailModal({
               >
                 Save
               </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showSubtaskDialog} onOpenChange={setShowSubtaskDialog}>
+        <DialogContent className="max-w-md bg-card">
+          <DialogTitle>Add subtask</DialogTitle>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="subtask-title">Title</Label>
+              <Input
+                id="subtask-title"
+                value={subtaskTitleInput}
+                onChange={(e) => setSubtaskTitleInput(e.target.value)}
+                placeholder="Subtask title"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault()
+                    confirmAddSubtask()
+                  }
+                }}
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setShowSubtaskDialog(false)}>
+                Cancel
+              </Button>
+              <Button onClick={confirmAddSubtask} disabled={!subtaskTitleInput.trim()}>
+                Add
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showTitleDialog} onOpenChange={setShowTitleDialog}>
+        <DialogContent className="max-w-md bg-card">
+          <DialogTitle>Edit task title</DialogTitle>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="task-title-edit">Title</Label>
+              <Input
+                id="task-title-edit"
+                value={titleEditDraft}
+                onChange={(e) => setTitleEditDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault()
+                    confirmTitleEdit()
+                  }
+                }}
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setShowTitleDialog(false)}>
+                Cancel
+              </Button>
+              <Button onClick={confirmTitleEdit} disabled={!titleEditDraft.trim()}>
+                Save
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showTimeDialog} onOpenChange={setShowTimeDialog}>
+        <DialogContent className="max-w-md bg-card">
+          <DialogTitle>Time tracking</DialogTitle>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="time-spent">Spent hours</Label>
+              <Input
+                id="time-spent"
+                type="number"
+                min={0}
+                step="0.25"
+                value={timeSpentDraft}
+                onChange={(e) => setTimeSpentDraft(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="time-estimate">Estimate hours</Label>
+              <Input
+                id="time-estimate"
+                type="number"
+                min={0}
+                step="0.25"
+                value={timeEstimateDraft}
+                onChange={(e) => setTimeEstimateDraft(e.target.value)}
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">Leave a field empty to keep the current value.</p>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setShowTimeDialog(false)}>
+                Cancel
+              </Button>
+              <Button onClick={confirmTimeTracking}>Save</Button>
             </div>
           </div>
         </DialogContent>

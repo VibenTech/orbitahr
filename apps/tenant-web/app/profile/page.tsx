@@ -192,7 +192,7 @@ export default function EmployeeProfilePage() {
         <CardContent className="p-6">
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
             <Avatar className="h-20 w-20 text-xl">
-              <AvatarImage src={profile.avatarUrl || profile.avatar || ""} />
+              <AvatarImage src={profile.avatarUrl || profile.avatar || ""} alt={`${profile.firstName} ${profile.lastName} avatar`} />
               <AvatarFallback>{initials(profile)}</AvatarFallback>
             </Avatar>
             <div className="flex-1 min-w-0">

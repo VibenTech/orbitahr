@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import type { Readable } from 'node:stream';
 import type { PrismaClient } from '@prisma/tenant-client';
 import { storageService, type FileCategory } from '../services/storageService';
+import { publicServerErrorMessage } from '../utils/publicError';
 
 function paramString(v: string | string[] | undefined): string | undefined {
   if (v === undefined) return undefined;
@@ -77,7 +78,7 @@ export class UploadController {
 
       res.status(201).json({ success: true, message: 'File uploaded successfully', data: { url, objectKey, category } });
     } catch (error) {
-      res.status(500).json({ success: false, message: error instanceof Error ? error.message : 'Upload failed' });
+      res.status(500).json({ success: false, message: publicServerErrorMessage(error, 'Upload failed') });
     }
   }
 
@@ -167,7 +168,7 @@ export class UploadController {
       const url = await storageService.getPresignedUrl(key);
       res.json({ success: true, data: { url } });
     } catch (error) {
-      res.status(500).json({ success: false, message: error instanceof Error ? error.message : 'Failed to generate URL' });
+      res.status(500).json({ success: false, message: publicServerErrorMessage(error, 'Failed to generate URL') });
     }
   }
 

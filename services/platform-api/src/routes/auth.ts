@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
 import { masterPrisma } from '../index';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
+import { platformOk } from '../utils/platformJson';
 import type { PlatformJwtPayload } from '@worksyncpro/shared-types';
 
 const router = Router();
@@ -55,7 +56,7 @@ router.post('/login', loginLimiter, async (req, res) => {
 
 // GET /api/platform/auth/me
 router.get('/me', requirePlatformAuth, (req, res) => {
-  res.json({ admin: req.platformAdmin });
+  platformOk(res, { admin: req.platformAdmin });
 });
 
 export default router;

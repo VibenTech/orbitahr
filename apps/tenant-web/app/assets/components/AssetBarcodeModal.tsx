@@ -45,11 +45,28 @@ export function AssetBarcodeModal({ open, onClose, asset }: Props) {
     : null
   const department = asset?.assignedTo?.department?.name ?? null
 
+  // Escape all user-supplied strings before embedding them in the print HTML to
+  // prevent stored XSS — an asset name/tag/condition/assignee containing script
+  // tags would otherwise execute in the popup window opened by handlePrint.
+  const escapeHtml = (str: string): string =>
+    str
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;")
+
+  const safeAssetName = escapeHtml(asset?.name ?? "")
+  const safeAssetTag = escapeHtml(assetTag)
+  const safeCondition = asset?.condition ? escapeHtml(String(asset.condition)) : null
+  const safeAssigneeName = assigneeName ? escapeHtml(assigneeName) : null
+  const safeDepartment = department ? escapeHtml(String(department)) : null
+
   const labelHtml = (forPrint = false) => `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8"/>
-  <title>Asset Label — ${assetTag}</title>
+  <title>Asset Label — ${safeAssetTag}</title>
   <style>
     @page { size: 80mm 80mm; margin: 0; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -70,11 +87,11 @@ export function AssetBarcodeModal({ open, onClose, asset }: Props) {
 <body>
   <div class="label">
     <div class="company">WORKSYNCPRO</div>
-    <div class="asset-name">${asset?.name ?? ''}</div>
+    <div class="asset-name">${safeAssetName}</div>
     <div class="qr">${qrSvg}</div>
-    <div class="tag">${assetTag}</div>
-    ${asset?.condition ? `<div class="meta">Condition: ${asset.condition}</div>` : ''}
-    ${assigneeName ? `<div class="divider"></div><div class="meta">Assigned to: <strong>${assigneeName}</strong></div>${department ? `<div class="meta">${department}</div>` : ''}` : ''}
+    <div class="tag">${safeAssetTag}</div>
+    ${safeCondition ? `<div class="meta">Condition: ${safeCondition}</div>` : ''}
+    ${safeAssigneeName ? `<div class="divider"></div><div class="meta">Assigned to: <strong>${safeAssigneeName}</strong></div>${safeDepartment ? `<div class="meta">${safeDepartment}</div>` : ''}` : ''}
   </div>
   ${forPrint ? '<script>window.onload=function(){window.print();window.close();}<\/script>' : ''}
 </body>

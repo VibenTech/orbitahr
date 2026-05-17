@@ -23,8 +23,8 @@ export const generalLimiter = rateLimit({
   },
   standardHeaders: true,
   legacyHeaders: false,
-  // Skip rate limiting in development for easier testing
-  skip: (req) => config.isDevelopment && req.ip === '127.0.0.1',
+  // Development already uses a high RATE_LIMIT_MAX_REQUESTS cap; never bypass limits
+  // for loopback — misconfigured NODE_ENV or local abuse testing should still hit the limiter.
 });
 
 // Strict rate limiting for auth endpoints

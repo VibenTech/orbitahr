@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { getDb } from '../utils/getDb';
+import { publicServerErrorMessage } from '../utils/publicError';
 import { salaryRevisionService } from '../services/salaryRevisionService';
 
 export const createRevision = async (req: Request, res: Response): Promise<void> => {
@@ -26,8 +27,8 @@ export const createRevision = async (req: Request, res: Response): Promise<void>
       db,
     );
     res.status(201).json(result);
-  } catch (err: any) {
-    res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Failed to create revision') });
   }
 };
 
@@ -37,8 +38,8 @@ export const getRevisionsForUser = async (req: Request, res: Response): Promise<
     const userId = req.params.userId as string;
     const result = await salaryRevisionService.listByUser(userId, db);
     res.json(result);
-  } catch (err: any) {
-    res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Failed to fetch revisions') });
   }
 };
 
@@ -47,7 +48,7 @@ export const getAllRevisions = async (req: Request, res: Response): Promise<void
     const db = getDb(req);
     const result = await salaryRevisionService.listAll(db);
     res.json(result);
-  } catch (err: any) {
-    res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Failed to fetch revisions') });
   }
 };

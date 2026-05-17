@@ -21,12 +21,14 @@ router.get(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const role = req.user!.role;
+      const limitRaw = parseInt(String(req.query['limit'] ?? ''), 10);
+      const take = Number.isFinite(limitRaw) ? limitRaw : undefined;
       const r =
         role === UserRole.ADMIN || role === UserRole.HR
-          ? await svc.list(getDb(req))
+          ? await svc.list(getDb(req), { take })
           : role === UserRole.MANAGER
-            ? await svc.listForManager(req.user!.userId, getDb(req))
-            : await svc.listForEmployee(req.user!.userId, getDb(req));
+            ? await svc.listForManager(req.user!.userId, getDb(req), { take })
+            : await svc.listForEmployee(req.user!.userId, getDb(req), { take });
       res.json(successResponse(r.data, r.message));
     } catch (err) {
       logApiError(req, 'offboarding.GET_list', err);
