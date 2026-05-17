@@ -52,7 +52,7 @@ const processListInclude = {
       assignedTo: { select: { id: true, firstName: true, lastName: true } },
     },
   },
-  exitInterview: { select: { id: true, conductedAt: true, rating: true } },
+  exitInterview: { select: { id: true, conductedAt: true, rating: true, responses: true } },
 };
 
 export class OffboardingService {

@@ -180,8 +180,8 @@ function ProcessDetail({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge className={`border text-xs ${STATUS_COLORS[process.status] ?? "bg-muted text-muted-foreground"}`}>
-            {process.status.replace("_", " ")}
+          <Badge className={`border text-xs ${STATUS_COLORS[process.status ?? ""] ?? "bg-muted text-muted-foreground"}`}>
+            {(process.status ?? "UNKNOWN").replace(/_/g, " ")}
           </Badge>
           {isHrAdmin && process.status === "IN_PROGRESS" && (
             <Button
@@ -258,7 +258,7 @@ function ProcessDetail({
             {process.exitInterview.conductedAt && (
               <p>Conducted: {fmtDate(process.exitInterview.conductedAt)}</p>
             )}
-            <p>{Object.keys(process.exitInterview.responses).length} responses recorded</p>
+            <p>{Object.keys(process.exitInterview.responses ?? {}).length} responses recorded</p>
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">Not yet conducted</p>
@@ -383,7 +383,7 @@ function OffboardingContent() {
         setProcesses((prev) =>
           prev.map((p) => ({
             ...p,
-            tasks: p.tasks.map((t) =>
+            tasks: (p.tasks ?? []).map((t) =>
               t.id === taskId ? { ...t, completedAt: (r.data as any).completedAt } : t
             ),
           }))
@@ -488,8 +488,8 @@ function OffboardingContent() {
                       <p className="text-xs text-muted-foreground">{p.reason?.replace(/_/g, " ") || "No reason"}</p>
                       <p className="text-xs text-muted-foreground">Last day: {p.lastWorkingDate ? fmtDate(p.lastWorkingDate) : "N/A"}</p>
                     </div>
-                    <Badge className={`border text-[10px] shrink-0 ${STATUS_COLORS[p.status] ?? "bg-muted text-muted-foreground"}`}>
-                      {p.status.replace("_", " ")}
+                    <Badge className={`border text-[10px] shrink-0 ${STATUS_COLORS[p.status ?? ""] ?? "bg-muted text-muted-foreground"}`}>
+                      {(p.status ?? "UNKNOWN").replace(/_/g, " ")}
                     </Badge>
                   </div>
                   {total > 0 && (
