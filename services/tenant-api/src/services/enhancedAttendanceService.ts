@@ -65,16 +65,10 @@ export class EnhancedAttendanceService {
       const checkInValidation = this.rulesService.validateCheckInTime(checkInTime, rules)
 
       // Validate location if required
-      let computedLocationValidation = { isValid: true, distance: 0, reason: 'Location validation not required', requiresApproval: false }
+      let locationValidation = { isValid: true, distance: 0, reason: 'Location validation not required', requiresApproval: false }
       if (rules.requireLocationCheckIn && latitude && longitude) {
-        computedLocationValidation = this.rulesService.validateLocation(latitude, longitude, rules)
+        locationValidation = { ...this.rulesService.validateLocation(latitude, longitude, rules), requiresApproval: false }
       }
-
-      // Use frontend locationValidation if provided, otherwise use computed validation
-      // Note: requiresApproval is always set to false for now
-      const finalLocationValidation = locationValidation ?
-        { ...computedLocationValidation, ...locationValidation, requiresApproval: false } :
-        computedLocationValidation
 
       // Check if it's a holiday
       const isHoliday = await this.isHoliday(checkInTime, db)
@@ -118,7 +112,7 @@ export class EnhancedAttendanceService {
         isEarly: checkInValidation.isEarly,
         isWeekend: checkInValidation.isWeekend,
         isHoliday,
-        isRemote: !finalLocationValidation.isValid && rules.remoteWorkAllowed,
+        isRemote: !locationValidation.isValid && rules.remoteWorkAllowed,
         lateMinutes: checkInValidation.lateMinutes,
         earlyMinutes: checkInValidation.earlyMinutes,
         checkInLocation: location,
@@ -127,12 +121,12 @@ export class EnhancedAttendanceService {
         requiresApproval: false,
         rulesApplied: {
           checkInValidation,
-          locationValidation: finalLocationValidation,
+          locationValidation,
           statusResult
         },
         validationNotes: [
           ...checkInValidation.validationNotes,
-          finalLocationValidation.reason
+          locationValidation.reason
         ].join('; ')
       }
 
@@ -152,7 +146,7 @@ export class EnhancedAttendanceService {
         attendance,
         validation: {
           checkInValidation,
-          locationValidation: finalLocationValidation,
+          locationValidation,
           statusResult
         },
         message: `Checked in successfully. ${statusResult.reason}`

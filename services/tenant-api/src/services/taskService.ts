@@ -44,13 +44,26 @@ export class TaskService {
   async getTasksByProject(
     projectId: string,
     db: PrismaClient,
-  ): Promise<ApiResponse<unknown>> {
-    const tasks = await db.task.findMany({
-      where: { projectId, status: { not: 'CANCELLED' } },
-      include: TASK_INCLUDE as any,
-      orderBy: { createdAt: 'asc' },
-    });
-    return { success: true, message: 'Tasks retrieved successfully', data: tasks };
+    page: number = 1,
+    limit: number = 1000,
+  ) {
+    const skip = (page - 1) * limit;
+    const [tasks, total] = await Promise.all([
+      db.task.findMany({
+        where: { projectId, status: { not: 'CANCELLED' } },
+        include: TASK_INCLUDE as any,
+        orderBy: { createdAt: 'asc' },
+        skip,
+        take: limit,
+      }),
+      db.task.count({ where: { projectId, status: { not: 'CANCELLED' } } })
+    ]);
+    return { 
+      success: true, 
+      message: 'Tasks retrieved successfully', 
+      data: tasks,
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) }
+    };
   }
 
   async getTaskById(taskId: string, db: PrismaClient): Promise<ApiResponse<unknown>> {

@@ -3,7 +3,7 @@ import { body } from 'express-validator';
 import { checkUserLimit } from '@worksyncpro/shared-middleware';
 import { AuthController } from '../controllers/authController';
 import { authenticateToken, requireHR } from '../middleware/auth';
-import { authLimiter } from '../middleware/rateLimiting';
+import { authLimiter, sensitiveLimiter } from '../middleware/rateLimiting';
 import {
   handleValidationErrors,
   validateChangePassword,
@@ -68,7 +68,7 @@ router.post('/verify-token', authenticateToken, authController.verifyToken);
 
 router.get('/profile', authenticateToken, authController.getProfile);
 router.put('/profile', authenticateToken, authController.updateProfile);
-router.post('/change-password', authenticateToken, validateChangePassword, authController.changePassword);
+router.post('/change-password', authenticateToken, authLimiter as unknown as RequestHandler, validateChangePassword, authController.changePassword);
 router.post('/logout', authenticateToken, authController.logout);
 router.get('/my-data', authenticateToken, authController.getMyData);
 router.delete('/my-data', authenticateToken, authController.eraseMyData);
@@ -77,6 +77,7 @@ router.delete('/my-data', authenticateToken, authController.eraseMyData);
 
 router.post(
   '/create-user',
+  sensitiveLimiter as unknown as RequestHandler,
   authenticateToken,
   requireHR,
   enforceSeatLimit,
@@ -86,6 +87,7 @@ router.post(
 
 router.post(
   '/invite',
+  sensitiveLimiter as unknown as RequestHandler,
   authenticateToken,
   requireHR,
   enforceSeatLimit,

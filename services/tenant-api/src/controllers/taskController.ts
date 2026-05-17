@@ -21,24 +21,39 @@ export function broadcastTaskUpdate(projectId: string, event: string, data: unkn
 }
 
 export class TaskController {
+  private async requireProjectAccess(projectId: string, req: Request, res: Response): Promise<boolean> {
+    const userId = req.user!.userId;
+    const role = req.user!.role as string;
+    if (role === 'ADMIN' || role === 'HR') return true;
+
+    const db = getDb(req);
+    const membership = await db.projectUser.findFirst({ where: { projectId, userId } });
+    if (!membership) {
+      res.status(403).json({ success: false, message: 'Access denied — not a member of this project' });
+      return false;
+    }
+    return true;
+  }
+
+  private async getTaskProjectOrThrow(taskId: string, req: Request, res: Response): Promise<string | null> {
+    const db = getDb(req);
+    const task = await db.task.findUnique({ where: { id: taskId }, select: { projectId: true } });
+    if (!task) {
+      res.status(404).json({ success: false, message: 'Task not found' });
+      return null;
+    }
+    return task.projectId;
+  }
+
   // GET /api/tasks/project/:projectId
   getTasksByProject = async (req: Request, res: Response): Promise<void> => {
     try {
       const projectId = req.params['projectId'] as string;
-      const userId = req.user!.userId;
-      const role = req.user!.role as string;
+      if (!(await this.requireProjectAccess(projectId, req, res))) return;
 
-      // ADMIN and HR can see tasks in any project; others must be project members
-      if (role !== 'ADMIN' && role !== 'HR') {
-        const db = getDb(req);
-        const membership = await db.projectUser.findFirst({ where: { projectId, userId } });
-        if (!membership) {
-          res.status(403).json({ success: false, message: 'Access denied — not a member of this project' });
-          return;
-        }
-      }
-
-      const result = await taskService.getTasksByProject(projectId, getDb(req));
+      const page = parseInt(req.query['page'] as string) || 1;
+      const limit = parseInt(req.query['limit'] as string) || 1000;
+      const result = await taskService.getTasksByProject(projectId, getDb(req), page, limit);
       res.json(result);
     } catch (err) {
       res.status(500).json({ success: false, message: 'Internal server error' });
@@ -48,7 +63,12 @@ export class TaskController {
   // GET /api/tasks/:id
   getTaskById = async (req: Request, res: Response): Promise<void> => {
     try {
-      const result = await taskService.getTaskById(req.params['id'] as string, getDb(req));
+      const taskId = req.params['id'] as string;
+      const projectId = await this.getTaskProjectOrThrow(taskId, req, res);
+      if (!projectId) return;
+      if (!(await this.requireProjectAccess(projectId, req, res))) return;
+
+      const result = await taskService.getTaskById(taskId, getDb(req));
       res.status(result.success ? 200 : 404).json(result);
     } catch (err) {
       res.status(500).json({ success: false, message: 'Internal server error' });
@@ -58,10 +78,13 @@ export class TaskController {
   // POST /api/tasks
   createTask = async (req: Request, res: Response): Promise<void> => {
     try {
+      const projectId = req.body.projectId;
+      if (!(await this.requireProjectAccess(projectId, req, res))) return;
+
       const createdById = req.user!.userId;
       const result = await taskService.createTask(req.body, createdById, getDb(req));
       if (result.success) {
-        broadcastTaskUpdate(req.body.projectId, 'task_created', result.data);
+        broadcastTaskUpdate(projectId, 'task_created', result.data);
       }
       res.status(result.success ? 201 : 400).json(result);
     } catch (err) {
@@ -72,8 +95,13 @@ export class TaskController {
   // PUT /api/tasks/:id
   updateTask = async (req: Request, res: Response): Promise<void> => {
     try {
+      const taskId = req.params['id'] as string;
+      const projectId = await this.getTaskProjectOrThrow(taskId, req, res);
+      if (!projectId) return;
+      if (!(await this.requireProjectAccess(projectId, req, res))) return;
+
       const result = await taskService.updateTask(
-        req.params['id'] as string,
+        taskId,
         req.body,
         getDb(req),
       );
@@ -90,12 +118,15 @@ export class TaskController {
   // DELETE /api/tasks/:id
   deleteTask = async (req: Request, res: Response): Promise<void> => {
     try {
-      // Fetch task first to get projectId for broadcast
+      const taskId = req.params['id'] as string;
+      const projectId = await this.getTaskProjectOrThrow(taskId, req, res);
+      if (!projectId) return;
+      if (!(await this.requireProjectAccess(projectId, req, res))) return;
+
       const db = getDb(req);
-      const task = await db.task.findUnique({ where: { id: req.params['id'] as string } });
-      const result = await taskService.deleteTask(req.params['id'] as string, db);
-      if (result.success && task) {
-        broadcastTaskUpdate(task.projectId, 'task_deleted', { id: task.id, projectId: task.projectId });
+      const result = await taskService.deleteTask(taskId, db);
+      if (result.success) {
+        broadcastTaskUpdate(projectId, 'task_deleted', { id: taskId, projectId });
       }
       res.status(result.success ? 200 : 404).json(result);
     } catch (err) {
@@ -110,7 +141,14 @@ export class TaskController {
         res.status(400).json({ success: false, message: 'ids (non-empty array) and status are required' });
         return;
       }
-      const result = await taskService.bulkUpdateStatus(ids, status, getDb(req));
+
+      const db = getDb(req);
+      const projects = await db.task.findMany({ where: { id: { in: ids } }, select: { projectId: true }, distinct: ['projectId'] });
+      for (const p of projects) {
+        if (!(await this.requireProjectAccess(p.projectId, req, res))) return;
+      }
+
+      const result = await taskService.bulkUpdateStatus(ids, status, db);
       res.json(result);
     } catch (err) {
       res.status(500).json({ success: false, message: 'Internal server error' });
@@ -124,7 +162,14 @@ export class TaskController {
         res.status(400).json({ success: false, message: 'ids must be a non-empty array' });
         return;
       }
-      const result = await taskService.bulkDelete(ids, getDb(req));
+
+      const db = getDb(req);
+      const projects = await db.task.findMany({ where: { id: { in: ids } }, select: { projectId: true }, distinct: ['projectId'] });
+      for (const p of projects) {
+        if (!(await this.requireProjectAccess(p.projectId, req, res))) return;
+      }
+
+      const result = await taskService.bulkDelete(ids, db);
       res.json(result);
     } catch (err) {
       res.status(500).json({ success: false, message: 'Internal server error' });
@@ -134,9 +179,14 @@ export class TaskController {
   // POST /api/tasks/:id/comments
   addComment = async (req: Request, res: Response): Promise<void> => {
     try {
+      const taskId = req.params['id'] as string;
+      const projectId = await this.getTaskProjectOrThrow(taskId, req, res);
+      if (!projectId) return;
+      if (!(await this.requireProjectAccess(projectId, req, res))) return;
+
       const userId = req.user!.userId;
       const result = await taskService.addComment(
-        req.params['id'] as string,
+        taskId,
         userId,
         req.body.content,
         getDb(req),
@@ -145,7 +195,7 @@ export class TaskController {
         const payload = result.data as { projectId?: string };
         if (payload.projectId) {
           broadcastTaskUpdate(payload.projectId, 'comment_added', {
-            taskId: req.params['id'],
+            taskId: taskId,
             comment: result.data,
           });
         }
@@ -159,6 +209,11 @@ export class TaskController {
   // DELETE /api/tasks/:id/comments/:commentId
   deleteComment = async (req: Request, res: Response): Promise<void> => {
     try {
+      const taskId = req.params['id'] as string;
+      const projectId = await this.getTaskProjectOrThrow(taskId, req, res);
+      if (!projectId) return;
+      if (!(await this.requireProjectAccess(projectId, req, res))) return;
+
       const userId = req.user!.userId;
       const result = await taskService.deleteComment(
         req.params['commentId'] as string,
@@ -172,31 +227,38 @@ export class TaskController {
   };
 
   // GET /api/tasks/project/:projectId/stream  — SSE endpoint
-  streamProjectTasks = (req: Request, res: Response): void => {
-    const projectId = req.params['projectId'] as string;
+  streamProjectTasks = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const projectId = req.params['projectId'] as string;
+      
+      // Auth check for SSE
+      if (!(await this.requireProjectAccess(projectId, req, res))) return;
 
-    res.setHeader('Content-Type', 'text/event-stream');
-    res.setHeader('Cache-Control', 'no-cache');
-    res.setHeader('Connection', 'keep-alive');
-    res.setHeader('X-Accel-Buffering', 'no'); // disable nginx buffering
-    res.flushHeaders();
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no'); // disable nginx buffering
+      res.flushHeaders();
 
-    // Register client
-    if (!sseClients.has(projectId)) sseClients.set(projectId, new Set());
-    sseClients.get(projectId)!.add(res);
+      // Register client
+      if (!sseClients.has(projectId)) sseClients.set(projectId, new Set());
+      sseClients.get(projectId)!.add(res);
 
-    // Heartbeat every 25s to keep connection alive through proxies
-    const heartbeat = setInterval(() => {
-      try {
-        res.write(': heartbeat\n\n');
-      } catch {
+      // Heartbeat every 25s to keep connection alive through proxies
+      const heartbeat = setInterval(() => {
+        try {
+          res.write(': heartbeat\n\n');
+        } catch {
+          clearInterval(heartbeat);
+        }
+      }, 25000);
+
+      req.on('close', () => {
         clearInterval(heartbeat);
-      }
-    }, 25000);
-
-    req.on('close', () => {
-      clearInterval(heartbeat);
-      sseClients.get(projectId)?.delete(res);
-    });
+        sseClients.get(projectId)?.delete(res);
+      });
+    } catch (err) {
+      res.status(500).json({ success: false, message: 'Internal server error' });
+    }
   };
 }
