@@ -822,7 +822,7 @@ model SalaryRevision {
   revisedById    String?  @map("revised_by_id")
   createdAt      DateTime @default(now()) @map("created_at")
   user           User     @relation("SalaryRevisions", fields: [userId], references: [id], onDelete: Cascade)
-  revisedBy      User     @relation("SalaryRevisedBy", fields: [revisedById], references: [id], onDelete: SetNull)
+  revisedBy      User?    @relation("SalaryRevisedBy", fields: [revisedById], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([revisedById])
