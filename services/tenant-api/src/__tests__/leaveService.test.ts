@@ -107,9 +107,26 @@ describe('LeaveService — days calculation (via createLeaveRequest)', () => {
     expect(created.data.daysRequested).toBe(5);
   });
 
-  it('counts 0.5 days for half-day leave regardless of date range', async () => {
+  it('counts 0.5 days for half-day leave on a single calendar day', async () => {
     const db = makeDb();
     await service.createLeaveRequest(
+      {
+        userId: 'user-1',
+        leaveTypeId: 'lt-1',
+        startDate: new Date('2024-03-01'),
+        endDate: new Date('2024-03-01'),
+        reason: 'Medical',
+        isHalfDay: true,
+      },
+      db,
+    );
+    const created = db.leaveRequest.create.mock.calls[0][0];
+    expect(created.data.daysRequested).toBe(0.5);
+  });
+
+  it('rejects half-day leave spanning multiple calendar days', async () => {
+    const db = makeDb();
+    const res = await service.createLeaveRequest(
       {
         userId: 'user-1',
         leaveTypeId: 'lt-1',
@@ -120,8 +137,8 @@ describe('LeaveService — days calculation (via createLeaveRequest)', () => {
       },
       db,
     );
-    const created = db.leaveRequest.create.mock.calls[0][0];
-    expect(created.data.daysRequested).toBe(0.5);
+    expect(res.success).toBe(false);
+    expect(db.leaveRequest.create).not.toHaveBeenCalled();
   });
 });
 

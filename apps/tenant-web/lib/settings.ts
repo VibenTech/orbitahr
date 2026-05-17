@@ -86,13 +86,14 @@ export function getOrganizationSettings(companyId: string): OrganizationSettings
 export function saveOrganizationSettings(user: User, settings: Partial<OrganizationSettings>) {
   if (user.role !== "admin") throw new Error("Only admin can update organization settings")
   if (typeof window === "undefined") return
-  const current = getOrganizationSettings(user.companyId)
+  const orgKey = user.companyId ?? "default-org"
+  const current = getOrganizationSettings(orgKey)
   const next: OrganizationSettings = {
     ...current,
     ...settings,
     attendance: { ...current.attendance, ...(settings.attendance || {}) },
   }
-  localStorage.setItem(`${ORG_SETTINGS_KEY}:${user.companyId}`, JSON.stringify(next))
+  localStorage.setItem(`${ORG_SETTINGS_KEY}:${orgKey}`, JSON.stringify(next))
 }
 
 

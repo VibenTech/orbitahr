@@ -184,7 +184,10 @@ export function HRDashboard() {
               {departmentStats.length === 0 ? (
                 <div className="text-sm text-muted-foreground">No department data available</div>
               ) : departmentStats.slice(0, 6).map((dept: any, index: number) => (
-                <div key={index} className="flex items-center justify-between">
+                <div
+                  key={dept.id ?? dept.name ?? `dept-${index}`}
+                  className="flex items-center justify-between"
+                >
                   <div>
                     <p className="text-sm font-medium">{dept.name}</p>
                     <p className="text-xs text-muted-foreground">{dept.employees} employees</p>

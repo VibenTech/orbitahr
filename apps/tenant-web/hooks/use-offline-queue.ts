@@ -81,7 +81,7 @@ export function useOfflineQueue() {
       // Trigger background sync if SW supports it
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.ready
-          .then((sw) => (sw.sync as any)?.register('leave-sync'))
+          .then((sw) => (sw as ServiceWorkerRegistration & { sync?: { register: (tag: string) => Promise<void> } }).sync?.register('leave-sync'))
           .catch(() => {})
       }
       refreshCount()
@@ -115,7 +115,7 @@ export function useOfflineQueue() {
     // Register Background Sync so the SW flushes when connectivity returns
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.ready
-        .then((sw) => (sw.sync as any)?.register('leave-sync'))
+        .then((sw) => (sw as ServiceWorkerRegistration & { sync?: { register: (tag: string) => Promise<void> } }).sync?.register('leave-sync'))
         .catch(() => {})
     }
   }, [])

@@ -393,8 +393,13 @@ router.get('/:id/usage', async (req: Request, res: Response, next: NextFunction)
     let activeUsers  = 0;
     if (tenant.secretsPath) {
       const db = await getTenantDb(tenant.slug, tenant.secretsPath);
+      const doc = db as unknown as {
+        employeeDocument: {
+          aggregate(args: { _sum: { sizeBytes: true } }): Promise<{ _sum: { sizeBytes: number | null } }>;
+        };
+      };
       const [agg, uc] = await Promise.all([
-        db.employeeDocument.aggregate({ _sum: { sizeBytes: true } }),
+        doc.employeeDocument.aggregate({ _sum: { sizeBytes: true } }),
         db.user.count({ where: { isActive: true } }),
       ]);
       storageBytes = agg._sum.sizeBytes ?? 0;

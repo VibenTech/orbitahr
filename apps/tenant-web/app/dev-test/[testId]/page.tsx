@@ -25,6 +25,8 @@ import {
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { toastErrorWithCause } from '@/lib/toast-errors'
+import { useUser } from '@/lib/stores/auth-store'
+import { bffFetch } from '@/lib/bff-fetch'
 
 interface Test {
   id: string
@@ -79,6 +81,7 @@ interface TestInvitation {
 export default function TestDetailsPage() {
   const params = useParams()
   const router = useRouter()
+  const sessionUser = useUser()
   const testId = params.testId as string
   
   const [test, setTest] = useState<Test | null>(null)
@@ -102,11 +105,7 @@ export default function TestDetailsPage() {
     try {
       setLoading(true)
       
-      const response = await fetch(`/api/tests/${testId}`, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
-      })
+      const response = await bffFetch(`/api/tests/${testId}`)
 
       if (!response.ok) {
         throw new Error('Failed to fetch test details')
@@ -116,8 +115,7 @@ export default function TestDetailsPage() {
       setTest(data.data)
       
       // Fetch attempts and invitations if admin
-      const user = JSON.parse(localStorage.getItem('user') || '{}')
-      if (user.role === 'ADMIN') {
+      if (sessionUser?.role === 'ADMIN') {
         // You would need to implement these endpoints
         // fetchAttempts()
         // fetchInvitations()
@@ -138,11 +136,7 @@ export default function TestDetailsPage() {
       setInviteLoading(true)
       
       // First, find user by email (you might need to implement this endpoint)
-      const userResponse = await fetch(`/api/employees?email=${inviteForm.email}`, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
-      })
+      const userResponse = await bffFetch(`/api/employees?email=${encodeURIComponent(inviteForm.email)}`)
 
       if (!userResponse.ok) {
         throw new Error('User not found')
@@ -157,12 +151,8 @@ export default function TestDetailsPage() {
       }
 
       // Send invitation
-      const inviteResponse = await fetch(`/api/tests/${testId}/invite`, {
+      const inviteResponse = await bffFetch(`/api/tests/${testId}/invite`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
         body: JSON.stringify({
           userId: user.id,
           message: inviteForm.message || undefined,
@@ -250,8 +240,7 @@ export default function TestDetailsPage() {
     )
   }
 
-  const user = JSON.parse(localStorage.getItem('user') || '{}')
-  const isAdmin = user.role === 'ADMIN'
+  const isAdmin = sessionUser?.role === 'ADMIN'
 
   return (
     <div className="container mx-auto p-6">

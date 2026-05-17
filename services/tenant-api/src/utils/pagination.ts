@@ -61,9 +61,11 @@ export class PaginationHelper {
 export function getPaginationParams(page?: string, limit?: string): PaginationParams {
   const parsedPage = page ? parseInt(page, 10) : 1;
   const parsedLimit = limit ? parseInt(limit, 10) : 10;
-  
+  const safePage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const safeLimit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : 10;
+
   return {
-    page: Math.max(1, parsedPage),
-    limit: Math.min(100, Math.max(1, parsedLimit))
+    page: Math.max(1, safePage),
+    limit: Math.min(100, Math.max(1, safeLimit))
   };
 }

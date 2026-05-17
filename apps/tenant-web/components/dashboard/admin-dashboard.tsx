@@ -36,18 +36,33 @@ import { StaggerList, StaggerItem, FadeIn, NumberTicker, ScaleOnHover } from "@/
 import { CelebrationsWidget } from "@/components/dashboard/celebrations-widget"
 import { useMemo } from "react"
 
-// Generates a plausible 7-day attendance series from today's count
-function buildAttendanceSeries(todayCount: number, total: number) {
+/** Full class strings so Tailwind JIT can emit utilities (dynamic `bg-${color}-500` is stripped). */
+const SYSTEM_STATUS_DOT: Record<string, string> = {
+  emerald: "h-2 w-2 rounded-full bg-emerald-500",
+  amber: "h-2 w-2 rounded-full bg-amber-500",
+  blue: "h-2 w-2 rounded-full bg-blue-500",
+}
+const SYSTEM_STATUS_BADGE: Record<string, string> = {
+  emerald:
+    "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300",
+  amber: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300",
+  blue: "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300",
+}
+
+// Synthetic 7-day sparkline: uses real headcount + today's check-ins; other days are illustrative weights.
+function buildAttendanceSeries(todayCount: number, totalEmployees: number) {
   const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
   const today = new Date().getDay() // 0=Sun … 6=Sat
-  // Weight so Mon-Fri are high, Sat-Sun are low
+  const todayIndex = today === 0 ? 6 : today - 1 // Mon=0 … Sun=6 (matches `days`)
   const weights = [0.9, 0.92, 0.88, 0.95, 0.85, 0.35, 0.2]
   return days.map((day, i) => {
+    if (totalEmployees <= 0) {
+      return { day, present: i === todayIndex ? todayCount : 0, absent: 0 }
+    }
     const weight = weights[i] ?? 0.8
-    const present = i === (today === 0 ? 6 : today - 1)
-      ? todayCount
-      : Math.round(total * weight * (0.85 + Math.random() * 0.15))
-    return { day, present, absent: Math.max(0, total - present) }
+    const present =
+      i === todayIndex ? todayCount : Math.min(totalEmployees, Math.round(totalEmployees * weight))
+    return { day, present, absent: Math.max(0, totalEmployees - present) }
   })
 }
 
@@ -67,7 +82,7 @@ export function AdminDashboard() {
   const recentActivities = dashboardData?.recentActivities || []
   const attendanceRate = Math.round(((stats.todayAttendance ?? 0) / Math.max(stats.totalEmployees ?? 1, 1)) * 100)
   const attendanceSeries = useMemo(
-    () => buildAttendanceSeries(stats.todayAttendance ?? 0, stats.totalEmployees ?? 10),
+    () => buildAttendanceSeries(stats.todayAttendance ?? 0, stats.totalEmployees ?? 0),
     [stats.todayAttendance, stats.totalEmployees],
   )
 
@@ -347,8 +362,8 @@ export function AdminDashboard() {
                   { label: "API Services", status: "Online", color: "emerald" },
                   { label: "Backup", status: "Scheduled", color: "blue" },
                 ].map(({ label, status, color }) => {
-                  const dotClass = `h-2 w-2 rounded-full bg-${color}-500`
-                  const badgeClass = `bg-${color}-100 text-${color}-800 dark:bg-${color}-900/40 dark:text-${color}-300`
+                  const dotClass = SYSTEM_STATUS_DOT[color] ?? SYSTEM_STATUS_DOT.emerald
+                  const badgeClass = SYSTEM_STATUS_BADGE[color] ?? SYSTEM_STATUS_BADGE.emerald
                   return (
                     <div key={label} className="flex items-center justify-between">
                       <div className="flex items-center gap-2">

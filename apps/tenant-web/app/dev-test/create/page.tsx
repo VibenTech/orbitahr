@@ -12,6 +12,7 @@ import { ArrowLeft, Save, Plus } from 'lucide-react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { toastErrorWithCause } from '@/lib/toast-errors'
+import { bffFetch } from '@/lib/bff-fetch'
 
 interface Question {
   id: string
@@ -103,12 +104,8 @@ export default function CreateTestPage() {
 
     try {
       // Create test
-      const testResponse = await fetch('/api/tests', {
+      const testResponse = await bffFetch('/api/tests', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
         body: JSON.stringify({
           title: testData.title,
           description: testData.description || undefined,
@@ -141,12 +138,8 @@ export default function CreateTestPage() {
           questionData.correctAnswer = question.correctAnswer
         }
 
-        const questionResponse = await fetch(`/api/tests/${test.data.id}/questions`, {
+        const questionResponse = await bffFetch(`/api/tests/${test.data.id}/questions`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${localStorage.getItem('token')}`
-          },
           body: JSON.stringify(questionData)
         })
 

@@ -67,16 +67,9 @@ export interface TestInvitation {
   }
 }
 
-const API_BASE = '/api/tests'
+import { bffFetch } from '@/lib/bff-fetch'
 
-// Helper function to get auth headers
-const getAuthHeaders = () => {
-  const token = localStorage.getItem('token')
-  return {
-    'Content-Type': 'application/json',
-    'Authorization': `Bearer ${token}`
-  }
-}
+const API_BASE = '/api/tests'
 
 // Test Management (Admin)
 export const testApi = {
@@ -87,9 +80,7 @@ export const testApi = {
     if (params?.limit) searchParams.append('limit', params.limit.toString())
     if (params?.status) searchParams.append('status', params.status)
 
-    const response = await fetch(`${API_BASE}?${searchParams}`, {
-      headers: getAuthHeaders()
-    })
+    const response = await bffFetch(`${API_BASE}?${searchParams}`)
 
     if (!response.ok) {
       throw new Error('Failed to fetch tests')
@@ -107,9 +98,8 @@ export const testApi = {
     passingScore?: number
     instructions?: string
   }) {
-    const response = await fetch(API_BASE, {
+    const response = await bffFetch(API_BASE, {
       method: 'POST',
-      headers: getAuthHeaders(),
       body: JSON.stringify(data)
     })
 
@@ -122,9 +112,7 @@ export const testApi = {
 
   // Get test by ID
   async getTestById(testId: string) {
-    const response = await fetch(`${API_BASE}/${testId}`, {
-      headers: getAuthHeaders()
-    })
+    const response = await bffFetch(`${API_BASE}/${testId}`)
 
     if (!response.ok) {
       throw new Error('Failed to fetch test')
@@ -135,9 +123,8 @@ export const testApi = {
 
   // Update test
   async updateTest(testId: string, data: Partial<Test>) {
-    const response = await fetch(`${API_BASE}/${testId}`, {
+    const response = await bffFetch(`${API_BASE}/${testId}`, {
       method: 'PUT',
-      headers: getAuthHeaders(),
       body: JSON.stringify(data)
     })
 
@@ -150,9 +137,8 @@ export const testApi = {
 
   // Delete test
   async deleteTest(testId: string) {
-    const response = await fetch(`${API_BASE}/${testId}`, {
+    const response = await bffFetch(`${API_BASE}/${testId}`, {
       method: 'DELETE',
-      headers: getAuthHeaders()
     })
 
     if (!response.ok) {
@@ -175,9 +161,8 @@ export const questionApi = {
     order: number
     timeLimit?: number
   }) {
-    const response = await fetch(`${API_BASE}/${testId}/questions`, {
+    const response = await bffFetch(`${API_BASE}/${testId}/questions`, {
       method: 'POST',
-      headers: getAuthHeaders(),
       body: JSON.stringify(data)
     })
 
@@ -190,9 +175,8 @@ export const questionApi = {
 
   // Update question
   async updateQuestion(testId: string, questionId: string, data: Partial<Question>) {
-    const response = await fetch(`${API_BASE}/${testId}/questions/${questionId}`, {
+    const response = await bffFetch(`${API_BASE}/${testId}/questions/${questionId}`, {
       method: 'PUT',
-      headers: getAuthHeaders(),
       body: JSON.stringify(data)
     })
 
@@ -205,9 +189,8 @@ export const questionApi = {
 
   // Delete question
   async deleteQuestion(testId: string, questionId: string) {
-    const response = await fetch(`${API_BASE}/${testId}/questions/${questionId}`, {
+    const response = await bffFetch(`${API_BASE}/${testId}/questions/${questionId}`, {
       method: 'DELETE',
-      headers: getAuthHeaders()
     })
 
     if (!response.ok) {
@@ -226,9 +209,8 @@ export const invitationApi = {
     message?: string
     expiresAt?: string
   }) {
-    const response = await fetch(`${API_BASE}/${testId}/invite`, {
+    const response = await bffFetch(`${API_BASE}/${testId}/invite`, {
       method: 'POST',
-      headers: getAuthHeaders(),
       body: JSON.stringify(data)
     })
 
@@ -241,8 +223,7 @@ export const invitationApi = {
 
   // Get user's invitations
   async getUserInvitations() {
-    const response = await fetch(`${API_BASE}/invitations`, {
-      headers: getAuthHeaders()
+    const response = await bffFetch(`${API_BASE}/invitations`, {
     })
 
     if (!response.ok) {
@@ -254,9 +235,8 @@ export const invitationApi = {
 
   // Accept invitation
   async acceptInvitation(invitationId: string) {
-    const response = await fetch(`${API_BASE}/invitations/${invitationId}/accept`, {
+    const response = await bffFetch(`${API_BASE}/invitations/${invitationId}/accept`, {
       method: 'POST',
-      headers: getAuthHeaders()
     })
 
     if (!response.ok) {
@@ -268,9 +248,8 @@ export const invitationApi = {
 
   // Decline invitation
   async declineInvitation(invitationId: string) {
-    const response = await fetch(`${API_BASE}/invitations/${invitationId}/decline`, {
+    const response = await bffFetch(`${API_BASE}/invitations/${invitationId}/decline`, {
       method: 'POST',
-      headers: getAuthHeaders()
     })
 
     if (!response.ok) {
@@ -285,9 +264,8 @@ export const invitationApi = {
 export const testTakingApi = {
   // Start test attempt
   async startTest(testId: string) {
-    const response = await fetch(`${API_BASE}/${testId}/start`, {
+    const response = await bffFetch(`${API_BASE}/${testId}/start`, {
       method: 'POST',
-      headers: getAuthHeaders()
     })
 
     if (!response.ok) {
@@ -303,9 +281,8 @@ export const testTakingApi = {
     answer: string
     timeSpent?: number
   }) {
-    const response = await fetch(`${API_BASE}/${testId}/submit-answer`, {
+    const response = await bffFetch(`${API_BASE}/${testId}/submit-answer`, {
       method: 'POST',
-      headers: getAuthHeaders(),
       body: JSON.stringify(data)
     })
 
@@ -318,9 +295,8 @@ export const testTakingApi = {
 
   // Submit test attempt
   async submitTest(testId: string) {
-    const response = await fetch(`${API_BASE}/${testId}/submit`, {
+    const response = await bffFetch(`${API_BASE}/${testId}/submit`, {
       method: 'POST',
-      headers: getAuthHeaders()
     })
 
     if (!response.ok) {
@@ -339,8 +315,7 @@ export const resultsApi = {
     if (params?.page) searchParams.append('page', params.page.toString())
     if (params?.limit) searchParams.append('limit', params.limit.toString())
 
-    const response = await fetch(`${API_BASE}/attempts?${searchParams}`, {
-      headers: getAuthHeaders()
+    const response = await bffFetch(`${API_BASE}/attempts?${searchParams}`, {
     })
 
     if (!response.ok) {
@@ -352,8 +327,7 @@ export const resultsApi = {
 
   // Get test attempt details
   async getAttemptDetails(attemptId: string) {
-    const response = await fetch(`${API_BASE}/attempts/${attemptId}`, {
-      headers: getAuthHeaders()
+    const response = await bffFetch(`${API_BASE}/attempts/${attemptId}`, {
     })
 
     if (!response.ok) {

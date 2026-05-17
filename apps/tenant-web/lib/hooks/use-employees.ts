@@ -1,7 +1,7 @@
 "use client"
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
-import { apiClient, User, Department, Position } from "@/lib/api"
+import { apiClient, User, Department, Position, type CreateEmployeeRequest, type FilterQuery } from "@/lib/api"
 import { dashboardKeys } from "@/lib/hooks/use-dashboard"
 import { toast } from "sonner"
 
@@ -19,6 +19,13 @@ export const employeeKeys = {
   team: (managerId: string) => [...employeeKeys.all, 'team', managerId] as const,
 }
 
+function parseEmployeeRoleFilter(role: string | undefined): FilterQuery["role"] | undefined {
+  if (!role?.trim()) return undefined
+  const u = role.trim().toUpperCase()
+  if (u === "ADMIN" || u === "MANAGER" || u === "HR" || u === "EMPLOYEE") return u
+  return undefined
+}
+
 // Employee List Query (returns flat array — use useEmployeeList for pagination metadata)
 export function useEmployees(query: {
   page?: number
@@ -28,12 +35,14 @@ export function useEmployees(query: {
   role?: string
   status?: string
 } = {}) {
-  const { status, department, ...rest } = query
+  const { status, department, role, ...rest } = query
+  const roleFilter = parseEmployeeRoleFilter(role)
   const apiQuery = {
     ...rest,
     ...(department && { departmentId: department }),
     ...(status === 'active' && { isActive: true }),
     ...(status === 'inactive' && { isActive: false }),
+    ...(roleFilter && { role: roleFilter }),
   }
   return useQuery({
     queryKey: employeeKeys.list(query),
@@ -58,12 +67,14 @@ export function useEmployeeList(query: {
   role?: string
   status?: string
 } = {}) {
-  const { status, department, ...rest } = query
+  const { status, department, role, ...rest } = query
+  const roleFilter = parseEmployeeRoleFilter(role)
   const apiQuery = {
     ...rest,
     ...(department && { departmentId: department }),
     ...(status === 'active' && { isActive: true }),
     ...(status === 'inactive' && { isActive: false }),
+    ...(roleFilter && { role: roleFilter }),
   }
   return useQuery({
     queryKey: [...employeeKeys.list(query), 'paginated'],
@@ -183,7 +194,7 @@ export function useCreateEmployee() {
   const queryClient = useQueryClient()
   
   return useMutation({
-    mutationFn: async (employeeData: Omit<User, 'id' | 'createdAt' | 'updatedAt' | 'avatar' | 'department' | 'position'>) => {
+    mutationFn: async (employeeData: CreateEmployeeRequest) => {
       const response = await apiClient.createEmployee(employeeData)
       if (!response.success) {
         throw new Error(response.message || 'Failed to create employee')
@@ -287,7 +298,8 @@ export function useUpdateEmployeeStatus() {
   
   return useMutation({
     mutationFn: async ({ id, status }: { id: string; status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' }) => {
-      const response = await apiClient.updateEmployee(id, { status })
+      const isActive = status === 'ACTIVE'
+      const response = await apiClient.updateEmployee(id, { isActive })
       if (!response.success) {
         throw new Error(response.message || 'Failed to update employee status')
       }

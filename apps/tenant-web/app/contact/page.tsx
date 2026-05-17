@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { Suspense, useEffect, useRef, useState } from "react"
+import { useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -10,11 +11,32 @@ import { Badge } from "@/components/ui/badge"
 import { CheckCircle2, Loader2, Mail, Phone, Clock } from "lucide-react"
 import Link from "next/link"
 
-export default function ContactPage() {
+const CONTACT_PLAN_LABELS: Record<string, string> = {
+  starter: "Starter",
+  professional: "Professional",
+  enterprise: "Enterprise",
+}
+
+function ContactPageContent() {
+  const searchParams = useSearchParams()
+  const prefilledFromPlan = useRef(false)
   const [form, setForm] = useState({ firstName: "", lastName: "", email: "", company: "", subject: "", message: "" })
   const [errors, setErrors] = useState<Partial<typeof form>>({})
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+
+  useEffect(() => {
+    if (prefilledFromPlan.current) return
+    const raw = searchParams.get("plan")?.toLowerCase().trim()
+    if (!raw) return
+    prefilledFromPlan.current = true
+    const label = CONTACT_PLAN_LABELS[raw] ?? raw
+    setForm((f) => ({
+      ...f,
+      subject: `WorkSyncPro inquiry — ${label} plan`,
+      message: `I'm interested in the ${label} plan for WorkSyncPro.\n\n`,
+    }))
+  }, [searchParams])
 
   function validate() {
     const e: Partial<typeof form> = {}
@@ -32,10 +54,23 @@ export default function ContactPage() {
     if (Object.keys(errs).length) { setErrors(errs); return }
     setSubmitting(true)
     setErrors({})
-    // mailto fallback — replace with a real API endpoint when available
-    await new Promise((r) => setTimeout(r, 600))
-    setSubmitting(false)
-    setSubmitted(true)
+    try {
+      const resp = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      })
+      const data = await resp.json().catch(() => ({}))
+      if (!resp.ok) {
+        setErrors({ message: data.message || 'Failed to send message. Please try again.' })
+        return
+      }
+      setSubmitted(true)
+    } catch {
+      setErrors({ message: 'Network error. Please try again.' })
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   function field(key: keyof typeof form, value: string) {
@@ -284,5 +319,19 @@ export default function ContactPage() {
         </div>
       </section>
     </div>
+  )
+}
+
+export default function ContactPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-background">
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        </div>
+      }
+    >
+      <ContactPageContent />
+    </Suspense>
   )
 }

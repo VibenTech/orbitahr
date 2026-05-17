@@ -1,6 +1,7 @@
-import { Prisma } from '@prisma/tenant-client';
 import type { PrismaClient } from '@prisma/tenant-client';
+import type { Prisma } from '@prisma/tenant-client';
 import type { ApiResponse, PaginatedResponse } from '../types';
+import { AttendanceRulesService } from './attendanceRulesService';
 
 export interface CreateAttendanceData {
   userId: string;
@@ -371,9 +372,16 @@ export class AttendanceService {
       const now = new Date();
       let status: 'PRESENT' | 'LATE' = 'PRESENT';
 
-      // Check if late (after 9:30 AM)
+      const rulesSvc = new AttendanceRulesService();
+      const rulesRow = await rulesSvc.getAttendanceRules(db);
+      const standardTime = rulesRow?.standardCheckInTime ?? rulesSvc.getDefaultRules().standardCheckInTime ?? '09:00';
+      const graceMin = rulesRow?.gracePeriodMinutes ?? rulesSvc.getDefaultRules().gracePeriodMinutes ?? 5;
+      const timeParts = standardTime.split(':').map((x) => parseInt(x, 10));
+      const stdH = Number.isFinite(timeParts[0]) ? timeParts[0]! : 9;
+      const stdM = Number.isFinite(timeParts[1]) ? timeParts[1]! : 0;
       const lateThreshold = new Date(today);
-      lateThreshold.setHours(9, 30, 0, 0);
+      lateThreshold.setHours(stdH, stdM, 0, 0);
+      lateThreshold.setMinutes(lateThreshold.getMinutes() + (Number.isFinite(graceMin) ? graceMin : 5));
 
       if (now > lateThreshold) {
         status = 'LATE';
@@ -589,8 +597,13 @@ export class AttendanceService {
 
   async getAttendanceStats(dateFrom: string | undefined, dateTo: string | undefined, db: PrismaClient): Promise<ApiResponse<any>> {
     try {
-      const startDate = dateFrom ? new Date(dateFrom) : new Date();
-      startDate.setDate(startDate.getDate() - 30); // Default to last 30 days
+      let startDate: Date;
+      if (dateFrom) {
+        startDate = new Date(dateFrom);
+      } else {
+        startDate = new Date();
+        startDate.setDate(startDate.getDate() - 30);
+      }
 
       const endDate = dateTo ? new Date(dateTo) : new Date();
 
@@ -618,12 +631,13 @@ export class AttendanceService {
         }
       });
 
-      const presentCount = stats.find(s => s.status === 'PRESENT')?._count.status || 0;
-      const absentCount = stats.find(s => s.status === 'ABSENT')?._count.status || 0;
-      const lateCount = stats.find(s => s.status === 'LATE')?._count.status || 0;
-      const halfDayCount = stats.find(s => s.status === 'HALF_DAY')?._count.status || 0;
-      const sickLeaveCount = stats.find(s => s.status === 'SICK_LEAVE')?._count.status || 0;
-      const vacationCount = stats.find(s => s.status === 'VACATION')?._count.status || 0;
+      type StatRow = (typeof stats)[number];
+      const presentCount = stats.find((s: StatRow) => s.status === 'PRESENT')?._count.status || 0;
+      const absentCount = stats.find((s: StatRow) => s.status === 'ABSENT')?._count.status || 0;
+      const lateCount = stats.find((s: StatRow) => s.status === 'LATE')?._count.status || 0;
+      const halfDayCount = stats.find((s: StatRow) => s.status === 'HALF_DAY')?._count.status || 0;
+      const sickLeaveCount = stats.find((s: StatRow) => s.status === 'SICK_LEAVE')?._count.status || 0;
+      const vacationCount = stats.find((s: StatRow) => s.status === 'VACATION')?._count.status || 0;
 
       return {
         success: true,

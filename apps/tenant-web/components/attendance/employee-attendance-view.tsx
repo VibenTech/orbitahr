@@ -133,19 +133,6 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
     }
   }, [historyError])
 
-  // Show toast for location errors
-  // Show success toast when data loads successfully
-  useEffect(() => {
-    if (isInitialized && todayAttendance && !todayLoading) {
-      // Only show success toast on first load, not on refetches
-      const hasShownSuccess = sessionStorage.getItem('attendance-data-loaded')
-      if (!hasShownSuccess) {
-        toast.success("Attendance data loaded successfully")
-        sessionStorage.setItem('attendance-data-loaded', 'true')
-      }
-    }
-  }, [isInitialized, todayAttendance, todayLoading])
-
   // Show success toast when history loads successfully
   useEffect(() => {
     if (showHistory && attendanceHistory && attendanceHistory.length > 0 && !historyLoading) {

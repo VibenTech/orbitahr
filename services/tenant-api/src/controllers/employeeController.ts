@@ -4,6 +4,7 @@ import type { CreateEmployeeData, UpdateEmployeeData, EmployeeFilters } from '..
 import { auditService } from '../services/auditService';
 import { successResponse, errorResponse } from '../utils/response';
 import { getDb } from '../utils/getDb';
+import { UserRole } from '../types';
 
 const employeeService = new EmployeeService();
 
@@ -36,6 +37,11 @@ export class EmployeeController {
   getEmployees = async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
+      if (!req.user) {
+        res.status(401).json(errorResponse('Authentication required'));
+        return;
+      }
+
       const page = parseInt(req.query['page'] as string) || 1;
       const limit = parseInt(req.query['limit'] as string) || 10;
       const filters: EmployeeFilters = {
@@ -45,8 +51,44 @@ export class EmployeeController {
         search: req.query['search'] as string | undefined,
         managerId: req.query['managerId'] as string | undefined,
       };
+
+      const actorRole = req.user.role;
+
+      if (actorRole === UserRole.MANAGER) {
+        filters.managerId = req.user.userId;
+      } else if (actorRole === UserRole.EMPLOYEE) {
+        const me = await db.user.findUnique({
+          where: { id: req.user.userId },
+          select: { departmentId: true },
+        });
+        if (!me?.departmentId) {
+          res.json(
+            successResponse([], 'Employees retrieved successfully', {
+              page,
+              limit,
+              total: 0,
+              totalPages: 0,
+            }),
+          );
+          return;
+        }
+        filters.departmentId = me.departmentId;
+        filters.managerId = undefined;
+      }
+
       const result = await employeeService.getEmployees(page, limit, filters, db);
-      res.json(successResponse(result.data, result.message, result.pagination));
+      let rows = result.data;
+      if (actorRole === UserRole.EMPLOYEE && Array.isArray(rows)) {
+        const selfId = req.user.userId;
+        rows = rows.map((row: unknown) => {
+          const r = row as Record<string, unknown>;
+          return r['id'] === selfId
+            ? r
+            : { ...r, basicSalary: undefined, salary: undefined, salaryAllowances: [] };
+        });
+      }
+
+      res.json(successResponse(rows, result.message, result.pagination));
     } catch (err) {
       res.status(500).json(errorResponse('Internal server error'));
     }

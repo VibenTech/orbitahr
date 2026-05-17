@@ -9,6 +9,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
+import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { BrandSpinner } from '@/components/ui/brand-spinner'
 import { 
@@ -21,6 +22,7 @@ import {
   Flag
 } from 'lucide-react'
 import { toastErrorWithCause } from '@/lib/toast-errors'
+import { bffFetch } from '@/lib/bff-fetch'
 
 interface Test {
   id: string
@@ -114,11 +116,8 @@ export default function TakeTestPage() {
       setLoading(true)
       
       // Start test attempt
-      const response = await fetch(`/api/tests/${testId}/start`, {
+      const response = await bffFetch(`/api/tests/${testId}/start`, {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
       })
 
       if (!response.ok) {
@@ -201,12 +200,8 @@ export default function TakeTestPage() {
       const answer = answers[currentQuestion.id]
       
       if (answer) {
-        await fetch(`/api/tests/${testId}/submit-answer`, {
+        await bffFetch(`/api/tests/${testId}/submit-answer`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${localStorage.getItem('token')}`
-          },
           body: JSON.stringify({
             questionId: currentQuestion.id,
             answer: answer,
@@ -302,11 +297,8 @@ export default function TakeTestPage() {
       await saveAnswers()
       
       // Submit test
-      const response = await fetch(`/api/tests/${testId}/submit`, {
+      const response = await bffFetch(`/api/tests/${testId}/submit`, {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
       })
 
       if (!response.ok) {

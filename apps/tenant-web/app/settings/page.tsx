@@ -61,19 +61,10 @@ export default function SettingsPage() {
   const [passwordError, setPasswordError] = useState("")
   const [passwordLoading, setPasswordLoading] = useState(false)
 
-  // Notification preferences state (S2)
-  const [notifEmail, setNotifEmail] = useState(() => {
-    if (typeof window === 'undefined') return true
-    return localStorage.getItem('notif_email') !== 'false'
-  })
-  const [notifPush, setNotifPush] = useState(() => {
-    if (typeof window === 'undefined') return true
-    return localStorage.getItem('notif_push') !== 'false'
-  })
-  const [notifAttendance, setNotifAttendance] = useState(() => {
-    if (typeof window === 'undefined') return true
-    return localStorage.getItem('notif_attendance') !== 'false'
-  })
+  // Notification preferences: default matches SSR; hydrate from localStorage after mount (no hydration mismatch).
+  const [notifEmail, setNotifEmail] = useState(true)
+  const [notifPush, setNotifPush] = useState(true)
+  const [notifAttendance, setNotifAttendance] = useState(true)
 
   useEffect(() => {
     const section = searchParams.get("section")
@@ -81,6 +72,16 @@ export default function SettingsPage() {
       setActiveTab(section)
     }
   }, [searchParams])
+
+  useEffect(() => {
+    try {
+      setNotifEmail(localStorage.getItem("notif_email") !== "false")
+      setNotifPush(localStorage.getItem("notif_push") !== "false")
+      setNotifAttendance(localStorage.getItem("notif_attendance") !== "false")
+    } catch {
+      /* ignore private mode / storage errors */
+    }
+  }, [])
   
   // React Query hooks for data fetching
   const { data: departments = [], isLoading: departmentsLoading, error: departmentsError } = useDepartments()

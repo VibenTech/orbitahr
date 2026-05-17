@@ -2,22 +2,27 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET?.trim()) {
-  throw new Error('JWT_SECRET environment variable is required in production');
+if (process.env.NODE_ENV === 'production') {
+  if (!process.env.JWT_SECRET?.trim()) {
+    throw new Error('JWT_SECRET environment variable is required in production');
+  }
+  if (!process.env.JWT_REFRESH_SECRET?.trim() && !process.env.JWT_SECRET?.trim()) {
+    throw new Error('JWT_REFRESH_SECRET environment variable is required in production');
+  }
 }
 
 export const config = {
   // Server
   port: process.env.PORT || 4002,
   nodeEnv: process.env.NODE_ENV || 'development',
-  
+
   // Database
   databaseUrl: process.env.DATABASE_URL || '',
-  
+
   // JWT — access token short-lived; refresh token rotated on every use
-  jwtSecret: process.env.JWT_SECRET || 'fallback-secret-key',
+  jwtSecret: process.env.JWT_SECRET || 'dev-only-jwt-secret',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '15m',
-  jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET || 'fallback-refresh-secret-key',
+  jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET || 'dev-only-refresh-secret',
   jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
 
   // MinIO (S3-compatible)

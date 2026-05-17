@@ -12,10 +12,31 @@ import adminRoutes from './routes/admins';
 import metricsRoutes from './routes/metrics';
 import publicDemoRoutes from './routes/publicDemo';
 import publicTenantLookupRoutes from './routes/publicTenantLookup';
+import publicContactRoutes from './routes/publicContact';
 
 const app = express();
 
-app.use(cors());
+app.use(
+  cors({
+    origin(origin, callback) {
+      const raw = process.env['PLATFORM_CORS_ORIGINS'];
+      const allowed = raw?.split(',').map((s) => s.trim()).filter(Boolean) ?? [];
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      if (allowed.length === 0) {
+        if (process.env['NODE_ENV'] === 'production') {
+          callback(new Error('Not allowed by CORS'));
+          return;
+        }
+        callback(null, true);
+        return;
+      }
+      callback(null, allowed.includes(origin));
+    },
+  }),
+);
 app.use(express.json());
 
 export const masterPrisma = new PrismaClient({
@@ -44,6 +65,7 @@ const publicLimiter = rateLimit({
 });
 app.use('/api/public/demo', publicLimiter, publicDemoRoutes);
 app.use('/api/public/tenant', publicLimiter, publicTenantLookupRoutes);
+app.use('/api/public/contact', publicLimiter, publicContactRoutes);
 
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });

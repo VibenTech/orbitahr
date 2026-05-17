@@ -44,6 +44,7 @@ export class LeaveController {
         const leaveType = await getDb(req).leaveType.findFirst({
           where: {
             name: leaveTypeId,
+            isActive: true,
                       }
         });
         

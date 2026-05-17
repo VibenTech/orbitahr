@@ -88,20 +88,39 @@ morgan.token('reqId', (req) => (req as Request).requestId ?? '-');
 
 app.use(helmet());
 
-const publicJobsCorsOrigins: string[] | true = process.env['PUBLIC_JOBS_CORS_ORIGINS']
-  ? process.env['PUBLIC_JOBS_CORS_ORIGINS'].split(',').map((s) => s.trim())
-  : true;
+const publicJobsCors: Parameters<typeof cors>[0] = {
+  origin: (origin, callback) => {
+    const raw = process.env['PUBLIC_JOBS_CORS_ORIGINS']?.trim();
+    const list = raw ? raw.split(',').map((s) => s.trim()).filter(Boolean) : [];
+    if (list.length > 0) {
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      if (list.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error('Not allowed by CORS'));
+      return;
+    }
+    if (config.isProduction) {
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error('Not allowed by CORS'));
+      return;
+    }
+    callback(null, true);
+  },
+  credentials: false,
+  methods: ['GET', 'HEAD', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Tenant-Slug', 'X-Job-Board-Apply-Secret'],
+  maxAge: 86_400,
+};
 
-app.use(
-  '/api/public/jobs',
-  cors({
-    origin: publicJobsCorsOrigins,
-    credentials: false,
-    methods: ['GET', 'HEAD', 'POST', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Tenant-Slug', 'X-Job-Board-Apply-Secret'],
-    maxAge: 86_400,
-  }),
-);
+app.use('/api/public/jobs', cors(publicJobsCors));
 
 const extraCorsOrigins = (process.env['TENANT_API_EXTRA_CORS_ORIGINS'] ?? '')
   .split(',')

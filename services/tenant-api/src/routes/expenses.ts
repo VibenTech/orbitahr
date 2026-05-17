@@ -130,7 +130,7 @@ router.post('/:id/submit', async (req: Request, res: Response): Promise<void> =>
 });
 
 // POST /api/expenses/:id/approve — HR/Manager/Admin only
-router.post('/:id/approve', requireHR as any, [body('notes').optional().isString(), validateRequest], async (req: Request, res: Response): Promise<void> => {
+router.post('/:id/approve', requireHR as any, [body('notes').optional().isString().isLength({ max: 1000 }), validateRequest], async (req: Request, res: Response): Promise<void> => {
   try {
     const updated = await db(req).expenseClaim.update({
       where: { id: req.params.id },
@@ -143,7 +143,7 @@ router.post('/:id/approve', requireHR as any, [body('notes').optional().isString
 });
 
 // POST /api/expenses/:id/reject — HR/Manager/Admin only
-router.post('/:id/reject', requireHR as any, [body('notes').optional().isString(), validateRequest], async (req: Request, res: Response): Promise<void> => {
+router.post('/:id/reject', requireHR as any, [body('notes').optional().isString().isLength({ max: 1000 }), validateRequest], async (req: Request, res: Response): Promise<void> => {
   try {
     const updated = await db(req).expenseClaim.update({
       where: { id: req.params.id },

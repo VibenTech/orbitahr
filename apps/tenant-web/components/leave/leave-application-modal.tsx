@@ -360,7 +360,9 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
             {formData.type && (
               <div className="flex justify-between items-start">
                 <span className="text-sm font-medium">Type:</span>
-                <span className="text-sm text-right break-words">{leaveTypes.find(t => t.value === formData.type)?.label}</span>
+                <span className="text-sm text-right break-words">
+                  {availableLeaveTypes.find((t) => t.value === formData.type)?.label ?? formData.type ?? "—"}
+                </span>
               </div>
             )}
           </div>

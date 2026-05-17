@@ -16,6 +16,8 @@ export interface User {
   firstName: string
   lastName: string
   role: UserRole
+  /** Optional org key for client-side settings persistence (tenant HR records may populate this). */
+  companyId?: string
   avatar?: string
   department: string
   position: string

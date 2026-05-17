@@ -129,6 +129,9 @@ export interface RegisterRequest {
   }>;
 }
 
+/** HR create-employee: password optional (tenant-api generates temp password if omitted). */
+export type CreateEmployeeRequest = Omit<RegisterRequest, 'password'> & { password?: string };
+
 export interface AuthResponse {
   user: User;
   token: string;
@@ -1044,14 +1047,17 @@ class ApiClient {
     return this.request(`/api/employees/${id}`);
   }
 
-  async createEmployee(employeeData: RegisterRequest): Promise<ApiResponse<User>> {
+  async createEmployee(employeeData: CreateEmployeeRequest): Promise<ApiResponse<User>> {
     return this.request('/api/employees', {
       method: 'POST',
       body: JSON.stringify(employeeData),
     });
   }
 
-  async updateEmployee(id: string, updates: Partial<RegisterRequest>): Promise<ApiResponse<User>> {
+  async updateEmployee(
+    id: string,
+    updates: Partial<RegisterRequest> & { isActive?: boolean },
+  ): Promise<ApiResponse<User>> {
     return this.request(`/api/employees/${id}`, {
       method: 'PUT',
       body: JSON.stringify(updates),
@@ -1992,7 +1998,7 @@ class ApiClient {
     return this.request('/api/communication/messages/direct/threads');
   }
 
-  async getDirectMessages(peerId: string, page = 1, limit = 100): Promise<PaginatedResponse<any>> {
+  async getDirectMessages(peerId: string, page = 1, limit = 100): Promise<ApiResponse<any[]>> {
     return this.request(
       `/api/communication/messages/direct/${encodeURIComponent(peerId)}?page=${page}&limit=${limit}`,
     );
@@ -2041,7 +2047,7 @@ class ApiClient {
     });
   }
 
-  async getGroupMessages(groupId: string, page = 1, limit = 150): Promise<PaginatedResponse<any>> {
+  async getGroupMessages(groupId: string, page = 1, limit = 150): Promise<ApiResponse<any[]>> {
     return this.request(
       `/api/communication/groups/${encodeURIComponent(groupId)}/messages?page=${page}&limit=${limit}`,
     );

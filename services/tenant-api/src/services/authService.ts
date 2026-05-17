@@ -453,44 +453,74 @@ export class AuthService {
     tenantSlug: string,
   ): Promise<{ authResponse: AuthResponse; rawRefreshToken: string }> {
     const tokenHash = hashToken(rawToken);
-    const stored = await (db as any).inviteToken.findUnique({
-      where: { tokenHash },
-      include: { user: { select: { id: true, email: true, role: true, roleId: true, firstName: true, isActive: true } } },
+
+    const ALLOWED_PROFILE_FIELDS = ['firstName', 'lastName', 'phone', 'dateOfBirth', 'address', 'avatar', 'avatarUrl'] as const;
+    const safeProfileData = Object.fromEntries(
+      Object.entries(profileData as Record<string, unknown>).filter(([key]) =>
+        (ALLOWED_PROFILE_FIELDS as readonly string[]).includes(key),
+      ),
+    );
+
+    return db.$transaction(async (tx) => {
+      const claim = await (tx as any).inviteToken.updateMany({
+        where: {
+          tokenHash,
+          acceptedAt: null,
+          expiresAt: { gte: new Date() },
+        },
+        data: { acceptedAt: new Date() },
+      });
+      if (claim.count !== 1) {
+        throw new Error('Invalid or expired invite link, or it was already accepted');
+      }
+
+      const stored = await (tx as any).inviteToken.findUnique({
+        where: { tokenHash },
+        include: {
+          user: { select: { id: true, email: true, role: true, roleId: true, firstName: true, isActive: true } },
+        },
+      });
+      if (!stored?.user) {
+        throw new Error('Invalid invite link');
+      }
+
+      const hashed = await this.hashPassword(newPassword);
+      const user = await (tx as any).user.update({
+        where: { id: stored.userId },
+        data: {
+          password: hashed,
+          isOnboarded: true,
+          ...safeProfileData,
+        },
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          role: true,
+          roleId: true,
+          avatar: true,
+          avatarUrl: true,
+          position: { select: { permissions: { select: { permission: { select: { key: true } } } } } },
+          roleRef: { select: { id: true, permissions: { select: { permission: { select: { key: true } } } } } },
+        },
+      });
+
+      const positionPerms = user.position?.permissions.map((pp: any) => pp.permission.key) ?? [];
+      const rolePerms = user.roleRef?.permissions.map((rp: any) => rp.permission.key) ?? [];
+      const permissions = resolvePermissions(positionPerms, rolePerms);
+
+      const token = this.generateToken({
+        userId: user.id,
+        email: user.email,
+        role: user.role,
+        roleId: user.roleRef?.id ?? user.roleId ?? '',
+        permissions,
+        tenantSlug,
+      });
+      const rawRefreshToken = await this.createRefreshToken(user.id, tx as PrismaClient);
+      const { position, roleRef, ...rest } = user;
+      return { authResponse: { user: { ...rest, permissions }, token }, rawRefreshToken };
     });
-
-    if (!stored) throw new Error('Invalid invite link');
-    if (stored.acceptedAt) throw new Error('Invite has already been accepted');
-    if (stored.expiresAt < new Date()) throw new Error('Invite link has expired');
-
-    const hashed = await this.hashPassword(newPassword);
-    const user = await (db as any).user.update({
-      where: { id: stored.userId },
-      data: {
-        password: hashed,
-        isOnboarded: true,
-        ...profileData,
-      },
-      select: {
-        id: true, email: true, firstName: true, lastName: true,
-        role: true, roleId: true, avatar: true, avatarUrl: true,
-        position: { select: { permissions: { select: { permission: { select: { key: true } } } } } },
-        roleRef: { select: { id: true, permissions: { select: { permission: { select: { key: true } } } } } },
-      },
-    });
-
-    await (db as any).inviteToken.update({ where: { tokenHash }, data: { acceptedAt: new Date() } });
-
-    const positionPerms = user.position?.permissions.map((pp: any) => pp.permission.key) ?? [];
-    const rolePerms = user.roleRef?.permissions.map((rp: any) => rp.permission.key) ?? [];
-    const permissions = resolvePermissions(positionPerms, rolePerms);
-
-    const token = this.generateToken({
-      userId: user.id, email: user.email, role: user.role,
-      roleId: user.roleRef?.id ?? user.roleId ?? '',
-      permissions, tenantSlug,
-    });
-    const rawRefreshToken = await this.createRefreshToken(user.id, db);
-    const { position, roleRef, ...rest } = user;
-    return { authResponse: { user: { ...rest, permissions }, token }, rawRefreshToken };
   }
 }

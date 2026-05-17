@@ -186,10 +186,7 @@ export default function LoginPage() {
 
               <div className="mt-6 text-center">
                 <p className="text-sm text-muted-foreground">
-                  Don&apos;t have an account?{" "}
-                  <Link href="/signup" className="text-primary hover:underline">
-                    Sign up
-                  </Link>
+                  Access is by invitation only. Contact your administrator.
                 </p>
               </div>
             </CardContent>

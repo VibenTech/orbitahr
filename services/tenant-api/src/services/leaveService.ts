@@ -72,10 +72,41 @@ export class LeaveService {
         };
       }
 
-      // Calculate days requested
-      const daysRequested = this.calculateDaysRequested(data.startDate, data.endDate, data.isHalfDay);
+      // Half-day must span exactly one calendar day
+      const startDay = new Date(data.startDate);
+      const endDay = new Date(data.endDate);
+      if (data.isHalfDay) {
+        if (
+          startDay.getFullYear() !== endDay.getFullYear() ||
+          startDay.getMonth() !== endDay.getMonth() ||
+          startDay.getDate() !== endDay.getDate()
+        ) {
+          return {
+            success: false,
+            message: 'Half-day leave must start and end on the same calendar day',
+          };
+        }
+      }
 
-      // Check for overlapping leave requests
+      const publicHolidays = await this.getPublicHolidaysInRange(db, data.startDate, data.endDate);
+      if (data.isHalfDay && publicHolidays.length > 0) {
+        return {
+          success: false,
+          message: `Half-day leave cannot fall on a public holiday: ${publicHolidays.map((h: { name: string }) => h.name).join(', ')}`,
+        };
+      }
+
+      let daysRequested = this.calculateDaysRequested(data.startDate, data.endDate, data.isHalfDay);
+      if (!data.isHalfDay && publicHolidays.length > 0) {
+        const chargeable = daysRequested - publicHolidays.length;
+        if (chargeable < 1) {
+          return {
+            success: false,
+            message: 'No chargeable leave days remain after excluding public holidays in this range',
+          };
+        }
+        daysRequested = chargeable;
+      }
       const overlappingLeave = await db.leaveRequest.findFirst({
         where: {
           userId: data.userId,
@@ -102,15 +133,6 @@ export class LeaveService {
       const balanceCheck = await this.checkLeaveBalance(data.userId, data.leaveTypeId, daysRequested, db);
       if (!balanceCheck.success) {
         return balanceCheck;
-      }
-
-      // Check if dates fall on public holidays
-      const publicHolidays = await this.getPublicHolidaysInRange(db, data.startDate, data.endDate);
-      if (publicHolidays.length > 0) {
-        return {
-          success: false,
-          message: `Leave request overlaps with public holidays: ${publicHolidays.map(h => h.name).join(', ')}`
-        };
       }
 
       // Create leave request
@@ -885,45 +907,48 @@ export class LeaveService {
         };
       }
 
-      const updatedLeave = await db.leaveRequest.update({
-        where: { id: leaveRequestId },
-        data: {
-          status: 'REJECTED',
-          rejectedBy: rejectorId,
-          rejectedAt: new Date(),
-          rejectionReason
-        },
-        include: {
-          user: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              email: true,
-              role: true
-            }
+      const updatedLeave = await db.$transaction(async (tx) => {
+        const updated = await tx.leaveRequest.update({
+          where: { id: leaveRequestId },
+          data: {
+            status: 'REJECTED',
+            rejectedBy: rejectorId,
+            rejectedAt: new Date(),
+            rejectionReason
           },
-          rejector: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              email: true
+          include: {
+            user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+                role: true
+              }
+            },
+            rejector: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true
+              }
             }
           }
-        }
-      });
+        });
 
-      // Restore leave balance if the request was previously approved
-      if (leaveRequest.status === 'APPROVED') {
-        await this.updateEmployeeLeaveBalance(
-          leaveRequest.userId,
-          leaveRequest.leaveTypeId,
-          leaveRequest.daysRequested,
-          'restore',
-          db
-        );
-      }
+        if (leaveRequest.status === 'APPROVED' || leaveRequest.status === 'HR_APPROVED') {
+          await this.updateEmployeeLeaveBalance(
+            leaveRequest.userId,
+            leaveRequest.leaveTypeId,
+            leaveRequest.daysRequested,
+            'restore',
+            tx as any
+          );
+        }
+
+        return updated;
+      });
 
       // Fire-and-forget email
       import('../services/emailService').then(({ emailService }) => {
@@ -970,7 +995,7 @@ export class LeaveService {
       // Get leave type breakdown
       const leaveTypeStats = await db.leaveRequest.groupBy({
         by: ['leaveTypeId'],
-        where: { ...where, status: { in: ['APPROVED', 'HR_APPROVED'] } },
+        where: { ...where, status: { in: ['APPROVED', 'HR_APPROVED', 'MANAGER_APPROVED'] } },
         _sum: {
           daysRequested: true
         }
@@ -1115,16 +1140,23 @@ export class LeaveService {
     db: PrismaClient
   ): Promise<ApiResponse<any>> {
     try {
+      const settled = await Promise.allSettled(
+        leaveRequestIds.map(id => this.approveLeaveRequest(id, approverId, approverRole, approvalData, db))
+      );
+
       const results = [];
       const errors = [];
-
-      for (const leaveRequestId of leaveRequestIds) {
-        const result = await this.approveLeaveRequest(leaveRequestId, approverId, approverRole, approvalData, db);
-
-        if (result.success) {
-          results.push(result.data);
+      for (let i = 0; i < settled.length; i++) {
+        const entry = settled[i]!;
+        const reqId = leaveRequestIds[i]!;
+        if (entry.status === 'fulfilled' && entry.value.success) {
+          results.push(entry.value.data);
+        } else if (entry.status === 'rejected') {
+          const msg =
+            entry.reason instanceof Error ? entry.reason.message : 'Unknown error';
+          errors.push({ id: reqId, error: msg });
         } else {
-          errors.push({ id: leaveRequestId, error: result.message });
+          errors.push({ id: reqId, error: (entry.value as ApiResponse<any>).message });
         }
       }
 
@@ -1151,15 +1183,23 @@ export class LeaveService {
     db: PrismaClient
   ): Promise<ApiResponse<any>> {
     try {
+      const settled = await Promise.allSettled(
+        leaveRequestIds.map(id => this.rejectLeaveRequest(id, rejectorId, rejectorRole, rejectionReason, db))
+      );
+
       const results = [];
       const errors = [];
-
-      for (const leaveRequestId of leaveRequestIds) {
-        const result = await this.rejectLeaveRequest(leaveRequestId, rejectorId, rejectorRole, rejectionReason, db);
-        if (result.success) {
-          results.push(result.data);
+      for (let i = 0; i < settled.length; i++) {
+        const entry = settled[i]!;
+        const reqId = leaveRequestIds[i]!;
+        if (entry.status === 'fulfilled' && entry.value.success) {
+          results.push(entry.value.data);
+        } else if (entry.status === 'rejected') {
+          const msg =
+            entry.reason instanceof Error ? entry.reason.message : 'Unknown error';
+          errors.push({ id: reqId, error: msg });
         } else {
-          errors.push({ id: leaveRequestId, error: result.message });
+          errors.push({ id: reqId, error: (entry.value as ApiResponse<any>).message });
         }
       }
 
@@ -1199,7 +1239,19 @@ export class LeaveService {
       if (!canCancel) { errors.push({ id, error: 'Not authorized to cancel this request' }); continue; }
       if (leave.status === 'CANCELLED') { errors.push({ id, error: 'Already cancelled' }); continue; }
 
-      await db.leaveRequest.update({ where: { id }, data: { status: 'CANCELLED' } });
+      await db.$transaction(async (tx) => {
+        await tx.leaveRequest.update({ where: { id }, data: { status: 'CANCELLED' } });
+
+        if (leave.status === 'APPROVED' || leave.status === 'HR_APPROVED') {
+          await this.updateEmployeeLeaveBalance(
+            leave.userId,
+            leave.leaveTypeId,
+            (leave as any).daysRequested,
+            'restore',
+            tx as any
+          );
+        }
+      });
       cancelled.push(id);
     }
 
@@ -1363,11 +1415,15 @@ export class LeaveService {
         return;
       }
 
-      const newUsedDays = operation === 'deduct' 
-        ? balance.usedDays + days 
-        : Math.max(balance.usedDays - days, 0);
-      
-      const newRemainingDays = balance.totalDays - newUsedDays;
+      let newUsedDays =
+        operation === 'deduct'
+          ? new Prisma.Decimal(balance.usedDays).plus(new Prisma.Decimal(days))
+          : new Prisma.Decimal(balance.usedDays).minus(new Prisma.Decimal(days));
+      if (operation === 'restore' && newUsedDays.lessThan(0)) {
+        newUsedDays = new Prisma.Decimal(0);
+      }
+
+      const newRemainingDays = new Prisma.Decimal(balance.totalDays).minus(newUsedDays);
 
       await db.employeeLeaveBalance.update({
         where: {
@@ -1378,8 +1434,8 @@ export class LeaveService {
           }
         },
         data: {
-          usedDays: newUsedDays,
-          remainingDays: newRemainingDays
+          usedDays: Math.round(Number(newUsedDays)),
+          remainingDays: Math.round(Number(newRemainingDays)),
         }
       });
 

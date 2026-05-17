@@ -6,6 +6,29 @@ import { redirectToLogin } from '@/lib/auth-redirect'
 import { toastErrorWithCause } from '@/lib/toast-errors'
 import { useFeatureStore } from '@/lib/stores/feature-store'
 
+/** Strip sensitive / bulky fields before persisting (S009 — limit XSS blast radius). */
+function userForLocalStorage(user: User | null): User | null {
+  if (!user) return null;
+  const {
+    basicSalary: _bs,
+    salary: _s,
+    salaryAllowances: _sa,
+    allowances: _al,
+    notes: _n,
+    phone: _ph,
+    address: _ad,
+    city: _ct,
+    country: _cy,
+    dateOfBirth: _dob,
+    company: _co,
+    department: _de,
+    position: _po,
+    manager: _mg,
+    ...rest
+  } = user;
+  return rest as User;
+}
+
 interface AuthState {
   // State
   user: User | null
@@ -164,6 +187,16 @@ export const useAuthStore = create<AuthState>()(
               isAuthenticated: false,
               isInitialized: true,
             })
+            return
+          }
+
+          const profile = await apiClient.getProfile()
+          if (profile.success && profile.data) {
+            set({
+              user: profile.data,
+              isAuthenticated: true,
+              isInitialized: true,
+            })
           }
         } catch {
           // Session expired or network error — the 401 handler in ApiClient
@@ -196,7 +229,7 @@ export const useAuthStore = create<AuthState>()(
         }
       }),
       partialize: (state) => ({
-        user: state.user,
+        user: userForLocalStorage(state.user),
         isAuthenticated: state.isAuthenticated,
       }),
       skipHydration: true,

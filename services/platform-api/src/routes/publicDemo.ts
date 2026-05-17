@@ -5,6 +5,15 @@ import { masterPrisma } from '../index';
 const router = Router();
 const resend = new Resend(process.env['RESEND_API_KEY']);
 
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 // POST /api/public/demo
 router.post('/', async (req, res) => {
   const { companyName, contactName, email, phone, companySize, message } = req.body as {
@@ -39,13 +48,13 @@ router.post('/', async (req, res) => {
       subject: `New demo request from ${companyName}`,
       html: `
         <h2>New Demo Request</h2>
-        <p><strong>Company:</strong> ${companyName}</p>
-        <p><strong>Contact:</strong> ${contactName}</p>
-        <p><strong>Email:</strong> ${email}</p>
-        ${phone ? `<p><strong>Phone:</strong> ${phone}</p>` : ''}
-        ${companySize ? `<p><strong>Company Size:</strong> ${companySize}</p>` : ''}
-        ${message ? `<p><strong>Message:</strong> ${message}</p>` : ''}
-        <p><a href="https://admin.worksyncpro.com/demo-requests/${demoRequest.id}">View in Admin</a></p>
+        <p><strong>Company:</strong> ${escapeHtml(companyName)}</p>
+        <p><strong>Contact:</strong> ${escapeHtml(contactName)}</p>
+        <p><strong>Email:</strong> ${escapeHtml(email)}</p>
+        ${phone ? `<p><strong>Phone:</strong> ${escapeHtml(phone)}</p>` : ''}
+        ${companySize ? `<p><strong>Company Size:</strong> ${escapeHtml(companySize)}</p>` : ''}
+        ${message ? `<p><strong>Message:</strong> ${escapeHtml(message)}</p>` : ''}
+        <p><a href="https://admin.worksyncpro.com/demo-requests/${escapeHtml(demoRequest.id)}">View in Admin</a></p>
       `,
     }).catch(() => null);
   }
@@ -55,9 +64,9 @@ router.post('/', async (req, res) => {
     to: email,
     subject: `We received your demo request`,
     html: `
-      <h2>Thanks, ${contactName}!</h2>
-      <p>We've received your demo request for <strong>${companyName}</strong> and will be in touch within 1 business day.</p>
-      <p>— The WorkSyncPro Team</p>
+      <h2>Thanks, ${escapeHtml(contactName)}!</h2>
+      <p>We've received your demo request for <strong>${escapeHtml(companyName)}</strong> and will be in touch within 1 business day.</p>
+      <p>&#8212; The WorkSyncPro Team</p>
     `,
   }).catch(() => null);
 

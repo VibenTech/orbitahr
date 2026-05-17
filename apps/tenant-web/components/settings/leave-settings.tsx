@@ -587,14 +587,16 @@ function LeaveTypeForm({ leaveType, onSubmit, onCancel, isLoading }: LeaveTypeFo
     e.preventDefault()
     
     if (!validateForm()) {
-      toast.error("Please fix the errors in the form")
+      toast({ title: "Validation error", description: "Please fix the errors in the form", variant: "destructive" })
       return
     }
 
+    const trimmedName = formData.name.trim()
+    const trimmedDescription = formData.description.trim()
     onSubmit({
       ...formData,
-      name: normalizedName,
-      description: normalizedDescription || undefined,
+      name: trimmedName,
+      description: trimmedDescription || undefined,
     })
   }
 

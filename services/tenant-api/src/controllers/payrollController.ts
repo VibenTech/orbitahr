@@ -72,6 +72,7 @@ export class PayrollController {
       // Managers can only see their team's payroll
       if (userRole === 'MANAGER') {
         filters.managerId = currentUserId;
+        delete filters.departmentId;
       }
       // Employees can only see their own payroll
       else if (userRole === 'EMPLOYEE') {
@@ -120,15 +121,25 @@ export class PayrollController {
       }
 
       // Role-based access control
-      if (userRole === 'EMPLOYEE' && result.data.userId !== currentUserId) {
-        return res.status(403).json(errorResponse('Access denied'));
+      if (userRole === 'HR' || userRole === 'ADMIN') {
+        return res.status(200).json(successResponse(result.data, result.message));
       }
 
-      if (userRole === 'MANAGER' && result.data.user?.managerId !== currentUserId) {
-        return res.status(403).json(errorResponse('Access denied'));
+      if (userRole === 'EMPLOYEE') {
+        if (result.data.userId !== currentUserId) {
+          return res.status(403).json(errorResponse('Access denied'));
+        }
+        return res.status(200).json(successResponse(result.data, result.message));
       }
 
-      return res.status(200).json(successResponse(result.data, result.message));
+      if (userRole === 'MANAGER') {
+        if (result.data.user?.managerId !== currentUserId) {
+          return res.status(403).json(errorResponse('Access denied'));
+        }
+        return res.status(200).json(successResponse(result.data, result.message));
+      }
+
+      return res.status(403).json(errorResponse('Access denied'));
     } catch (error) {
       logApiError(req, 'payroll.getPayrollById', error);
       return res.status(500).json(errorResponse('Internal server error', undefined, req));

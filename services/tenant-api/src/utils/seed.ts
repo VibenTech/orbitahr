@@ -478,11 +478,13 @@ async function main() {
   console.log('✅ Employee leave balances created for all users');
 
   console.log('🎉 Database seeding completed successfully!');
-  console.log('\n📋 Demo Accounts:');
-  console.log('Admin: admin@worksyncpro.com / password');
-  console.log('Manager: manager@worksyncpro.com / password');
-  console.log('HR: hr@worksyncpro.com / password');
-  console.log('Employee: employee@worksyncpro.com / password');
+  if (process.env['NODE_ENV'] !== 'production') {
+    console.log('\n📋 Demo Accounts:');
+    console.log('Admin: admin@worksyncpro.com / password');
+    console.log('Manager: manager@worksyncpro.com / password');
+    console.log('HR: hr@worksyncpro.com / password');
+    console.log('Employee: employee@worksyncpro.com / password');
+  }
 }
 
 main()

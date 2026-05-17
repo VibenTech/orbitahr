@@ -51,21 +51,20 @@ export class AnalyticsService {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([date, v]) => ({ date, ...v }));
 
-    const headcountTrend: AnalyticsDashboard['headcountTrend'] = [];
-    for (let i = trendMonths - 1; i >= 0; i--) {
-      const ref = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const monthRefs = Array.from({ length: trendMonths }, (_, idx) => {
+      const ref = new Date(now.getFullYear(), now.getMonth() - (trendMonths - 1 - idx), 1);
       const end = new Date(ref.getFullYear(), ref.getMonth() + 1, 0, 23, 59, 59, 999);
-      const activeUsers = await db.user.count({
-        where: {
-          isActive: true,
-          hireDate: { lte: end },
-        },
-      });
-      headcountTrend.push({
-        month: `${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, '0')}`,
-        activeUsers,
-      });
-    }
+      return { ref, end };
+    });
+    const headcountCounts = await Promise.all(
+      monthRefs.map(({ end }) =>
+        db.user.count({ where: { isActive: true, hireDate: { lte: end } } })
+      )
+    );
+    const headcountTrend: AnalyticsDashboard['headcountTrend'] = monthRefs.map(({ ref }, idx) => ({
+      month: `${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, '0')}`,
+      activeUsers: headcountCounts[idx] ?? 0,
+    }));
 
     const approvedLeaves = await db.leaveRequest.findMany({
       where: {

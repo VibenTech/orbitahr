@@ -139,9 +139,8 @@ export const requirePermission = (permission: string) =>
     next();
   };
 
-// Tenant isolation is guaranteed by the DB connection itself — no companyId check needed.
-// requireSameCompany is replaced by the per-tenant DB middleware.
-export const requireSameCompany = (_req: Request, _res: Response, next: NextFunction): void => next();
+// Tenant isolation is enforced by per-tenant DB connection (see getTenantDbMiddleware).
+// Do not add a no-op "company" check — use requireSelfOrManagerAccess / requireHR / etc.
 
 export const requireDepartmentAccess = async (
   req: Request,
@@ -153,19 +152,26 @@ export const requireDepartmentAccess = async (
     return;
   }
 
-  if (req.user.role === UserRole.ADMIN) { next(); return; }
+  if (req.user.role === UserRole.ADMIN || req.user.role === UserRole.HR) { next(); return; }
 
-  const departmentId = req.params['departmentId'] ?? req.body.departmentId;
-  if (departmentId) {
-    const db = getDb(req);
-    const user = await db.user.findUnique({
-      where: { id: req.user.userId },
-      select: { departmentId: true },
-    });
-    if (user?.departmentId !== departmentId) {
-      res.status(403).json({ success: false, message: 'Access denied: Different department' });
-      return;
-    }
+  const rawDept =
+    req.params['departmentId'] ??
+    req.body?.departmentId ??
+    req.query?.departmentId;
+  const departmentId = Array.isArray(rawDept) ? rawDept[0] : rawDept;
+  if (typeof departmentId !== 'string' || !departmentId.trim()) {
+    res.status(400).json({ success: false, message: 'Department ID is required' });
+    return;
+  }
+
+  const db = getDb(req);
+  const user = await db.user.findUnique({
+    where: { id: req.user.userId },
+    select: { departmentId: true },
+  });
+  if (user?.departmentId !== departmentId.trim()) {
+    res.status(403).json({ success: false, message: 'Access denied: Different department' });
+    return;
   }
   next();
 };

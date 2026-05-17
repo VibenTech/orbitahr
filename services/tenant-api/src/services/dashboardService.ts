@@ -71,7 +71,7 @@ export class DashboardService {
 
       const stats: DashboardStats = {
         totalEmployees, todayAttendance, pendingRequests, activeProjects, totalDepartments,
-        newHires, monthlyRevenue: 125000, upcomingHolidays: 3, systemAlerts: 2,
+        newHires,
       };
 
       return { stats, recentActivities: await this.getRecentActivities('admin', undefined, db) };
@@ -117,22 +117,35 @@ export class DashboardService {
         orderBy: { name: 'asc' },
       });
 
-      const departmentStats = await Promise.all(departments.map(async (department) => {
-        const presentToday = await db.attendance.count({
-          where: {
-            checkIn: { gte: today, lt: tomorrow },
-            user: { departmentId: department.id },
-          },
-        });
-        const employees = department._count.users;
+      const todaysAttendanceRows = await db.attendance.findMany({
+        where: { checkIn: { gte: today, lt: tomorrow } },
+        select: { userId: true },
+      });
+      const attendeeIds = [...new Set(todaysAttendanceRows.map((r) => r.userId))];
+      const attendees =
+        attendeeIds.length === 0
+          ? []
+          : await db.user.findMany({
+              where: { id: { in: attendeeIds } },
+              select: { id: true, departmentId: true },
+            });
+      const deptIdByUserId = new Map(attendees.map((u) => [u.id, u.departmentId] as const));
+      const presentTodayByDept = new Map<string | null, number>();
+      for (const row of todaysAttendanceRows) {
+        const deptId = deptIdByUserId.get(row.userId) ?? null;
+        presentTodayByDept.set(deptId, (presentTodayByDept.get(deptId) ?? 0) + 1);
+      }
 
+      const departmentStats = departments.map((department) => {
+        const presentToday = presentTodayByDept.get(department.id) ?? 0;
+        const employees = department._count.users;
         return {
           name: department.name,
           employees,
           attendance: employees > 0 ? Math.round((presentToday / employees) * 1000) / 10 : 0,
           projects: department._count.projects,
         };
-      }));
+      });
 
       const stats: DashboardStats = {
         totalEmployees, newHires, pendingLeaves, activeJobPostings, attendanceRate,

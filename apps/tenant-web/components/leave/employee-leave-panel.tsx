@@ -264,7 +264,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                     <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
                       <div 
                         className="bg-emerald-600 h-2 rounded-full" 
-                        style={{ width: `${(balance.used / balance.total) * 100}%` }}
+                        style={{ width: `${balance.total > 0 ? (balance.used / balance.total) * 100 : 0}%` }}
                       ></div>
                     </div>
                   </div>

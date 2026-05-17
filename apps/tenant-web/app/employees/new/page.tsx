@@ -43,6 +43,7 @@ interface FormData {
   basicSalary: number
   salary: number
   allowances: Array<{
+    id: string
     name: string
     amount: number
   }>
@@ -119,7 +120,10 @@ export default function NewEmployeePage() {
   const addAllowance = () => {
     setFormData(prev => ({
       ...prev,
-      allowances: [...prev.allowances, { name: "", amount: 0 }]
+      allowances: [
+        ...prev.allowances,
+        { id: crypto.randomUUID(), name: "", amount: 0 },
+      ],
     }))
   }
 
@@ -217,7 +221,10 @@ export default function NewEmployeePage() {
     }
   }
 
-  const isLoading = createEmployeeMutation.isPending || departmentsLoading || positionsLoading || managersLoading
+  const isSubmitting = createEmployeeMutation.isPending
+  const refDataLoading =
+    departmentsLoading || positionsLoading || managersLoading
+  const disableCreateActions = isSubmitting || refDataLoading
 
   return (
     <div className="space-y-6">
@@ -239,8 +246,8 @@ export default function NewEmployeePage() {
           <Button onClick={() => router.push('/employees')} variant="outline">
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={isLoading}>
-            {isLoading ? (
+          <Button onClick={handleSubmit} disabled={disableCreateActions}>
+            {isSubmitting ? (
               <>
                 <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
                 Creating...
@@ -609,7 +616,7 @@ export default function NewEmployeePage() {
                 ) : (
                   <div className="space-y-3">
                     {formData.allowances.map((allowance, index) => (
-                      <div key={index} className="flex items-center space-x-2 p-3 border rounded-lg">
+                      <div key={allowance.id} className="flex items-center space-x-2 p-3 border rounded-lg">
                         <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-2">
                           <div>
                             <Input
@@ -761,8 +768,8 @@ export default function NewEmployeePage() {
                     <div>
                       <span className="text-sm font-medium text-muted-foreground">Allowances:</span>
                       <div className="mt-2 space-y-2">
-                        {formData.allowances.map((allowance, index) => (
-                          <div key={index} className="flex justify-between items-center py-1">
+                        {formData.allowances.map((allowance) => (
+                          <div key={allowance.id} className="flex justify-between items-center py-1">
                             <span className="text-sm">{allowance.name}</span>
                             <span className="font-medium">${(allowance.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                           </div>
@@ -821,11 +828,11 @@ export default function NewEmployeePage() {
                   type="password"
                   value={formData.password}
                   onChange={(e) => handleInputChange('password', e.target.value)}
-                  placeholder="Leave blank to use default (Welcome123!)"
+                  placeholder="Leave blank to auto-generate a secure temporary password"
                   minLength={8}
                 />
                 <p className="text-xs text-muted-foreground">
-                  If left blank, the default password <span className="font-mono">Welcome123!</span> will be used.
+                  If left blank, the server generates a random temporary password (user should reset on first login or use your invite flow).
                 </p>
               </div>
             </CardContent>
@@ -852,8 +859,8 @@ export default function NewEmployeePage() {
                   <ChevronRight className="ml-2 h-4 w-4" />
                 </Button>
               ) : (
-                <Button onClick={handleSubmit} disabled={isLoading}>
-                  {isLoading ? (
+                <Button onClick={handleSubmit} disabled={disableCreateActions}>
+                  {isSubmitting ? (
                     <>
                       <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
                       Creating Employee...

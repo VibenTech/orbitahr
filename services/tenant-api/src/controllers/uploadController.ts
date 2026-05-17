@@ -157,6 +157,13 @@ export class UploadController {
     try {
       const key = req.query.key as string;
       if (!key) { res.status(400).json({ success: false, message: 'key query param required' }); return; }
+
+      const tenantSlug = req.user?.tenantSlug;
+      if (!tenantSlug || !key.startsWith(`tenants/${tenantSlug}/`)) {
+        res.status(403).json({ success: false, message: 'Access denied' });
+        return;
+      }
+
       const url = await storageService.getPresignedUrl(key);
       res.json({ success: true, data: { url } });
     } catch (error) {

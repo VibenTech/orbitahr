@@ -6,6 +6,7 @@ import { HRPayrollPanel } from "@/components/payroll/hr-payroll-panel"
 import { ManagerPayrollPanel } from "@/components/payroll/manager-payroll-panel"
 import { EmployeePayrollPanel } from "@/components/payroll/employee-payroll-panel"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { AlertTriangle } from "lucide-react"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 

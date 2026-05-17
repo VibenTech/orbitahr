@@ -1,7 +1,7 @@
 import { Router, type RequestHandler } from 'express';
 import { checkUserLimit } from '@worksyncpro/shared-middleware';
 import { EmployeeController } from '../controllers/employeeController';
-import { authenticateToken, requireAdmin, requireHR, requireRole } from '../middleware/auth';
+import { authenticateToken, requireAdmin, requireHR, requireRole, requireSelfOrManagerAccess } from '../middleware/auth';
 import { UserRole } from '../types';
 import { body, param, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
@@ -518,7 +518,7 @@ router.get('/upcoming-celebrations', authenticateToken, async (req, res) => {
   }
 });
 
-router.get('/:id', authenticateToken, validateEmployeeId, employeeController.getEmployeeById);
+router.get('/:id', authenticateToken, requireSelfOrManagerAccess, validateEmployeeId, employeeController.getEmployeeById);
 
 /**
  * @swagger

@@ -36,6 +36,14 @@ interface AdminAttendanceViewProps {
   className?: string
 }
 
+/** YYYY-MM-DD in local timezone (avoid UTC skew from toISOString). */
+function formatLocalYMD(d: Date): string {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, "0")
+  const day = String(d.getDate()).padStart(2, "0")
+  return `${y}-${m}-${day}`
+}
+
 export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
   const [activeTab, setActiveTab] = useState("overview")
   const [searchTerm, setSearchTerm] = useState("")
@@ -47,13 +55,24 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
 
   const getDateRangeParams = (range: string) => {
     const today = new Date()
-    const todayStr = today.toISOString().split('T')[0]
+    const todayStr = formatLocalYMD(today)
     switch (range) {
-      case 'today': return { dateFrom: todayStr, dateTo: todayStr }
-      case 'week': return { dateFrom: new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], dateTo: todayStr }
-      case 'month': return { dateFrom: new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0], dateTo: todayStr }
-      case 'quarter': return { dateFrom: new Date(today.getFullYear(), Math.floor(today.getMonth() / 3) * 3, 1).toISOString().split('T')[0], dateTo: todayStr }
-      default: return {}
+      case "today":
+        return { dateFrom: todayStr, dateTo: todayStr }
+      case "week": {
+        const start = new Date(today)
+        start.setDate(start.getDate() - 7)
+        return { dateFrom: formatLocalYMD(start), dateTo: todayStr }
+      }
+      case "month":
+        return { dateFrom: formatLocalYMD(new Date(today.getFullYear(), today.getMonth(), 1)), dateTo: todayStr }
+      case "quarter":
+        return {
+          dateFrom: formatLocalYMD(new Date(today.getFullYear(), Math.floor(today.getMonth() / 3) * 3, 1)),
+          dateTo: todayStr,
+        }
+      default:
+        return {}
     }
   }
 
@@ -324,10 +343,12 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
 
           {/* Today's Check-In Status */}
           {(() => {
-            const todayStr = new Date().toISOString().split('T')[0]
-            const todayRecords = (attendanceRecords || []).filter((r: any) =>
-              r.date && (r.date.startsWith(todayStr) || new Date(r.date).toISOString().startsWith(todayStr))
-            )
+            const todayStr = formatLocalYMD(new Date())
+            const todayRecords = (attendanceRecords || []).filter((r: any) => {
+              if (r?.date == null) return false
+              const d = r.date instanceof Date ? r.date : new Date(r.date)
+              return !Number.isNaN(d.getTime()) && formatLocalYMD(d) === todayStr
+            })
             return (
               <Card>
                 <CardHeader>

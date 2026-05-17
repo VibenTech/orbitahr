@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { toastErrorWithCause } from '@/lib/toast-errors'
+import { bffFetch } from '@/lib/bff-fetch'
 
 interface TestAttempt {
   id: string
@@ -74,11 +75,7 @@ export default function TestAttemptPage() {
     try {
       setLoading(true)
       
-      const response = await fetch(`/api/tests/attempts/${attemptId}`, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
-      })
+      const response = await bffFetch(`/api/tests/attempts/${attemptId}`)
 
       if (!response.ok) {
         throw new Error('Failed to fetch attempt details')

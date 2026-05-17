@@ -18,12 +18,22 @@ async function request<T>(
     throw new Error('Unauthorized');
   }
 
-  const data = await res.json() as T;
-  if (!res.ok) {
-    const err = data as { error?: string };
-    throw new Error(err.error || `HTTP ${res.status}`);
+  const raw = await res.text();
+  let parsed: unknown = undefined;
+  if (raw) {
+    try {
+      parsed = JSON.parse(raw) as unknown;
+    } catch {
+      parsed = undefined;
+    }
   }
-  return data;
+
+  if (!res.ok) {
+    const body = (parsed ?? {}) as { error?: string; message?: string };
+    throw new Error(body.message || body.error || `HTTP ${res.status}`);
+  }
+
+  return parsed as T;
 }
 
 export const api = {

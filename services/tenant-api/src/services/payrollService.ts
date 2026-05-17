@@ -21,9 +21,16 @@ export interface UpdatePayrollData {
   baseSalary?: number;
   allowances?: number;
   deductions?: number;
+  /** Folded into net with base/allow/ded (not stored as separate columns). */
   overtime?: number;
   bonus?: number;
   status?: 'PENDING' | 'PROCESSED' | 'PAID';
+}
+
+/** Calendar month/year for the previous month (payroll cycle). */
+function previousMonthPeriod(now = new Date()): { month: number; year: number } {
+  const d = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  return { month: d.getMonth() + 1, year: d.getFullYear() };
 }
 
 export interface PayrollFilters {
@@ -320,21 +327,39 @@ export class PayrollService {
         };
       }
 
-      // Calculate new net salary if financial fields are updated
+      // Net = base + allowances + overtime + bonus − deductions (OT/bonus are not DB columns; they fold into net).
       let netSalary = existingPayroll.netSalary;
-      if (data.baseSalary !== undefined || 
-          data.allowances !== undefined || 
-          data.deductions !== undefined) {
-        
+      const financialTouch =
+        data.baseSalary !== undefined ||
+        data.allowances !== undefined ||
+        data.deductions !== undefined ||
+        data.overtime !== undefined ||
+        data.bonus !== undefined;
+
+      if (financialTouch) {
         const baseSalary = data.baseSalary ?? Number(existingPayroll.baseSalary);
         const allowances = data.allowances ?? Number(existingPayroll.allowances);
         const deductions = data.deductions ?? Number(existingPayroll.deductions);
-        
-        netSalary = new Prisma.Decimal(baseSalary + allowances - deductions);
+
+        let premium: number;
+        if (data.overtime !== undefined || data.bonus !== undefined) {
+          premium = Number(data.overtime ?? 0) + Number(data.bonus ?? 0);
+        } else {
+          premium =
+            Number(existingPayroll.netSalary) -
+            Number(existingPayroll.baseSalary) -
+            Number(existingPayroll.allowances) +
+            Number(existingPayroll.deductions);
+        }
+
+        netSalary = new Prisma.Decimal(baseSalary + allowances + premium - deductions);
       }
 
       const updateData: Prisma.PayrollUpdateInput = {
-        ...data,
+        ...((): Omit<UpdatePayrollData, 'overtime' | 'bonus'> => {
+          const { overtime: _ot, bonus: _bn, ...rest } = data;
+          return rest;
+        })(),
         netSalary: new Prisma.Decimal(netSalary),
         updatedAt: new Date()
       };
@@ -395,6 +420,15 @@ export class PayrollService {
             existingPayroll.userId,
             'Payroll processed',
             `Your payroll for ${p.month}/${p.year} has been processed.`,
+            db,
+          ).catch(() => {});
+        }
+        if (data.status === 'PAID') {
+          const p = updatedPayroll as any;
+          notificationService.create(
+            existingPayroll.userId,
+            'Payroll paid',
+            `Your payroll for ${p.month}/${p.year} has been marked as paid.`,
             db,
           ).catch(() => {});
         }
@@ -792,11 +826,9 @@ export class PayrollService {
   async generatePayrollsForCompany(db: PrismaClient): Promise<ApiResponse<any>> {
     try {
       const now = new Date();
-      // Generate payrolls for previous month (international rule)
-      const targetMonth = now.getMonth(); // Current month (0-11)
-      const targetYear = now.getFullYear();
+      const { month: targetMonth, year: targetYear } = previousMonthPeriod(now);
 
-      console.log(`Generating payrolls for company - Month: ${targetMonth + 1}, Year: ${targetYear}`);
+      console.log(`Generating payrolls for company - Month: ${targetMonth}, Year: ${targetYear}`);
 
       // Get all employees in the company (excluding ADMIN role)
       const employees = await db.user.findMany({
@@ -826,75 +858,81 @@ export class PayrollService {
       const generatedPayrolls = [];
       const errors = [];
 
-      for (const employee of employees) {
-        try {
-          // Check if payroll already exists for this employee and month/year
-          const existingPayroll = await db.payroll.findFirst({
-            where: {
-              userId: employee.id,
-              month: targetMonth + 1, // Convert to 1-12
-              year: targetYear
-            }
-          });
+      // Fetch all existing payrolls for this month in one query to avoid N+1
+      const existingPayrolls = await db.payroll.findMany({
+        where: {
+          userId: { in: employees.map(e => e.id) },
+          month: targetMonth,
+          year: targetYear,
+        },
+        select: { userId: true },
+      });
+      const existingUserIds = new Set(existingPayrolls.map(p => p.userId));
 
-          if (existingPayroll) {
-            console.log(`Payroll already exists for ${employee.firstName} ${employee.lastName} - ${targetMonth + 1}/${targetYear}`);
-            continue;
-          }
+      const newEmployees = employees.filter(emp => {
+        if (existingUserIds.has(emp.id)) {
+          console.log(`Payroll already exists for ${emp.firstName} ${emp.lastName} - ${targetMonth}/${targetYear}`);
+          return false;
+        }
+        return true;
+      });
 
-          // Get employee's salary information
+      const results = await Promise.allSettled(
+        newEmployees.map(async (employee) => {
           const basicSalary = employee.basicSalary ? Number(employee.basicSalary) : 0;
-          const totalSalary = employee.salary ? Number(employee.salary) : basicSalary;
-          
-          // Calculate allowances from actual salary allowances in database
           const allowanceRows = (employee as typeof employee & { salaryAllowances?: { amount: unknown }[] }).salaryAllowances;
           const allowances = allowanceRows?.length
-            ? allowanceRows.reduce((sum: number, allowance: { amount: unknown }) => sum + Number(allowance.amount), 0)
+            ? allowanceRows.reduce((sum: number, a: { amount: unknown }) => sum + Number(a.amount), 0)
             : 0;
-          
-          // Calculate net salary: basic salary + allowances - deductions
-          const deductions = 0; // No deductions for now
+          const deductions = 0;
           const netSalary = basicSalary + allowances - deductions;
-          
-          // Create payroll record
+
           const payroll = await db.payroll.create({
             data: {
               userId: employee.id,
-              month: targetMonth + 1, // Convert to 1-12
+              month: targetMonth,
               year: targetYear,
               baseSalary: basicSalary,
-              allowances: allowances,
-              deductions: deductions,
-              netSalary: netSalary,
-              status: 'PENDING'
-            }
+              allowances,
+              deductions,
+              netSalary,
+              status: 'PENDING',
+            },
           });
 
-          generatedPayrolls.push({
+          console.log(`Generated payroll for ${employee.firstName} ${employee.lastName} - Base: $${basicSalary}, Allowances: $${allowances}, Net: $${netSalary}`);
+          return {
             id: payroll.id,
             employee: `${employee.firstName} ${employee.lastName}`,
             email: employee.email,
             baseSalary: basicSalary,
-            allowances: allowances,
-            deductions: deductions,
-            netSalary: netSalary
-          });
+            allowances,
+            deductions,
+            netSalary,
+          };
+        })
+      );
 
-          console.log(`Generated payroll for ${employee.firstName} ${employee.lastName} - Base: $${basicSalary}, Allowances: $${allowances}, Deductions: $${deductions}, Net: $${netSalary}`);
-        } catch (error) {
-          const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-          errors.push(`${employee.firstName} ${employee.lastName}: ${errorMessage}`);
-          console.error(`Error generating payroll for ${employee.firstName} ${employee.lastName}:`, error);
+      for (let i = 0; i < results.length; i++) {
+        const result = results[i]!;
+        const emp = newEmployees[i]!;
+        if (result.status === 'fulfilled') {
+          generatedPayrolls.push(result.value);
+        } else {
+          const errorMessage =
+            result.reason instanceof Error ? result.reason.message : 'Unknown error';
+          errors.push(`${emp.firstName} ${emp.lastName}: ${errorMessage}`);
+          console.error(`Error generating payroll for ${emp.firstName} ${emp.lastName}:`, result.reason);
         }
       }
 
       return {
         success: true,
-        message: `Generated ${generatedPayrolls.length} payroll records for ${targetMonth + 1}/${targetYear}`,
+        message: `Generated ${generatedPayrolls.length} payroll records for ${targetMonth}/${targetYear}`,
         data: {
           generated: generatedPayrolls.length,
           totalEmployees: employees.length,
-          month: targetMonth + 1,
+          month: targetMonth,
           year: targetYear,
           payrolls: generatedPayrolls,
           errors: errors
@@ -913,8 +951,7 @@ export class PayrollService {
   async processPayrollsForCompany(db: PrismaClient): Promise<ApiResponse<any>> {
     try {
       const now = new Date();
-      const targetMonth = now.getMonth() + 1; // Current month (1-12)
-      const targetYear = now.getFullYear();
+      const { month: targetMonth, year: targetYear } = previousMonthPeriod(now);
 
       console.log(`Processing payrolls for company - Month: ${targetMonth}, Year: ${targetYear}`);
 
@@ -972,8 +1009,8 @@ export class PayrollService {
       let emailsFailed = 0;
       const failedEmails: string[] = [];
 
-      for (const payroll of processedPayrolls) {
-        try {
+      const emailResults = await Promise.allSettled(
+        processedPayrolls.map(async (payroll) => {
           const subject = `Your Payroll Statement - ${monthName} ${targetYear}`;
 
           const emailHtml = `
@@ -1060,7 +1097,7 @@ export class PayrollService {
                     <div class="detail-row">
                       <span class="label">Status:</span>
                       <span class="value">
-                        <span class="status status-paid">PAID</span>
+                        <span class="status status-${payroll.status.toLowerCase()}">${payroll.status}</span>
                       </span>
                     </div>
                   </div>
@@ -1087,13 +1124,18 @@ export class PayrollService {
           });
 
           ensureResendSuccess(emailResult, '[payrollService] payslip-batch');
-          emailsSent++;
           console.log(`Payroll email sent to ${payroll.user.email} for ${monthName} ${targetYear} (ID: ${emailResult.data?.id})`);
-        } catch (error) {
+          return payroll.user.email;
+        })
+      );
+
+      for (const result of emailResults) {
+        if (result.status === 'fulfilled') {
+          emailsSent++;
+        } else {
           emailsFailed++;
-          failedEmails.push(payroll.user.email);
-          const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-          console.error(`Failed to send payroll email to ${payroll.user.email}: ${errorMessage}`);
+          const errorMessage = result.reason instanceof Error ? result.reason.message : 'Unknown error';
+          console.error(`Failed to send payroll email: ${errorMessage}`);
         }
       }
 
