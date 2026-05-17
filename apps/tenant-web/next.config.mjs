@@ -1,4 +1,5 @@
 /** @type {import('next').NextConfig} */
+// build: 2026-05-17 — QA hardening (error boundary, auth store, dashboard loading, validators)
 const isProd = process.env.NODE_ENV === 'production';
 
 const csp = [

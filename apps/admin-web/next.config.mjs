@@ -1,4 +1,5 @@
 /** @type {import('next').NextConfig} */
+// build: 2026-05-17 — QA hardening (proxy whitelist, timeout, platform tenant pagination)
 const isProd = process.env.NODE_ENV === 'production';
 
 // CSP — strict by default; relaxed for inline styles (Tailwind generates them)
