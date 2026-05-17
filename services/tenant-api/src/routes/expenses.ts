@@ -36,7 +36,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
 
 router.get('/:id', async (req: Request, res: Response): Promise<void> => {
   try {
-    const claim = await expenseService.getClaimById(db(req), req.params.id);
+    const claim = await expenseService.getClaimById(db(req), req.params.id as string);
     if (!claim) {
       res.status(404).json({ success: false, message: 'Not found' });
       return;
@@ -72,7 +72,7 @@ router.post('/:id/items', [
   try {
     const { description, amount, category, date, receiptUrl, receiptKey } = req.body;
     const result = await expenseService.addItemToDraft(db(req), {
-      claimId: req.params.id,
+      claimId: req.params.id as string,
       ownerUserId: uid(req),
       description,
       amount: parseFloat(amount),
@@ -97,7 +97,7 @@ router.post('/:id/items', [
 
 router.delete('/:id/items/:itemId', async (req: Request, res: Response): Promise<void> => {
   try {
-    const result = await expenseService.removeItemFromDraft(db(req), req.params.id, req.params.itemId, uid(req));
+    const result = await expenseService.removeItemFromDraft(db(req), req.params.id as string, req.params.itemId as string, uid(req));
     if ('error' in result) {
       res.status(403).json({ success: false, message: 'Forbidden' });
       return;
@@ -110,7 +110,7 @@ router.delete('/:id/items/:itemId', async (req: Request, res: Response): Promise
 
 router.post('/:id/submit', async (req: Request, res: Response): Promise<void> => {
   try {
-    const result = await expenseService.submitClaim(db(req), req.params.id, uid(req));
+    const result = await expenseService.submitClaim(db(req), req.params.id as string, uid(req));
     if ('error' in result) {
       if (result.error === 'forbidden') {
         res.status(403).json({ success: false, message: 'Forbidden' });
@@ -131,7 +131,7 @@ router.post('/:id/submit', async (req: Request, res: Response): Promise<void> =>
 
 router.post('/:id/approve', requireHR as any, [body('notes').optional().isString().isLength({ max: 1000 }), validateRequest], async (req: Request, res: Response): Promise<void> => {
   try {
-    const updated = await expenseService.approveClaim(db(req), req.params.id, uid(req), req.body.notes ?? null);
+    const updated = await expenseService.approveClaim(db(req), req.params.id as string, uid(req), req.body.notes ?? null);
     res.json({ success: true, data: updated });
   } catch (e) {
     res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
@@ -140,7 +140,7 @@ router.post('/:id/approve', requireHR as any, [body('notes').optional().isString
 
 router.post('/:id/reject', requireHR as any, [body('notes').optional().isString().isLength({ max: 1000 }), validateRequest], async (req: Request, res: Response): Promise<void> => {
   try {
-    const updated = await expenseService.rejectClaim(db(req), req.params.id, uid(req), req.body.notes ?? null);
+    const updated = await expenseService.rejectClaim(db(req), req.params.id as string, uid(req), req.body.notes ?? null);
     res.json({ success: true, data: updated });
   } catch (e) {
     res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
@@ -149,7 +149,7 @@ router.post('/:id/reject', requireHR as any, [body('notes').optional().isString(
 
 router.post('/:id/mark-paid', requireHR as any, async (req: Request, res: Response): Promise<void> => {
   try {
-    const updated = await expenseService.markPaid(db(req), req.params.id);
+    const updated = await expenseService.markPaid(db(req), req.params.id as string);
     res.json({ success: true, data: updated });
   } catch (e) {
     res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
@@ -158,7 +158,7 @@ router.post('/:id/mark-paid', requireHR as any, async (req: Request, res: Respon
 
 router.delete('/:id', async (req: Request, res: Response): Promise<void> => {
   try {
-    const result = await expenseService.deleteDraftClaim(db(req), req.params.id, uid(req));
+    const result = await expenseService.deleteDraftClaim(db(req), req.params.id as string, uid(req));
     if ('error' in result) {
       res.status(403).json({ success: false, message: 'Forbidden' });
       return;

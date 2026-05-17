@@ -58,7 +58,7 @@ export class AnalyticsService {
     });
     const monthEnds = monthRefs.map(({ end }) => end.getTime());
     const activeHires = await db.user.findMany({
-      where: { isActive: true, hireDate: { not: null } },
+      where: { isActive: true },
       select: { hireDate: true },
     });
     const hireTimes = activeHires.map((u) => new Date(u.hireDate as Date).getTime());

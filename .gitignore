@@ -58,3 +58,12 @@ CLAUDE.local.md
 .claude/settings.local.json
 
 services/provisioning-engine/~/
+
+QA-PLAN.md
+qa-review.md
+handbook-overview.md
+workflow-proposal.md
+task.md
+QA-REVIEW.md
+QA-TEST.md
+workflow-review.md
