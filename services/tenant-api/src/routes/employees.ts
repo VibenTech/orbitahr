@@ -37,95 +37,20 @@ const validateCreateEmployee = [
 ];
 
 const validateUpdateEmployee = [
-  body('firstName').optional().custom((value) => {
-    if (value === null || value === undefined || value === '') {
-      return true; // Allow null, undefined, or empty string
-    }
-    if (typeof value === 'string' && value.trim().length > 0) {
-      return true; // Allow valid non-empty string
-    }
-    throw new Error('First name cannot be empty');
-  }),
-  body('lastName').optional().custom((value) => {
-    if (value === null || value === undefined || value === '') {
-      return true; // Allow null, undefined, or empty string
-    }
-    if (typeof value === 'string' && value.trim().length > 0) {
-      return true; // Allow valid non-empty string
-    }
-    throw new Error('Last name cannot be empty');
-  }),
+  body('firstName').optional({ nullable: true, checkFalsy: true }).isString().trim().notEmpty().withMessage('First name cannot be empty'),
+  body('lastName').optional({ nullable: true, checkFalsy: true }).isString().trim().notEmpty().withMessage('Last name cannot be empty'),
   body('email').optional().isEmail().withMessage('Valid email address is required'),
   body('role').optional().isIn(['ADMIN', 'MANAGER', 'HR', 'EMPLOYEE']).withMessage('Valid role is required'),
-  body('dateOfBirth').optional().custom((value) => {
-    if (value === null || value === undefined || value === '') {
-      return true; // Allow null, undefined, or empty string
-    }
-    if (typeof value === 'string' && value.length > 0) {
-      return true; // Allow valid date string
-    }
-    throw new Error('Valid date of birth is required');
-  }),
-  body('phone').optional().custom((value) => {
-    if (value === null || value === undefined || value === '') {
-      return true; // Allow null, undefined, or empty string
-    }
-    if (typeof value === 'string' && value.length > 0) {
-      return true; // Allow valid phone string
-    }
-    throw new Error('Valid phone number is required');
-  }),
-  body('departmentId').optional().custom((value) => {
-    if (value === null || value === undefined || value === '') {
-      return true; // Allow null, undefined, or empty string
-    }
-    if (typeof value === 'string' && value.length > 0) {
-      return true; // Allow valid string
-    }
-    throw new Error('Valid department ID is required');
-  }),
-  body('positionId').optional().custom((value) => {
-    if (value === null || value === undefined || value === '') {
-      return true; // Allow null, undefined, or empty string
-    }
-    if (typeof value === 'string' && value.length > 0) {
-      return true; // Allow valid string
-    }
-    throw new Error('Valid position ID is required');
-  }),
-  body('managerId').optional().custom((value) => {
-    if (value === null || value === undefined || value === '') {
-      return true; // Allow null, undefined, or empty string
-    }
-    if (typeof value === 'string' && value.length > 0) {
-      return true; // Allow valid string
-    }
-    throw new Error('Valid manager ID is required');
-  }),
+  body('dateOfBirth').optional({ nullable: true, checkFalsy: true }).isString().withMessage('Valid date of birth is required'),
+  body('phone').optional({ nullable: true, checkFalsy: true }).isString().withMessage('Valid phone number is required'),
+  body('departmentId').optional({ nullable: true, checkFalsy: true }).isUUID().withMessage('departmentId must be a valid UUID'),
+  body('positionId').optional({ nullable: true, checkFalsy: true }).isUUID().withMessage('positionId must be a valid UUID'),
+  body('managerId').optional({ nullable: true, checkFalsy: true }).isUUID().withMessage('managerId must be a valid UUID'),
   body('jobType').optional().isIn(['ONSITE', 'REMOTE', 'HYBRID']).withMessage('Valid job type is required'),
-  body('employmentType')
-    .optional()
-    .isIn(['FULL_TIME', 'PART_TIME', 'CONTRACTOR', 'INTERN'])
-    .withMessage('Valid employment type is required'),
+  body('employmentType').optional().isIn(['FULL_TIME', 'PART_TIME', 'CONTRACTOR', 'INTERN']).withMessage('Valid employment type is required'),
   body('workingHours').optional().isInt({ min: 1, max: 80 }).withMessage('Working hours must be between 1 and 80'),
-  body('basicSalary').optional().custom((value) => {
-    if (value === null || value === undefined || value === '') {
-      return true; // Allow null, undefined, or empty string
-    }
-    if (typeof value === 'number' && value >= 0) {
-      return true; // Allow valid number
-    }
-    throw new Error('Basic salary must be a positive number');
-  }),
-  body('salary').optional().custom((value) => {
-    if (value === null || value === undefined || value === '') {
-      return true; // Allow null, undefined, or empty string
-    }
-    if (typeof value === 'number' && value >= 0) {
-      return true; // Allow valid number
-    }
-    throw new Error('Salary must be a positive number');
-  }),
+  body('basicSalary').optional({ nullable: true, checkFalsy: true }).isFloat({ min: 0 }).withMessage('basicSalary must be a non-negative number'),
+  body('salary').optional({ nullable: true, checkFalsy: true }).isFloat({ min: 0 }).withMessage('salary must be a non-negative number'),
   body('isActive').optional().isBoolean().withMessage('isActive must be a boolean'),
   body('allowances').optional().isArray().withMessage('Allowances must be an array'),
   body('allowances.*.name').optional().trim().isLength({ min: 1, max: 100 }).withMessage('Allowance name is required and must be less than 100 characters'),
@@ -134,7 +59,7 @@ const validateUpdateEmployee = [
 ];
 
 const validateEmployeeId = [
-  param('id').isLength({ min: 1 }).withMessage('Valid employee ID is required'),
+  param('id').isUUID().withMessage('Employee ID must be a valid UUID'),
   validateRequest
 ];
 

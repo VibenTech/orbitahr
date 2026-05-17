@@ -22,32 +22,32 @@ const leaveController = new LeaveController();
 
 // Validation middleware
 const validateCreateLeaveRequest = [
-  body('userId').optional().isLength({ min: 1 }).withMessage('Valid user ID is required'),
-  body('startDate').isISO8601().withMessage('Valid start date is required'),
-  body('endDate').isISO8601().withMessage('Valid end date is required')
-    .custom(afterOrEqualStartDate).withMessage('End date must not be before start date'),
-  body('leaveTypeId').optional().isLength({ min: 1 }).withMessage('Valid leave type ID is required'),
-  body('type').optional().isLength({ min: 1 }).withMessage('Valid leave type is required'),
-  body('leaveType').optional().isLength({ min: 1 }).withMessage('Valid leave type is required'),
-  body('reason').notEmpty().trim().isLength({ min: 1, max: 500 }).withMessage('Reason is required and must be less than 500 characters'),
+  body('userId').optional().isUUID().withMessage('userId must be a valid UUID'),
+  body('startDate').isISO8601().withMessage('startDate must be a valid ISO 8601 date'),
+  body('endDate').isISO8601().withMessage('endDate must be a valid ISO 8601 date')
+    .custom(afterOrEqualStartDate).withMessage('endDate must not be before startDate'),
+  body('leaveTypeId').optional().isUUID().withMessage('leaveTypeId must be a valid UUID'),
+  body('type').optional().isString().notEmpty().withMessage('type must not be empty'),
+  body('leaveType').optional().isString().notEmpty().withMessage('leaveType must not be empty'),
+  body('reason').notEmpty().trim().isLength({ min: 1, max: 500 }).withMessage('reason is required and must not exceed 500 characters'),
   body('isHalfDay').optional().isBoolean().withMessage('isHalfDay must be a boolean'),
-  body('halfDayType').optional().isIn(['first_half', 'second_half']).withMessage('Half day type must be first_half or second_half'),
+  body('halfDayType').optional().isIn(['first_half', 'second_half']).withMessage('halfDayType must be first_half or second_half'),
   validateRequest
 ];
 
 const validateUpdateLeaveRequest = [
-  body('startDate').optional().isISO8601().withMessage('Valid start date is required'),
-  body('endDate').optional().isISO8601().withMessage('Valid end date is required')
-    .custom((endDate, meta) => !endDate || afterOrEqualStartDate(endDate, meta)).withMessage('End date must not be before start date'),
-  body('type').optional().isIn(['SICK_LEAVE', 'CASUAL_LEAVE', 'ANNUAL_LEAVE', 'EMERGENCY_LEAVE', 'MATERNITY_LEAVE', 'PATERNITY_LEAVE', 'COMPENSATORY_LEAVE']).withMessage('Valid leave type is required'),
-  body('reason').optional().trim().isLength({ min: 1, max: 500 }).withMessage('Reason must be less than 500 characters'),
+  body('startDate').optional().isISO8601().withMessage('startDate must be a valid ISO 8601 date'),
+  body('endDate').optional().isISO8601().withMessage('endDate must be a valid ISO 8601 date')
+    .custom((endDate, meta) => !endDate || afterOrEqualStartDate(endDate, meta)).withMessage('endDate must not be before startDate'),
+  body('type').optional().isIn(['SICK_LEAVE', 'CASUAL_LEAVE', 'ANNUAL_LEAVE', 'EMERGENCY_LEAVE', 'MATERNITY_LEAVE', 'PATERNITY_LEAVE', 'COMPENSATORY_LEAVE']).withMessage('type must be a valid leave type'),
+  body('reason').optional().trim().isLength({ min: 1, max: 500 }).withMessage('reason must not exceed 500 characters'),
   body('isHalfDay').optional().isBoolean().withMessage('isHalfDay must be a boolean'),
-  body('halfDayType').optional().isIn(['first_half', 'second_half']).withMessage('Half day type must be first_half or second_half'),
+  body('halfDayType').optional().isIn(['first_half', 'second_half']).withMessage('halfDayType must be first_half or second_half'),
   validateRequest
 ];
 
 const validateLeaveRequestId = [
-  param('id').isLength({ min: 1 }).withMessage('Valid leave request ID is required'),
+  param('id').isUUID().withMessage('Leave request ID must be a valid UUID'),
   validateRequest
 ];
 
@@ -62,23 +62,23 @@ const validateRejectionData = [
 ];
 
 const validateCreateHoliday = [
-  body('name').notEmpty().trim().isLength({ min: 1, max: 100 }).withMessage('Holiday name is required and must be less than 100 characters'),
-  body('date').isISO8601().withMessage('Valid date is required'),
-  body('description').optional().trim().isLength({ max: 500 }).withMessage('Description must be less than 500 characters'),
+  body('name').notEmpty().trim().isLength({ min: 1, max: 100 }).withMessage('name is required and must not exceed 100 characters'),
+  body('date').isISO8601().withMessage('date must be a valid ISO 8601 date'),
+  body('description').optional().trim().isLength({ max: 500 }).withMessage('description must not exceed 500 characters'),
   body('isRecurring').optional().isBoolean().withMessage('isRecurring must be a boolean'),
   validateRequest
 ];
 
 const validateUpdateHoliday = [
-  body('name').optional().trim().isLength({ min: 1, max: 100 }).withMessage('Holiday name must be less than 100 characters'),
-  body('date').optional().isISO8601().withMessage('Valid date is required'),
-  body('description').optional().trim().isLength({ max: 500 }).withMessage('Description must be less than 500 characters'),
+  body('name').optional().trim().isLength({ min: 1, max: 100 }).withMessage('name must not exceed 100 characters'),
+  body('date').optional().isISO8601().withMessage('date must be a valid ISO 8601 date'),
+  body('description').optional().trim().isLength({ max: 500 }).withMessage('description must not exceed 500 characters'),
   body('isRecurring').optional().isBoolean().withMessage('isRecurring must be a boolean'),
   validateRequest
 ];
 
 const validateHolidayId = [
-  param('id').isLength({ min: 1 }).withMessage('Valid holiday ID is required'),
+  param('id').isUUID().withMessage('Holiday ID must be a valid UUID'),
   validateRequest
 ];
 
