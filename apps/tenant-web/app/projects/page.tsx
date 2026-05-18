@@ -88,11 +88,11 @@ export default function ProjectsPage() {
       .finally(() => setInitialLoad(false))
   }, [])
 
-  const isEmployee = user?.role === "EMPLOYEE"
+  const isMemberFiltered = user?.role === "EMPLOYEE" || user?.role === "MANAGER"
   const activeDepartments = departments.filter((dept) => {
     if (dept.isActive === false) return false
-    // Employees only see spaces that contain projects assigned to them
-    if (isEmployee) return projects.some((p) => p.departmentId === dept.id)
+    // Non-admin/HR roles only see spaces that contain projects they are a member of
+    if (isMemberFiltered) return projects.some((p) => p.departmentId === dept.id)
     return true
   })
   const filteredActiveDepartments = activeDepartments.filter((dept) =>

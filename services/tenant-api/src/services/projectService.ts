@@ -107,6 +107,11 @@ export class ProjectService {
       },
       include: PROJECT_INCLUDE as any,
     });
+    // Auto-enroll the creator so they can see their own project when member-filtered
+    await db.projectUser.create({
+      data: { projectId: project.id, userId: createdById, role: 'OWNER' },
+    });
+
     return { success: true, message: 'Project created successfully', data: enrichProject(project) };
   }
 

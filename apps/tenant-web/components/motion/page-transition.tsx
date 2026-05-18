@@ -25,10 +25,11 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (baseSegment !== prevSegmentRef.current) {
       prevSegmentRef.current = baseSegment
-      // Trigger a short fade-in
+      // Hide for exactly one frame (imperceptible), then fade in over 160ms.
+      // Using rAF instead of setTimeout avoids the 200ms blank-screen flash.
       setAnimating(true)
-      const t = setTimeout(() => setAnimating(false), 200)
-      return () => clearTimeout(t)
+      const rafId = requestAnimationFrame(() => setAnimating(false))
+      return () => cancelAnimationFrame(rafId)
     }
   }, [baseSegment])
 

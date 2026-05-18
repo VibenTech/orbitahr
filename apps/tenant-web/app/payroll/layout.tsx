@@ -8,7 +8,7 @@ export default function PayrollLayout({
   children: React.ReactNode
 }) {
   return (
-    <ProtectedRoute requiredRole={["ADMIN", "HR", "EMPLOYEE"]}>
+    <ProtectedRoute requiredRole={["ADMIN", "HR", "MANAGER", "EMPLOYEE"]}>
       <FeatureGuard feature="payroll">
         {children}
       </FeatureGuard>
