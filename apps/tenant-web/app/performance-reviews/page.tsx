@@ -20,7 +20,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useUser } from "@/lib/stores/auth-store"
 import { useEmployees } from "@/lib/hooks/use-employees"
-import { CheckCircle2, Clock, Loader2, Plus, Star, Users } from "lucide-react"
+import { CheckCircle2, Clock, Loader2, Plus, Star, Trash2, Users } from "lucide-react"
 import { toast } from "sonner"
 
 function cycleStatusBadge(status: string) {
@@ -484,9 +484,11 @@ function PerformanceContent() {
   const completedAssignments = assignments.filter((a) => a.status === "SUBMITTED" || a.response?.submittedAt)
 
   const [scaleName, setScaleName] = useState("")
-  const [scaleLevelsJson, setScaleLevelsJson] = useState(
-    '[{"label":"Below expectations","value":1},{"label":"Meets expectations","value":3},{"label":"Exceeds","value":5}]',
-  )
+  const [scaleLevels, setScaleLevels] = useState<{ label: string; value: number }[]>([
+    { label: "Below expectations", value: 1 },
+    { label: "Meets expectations", value: 3 },
+    { label: "Exceeds", value: 5 },
+  ])
   const [cycleName, setCycleName] = useState("")
   const [cycleStart, setCycleStart] = useState("")
   const [cycleEnd, setCycleEnd] = useState("")
@@ -883,29 +885,97 @@ function PerformanceContent() {
               <CardHeader>
                 <CardTitle>Rating scale</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-2">
-                <Input placeholder="Scale name" value={scaleName} onChange={(e) => setScaleName(e.target.value)} />
-                <Textarea
-                  rows={3}
-                  className="font-mono text-xs"
-                  value={scaleLevelsJson}
-                  onChange={(e) => setScaleLevelsJson(e.target.value)}
-                />
+              <CardContent className="space-y-4">
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-muted-foreground">Scale name</Label>
+                  <Input
+                    placeholder="e.g. 3-point scale"
+                    value={scaleName}
+                    onChange={(e) => setScaleName(e.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-xs font-medium text-muted-foreground">Levels</Label>
+                  <div className="rounded-lg border border-border divide-y divide-border">
+                    {scaleLevels.map((lvl, idx) => (
+                      <div key={idx} className="flex items-center gap-2 px-3 py-2.5">
+                        <Input
+                          className="flex-1 h-8 text-sm"
+                          placeholder="Label (e.g. Exceeds)"
+                          value={lvl.label}
+                          onChange={(e) =>
+                            setScaleLevels((prev) =>
+                              prev.map((l, i) => (i === idx ? { ...l, label: e.target.value } : l))
+                            )
+                          }
+                        />
+                        <Input
+                          type="number"
+                          min={1}
+                          max={10}
+                          className="w-20 h-8 text-sm text-center"
+                          placeholder="Value"
+                          value={lvl.value}
+                          onChange={(e) =>
+                            setScaleLevels((prev) =>
+                              prev.map((l, i) =>
+                                i === idx ? { ...l, value: Number(e.target.value) } : l
+                              )
+                            )
+                          }
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setScaleLevels((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="text-muted-foreground hover:text-destructive transition-colors"
+                          aria-label="Remove level"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full gap-1.5"
+                    onClick={() =>
+                      setScaleLevels((prev) => [
+                        ...prev,
+                        { label: "", value: prev.length + 1 },
+                      ])
+                    }
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add level
+                  </Button>
+                </div>
+
                 <Button
                   type="button"
                   size="sm"
+                  disabled={!scaleName.trim() || scaleLevels.length === 0 || scaleLevels.some((l) => !l.label.trim())}
                   onClick={() => {
-                    let levels: unknown
-                    try {
-                      levels = JSON.parse(scaleLevelsJson)
-                    } catch {
-                      setMsg("Invalid JSON for levels")
-                      return
-                    }
-                    void apiClient.createPerformanceRatingScale({ name: scaleName, levels }).then(() => {
-                      setScaleName("")
-                      load()
-                    })
+                    void apiClient
+                      .createPerformanceRatingScale({ name: scaleName.trim(), levels: scaleLevels })
+                      .then((r) => {
+                        if (r.success) {
+                          setScaleName("")
+                          setScaleLevels([
+                            { label: "Below expectations", value: 1 },
+                            { label: "Meets expectations", value: 3 },
+                            { label: "Exceeds", value: 5 },
+                          ])
+                          toast.success("Rating scale saved")
+                          load()
+                        } else {
+                          setMsg(r.message || "Failed to save scale")
+                        }
+                      })
                   }}
                 >
                   Save scale
