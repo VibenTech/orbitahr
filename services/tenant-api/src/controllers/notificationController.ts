@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import type { PrismaClient } from '@prisma/tenant-client';
 import { NotificationService } from '../services/notificationService';
+import { pushService } from '../services/pushService';
 import { sendResponse } from '../utils/response';
 import { publicHttpErrorMessage, publicServerErrorMessage } from '../utils/publicError';
 
@@ -89,6 +90,45 @@ export class NotificationController {
       sendResponse(res, 200, 'Unread count', { count });
     } catch (error) {
       sendResponse(res, 500, publicServerErrorMessage(error, 'Failed to get unread count'));
+    }
+  };
+
+  /** GET /api/notifications/vapid-key — public VAPID key for browser push subscription. */
+  vapidKey = (_req: Request, res: Response): void => {
+    const key = process.env.VAPID_PUBLIC_KEY;
+    if (!key) {
+      sendResponse(res, 503, 'Push notifications are not configured');
+      return;
+    }
+    sendResponse(res, 200, 'VAPID public key', { key });
+  };
+
+  /** POST /api/notifications/subscribe — register a browser push subscription. */
+  subscribe = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const userId = req.user?.userId;
+      if (!userId) { sendResponse(res, 401, 'Unauthorized'); return; }
+      const { endpoint, p256dh, auth } = req.body as { endpoint?: string; p256dh?: string; auth?: string };
+      if (!endpoint || !p256dh || !auth) {
+        sendResponse(res, 400, 'Missing endpoint, p256dh, or auth');
+        return;
+      }
+      await pushService.subscribe(userId, endpoint, p256dh, auth, getDb(req));
+      sendResponse(res, 200, 'Push subscription saved');
+    } catch (error) {
+      sendResponse(res, 500, publicServerErrorMessage(error, 'Failed to save push subscription'));
+    }
+  };
+
+  /** DELETE /api/notifications/subscribe — unregister a push subscription. */
+  unsubscribe = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { endpoint } = req.body as { endpoint?: string };
+      if (!endpoint) { sendResponse(res, 400, 'Missing endpoint'); return; }
+      await pushService.unsubscribe(endpoint, getDb(req));
+      sendResponse(res, 200, 'Push subscription removed');
+    } catch (error) {
+      sendResponse(res, 500, publicServerErrorMessage(error, 'Failed to remove push subscription'));
     }
   };
 

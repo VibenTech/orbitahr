@@ -66,6 +66,45 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
+// Push notifications
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data?.json() ?? {}; } catch {}
+  const title = data.title ?? 'WorkSyncPro';
+  const body = data.body ?? '';
+  const url = data.url ?? '/';
+  const options = {
+    body,
+    icon: '/android-chrome-192x192.png',
+    badge: '/favicon-32x32.png',
+    data: { url },
+    requireInteraction: false,
+  };
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(title, options),
+      // Relay push to all open tabs so they can show an in-app toast
+      self.clients.matchAll({ type: 'window' }).then((wins) => {
+        wins.forEach((w) => w.postMessage({ type: 'PUSH_NOTIFICATION', title, body, url }));
+      }),
+    ])
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = event.notification.data?.url ?? '/';
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((wins) => {
+        const existing = wins.find((w) => w.url.includes(url) && 'focus' in w);
+        if (existing) return existing.focus();
+        return self.clients.openWindow(url);
+      }),
+  );
+});
+
 // Background sync: flush both attendance check-ins and leave requests
 self.addEventListener('sync', (event) => {
   if (event.tag === 'attendance-sync') {

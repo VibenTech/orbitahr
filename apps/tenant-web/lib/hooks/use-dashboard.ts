@@ -147,8 +147,8 @@ export function useNotifications() {
 
 /**
  * useNotificationStream — subscribes to the SSE `/api/notifications/stream`
- * endpoint and invalidates the notification query whenever a new unread count
- * arrives that is higher than the current cached value.
+ * endpoint, invalidates the notification query, and shows an in-app toast
+ * whenever a new unread count arrives that is higher than the current cached value.
  */
 export function useNotificationStream() {
   const queryClient = useQueryClient()
@@ -164,6 +164,10 @@ export function useNotificationStream() {
           ? cached.filter((n: any) => !n.isRead).length
           : -1
         if (count > cachedUnread) {
+          const newCount = count - Math.max(0, cachedUnread)
+          toast(`${newCount} new notification${newCount > 1 ? 's' : ''}`, {
+            description: 'Click the bell icon to view your notifications.',
+          })
           queryClient.invalidateQueries({ queryKey: dashboardKeys.notifications() })
         }
       } catch { /* ignore malformed messages */ }
