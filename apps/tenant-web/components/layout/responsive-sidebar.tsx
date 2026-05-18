@@ -40,6 +40,7 @@ import {
   Shield,
   HeartPulse,
   CalendarClock,
+  CalendarCheck,
   GitBranch,
   Network,
   ClipboardList,
@@ -118,6 +119,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     "Org chart": Network,
     "Performance reviews": ClipboardList,
     "Offboarding": UserX,
+    "My Interviews": CalendarCheck,
     "Benefits": Gift,
   }
 

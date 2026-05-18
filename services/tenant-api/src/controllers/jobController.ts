@@ -212,9 +212,17 @@ export class JobController {
       const user = req.user!
       const { status, interviewerId, jobId } = req.query
 
+      const isPrivileged = user.role === 'ADMIN' || user.role === 'HR'
+
+      // Non-privileged users (MANAGER / EMPLOYEE) may only see interviews
+      // where they are explicitly set as the interviewer.
+      const resolvedInterviewerId = isPrivileged
+        ? (interviewerId as string | undefined)
+        : user.userId
+
       const filters = {
         status: status as any,
-        interviewerId: interviewerId as string,
+        interviewerId: resolvedInterviewerId,
         jobId: jobId as string,
       }
 
@@ -235,14 +243,38 @@ export class JobController {
         return res.status(400).json(errorResponse('Interview ID is required'))
       }
 
-      // Only Admin, HR, and Manager can update interviews
-      if (user.role !== 'ADMIN' && user.role !== 'HR' && user.role !== 'MANAGER') {
-        return res.status(403).json(errorResponse('Only Admin, HR, and Manager can update interviews'))
+      const isPrivileged = user.role === 'ADMIN' || user.role === 'HR' || user.role === 'MANAGER'
+
+      if (!isPrivileged) {
+        // EMPLOYEE may only update an interview they are assigned to as the interviewer,
+        // and only the feedback fields — not schedule/interviewer details.
+        const existing = await getDb(req).interview.findUnique({
+          where: { id },
+          select: { interviewerId: true },
+        })
+        if (!existing) {
+          return res.status(404).json(errorResponse('Interview not found'))
+        }
+        if (existing.interviewerId !== user.userId) {
+          return res.status(403).json(errorResponse('You can only submit feedback for interviews assigned to you'))
+        }
+        // Allow only feedback fields for employees
+        const { feedback, notes, rating, status } = req.body
+        const safeData: UpdateInterviewDto = {}
+        if (feedback !== undefined) safeData.feedback = feedback
+        if (notes !== undefined) safeData.notes = notes
+        if (rating !== undefined) safeData.rating = rating
+        if (status !== undefined) safeData.status = status
+        const interview = await jobService.updateInterview(id, safeData, getDb(req))
+        if (!interview) {
+          return res.status(404).json(errorResponse('Interview not found'))
+        }
+        return res.json(successResponse(interview, 'Interview feedback saved successfully'))
       }
 
       const updateData: UpdateInterviewDto = req.body
       const interview = await jobService.updateInterview(id, updateData, getDb(req))
-      
+
       if (!interview) {
         return res.status(404).json(errorResponse('Interview not found'))
       }
