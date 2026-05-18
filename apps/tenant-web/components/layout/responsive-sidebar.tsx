@@ -54,6 +54,7 @@ import { useTenantFeatures } from "@/hooks/use-feature-flag"
 import { NotificationsPopover } from "@/components/layout/notifications-popover"
 import { getTenantDisplayName } from "@/lib/tenant-display-name"
 import { OfflineBanner } from "@/components/pwa/offline-banner"
+import { PageTransition } from "@/components/motion/page-transition"
 
 interface DashboardLayoutProps {
   children: React.ReactNode
@@ -313,7 +314,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
          {/* Main Content */}
          <main className={`flex-1 transition-all duration-300 ${sidebarCollapsed ? "lg:ml-16" : "lg:ml-64"} p-4 sm:p-6 lg:p-8 min-w-0 overflow-y-auto h-full`}>
-           {children}
+           <PageTransition>{children}</PageTransition>
          </main>
        </div>
 

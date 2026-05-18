@@ -49,7 +49,7 @@ export function ConditionalDashboardLayout({ children }: ConditionalDashboardLay
   if (shouldUseDashboardLayout) {
     return (
       <DashboardLayout>
-        <PageTransition>{children}</PageTransition>
+        {children}
       </DashboardLayout>
     )
   }

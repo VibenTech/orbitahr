@@ -1,29 +1,46 @@
 "use client"
 
-import { AnimatePresence, motion } from "framer-motion"
 import { usePathname } from "next/navigation"
+import { useRef, useEffect, useState } from "react"
 
-const variants = {
-  initial: { opacity: 0, y: 8 },
-  enter: { opacity: 1, y: 0, transition: { duration: 0.25, ease: [0.21, 0.47, 0.32, 0.98] } },
-  exit: { opacity: 0, y: -4, transition: { duration: 0.15, ease: "easeIn" } },
-}
-
+/**
+ * Flicker-free page transition.
+ *
+ * Strategy:
+ * - NO unmount/remount of old content (AnimatePresence mode="wait" was the
+ *   primary cause of the blank flash — old content disappears before new content
+ *   is ready).
+ * - When the base route segment changes, the new page fades in on top of
+ *   the old one (opacity 0→1 over 160ms). The old content is already gone
+ *   because Next.js swapped the children reference.
+ * - Within the same section (e.g. /communication/direct/A → /communication/direct/B)
+ *   no animation fires at all — content just swaps instantly.
+ */
 export function PageTransition({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
+  const baseSegment = pathname.split("/")[1] ?? ""
+  const prevSegmentRef = useRef(baseSegment)
+  const [animating, setAnimating] = useState(false)
+
+  useEffect(() => {
+    if (baseSegment !== prevSegmentRef.current) {
+      prevSegmentRef.current = baseSegment
+      // Trigger a short fade-in
+      setAnimating(true)
+      const t = setTimeout(() => setAnimating(false), 200)
+      return () => clearTimeout(t)
+    }
+  }, [baseSegment])
 
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div
-        key={pathname}
-        variants={variants}
-        initial="initial"
-        animate="enter"
-        exit="exit"
-        className="min-h-full"
-      >
-        {children}
-      </motion.div>
-    </AnimatePresence>
+    <div
+      style={{
+        opacity: animating ? 0 : 1,
+        transition: animating ? "none" : "opacity 0.16s ease-out",
+        minHeight: "100%",
+      }}
+    >
+      {children}
+    </div>
   )
 }
