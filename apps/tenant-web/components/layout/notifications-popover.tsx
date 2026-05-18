@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { formatDistanceToNow } from "date-fns"
 import {
@@ -106,6 +107,7 @@ function iconClass(type: RowType, category?: RowCategory) {
 
 export function NotificationsPopover() {
   const router = useRouter()
+  const [open, setOpen] = useState(false)
   const { data: rawList, isLoading, isError, refetch, isFetching } = useNotifications()
   const markOneRead = useMarkNotificationAsRead()
   const markAllRead = useMarkAllNotificationsAsRead()
@@ -122,21 +124,21 @@ export function NotificationsPopover() {
 
   const unreadCount = notifications.filter((n) => !n.isRead).length
 
-  const handleOpenChange = (open: boolean) => {
-    if (open) void refetch()
+  const handleOpenChange = (o: boolean) => {
+    setOpen(o)
+    if (o) void refetch()
   }
 
   const onRowActivate = (n: InAppNotificationRow) => {
-    if (!n.isRead) {
-      markOneRead.mutate(n.id)
-    }
+    if (!n.isRead) markOneRead.mutate(n.id)
+    setOpen(false)
     if (n.actionUrl) {
       router.push(n.actionUrl.startsWith("/") ? n.actionUrl : `/${n.actionUrl}`)
     }
   }
 
   return (
-    <Popover onOpenChange={handleOpenChange}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -158,7 +160,7 @@ export function NotificationsPopover() {
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        className="w-[min(100vw-2rem,22rem)] p-0 shadow-lg border-border"
+        className="w-[min(100vw-2rem,22rem)] p-0 shadow-lg border-border overflow-hidden"
         sideOffset={8}
       >
         <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
@@ -186,7 +188,7 @@ export function NotificationsPopover() {
           </div>
         </div>
 
-        <ScrollArea className="max-h-[min(70vh,20rem)]">
+        <ScrollArea className="h-[min(70vh,24rem)]">
           <div className="p-1">
             {isLoading || (isFetching && !rawList) ? (
               <div className="flex items-center justify-center py-12 text-muted-foreground">

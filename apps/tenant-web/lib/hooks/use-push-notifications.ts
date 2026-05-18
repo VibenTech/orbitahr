@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
+import { toast } from "sonner"
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4)
@@ -56,5 +57,19 @@ export function usePushNotifications() {
     }
 
     setup().catch(() => {})
+  }, [])
+
+  // Show an in-app toast when the service worker relays a push event
+  useEffect(() => {
+    if (typeof window === "undefined" || !("serviceWorker" in navigator)) return
+
+    const handler = (event: MessageEvent) => {
+      if (event.data?.type !== "PUSH_NOTIFICATION") return
+      const { title, body } = event.data as { type: string; title: string; body: string }
+      toast(title, { description: body || undefined })
+    }
+
+    navigator.serviceWorker.addEventListener("message", handler)
+    return () => navigator.serviceWorker.removeEventListener("message", handler)
   }, [])
 }
