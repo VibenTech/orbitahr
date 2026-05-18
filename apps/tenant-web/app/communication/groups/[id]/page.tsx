@@ -74,7 +74,7 @@ function DmSidebarItem({ dm, userId }: { dm: Thread; userId: string }) {
   return (
     <Link
       href={`/communication/direct/${dm.peerId}`}
-      className="group flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-accent transition-colors"
+      className="group flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-sidebar-accent transition-colors"
     >
       <div className="relative flex-shrink-0">
         <Avatar className="h-9 w-9">
@@ -108,7 +108,7 @@ function GroupSidebarItem({ g, active }: { g: any; active: boolean }) {
     <Link
       href={`/communication/groups/${g.id}`}
       className={`group flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${
-        active ? "bg-accent text-accent-foreground" : "hover:bg-accent"
+        active ? "bg-sidebar-accent text-sidebar-accent-foreground" : "hover:bg-sidebar-accent"
       }`}
     >
       <div className="h-9 w-9 flex-shrink-0 rounded-lg bg-muted flex items-center justify-center text-base">
@@ -362,7 +362,7 @@ export default function GroupChatPage() {
               <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Direct Messages</span>
               <button
                 onClick={() => router.push("/communication")}
-                className="h-5 w-5 rounded flex items-center justify-center hover:bg-accent text-muted-foreground hover:text-foreground transition-colors"
+                className="h-5 w-5 rounded flex items-center justify-center hover:bg-sidebar-accent text-muted-foreground hover:text-sidebar-accent-foreground transition-colors"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
@@ -377,7 +377,7 @@ export default function GroupChatPage() {
               {user && canCreateGroup(user) && (
                 <button
                   onClick={() => router.push("/communication/groups/new")}
-                  className="h-5 w-5 rounded flex items-center justify-center hover:bg-accent text-muted-foreground hover:text-foreground transition-colors"
+                  className="h-5 w-5 rounded flex items-center justify-center hover:bg-sidebar-accent text-muted-foreground hover:text-sidebar-accent-foreground transition-colors"
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
@@ -417,8 +417,8 @@ export default function GroupChatPage() {
             onClick={() => setShowMembers((v) => !v)}
             className={`h-8 px-3 rounded-lg flex items-center gap-1.5 text-xs transition-colors ${
               showMembers
-                ? "bg-accent text-accent-foreground"
-                : "hover:bg-accent text-muted-foreground hover:text-foreground"
+                ? "bg-muted text-foreground"
+                : "hover:bg-muted text-muted-foreground hover:text-foreground"
             }`}
           >
             <Users className="h-4 w-4" />

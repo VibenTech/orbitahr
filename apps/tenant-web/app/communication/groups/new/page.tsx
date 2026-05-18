@@ -184,7 +184,7 @@ export default function NewGroupPage() {
                     type="button"
                     onClick={() => toggle(e.id)}
                     className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-colors ${
-                      isSelected ? "bg-accent text-accent-foreground" : "hover:bg-accent"
+                      isSelected ? "bg-sidebar-accent text-sidebar-accent-foreground" : "hover:bg-sidebar-accent"
                     }`}
                   >
                     <Avatar className="h-8 w-8 flex-shrink-0">

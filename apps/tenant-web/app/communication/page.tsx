@@ -66,7 +66,7 @@ function DmItem({ dm, userId }: { dm: Thread; userId: string }) {
   return (
     <Link
       href={`/communication/direct/${dm.peerId}`}
-      className="group flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-accent transition-colors"
+      className="group flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-sidebar-accent transition-colors"
     >
       <div className="relative flex-shrink-0">
         <Avatar className="h-9 w-9">
@@ -103,7 +103,7 @@ function GroupItem({ g }: { g: any }) {
   return (
     <Link
       href={`/communication/groups/${g.id}`}
-      className="group flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-accent transition-colors"
+      className="group flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-sidebar-accent transition-colors"
     >
       <div className="h-9 w-9 flex-shrink-0 rounded-lg bg-muted flex items-center justify-center text-base">
         {channelIcon(type)}
@@ -155,7 +155,7 @@ function NewDmDialog({ open, onClose, choices }: { open: boolean; onClose: () =>
                   key={e.id}
                   type="button"
                   onClick={() => setPick(e.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-accent transition-colors ${pick === e.id ? "bg-accent" : ""}`}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-muted transition-colors ${pick === e.id ? "bg-muted" : ""}`}
                 >
                   <Avatar className="h-8 w-8 flex-shrink-0">
                     <AvatarFallback className="bg-primary text-primary-foreground text-xs">
@@ -271,7 +271,7 @@ export default function CommunicationHome() {
                   </span>
                   <button
                     onClick={() => setDmOpen(true)}
-                    className="h-5 w-5 rounded flex items-center justify-center hover:bg-accent text-muted-foreground hover:text-foreground transition-colors"
+                    className="h-5 w-5 rounded flex items-center justify-center hover:bg-sidebar-accent text-muted-foreground hover:text-sidebar-accent-foreground transition-colors"
                     title="New DM"
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -280,7 +280,7 @@ export default function CommunicationHome() {
                 {filteredDMs.length === 0 ? (
                   <button
                     onClick={() => setDmOpen(true)}
-                    className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors text-sm"
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-muted-foreground hover:text-sidebar-accent-foreground hover:bg-sidebar-accent transition-colors text-sm"
                   >
                     <MessageCircle className="h-4 w-4" />
                     Start a conversation
@@ -301,7 +301,7 @@ export default function CommunicationHome() {
                   {user && canCreateGroup(user) && (
                     <button
                       onClick={() => router.push("/communication/groups/new")}
-                      className="h-5 w-5 rounded flex items-center justify-center hover:bg-accent text-muted-foreground hover:text-foreground transition-colors"
+                      className="h-5 w-5 rounded flex items-center justify-center hover:bg-sidebar-accent text-muted-foreground hover:text-sidebar-accent-foreground transition-colors"
                       title="New channel"
                     >
                       <Plus className="h-3.5 w-3.5" />
