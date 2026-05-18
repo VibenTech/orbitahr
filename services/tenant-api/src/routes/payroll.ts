@@ -1,11 +1,17 @@
 import { Router } from 'express';
 import { body, param, query } from 'express-validator';
 import { PayrollController } from '../controllers/payrollController';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requireHR, requireRole } from '../middleware/auth';
 import {
   validateCreatePayroll,
   validateRequest
 } from '../middleware/validation';
+import { UserRole } from '../types';
+
+// ADMIN + HR + MANAGER — for read-only list endpoint (scope enforced in controller)
+const requireHROrManager = requireRole([UserRole.ADMIN, UserRole.HR, UserRole.MANAGER]);
+// Any authenticated user — for self-service endpoints (scope enforced in controller)
+const requireAnyRole = requireRole([UserRole.ADMIN, UserRole.HR, UserRole.MANAGER, UserRole.EMPLOYEE]);
 
 const router = Router();
 const payrollController = new PayrollController();
@@ -20,9 +26,9 @@ router.post('/',
   payrollController.createPayroll.bind(payrollController)
 );
 
-// Get payrolls — HR/Admin only
+// Get payrolls — HR/Admin/Manager (manager scope is enforced in controller)
 router.get('/',
-  requireHR,
+  requireHROrManager,
   query('page').optional().isInt({ min: 1 }).withMessage('page must be a positive integer'),
   query('limit').optional().isInt({ min: 1, max: 100 }).withMessage('limit must be between 1 and 100'),
   validateRequest,
@@ -85,9 +91,9 @@ router.delete('/:id',
   payrollController.deletePayroll.bind(payrollController)
 );
 
-// Download payslip PDF — HR/Admin can download any; Employee can only download their own (enforced in controller)
+// Download payslip PDF — any authenticated user (controller enforces own-only for EMPLOYEE, team-only for MANAGER)
 router.get('/:id/payslip',
-  requireHR,
+  requireAnyRole,
   payrollController.downloadPayslip.bind(payrollController)
 );
 
