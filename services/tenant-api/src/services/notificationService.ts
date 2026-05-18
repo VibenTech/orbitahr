@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@prisma/tenant-client';
+import { pushService } from './pushService';
 
 // Supported notification types and categories matching the frontend UI.
 export type NotifType = 'info' | 'success' | 'warning' | 'error';
@@ -27,14 +28,14 @@ export interface CreateNotifOptions {
 export class NotificationService {
   // ── Core ────────────────────────────────────────────────────────────────────
 
-  create(
+  async create(
     userId: string,
     title: string,
     message: string,
     db: PrismaClient,
     opts: CreateNotifOptions = {},
   ) {
-    return db.inAppNotification.create({
+    const notification = await db.inAppNotification.create({
       data: {
         userId,
         title,
@@ -44,6 +45,9 @@ export class NotificationService {
         ...(opts.actionUrl ? { actionUrl: opts.actionUrl } : {}),
       },
     });
+    // Fire-and-forget browser push — failures are logged inside pushService.
+    pushService.sendToUser(userId, { title, body: message, url: opts.actionUrl }, db).catch(() => {});
+    return notification;
   }
 
   async listForUser(

@@ -113,6 +113,12 @@ router.delete('/:id', authenticateToken, notificationController.remove);
  */
 router.get('/unread-count', authenticateToken, notificationController.unreadCount);
 
+router.get('/vapid-key', authenticateToken, notificationController.vapidKey);
+
+router.post('/subscribe', authenticateToken, notificationController.subscribe);
+
+router.delete('/subscribe', authenticateToken, notificationController.unsubscribe);
+
 /**
  * @swagger
  * /api/notifications/stream:

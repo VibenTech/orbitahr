@@ -26,6 +26,7 @@ import {
   useDeleteNotification,
   useNotificationStream,
 } from "@/lib/hooks/use-dashboard"
+import { usePushNotifications } from "@/lib/hooks/use-push-notifications"
 
 type RowType = "info" | "success" | "warning" | "error"
 type RowCategory = "attendance" | "leave" | "payroll" | "system" | "general" | "communication" | "interview" | "task" | "project" | "asset" | "disciplinary" | "offboarding" | "performance"
@@ -112,6 +113,8 @@ export function NotificationsPopover() {
 
   // Open SSE stream so the badge count updates live (within 25 s)
   useNotificationStream()
+  // Request browser push permission and register the subscription once.
+  usePushNotifications()
 
   const notifications: InAppNotificationRow[] = Array.isArray(rawList)
     ? (rawList as Record<string, unknown>[]).map(mapApiToRow)
