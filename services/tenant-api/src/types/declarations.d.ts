@@ -68,6 +68,31 @@ declare module 'minio' {
   export { Client };
 }
 
+declare module 'web-push' {
+  interface PushSubscription {
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+  }
+  interface SendResult {
+    statusCode: number;
+    body: string;
+    headers: Record<string, string>;
+  }
+  function setVapidDetails(subject: string, publicKey: string, privateKey: string): void;
+  function sendNotification(
+    subscription: PushSubscription,
+    payload?: string | Buffer,
+    options?: Record<string, unknown>,
+  ): Promise<SendResult>;
+  function generateVAPIDKeys(): { publicKey: string; privateKey: string };
+  export = web_push;
+  const web_push: {
+    setVapidDetails: typeof setVapidDetails;
+    sendNotification: typeof sendNotification;
+    generateVAPIDKeys: typeof generateVAPIDKeys;
+  };
+}
+
 declare module 'pdfkit' {
   interface PDFDocumentOptions {
     size?: string | [number, number];
