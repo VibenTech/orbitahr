@@ -1397,12 +1397,48 @@ export default function JobDetailPage() {
                       </a>
                     </div>
                   ) : null}
-                  {activeInterviewUi.interview.notes ? (
-                    <div>
-                      <p className="text-xs font-medium text-muted-foreground">Notes</p>
-                      <p className="mt-1 whitespace-pre-wrap text-foreground">{activeInterviewUi.interview.notes}</p>
-                    </div>
-                  ) : null}
+                  {activeInterviewUi.interview.notes ? (() => {
+                    const SKILLS_KEY = "__skills__"
+                    const raw = activeInterviewUi.interview.notes
+                    const idx = raw.indexOf(SKILLS_KEY)
+                    const suggestions = idx !== -1 ? raw.slice(0, idx).trim() : raw
+                    let skills: { skill: string; rating: number }[] = []
+                    if (idx !== -1) {
+                      try { skills = JSON.parse(raw.slice(idx + SKILLS_KEY.length)) } catch { /* */ }
+                    }
+                    const ratedSkills = skills.filter((s) => s.rating > 0)
+                    return (
+                      <>
+                        {suggestions && (
+                          <div>
+                            <p className="text-xs font-medium text-muted-foreground">Notes</p>
+                            <p className="mt-1 whitespace-pre-wrap text-foreground">{suggestions}</p>
+                          </div>
+                        )}
+                        {ratedSkills.length > 0 && (
+                          <div>
+                            <p className="text-xs font-medium text-muted-foreground">Skills Assessment</p>
+                            <div className="mt-2 rounded-lg border border-border divide-y divide-border">
+                              {ratedSkills.map((sk, i) => (
+                                <div key={i} className="flex items-center justify-between gap-3 px-3 py-2">
+                                  <span className="text-sm text-foreground">{sk.skill}</span>
+                                  <span className="flex items-center gap-0.5">
+                                    {[1,2,3,4,5].map((n) => (
+                                      <Star
+                                        key={n}
+                                        className={`h-3.5 w-3.5 ${n <= sk.rating ? "fill-amber-400 text-amber-400" : "fill-muted text-muted-foreground/30"}`}
+                                      />
+                                    ))}
+                                    <span className="ml-1 text-xs text-muted-foreground">{sk.rating}/5</span>
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )
+                  })() : null}
                   {activeInterviewUi.interview.feedback ? (
                     <div>
                       <p className="text-xs font-medium text-muted-foreground">Feedback</p>
