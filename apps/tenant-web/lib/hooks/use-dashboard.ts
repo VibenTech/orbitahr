@@ -1,6 +1,7 @@
 "use client"
 
 import { apiClient } from "@/lib/api"
+import { useEffect } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
@@ -135,53 +136,43 @@ export function useNotifications() {
       if (!response.success) {
         throw new Error(response.message || 'Failed to fetch notifications')
       }
-      return response.data || []
+      // The API returns { items: [...], total, unreadCount, ... } — extract the array.
+      const data = response.data as any
+      return (Array.isArray(data) ? data : (data?.items ?? [])) as Record<string, unknown>[]
     },
-    staleTime: 30 * 1000, // 30 seconds
-    refetchInterval: 60 * 1000, // Refetch every minute
+    staleTime: 30 * 1000,
+    refetchInterval: 60 * 1000,
   })
 }
 
 /**
  * useNotificationStream — subscribes to the SSE `/api/notifications/stream`
  * endpoint and invalidates the notification query whenever a new unread count
- * arrives that is higher than the current cached value.  This makes the bell
- * badge update in near-real-time (within 25 s) without hammering the server.
+ * arrives that is higher than the current cached value.
  */
 export function useNotificationStream() {
   const queryClient = useQueryClient()
 
-  // This hook is a side-effect only — no return value needed.
-  // We use a stable effect that lives for the lifetime of the component tree.
-  if (typeof window === 'undefined') return // SSR guard
+  useEffect(() => {
+    const es = new EventSource('/api/notifications/stream')
 
-  // Avoid opening multiple streams (React Strict-mode double-invoke safe)
-  // by storing the EventSource on the window object with a unique key.
-  const WIN_KEY = '__ws_notif_stream__'
-  if ((window as any)[WIN_KEY]) return
+    es.onmessage = (event) => {
+      try {
+        const { count } = JSON.parse(event.data) as { count: number }
+        const cached = queryClient.getQueryData<Record<string, unknown>[]>(dashboardKeys.notifications())
+        const cachedUnread = Array.isArray(cached)
+          ? cached.filter((n: any) => !n.isRead).length
+          : -1
+        if (count > cachedUnread) {
+          queryClient.invalidateQueries({ queryKey: dashboardKeys.notifications() })
+        }
+      } catch { /* ignore malformed messages */ }
+    }
 
-  const es = new EventSource('/api/notifications/stream')
-  ;(window as any)[WIN_KEY] = es
+    es.onerror = () => { es.close() }
 
-  es.onmessage = (event) => {
-    try {
-      const { count } = JSON.parse(event.data) as { count: number }
-      // Only invalidate if there are new notifications
-      const cached = queryClient.getQueryData<unknown[]>(dashboardKeys.notifications())
-      const cachedUnread = Array.isArray(cached)
-        ? cached.filter((n: any) => !n.isRead).length
-        : -1
-      if (count > cachedUnread) {
-        queryClient.invalidateQueries({ queryKey: dashboardKeys.notifications() })
-      }
-    } catch { /* ignore malformed messages */ }
-  }
-
-  es.onerror = () => {
-    // Close and clear so we can reconnect next time
-    es.close()
-    delete (window as any)[WIN_KEY]
-  }
+    return () => { es.close() }
+  }, [queryClient])
 }
 
 // Notification Mutations
