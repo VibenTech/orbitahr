@@ -1,6 +1,9 @@
 import { JobStatus, ApplicationStatus, InterviewStatus, UserRole } from '@prisma/tenant-client'
 import type { PrismaClient } from '@prisma/tenant-client'
 import  type{ CreateJobDto, UpdateJobDto, CreateJobApplicationDto, UpdateJobApplicationDto, CreateInterviewDto, UpdateInterviewDto } from '../types'
+import { NotificationService } from './notificationService'
+
+const notificationService = new NotificationService()
 
 export class JobService {
   // Job CRUD operations
@@ -351,6 +354,22 @@ export class JobService {
       }
     }).catch(() => null);
 
+    // Notify the assigned interviewer (fire-and-forget)
+    if (interview.interviewerId && interview.interviewerUser) {
+      const { firstName, lastName } = interview.interviewerUser as any;
+      const app = interview.application as any;
+      const job = interview.job as any;
+      notificationService.interviewAssigned(
+        interview.interviewerId,
+        app?.candidateName ?? 'a candidate',
+        job?.title ?? 'a role',
+        new Date(interview.scheduledDate).toDateString(),
+        interview.scheduledTime,
+        interview.id,
+        db,
+      );
+    }
+
     return interview;
   }
 
@@ -400,38 +419,43 @@ export class JobService {
   }
 
   async updateInterview(id: string, data: UpdateInterviewDto, db: PrismaClient) {
-    return await db.interview.update({
-      where: {
-        id,
-      },
+    const updated = await db.interview.update({
+      where: { id },
       data,
       include: {
         job: {
-          select: {
-            id: true,
-            title: true,
-            department: true,
-          },
+          select: { id: true, title: true, department: true, createdById: true },
         },
         application: {
-          select: {
-            id: true,
-            candidateName: true,
-            candidateEmail: true,
-            status: true,
-          },
+          select: { id: true, candidateName: true, candidateEmail: true, status: true },
         },
         interviewerUser: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-            role: true,
-          },
+          select: { id: true, firstName: true, lastName: true, email: true, role: true },
         },
       },
     })
+
+    // Notify the job creator (HR/Admin) when feedback is submitted
+    if (data.feedback && (updated.job as any)?.createdById) {
+      const interviewer = updated.interviewerUser as any;
+      const candidate = (updated.application as any)?.candidateName ?? 'candidate';
+      notificationService.interviewFeedbackSubmitted(
+        (updated.job as any).createdById,
+        interviewer ? `${interviewer.firstName} ${interviewer.lastName}` : 'The interviewer',
+        candidate,
+        (updated.job as any).title ?? 'a role',
+        (updated.job as any).id,
+        db,
+      );
+    }
+
+    // Notify the interviewer when admin/HR changes the interview status
+    if (data.status && updated.interviewerId && updated.application) {
+      const candidate = (updated.application as any)?.candidateName ?? 'a candidate';
+      notificationService.interviewStatusChanged(updated.interviewerId, candidate, data.status, db);
+    }
+
+    return updated
   }
 
   async deleteInterview(id: string, db: PrismaClient) {

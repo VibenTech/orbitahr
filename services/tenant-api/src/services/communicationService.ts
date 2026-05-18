@@ -190,38 +190,126 @@ export class CommunicationService {
 
     const senderName =
       `${message.sender.firstName} ${message.sender.lastName}`.trim() || 'Someone';
-    const preview = data.content.length > 120 ? `${data.content.slice(0, 117)}…` : data.content;
+    const preview = data.content.length > 80 ? `${data.content.slice(0, 77)}…` : data.content;
+    const FIVE_MIN_AGO = new Date(Date.now() - 5 * 60 * 1000);
 
     try {
+      // ── Direct Message ──────────────────────────────────────────────────────
       if (data.receiverId) {
-        await notifications.createCommunicationAlert(
-          data.receiverId,
-          'New direct message',
-          `${senderName}: ${preview}`,
-          `/communication/direct/${data.senderId}`,
-          db,
-        );
-      } else if (data.groupId) {
-        const others = await db.groupMember.findMany({
-          where: { groupId: data.groupId, userId: { not: data.senderId } },
-          select: { userId: true },
+        // Throttle: skip if we already sent a DM notification from this sender
+        // to this receiver in the last 5 minutes (don't spam on fast chats).
+        const recentNotif = await db.inAppNotification.findFirst({
+          where: {
+            userId: data.receiverId,
+            category: 'communication',
+            actionUrl: `/communication/direct/${data.senderId}`,
+            createdAt: { gte: FIVE_MIN_AGO },
+          },
+          select: { id: true },
         });
+
+        if (!recentNotif) {
+          await notifications.create(
+            data.receiverId,
+            `💬 ${senderName}`,
+            preview,
+            db,
+            {
+              type: 'info',
+              category: 'communication',
+              actionUrl: `/communication/direct/${data.senderId}`,
+            },
+          );
+        }
+
+        // ── @mention in DM (always notify, no throttle) ──────────────────────
+        // (mentions in a DM are already covered by the DM notification above)
+
+      // ── Group / Channel Message ─────────────────────────────────────────────
+      } else if (data.groupId) {
+        // Resolve group name for the notification title
+        const group = await db.group.findUnique({
+          where: { id: data.groupId },
+          select: { name: true, members: { select: { userId: true } } },
+        });
+        const groupName = (group as any)?.name ?? 'a channel';
+        const members: Array<{ userId: string }> = (group as any)?.members ?? [];
+        const others = members.filter((m) => m.userId !== data.senderId);
+
+        // Detect @mentions in the message content
+        // Pattern: @FirstName or @FirstName LastName (case-insensitive)
+        const mentionedUserIds = new Set<string>();
+        if (data.content.includes('@')) {
+          const users = await db.user.findMany({
+            where: { id: { in: others.map((m) => m.userId) } },
+            select: { id: true, firstName: true, lastName: true },
+          });
+          for (const u of users) {
+            const fullName = `${u.firstName} ${u.lastName}`.toLowerCase();
+            const firstName = u.firstName.toLowerCase();
+            const contentLower = data.content.toLowerCase();
+            if (
+              contentLower.includes(`@${firstName}`) ||
+              contentLower.includes(`@${fullName.replace(' ', '_')}`) ||
+              contentLower.includes(`@${fullName}`)
+            ) {
+              mentionedUserIds.add(u.id);
+            }
+          }
+        }
+
+        // Send mention notifications immediately (high priority — always shown)
         await Promise.all(
-          others.map((m) =>
-            notifications
-              .createCommunicationAlert(
-                m.userId,
-                'New channel message',
-                `${senderName}: ${preview}`,
-                `/communication/groups/${data.groupId}`,
-                db,
-              )
-              .catch(() => null),
+          [...mentionedUserIds].map((uid) =>
+            notifications.create(
+              uid,
+              `🔔 ${senderName} mentioned you in #${groupName}`,
+              preview,
+              db,
+              {
+                type: 'warning',
+                category: 'communication',
+                actionUrl: `/communication/groups/${data.groupId}`,
+              },
+            ).catch(() => null),
           ),
         );
+
+        // For non-mentioned members: throttle per-group (max 1 notification per 5 min)
+        const nonMentionedOthers = others.filter((m) => !mentionedUserIds.has(m.userId));
+        if (nonMentionedOthers.length > 0) {
+          // Check which members already got a group notification in last 5 min
+          const recentlySent = await db.inAppNotification.findMany({
+            where: {
+              userId: { in: nonMentionedOthers.map((m) => m.userId) },
+              category: 'communication',
+              actionUrl: `/communication/groups/${data.groupId}`,
+              createdAt: { gte: FIVE_MIN_AGO },
+            },
+            select: { userId: true },
+          });
+          const alreadyNotified = new Set(recentlySent.map((n) => n.userId));
+          const toNotify = nonMentionedOthers.filter((m) => !alreadyNotified.has(m.userId));
+
+          await Promise.all(
+            toNotify.map((m) =>
+              notifications.create(
+                m.userId,
+                `#${groupName}`,
+                `${senderName}: ${preview}`,
+                db,
+                {
+                  type: 'info',
+                  category: 'communication',
+                  actionUrl: `/communication/groups/${data.groupId}`,
+                },
+              ).catch(() => null),
+            ),
+          );
+        }
       }
     } catch (e) {
-      console.warn('[communication] notification:', e);
+      console.warn('[communication] notification failed:', e);
     }
 
     return { success: true, message: 'Message sent', data: message };
@@ -296,6 +384,22 @@ export class CommunicationService {
         },
       },
     });
+
+    // Notify all initial members (except creator) that they were added to the new channel
+    const otherMembers = (data.memberIds ?? []).filter((id) => id !== data.createdById);
+    if (otherMembers.length > 0) {
+      await Promise.all(
+        otherMembers.map((uid) =>
+          notifications.create(
+            uid,
+            `Added to #${data.name}`,
+            'You have been added to a new channel. Click to open it.',
+            db,
+            { type: 'info', category: 'communication', actionUrl: `/communication/groups/${group.id}` },
+          ).catch(() => null),
+        ),
+      );
+    }
 
     return { success: true, message: 'Group created successfully', data: group };
   }
@@ -406,6 +510,21 @@ export class CommunicationService {
       data: { groupId, userId, role: 'member' },
       include: { user: { select: { id: true, firstName: true, lastName: true, avatar: true } } },
     });
+
+    // Notify the newly added member
+    const group = await db.group.findUnique({
+      where: { id: groupId },
+      select: { name: true },
+    });
+    const groupName = group?.name ?? 'a channel';
+    notifications.create(
+      userId,
+      `Added to #${groupName}`,
+      'You have been added to a new channel. Click to open it.',
+      db,
+      { type: 'info', category: 'communication', actionUrl: `/communication/groups/${groupId}` },
+    ).catch(() => null);
+
     return { success: true, message: 'Member added to group', data: member };
   }
 
@@ -423,9 +542,28 @@ export class CommunicationService {
       return { success: false, message: 'Only group admins can remove members' };
     }
 
+    // Capture group name before deleting the membership
+    const groupRow = await db.group.findUnique({
+      where: { id: groupId },
+      select: { name: true },
+    });
+    const groupName = groupRow?.name ?? 'a channel';
+
     await db.groupMember.delete({
       where: { groupId_userId: { groupId, userId } },
     });
+
+    // Notify the removed member (not self-leave)
+    if (!isSelf) {
+      notifications.create(
+        userId,
+        `Removed from #${groupName}`,
+        'You have been removed from a channel.',
+        db,
+        { type: 'warning', category: 'communication' },
+      ).catch(() => null);
+    }
+
     return { success: true, message: 'Member removed from group' };
   }
 

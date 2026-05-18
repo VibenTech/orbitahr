@@ -1,5 +1,8 @@
 import type { PrismaClient } from '@prisma/tenant-client';
 import { config } from '../config/server';
+import { NotificationService } from './notificationService';
+
+const notificationService = new NotificationService();
 
 function assetsPortalUrl(): string | undefined {
   const raw = config.frontendUrl.split(',')[0]?.trim();
@@ -272,6 +275,9 @@ export async function assignAsset(id: string, data: AssignAssetData, assignedByI
     console.error('[assetService] assignment notify setup failed:', err),
   );
 
+  // In-app notification to the assignee
+  notificationService.assetAssigned(data.assignedToId, updated.name, id, db);
+
   return updated;
 }
 
@@ -304,6 +310,11 @@ export async function unassignAsset(id: string, unassignedById: string, notes: s
       notes: notes ?? 'Asset returned',
     },
   });
+
+  // In-app notification to the previous assignee
+  if (existing.assignedToId) {
+    notificationService.assetUnassigned(existing.assignedToId, existing.name, db);
+  }
 
   return updated;
 }

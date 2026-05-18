@@ -99,4 +99,32 @@ router.put('/:id/read', authenticateToken, notificationController.markRead);
  */
 router.delete('/:id', authenticateToken, notificationController.remove);
 
+/**
+ * @swagger
+ * /api/notifications/unread-count:
+ *   get:
+ *     summary: Get unread notification count for the authenticated user
+ *     tags: [Notifications]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Unread count returned
+ */
+router.get('/unread-count', authenticateToken, notificationController.unreadCount);
+
+/**
+ * @swagger
+ * /api/notifications/stream:
+ *   get:
+ *     summary: Server-Sent Events stream for real-time unread count updates
+ *     tags: [Notifications]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: SSE stream opened
+ */
+router.get('/stream', authenticateToken, notificationController.stream);
+
 export default router;

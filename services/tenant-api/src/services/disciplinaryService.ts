@@ -1,4 +1,7 @@
 import type { PrismaClient } from '@prisma/tenant-client';
+import { NotificationService } from './notificationService';
+
+const notificationService = new NotificationService();
 
 function xdb(prisma: PrismaClient): any { return prisma; }
 
@@ -32,6 +35,9 @@ export const disciplinaryService = {
         issuedBy: { select: USER_SELECT },
       },
     });
+    // Notify the affected employee
+    notificationService.disciplinaryActionIssued(data.userId, data.type, db);
+
     return { success: true, data: action };
   },
 

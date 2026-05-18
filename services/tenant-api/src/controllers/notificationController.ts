@@ -79,4 +79,49 @@ export class NotificationController {
       sendResponse(res, status, publicHttpErrorMessage(error, status, 'Failed to delete notification'));
     }
   };
+
+  /** GET /api/notifications/unread-count — lightweight count for badge polling. */
+  unreadCount = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const userId = req.user?.userId;
+      if (!userId) { sendResponse(res, 401, 'Unauthorized'); return; }
+      const count = await notificationService.unreadCount(userId, getDb(req));
+      sendResponse(res, 200, 'Unread count', { count });
+    } catch (error) {
+      sendResponse(res, 500, publicServerErrorMessage(error, 'Failed to get unread count'));
+    }
+  };
+
+  /**
+   * GET /api/notifications/stream — Server-Sent Events endpoint.
+   * Sends `{"count": N}` immediately and every 25 seconds.
+   * The frontend EventSource connection keeps the bell badge in sync
+   * without polling every notification object.
+   */
+  stream = async (req: Request, res: Response): Promise<void> => {
+    const userId = req.user?.userId;
+    if (!userId) { res.status(401).end(); return; }
+
+    const db = getDb(req);
+
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no'); // disable nginx buffering
+    res.flushHeaders();
+
+    const send = async () => {
+      try {
+        const count = await notificationService.unreadCount(userId, db);
+        res.write(`data: ${JSON.stringify({ count })}\n\n`);
+      } catch { /* ignore transient db errors */ }
+    };
+
+    // Push immediately then on interval
+    await send();
+    const interval = setInterval(send, 25_000);
+
+    // Clean up when the client disconnects
+    req.on('close', () => clearInterval(interval));
+  };
 }

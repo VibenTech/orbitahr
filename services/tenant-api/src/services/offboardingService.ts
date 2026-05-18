@@ -1,5 +1,8 @@
 import { PrismaClient, UserRole } from '@prisma/tenant-client';
 import type { ApiResponse } from '../types';
+import { NotificationService } from './notificationService';
+
+const notificationService = new NotificationService();
 
 /** Offboarding models exist at runtime; Prisma client typings in-repo may lag until `prisma generate`. */
 function db(prisma: PrismaClient) {
@@ -76,6 +79,9 @@ export class OffboardingService {
       },
       include: { tasks: true, exitInterview: true },
     });
+    // Notify the employee that offboarding has started
+    notificationService.offboardingStarted(data.userId, prisma);
+
     return { success: true, message: 'Offboarding initiated', data: process };
   }
 

@@ -9,6 +9,7 @@ import {
   AlertCircle,
   AlertTriangle,
   CheckCircle,
+  MessageCircle,
   Trash2,
   Loader2,
 } from "lucide-react"
@@ -23,10 +24,11 @@ import {
   useMarkNotificationAsRead,
   useMarkAllNotificationsAsRead,
   useDeleteNotification,
+  useNotificationStream,
 } from "@/lib/hooks/use-dashboard"
 
 type RowType = "info" | "success" | "warning" | "error"
-type RowCategory = "attendance" | "leave" | "payroll" | "system" | "general"
+type RowCategory = "attendance" | "leave" | "payroll" | "system" | "general" | "communication" | "interview" | "task" | "project" | "asset" | "disciplinary" | "offboarding" | "performance"
 
 export interface InAppNotificationRow {
   id: string
@@ -45,10 +47,12 @@ function coerceType(t: string | undefined): RowType {
 }
 
 function coerceCategory(c: string | undefined): RowCategory {
-  if (c === "attendance" || c === "leave" || c === "payroll" || c === "system" || c === "general") {
-    return c
-  }
-  return "general"
+  const valid: RowCategory[] = [
+    "attendance", "leave", "payroll", "system", "general",
+    "communication", "interview", "task", "project",
+    "asset", "disciplinary", "offboarding", "performance",
+  ]
+  return valid.includes(c as RowCategory) ? (c as RowCategory) : "general"
 }
 
 function mapApiToRow(raw: Record<string, unknown>): InAppNotificationRow {
@@ -71,7 +75,8 @@ function mapApiToRow(raw: Record<string, unknown>): InAppNotificationRow {
   }
 }
 
-function iconFor(type: RowType) {
+function iconFor(type: RowType, category?: RowCategory) {
+  if (category === "communication") return MessageCircle
   switch (type) {
     case "success":
       return CheckCircle
@@ -84,7 +89,8 @@ function iconFor(type: RowType) {
   }
 }
 
-function iconClass(type: RowType) {
+function iconClass(type: RowType, category?: RowCategory) {
+  if (category === "communication") return "text-violet-500 dark:text-violet-400"
   switch (type) {
     case "success":
       return "text-green-600 dark:text-green-400"
@@ -103,6 +109,9 @@ export function NotificationsPopover() {
   const markOneRead = useMarkNotificationAsRead()
   const markAllRead = useMarkAllNotificationsAsRead()
   const removeOne = useDeleteNotification()
+
+  // Open SSE stream so the badge count updates live (within 25 s)
+  useNotificationStream()
 
   const notifications: InAppNotificationRow[] = Array.isArray(rawList)
     ? (rawList as Record<string, unknown>[]).map(mapApiToRow)
@@ -194,7 +203,7 @@ export function NotificationsPopover() {
               </div>
             ) : (
               notifications.map((n, i) => {
-                const Icon = iconFor(n.type)
+                const Icon = iconFor(n.type, n.category)
                 return (
                   <div key={n.id}>
                     {i > 0 && <Separator className="my-0.5" />}
@@ -217,7 +226,7 @@ export function NotificationsPopover() {
                       <div
                         className={cn(
                           "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-background",
-                          iconClass(n.type),
+                          iconClass(n.type, n.category),
                         )}
                       >
                         <Icon className="h-4 w-4" />

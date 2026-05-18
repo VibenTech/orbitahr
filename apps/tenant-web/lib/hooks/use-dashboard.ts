@@ -142,6 +142,48 @@ export function useNotifications() {
   })
 }
 
+/**
+ * useNotificationStream — subscribes to the SSE `/api/notifications/stream`
+ * endpoint and invalidates the notification query whenever a new unread count
+ * arrives that is higher than the current cached value.  This makes the bell
+ * badge update in near-real-time (within 25 s) without hammering the server.
+ */
+export function useNotificationStream() {
+  const queryClient = useQueryClient()
+
+  // This hook is a side-effect only — no return value needed.
+  // We use a stable effect that lives for the lifetime of the component tree.
+  if (typeof window === 'undefined') return // SSR guard
+
+  // Avoid opening multiple streams (React Strict-mode double-invoke safe)
+  // by storing the EventSource on the window object with a unique key.
+  const WIN_KEY = '__ws_notif_stream__'
+  if ((window as any)[WIN_KEY]) return
+
+  const es = new EventSource('/api/notifications/stream')
+  ;(window as any)[WIN_KEY] = es
+
+  es.onmessage = (event) => {
+    try {
+      const { count } = JSON.parse(event.data) as { count: number }
+      // Only invalidate if there are new notifications
+      const cached = queryClient.getQueryData<unknown[]>(dashboardKeys.notifications())
+      const cachedUnread = Array.isArray(cached)
+        ? cached.filter((n: any) => !n.isRead).length
+        : -1
+      if (count > cachedUnread) {
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.notifications() })
+      }
+    } catch { /* ignore malformed messages */ }
+  }
+
+  es.onerror = () => {
+    // Close and clear so we can reconnect next time
+    es.close()
+    delete (window as any)[WIN_KEY]
+  }
+}
+
 // Notification Mutations
 export function useMarkNotificationAsRead() {
   const queryClient = useQueryClient()

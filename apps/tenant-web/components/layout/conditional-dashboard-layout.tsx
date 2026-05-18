@@ -41,6 +41,7 @@ export function ConditionalDashboardLayout({ children }: ConditionalDashboardLay
     '/disciplinary',
     '/offboarding',
     '/benefits',
+    '/my-interviews',
   ]
 
   const shouldUseDashboardLayout = dashboardRoutes.some((route) => pathname.startsWith(route))
