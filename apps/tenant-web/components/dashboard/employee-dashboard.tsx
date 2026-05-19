@@ -5,9 +5,10 @@ import { BrandSpinner } from "@/components/ui/brand-spinner"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useEmployeeDashboard, useMyTasks, useUpcomingHolidays } from "@/lib/hooks/use-dashboard"
+import { useCheckIn, useCheckOut, useTodayAttendance } from "@/lib/hooks/use-attendance"
 import { getRoleBadgeColor, getRoleDisplayName } from "@/lib/role-utils"
 import { useUser } from "@/lib/stores/auth-store"
-import { AlertCircle, Calendar, CheckCircle, Clock, FolderKanban, PartyPopper, RefreshCw, Target, TrendingUp } from "lucide-react"
+import { AlertCircle, Calendar, CheckCircle, Clock, FolderKanban, LogIn, LogOut, PartyPopper, RefreshCw, Target, TrendingUp } from "lucide-react"
 import Link from "next/link"
 
 export function EmployeeDashboard() {
@@ -15,6 +16,9 @@ export function EmployeeDashboard() {
   const { data: dashboardData, isLoading: loading, error, refetch } = useEmployeeDashboard()
   const { data: myTasks = [], isLoading: tasksLoading } = useMyTasks()
   const { data: upcomingHolidays = [], isLoading: holidaysLoading } = useUpcomingHolidays(5)
+  const { data: todayAttendance } = useTodayAttendance()
+  const checkInMutation = useCheckIn()
+  const checkOutMutation = useCheckOut()
 
   if (!user) return null
 
@@ -79,6 +83,21 @@ export function EmployeeDashboard() {
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
   }
 
+  const formatTime = (iso: string) =>
+    new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+
+  const getAttendanceStatusBadge = (status: string) => {
+    switch (status) {
+      case 'checked_in':  return <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">Checked In</Badge>
+      case 'on_break':    return <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400">On Break</Badge>
+      case 'checked_out': return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">Checked Out</Badge>
+      default:            return <Badge variant="secondary">Not Checked In</Badge>
+    }
+  }
+
+  const currentStatus = todayAttendance?.status ?? 'not_checked_in'
+  const attendance = todayAttendance?.attendance
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -93,6 +112,69 @@ export function EmployeeDashboard() {
           {getRoleDisplayName(user.role)}
         </Badge>
       </div>
+
+      {/* Today's Attendance */}
+      <Card>
+        <CardContent className="pt-5 pb-5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                <Clock className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-muted-foreground mb-1">Today's Attendance</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {getAttendanceStatusBadge(currentStatus)}
+                  {attendance?.checkIn && (
+                    <span className="text-sm text-muted-foreground">
+                      In: <span className="font-medium text-foreground">{formatTime(attendance.checkIn)}</span>
+                    </span>
+                  )}
+                  {attendance?.checkOut && (
+                    <span className="text-sm text-muted-foreground">
+                      Out: <span className="font-medium text-foreground">{formatTime(attendance.checkOut)}</span>
+                    </span>
+                  )}
+                  {attendance?.totalHours && currentStatus === 'checked_out' && (
+                    <span className="text-sm text-muted-foreground">
+                      Total: <span className="font-medium text-foreground">{attendance.totalHours}</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {currentStatus === 'not_checked_in' && (
+                <Button
+                  onClick={() => checkInMutation.mutate({})}
+                  disabled={checkInMutation.isPending}
+                  className="gap-2"
+                >
+                  <LogIn className="h-4 w-4" />
+                  {checkInMutation.isPending ? 'Checking in…' : 'Check In'}
+                </Button>
+              )}
+              {(currentStatus === 'checked_in' || currentStatus === 'on_break') && (
+                <Button
+                  variant="destructive"
+                  onClick={() => checkOutMutation.mutate({})}
+                  disabled={checkOutMutation.isPending}
+                  className="gap-2"
+                >
+                  <LogOut className="h-4 w-4" />
+                  {checkOutMutation.isPending ? 'Checking out…' : 'Check Out'}
+                </Button>
+              )}
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/attendance/check-in">
+                  {currentStatus === 'checked_out' ? 'View Details' : 'Full View'}
+                </Link>
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Personal Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
