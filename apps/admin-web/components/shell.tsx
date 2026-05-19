@@ -14,10 +14,12 @@ import {
   Zap,
   ChevronRight,
   ClipboardCheck,
+  Package,
 } from 'lucide-react';
 
 const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/products', label: 'Products', icon: Package },
   {
     href: '/dev-test',
     label: 'Dev Test',

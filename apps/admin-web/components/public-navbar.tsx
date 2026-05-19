@@ -3,212 +3,471 @@
 import { useState, useEffect, useRef } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Menu, X } from "lucide-react"
+import {
+  Menu, X, ChevronDown, ArrowRight,
+  Users, Clock, FileText, Target, Briefcase, BarChart3,
+  LayoutDashboard, Globe, Zap,
+  Rocket, Building, TrendingUp, Layers, Code, ShoppingCart,
+  Coffee, Heart, Settings, Wifi, MapPin,
+} from "lucide-react"
 
-const navLinks = [
-  { href: "/features", label: "Features"  },
-  { href: "/pricing",  label: "Pricing"   },
-  { href: "/about",    label: "About"     },
-  { href: "/contact",  label: "Contact"   },
+/* ── Mega-menu data ─────────────────────────────────────────── */
+const PLATFORM_COLS = [
+  {
+    heading: "Core HR",
+    items: [
+      { icon: Users,         label: "Employee Directory" },
+      { icon: LayoutDashboard, label: "Organization Chart" },
+      { icon: FileText,      label: "Document Management" },
+      { icon: Zap,           label: "Asset Management" },
+    ],
+  },
+  {
+    heading: "Time & Leave",
+    items: [
+      { icon: Clock,     label: "Attendance & QR Scan" },
+      { icon: Clock,     label: "Leave Management" },
+      { icon: Clock,     label: "Shift Scheduling" },
+      { icon: Clock,     label: "Timesheets & Overtime" },
+    ],
+  },
+  {
+    heading: "Payroll & Comp",
+    items: [
+      { icon: FileText, label: "Automated Payroll" },
+      { icon: FileText, label: "Expense Management" },
+      { icon: FileText, label: "Benefits Administration" },
+      { icon: FileText, label: "Leave Encashment" },
+    ],
+  },
+  {
+    heading: "Talent & Recruitment",
+    items: [
+      { icon: Target,   label: "Performance Reviews" },
+      { icon: Target,   label: "Goal & OKR Tracking" },
+      { icon: Briefcase,label: "Job Postings (ATS)" },
+      { icon: BarChart3,label: "HR Analytics" },
+    ],
+  },
 ]
 
+const USE_CASE_COLS = [
+  {
+    heading: "By Size",
+    items: [
+      { icon: Rocket,     label: "Startups" },
+      { icon: Building,   label: "Small Business" },
+      { icon: TrendingUp, label: "Mid-Market" },
+      { icon: Layers,     label: "Enterprise" },
+    ],
+  },
+  {
+    heading: "By Industry",
+    items: [
+      { icon: Code,         label: "Tech & SaaS" },
+      { icon: ShoppingCart, label: "E-commerce" },
+      { icon: Target,       label: "Construction" },
+      { icon: Coffee,       label: "Hospitality" },
+      { icon: Heart,        label: "Healthcare" },
+      { icon: Settings,     label: "Manufacturing" },
+      { icon: FileText,     label: "Education" },
+    ],
+  },
+  {
+    heading: "By Workforce",
+    items: [
+      { icon: Wifi,    label: "Remote Teams" },
+      { icon: Zap,     label: "Hybrid Teams" },
+      { icon: MapPin,  label: "On-site" },
+      { icon: Globe,   label: "Global Teams" },
+    ],
+  },
+]
+
+const NAV_LINKS = [
+  { href: "/pricing", label: "Pricing" },
+  { href: "/about",   label: "About" },
+  { href: "/contact", label: "Contact" },
+]
+
+/* ══════════════════════════════════════════════════════════════
+   NAVBAR
+══════════════════════════════════════════════════════════════ */
 export default function PublicNavbar() {
-  const [scrolled,     setScrolled]     = useState(false)
-  const [mobileOpen,   setMobileOpen]   = useState(false)
-  const [linksVisible, setLinksVisible] = useState(false)
+  const [scrolled,   setScrolled]   = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [mounted,    setMounted]    = useState(false)
   const pathname = usePathname()
-  const ctaRef = useRef<HTMLAnchorElement>(null)
+  const ctaRef   = useRef<HTMLAnchorElement>(null)
 
-  /* Transparent → frosted-glass on scroll */
+  /* Mounted guard (avoids SSR mismatch) */
+  useEffect(() => { setMounted(true) }, [])
+
+  /* Transparent → frosted on scroll */
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 20)
-    window.addEventListener("scroll", onScroll, { passive: true })
-    return () => window.removeEventListener("scroll", onScroll)
+    const fn = () => setScrolled(window.scrollY > 24)
+    window.addEventListener("scroll", fn, { passive: true })
+    return () => window.removeEventListener("scroll", fn)
   }, [])
 
-  /* Stagger nav links in */
-  useEffect(() => {
-    const t = setTimeout(() => setLinksVisible(true), 100)
-    return () => clearTimeout(t)
-  }, [])
-
-  /* Lock body scroll behind mobile overlay */
+  /* Lock body scroll when mobile menu open */
   useEffect(() => {
     document.body.style.overflow = mobileOpen ? "hidden" : ""
     return () => { document.body.style.overflow = "" }
   }, [mobileOpen])
 
-  /* #5 Magnetic CTA */
+  /* Magnetic CTA */
   useEffect(() => {
-    const el = ctaRef.current
-    if (!el) return
-    const onMove = (e: MouseEvent) => {
+    const el = ctaRef.current; if (!el) return
+    const move  = (e: MouseEvent) => {
       const r = el.getBoundingClientRect()
-      const x = (e.clientX - r.left - r.width  / 2) * 0.18
-      const y = (e.clientY - r.top  - r.height / 2) * 0.12
-      el.style.transform = `translate(${x}px,${y}px)`
+      el.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * 0.15}px,${(e.clientY - r.top - r.height / 2) * 0.1}px)`
     }
-    const onLeave = () => { el.style.transform = "" }
-    el.addEventListener("mousemove", onMove)
-    el.addEventListener("mouseleave", onLeave)
-    return () => { el.removeEventListener("mousemove", onMove); el.removeEventListener("mouseleave", onLeave) }
+    const leave = () => { el.style.transform = "" }
+    el.addEventListener("mousemove", move)
+    el.addEventListener("mouseleave", leave)
+    return () => { el.removeEventListener("mousemove", move); el.removeEventListener("mouseleave", leave) }
   }, [])
+
+  const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/")
 
   return (
     <>
-      {/* ── Desktop floating pill ─────────────────────────────── */}
-      <header
-        className="fixed top-4 left-0 right-0 z-50 flex justify-center px-4"
-        style={{ pointerEvents: "none" }}
-      >
+      {/* ── Floating pill navbar ───────────────────────────────── */}
+      <header className="fixed top-4 left-0 right-0 z-50 flex justify-center px-4" style={{ pointerEvents: "none" }}>
         <nav
-          className="flex items-center justify-between w-full max-w-5xl px-5 py-3 rounded-2xl"
+          className="relative flex items-center justify-between w-full max-w-5xl px-5 py-3 rounded-2xl"
           style={{
             pointerEvents: "auto",
             background: scrolled
-              ? "color-mix(in srgb, var(--background) 88%, transparent)"
-              : "color-mix(in srgb, var(--background) 45%, transparent)",
-            backdropFilter: scrolled ? "blur(20px) saturate(180%)" : "blur(8px)",
+              ? "color-mix(in srgb, var(--background) 90%, transparent)"
+              : "color-mix(in srgb, var(--background) 50%, transparent)",
+            backdropFilter: "blur(20px) saturate(180%)",
             border: `1px solid ${scrolled
-              ? "color-mix(in srgb, var(--primary) 15%, transparent)"
-              : "color-mix(in srgb, var(--primary) 8%, transparent)"}`,
-            transition: "background 0.4s ease, border-color 0.4s ease, backdrop-filter 0.4s ease",
+              ? "color-mix(in srgb, var(--primary) 18%, var(--border))"
+              : "color-mix(in srgb, var(--border) 70%, transparent)"}`,
+            transition: "background 0.4s, border-color 0.4s",
+            boxShadow: scrolled ? "0 8px 32px rgba(0,0,0,0.12)" : "none",
           }}
         >
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2 flex-shrink-0">
-            <div
-              className="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold"
-              style={{ background: "var(--primary)", color: "var(--background)" }}
-            >W</div>
-            <span className="font-serif text-lg font-bold" style={{ color: "var(--text-primary)" }}>
+            <div style={{
+              width: "1.875rem", height: "1.875rem", borderRadius: "0.5rem",
+              background: "var(--primary)", color: "var(--background)",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontSize: "0.8125rem", fontWeight: 700,
+              boxShadow: "0 0 12px color-mix(in srgb, var(--primary) 40%, transparent)",
+            }}>W</div>
+            <span className="font-serif" style={{ fontSize: "1.0625rem", fontWeight: 700, color: "var(--text-primary)" }}>
               WorkSyncPro
             </span>
           </Link>
 
           {/* Desktop links */}
           <div className="hidden md:flex items-center gap-1">
-            {navLinks.map(({ href, label }, i) => {
-              const active = pathname === href || pathname.startsWith(href + "/")
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  className="px-3 py-1.5 rounded-lg text-sm font-medium"
-                  style={{
-                    color: active ? "var(--primary)" : "var(--text-muted)",
-                    background: active ? "var(--primary-glow)" : "transparent",
-                    opacity: linksVisible ? 1 : 0,
-                    transform: linksVisible ? "translateY(0)" : "translateY(-6px)",
-                    transition: `opacity 0.4s ease ${i * 60}ms, transform 0.4s var(--ease-spring) ${i * 60}ms, color 0.2s, background 0.2s`,
-                  }}
-                  onMouseEnter={e => {
-                    if (!active) (e.currentTarget as HTMLElement).style.color = "var(--text-primary)"
-                  }}
-                  onMouseLeave={e => {
-                    if (!active) (e.currentTarget as HTMLElement).style.color = "var(--text-muted)"
-                  }}
-                >
-                  {label}
-                </Link>
-              )
-            })}
+
+            {/* Platform mega-menu */}
+            <MegaMenu
+              label="Platform"
+              active={pathname.startsWith("/products") || pathname.startsWith("/features")}
+              mounted={mounted}
+              delay={0}
+            >
+              <div className="grid grid-cols-4 gap-6 p-7" style={{ width: "860px" }}>
+                {PLATFORM_COLS.map(({ heading, items }) => (
+                  <div key={heading}>
+                    <p className="mb-3" style={{
+                      fontSize: "0.6875rem", fontWeight: 700,
+                      textTransform: "uppercase", letterSpacing: "0.1em",
+                      color: "var(--primary)",
+                    }}>{heading}</p>
+                    <ul className="flex flex-col gap-2">
+                      {items.map(({ icon: Icon, label }) => (
+                        <li key={label}>
+                          <Link
+                            href="/products"
+                            className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-primary/5 transition-colors group"
+                            style={{ textDecoration: "none" }}
+                          >
+                            <Icon size={13} style={{ color: "var(--primary)", flexShrink: 0 }} />
+                            <span style={{ fontSize: "0.875rem", color: "var(--text-primary)" }}>{label}</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </MegaMenu>
+
+            {/* Use Cases mega-menu */}
+            <MegaMenu
+              label="Use Cases"
+              active={pathname.startsWith("/use-cases")}
+              mounted={mounted}
+              delay={60}
+            >
+              <div className="grid grid-cols-3 gap-6 p-7" style={{ width: "700px" }}>
+                {USE_CASE_COLS.map(({ heading, items }) => (
+                  <div key={heading}>
+                    <p className="mb-3" style={{
+                      fontSize: "0.6875rem", fontWeight: 700,
+                      textTransform: "uppercase", letterSpacing: "0.1em",
+                      color: "var(--primary)",
+                    }}>{heading}</p>
+                    <ul className="flex flex-col gap-2">
+                      {items.map(({ icon: Icon, label }) => (
+                        <li key={label}>
+                          <Link
+                            href="/use-cases"
+                            className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-primary/5 transition-colors group"
+                            style={{ textDecoration: "none" }}
+                          >
+                            <Icon size={13} style={{ color: "var(--primary)", flexShrink: 0 }} />
+                            <span style={{ fontSize: "0.875rem", color: "var(--text-primary)" }}>{label}</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </MegaMenu>
+
+            {/* Regular links */}
+            {NAV_LINKS.map(({ href, label }, i) => (
+              <NavLink key={href} href={href} active={isActive(href)} delay={(i + 2) * 60} mounted={mounted}>
+                {label}
+              </NavLink>
+            ))}
           </div>
 
-          {/* Desktop CTA */}
-          <div className="hidden md:flex items-center">
+          {/* Desktop right side */}
+          <div className="hidden md:flex items-center gap-2">
+            <Link
+              href="/login"
+              className="px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+              style={{ color: "var(--text-muted)" }}
+              onMouseEnter={e => (e.currentTarget.style.color = "var(--text-primary)")}
+              onMouseLeave={e => (e.currentTarget.style.color = "var(--text-muted)")}
+            >
+              Log in
+            </Link>
             <Link
               ref={ctaRef}
               href="/demo"
-              className="btn-primary text-sm py-2 px-5"
+              className="btn-primary"
+              style={{ fontSize: "0.875rem", padding: "0.5rem 1.125rem" }}
             >
-              Request Demo
+              Get Started <ArrowRight size={14} />
             </Link>
           </div>
 
           {/* Mobile hamburger */}
           <button
-            className="md:hidden p-2 rounded-lg"
-            style={{ color: "var(--text-primary)" }}
+            className="md:hidden flex items-center justify-center p-2 rounded-lg transition-colors"
+            style={{ color: "var(--text-primary)", background: "transparent", border: "none", cursor: "pointer" }}
             onClick={() => setMobileOpen(true)}
-            aria-label="Open navigation menu"
+            aria-label="Open menu"
           >
-            <Menu className="w-5 h-5" />
+            <Menu size={20} />
           </button>
         </nav>
       </header>
 
-      {/* ── Mobile full-screen overlay ────────────────────────── */}
+      {/* ── Mobile full-screen overlay ─────────────────────────── */}
       <div
-        className="fixed inset-0 z-[60] md:hidden flex flex-col"
+        className="fixed inset-0 z-[60] flex flex-col md:hidden"
         style={{
-          background: "color-mix(in srgb, var(--background) 98%, transparent)",
+          background: "color-mix(in srgb, var(--background) 97%, transparent)",
           backdropFilter: "blur(24px)",
           opacity: mobileOpen ? 1 : 0,
           pointerEvents: mobileOpen ? "auto" : "none",
-          transition: "opacity 0.3s ease",
+          transition: "opacity 0.3s var(--ease-spring)",
         }}
         aria-hidden={!mobileOpen}
       >
-        <div className="flex items-center justify-between p-6">
+        {/* Top bar */}
+        <div className="flex items-center justify-between px-6 py-5">
           <Link href="/" className="flex items-center gap-2" onClick={() => setMobileOpen(false)}>
-            <div
-              className="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold"
-              style={{ background: "var(--primary)", color: "var(--background)" }}
-            >W</div>
-            <span className="font-serif text-lg font-bold" style={{ color: "var(--text-primary)" }}>
+            <div style={{
+              width: "1.75rem", height: "1.75rem", borderRadius: "0.5rem",
+              background: "var(--primary)", color: "var(--background)",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontSize: "0.75rem", fontWeight: 700,
+            }}>W</div>
+            <span className="font-serif" style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--text-primary)" }}>
               WorkSyncPro
             </span>
           </Link>
           <button
-            className="p-2 rounded-lg"
-            style={{ color: "var(--text-muted)" }}
+            className="flex items-center justify-center p-2 rounded-lg"
+            style={{ color: "var(--text-muted)", background: "transparent", border: "none", cursor: "pointer" }}
             onClick={() => setMobileOpen(false)}
-            aria-label="Close navigation menu"
+            aria-label="Close menu"
           >
-            <X className="w-5 h-5" />
+            <X size={20} />
           </button>
         </div>
 
-        <nav className="flex flex-col flex-1 justify-center px-8 gap-2">
-          {[{ href: "/", label: "Home" }, ...navLinks].map(({ href, label }, i) => {
+        {/* Nav items */}
+        <nav className="flex flex-col flex-1 justify-center px-8 gap-1">
+          {[
+            { href: "/",          label: "Home" },
+            { href: "/products",  label: "Platform" },
+            { href: "/use-cases", label: "Use Cases" },
+            { href: "/pricing",   label: "Pricing" },
+            { href: "/about",     label: "About" },
+            { href: "/contact",   label: "Contact" },
+            { href: "/login",     label: "Log in" },
+          ].map(({ href, label }, i) => {
             const active = pathname === href
             return (
               <Link
                 key={href}
                 href={href}
                 onClick={() => setMobileOpen(false)}
-                className="py-4 text-3xl font-serif border-b"
+                className="py-4 border-b font-serif"
                 style={{
+                  fontSize: "1.875rem",
                   color: active ? "var(--primary)" : "var(--text-primary)",
                   borderColor: "var(--border)",
+                  textDecoration: "none",
                   opacity: mobileOpen ? 1 : 0,
-                  transform: mobileOpen ? "translateY(0)" : "translateY(16px)",
-                  transition: `opacity 0.4s ease ${i * 70}ms, transform 0.4s var(--ease-spring) ${i * 70}ms, color 0.2s`,
+                  transform: mobileOpen ? "translateY(0)" : "translateY(14px)",
+                  transition: `opacity 0.4s ease ${i * 60}ms, transform 0.4s var(--ease-spring) ${i * 60}ms, color 0.2s`,
                 }}
               >
                 {label}
               </Link>
             )
           })}
+
+          {/* CTA */}
           <div
-            className="pt-6"
+            className="pt-8"
             style={{
               opacity: mobileOpen ? 1 : 0,
-              transform: mobileOpen ? "translateY(0)" : "translateY(16px)",
-              transition: "opacity 0.4s ease 350ms, transform 0.4s var(--ease-spring) 350ms",
+              transform: mobileOpen ? "translateY(0)" : "translateY(14px)",
+              transition: "opacity 0.4s ease 400ms, transform 0.4s var(--ease-spring) 400ms",
             }}
           >
             <Link
               href="/demo"
               className="btn-primary w-full justify-center text-base"
+              style={{ padding: "0.875rem" }}
               onClick={() => setMobileOpen(false)}
             >
-              Request a Demo
+              Start Free Trial <ArrowRight size={16} />
             </Link>
           </div>
         </nav>
       </div>
     </>
+  )
+}
+
+/* ── Sub-components ─────────────────────────────────────────── */
+
+function NavLink({
+  href, active, delay, mounted, children,
+}: {
+  href: string; active: boolean; delay: number; mounted: boolean; children: React.ReactNode
+}) {
+  return (
+    <Link
+      href={href}
+      className="px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+      style={{
+        color: active ? "var(--primary)" : "var(--text-muted)",
+        background: active ? "var(--primary-glow)" : "transparent",
+        opacity: mounted ? 1 : 0,
+        transform: mounted ? "translateY(0)" : "translateY(-6px)",
+        transition: `opacity 0.4s ease ${delay}ms, transform 0.4s var(--ease-spring) ${delay}ms, color 0.2s, background 0.2s`,
+        textDecoration: "none",
+      }}
+      onMouseEnter={e => { if (!active) (e.currentTarget as HTMLElement).style.color = "var(--text-primary)" }}
+      onMouseLeave={e => { if (!active) (e.currentTarget as HTMLElement).style.color = "var(--text-muted)" }}
+    >
+      {children}
+    </Link>
+  )
+}
+
+function MegaMenu({
+  label, active, mounted, delay, children,
+}: {
+  label: string; active: boolean; mounted: boolean; delay: number; children: React.ReactNode
+}) {
+  return (
+    <div className="group relative">
+      <button
+        className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+        style={{
+          color: active ? "var(--primary)" : "var(--text-muted)",
+          background: active ? "var(--primary-glow)" : "transparent",
+          border: "none", cursor: "pointer",
+          opacity: mounted ? 1 : 0,
+          transform: mounted ? "translateY(0)" : "translateY(-6px)",
+          transition: `opacity 0.4s ease ${delay}ms, transform 0.4s var(--ease-spring) ${delay}ms, color 0.2s`,
+        }}
+        onMouseEnter={e => { if (!active) (e.currentTarget as HTMLElement).style.color = "var(--text-primary)" }}
+        onMouseLeave={e => { if (!active) (e.currentTarget as HTMLElement).style.color = "var(--text-muted)" }}
+      >
+        {label}
+        <ChevronDown
+          size={13}
+          style={{
+            transition: "transform 0.25s var(--ease-spring)",
+          }}
+          className="group-hover:rotate-180"
+        />
+      </button>
+
+      {/* Dropdown */}
+      <div
+        className="absolute top-full left-1/2 -translate-x-1/2 pt-2 z-50"
+        style={{
+          opacity: 0, visibility: "hidden", pointerEvents: "none",
+          transform: "translateY(6px)",
+          transition: "opacity 0.22s ease, transform 0.22s var(--ease-spring), visibility 0.22s",
+        }}
+        onMouseEnter={e => {
+          const el = e.currentTarget as HTMLElement
+          el.style.opacity = "1"; el.style.visibility = "visible"
+          el.style.pointerEvents = "auto"; el.style.transform = "translateY(0)"
+        }}
+        onMouseLeave={e => {
+          const el = e.currentTarget as HTMLElement
+          el.style.opacity = "0"; el.style.visibility = "hidden"
+          el.style.pointerEvents = "none"; el.style.transform = "translateY(6px)"
+        }}
+      >
+        <div style={{
+          background: "var(--background)", border: "1px solid var(--border)",
+          borderRadius: "1rem",
+          boxShadow: "0 24px 48px -12px rgba(0,0,0,0.18), 0 0 0 1px color-mix(in srgb, var(--primary) 6%, transparent)",
+        }}>
+          {children}
+        </div>
+      </div>
+
+      {/* Invisible hover bridge (button → dropdown) */}
+      <style>{`
+        .group:hover > div[class*="absolute"] {
+          opacity: 1 !important;
+          visibility: visible !important;
+          pointer-events: auto !important;
+          transform: translateY(0) !important;
+        }
+        .group-hover\\:rotate-180 {
+          transition: transform 0.25s var(--ease-spring, cubic-bezier(0.16,1,0.3,1));
+        }
+        .group:hover .group-hover\\:rotate-180 {
+          transform: rotate(180deg);
+        }
+      `}</style>
+    </div>
   )
 }
