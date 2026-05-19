@@ -16,37 +16,37 @@ const PLATFORM_COLS = [
   {
     heading: "Core HR",
     items: [
-      { icon: Users,         label: "Employee Directory" },
-      { icon: LayoutDashboard, label: "Organization Chart" },
-      { icon: FileText,      label: "Document Management" },
-      { icon: Zap,           label: "Asset Management" },
+      { icon: Users,           label: "Employee Directory",    href: "/products#core-hr" },
+      { icon: LayoutDashboard, label: "Organization Chart",    href: "/products#core-hr" },
+      { icon: FileText,        label: "Document Management",   href: "/products#core-hr" },
+      { icon: Zap,             label: "Asset Management",      href: "/products#core-hr" },
     ],
   },
   {
     heading: "Time & Leave",
     items: [
-      { icon: Clock,     label: "Attendance & QR Scan" },
-      { icon: Clock,     label: "Leave Management" },
-      { icon: Clock,     label: "Shift Scheduling" },
-      { icon: Clock,     label: "Timesheets & Overtime" },
+      { icon: Clock, label: "Attendance & QR Scan",  href: "/products#time-leave" },
+      { icon: Clock, label: "Leave Management",       href: "/products#time-leave" },
+      { icon: Clock, label: "Shift Scheduling",       href: "/products#time-leave" },
+      { icon: Clock, label: "Timesheets & Overtime",  href: "/products#time-leave" },
     ],
   },
   {
     heading: "Payroll & Comp",
     items: [
-      { icon: FileText, label: "Automated Payroll" },
-      { icon: FileText, label: "Expense Management" },
-      { icon: FileText, label: "Benefits Administration" },
-      { icon: FileText, label: "Leave Encashment" },
+      { icon: FileText, label: "Automated Payroll",         href: "/products#payroll" },
+      { icon: FileText, label: "Expense Management",        href: "/products#payroll" },
+      { icon: FileText, label: "Benefits Administration",   href: "/products#payroll" },
+      { icon: FileText, label: "Leave Encashment",          href: "/products#payroll" },
     ],
   },
   {
     heading: "Talent & Recruitment",
     items: [
-      { icon: Target,   label: "Performance Reviews" },
-      { icon: Target,   label: "Goal & OKR Tracking" },
-      { icon: Briefcase,label: "Job Postings (ATS)" },
-      { icon: BarChart3,label: "HR Analytics" },
+      { icon: Target,    label: "Performance Reviews",  href: "/products#talent" },
+      { icon: Target,    label: "Goal & OKR Tracking",  href: "/products#talent" },
+      { icon: Briefcase, label: "Job Postings (ATS)",   href: "/products#recruitment" },
+      { icon: BarChart3, label: "HR Analytics",         href: "/products#analytics" },
     ],
   },
 ]
@@ -55,31 +55,31 @@ const USE_CASE_COLS = [
   {
     heading: "By Size",
     items: [
-      { icon: Rocket,     label: "Startups" },
-      { icon: Building,   label: "Small Business" },
-      { icon: TrendingUp, label: "Mid-Market" },
-      { icon: Layers,     label: "Enterprise" },
+      { icon: Rocket,     label: "Startups",      href: "/use-cases#startup" },
+      { icon: Building,   label: "Small Business", href: "/use-cases#small-business" },
+      { icon: TrendingUp, label: "Mid-Market",     href: "/use-cases#mid-market" },
+      { icon: Layers,     label: "Enterprise",     href: "/use-cases#enterprise" },
     ],
   },
   {
     heading: "By Industry",
     items: [
-      { icon: Code,         label: "Tech & SaaS" },
-      { icon: ShoppingCart, label: "E-commerce" },
-      { icon: Target,       label: "Construction" },
-      { icon: Coffee,       label: "Hospitality" },
-      { icon: Heart,        label: "Healthcare" },
-      { icon: Settings,     label: "Manufacturing" },
-      { icon: FileText,     label: "Education" },
+      { icon: Code,         label: "Tech & SaaS",   href: "/use-cases#tech-saas" },
+      { icon: ShoppingCart, label: "E-commerce",    href: "/use-cases#ecommerce" },
+      { icon: Target,       label: "Construction",  href: "/use-cases#construction" },
+      { icon: Coffee,       label: "Hospitality",   href: "/use-cases#hospitality" },
+      { icon: Heart,        label: "Healthcare",    href: "/use-cases#healthcare" },
+      { icon: Settings,     label: "Manufacturing", href: "/use-cases#manufacturing" },
+      { icon: FileText,     label: "Education",     href: "/use-cases#education" },
     ],
   },
   {
     heading: "By Workforce",
     items: [
-      { icon: Wifi,    label: "Remote Teams" },
-      { icon: Zap,     label: "Hybrid Teams" },
-      { icon: MapPin,  label: "On-site" },
-      { icon: Globe,   label: "Global Teams" },
+      { icon: Wifi,    label: "Remote Teams", href: "/use-cases#remote-teams" },
+      { icon: Zap,     label: "Hybrid Teams", href: "/use-cases#hybrid-teams" },
+      { icon: MapPin,  label: "On-site",      href: "/use-cases#on-site" },
+      { icon: Globe,   label: "Global Teams", href: "/use-cases#global-teams" },
     ],
   },
 ]
@@ -183,10 +183,10 @@ export default function PublicNavbar() {
                       color: "var(--primary)",
                     }}>{heading}</p>
                     <ul className="flex flex-col gap-2">
-                      {items.map(({ icon: Icon, label }) => (
+                      {items.map(({ icon: Icon, label, href }) => (
                         <li key={label}>
                           <Link
-                            href="/products"
+                            href={href}
                             className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-primary/5 transition-colors group"
                             style={{ textDecoration: "none" }}
                           >
@@ -217,10 +217,10 @@ export default function PublicNavbar() {
                       color: "var(--primary)",
                     }}>{heading}</p>
                     <ul className="flex flex-col gap-2">
-                      {items.map(({ icon: Icon, label }) => (
+                      {items.map(({ icon: Icon, label, href }) => (
                         <li key={label}>
                           <Link
-                            href="/use-cases"
+                            href={href}
                             className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-primary/5 transition-colors group"
                             style={{ textDecoration: "none" }}
                           >

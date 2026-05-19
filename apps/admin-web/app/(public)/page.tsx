@@ -538,6 +538,169 @@ function HeroDashboardShowcase() {
 }
 
 
+/* ── Integration Hub Diagram ────────────────────────────────── */
+function HrmsIntegrationDiagram() {
+  const W = 900, H = 420
+  const HUB_X = 450, HUB_Y = 210
+
+  const left = [
+    { x: 80,  y: 90,  Icon: FileText,        label: "Spreadsheets", color: "#f97316" },
+    { x: 220, y: 90,  Icon: Smartphone,      label: "WhatsApp",     color: "#22c55e" },
+    { x: 50,  y: 210, Icon: LayoutDashboard, label: "HR Portals",   color: "#3b82f6" },
+    { x: 210, y: 210, Icon: Globe,           label: "Web Apps",     color: "#7c3aed" },
+    { x: 80,  y: 330, Icon: Clock,           label: "Timesheets",   color: "#f59e0b" },
+    { x: 220, y: 330, Icon: Search,          label: "Reporting",    color: "#ef4444" },
+  ]
+
+  const right = [
+    { x: 680, y: 90,  Icon: Users,     label: "Employees",   color: "#6366f1" },
+    { x: 820, y: 90,  Icon: Zap,       label: "Attendance",  color: "#3b82f6" },
+    { x: 680, y: 210, Icon: Shield,    label: "Payroll",     color: "#22c55e" },
+    { x: 820, y: 210, Icon: Calendar,  label: "Leave",       color: "#f59e0b" },
+    { x: 680, y: 330, Icon: Target,    label: "Performance", color: "#a855f7" },
+    { x: 820, y: 330, Icon: BarChart3, label: "Analytics",   color: "#ec4899" },
+  ]
+
+  const px = (x: number) => `${(x / W) * 100}%`
+  const py = (y: number) => `${(y / H) * 100}%`
+
+  return (
+    <div className="reveal" style={{ maxWidth: "900px", margin: "0 auto" }}>
+      {/* Responsive aspect-ratio container */}
+      <div style={{ position: "relative", paddingBottom: `${(H / W) * 100}%`, width: "100%" }}>
+        <div style={{ position: "absolute", inset: 0 }}>
+
+          {/* SVG layer — connection lines + animated dots + labels */}
+          <svg
+            viewBox={`0 0 ${W} ${H}`}
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
+            aria-hidden="true"
+          >
+            <defs>
+              <radialGradient id="wsHubGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#6366f1" stopOpacity="0.22" />
+                <stop offset="100%" stopColor="#6366f1" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+
+            {/* Pulsing glow behind hub */}
+            <ellipse cx={HUB_X} cy={HUB_Y} rx="90" ry="90" fill="url(#wsHubGlow)">
+              <animate attributeName="rx" values="90;112;90" dur="3s" repeatCount="indefinite" />
+              <animate attributeName="ry" values="90;112;90" dur="3s" repeatCount="indefinite" />
+            </ellipse>
+
+            {/* Lines + dots: scattered tools → hub */}
+            {left.map(({ x, y, color }, i) => (
+              <g key={`ll-${i}`}>
+                <line x1={x} y1={y} x2={HUB_X} y2={HUB_Y}
+                  style={{ stroke: "var(--border)", strokeWidth: 1.5, strokeDasharray: "6 5" }} />
+                <circle r="3.5" fill={color} opacity="0.9">
+                  <animateMotion
+                    dur={`${1.4 + i * 0.18}s`}
+                    repeatCount="indefinite"
+                    path={`M ${x},${y} L ${HUB_X},${HUB_Y}`}
+                  />
+                </circle>
+              </g>
+            ))}
+
+            {/* Lines + dots: hub → HRMS modules */}
+            {right.map(({ x, y, color }, i) => (
+              <g key={`rl-${i}`}>
+                <line x1={HUB_X} y1={HUB_Y} x2={x} y2={y}
+                  style={{ stroke: "var(--border)", strokeWidth: 1.5, strokeDasharray: "6 5" }} />
+                <circle r="3.5" fill={color} opacity="0.9">
+                  <animateMotion
+                    dur={`${1.4 + i * 0.18}s`}
+                    repeatCount="indefinite"
+                    path={`M ${HUB_X},${HUB_Y} L ${x},${y}`}
+                  />
+                </circle>
+              </g>
+            ))}
+
+            {/* Section labels */}
+            <text x="142" y="393" textAnchor="middle" fontSize="10" fontWeight="700" fill="#ef4444" letterSpacing="2">BEFORE</text>
+            <text x="752" y="393" textAnchor="middle" fontSize="10" fontWeight="700" fill="#22c55e" letterSpacing="1">WITH WORKSYNCPRO</text>
+          </svg>
+
+          {/* Hub — HTML */}
+          <div style={{
+            position: "absolute",
+            left: px(HUB_X), top: py(HUB_Y),
+            transform: "translate(-50%, -50%)",
+            width: "10.7%", aspectRatio: "1",
+            background: "var(--primary)", borderRadius: "22%",
+            display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+            color: "white", zIndex: 10,
+            boxShadow: "0 8px 32px color-mix(in srgb, var(--primary) 30%, transparent)",
+          }}>
+            <span style={{ fontFamily: "Georgia, serif", fontWeight: 800, fontSize: "clamp(14px, 2.5vw, 26px)", lineHeight: 1 }}>W</span>
+            <span style={{ fontSize: "clamp(4px, 0.65vw, 7px)", fontWeight: 700, letterSpacing: "0.12em", marginTop: "3px", opacity: 0.8 }}>WSP</span>
+          </div>
+
+          {/* Left items — scattered old tools */}
+          {left.map(({ x, y, Icon, label, color }, i) => (
+            <div key={`lh-${i}`} style={{
+              position: "absolute",
+              left: px(x), top: py(y),
+              transform: "translate(-50%, -50%)",
+              display: "flex", flexDirection: "column", alignItems: "center", gap: "3px",
+              zIndex: 5,
+            }}>
+              <div style={{
+                width: "clamp(38px, 6.2vw, 56px)", height: "clamp(38px, 6.2vw, 56px)",
+                borderRadius: "13px",
+                background: "var(--surface)",
+                border: `1.5px solid ${color}45`,
+                display: "flex", alignItems: "center", justifyContent: "center",
+                boxShadow: "0 2px 10px rgba(0,0,0,0.07)",
+              }}>
+                <Icon size={20} color={color} />
+              </div>
+              <span style={{ fontSize: "clamp(7px, 0.95vw, 10px)", color: "var(--text-muted)", fontWeight: 600, whiteSpace: "nowrap" }}>
+                {label}
+              </span>
+            </div>
+          ))}
+
+          {/* Right items — WorkSyncPro modules */}
+          {right.map(({ x, y, Icon, label, color }, i) => (
+            <div key={`rh-${i}`} style={{
+              position: "absolute",
+              left: px(x), top: py(y),
+              transform: "translate(-50%, -50%)",
+              display: "flex", flexDirection: "column", alignItems: "center", gap: "3px",
+              zIndex: 5,
+            }}>
+              <div style={{
+                width: "clamp(38px, 6.2vw, 56px)", height: "clamp(38px, 6.2vw, 56px)",
+                borderRadius: "13px",
+                background: `${color}18`,
+                border: `1.5px solid ${color}55`,
+                display: "flex", alignItems: "center", justifyContent: "center",
+                boxShadow: "0 2px 10px rgba(0,0,0,0.07)",
+              }}>
+                <Icon size={20} color={color} />
+              </div>
+              <span style={{ fontSize: "clamp(7px, 0.95vw, 10px)", color: "var(--text-muted)", fontWeight: 600, whiteSpace: "nowrap" }}>
+                {label}
+              </span>
+            </div>
+          ))}
+
+        </div>
+      </div>
+
+      {/* Caption */}
+      <p style={{ textAlign: "center", marginTop: "1.5rem", fontSize: "0.9375rem", color: "var(--text-muted)", lineHeight: 1.6 }}>
+        Replace <strong style={{ color: "var(--text-primary)" }}>6+ scattered tools</strong> with one unified HRMS — no more context-switching, no more data silos.
+      </p>
+    </div>
+  )
+}
+
+
 /* ═══════════════════════════════════════════════════════════════
    HOME PAGE
 ═══════════════════════════════════════════════════════════════ */
@@ -657,7 +820,7 @@ export default function HomePage() {
             <Link href="/demo" className="btn-primary w-full sm:w-auto flex items-center justify-center gap-2" style={{ padding: "0.875rem 2.5rem", borderRadius: "999px", fontWeight: 600 }}>
               Book a Demo <ArrowRight size={16} />
             </Link>
-            <Link href="/demo" className="btn-ghost w-full sm:w-auto flex items-center justify-center gap-2 transition-colors hover:bg-[var(--surface)]" style={{ padding: "0.875rem 2.5rem", borderRadius: "999px", border: "1px solid var(--border)", background: "var(--background)", fontWeight: 600 }}>
+            <Link href="/products" className="btn-ghost w-full sm:w-auto flex items-center justify-center gap-2 transition-colors hover:bg-[var(--surface)]" style={{ padding: "0.875rem 2.5rem", borderRadius: "999px", border: "1px solid var(--border)", background: "var(--background)", fontWeight: 600 }}>
               Explore Features
             </Link>
           </div>
@@ -701,11 +864,11 @@ export default function HomePage() {
       </section>
 
       {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-          PAIN → SOLUTION
+          PAIN → SOLUTION  (Integration Hub)
       ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
       <section className="section-responsive" style={{ padding: "6rem 0", background: "var(--background)" }}>
         <div className="container">
-          <div className="text-center reveal" style={{ maxWidth: "600px", margin: "0 auto 4rem" }}>
+          <div className="text-center reveal" style={{ maxWidth: "600px", margin: "0 auto 3rem" }}>
             <span className="section-badge mb-4 inline-flex">Why Teams Switch</span>
             <h2 className="font-serif mt-4 mb-4" style={{ fontSize: "clamp(1.875rem, 4vw, 3rem)", fontWeight: 500, lineHeight: 1.1 }}>
               HR shouldn&apos;t be this hard
@@ -714,53 +877,7 @@ export default function HomePage() {
               Sound familiar? WorkSyncPro was built to eliminate these daily frustrations.
             </p>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {([
-              {
-                icon: Clock, color: "#f59e0b",
-                before: "Chasing employees on WhatsApp for daily attendance updates",
-                after:  "GPS-geofenced mobile clock-ins with biometric validation. Zero chasing.",
-              },
-              {
-                icon: FileText, color: "#22c55e",
-                before: "Computing payroll manually in Excel every single month-end",
-                after:  "One-click payroll with auto-deductions, tax compliance, and instant payslips.",
-              },
-              {
-                icon: LayoutDashboard, color: "var(--primary)",
-                before: "HR data scattered across 6 different tools and endless spreadsheets",
-                after:  "One source of truth — employees, docs, leaves, performance, and reports.",
-              },
-            ] as const).map(({ icon: Icon, color, before, after }, i) => (
-              <div key={i} className="reveal lift rounded-2xl p-6 flex flex-col gap-5" style={{
-                background: "var(--surface)", border: "1px solid var(--border)",
-                transitionDelay: `${i * 80}ms`,
-              }}>
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{
-                  background: `color-mix(in srgb, ${color} 14%, transparent)`, color,
-                }}>
-                  <Icon size={20} />
-                </div>
-                <div className="flex flex-col gap-3">
-                  <div className="flex items-start gap-2 p-3 rounded-xl" style={{
-                    background: "color-mix(in srgb, #ef4444 7%, transparent)",
-                    border: "1px solid color-mix(in srgb, #ef4444 15%, transparent)",
-                  }}>
-                    <X size={13} className="text-red-400 flex-shrink-0 mt-0.5" />
-                    <p style={{ fontSize: "0.8125rem", color: "var(--text-muted)", lineHeight: 1.6 }}>{before}</p>
-                  </div>
-                  <div className="flex items-start gap-2 p-3 rounded-xl" style={{
-                    background: "color-mix(in srgb, #22c55e 7%, transparent)",
-                    border: "1px solid color-mix(in srgb, #22c55e 15%, transparent)",
-                  }}>
-                    <Check size={13} className="text-green-400 flex-shrink-0 mt-0.5" />
-                    <p style={{ fontSize: "0.8125rem", fontWeight: 500, color: "var(--text-primary)", lineHeight: 1.6 }}>{after}</p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+          <HrmsIntegrationDiagram />
         </div>
       </section>
 
