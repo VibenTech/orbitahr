@@ -3,10 +3,11 @@
 import {
   ArrowRight, BarChart3, Briefcase, Calendar, Check, CheckCircle2,
   ChevronDown, Clock, FileText, Globe, LayoutDashboard, Lock,
-  Play, Rocket, Shield, Smartphone, Star, Target, Users, X, Zap,
+  Play, Rocket, Search, Shield, Smartphone, Star, Target, Users, X, Zap,
 } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 
 /* ── Hooks ──────────────────────────────────────────────────── */
 function useScrollReveal() {
@@ -65,7 +66,7 @@ function Typewriter() {
     <span style={{
       color: "var(--primary)", display: "inline-block",
       animation: phase === "in" ? "tw-in 0.4s var(--ease-spring) both" : "tw-out 0.3s ease both",
-      minWidth: "clamp(9ch, 14ch, 15ch)", textAlign: "left", fontWeight: 700,
+      fontWeight: 700,
     }}>{TW_WORDS[idx]}</span>
   )
 }
@@ -95,6 +96,447 @@ function FaqItem({ q, a }: { q: string; a: string }) {
     </div>
   )
 }
+
+/* ── Dashboard App UI (Shared) ──────────────────────────────── */
+function DashboardAppUI({ chartHeights, isInteractive = false }: { chartHeights: number[], isInteractive?: boolean }) {
+  const [activeSection, setActiveSection] = useState("Dashboard")
+  
+  const SIDEBAR_ITEMS = [
+    { icon: LayoutDashboard, label: "Dashboard" },
+    { icon: Users, label: "Employees" },
+    { icon: FileText, label: "Payroll" },
+    { icon: Clock, label: "Attendance" },
+    { icon: Calendar, label: "Leave" },
+    { icon: BarChart3, label: "Reports" },
+  ]
+
+  const METRICS = [
+    { label: "Total Employees", val: "142", trend: "+12%", color: "var(--primary)" },
+    { label: "On Leave Today",  val: "8",    trend: "-2", color: "#f59e0b" },
+    { label: "Monthly Payroll", val: "$24k", trend: "+$2k", color: "#22c55e" },
+    { label: "Open Positions",  val: "3",    trend: "1 new", color: "#a855f7" },
+  ]
+
+  return (
+    <div className="flex flex-1 min-h-0 text-left">
+      {/* Real Sidebar */}
+      <div className="hidden md:flex flex-col w-56 border-r p-4 gap-6" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
+        <div className="flex items-center gap-2 px-2">
+          <div className="w-7 h-7 rounded-lg flex items-center justify-center text-white font-bold text-xs" style={{ background: "var(--primary)", boxShadow: "0 0 10px color-mix(in srgb, var(--primary) 40%, transparent)" }}>W</div>
+          <span className="font-bold text-sm" style={{ color: "var(--text-primary)" }}>WorkSyncPro</span>
+        </div>
+        <nav className="flex flex-col gap-1">
+          {SIDEBAR_ITEMS.map(({ icon: Icon, label }) => {
+            const active = activeSection === label
+            return (
+              <div 
+                key={label} 
+                onClick={() => isInteractive && setActiveSection(label)}
+                className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer" 
+                style={{
+                  background: active ? "var(--primary)" : "transparent",
+                  color: active ? "#fff" : "var(--text-secondary)",
+                }}
+              >
+                <Icon size={16} style={{ color: active ? "#fff" : "var(--text-muted)" }} />
+                {label}
+              </div>
+            )
+          })}
+        </nav>
+      </div>
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col min-w-0" style={{ background: "var(--background)" }}>
+        {/* Top Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor: "var(--border)", background: "var(--background)" }}>
+          <div>
+            <h2 className="text-lg font-bold" style={{ color: "var(--text-primary)", lineHeight: 1.2 }}>{activeSection}</h2>
+            <p style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>
+              {activeSection === "Dashboard" ? "Welcome back, Admin. Here's your overview." : `Manage your ${activeSection.toLowerCase()} here.`}
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+             <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold" style={{ background: "color-mix(in srgb, var(--primary) 15%, transparent)", color: "var(--primary)" }}>AD</div>
+          </div>
+        </div>
+
+        {/* Dashboard Content */}
+        <div className="p-6 flex flex-col gap-6 overflow-y-auto h-full relative">
+          
+          {activeSection === "Dashboard" && (
+            <>
+              {/* Metrics Grid */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {METRICS.map(({ label, val, trend, color }, i) => (
+                  <div key={label} className="p-4 rounded-xl border flex flex-col gap-2 relative overflow-hidden group transition-all hover:scale-[1.02]" style={{ borderColor: "var(--border)", background: "var(--surface)", animation: `slideUpFade 0.4s ease backwards ${i * 0.1}s`, cursor: "pointer" }}>
+                    <div className="absolute -top-6 -right-6 w-24 h-24 rounded-full opacity-10 group-hover:opacity-20 group-hover:scale-110 transition-all duration-300" style={{ background: `radial-gradient(circle, ${color}, transparent 70%)` }} />
+                    <p style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>{label}</p>
+                    <div className="flex items-end gap-2">
+                      <h3 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>{val}</h3>
+                      <span className="font-semibold pb-1" style={{ fontSize: "0.75rem", color }}>{trend}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Chart Area */}
+              <div className="p-5 rounded-xl border flex flex-col gap-4" style={{ borderColor: "var(--border)", background: "var(--surface)", animation: "slideUpFade 0.4s ease backwards 0.3s" }}>
+                <div className="flex justify-between items-center">
+                  <h3 className="font-semibold text-sm" style={{ color: "var(--text-primary)" }}>Activity Trends</h3>
+                  <div className="text-xs px-2 py-1 rounded border cursor-pointer" style={{ borderColor: "var(--border)", color: "var(--text-muted)", background: "var(--background)" }}>
+                    This Week
+                  </div>
+                </div>
+                
+                <div className="flex items-end gap-2 h-40 pt-4 border-b border-l pl-2 pb-2 mt-2" style={{ borderColor: "var(--border)" }}>
+                  {chartHeights.map((h, i) => (
+                    <div key={i} className="flex-1 flex flex-col justify-end h-full group cursor-crosshair">
+                      <div className="w-full rounded-t transition-all duration-1000 ease-in-out group-hover:opacity-80" style={{
+                        height: `${h}%`,
+                        background: i === 9 ? "var(--primary)" : "color-mix(in srgb, var(--primary) 20%, transparent)",
+                      }} />
+                    </div>
+                  ))}
+                </div>
+                <div className="flex justify-between text-[10px] uppercase font-semibold px-2" style={{ color: "var(--text-muted)" }}>
+                  <span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dec</span>
+                </div>
+              </div>
+            </>
+          )}
+
+          {activeSection === "Employees" && (
+            <div className="flex flex-col gap-4" style={{ animation: "slideUpFade 0.3s ease" }}>
+              <div className="flex justify-between items-center">
+                 <div className="relative w-64">
+                   <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: "var(--text-muted)" }} />
+                   <input type="text" placeholder="Search employees..." className="w-full pl-9 pr-4 py-2 rounded-lg text-sm border focus:outline-none focus:border-primary" style={{ borderColor: "var(--border)", background: "var(--background)", color: "var(--text-primary)" }} />
+                 </div>
+                 <button className="px-4 py-2 rounded-lg text-sm font-medium text-white transition-transform active:scale-95" style={{ background: "var(--primary)" }}>+ Add Employee</button>
+              </div>
+              <div className="border rounded-xl overflow-hidden" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
+                 <table className="w-full text-sm text-left">
+                   <thead className="border-b" style={{ borderColor: "var(--border)", background: "color-mix(in srgb, var(--text-primary) 3%, transparent)" }}>
+                     <tr>
+                       <th className="px-4 py-3 font-medium" style={{ color: "var(--text-muted)" }}>Name</th>
+                       <th className="px-4 py-3 font-medium" style={{ color: "var(--text-muted)" }}>Role</th>
+                       <th className="px-4 py-3 font-medium" style={{ color: "var(--text-muted)" }}>Department</th>
+                       <th className="px-4 py-3 font-medium" style={{ color: "var(--text-muted)" }}>Status</th>
+                     </tr>
+                   </thead>
+                   <tbody>
+                     {[
+                       { name: "Sarah Jenkins", role: "Frontend Engineer", dept: "Engineering", status: "Active" },
+                       { name: "Michael Chen", role: "Product Manager", dept: "Product", status: "Active" },
+                       { name: "Emily Rodriguez", role: "HR Specialist", dept: "Human Resources", status: "On Leave" },
+                       { name: "David Kim", role: "Backend Engineer", dept: "Engineering", status: "Active" },
+                     ].map((emp, i) => (
+                       <tr key={i} className="border-b last:border-0 hover:bg-black/5 dark:hover:bg-white/5 transition-colors" style={{ borderColor: "var(--border)" }}>
+                         <td className="px-4 py-3 flex items-center gap-3 font-medium">
+                           <div className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs" style={{ background: "color-mix(in srgb, var(--primary) 15%, transparent)", color: "var(--primary)" }}>{emp.name.split(' ').map(n=>n[0]).join('')}</div>
+                           {emp.name}
+                         </td>
+                         <td className="px-4 py-3" style={{ color: "var(--text-secondary)" }}>{emp.role}</td>
+                         <td className="px-4 py-3" style={{ color: "var(--text-secondary)" }}>{emp.dept}</td>
+                         <td className="px-4 py-3">
+                           <span className="px-2 py-1 rounded-full text-[10px] font-bold uppercase" style={{ background: emp.status === "Active" ? "#22c55e20" : "#f59e0b20", color: emp.status === "Active" ? "#22c55e" : "#f59e0b" }}>{emp.status}</span>
+                         </td>
+                       </tr>
+                     ))}
+                   </tbody>
+                 </table>
+              </div>
+            </div>
+          )}
+
+          {activeSection === "Payroll" && (
+            <div className="flex flex-col gap-4" style={{ animation: "slideUpFade 0.3s ease" }}>
+              <div className="grid grid-cols-3 gap-4 mb-2">
+                {[{ l: "Total Processed", v: "$124,500" }, { l: "Taxes Withheld", v: "$32,100" }, { l: "Next Run Date", v: "Oct 28" }].map(x => (
+                  <div key={x.l} className="p-5 rounded-xl border flex flex-col gap-1" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
+                    <span className="text-xs font-bold uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>{x.l}</span>
+                    <span className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>{x.v}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="border rounded-xl p-5 flex items-center justify-between" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
+                 <div>
+                   <h4 className="font-bold text-base">October 2023 Payroll</h4>
+                   <p className="text-sm mt-1" style={{ color: "var(--text-muted)" }}>Status: <span className="text-green-500 font-semibold">Completed</span> • 142 Employees</p>
+                 </div>
+                 <button className="px-4 py-2 rounded-lg text-sm font-medium border hover:bg-black/5 dark:hover:bg-white/5 transition-colors" style={{ borderColor: "var(--border)", color: "var(--text-primary)" }}>View Details</button>
+              </div>
+              <div className="border rounded-xl p-5 flex items-center justify-between opacity-60 hover:opacity-100 transition-opacity" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
+                 <div>
+                   <h4 className="font-bold text-base">September 2023 Payroll</h4>
+                   <p className="text-sm mt-1" style={{ color: "var(--text-muted)" }}>Status: <span className="text-green-500 font-semibold">Completed</span> • 140 Employees</p>
+                 </div>
+                 <button className="px-4 py-2 rounded-lg text-sm font-medium border hover:bg-black/5 dark:hover:bg-white/5 transition-colors" style={{ borderColor: "var(--border)", color: "var(--text-primary)" }}>View Details</button>
+              </div>
+            </div>
+          )}
+
+          {activeSection === "Attendance" && (
+            <div className="flex flex-col gap-4" style={{ animation: "slideUpFade 0.3s ease" }}>
+              <div className="border rounded-xl overflow-hidden" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
+                <table className="w-full text-sm text-left">
+                  <thead className="border-b" style={{ borderColor: "var(--border)", background: "color-mix(in srgb, var(--text-primary) 3%, transparent)" }}>
+                    <tr>
+                      <th className="px-4 py-3 font-medium" style={{ color: "var(--text-muted)" }}>Employee</th>
+                      <th className="px-4 py-3 font-medium" style={{ color: "var(--text-muted)" }}>Date</th>
+                      <th className="px-4 py-3 font-medium" style={{ color: "var(--text-muted)" }}>Check In</th>
+                      <th className="px-4 py-3 font-medium" style={{ color: "var(--text-muted)" }}>Check Out</th>
+                      <th className="px-4 py-3 font-medium" style={{ color: "var(--text-muted)" }}>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      { name: "Sarah Jenkins", in: "08:55 AM", out: "05:05 PM", status: "On Time" },
+                      { name: "Michael Chen", in: "09:15 AM", out: "--:--", status: "Late" },
+                      { name: "David Kim", in: "08:50 AM", out: "05:10 PM", status: "On Time" },
+                    ].map((emp, i) => (
+                      <tr key={i} className="border-b last:border-0 hover:bg-black/5 dark:hover:bg-white/5 transition-colors" style={{ borderColor: "var(--border)" }}>
+                        <td className="px-4 py-3 font-medium" style={{ color: "var(--text-primary)" }}>{emp.name}</td>
+                        <td className="px-4 py-3" style={{ color: "var(--text-secondary)" }}>Oct 24, 2023</td>
+                        <td className="px-4 py-3 font-mono text-xs">{emp.in}</td>
+                        <td className="px-4 py-3 font-mono text-xs">{emp.out}</td>
+                        <td className="px-4 py-3">
+                          <span className="px-2 py-1 rounded-full text-[10px] font-bold uppercase" style={{ background: emp.status === "On Time" ? "#22c55e20" : "#ef444420", color: emp.status === "On Time" ? "#22c55e" : "#ef4444" }}>{emp.status}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {activeSection === "Leave" && (
+            <div className="flex flex-col gap-4" style={{ animation: "slideUpFade 0.3s ease" }}>
+              <div className="flex gap-4 border-b pb-4" style={{ borderColor: "var(--border)" }}>
+                <button className="px-4 py-1.5 rounded-full text-sm font-medium transition-colors" style={{ background: "var(--text-primary)", color: "var(--background)" }}>Pending (3)</button>
+                <button className="px-4 py-1.5 rounded-full text-sm font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/5" style={{ background: "transparent", color: "var(--text-muted)" }}>Approved</button>
+              </div>
+              <div className="flex flex-col gap-3">
+                {[
+                  { name: "Emily Rodriguez", type: "Sick Leave", dates: "Oct 25 - Oct 26 (2 days)" },
+                  { name: "Marcus Johnson", type: "Annual Leave", dates: "Nov 01 - Nov 05 (5 days)" },
+                  { name: "Anna Smith", type: "Personal", dates: "Oct 28 (1 day)" },
+                ].map((req, i) => (
+                  <div key={i} className="border rounded-xl p-4 flex items-center justify-between" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
+                    <div className="flex items-center gap-4">
+                      <div className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm" style={{ background: "color-mix(in srgb, var(--primary) 15%, transparent)", color: "var(--primary)" }}>{req.name.split(' ').map(n=>n[0]).join('')}</div>
+                      <div>
+                        <h4 className="font-bold text-base" style={{ color: "var(--text-primary)" }}>{req.name}</h4>
+                        <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>{req.type} • {req.dates}</p>
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <button className="w-9 h-9 rounded-lg flex items-center justify-center border hover:bg-red-500/10 hover:text-red-500 hover:border-red-500 transition-colors" style={{ borderColor: "var(--border)", color: "var(--text-muted)" }}><X size={16}/></button>
+                      <button className="w-9 h-9 rounded-lg flex items-center justify-center border hover:bg-green-500/10 hover:text-green-500 hover:border-green-500 transition-colors" style={{ borderColor: "var(--border)", color: "var(--text-muted)" }}><Check size={16}/></button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeSection === "Reports" && (
+            <div className="grid grid-cols-2 gap-4" style={{ animation: "slideUpFade 0.3s ease" }}>
+              {[
+                { title: "Headcount Growth", desc: "Monthly active employees", type: "line" },
+                { title: "Turnover Rate", desc: "Q3 2023 Analysis", type: "bar" },
+                { title: "Overtime Costs", desc: "Department breakdown", type: "bar" },
+                { title: "Leave Balances", desc: "End of year summary", type: "pie" },
+              ].map((rep, i) => (
+                <div key={i} className="border rounded-xl p-5 flex flex-col justify-between group cursor-pointer hover:border-primary transition-all hover:-translate-y-1 h-32 relative overflow-hidden" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
+                  <div className="z-10 relative">
+                    <h4 className="font-bold text-sm" style={{ color: "var(--text-primary)" }}>{rep.title}</h4>
+                    <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>{rep.desc}</p>
+                  </div>
+                  
+                  {/* Background Charts */}
+                  <div className="absolute bottom-0 left-0 right-0 h-20 overflow-hidden opacity-20 group-hover:opacity-50 transition-opacity">
+                    {rep.type === "bar" && (
+                      <div className="flex items-end h-full px-3 gap-1">
+                        {[30, 70, 45, 90, 65, 80, 50].map((h, j) => (
+                          <div key={j} className="flex-1 rounded-t-sm" style={{ background: "var(--primary)", height: `${h}%`, transformOrigin: "bottom", animation: `growY 0.8s ease-out backwards ${j * 0.1}s` }} />
+                        ))}
+                      </div>
+                    )}
+                    {rep.type === "line" && (
+                      <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="w-full h-full" fill="none">
+                        <defs>
+                          <linearGradient id="lineAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.5" />
+                            <stop offset="100%" stopColor="var(--primary)" stopOpacity="0" />
+                          </linearGradient>
+                        </defs>
+                        <path d="M0,40 Q20,10 40,30 T80,20 T100,5 L100,40 Z" fill="url(#lineAreaGrad)" />
+                        <path d="M0,40 Q20,10 40,30 T80,20 T100,5" stroke="var(--primary)" strokeWidth="2.5" strokeDasharray="150" strokeDashoffset="150" style={{ animation: "drawLine 1.5s ease-out forwards" }} />
+                      </svg>
+                    )}
+                    {rep.type === "pie" && (
+                      <svg viewBox="0 0 80 80" className="absolute bottom-1 right-3 w-16 h-16">
+                        <circle cx="40" cy="40" r="28" fill="none" stroke="var(--primary)" strokeWidth="8" strokeOpacity="0.25" />
+                        <circle cx="40" cy="40" r="28" fill="none" stroke="var(--primary)" strokeWidth="8"
+                          strokeDasharray="131.9 44" strokeDashoffset="131.9"
+                          transform="rotate(-90 40 40)"
+                          style={{ animation: "drawLine 1.5s ease-out forwards" }} />
+                      </svg>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* ── Hero Dashboard Showcase ────────────────────────────────── */
+function HeroDashboardShowcase() {
+  const [chartHeights, setChartHeights] = useState([35, 58, 40, 80, 62, 92, 70, 88, 50, 96, 65, 78])
+  const [scrollY, setScrollY] = useState(0)
+  const [demoOpen, setDemoOpen] = useState(false)
+  
+  useEffect(() => {
+    const handleScroll = () => requestAnimationFrame(() => setScrollY(window.scrollY))
+    window.addEventListener("scroll", handleScroll, { passive: true })
+    return () => window.removeEventListener("scroll", handleScroll)
+  }, [])
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setChartHeights(prev => prev.map(h => Math.max(20, Math.min(100, h + (Math.random() * 30 - 15)))))
+    }, 2500)
+    return () => clearInterval(interval)
+  }, [])
+
+  // Block scroll when modal is open
+  useEffect(() => {
+    if (demoOpen) document.body.style.overflow = 'hidden'
+    else document.body.style.overflow = ''
+    return () => { document.body.style.overflow = '' }
+  }, [demoOpen])
+
+  // Scroll effect math - flattens out fully by 90px
+  const tiltProgress = Math.min(1, Math.max(0, scrollY / 90))
+  const rotateX = 15 - (tiltProgress * 15)
+  const scale = 0.94 + (tiltProgress * 0.06)
+
+  return (
+    <>
+      <style>{`
+        @keyframes floatDash {
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-12px); }
+        }
+        @keyframes slideUpFade {
+          0% { opacity: 0; transform: translateY(20px); }
+          100% { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes growY {
+          0% { transform: scaleY(0); }
+          100% { transform: scaleY(1); }
+        }
+        @keyframes drawLine {
+          to { stroke-dashoffset: 0; }
+        }
+        @keyframes spinPie {
+          from { transform: rotate(-270deg); }
+          to { transform: rotate(-90deg); }
+        }
+      `}</style>
+      <div className="hero-visual" style={{ maxWidth: "960px", margin: "0 auto", perspective: "1200px" }}>
+        <div style={{
+          transform: `rotateX(${rotateX}deg) scale(${scale})`,
+          transformOrigin: "bottom center",
+          transition: "transform 0.1s ease-out",
+          willChange: "transform"
+        }}>
+          <div style={{ animation: "floatDash 6s ease-in-out infinite" }}>
+            <div className="dashboard-card overflow-hidden text-left" style={{
+              background: "var(--background)", borderRadius: "1.25rem",
+              border: "1px solid var(--border)",
+              boxShadow: "0 40px 80px -20px rgba(0,0,0,0.5), 0 0 0 1px color-mix(in srgb, var(--primary) 8%, transparent)",
+              display: "flex", flexDirection: "column", height: "560px"
+            }}>
+              {/* Chrome Header */}
+              <div className="flex items-center gap-2 px-4 py-3 border-b relative" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
+                <div className="w-3 h-3 rounded-full" style={{ background: "#ef4444" }} />
+                <div className="w-3 h-3 rounded-full" style={{ background: "#f59e0b" }} />
+                <div className="w-3 h-3 rounded-full" style={{ background: "#22c55e" }} />
+                <div className="flex-1 flex justify-center">
+                  <div className="px-3 py-1 rounded-md flex items-center justify-center gap-2 text-xs" style={{ background: "color-mix(in srgb, var(--text-primary) 5%, transparent)", color: "var(--text-muted)", width: "240px" }}>
+                    <Lock size={10} /> app.worksyncpro.com
+                  </div>
+                </div>
+                {/* View Demo Button */}
+                <div className="absolute right-4 top-1/2 -translate-y-1/2">
+                  <button 
+                    onClick={() => setDemoOpen(true)}
+                    className="flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-transform hover:scale-105 active:scale-95" 
+                    style={{ background: "color-mix(in srgb, var(--primary) 10%, transparent)", color: "var(--primary)", border: "1px solid color-mix(in srgb, var(--primary) 20%, transparent)" }}
+                  >
+                     <Play size={12} style={{ fill: "currentColor" }} /> View Demo
+                  </button>
+                </div>
+              </div>
+
+              {/* App Layout */}
+              <DashboardAppUI chartHeights={chartHeights} />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Interactive Modal Demo */}
+      {demoOpen && createPortal(
+        <div 
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-8" 
+          style={{ background: "rgba(0,0,0,0.5)", backdropFilter: "blur(10px)", animation: "slideUpFade 0.3s ease" }}
+          onClick={() => setDemoOpen(false)}
+        >
+          <div 
+            className="w-full max-w-6xl h-full max-h-[800px] flex flex-col rounded-2xl overflow-hidden shadow-2xl relative" 
+            style={{ background: "var(--background)", border: "1px solid var(--border)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Chrome Header */}
+            <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
+               <div className="flex items-center gap-2 w-24">
+                 <div className="w-3 h-3 rounded-full" style={{ background: "#ef4444" }} />
+                 <div className="w-3 h-3 rounded-full" style={{ background: "#f59e0b" }} />
+                 <div className="w-3 h-3 rounded-full" style={{ background: "#22c55e" }} />
+               </div>
+               <div className="px-4 py-1.5 rounded-md flex items-center justify-center gap-2 text-xs" style={{ background: "color-mix(in srgb, var(--text-primary) 5%, transparent)", color: "var(--text-muted)", width: "300px" }}>
+                 <Lock size={12} /> app.worksyncpro.com
+               </div>
+               <div className="flex justify-end w-24">
+                 <button 
+                   onClick={() => setDemoOpen(false)}
+                   className="flex items-center justify-center w-8 h-8 rounded-full transition-colors cursor-pointer"
+                   style={{ background: "color-mix(in srgb, var(--text-primary) 8%, transparent)", color: "var(--text-primary)" }}
+                 >
+                   <X size={16} />
+                 </button>
+               </div>
+            </div>
+            
+            <DashboardAppUI chartHeights={chartHeights} isInteractive={true} />
+          </div>
+        </div>,
+        document.body
+      )}
+    </>
+  )
+}
+
 
 /* ═══════════════════════════════════════════════════════════════
    HOME PAGE
@@ -152,60 +594,14 @@ export default function HomePage() {
 
         <div className="container" style={{ position: "relative", zIndex: 10, textAlign: "center" }}>
 
-          {/* Eyebrow badge */}
-          <div className="hero-badge flex justify-center mb-5">
-            <span className="section-badge">
-              <span className="pulse-dot" />
-              AI-Powered HRMS · Now Available
-            </span>
-          </div>
-
-          {/* H1 */}
-          <h1 className="hero-title font-serif" style={{
-            fontSize: "clamp(2.4rem, 6.5vw, 5.25rem)",
-            lineHeight: 1.06, fontWeight: 500, letterSpacing: "-0.025em",
-            maxWidth: "900px", margin: "0 auto 1.5rem",
-          }}>
-            The HR Platform That{" "}
-            <br className="hidden sm:block" />
-            <span className="shimmer-text">Actually Gets Work Done</span>
-          </h1>
-
-          {/* Sub + typewriter */}
-          <p className="hero-sub" style={{
-            fontSize: "clamp(1rem, 2.5vw, 1.25rem)", color: "var(--text-muted)",
-            maxWidth: "36rem", margin: "0 auto 2rem", lineHeight: 1.75,
-          }}>
-            Automate <Typewriter /> from one unified platform.
-            <br className="hidden sm:block" />
-            Built for companies from 10 to 10,000 employees.
-          </p>
-
-          {/* CTAs */}
-          <div className="hero-cta flex flex-col sm:flex-row justify-center items-center gap-3 mb-7">
-            <Link href="/demo" className="btn-primary w-full sm:w-auto text-base" style={{ padding: "0.875rem 2rem" }}>
-              Start Free Trial <ArrowRight size={16} />
-            </Link>
-            <Link href="/demo" className="btn-ghost w-full sm:w-auto text-base flex items-center justify-center gap-2" style={{ padding: "0.875rem 2rem" }}>
-              <Play size={14} /> Watch Demo
-            </Link>
-          </div>
-
-          {/* Trust line */}
-          <div className="hero-trust flex flex-wrap justify-center items-center gap-x-5 gap-y-2 mb-8 text-xs" style={{ color: "var(--text-muted)" }}>
-            <span className="flex items-center gap-1.5"><Check size={12} className="text-green-400" /> 14-day free trial</span>
-            <span className="flex items-center gap-1.5"><Check size={12} className="text-green-400" /> No credit card required</span>
-            <span className="flex items-center gap-1.5"><Check size={12} className="text-green-400" /> Cancel anytime</span>
-          </div>
-
-          {/* Review badges */}
-          <div className="flex flex-wrap justify-center items-center gap-3 mb-12">
+          {/* Review badges (SpaceXis top style) */}
+          <div className="flex flex-wrap justify-center items-center gap-3 mb-6">
             {[
               { platform: "G2",           rating: "4.8★", label: "Leader" },
               { platform: "Capterra",     rating: "4.7★", label: "Top Rated" },
               { platform: "Product Hunt", rating: "#1",   label: "of the Day" },
             ].map(({ platform, rating, label }) => (
-              <div key={platform} className="flex items-center gap-2 px-4 py-2 rounded-xl" style={{
+              <div key={platform} className="flex items-center gap-2 px-4 py-1.5 rounded-full" style={{
                 background: "var(--surface)", border: "1px solid var(--border)", fontSize: "0.75rem",
               }}>
                 <span style={{ color: "#facc15", fontWeight: 700 }}>{rating}</span>
@@ -214,85 +610,65 @@ export default function HomePage() {
             ))}
           </div>
 
-          {/* Dashboard preview */}
-          <div className="hero-visual" style={{ maxWidth: "880px", margin: "0 auto" }}>
-            <div className="dashboard-card" style={{
-              background: "var(--surface)", borderRadius: "1.25rem", padding: "0.875rem",
-              border: "1px solid var(--border)",
-              boxShadow: "0 40px 80px -20px rgba(0,0,0,0.5), 0 0 0 1px color-mix(in srgb, var(--primary) 8%, transparent)",
-            }}>
-              {/* Chrome */}
-              <div className="flex items-center gap-2 mb-4 px-1">
-                <div className="w-3 h-3 rounded-full" style={{ background: "#ef4444", opacity: 0.7 }} />
-                <div className="w-3 h-3 rounded-full" style={{ background: "#f59e0b", opacity: 0.7 }} />
-                <div className="w-3 h-3 rounded-full" style={{ background: "#22c55e", opacity: 0.7 }} />
-                <div className="flex-1 mx-3 h-5 rounded-md" style={{ background: "color-mix(in srgb, var(--text-primary) 5%, transparent)" }} />
-              </div>
-
-              <div className="flex gap-4">
-                {/* Sidebar */}
-                <div className="hidden md:flex flex-col gap-1.5 flex-shrink-0 border-r pr-4" style={{ width: "144px", borderColor: "var(--border)" }}>
-                  <div className="h-8 rounded-lg w-full mb-3" style={{ background: "color-mix(in srgb, var(--text-primary) 6%, transparent)" }} />
-                  {["Dashboard", "Employees", "Payroll", "Attendance", "Leave", "Reports"].map((item, i) => (
-                    <div key={item} className="h-7 rounded-lg flex items-center px-2 gap-2" style={{
-                      background: i === 0 ? "var(--primary-glow)" : "transparent",
-                      borderLeft: i === 0 ? "2px solid var(--primary)" : "2px solid transparent",
-                    }}>
-                      <div className="w-3 h-3 rounded-sm flex-shrink-0" style={{
-                        background: i === 0 ? "var(--primary)" : "color-mix(in srgb, var(--text-primary) 18%, transparent)",
-                      }} />
-                      <div className="h-2.5 rounded flex-1" style={{
-                        background: i === 0 ? "color-mix(in srgb, var(--primary) 28%, transparent)" : "color-mix(in srgb, var(--text-primary) 8%, transparent)",
-                      }} />
-                    </div>
-                  ))}
-                </div>
-
-                {/* Main area */}
-                <div className="flex-1 flex flex-col gap-3 min-w-0">
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                    {[
-                      { label: "Employees", val: "142", color: "var(--primary)" },
-                      { label: "On Leave",  val: "8",    color: "#f59e0b" },
-                      { label: "Payroll",   val: "$24k",  color: "#22c55e" },
-                      { label: "Open Jobs", val: "3",     color: "#a855f7" },
-                    ].map(({ label, val, color }) => (
-                      <div key={label} className="rounded-xl p-3 flex flex-col gap-2" style={{
-                        background: "color-mix(in srgb, var(--text-primary) 2%, transparent)",
-                        border: "1px solid var(--border)",
-                      }}>
-                        <div className="w-5 h-5 rounded-md" style={{ background: `color-mix(in srgb, ${color} 15%, transparent)` }} />
-                        <div className="font-bold text-sm" style={{ color: "var(--text-primary)" }}>{val}</div>
-                        <div className="h-2 rounded" style={{ background: "color-mix(in srgb, var(--text-primary) 8%, transparent)", width: "65%" }} />
-                      </div>
-                    ))}
-                  </div>
-                  <div className="rounded-xl p-4 flex flex-col gap-3" style={{
-                    background: "color-mix(in srgb, var(--text-primary) 2%, transparent)",
-                    border: "1px solid var(--border)",
-                  }}>
-                    <div className="flex justify-between items-center">
-                      <div className="h-3 rounded w-24" style={{ background: "color-mix(in srgb, var(--text-primary) 12%, transparent)" }} />
-                      <div className="flex gap-2">
-                        <div className="h-5 w-12 rounded-full" style={{ background: "var(--primary-glow)" }} />
-                        <div className="h-5 w-16 rounded-full" style={{ background: "color-mix(in srgb, var(--text-primary) 5%, transparent)" }} />
-                      </div>
-                    </div>
-                    <div className="flex items-end gap-1" style={{ height: "80px" }}>
-                      {[35, 58, 40, 80, 62, 92, 70, 88, 50, 96, 65, 78].map((h, i) => (
-                        <div key={i} className="flex-1 rounded-t-sm" style={{
-                          height: `${h}%`,
-                          background: i === 9 ? "var(--primary)"
-                            : i === 5 ? "color-mix(in srgb, var(--primary) 55%, transparent)"
-                            : "color-mix(in srgb, var(--text-primary) 10%, transparent)",
-                        }} />
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+          {/* Eyebrow badge */}
+          <div className="hero-badge flex justify-center mb-6">
+            <span className="section-badge flex items-center gap-2 px-4 py-1.5 rounded-full" style={{ background: "color-mix(in srgb, var(--primary) 5%, transparent)", border: "1px solid color-mix(in srgb, var(--primary) 15%, transparent)", fontSize: "0.8125rem", color: "var(--text-primary)", fontWeight: 500 }}>
+              <Lock size={14} style={{ color: "var(--primary)" }} /> Built for modern growing teams
+            </span>
           </div>
+
+          {/* H1 */}
+          <h1 className="hero-title font-sans" style={{
+            fontSize: "clamp(2.5rem, 6vw, 4.5rem)",
+            lineHeight: 1.05, fontWeight: 800, letterSpacing: "-0.03em",
+            maxWidth: "900px", margin: "0 auto 1.5rem",
+          }}>
+            One platform. Every <span style={{ color: "var(--primary)" }}>tool</span><br className="hidden sm:block" /> your team needs.
+          </h1>
+
+          {/* Sub + typewriter */}
+          <div className="flex justify-center items-center gap-3 mb-4" style={{ fontSize: "1.25rem", color: "var(--text-primary)", fontWeight: 500 }}>
+             <ArrowRight size={18} style={{ color: "var(--text-muted)" }} /> <span>Automate <Typewriter /></span>
+          </div>
+          
+          <p className="hero-sub" style={{
+            fontSize: "1rem", color: "var(--text-muted)",
+            maxWidth: "38rem", margin: "0 auto 2.5rem", lineHeight: 1.6,
+          }}>
+            Manage employees, payroll, attendance, leave, and recruitment in one central hub. Professional automation your team will trust.
+          </p>
+
+          {/* Feature Pills (SpaceXis style) */}
+          <div className="flex flex-wrap justify-center gap-3 mb-8">
+            {[
+              { icon: FileText, label: "Automated payroll" },
+              { icon: Users, label: "Employee portal" },
+              { icon: Clock, label: "Attendance tracking" },
+              { icon: Briefcase, label: "Recruitment (ATS)" },
+            ].map(({ icon: Icon, label }) => (
+              <div key={label} className="flex items-center gap-2 px-3 py-1.5 rounded-xl" style={{ border: "1px solid var(--border)", background: "var(--surface)", fontSize: "0.8125rem", color: "var(--text-secondary)" }}>
+                <Icon size={14} style={{ color: "var(--text-muted)" }} /> {label}
+              </div>
+            ))}
+          </div>
+
+          {/* CTAs */}
+          <div className="hero-cta flex flex-col sm:flex-row justify-center items-center gap-4 mb-4">
+            <Link href="/demo" className="btn-primary w-full sm:w-auto flex items-center justify-center gap-2" style={{ padding: "0.875rem 2.5rem", borderRadius: "999px", fontWeight: 600 }}>
+              Book a Demo <ArrowRight size={16} />
+            </Link>
+            <Link href="/demo" className="btn-ghost w-full sm:w-auto flex items-center justify-center gap-2 transition-colors hover:bg-[var(--surface)]" style={{ padding: "0.875rem 2.5rem", borderRadius: "999px", border: "1px solid var(--border)", background: "var(--background)", fontWeight: 600 }}>
+              Explore Features
+            </Link>
+          </div>
+
+          {/* Trust line */}
+          <div className="hero-trust text-center mb-14 text-xs" style={{ color: "var(--text-muted)" }}>
+            Enterprise-grade security. Cancel anytime.
+          </div>
+
+          {/* Dashboard preview */}
+          <HeroDashboardShowcase />
         </div>
       </section>
 
@@ -406,77 +782,152 @@ export default function HomePage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
 
             {/* Core HR — 2 cols */}
-            <div className="reveal lift col-span-1 md:col-span-2 rounded-2xl p-8 relative overflow-hidden" style={{ background: "var(--background)", border: "1px solid var(--border)" }}>
-              <div className="absolute top-0 right-0 rounded-full pointer-events-none" style={{
-                width: "280px", height: "280px", marginRight: "-80px", marginTop: "-80px",
-                background: "var(--primary)", filter: "blur(80px)", opacity: 0.07,
+            <div className="reveal lift group col-span-1 md:col-span-2 rounded-2xl p-8 relative overflow-hidden" style={{ background: "var(--background)", border: "1px solid var(--border)" }}>
+              <div className="absolute top-0 right-0 rounded-full pointer-events-none transition-transform duration-700 group-hover:scale-125" style={{
+                width: "300px", height: "300px", marginRight: "-100px", marginTop: "-100px",
+                background: "var(--primary)", filter: "blur(90px)", opacity: 0.08,
               }} />
-              <Users size={34} className="mb-5" style={{ color: "var(--primary)" }} />
-              <h3 className="font-semibold mb-2" style={{ fontSize: "1.1875rem" }}>Core HR Database</h3>
-              <p className="mb-6" style={{ fontSize: "0.875rem", color: "var(--text-muted)", maxWidth: "32rem", lineHeight: 1.7 }}>
+              <div className="flex justify-between items-start mb-6 relative z-10">
+                <div className="w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm" style={{ background: "color-mix(in srgb, var(--primary) 12%, transparent)", color: "var(--primary)" }}>
+                  <Users size={24} />
+                </div>
+                <div className="flex -space-x-2">
+                  {[...Array(4)].map((_, i) => (
+                    <div key={i} className="w-8 h-8 rounded-full border-2" style={{ borderColor: "var(--background)", background: "var(--surface)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", fontSize: "0.6rem", fontWeight: "bold" }}>
+                      {["AB","CD","EF","+5"][i]}
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <h3 className="font-semibold mb-3 relative z-10" style={{ fontSize: "1.25rem" }}>Core HR Database</h3>
+              <p className="mb-6 relative z-10" style={{ fontSize: "0.9375rem", color: "var(--text-muted)", maxWidth: "32rem", lineHeight: 1.65 }}>
                 A single source of truth for all employee data — profiles, org charts, digital documents, and lifecycle milestones from hire to exit.
               </p>
-              <ul className="flex flex-col gap-2.5">
+              <ul className="flex flex-col gap-3 relative z-10">
                 {[
                   "Customizable employee profiles & org charts",
                   "Secure document vault with e-signatures",
                   "Automated onboarding & offboarding checklists",
                 ].map(item => (
-                  <li key={item} className="flex items-center gap-2" style={{ fontSize: "0.8125rem" }}>
-                    <CheckCircle2 size={14} style={{ color: "var(--primary)", flexShrink: 0 }} /> {item}
+                  <li key={item} className="flex items-center gap-3" style={{ fontSize: "0.875rem", color: "var(--text-primary)" }}>
+                    <CheckCircle2 size={16} style={{ color: "var(--primary)", flexShrink: 0 }} /> {item}
                   </li>
                 ))}
               </ul>
             </div>
 
             {/* Payroll */}
-            <div className="reveal lift rounded-2xl p-7 relative overflow-hidden" style={{ background: "var(--background)", border: "1px solid var(--border)" }}>
-              <div className="absolute top-0 right-0 rounded-full pointer-events-none" style={{
-                width: "160px", height: "160px", marginRight: "-40px", marginTop: "-40px",
-                background: "#22c55e", filter: "blur(60px)", opacity: 0.08,
+            <div className="reveal lift group rounded-2xl p-8 relative overflow-hidden flex flex-col" style={{ background: "var(--background)", border: "1px solid var(--border)" }}>
+              <div className="absolute top-0 right-0 rounded-full pointer-events-none transition-transform duration-700 group-hover:scale-125" style={{
+                width: "220px", height: "220px", marginRight: "-70px", marginTop: "-70px",
+                background: "#22c55e", filter: "blur(70px)", opacity: 0.1,
               }} />
-              <FileText size={34} className="mb-5 text-green-400" />
-              <h3 className="font-semibold mb-2" style={{ fontSize: "1.1875rem" }}>Automated Payroll</h3>
-              <p style={{ fontSize: "0.875rem", color: "var(--text-muted)", lineHeight: 1.7 }}>
+              <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-6 relative z-10 shadow-sm" style={{ background: "color-mix(in srgb, #22c55e 12%, transparent)", color: "#22c55e" }}>
+                <FileText size={24} />
+              </div>
+              <h3 className="font-semibold mb-3 relative z-10" style={{ fontSize: "1.25rem" }}>Automated Payroll</h3>
+              <p className="relative z-10 flex-1" style={{ fontSize: "0.9375rem", color: "var(--text-muted)", lineHeight: 1.65 }}>
                 Error-free payroll in one click. Compliant with local tax laws, multi-currency payouts, and instant payslips.
               </p>
+              {/* Mini visual */}
+              <div className="mt-6 p-3.5 rounded-xl relative z-10 flex items-center justify-between" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>
+                 <div className="flex flex-col gap-1.5">
+                   <div className="w-10 h-1.5 rounded-full" style={{ background: "color-mix(in srgb, var(--text-muted) 30%, transparent)" }} />
+                   <div className="w-16 h-2 rounded-full" style={{ background: "color-mix(in srgb, var(--text-primary) 80%, transparent)" }} />
+                 </div>
+                 <div className="text-green-500 font-bold bg-green-500/10 px-2 py-1 rounded-md" style={{ fontSize: "0.75rem" }}>Paid</div>
+              </div>
             </div>
 
             {/* Time & Leave */}
-            <div className="reveal lift rounded-2xl p-7" style={{ background: "var(--background)", border: "1px solid var(--border)" }}>
-              <Clock size={34} className="mb-5 text-blue-400" />
-              <h3 className="font-semibold mb-2" style={{ fontSize: "1.1875rem" }}>Time &amp; Leave</h3>
-              <p style={{ fontSize: "0.875rem", color: "var(--text-muted)", lineHeight: 1.7 }}>
+            <div className="reveal lift group rounded-2xl p-8 relative overflow-hidden flex flex-col" style={{ background: "var(--background)", border: "1px solid var(--border)" }}>
+              <div className="absolute top-0 right-0 rounded-full pointer-events-none transition-transform duration-700 group-hover:scale-125" style={{
+                width: "220px", height: "220px", marginRight: "-70px", marginTop: "-70px",
+                background: "#3b82f6", filter: "blur(70px)", opacity: 0.1,
+              }} />
+              <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-6 relative z-10 shadow-sm" style={{ background: "color-mix(in srgb, #3b82f6 12%, transparent)", color: "#3b82f6" }}>
+                <Clock size={24} />
+              </div>
+              <h3 className="font-semibold mb-3 relative z-10" style={{ fontSize: "1.25rem" }}>Time &amp; Leave</h3>
+              <p className="relative z-10 flex-1" style={{ fontSize: "0.9375rem", color: "var(--text-muted)", lineHeight: 1.65 }}>
                 GPS geofencing, biometric sync, shift scheduling, and automated leave balance accruals — all in one place.
               </p>
+              {/* Mini visual */}
+              <div className="mt-6 flex gap-1.5 h-10 relative z-10 items-end">
+                 {[40, 70, 100, 30, 80, 60, 90].map((h, i) => (
+                    <div key={i} className="flex-1 rounded-sm transition-all duration-500 group-hover:opacity-100" style={{ height: `${h}%`, background: i === 2 ? "#3b82f6" : "color-mix(in srgb, #3b82f6 20%, transparent)", opacity: i === 2 ? 1 : 0.6 }} />
+                 ))}
+              </div>
             </div>
 
             {/* Performance — 2 cols */}
-            <div className="reveal lift col-span-1 md:col-span-2 rounded-2xl p-7" style={{ background: "var(--background)", border: "1px solid var(--border)" }}>
-              <Target size={34} className="mb-5 text-purple-400" />
-              <h3 className="font-semibold mb-2" style={{ fontSize: "1.1875rem" }}>Talent &amp; Performance</h3>
-              <p className="mb-5" style={{ fontSize: "0.875rem", color: "var(--text-muted)", maxWidth: "34rem", lineHeight: 1.7 }}>
-                360° reviews, OKR tracking, and pulse surveys. Build a culture of continuous growth and high performance.
-              </p>
-              <div className="flex flex-wrap gap-2">
+            <div className="reveal lift group col-span-1 md:col-span-2 rounded-2xl p-8 relative overflow-hidden flex flex-col justify-between" style={{ background: "var(--background)", border: "1px solid var(--border)" }}>
+              <div className="absolute top-0 right-0 rounded-full pointer-events-none transition-transform duration-700 group-hover:scale-125" style={{
+                width: "300px", height: "300px", marginRight: "-100px", marginTop: "-100px",
+                background: "#a855f7", filter: "blur(90px)", opacity: 0.08,
+              }} />
+              <div>
+                <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-6 relative z-10 shadow-sm" style={{ background: "color-mix(in srgb, #a855f7 12%, transparent)", color: "#a855f7" }}>
+                  <Target size={24} />
+                </div>
+                <h3 className="font-semibold mb-3 relative z-10" style={{ fontSize: "1.25rem" }}>Talent &amp; Performance</h3>
+                <p className="mb-6 relative z-10" style={{ fontSize: "0.9375rem", color: "var(--text-muted)", maxWidth: "34rem", lineHeight: 1.65 }}>
+                  360° reviews, OKR tracking, and pulse surveys. Build a culture of continuous growth and high performance.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2.5 relative z-10 mt-auto">
                 {["Appraisals", "Goal Tracking", "Pulse Surveys", "360° Reviews", "Succession Planning"].map(tag => (
-                  <span key={tag} className="px-3 py-1 rounded-full" style={{
-                    fontSize: "0.75rem", fontWeight: 500,
-                    background: "color-mix(in srgb, var(--primary) 8%, transparent)",
-                    color: "var(--primary)",
-                    border: "1px solid color-mix(in srgb, var(--primary) 20%, transparent)",
+                  <span key={tag} className="px-3 py-1.5 rounded-lg transition-colors duration-300 hover:bg-[#a855f7] hover:text-white cursor-default" style={{
+                    fontSize: "0.8125rem", fontWeight: 500,
+                    background: "color-mix(in srgb, #a855f7 10%, transparent)",
+                    color: "#a855f7", border: "1px solid color-mix(in srgb, #a855f7 20%, transparent)"
                   }}>{tag}</span>
                 ))}
               </div>
             </div>
 
             {/* ATS */}
-            <div className="reveal lift rounded-2xl p-7" style={{ background: "var(--background)", border: "1px solid var(--border)" }}>
-              <Briefcase size={34} className="mb-5 text-amber-400" />
-              <h3 className="font-semibold mb-2" style={{ fontSize: "1.1875rem" }}>Recruitment (ATS)</h3>
-              <p style={{ fontSize: "0.875rem", color: "var(--text-muted)", lineHeight: 1.7 }}>
-                Post jobs, track candidates, schedule interviews, and onboard new hires — seamlessly connected to your HR data.
+            <div className="reveal lift group col-span-1 md:col-span-1 rounded-2xl p-8 relative overflow-hidden flex flex-col" style={{ background: "var(--background)", border: "1px solid var(--border)" }}>
+              <div className="absolute top-0 right-0 rounded-full pointer-events-none transition-transform duration-700 group-hover:scale-125" style={{
+                width: "220px", height: "220px", marginRight: "-70px", marginTop: "-70px",
+                background: "#f59e0b", filter: "blur(70px)", opacity: 0.1,
+              }} />
+              <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-6 relative z-10 shadow-sm" style={{ background: "color-mix(in srgb, #f59e0b 12%, transparent)", color: "#f59e0b" }}>
+                <Briefcase size={24} />
+              </div>
+              <h3 className="font-semibold mb-3 relative z-10" style={{ fontSize: "1.25rem" }}>Recruitment (ATS)</h3>
+              <p className="relative z-10 flex-1" style={{ fontSize: "0.9375rem", color: "var(--text-muted)", lineHeight: 1.65 }}>
+                Post jobs, track candidates, schedule interviews, and onboard new hires seamlessly.
               </p>
+              {/* Mini Pipeline */}
+              <div className="mt-6 flex gap-1.5 relative z-10 items-center">
+                 {[1,2,3,4].map((i) => (
+                    <div key={i} className="flex-1 h-1.5 rounded-full transition-all duration-300" style={{ background: i <= 2 ? "#f59e0b" : "color-mix(in srgb, #f59e0b 20%, transparent)" }} />
+                 ))}
+                 <CheckCircle2 size={14} className="text-amber-500 flex-shrink-0 ml-1" />
+              </div>
+            </div>
+
+            {/* Analytics — 2 cols */}
+            <div className="reveal lift group col-span-1 md:col-span-2 rounded-2xl p-8 relative overflow-hidden flex flex-col justify-between" style={{ background: "var(--background)", border: "1px solid var(--border)" }}>
+              <div className="absolute top-0 right-0 rounded-full pointer-events-none transition-transform duration-700 group-hover:scale-125" style={{
+                width: "300px", height: "300px", marginRight: "-100px", marginTop: "-100px",
+                background: "#06b6d4", filter: "blur(90px)", opacity: 0.08,
+              }} />
+              <div>
+                <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-6 relative z-10 shadow-sm" style={{ background: "color-mix(in srgb, #06b6d4 12%, transparent)", color: "#06b6d4" }}>
+                  <BarChart3 size={24} />
+                </div>
+                <h3 className="font-semibold mb-3 relative z-10" style={{ fontSize: "1.25rem" }}>Reporting & Analytics</h3>
+                <p className="mb-6 relative z-10" style={{ fontSize: "0.9375rem", color: "var(--text-muted)", maxWidth: "34rem", lineHeight: 1.65 }}>
+                  Make data-driven decisions with real-time dashboards. Export custom reports for headcount, turnover, and payroll costs.
+                </p>
+              </div>
+              <div className="flex gap-3 relative z-10 items-end h-12 mt-auto">
+                 {[30, 50, 40, 75, 95, 60, 85].map((h, i) => (
+                    <div key={i} className="flex-1 rounded-t-md transition-all duration-500 group-hover:opacity-100" style={{ height: `${h}%`, background: "color-mix(in srgb, #06b6d4 80%, transparent)", opacity: 0.7 }} />
+                 ))}
+              </div>
             </div>
 
           </div>
@@ -545,7 +996,7 @@ export default function HomePage() {
       </section>
 
       {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-          FEATURE DEEP DIVE — MOBILE APP
+          FEATURE DEEP DIVE — PWA
       ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
       <section className="section-responsive" style={{ padding: "6rem 0", background: "var(--surface)", borderTop: "1px solid var(--border)" }}>
         <div className="container">
@@ -553,12 +1004,12 @@ export default function HomePage() {
 
             {/* Text */}
             <div className="reveal">
-              <span className="section-badge mb-5 inline-flex"><Smartphone size={11} /> Mobile App</span>
+              <span className="section-badge mb-5 inline-flex"><Smartphone size={11} /> Progressive Web App</span>
               <h2 className="font-serif mt-4 mb-4" style={{ fontSize: "clamp(1.75rem, 3.5vw, 2.75rem)", fontWeight: 500, lineHeight: 1.1 }}>
                 HR in your team&apos;s pocket
               </h2>
               <p className="mb-7" style={{ fontSize: "1.0625rem", color: "var(--text-muted)", lineHeight: 1.75 }}>
-                Give employees the power to manage their own HR needs on the go. From GPS-geofenced clock-ins to payslip downloads — the WorkSyncPro app cuts admin overhead by 40%.
+                Give employees the power to manage their own HR needs on the go. Installable directly from the browser on any device — no app store needed. The WorkSyncPro PWA cuts admin overhead by 40%.
               </p>
               <ul className="flex flex-col gap-5 mb-8">
                 {[
@@ -578,7 +1029,7 @@ export default function HomePage() {
                 ))}
               </ul>
               <Link href="/demo" className="btn-primary">
-                Explore Mobile App <ArrowRight size={15} />
+                Explore Web App <ArrowRight size={15} />
               </Link>
             </div>
 
@@ -817,19 +1268,8 @@ export default function HomePage() {
               Works with your existing stack
             </h2>
             <p style={{ fontSize: "1rem", color: "var(--text-muted)", lineHeight: 1.7 }}>
-              Connect WorkSyncPro with the tools your team already uses.
+              Connect WorkSyncPro with the tools your team already uses, including seamless Job Board API integrations for effortless recruitment.
             </p>
-          </div>
-
-          <div className="reveal" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))", gap: "0.75rem", maxWidth: "720px", margin: "0 auto" }}>
-            {["Slack", "Google", "Outlook", "Xero", "QuickBooks", "Zapier", "Biometric+", "Stripe", "WhatsApp", "AWS", "Twilio", "REST API"].map(name => (
-              <div key={name} className="lift flex flex-col items-center justify-center gap-2 py-4 px-2 rounded-xl" style={{
-                background: "var(--background)", border: "1px solid var(--border)",
-              }}>
-                <div className="w-8 h-8 rounded-lg" style={{ background: "color-mix(in srgb, var(--primary) 10%, transparent)" }} />
-                <span className="text-center" style={{ fontSize: "0.6875rem", fontWeight: 500, color: "var(--text-muted)" }}>{name}</span>
-              </div>
-            ))}
           </div>
         </div>
       </section>
