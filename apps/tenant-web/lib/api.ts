@@ -168,7 +168,8 @@ export interface FilterQuery {
 export interface PublicHoliday {
   id: string;
   name: string;
-  date: string;
+  startDate: string;
+  endDate: string;
   description?: string;
   isRecurring: boolean;
   createdAt: string;

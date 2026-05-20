@@ -39,11 +39,15 @@ export class HolidayController {
 
   createHoliday = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { name, date, description, isRecurring } = req.body;
-      const holiday = await holidayService.createHoliday({ name, date, description, isRecurring: isRecurring || false }, getDb(req));
+      const { name, startDate, endDate, description, isRecurring } = req.body;
+      const holiday = await holidayService.createHoliday(
+        { name, startDate, endDate: endDate || startDate, description, isRecurring: isRecurring || false },
+        getDb(req),
+      );
       res.status(201).json({ success: true, message: 'Holiday created successfully', data: holiday });
-    } catch (error) {
-      res.status(500).json({ success: false, message: 'Failed to create holiday' });
+    } catch (error: any) {
+      const isValidation = error?.message?.includes('endDate must be');
+      res.status(isValidation ? 400 : 500).json({ success: false, message: isValidation ? error.message : 'Failed to create holiday' });
     }
   };
 
@@ -55,8 +59,9 @@ export class HolidayController {
         return;
       }
       res.json({ success: true, message: 'Holiday updated successfully', data: holiday });
-    } catch (error) {
-      res.status(500).json({ success: false, message: 'Failed to update holiday' });
+    } catch (error: any) {
+      const isValidation = error?.message?.includes('endDate must be');
+      res.status(isValidation ? 400 : 500).json({ success: false, message: isValidation ? error.message : 'Failed to update holiday' });
     }
   };
 

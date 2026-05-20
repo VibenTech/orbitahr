@@ -10,7 +10,8 @@ const holidayController = new HolidayController();
 // Validation middleware
 const validateCreateHoliday = [
   body('name').notEmpty().trim().isLength({ min: 1, max: 100 }).withMessage('Holiday name is required and must be less than 100 characters'),
-  body('date').isISO8601().withMessage('Valid date is required'),
+  body('startDate').isISO8601().withMessage('Valid startDate is required'),
+  body('endDate').optional().isISO8601().withMessage('endDate must be a valid date'),
   body('description').optional().trim().isLength({ max: 500 }).withMessage('Description must be less than 500 characters'),
   body('isRecurring').optional().isBoolean().withMessage('isRecurring must be a boolean'),
   validateRequest
@@ -18,7 +19,8 @@ const validateCreateHoliday = [
 
 const validateUpdateHoliday = [
   body('name').optional().trim().isLength({ min: 1, max: 100 }).withMessage('Holiday name must be less than 100 characters'),
-  body('date').optional().isISO8601().withMessage('Valid date is required'),
+  body('startDate').optional().isISO8601().withMessage('startDate must be a valid date'),
+  body('endDate').optional().isISO8601().withMessage('endDate must be a valid date'),
   body('description').optional().trim().isLength({ max: 500 }).withMessage('Description must be less than 500 characters'),
   body('isRecurring').optional().isBoolean().withMessage('isRecurring must be a boolean'),
   validateRequest

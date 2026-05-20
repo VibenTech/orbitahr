@@ -73,14 +73,17 @@ export function EmployeeDashboard() {
     }
   }
 
-  const formatHolidayDate = (dateStr: string) => {
-    const date = new Date(dateStr)
+  const formatHolidayDate = (startDate: string, endDate?: string) => {
+    const start = new Date(startDate)
     const today = new Date()
-    const diffDays = Math.ceil((date.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
-    if (diffDays === 0) return 'Today'
-    if (diffDays === 1) return 'Tomorrow'
-    if (diffDays <= 7) return `In ${diffDays} days`
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    const diffDays = Math.ceil((start.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
+    const label = diffDays === 0 ? 'Today' : diffDays === 1 ? 'Tomorrow' : diffDays <= 7 ? `In ${diffDays} days` : start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    if (endDate && endDate !== startDate) {
+      const end = new Date(endDate)
+      const days = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1
+      return `${label} · ${days}d`
+    }
+    return label
   }
 
   const formatTime = (iso: string) =>
@@ -292,7 +295,7 @@ export function EmployeeDashboard() {
                         )}
                       </div>
                     </div>
-                    <Badge variant="outline">{formatHolidayDate(holiday.date)}</Badge>
+                    <Badge variant="outline">{formatHolidayDate(holiday.startDate, holiday.endDate)}</Badge>
                   </div>
                 ))}
               </div>

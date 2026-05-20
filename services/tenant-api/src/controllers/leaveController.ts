@@ -410,9 +410,10 @@ export class LeaveController {
     try {
       const holidayData = {
         name: req.body.name,
-        date: req.body.date,
+        startDate: req.body.startDate ?? req.body.date,
+        endDate: req.body.endDate ?? req.body.startDate ?? req.body.date,
         description: req.body.description,
-        isRecurring: req.body.isRecurring
+        isRecurring: req.body.isRecurring,
       };
 
       const created = await this.holidayService.createHoliday({ ...holidayData }, getDb(req));

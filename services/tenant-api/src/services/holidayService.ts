@@ -1,6 +1,11 @@
 import type { PrismaClient } from '@prisma/tenant-client';
 import type { PaginationQuery, FilterQuery } from '../types';
 
+/** Cast to any because the Prisma client predates the startDate/endDate migration — regenerate after deploy. */
+function xholiday(db: PrismaClient): any {
+  return (db as any).publicHoliday;
+}
+
 export interface HolidayQuery extends PaginationQuery, FilterQuery {
   year?: number;
   isRecurring?: boolean;
@@ -26,64 +31,78 @@ export class HolidayService {
       ];
     }
     if (year) {
-      where.date = { gte: new Date(year, 0, 1), lt: new Date(year + 1, 0, 1) };
+      where.startDate = { gte: new Date(year, 0, 1), lt: new Date(year + 1, 0, 1) };
     }
     if (isRecurring !== undefined) where.isRecurring = isRecurring;
 
     const [holidays, total] = await Promise.all([
-      db.publicHoliday.findMany({ where, skip, take: limit, orderBy: { date: 'asc' } }),
-      db.publicHoliday.count({ where }),
+      xholiday(db).findMany({ where, skip, take: limit, orderBy: { startDate: 'asc' } }),
+      xholiday(db).count({ where }),
     ]);
 
     return { holidays, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
   }
 
   async getHolidayById(id: string, db: PrismaClient) {
-    return db.publicHoliday.findUnique({ where: { id } });
+    return xholiday(db).findUnique({ where: { id } });
   }
 
   async getUpcomingHolidays(limit: number, db: PrismaClient) {
-    return db.publicHoliday.findMany({
-      where: { date: { gte: new Date() } },
-      orderBy: { date: 'asc' },
+    const now = new Date();
+    return xholiday(db).findMany({
+      where: { endDate: { gte: now } },
+      orderBy: { startDate: 'asc' },
       take: limit,
     });
   }
 
-  async createHoliday(data: { name: string; date: string; description?: string; isRecurring: boolean }, db: PrismaClient) {
-    return db.publicHoliday.create({
-      data: { name: data.name, date: new Date(data.date), description: data.description, isRecurring: data.isRecurring },
+  async createHoliday(
+    data: { name: string; startDate: string; endDate: string; description?: string; isRecurring: boolean },
+    db: PrismaClient,
+  ) {
+    const start = new Date(data.startDate);
+    const end = new Date(data.endDate);
+    if (end < start) throw new Error('endDate must be on or after startDate');
+    return xholiday(db).create({
+      data: { name: data.name, startDate: start, endDate: end, description: data.description, isRecurring: data.isRecurring },
     });
   }
 
   async updateHoliday(id: string, updates: any, db: PrismaClient) {
-    const existing = await db.publicHoliday.findUnique({ where: { id } });
+    const existing = await xholiday(db).findUnique({ where: { id } });
     if (!existing) return null;
 
-    const updateData = { ...updates };
-    if (updates.date) updateData.date = new Date(updates.date);
+    const updateData: any = { ...updates };
+    if (updates.startDate) updateData.startDate = new Date(updates.startDate);
+    if (updates.endDate) updateData.endDate = new Date(updates.endDate);
 
-    return db.publicHoliday.update({ where: { id }, data: updateData });
+    const start = updateData.startDate ?? existing.startDate;
+    const end = updateData.endDate ?? existing.endDate;
+    if (end < start) throw new Error('endDate must be on or after startDate');
+
+    return xholiday(db).update({ where: { id }, data: updateData });
   }
 
   async deleteHoliday(id: string, db: PrismaClient): Promise<boolean> {
-    const existing = await db.publicHoliday.findUnique({ where: { id } });
+    const existing = await xholiday(db).findUnique({ where: { id } });
     if (!existing) return false;
-    await db.publicHoliday.delete({ where: { id } });
+    await xholiday(db).delete({ where: { id } });
     return true;
   }
 
   async createRecurringHolidays(year: number, db: PrismaClient) {
     const defaults = [
-      { name: "New Year's Day", date: new Date(year, 0, 1) },
-      { name: 'Labor Day', date: new Date(year, 4, 1) },
+      { name: "New Year's Day", startDate: new Date(year, 0, 1), endDate: new Date(year, 0, 1) },
+      { name: 'Labor Day', startDate: new Date(year, 4, 1), endDate: new Date(year, 4, 1) },
     ];
 
     const created: unknown[] = [];
     for (const h of defaults) {
-      const exists = await db.publicHoliday.findFirst({ where: { date: h.date } });
+      const exists = await xholiday(db).findFirst({ where: { startDate: h.startDate } });
       if (!exists) {
-        const holiday = await db.publicHoliday.create({ data: { name: h.name, date: h.date, isRecurring: true } });
+        const holiday = await xholiday(db).create({
+          data: { name: h.name, startDate: h.startDate, endDate: h.endDate, isRecurring: true },
+        });
         created.push(holiday);
       }
     }
