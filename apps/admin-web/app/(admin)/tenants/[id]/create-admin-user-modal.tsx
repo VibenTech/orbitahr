@@ -89,7 +89,7 @@ export function CreateAdminUserModal({ tenantId, tenantName, onClose, onCreated 
                   autoComplete="off"
                 />
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <div className="grid-form-2col" style={{ gap: '0.75rem' }}>
                 <div>
                   <label className="admin-label">First name</label>
                   <input

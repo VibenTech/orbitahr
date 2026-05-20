@@ -61,9 +61,9 @@ const PLAN_BADGE: Record<string, string> = {
 
 function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem', padding: '0.75rem 0', borderBottom: '1px solid var(--border)' }}>
-      <span style={{ minWidth: '10rem', fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 500 }}>{label}</span>
-      <span style={{ fontSize: '0.875rem', color: 'var(--text-primary)' }}>{children}</span>
+    <div style={{ display: 'flex', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.5rem 1rem', padding: '0.75rem 0', borderBottom: '1px solid var(--border)' }}>
+      <span style={{ minWidth: '8rem', width: '8rem', fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 500, flexShrink: 0 }}>{label}</span>
+      <span style={{ fontSize: '0.875rem', color: 'var(--text-primary)', flex: 1, minWidth: 0, wordBreak: 'break-word' }}>{children}</span>
     </div>
   );
 }

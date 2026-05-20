@@ -299,7 +299,8 @@ export default function NewEmployeePage() {
 
       {/* Form Steps */}
       <Tabs value={currentStep.toString()} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4">
+        <div className="overflow-x-auto pb-1">
+        <TabsList className="grid grid-cols-4 min-w-[380px] w-full">
           <TabsTrigger value="1" disabled={currentStep < 1}>
             <User className="mr-2 h-4 w-4" />
             Basic Info
@@ -317,6 +318,7 @@ export default function NewEmployeePage() {
             Review
           </TabsTrigger>
         </TabsList>
+        </div>
 
         {/* Step 1: Basic Information */}
         <TabsContent value="1">

@@ -260,12 +260,14 @@ export default function JobsPage() {
 
       {/* Jobs Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="all">All Jobs ({filteredJobs.length})</TabsTrigger>
-          <TabsTrigger value="published">Published ({publishedJobs.length})</TabsTrigger>
-          <TabsTrigger value="draft">Draft ({draftJobs.length})</TabsTrigger>
-          <TabsTrigger value="closed">Closed ({closedJobs.length})</TabsTrigger>
-        </TabsList>
+        <div className="overflow-x-auto pb-1">
+          <TabsList className="grid grid-cols-4 min-w-[420px] w-full">
+            <TabsTrigger value="all">All Jobs ({filteredJobs.length})</TabsTrigger>
+            <TabsTrigger value="published">Published ({publishedJobs.length})</TabsTrigger>
+            <TabsTrigger value="draft">Draft ({draftJobs.length})</TabsTrigger>
+            <TabsTrigger value="closed">Closed ({closedJobs.length})</TabsTrigger>
+          </TabsList>
+        </div>
 
         {/* All Jobs Tab */}
         <TabsContent value="all">

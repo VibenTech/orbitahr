@@ -324,13 +324,15 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
 
       {/* Leave Requests Tabs */}
       <Tabs defaultValue="all" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-5">
-          <TabsTrigger value="all">All ({userLeaveRequests.length})</TabsTrigger>
-          <TabsTrigger value="pending">Pending ({pendingRequests.length})</TabsTrigger>
-          <TabsTrigger value="approved">Approved ({approvedRequests.length})</TabsTrigger>
-          <TabsTrigger value="rejected">Rejected ({rejectedRequests.length})</TabsTrigger>
-          <TabsTrigger value="cancelled">Cancelled ({cancelledRequests.length})</TabsTrigger>
-        </TabsList>
+        <div className="overflow-x-auto pb-1">
+          <TabsList className="grid grid-cols-5 min-w-[480px] w-full">
+            <TabsTrigger value="all">All ({userLeaveRequests.length})</TabsTrigger>
+            <TabsTrigger value="pending">Pending ({pendingRequests.length})</TabsTrigger>
+            <TabsTrigger value="approved">Approved ({approvedRequests.length})</TabsTrigger>
+            <TabsTrigger value="rejected">Rejected ({rejectedRequests.length})</TabsTrigger>
+            <TabsTrigger value="cancelled">Cancelled ({cancelledRequests.length})</TabsTrigger>
+          </TabsList>
+        </div>
 
         {/* All Requests Tab */}
         <TabsContent value="all">

@@ -155,7 +155,7 @@ export default function DashboardPage() {
         )}
 
         {/* Stat cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', marginBottom: '1.5rem' }}
+        <div style={{ gap: '1rem', marginBottom: '1.5rem' }}
           className="grid-stats">
           {loading ? (
             [0, 1, 2, 3].map((i) => <SkeletonCard key={i} />)
@@ -192,7 +192,7 @@ export default function DashboardPage() {
 
         {/* Two-col section */}
         {metrics && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }} className="grid-2col">
+          <div style={{ gap: '1rem' }} className="grid-2col">
             {/* Plan breakdown */}
             <div className="admin-card">
               <div className="admin-card-header">
@@ -312,7 +312,7 @@ export default function DashboardPage() {
 
         {/* Quick links */}
         {metrics && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', marginTop: '1rem' }} className="grid-3col">
+          <div style={{ gap: '1rem', marginTop: '1rem' }} className="grid-3col">
             {[
               { href: '/tenants', label: 'Manage Tenants', desc: 'Provision, suspend, configure', icon: Building2 },
               { href: '/demo-requests', label: 'Demo Pipeline', desc: 'Review & convert leads', icon: InboxIcon },

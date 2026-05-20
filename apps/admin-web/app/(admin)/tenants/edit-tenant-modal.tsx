@@ -78,7 +78,7 @@ export function EditTenantModal({ tenant, onClose, onUpdated }: Props) {
 
         <form onSubmit={handleSubmit}>
           <div className="admin-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.875rem' }}>
+            <div className="grid-form-2col" style={{ gap: '0.875rem' }}>
               <div>
                 <label className="admin-label">Plan</label>
                 <select

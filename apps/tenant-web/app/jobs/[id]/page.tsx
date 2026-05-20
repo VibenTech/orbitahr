@@ -671,12 +671,14 @@ export default function JobDetailPage() {
 
       {/* Job Details Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="applications">Applications ({jobWithDefaults._count.applications})</TabsTrigger>
-          <TabsTrigger value="interviews">Interviews ({jobWithDefaults._count.interviews})</TabsTrigger>
-          <TabsTrigger value="details">Details</TabsTrigger>
-        </TabsList>
+        <div className="overflow-x-auto pb-1">
+          <TabsList className="grid grid-cols-4 min-w-[420px] w-full">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="applications">Applications ({jobWithDefaults._count.applications})</TabsTrigger>
+            <TabsTrigger value="interviews">Interviews ({jobWithDefaults._count.interviews})</TabsTrigger>
+            <TabsTrigger value="details">Details</TabsTrigger>
+          </TabsList>
+        </div>
 
         {/* Overview Tab */}
         <TabsContent value="overview">

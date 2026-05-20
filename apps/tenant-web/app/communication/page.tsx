@@ -68,7 +68,7 @@ export default function CommunicationHome() {
   const dmChoices = useMemo(() => allEmployees.filter((e: any) => e.id !== user?.id), [allEmployees, user?.id])
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center gap-6 text-center px-8 bg-background">
+    <div className="flex-1 flex flex-col items-center justify-center gap-6 text-center px-4 sm:px-8 bg-background">
       <div className="h-20 w-20 rounded-2xl bg-muted flex items-center justify-center border border-border">
         <MessagesSquare className="h-9 w-9 text-muted-foreground" />
       </div>

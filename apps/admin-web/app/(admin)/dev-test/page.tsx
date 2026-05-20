@@ -67,7 +67,7 @@ export default function DevTestFlagshipPage() {
           </Link>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }} className="grid-2col">
+        <div style={{ gap: '1rem' }} className="grid-2col">
           <div className="admin-card">
             <div className="admin-card-header">
               <span className="admin-card-title">Why it matters</span>

@@ -204,7 +204,7 @@ export default function EmployeeProfilePage() {
                 {!profile.isActive && <Badge variant="destructive">Inactive</Badge>}
               </div>
             </div>
-            <div className="text-sm text-muted-foreground text-right space-y-1">
+            <div className="text-sm text-muted-foreground sm:text-right space-y-1">
               <p>Joined {fmt(profile.hireDate)}</p>
               {profile.manager && <p>Reports to {profile.manager.firstName} {profile.manager.lastName}</p>}
             </div>
@@ -213,12 +213,14 @@ export default function EmployeeProfilePage() {
       </Card>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="personal"><User className="h-4 w-4 mr-1.5 hidden sm:inline" />Personal</TabsTrigger>
-          <TabsTrigger value="emergency"><HeartHandshake className="h-4 w-4 mr-1.5 hidden sm:inline" />Emergency</TabsTrigger>
-          <TabsTrigger value="bank"><Landmark className="h-4 w-4 mr-1.5 hidden sm:inline" />Bank</TabsTrigger>
-          <TabsTrigger value="privacy"><Shield className="h-4 w-4 mr-1.5 hidden sm:inline" />Privacy</TabsTrigger>
-        </TabsList>
+        <div className="overflow-x-auto pb-1">
+          <TabsList className="grid grid-cols-4 w-full min-w-0">
+            <TabsTrigger value="personal"><User className="h-4 w-4 mr-1.5 hidden sm:inline" />Personal</TabsTrigger>
+            <TabsTrigger value="emergency"><HeartHandshake className="h-4 w-4 mr-1.5 hidden sm:inline" />Emergency</TabsTrigger>
+            <TabsTrigger value="bank"><Landmark className="h-4 w-4 mr-1.5 hidden sm:inline" />Bank</TabsTrigger>
+            <TabsTrigger value="privacy"><Shield className="h-4 w-4 mr-1.5 hidden sm:inline" />Privacy</TabsTrigger>
+          </TabsList>
+        </div>
 
         {/* ── Personal ─────────────────────────────────────── */}
         <TabsContent value="personal">

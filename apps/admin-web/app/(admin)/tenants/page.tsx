@@ -182,8 +182,8 @@ export default function TenantsPage() {
     setLoading(true);
     setError('');
     try {
-      const data = await api.get<Tenant[]>('/api/platform/tenants');
-      setTenants(data);
+      const data = await api.get<{ tenants: Tenant[] }>('/api/platform/tenants?limit=100');
+      setTenants(data.tenants);
     } catch {
       setError('Failed to load tenants.');
     } finally {

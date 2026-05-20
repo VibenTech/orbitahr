@@ -67,7 +67,7 @@ export default function NewGroupPage() {
   }
 
   return (
-    <div className="flex flex-1 min-h-0 min-w-0">
+    <div className="flex flex-col sm:flex-row flex-1 min-h-0 min-w-0 overflow-y-auto sm:overflow-hidden">
       {/* Form panel */}
       <div className="flex-1 flex flex-col min-w-0 bg-background">
         <header className="flex-shrink-0 h-14 flex items-center gap-3 px-5 border-b border-border bg-card">
@@ -124,7 +124,7 @@ export default function NewGroupPage() {
       </div>
 
       {/* Member picker */}
-      <aside className="w-80 flex-shrink-0 border-l border-border bg-sidebar flex flex-col">
+      <aside className="w-full sm:w-80 flex-shrink-0 border-t sm:border-t-0 sm:border-l border-border bg-sidebar flex flex-col sm:max-h-none max-h-72">
         <div className="px-4 pt-5 pb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Users className="h-4 w-4 text-primary" />

@@ -11,7 +11,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
-import { MessagesSquare, Search, Plus, ChevronRight, MessageCircle } from "lucide-react"
+import { MessagesSquare, Search, Plus, ChevronLeft, ChevronRight, MessageCircle } from "lucide-react"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 
 type Thread = {
@@ -113,7 +113,10 @@ function CommunicationShell({ children }: { children: React.ReactNode }) {
     <div className="flex h-[calc(100vh-4rem)] overflow-hidden rounded-xl border border-border shadow-sm bg-card">
 
       {/* ── Sidebar — never unmounts ───────────────────────────────────── */}
-      <aside className="w-72 flex-shrink-0 flex flex-col border-r border-border bg-sidebar">
+      {/* On mobile: full-width when no conversation is active, hidden otherwise */}
+      <aside className={`flex-shrink-0 flex flex-col border-r border-border bg-sidebar ${
+        (activeDmId || activeGroupId) ? 'hidden sm:flex sm:w-72' : 'w-full sm:w-72'
+      }`}>
         <div className="px-4 pt-5 pb-3 flex items-center gap-2">
           <MessagesSquare className="h-5 w-5 text-primary" />
           <h1 className="text-base font-semibold text-foreground">Messages</h1>
@@ -258,7 +261,22 @@ function CommunicationShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* ── Main content — only this part swaps on navigation ─────────── */}
-      <div className="flex-1 flex min-w-0 min-h-0">
+      {/* On mobile: full-width when in a conversation, hidden on index */}
+      <div className={`flex-1 flex flex-col min-w-0 min-h-0 ${
+        (activeDmId || activeGroupId) ? '' : 'hidden sm:flex'
+      }`}>
+        {/* Mobile back-to-list button — shown only inside a conversation */}
+        {(activeDmId || activeGroupId) && (
+          <div className="sm:hidden flex items-center gap-2 px-4 py-2.5 border-b border-border bg-background/95 flex-shrink-0">
+            <Link
+              href="/communication"
+              className="flex items-center gap-1.5 text-sm font-medium text-primary hover:text-primary/80 transition-colors"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Messages
+            </Link>
+          </div>
+        )}
         {children}
       </div>
     </div>
