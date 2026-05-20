@@ -13,6 +13,8 @@ export type NotifCategory =
   | 'asset'
   | 'disciplinary'
   | 'offboarding'
+  | 'onboarding'
+  | 'recognition'
   | 'communication'
   | 'announcement'
   | 'performance'

@@ -2106,6 +2106,10 @@ class ApiClient {
     });
   }
 
+  async deletePerformanceGoal(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/performance/goals/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
   async nominatePeer(body: { cycleId: string; reviewerUserId: string }): Promise<ApiResponse<any>> {
     return this.request('/api/performance/peer-nominations', { method: 'POST', body: JSON.stringify(body) });
   }

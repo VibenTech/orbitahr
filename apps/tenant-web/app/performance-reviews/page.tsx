@@ -20,7 +20,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useUser } from "@/lib/stores/auth-store"
 import { useEmployees } from "@/lib/hooks/use-employees"
-import { CheckCircle2, Clock, Loader2, Plus, Star, Trash2, Users } from "lucide-react"
+import { CheckCircle2, Clock, Loader2, Plus, Star, Trash2, Users, Target, Pencil } from "lucide-react"
 import { toast } from "sonner"
 
 function cycleStatusBadge(status: string) {
@@ -164,59 +164,88 @@ function CompleteReviewDialog({
   )
 }
 
-function AddGoalDialog({
+function GoalDialog({
   open,
   onClose,
   onDone,
   cycles,
+  employees,
+  currentUserId,
+  isHr,
+  editGoal,
 }: {
   open: boolean
   onClose: () => void
   onDone: () => void
   cycles: any[]
+  employees: any[]
+  currentUserId?: string
+  isHr: boolean
+  editGoal?: any
 }) {
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
-  const [targetDate, setTargetDate] = useState("")
+  const [target, setTarget] = useState("")
+  const [dueDate, setDueDate] = useState("")
   const [cycleId, setCycleId] = useState("")
+  const [userId, setUserId] = useState(currentUserId ?? "")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  function reset() {
-    setTitle("")
-    setDescription("")
-    setTargetDate("")
-    setCycleId("")
-    setError(null)
-  }
+  useEffect(() => {
+    if (open) {
+      if (editGoal) {
+        setTitle(editGoal.title ?? "")
+        setDescription(editGoal.description ?? "")
+        setTarget(editGoal.target ?? "")
+        setDueDate(editGoal.dueDate ? editGoal.dueDate.slice(0, 10) : "")
+        setCycleId(editGoal.cycleId ?? "")
+        setUserId(editGoal.userId ?? currentUserId ?? "")
+      } else {
+        setTitle("")
+        setDescription("")
+        setTarget("")
+        setDueDate("")
+        setCycleId("")
+        setUserId(currentUserId ?? "")
+        setError(null)
+      }
+    }
+  }, [open, editGoal, currentUserId])
 
   function handleClose() {
-    reset()
+    setError(null)
     onClose()
   }
 
   function handleSubmit() {
-    if (!title.trim()) {
-      setError("Title is required")
-      return
-    }
+    if (!title.trim()) { setError("Title is required"); return }
+    if (!userId) { setError("Employee is required"); return }
     setBusy(true)
     setError(null)
-    void apiClient
-      .createPerformanceGoal({
-        title: title.trim(),
-        ...(description.trim() && { description: description.trim() }),
-        ...(targetDate && { targetDate }),
-        ...(cycleId && { cycleId }),
-      })
+    const promise = editGoal
+      ? apiClient.updatePerformanceGoal(editGoal.id, {
+          title: title.trim(),
+          description: description.trim() || null,
+          target: target.trim() || null,
+          dueDate: dueDate || null,
+        })
+      : apiClient.createPerformanceGoal({
+          userId,
+          title: title.trim(),
+          ...(description.trim() && { description: description.trim() }),
+          ...(target.trim() && { target: target.trim() }),
+          ...(dueDate && { dueDate }),
+          ...(cycleId && { cycleId }),
+        })
+    void promise
       .then((r) => {
         if (r.success) {
-          reset()
           onDone()
           onClose()
-          toast.success("Goal created")
+          toast.success(editGoal ? "Goal updated" : "Goal created")
         } else {
-          setError(r.message || "Failed to create goal")
+          setError(r.message || "Failed")
         }
       })
       .catch((e: Error) => setError(e.message))
@@ -227,9 +256,27 @@ function AddGoalDialog({
     <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose() }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Add goal</DialogTitle>
+          <DialogTitle>{editGoal ? "Edit goal" : "Add goal"}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 pt-1">
+          {isHr && !editGoal && (
+            <div className="space-y-1.5">
+              <Label htmlFor="goal-user">Employee <span className="text-destructive">*</span></Label>
+              <select
+                id="goal-user"
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                value={userId}
+                onChange={(e) => setUserId(e.target.value)}
+                disabled={busy}
+              >
+                <option value="">Select employee…</option>
+                {employees.map((e: any) => (
+                  <option key={e.id} value={e.id}>{e.firstName} {e.lastName}{e.id === currentUserId ? " (you)" : ""}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div className="space-y-1.5">
             <Label htmlFor="goal-title">Title <span className="text-destructive">*</span></Label>
             <Input
@@ -245,52 +292,63 @@ function AddGoalDialog({
             <Label htmlFor="goal-description">Description</Label>
             <Textarea
               id="goal-description"
-              placeholder="Optional details about this goal"
+              placeholder="What does success look like?"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              rows={3}
+              rows={2}
               disabled={busy}
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="goal-target-date">Target date</Label>
+            <Label htmlFor="goal-target">Key result / target</Label>
             <Input
-              id="goal-target-date"
-              type="date"
-              value={targetDate}
-              onChange={(e) => setTargetDate(e.target.value)}
+              id="goal-target"
+              placeholder="e.g. Score 90%+ on final exam"
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
               disabled={busy}
             />
           </div>
 
-          {cycles.length > 0 && (
+          <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="goal-cycle">Review cycle (optional)</Label>
-              <select
-                id="goal-cycle"
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                value={cycleId}
-                onChange={(e) => setCycleId(e.target.value)}
+              <Label htmlFor="goal-due-date">Due date</Label>
+              <Input
+                id="goal-due-date"
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
                 disabled={busy}
-              >
-                <option value="">None</option>
-                {cycles.map((c: any) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
+              />
             </div>
-          )}
+
+            {!editGoal && (
+              <div className="space-y-1.5">
+                <Label htmlFor="goal-cycle">Cycle (optional)</Label>
+                <select
+                  id="goal-cycle"
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  value={cycleId}
+                  onChange={(e) => setCycleId(e.target.value)}
+                  disabled={busy}
+                >
+                  <option value="">None</option>
+                  {cycles.map((c: any) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
 
           {error && <p className="text-sm text-destructive">{error}</p>}
 
           <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="outline" onClick={handleClose} disabled={busy}>
-              Cancel
-            </Button>
-            <Button type="button" onClick={handleSubmit} disabled={busy || !title.trim()}>
+            <Button type="button" variant="outline" onClick={handleClose} disabled={busy}>Cancel</Button>
+            <Button type="button" onClick={handleSubmit} disabled={busy || !title.trim() || !userId}>
               {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Create goal
+              {editGoal ? "Save changes" : "Create goal"}
             </Button>
           </div>
         </div>
@@ -456,7 +514,10 @@ function PerformanceContent() {
 
   const [selectedAssignment, setSelectedAssignment] = useState<any>(null)
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false)
-  const [addGoalOpen, setAddGoalOpen] = useState(false)
+  const [goalDialogOpen, setGoalDialogOpen] = useState(false)
+  const [editingGoal, setEditingGoal] = useState<any>(null)
+  const [goalCycleFilter, setGoalCycleFilter] = useState("")
+  const [goalUserFilter, setGoalUserFilter] = useState("")
 
   const load = useCallback(() => {
     void apiClient.listPerformanceCycles().then((r) => {
@@ -493,9 +554,6 @@ function PerformanceContent() {
   const [cycleStart, setCycleStart] = useState("")
   const [cycleEnd, setCycleEnd] = useState("")
   const [cycleScaleId, setCycleScaleId] = useState("")
-  const [goalCycleId, setGoalCycleId] = useState("")
-  const [goalUserId, setGoalUserId] = useState("")
-  const [goalTitle, setGoalTitle] = useState("")
   const [seedCycle, setSeedCycle] = useState("")
   const [seedSubject, setSeedSubject] = useState("")
   const [cockpitCycle, setCockpitCycle] = useState("")
@@ -833,48 +891,203 @@ function PerformanceContent() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="goals" className="mt-4">
+        <TabsContent value="goals" className="mt-4 space-y-4">
+          {/* OKR summary strip */}
+          {goals.length > 0 && (() => {
+            const filtered = goals.filter((g) =>
+              (!goalCycleFilter || g.cycleId === goalCycleFilter) &&
+              (!goalUserFilter || g.userId === goalUserFilter)
+            )
+            const total = filtered.length
+            const completed = filtered.filter((g) => g.status === "COMPLETED").length
+            const inProgress = filtered.filter((g) => g.status === "IN_PROGRESS").length
+            const notStarted = filtered.filter((g) => g.status === "NOT_STARTED").length
+            const pct = total > 0 ? Math.round((completed / total) * 100) : 0
+            return (
+              <Card>
+                <CardContent className="pt-4 pb-4">
+                  <div className="flex flex-wrap items-center gap-6">
+                    <div className="flex items-center gap-2">
+                      <Target className="h-4 w-4 text-primary" />
+                      <span className="text-sm font-semibold">{total} goal{total !== 1 ? "s" : ""}</span>
+                    </div>
+                    <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                      <span><span className="font-medium text-emerald-600">{completed}</span> completed</span>
+                      <span><span className="font-medium text-blue-600">{inProgress}</span> in progress</span>
+                      <span><span className="font-medium text-muted-foreground">{notStarted}</span> not started</span>
+                    </div>
+                    <div className="flex-1 min-w-[120px] space-y-1">
+                      <div className="flex justify-between text-xs text-muted-foreground">
+                        <span>Overall progress</span>
+                        <span className="font-medium text-foreground">{pct}%</span>
+                      </div>
+                      <Progress value={pct} className="h-2" />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )
+          })()}
+
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-3">
-              <CardTitle>My goals</CardTitle>
-              <Button size="sm" onClick={() => setAddGoalOpen(true)}>
-                <Plus className="mr-1.5 h-4 w-4" />
-                Add goal
-              </Button>
+            <CardHeader className="pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <CardTitle className="flex items-center gap-2">
+                  <Target className="h-4 w-4 text-primary" />
+                  {isHr ? "Team goals" : "My goals"}
+                </CardTitle>
+                <Button size="sm" onClick={() => { setEditingGoal(null); setGoalDialogOpen(true) }}>
+                  <Plus className="mr-1.5 h-4 w-4" />
+                  Add goal
+                </Button>
+              </div>
+
+              {/* Filters */}
+              <div className="flex flex-wrap gap-2 pt-2">
+                <select
+                  className="flex h-8 rounded-md border border-input bg-background px-2 text-xs"
+                  value={goalCycleFilter}
+                  onChange={(e) => setGoalCycleFilter(e.target.value)}
+                >
+                  <option value="">All cycles</option>
+                  <option value="__none__">No cycle</option>
+                  {cycles.map((c: any) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+                {isHr && (
+                  <select
+                    className="flex h-8 rounded-md border border-input bg-background px-2 text-xs"
+                    value={goalUserFilter}
+                    onChange={(e) => setGoalUserFilter(e.target.value)}
+                  >
+                    <option value="">All employees</option>
+                    {employees.map((e: any) => (
+                      <option key={e.id} value={e.id}>{e.firstName} {e.lastName}</option>
+                    ))}
+                  </select>
+                )}
+              </div>
             </CardHeader>
             <CardContent>
-              <ul className="text-sm space-y-2">
-                {goals.map((g) => (
-                  <li key={g.id} className="border-b border-border/60 pb-2 flex items-start justify-between gap-3">
-                    <div className="flex-1 min-w-0">
-                      <span className="font-medium">{g.title}</span>
-                      {g.cycle?.name ? (
-                        <div className="text-xs text-muted-foreground">Cycle: {g.cycle.name}</div>
-                      ) : null}
+              {(() => {
+                const filtered = goals.filter((g) => {
+                  if (goalCycleFilter === "__none__") return !g.cycleId
+                  if (goalCycleFilter) return g.cycleId === goalCycleFilter
+                  if (goalUserFilter) return g.userId === goalUserFilter
+                  return true
+                })
+                if (!filtered.length) {
+                  return (
+                    <div className="flex flex-col items-center gap-2 py-8 text-center">
+                      <Target className="h-8 w-8 text-muted-foreground/40" />
+                      <p className="text-sm text-muted-foreground">No goals yet. Add your first OKR above.</p>
                     </div>
-                    <select
-                      className="flex h-7 rounded-md border border-input bg-background px-2 text-xs shrink-0"
-                      value={g.status}
-                      onChange={(e) => {
-                        void apiClient.updatePerformanceGoal(g.id, { status: e.target.value }).then((r) => {
-                          if (r.success) {
-                            toast.success("Goal updated")
-                            load()
-                          } else {
-                            toast.error(r.message || "Failed to update goal")
-                          }
-                        })
-                      }}
-                    >
-                      <option value="NOT_STARTED">Not started</option>
-                      <option value="IN_PROGRESS">In progress</option>
-                      <option value="COMPLETED">Completed</option>
-                      <option value="CANCELLED">Cancelled</option>
-                    </select>
-                  </li>
-                ))}
-                {!goals.length && <li className="text-muted-foreground">No goals yet.</li>}
-              </ul>
+                  )
+                }
+                return (
+                  <div className="space-y-3">
+                    {filtered.map((g) => {
+                      const statusConfig: Record<string, { label: string; className: string }> = {
+                        NOT_STARTED: { label: "Not started", className: "bg-muted text-muted-foreground border-border/60" },
+                        IN_PROGRESS: { label: "In progress", className: "bg-blue-500/10 text-blue-700 border-blue-300/40 dark:text-blue-300" },
+                        COMPLETED: { label: "Completed", className: "bg-emerald-500/15 text-emerald-700 border-emerald-300/40 dark:text-emerald-300" },
+                        CANCELLED: { label: "Cancelled", className: "bg-destructive/10 text-destructive border-destructive/30" },
+                      }
+                      const cfg = statusConfig[g.status] ?? statusConfig["NOT_STARTED"]
+                      const isOverdue = g.dueDate && g.status !== "COMPLETED" && g.status !== "CANCELLED" && new Date(g.dueDate) < new Date()
+                      const canEdit = isHr || g.userId === user?.id
+                      return (
+                        <div key={g.id} className="rounded-lg border border-border bg-card p-4 space-y-2.5">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex-1 min-w-0 space-y-0.5">
+                              <p className="text-sm font-semibold leading-snug">{g.title}</p>
+                              {isHr && g.user && (
+                                <p className="text-xs text-muted-foreground">{g.user.firstName} {g.user.lastName}</p>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <Badge className={`text-[11px] border ${cfg.className}`}>{cfg.label}</Badge>
+                              {canEdit && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => { setEditingGoal(g); setGoalDialogOpen(true) }}
+                                    className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded"
+                                    aria-label="Edit goal"
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      void apiClient.deletePerformanceGoal(g.id).then((r) => {
+                                        if (r.success) { toast.success("Goal deleted"); load() }
+                                        else toast.error(r.message || "Failed to delete")
+                                      })
+                                    }}
+                                    className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded"
+                                    aria-label="Delete goal"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+
+                          {g.description && (
+                            <p className="text-xs text-muted-foreground leading-relaxed">{g.description}</p>
+                          )}
+
+                          {g.target && (
+                            <div className="flex items-start gap-1.5 text-xs">
+                              <CheckCircle2 className="h-3.5 w-3.5 text-primary mt-0.5 shrink-0" />
+                              <span className="text-foreground">{g.target}</span>
+                            </div>
+                          )}
+
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                            {g.cycle?.name && (
+                              <span className="flex items-center gap-1">
+                                <Clock className="h-3 w-3" />
+                                {g.cycle.name}
+                              </span>
+                            )}
+                            {g.dueDate && (
+                              <span className={`flex items-center gap-1 ${isOverdue ? "text-destructive font-medium" : ""}`}>
+                                {isOverdue ? "Overdue · " : "Due "}
+                                {new Date(g.dueDate).toLocaleDateString()}
+                              </span>
+                            )}
+                          </div>
+
+                          {canEdit && (
+                            <div className="pt-1 flex items-center gap-2">
+                              <span className="text-xs text-muted-foreground shrink-0">Status:</span>
+                              <select
+                                className="flex h-7 rounded-md border border-input bg-background px-2 text-xs"
+                                value={g.status}
+                                onChange={(e) => {
+                                  void apiClient.updatePerformanceGoal(g.id, { status: e.target.value }).then((r) => {
+                                    if (r.success) { toast.success("Goal updated"); load() }
+                                    else toast.error(r.message || "Failed to update goal")
+                                  })
+                                }}
+                              >
+                                <option value="NOT_STARTED">Not started</option>
+                                <option value="IN_PROGRESS">In progress</option>
+                                <option value="COMPLETED">Completed</option>
+                                <option value="CANCELLED">Cancelled</option>
+                              </select>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )
+              })()}
             </CardContent>
           </Card>
         </TabsContent>
@@ -1033,57 +1246,19 @@ function PerformanceContent() {
 
             <Card>
               <CardHeader>
-                <CardTitle>Assign goal</CardTitle>
+                <CardTitle>Assign goal to employee</CardTitle>
               </CardHeader>
-              <CardContent className="grid gap-2 sm:grid-cols-2">
-                <select
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:col-span-2"
-                  value={goalCycleId}
-                  onChange={(e) => setGoalCycleId(e.target.value)}
-                >
-                  <option value="">Cycle</option>
-                  {cycles.map((c: any) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:col-span-2"
-                  value={goalUserId}
-                  onChange={(e) => setGoalUserId(e.target.value)}
-                >
-                  <option value="">Employee</option>
-                  {employees.map((e: any) => (
-                    <option key={e.id} value={e.id}>
-                      {e.firstName} {e.lastName}
-                    </option>
-                  ))}
-                </select>
-                <Input
-                  placeholder="Goal title"
-                  className="sm:col-span-2"
-                  value={goalTitle}
-                  onChange={(e) => setGoalTitle(e.target.value)}
-                />
+              <CardContent>
+                <p className="text-sm text-muted-foreground mb-3">
+                  Use the Goals tab to create and manage OKRs for any employee.
+                </p>
                 <Button
                   type="button"
-                  className="sm:col-span-2"
-                  disabled={!goalCycleId || !goalUserId || !goalTitle.trim()}
-                  onClick={() => {
-                    void apiClient
-                      .createPerformanceGoal({
-                        cycleId: goalCycleId,
-                        userId: goalUserId,
-                        title: goalTitle.trim(),
-                      })
-                      .then(() => {
-                        setGoalTitle("")
-                        load()
-                      })
-                  }}
+                  variant="outline"
+                  onClick={() => { setEditingGoal(null); setGoalDialogOpen(true) }}
                 >
-                  Create goal
+                  <Plus className="mr-1.5 h-4 w-4" />
+                  Add goal for employee
                 </Button>
               </CardContent>
             </Card>
@@ -1275,11 +1450,15 @@ function PerformanceContent() {
         ) : null}
       </Tabs>
 
-      <AddGoalDialog
-        open={addGoalOpen}
-        onClose={() => setAddGoalOpen(false)}
+      <GoalDialog
+        open={goalDialogOpen}
+        onClose={() => { setGoalDialogOpen(false); setEditingGoal(null) }}
         onDone={load}
         cycles={cycles}
+        employees={employees}
+        currentUserId={user?.id}
+        isHr={isHr}
+        editGoal={editingGoal}
       />
 
       <CompleteReviewDialog

@@ -1368,7 +1368,7 @@ model PerformanceCycle {
 
 model PerformanceGoal {
   id          String                @id @default(uuid())
-  cycleId     String
+  cycleId     String?
   userId      String
   title       String
   description String?
@@ -1377,7 +1377,7 @@ model PerformanceGoal {
   dueDate     DateTime?
   createdAt   DateTime              @default(now())
   updatedAt   DateTime              @updatedAt
-  cycle       PerformanceCycle      @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  cycle       PerformanceCycle?     @relation(fields: [cycleId], references: [id], onDelete: SetNull)
   user        User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([cycleId, userId])

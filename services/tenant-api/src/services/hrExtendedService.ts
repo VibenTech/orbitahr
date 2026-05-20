@@ -188,7 +188,7 @@ export class PerformanceReviewService {
 
   async createGoal(
     data: {
-      cycleId: string;
+      cycleId?: string;
       userId: string;
       title: string;
       description?: string;
@@ -204,7 +204,7 @@ export class PerformanceReviewService {
     }
     const row = await xdb(db).performanceGoal.create({
       data: {
-        cycleId: data.cycleId,
+        ...(data.cycleId ? { cycleId: data.cycleId } : {}),
         userId: data.userId,
         title: data.title,
         description: data.description,
@@ -235,6 +235,16 @@ export class PerformanceReviewService {
     } catch {
       return { success: false, message: 'Goal not found' };
     }
+  }
+
+  async deleteGoal(id: string, actorId: string, actorRole: string, db: PrismaClient): Promise<ApiResponse<null>> {
+    const existing = await xdb(db).performanceGoal.findUnique({ where: { id }, select: { userId: true } });
+    if (!existing) return { success: false, message: 'Goal not found' };
+    if (existing.userId !== actorId && actorRole !== 'ADMIN' && actorRole !== 'HR') {
+      return { success: false, message: 'You can only delete your own goals' };
+    }
+    await xdb(db).performanceGoal.delete({ where: { id } });
+    return { success: true, message: 'Goal deleted', data: null };
   }
 
   // ── 360 assignments & responses ────────────────────────────────────────────

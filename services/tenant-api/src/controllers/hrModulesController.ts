@@ -136,6 +136,21 @@ export class PerformanceReviewController {
     res.status(200).json(successResponse(r.data, r.message));
   };
 
+  deleteGoal = async (req: Request, res: Response): Promise<void> => {
+    const r = await performance.deleteGoal(
+      req.params['id'] as string,
+      req.user!.userId,
+      req.user!.role as string,
+      getDb(req),
+    );
+    if (!r.success) {
+      const forbidden = r.message === 'You can only delete your own goals';
+      res.status(forbidden ? 403 : 404).json(errorResponse(r.message ?? 'Not found'));
+      return;
+    }
+    res.status(200).json(successResponse(null, r.message));
+  };
+
   listMyAssignments = async (req: Request, res: Response): Promise<void> => {
     const r = await performance.listMyAssignments(
       req.user!.userId,
