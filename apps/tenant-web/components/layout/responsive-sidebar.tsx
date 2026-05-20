@@ -45,6 +45,8 @@ import {
   Network,
   ClipboardList,
   UserX,
+  UserPlus2,
+  Award,
   Gift,
 } from "lucide-react"
 import { useAuthStore } from "@/lib/stores/auth-store"
@@ -120,6 +122,8 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     "Org chart": Network,
     "Performance reviews": ClipboardList,
     "Offboarding": UserX,
+    "Onboarding": UserPlus2,
+    "Recognition": Award,
     "My Interviews": CalendarCheck,
     "Benefits": Gift,
   }

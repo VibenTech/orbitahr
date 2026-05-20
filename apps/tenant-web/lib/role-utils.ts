@@ -117,6 +117,8 @@ export const AUTH_ROUTE_ROLES: Record<string, UserRole[]> = {
   "/audit-logs": ["ADMIN", "HR"],
   "/disciplinary": ["ADMIN", "HR"],
   "/offboarding": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
+  "/onboarding": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
+  "/recognition": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
   "/benefits": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
   "/expenses": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
   "/overtime-approval": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
@@ -198,8 +200,10 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Communication", href: "/communication" },
     { name: "Announcements", href: "/announcements" },
     { name: "Team pulse", href: "/pulse" },
+    { name: "Recognition", href: "/recognition" },
     { name: "Disciplinary", href: "/disciplinary" },
     { name: "Offboarding", href: "/offboarding" },
+    { name: "Onboarding", href: "/onboarding" },
     { name: "Benefits", href: "/benefits" },
     { name: "Audit Log", href: "/audit-logs" },
     { name: "Settings", href: "/settings" }
@@ -221,8 +225,10 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Communication", href: "/communication" },
     { name: "Announcements", href: "/announcements" },
     { name: "Team pulse", href: "/pulse" },
+    { name: "Recognition", href: "/recognition" },
     { name: "Benefits", href: "/benefits" },
     { name: "Offboarding", href: "/offboarding" },
+    { name: "Onboarding", href: "/onboarding" },
     { name: "Profile", href: "/profile" },
   ],
   HR: [
@@ -244,8 +250,10 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Communication", href: "/communication" },
     { name: "Announcements", href: "/announcements" },
     { name: "Team pulse", href: "/pulse" },
+    { name: "Recognition", href: "/recognition" },
     { name: "Disciplinary", href: "/disciplinary" },
     { name: "Offboarding", href: "/offboarding" },
+    { name: "Onboarding", href: "/onboarding" },
     { name: "Benefits", href: "/benefits" },
     { name: "Audit Log", href: "/audit-logs" },
     { name: "Profile", href: "/profile" },
@@ -267,8 +275,10 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Communication", href: "/communication" },
     { name: "Announcements", href: "/announcements" },
     { name: "Team pulse", href: "/pulse" },
+    { name: "Recognition", href: "/recognition" },
     { name: "Benefits", href: "/benefits" },
     { name: "Offboarding", href: "/offboarding" },
+    { name: "Onboarding", href: "/onboarding" },
     { name: "Profile", href: "/profile" }
   ]
 }

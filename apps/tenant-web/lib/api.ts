@@ -2535,6 +2535,58 @@ class ApiClient {
     return this.request(`/api/offboarding/${encodeURIComponent(processId)}/exit-interview`, { method: 'POST', body: JSON.stringify(body) });
   }
 
+  // ── Recognition ────────────────────────────────────────────────────────────
+
+  async listRecognitionFeed(params?: { limit?: number; cursor?: string }): Promise<ApiResponse<any>> {
+    const q = new URLSearchParams()
+    if (params?.limit) q.set('limit', String(params.limit))
+    if (params?.cursor) q.set('cursor', params.cursor)
+    const qs = q.toString() ? `?${q.toString()}` : ''
+    return this.request(`/api/recognition${qs}`)
+  }
+
+  async getMyRecognitions(): Promise<ApiResponse<any>> {
+    return this.request('/api/recognition/me')
+  }
+
+  async getUserRecognitions(userId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/recognition/user/${encodeURIComponent(userId)}`)
+  }
+
+  async getRecognitionLeaderboard(): Promise<ApiResponse<any>> {
+    return this.request('/api/recognition/leaderboard')
+  }
+
+  async giveRecognition(body: { toUserId: string; badge: string; message: string; isPublic?: boolean }): Promise<ApiResponse<any>> {
+    return this.request('/api/recognition', { method: 'POST', body: JSON.stringify(body) })
+  }
+
+  async deleteRecognition(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/recognition/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  }
+
+  // ── Onboarding ─────────────────────────────────────────────────────────────
+
+  async listOnboardingProcesses(): Promise<ApiResponse<any>> {
+    return this.request('/api/onboarding');
+  }
+
+  async getOnboardingProcess(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/onboarding/${encodeURIComponent(id)}`);
+  }
+
+  async initiateOnboarding(body: { userId: string; startDate: string; targetDate?: string; notes?: string }): Promise<ApiResponse<any>> {
+    return this.request('/api/onboarding', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async updateOnboardingStatus(id: string, status: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/onboarding/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+  }
+
+  async toggleOnboardingTask(taskId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/onboarding/tasks/${encodeURIComponent(taskId)}/toggle`, { method: 'PATCH' });
+  }
+
   // ── Benefits ───────────────────────────────────────────────────────────────
 
   async listBenefitPlans(): Promise<ApiResponse<any>> {

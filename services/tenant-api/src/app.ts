@@ -69,6 +69,8 @@ import salaryRevisionRoutes from './routes/salaryRevision';
 import disciplinaryRoutes from './routes/disciplinary';
 import contractTemplatesRoutes from './routes/contractTemplates';
 import offboardingRoutes from './routes/offboarding';
+import onboardingRoutes from './routes/onboarding';
+import recognitionRoutes from './routes/recognition';
 import benefitsRoutes from './routes/benefits';
 import { usageCounter } from './middleware/usageCounter';
 
@@ -239,6 +241,8 @@ app.use('/api/salary-revisions', salaryRevisionRoutes);
 app.use('/api/disciplinary', disciplinaryRoutes);
 app.use('/api/contracts', contractTemplatesRoutes);
 app.use('/api/offboarding', offboardingRoutes);
+app.use('/api/onboarding', onboardingRoutes);
+app.use('/api/recognition', recognitionRoutes);
 app.use('/api/benefits', benefitsRoutes);
 
 // Wire project controller broadcast to task SSE

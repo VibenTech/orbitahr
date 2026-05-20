@@ -1,0 +1,498 @@
+"use client"
+
+import { useState, useEffect, useCallback } from "react"
+import { apiClient } from "@/lib/api"
+import { useUser } from "@/lib/stores/auth-store"
+import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import { Card, CardContent } from "@/components/ui/card"
+import { BrandSpinner } from "@/components/ui/brand-spinner"
+import {
+  UserPlus2,
+  Plus,
+  CheckCircle2,
+  Circle,
+  ClipboardList,
+} from "lucide-react"
+import { ProtectedRoute } from "@/components/auth/protected-route-v2"
+
+// ── Types ──────────────────────────────────────────────────────────────────────
+
+interface OnboardingTask {
+  id: string
+  title: string
+  category: string
+  completedAt: string | null
+  dueDate: string | null
+  notes: string | null
+  assignedTo?: { firstName: string; lastName: string } | null
+}
+
+interface OnboardingProcess {
+  id: string
+  status: string
+  startDate: string
+  targetDate: string | null
+  notes: string | null
+  createdAt: string
+  employee: {
+    id: string
+    firstName: string
+    lastName: string
+    email: string
+    department?: { name: string } | null
+    position?: { title: string } | null
+  }
+  initiatedBy: { firstName: string; lastName: string }
+  tasks: OnboardingTask[]
+}
+
+// ── Constants ──────────────────────────────────────────────────────────────────
+
+const CATEGORY_COLORS: Record<string, string> = {
+  IT: "bg-blue-100 text-blue-800 border-blue-200",
+  HR: "bg-green-100 text-green-800 border-green-200",
+  FINANCE: "bg-amber-100 text-amber-800 border-amber-200",
+  MANAGER: "bg-purple-100 text-purple-800 border-purple-200",
+  LEGAL: "bg-rose-100 text-rose-800 border-rose-200",
+  GENERAL: "bg-slate-100 text-slate-800 border-slate-200",
+}
+
+const STATUS_COLORS: Record<string, string> = {
+  PENDING: "bg-yellow-100 text-yellow-800 border-yellow-200",
+  IN_PROGRESS: "bg-blue-100 text-blue-800 border-blue-200",
+  COMPLETED: "bg-green-100 text-green-800 border-green-200",
+  CANCELLED: "bg-muted text-muted-foreground border-border",
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  PENDING: "Pending",
+  IN_PROGRESS: "In Progress",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+}
+
+function fmtDate(iso: string) {
+  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
+}
+
+// ── Process Detail Panel ───────────────────────────────────────────────────────
+
+function ProcessDetail({
+  process,
+  onTaskToggle,
+  onStatusChange,
+  isHrAdmin,
+}: {
+  process: OnboardingProcess
+  onTaskToggle: (taskId: string) => void
+  onStatusChange: (id: string, status: string) => void
+  isHrAdmin: boolean
+}) {
+  const tasksByCategory = (process.tasks || []).reduce<Record<string, OnboardingTask[]>>((acc, t) => {
+    if (!acc[t.category]) acc[t.category] = []
+    acc[t.category].push(t)
+    return acc
+  }, {})
+
+  const completedCount = (process.tasks || []).filter((t) => t.completedAt).length
+  const totalCount = (process.tasks || []).length
+  const progressPct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0
+
+  return (
+    <div className="space-y-4">
+      {/* Header */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="font-semibold text-lg">
+            {process.employee?.firstName} {process.employee?.lastName}
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            {process.employee?.email}
+            {process.employee?.department && ` · ${process.employee.department.name}`}
+            {process.employee?.position && ` · ${process.employee.position.title}`}
+          </p>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Start date: <span className="font-medium text-foreground">{fmtDate(process.startDate)}</span>
+            {process.targetDate && (
+              <> · Target: <span className="font-medium text-foreground">{fmtDate(process.targetDate)}</span></>
+            )}
+          </p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Badge className={`border text-xs ${STATUS_COLORS[process.status] ?? "bg-muted text-muted-foreground"}`}>
+            {STATUS_LABELS[process.status] ?? process.status}
+          </Badge>
+          {isHrAdmin && process.status === "IN_PROGRESS" && (
+            <Button size="sm" variant="outline" onClick={() => onStatusChange(process.id, "COMPLETED")}>
+              Mark Complete
+            </Button>
+          )}
+          {isHrAdmin && process.status === "IN_PROGRESS" && (
+            <Button size="sm" variant="outline" onClick={() => onStatusChange(process.id, "CANCELLED")}>
+              Cancel
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Progress */}
+      <div className="space-y-1">
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-muted-foreground">Checklist progress</span>
+          <span className="font-medium">{completedCount}/{totalCount} tasks</span>
+        </div>
+        <div className="h-2 rounded-full bg-muted overflow-hidden">
+          <div
+            className="h-full bg-primary rounded-full transition-all"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+      </div>
+
+      {/* Tasks by category */}
+      {Object.entries(tasksByCategory).map(([cat, tasks]) => (
+        <div key={cat}>
+          <div className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium mb-2 ${CATEGORY_COLORS[cat] ?? "bg-muted text-muted-foreground border-border"}`}>
+            {cat}
+          </div>
+          <div className="space-y-1.5">
+            {tasks.map((task) => (
+              <button
+                key={task.id}
+                type="button"
+                disabled={process.status === "COMPLETED" || process.status === "CANCELLED"}
+                className="flex w-full items-center gap-3 p-2.5 rounded-lg border border-border hover:bg-muted/40 transition-colors text-left disabled:opacity-60 disabled:cursor-not-allowed"
+                onClick={() => onTaskToggle(task.id)}
+              >
+                {task.completedAt ? (
+                  <CheckCircle2 className="h-4 w-4 text-green-600 flex-shrink-0" />
+                ) : (
+                  <Circle className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                )}
+                <span className={`text-sm flex-1 ${task.completedAt ? "line-through text-muted-foreground" : ""}`}>
+                  {task.title}
+                </span>
+                {task.completedAt && (
+                  <span className="text-xs text-muted-foreground">{fmtDate(task.completedAt)}</span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+
+      {process.notes && (
+        <div className="rounded-lg border border-border p-3">
+          <p className="text-xs text-muted-foreground font-medium mb-1">Notes</p>
+          <p className="text-sm">{process.notes}</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── Main component ─────────────────────────────────────────────────────────────
+
+function OnboardingContent() {
+  const user = useUser()
+  const isHrAdmin = user?.role === "ADMIN" || user?.role === "HR"
+  const isManager = user?.role === "MANAGER"
+
+  const [processes, setProcesses] = useState<OnboardingProcess[]>([])
+  const [loading, setLoading] = useState(true)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [employees, setEmployees] = useState<{ id: string; firstName: string; lastName: string }[]>([])
+
+  const [newOpen, setNewOpen] = useState(false)
+  const [form, setForm] = useState({ userId: "", startDate: "", targetDate: "", notes: "" })
+  const [submitting, setSubmitting] = useState(false)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const r = await apiClient.listOnboardingProcesses()
+      if (r.success) setProcesses(Array.isArray(r.data) ? r.data as OnboardingProcess[] : [])
+      else toast.error(r.message || "Could not load onboarding data")
+    } catch {
+      toast.error("Could not load onboarding data")
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { void load() }, [load])
+
+  useEffect(() => {
+    if (loading || processes.length !== 1 || selectedId !== null) return
+    setSelectedId(processes[0].id)
+  }, [loading, processes, selectedId])
+
+  useEffect(() => {
+    if (!isHrAdmin) return
+    void apiClient.getEmployees({ limit: 200 }).then((r) => {
+      if (r.success && Array.isArray(r.data)) {
+        setEmployees(r.data.map((u: any) => ({ id: u.id, firstName: u.firstName, lastName: u.lastName })))
+      }
+    })
+  }, [isHrAdmin])
+
+  async function handleCreate(e: React.FormEvent) {
+    e.preventDefault()
+    setSubmitting(true)
+    try {
+      const r = await apiClient.initiateOnboarding({
+        userId: form.userId,
+        startDate: form.startDate,
+        targetDate: form.targetDate || undefined,
+        notes: form.notes || undefined,
+      })
+      if (r.success) {
+        toast.success("Onboarding initiated")
+        setNewOpen(false)
+        setForm({ userId: "", startDate: "", targetDate: "", notes: "" })
+        await load()
+        setSelectedId((r.data as any).id)
+      } else {
+        toast.error(r.message || "Failed to initiate onboarding")
+      }
+    } catch {
+      toast.error("Failed to initiate onboarding")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleTaskToggle(taskId: string) {
+    try {
+      const r = await apiClient.toggleOnboardingTask(taskId)
+      if (r.success) {
+        setProcesses((prev) =>
+          prev.map((p) => ({
+            ...p,
+            tasks: (p.tasks ?? []).map((t) =>
+              t.id === taskId ? { ...t, completedAt: (r.data as any).completedAt } : t
+            ),
+          }))
+        )
+        // Refresh to catch auto-status change
+        void load()
+      }
+    } catch {
+      toast.error("Failed to update task")
+    }
+  }
+
+  async function handleStatusChange(id: string, status: string) {
+    try {
+      const r = await apiClient.updateOnboardingStatus(id, status)
+      if (r.success) {
+        toast.success("Status updated")
+        await load()
+      }
+    } catch {
+      toast.error("Failed to update status")
+    }
+  }
+
+  const selected = processes.find((p) => p.id === selectedId)
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <BrandSpinner />
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <UserPlus2 className="h-5 w-5 text-primary" />
+            <h1 className="text-xl font-semibold">Onboarding</h1>
+          </div>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            {isHrAdmin
+              ? "Manage new hire onboarding checklists and track completion."
+              : isManager
+                ? "Track onboarding progress for your new team members."
+                : "Your onboarding checklist — complete each task to get fully set up."}
+          </p>
+        </div>
+        {isHrAdmin && (
+          <Button onClick={() => setNewOpen(true)}>
+            <Plus className="h-4 w-4 mr-2" />
+            Start Onboarding
+          </Button>
+        )}
+      </div>
+
+      {processes.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border rounded-xl text-center">
+          <UserPlus2 className="h-10 w-10 text-muted-foreground/30 mb-3" />
+          <p className="text-sm font-medium text-muted-foreground">No onboarding processes</p>
+          {isHrAdmin ? (
+            <p className="text-xs text-muted-foreground mt-1">
+              Start an onboarding when a new hire joins.
+            </p>
+          ) : isManager ? (
+            <p className="text-xs text-muted-foreground mt-1">
+              No active onboarding for your direct reports.
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground mt-1">
+              No onboarding process yet. HR will set one up for you.
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Process list */}
+          <div className="space-y-2">
+            {processes.map((p) => {
+              const completed = (p.tasks || []).filter((t) => t.completedAt).length
+              const total = (p.tasks || []).length
+              const isActive = p.id === selectedId
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setSelectedId(isActive ? null : p.id)}
+                  className={`w-full text-left p-3 rounded-xl border transition-colors ${isActive ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40"}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium truncate">
+                        {p.employee?.firstName} {p.employee?.lastName}
+                      </p>
+                      {p.employee?.position && (
+                        <p className="text-xs text-muted-foreground truncate">{p.employee.position.title}</p>
+                      )}
+                      <p className="text-xs text-muted-foreground">Started: {fmtDate(p.startDate)}</p>
+                    </div>
+                    <Badge className={`border text-[10px] shrink-0 ${STATUS_COLORS[p.status] ?? "bg-muted text-muted-foreground"}`}>
+                      {STATUS_LABELS[p.status] ?? p.status}
+                    </Badge>
+                  </div>
+                  {total > 0 && (
+                    <div className="mt-2 flex items-center gap-2">
+                      <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-primary rounded-full"
+                          style={{ width: `${Math.round((completed / total) * 100)}%` }}
+                        />
+                      </div>
+                      <span className="text-[10px] text-muted-foreground">{completed}/{total}</span>
+                    </div>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Process detail */}
+          <div className="lg:col-span-2">
+            {selected ? (
+              <Card>
+                <CardContent className="p-5">
+                  <ProcessDetail
+                    process={selected}
+                    onTaskToggle={handleTaskToggle}
+                    onStatusChange={handleStatusChange}
+                    isHrAdmin={isHrAdmin}
+                  />
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="flex items-center justify-center h-48 border border-dashed border-border rounded-xl text-center">
+                <div>
+                  <ClipboardList className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
+                  <p className="text-sm text-muted-foreground">Select a process to view details</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Initiate dialog */}
+      <Dialog open={newOpen} onOpenChange={setNewOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Start Onboarding</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleCreate} className="space-y-4">
+            <div className="space-y-2">
+              <Label>Employee</Label>
+              <Select value={form.userId} onValueChange={(v) => setForm((f) => ({ ...f, userId: v }))}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select employee" />
+                </SelectTrigger>
+                <SelectContent>
+                  {employees.map((e) => (
+                    <SelectItem key={e.id} value={e.id}>
+                      {e.firstName} {e.lastName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Start Date</Label>
+              <Input
+                type="date"
+                value={form.startDate}
+                onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value }))}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Target Completion Date (optional)</Label>
+              <Input
+                type="date"
+                value={form.targetDate}
+                onChange={(e) => setForm((f) => ({ ...f, targetDate: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Notes (optional)</Label>
+              <Textarea
+                rows={3}
+                value={form.notes}
+                onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
+                placeholder="Any additional context for the new hire…"
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setNewOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={submitting || !form.userId || !form.startDate}
+              >
+                {submitting ? "Starting…" : "Start Onboarding"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+export default function OnboardingPage() {
+  return (
+    <ProtectedRoute>
+      <OnboardingContent />
+    </ProtectedRoute>
+  )
+}

@@ -1,0 +1,139 @@
+import { Router } from 'express';
+import type { Request, Response } from 'express';
+import { body, param } from 'express-validator';
+import { authenticateToken, requireEmployee, requireHR } from '../middleware/auth';
+import { UserRole } from '../types';
+import { validateRequest } from '../middleware/validation';
+import { getDb } from '../utils/getDb';
+import { logApiError } from '../lib/logger';
+import { successResponse, errorResponse } from '../utils/response';
+import { OnboardingService } from '../services/onboardingService';
+
+const router = Router();
+const svc = new OnboardingService();
+
+router.use(authenticateToken);
+
+// List: HR/Admin — all; Manager — direct reports; Employee — own process.
+router.get(
+  '/',
+  requireEmployee,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const role = req.user!.role;
+      const r =
+        role === UserRole.ADMIN || role === UserRole.HR
+          ? await svc.list(getDb(req))
+          : role === UserRole.MANAGER
+            ? await svc.listForManager(req.user!.userId, getDb(req))
+            : await svc.listForEmployee(req.user!.userId, getDb(req));
+      res.json(successResponse(r.data, r.message));
+    } catch (err) {
+      logApiError(req, 'onboarding.GET_list', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+router.get(
+  '/:id',
+  param('id').notEmpty(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const r = await svc.getById(req.params['id'] as string, getDb(req));
+      if (!r.success) {
+        res.status(404).json(errorResponse(r.message));
+        return;
+      }
+      const row = r.data as { userId: string; employee: { managerId: string | null } };
+      const isHr = req.user!.role === UserRole.ADMIN || req.user!.role === UserRole.HR;
+      const isSelf = row.userId === req.user!.userId;
+      const isManager =
+        req.user!.role === UserRole.MANAGER && row.employee?.managerId === req.user!.userId;
+      if (!isHr && !isSelf && !isManager) {
+        res.status(403).json(errorResponse('Access denied'));
+        return;
+      }
+      res.json(successResponse(r.data, r.message));
+    } catch (err) {
+      logApiError(req, 'onboarding.GET_by_id', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+router.post(
+  '/',
+  requireHR,
+  body('userId').notEmpty().withMessage('userId is required'),
+  body('startDate').isISO8601().withMessage('startDate must be a valid date'),
+  body('targetDate').optional().isISO8601().withMessage('targetDate must be a valid date'),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { userId, startDate, targetDate, notes } = req.body;
+      const r = await svc.initiate(
+        {
+          userId,
+          initiatedById: req.user!.userId,
+          startDate: new Date(startDate),
+          targetDate: targetDate ? new Date(targetDate) : undefined,
+          notes,
+        },
+        getDb(req),
+      );
+      res.status(r.success ? 201 : 400).json(
+        r.success ? successResponse(r.data, r.message) : errorResponse(r.message),
+      );
+    } catch (err) {
+      logApiError(req, 'onboarding.POST_initiate', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+router.patch(
+  '/:id/status',
+  requireHR,
+  param('id').notEmpty(),
+  body('status').isIn(['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']).withMessage('Invalid status'),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const r = await svc.updateStatus(req.params['id'] as string, req.body.status, getDb(req));
+      res.status(r.success ? 200 : 404).json(
+        r.success ? successResponse(r.data, r.message) : errorResponse(r.message),
+      );
+    } catch (err) {
+      logApiError(req, 'onboarding.PATCH_status', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+router.patch(
+  '/tasks/:taskId/toggle',
+  param('taskId').notEmpty(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const r = await svc.toggleTask(req.params['taskId'] as string, getDb(req), {
+        userId: req.user!.userId,
+        role: req.user!.role,
+      });
+      if (!r.success && r.message === 'Access denied') {
+        res.status(403).json(errorResponse(r.message));
+        return;
+      }
+      res.status(r.success ? 200 : 404).json(
+        r.success ? successResponse(r.data, r.message) : errorResponse(r.message),
+      );
+    } catch (err) {
+      logApiError(req, 'onboarding.PATCH_task_toggle', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
+export default router;

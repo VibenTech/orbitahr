@@ -267,6 +267,35 @@ enum BenefitType {
   OTHER
 }
 
+enum BadgeType {
+  INNOVATION
+  TEAMWORK
+  LEADERSHIP
+  EXCELLENCE
+  MENTORSHIP
+  CUSTOMER_FOCUS
+  PROBLEM_SOLVER
+  RISING_STAR
+  ABOVE_AND_BEYOND
+  CULTURE_CHAMPION
+}
+
+enum OnboardingStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum OnboardingTaskCategory {
+  IT
+  HR
+  FINANCE
+  MANAGER
+  LEGAL
+  GENERAL
+}
+
 enum EnrollmentStatus {
   ACTIVE
   WAIVED
@@ -449,6 +478,11 @@ model User {
   offboardingProcess    OffboardingProcess?    @relation("OffboardingEmployee")
   initiatedOffboardings OffboardingProcess[]   @relation("OffboardingInitiator")
   assignedOffboardingTasks OffboardingTask[]   @relation("OffboardingTaskAssignee")
+  onboardingProcess     OnboardingProcess?     @relation("OnboardingEmployee")
+  initiatedOnboardings  OnboardingProcess[]    @relation("OnboardingInitiator")
+  assignedOnboardingTasks OnboardingTask[]     @relation("OnboardingTaskAssignee")
+  recognitionsGiven     Recognition[]          @relation("RecognitionFrom")
+  recognitionsReceived  Recognition[]          @relation("RecognitionTo")
   conductedExitInterviews ExitInterview[]      @relation("ExitInterviewConductor")
   benefitEnrollments    BenefitEnrollment[]
   pushSubscriptions     PushSubscription[]
@@ -1566,4 +1600,55 @@ model BenefitEnrollment {
   @@unique([userId, planId])
   @@index([userId])
   @@map("benefit_enrollments")
+}
+
+model Recognition {
+  id         String    @id @default(uuid())
+  fromUserId String    @map("from_user_id")
+  toUserId   String    @map("to_user_id")
+  badge      BadgeType
+  message    String    @db.Text
+  isPublic   Boolean   @default(true) @map("is_public")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  fromUser   User      @relation("RecognitionFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser     User      @relation("RecognitionTo", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@index([toUserId])
+  @@index([fromUserId])
+  @@index([createdAt])
+  @@map("recognitions")
+}
+
+model OnboardingProcess {
+  id            String           @id @default(uuid())
+  userId        String           @unique @map("user_id")
+  initiatedById String           @map("initiated_by_id")
+  startDate     DateTime         @map("start_date")
+  targetDate    DateTime?        @map("target_date")
+  status        OnboardingStatus @default(PENDING)
+  notes         String?          @db.Text
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
+  employee      User             @relation("OnboardingEmployee", fields: [userId], references: [id], onDelete: Cascade)
+  initiatedBy   User             @relation("OnboardingInitiator", fields: [initiatedById], references: [id])
+  tasks         OnboardingTask[]
+
+  @@map("onboarding_processes")
+}
+
+model OnboardingTask {
+  id           String                 @id @default(uuid())
+  processId    String                 @map("process_id")
+  title        String
+  category     OnboardingTaskCategory
+  assignedToId String?                @map("assigned_to_id")
+  completedAt  DateTime?              @map("completed_at")
+  dueDate      DateTime?              @map("due_date")
+  notes        String?                @db.Text
+  createdAt    DateTime               @default(now()) @map("created_at")
+  process      OnboardingProcess      @relation(fields: [processId], references: [id], onDelete: Cascade)
+  assignedTo   User?                  @relation("OnboardingTaskAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  @@index([processId])
+  @@map("onboarding_tasks")
 }
