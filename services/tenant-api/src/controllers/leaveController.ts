@@ -88,7 +88,7 @@ export class LeaveController {
       const filters: LeaveFilters = {
         userId: req.user!.role === 'EMPLOYEE' ? req.user!.userId : req.query.userId as string,
         managerId: req.query.managerId as string,
-        leaveTypeId: req.query.type as any,
+        leaveTypeId: req.query.leaveType as any,
         status: req.query.status as any,
         dateFrom: req.query.dateFrom ? new Date(req.query.dateFrom as string) : undefined,
         dateTo: req.query.dateTo ? new Date(req.query.dateTo as string) : undefined,

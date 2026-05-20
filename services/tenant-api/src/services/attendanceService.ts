@@ -333,22 +333,6 @@ export class AttendanceService {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
 
-      // Check if user exists and is active
-      const user = await db.user.findFirst({
-        where: {
-          id: userId,
-          isActive: true
-        }
-      });
-
-      if (!user) {
-        return {
-          success: false,
-          message: 'User not found or inactive'
-        };
-      }
-
-      // Check if already checked in today
       const endOfDay = new Date(today);
       endOfDay.setHours(23, 59, 59, 999);
 
@@ -471,21 +455,6 @@ export class AttendanceService {
     try {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
-
-      // Check if user exists and is active
-      const user = await db.user.findFirst({
-        where: {
-          id: userId,
-          isActive: true
-        }
-      });
-
-      if (!user) {
-        return {
-          success: false,
-          message: 'User not found or inactive'
-        };
-      }
 
       // Find today's attendance record
       const endOfDay = new Date(today);

@@ -154,28 +154,52 @@ export function useNotificationStream() {
   const queryClient = useQueryClient()
 
   useEffect(() => {
-    const es = new EventSource('/api/notifications/stream')
+    let es: EventSource | null = null
+    let retryDelay = 3000
+    let retryTimer: ReturnType<typeof setTimeout> | null = null
+    let destroyed = false
 
-    es.onmessage = (event) => {
-      try {
-        const { count } = JSON.parse(event.data) as { count: number }
-        const cached = queryClient.getQueryData<Record<string, unknown>[]>(dashboardKeys.notifications())
-        const cachedUnread = Array.isArray(cached)
-          ? cached.filter((n: any) => !n.isRead).length
-          : -1
-        if (count > cachedUnread) {
-          const newCount = count - Math.max(0, cachedUnread)
-          toast(`${newCount} new notification${newCount > 1 ? 's' : ''}`, {
-            description: 'Click the bell icon to view your notifications.',
-          })
-          queryClient.invalidateQueries({ queryKey: dashboardKeys.notifications() })
+    function connect() {
+      if (destroyed) return
+      es = new EventSource('/api/notifications/stream')
+
+      es.onmessage = (event) => {
+        retryDelay = 3000 // reset backoff on successful message
+        try {
+          const { count } = JSON.parse(event.data) as { count: number }
+          const cached = queryClient.getQueryData<Record<string, unknown>[]>(dashboardKeys.notifications())
+          const cachedUnread = Array.isArray(cached)
+            ? cached.filter((n: any) => !n.isRead).length
+            : -1
+          if (count > cachedUnread) {
+            const newCount = count - Math.max(0, cachedUnread)
+            toast(`${newCount} new notification${newCount > 1 ? 's' : ''}`, {
+              description: 'Click the bell icon to view your notifications.',
+            })
+            queryClient.invalidateQueries({ queryKey: dashboardKeys.notifications() })
+          }
+        } catch { /* ignore malformed messages */ }
+      }
+
+      es.onerror = () => {
+        es?.close()
+        es = null
+        if (!destroyed) {
+          retryTimer = setTimeout(() => {
+            retryDelay = Math.min(retryDelay * 2, 60_000)
+            connect()
+          }, retryDelay)
         }
-      } catch { /* ignore malformed messages */ }
+      }
     }
 
-    es.onerror = () => { es.close() }
+    connect()
 
-    return () => { es.close() }
+    return () => {
+      destroyed = true
+      if (retryTimer) clearTimeout(retryTimer)
+      es?.close()
+    }
   }, [queryClient])
 }
 

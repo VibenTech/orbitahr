@@ -1,5 +1,6 @@
 import { PrismaClient, Prisma } from '@prisma/tenant-client';
 import { ensureResendSuccess } from '../lib/resend-result';
+import { config } from '../config/server';
 import type { ApiResponse, PaginatedResponse } from '../types';
 import { NotificationService } from './notificationService';
 
@@ -919,7 +920,7 @@ export class PayrollService {
 
       // Send emails to all employees
       const { Resend } = await import('resend');
-      const resend = new Resend(process.env.RESEND_API_KEY);
+      const resend = new Resend(config.resendApiKey);
 
       const { payslipMonthName, buildPayslipStatementEmailHtml } = await import('./payslipStatementEmailHtml');
       const monthName = payslipMonthName(targetMonth);
@@ -948,7 +949,7 @@ export class PayrollService {
           );
           const emailResult = await Promise.race([
             resend.emails.send({
-              from: process.env.RESEND_FROM_EMAIL || 'noreply@worksyncpro.systems',
+              from: config.resendFromEmail,
               to: payroll.user.email,
               subject: subject,
               html: emailHtml,
@@ -962,13 +963,16 @@ export class PayrollService {
         })
       );
 
-      for (const result of emailResults) {
+      for (let i = 0; i < emailResults.length; i++) {
+        const result = emailResults[i]!;
         if (result.status === 'fulfilled') {
           emailsSent++;
         } else {
           emailsFailed++;
+          const email = processedPayrolls[i]?.user?.email ?? 'unknown';
+          failedEmails.push(email);
           const errorMessage = result.reason instanceof Error ? result.reason.message : 'Unknown error';
-          console.error(`Failed to send payroll email: ${errorMessage}`);
+          console.error(`Failed to send payroll email to ${email}: ${errorMessage}`);
         }
       }
 
