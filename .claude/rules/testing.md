@@ -2,6 +2,23 @@
 
 Applies to: `**/*.test.ts`, `**/*.spec.ts`
 
+## TypeScript Check — Mandatory After Every Code Change
+
+After making **any** code changes in `services/tenant-api` or `apps/tenant-web`, always run the TypeScript compiler before committing:
+
+```bash
+# tenant-api
+cd services/tenant-api && bunx tsc --noEmit
+
+# tenant-web
+cd apps/tenant-web && bunx tsc --noEmit
+```
+
+- Run the check for **whichever service(s) you touched**.
+- Fix every error before moving on — never leave a red tsc output.
+- If a model was changed in `packages/prisma-tenant/schema.prisma` but the Prisma client hasn't been regenerated yet, cast through `(db as any)` or a local `xModel(db): any` helper (see `holidayService.ts` for the pattern) to keep the build green.
+- This rule applies even for one-line fixes — tsc is fast, skipping it is not.
+
 ## Backend Testing
 - Use Bun's built-in test runner: `bun test`
 - Test files alongside source or in `__tests__/` directories
