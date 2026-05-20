@@ -57,10 +57,11 @@ export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) 
     )
   }
 
-  if (initError) {
+  // Stale initError can linger if initialize() failed on a pre-login probe but login then succeeded
+  if (initError && (!isAuthenticated || !user)) {
     return (
-      <div className="flex items-center justify-center h-screen">
-        <p className="text-destructive">Session could not be loaded. Please refresh the page.</p>
+      <div className="flex items-center justify-center h-screen px-4">
+        <p className="text-destructive text-center">{initError}</p>
       </div>
     )
   }

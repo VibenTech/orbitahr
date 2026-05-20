@@ -160,10 +160,10 @@ export function NotificationsPopover() {
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        className="w-[min(100vw-2rem,22rem)] p-0 shadow-lg border-border overflow-hidden"
+        className="flex max-h-[min(92vh,32rem)] w-[min(100vw-2rem,22rem)] flex-col overflow-hidden p-0 shadow-lg border-border"
         sideOffset={8}
       >
-        <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2">
           <span className="text-sm font-semibold text-foreground">Notifications</span>
           <div className="flex items-center gap-1">
             {unreadCount > 0 && (
@@ -188,7 +188,11 @@ export function NotificationsPopover() {
           </div>
         </div>
 
-        <ScrollArea className="h-[min(70vh,24rem)]">
+        {/* Explicit height so Radix ScrollArea viewport gets a bounded box (flex parents alone often don't). */}
+        <ScrollArea
+          className="w-full min-h-0 flex-1"
+          style={{ height: "min(72vh, 24rem)", maxHeight: "min(72vh, 24rem)" }}
+        >
           <div className="p-1">
             {isLoading || (isFetching && !rawList) ? (
               <div className="flex items-center justify-center py-12 text-muted-foreground">

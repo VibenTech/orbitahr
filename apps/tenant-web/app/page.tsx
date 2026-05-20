@@ -3,20 +3,15 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useInitialize, useIsAuthenticated, useIsInitialized } from "@/lib/stores/auth-store"
+import { useIsAuthenticated, useIsInitialized } from "@/lib/stores/auth-store"
 import { Button } from "@/components/ui/button"
 import { getTenantDisplayName } from "@/lib/tenant-display-name"
 
 export default function TenantHome() {
   const router = useRouter()
-  const initialize = useInitialize()
   const isAuthenticated = useIsAuthenticated()
   const isInitialized = useIsInitialized()
   const [tenantName, setTenantName] = useState("WorkSyncPro")
-
-  useEffect(() => {
-    initialize()
-  }, [initialize])
 
   useEffect(() => {
     if (!isInitialized) return

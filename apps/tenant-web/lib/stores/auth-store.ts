@@ -57,7 +57,8 @@ export const useAuthStore = create<AuthState>()(
       initError: null,
 
       login: async (email: string, password: string, slug?: string) => {
-        set({ isLoading: true })
+        // Clear stale probe errors from initialize() (e.g. 401 on /profile before login)
+        set({ isLoading: true, initError: null })
 
         try {
           const response = await apiClient.login(email, password, slug)
@@ -74,6 +75,7 @@ export const useAuthStore = create<AuthState>()(
               user,
               isLoading: false,
               isAuthenticated: true,
+              initError: null,
             })
             return true
           } else {
@@ -81,6 +83,7 @@ export const useAuthStore = create<AuthState>()(
               user: null,
               isLoading: false,
               isAuthenticated: false,
+              initError: null,
             })
             throw new Error(response.message || 'Login failed')
           }
@@ -89,6 +92,7 @@ export const useAuthStore = create<AuthState>()(
             user: null,
             isLoading: false,
             isAuthenticated: false,
+            initError: null,
           })
           if (error instanceof Error) {
             throw error
@@ -113,6 +117,7 @@ export const useAuthStore = create<AuthState>()(
             user: null,
             isLoading: false,
             isAuthenticated: false,
+            initError: null,
           })
         }
       },
@@ -163,14 +168,19 @@ export const useAuthStore = create<AuthState>()(
 
       initialize: async () => {
         set({ initError: null })
-        const { user } = get()
 
-        try {
-          // The httpOnly cookie is invisible to JS, so we always probe the
-          // server for session validity. /api/auth/profile returns 401 when
-          // unauthenticated and the proxy clears any stale state.
-          if (!user) {
+        const finishAnonymous = (authenticated: boolean) => {
+          set({ isAuthenticated: authenticated, isInitialized: true })
+        }
+
+        /** Cookie/session probe when we have no user in memory yet. Never sets initError — 401 and network errors are expected here (e.g. on /login). */
+        const probeSessionWithoutUser = async () => {
+          try {
             const response = await apiClient.getProfile()
+            if (get().user) {
+              finishAnonymous(true)
+              return
+            }
             if (response.success && response.data) {
               set({
                 user: response.data,
@@ -179,40 +189,57 @@ export const useAuthStore = create<AuthState>()(
               })
               return
             }
-            set({ isAuthenticated: false, isInitialized: true })
-            return
+            finishAnonymous(false)
+          } catch {
+            if (get().user) {
+              finishAnonymous(true)
+              return
+            }
+            finishAnonymous(false)
           }
+        }
 
-          const isValid = await get().verifyToken()
-          if (!isValid) {
+        /** We already have a user object (this tab); validate cookie and refresh profile. */
+        const refreshSessionWithUser = async () => {
+          try {
+            const isValid = await get().verifyToken()
+            if (!isValid) {
+              set({
+                user: null,
+                isAuthenticated: false,
+                isInitialized: true,
+              })
+              return
+            }
+
+            const profile = await apiClient.getProfile()
+            if (profile.success && profile.data) {
+              set({
+                user: profile.data,
+                isAuthenticated: true,
+                isInitialized: true,
+              })
+            } else {
+              set({ isInitialized: true })
+            }
+          } catch {
             set({
               user: null,
               isAuthenticated: false,
               isInitialized: true,
+              initError: 'Session could not be loaded. Please refresh the page.',
             })
-            return
+            if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
+              redirectToLogin()
+            }
           }
+        }
 
-          const profile = await apiClient.getProfile()
-          if (profile.success && profile.data) {
-            set({
-              user: profile.data,
-              isAuthenticated: true,
-              isInitialized: true,
-            })
-          }
-        } catch {
-          // Session expired or network error — the 401 handler in ApiClient
-          // already called redirectToLogin(), so just clear state silently.
-          set({
-            user: null,
-            isAuthenticated: false,
-            isInitialized: true,
-            initError: 'Session could not be loaded. Please refresh the page.',
-          })
-          if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
-            redirectToLogin()
-          }
+        const { user } = get()
+        if (!user) {
+          await probeSessionWithoutUser()
+        } else {
+          await refreshSessionWithUser()
         }
       },
 
