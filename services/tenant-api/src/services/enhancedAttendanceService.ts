@@ -551,12 +551,12 @@ export class EnhancedAttendanceService {
 
   // Check if a date is a holiday
   private async isHoliday(date: Date, db: PrismaClient): Promise<boolean> {
-    const holiday = await db.publicHoliday.findFirst({
+    const dayStart = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+    const dayEnd = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1)
+    const holiday = await (db as any).publicHoliday.findFirst({
       where: {
-        date: {
-          gte: new Date(date.getFullYear(), date.getMonth(), date.getDate()),
-          lt: new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1)
-        }
+        startDate: { lt: dayEnd },
+        endDate: { gte: dayStart },
       }
     })
 
