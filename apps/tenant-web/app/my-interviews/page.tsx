@@ -120,7 +120,7 @@ function getStatusBadge(status: Interview["status"]) {
     case "CANCELLED":   return <Badge className="bg-gray-100 text-gray-700 border-gray-200">Cancelled</Badge>
     case "RESCHEDULED": return <Badge className="bg-violet-100 text-violet-800 border-violet-200">Rescheduled</Badge>
     case "NO_SHOW":     return <Badge className="bg-red-100 text-red-800 border-red-200">No-show</Badge>
-    default:            return <Badge variant="outline">{status.replace(/_/g, " ")}</Badge>
+    default:            return <Badge variant="outline">{(status as string).replace(/_/g, " ")}</Badge>
   }
 }
 
@@ -713,7 +713,7 @@ function MyInterviewsContent() {
 
 export default function MyInterviewsPage() {
   return (
-    <ProtectedRoute allowedRoles={["ADMIN", "HR", "MANAGER", "EMPLOYEE"]}>
+    <ProtectedRoute requiredRole={["ADMIN", "HR", "MANAGER", "EMPLOYEE"]}>
       <MyInterviewsContent />
     </ProtectedRoute>
   )

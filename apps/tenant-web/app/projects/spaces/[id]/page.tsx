@@ -522,7 +522,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
             </div>
             <div className="space-y-2">
               <Label htmlFor="edit-project-status">Status</Label>
-              <Select value={editStatus} onValueChange={setEditStatus} modal={false}>
+              <Select value={editStatus} onValueChange={setEditStatus}>
                 <SelectTrigger id="edit-project-status">
                   <SelectValue placeholder="Select status" />
                 </SelectTrigger>

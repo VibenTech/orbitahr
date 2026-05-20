@@ -38,6 +38,7 @@ export interface User {
   role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
   permissions: string[];
   avatar?: string;
+  avatarUrl?: string;
   departmentId?: string;
   positionId?: string;
   phone?: string;
@@ -53,6 +54,12 @@ export interface User {
   workingHours?: number;
   basicSalary?: number;
   salary?: number;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  emergencyContactRelation?: string;
+  bankAccountNumber?: string;
+  bankName?: string;
+  bankBranchCode?: string;
   allowances?: Array<{
     name: string;
     amount: number;

@@ -34,6 +34,7 @@ export function useEmployees(query: {
   department?: string
   role?: string
   status?: string
+  manager?: string
 } = {}) {
   const { status, department, role, ...rest } = query
   const roleFilter = parseEmployeeRoleFilter(role)

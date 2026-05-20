@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { type ReactElement, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import {
   CheckCircle2,
@@ -47,7 +47,7 @@ const COLOR_MAP: Record<string, string> = {
   orange: "#f97316", red: "#ef4444", purple: "#8B8FC7", pink: "#ec4899",
 }
 
-const statusIcon: Record<UiStatus, JSX.Element> = {
+const statusIcon: Record<UiStatus, ReactElement> = {
   todo:          <Circle      className="h-4 w-4" style={{ color: "#8B8FC7" }} />,
   "in-progress": <Clock       className="h-4 w-4" style={{ color: "#4EADD5" }} />,
   review:        <Eye         className="h-4 w-4" style={{ color: "#D4A843" }} />,
@@ -230,7 +230,7 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
                 className="h-4 w-4 cursor-pointer"
               />
               <div className="flex min-w-0 items-center gap-3 cursor-pointer" onClick={() => setSelectedTask(task)}>
-                {statusIcon[task.statusUi]}
+                {statusIcon[task.statusUi as UiStatus]}
                 <div className="min-w-0">
                   <div className="truncate text-sm font-medium text-foreground">{task.title}</div>
                   <div className="mt-0.5 flex items-center gap-2">
@@ -248,9 +248,9 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
               <div className="flex items-center">
                 <span
                   className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium"
-                  style={{ backgroundColor: STATUS_BG[task.statusUi], color: STATUS_FG[task.statusUi] }}
+                  style={{ backgroundColor: STATUS_BG[task.statusUi as UiStatus], color: STATUS_FG[task.statusUi as UiStatus] }}
                 >
-                  {statusLabel[task.statusUi]}
+                  {statusLabel[task.statusUi as UiStatus]}
                 </span>
               </div>
 

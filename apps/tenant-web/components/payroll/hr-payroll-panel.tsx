@@ -311,7 +311,7 @@ export function HRPayrollPanel() {
       p.netSalary,
       p.status,
     ])
-    const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n')
+    const csv = [headers.join(','), ...rows.map((r: unknown[]) => r.join(','))].join('\n')
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
     const a = document.createElement('a')
     a.href = url

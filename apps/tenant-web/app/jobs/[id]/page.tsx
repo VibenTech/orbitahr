@@ -231,7 +231,7 @@ export default function JobDetailPage() {
 
   const filteredApplications = useMemo(() => {
     if (!job) return []
-    const applications = ((job as Record<string, unknown>).applications ?? []) as JobApplication[]
+    const applications = ((job as unknown as Record<string, unknown>).applications ?? []) as JobApplication[]
     const needle = appSearch.trim().toLowerCase()
     return applications.filter((a) => {
       const matchPipe =
@@ -559,8 +559,8 @@ export default function JobDetailPage() {
 
   // Ensure job has the required properties with fallbacks.
   // getJobById historically omitted _count; derive from loaded arrays when missing.
-  const applications = ((job as Record<string, unknown>).applications ?? []) as JobApplication[]
-  const interviews = ((job as Record<string, unknown>).interviews ?? []) as Interview[]
+  const applications = ((job as unknown as Record<string, unknown>).applications ?? []) as JobApplication[]
+  const interviews = ((job as unknown as Record<string, unknown>).interviews ?? []) as Interview[]
   const apiCount = job._count
   const jobWithDefaults = {
     ...job,

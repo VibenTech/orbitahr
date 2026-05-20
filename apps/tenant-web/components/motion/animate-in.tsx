@@ -52,7 +52,7 @@ const staggerContainer = {
 
 const staggerItem = {
   hidden: { opacity: 0, y: 20 },
-  show: { opacity: 1, y: 0, transition: { ease: [0.21, 0.47, 0.32, 0.98], duration: 0.4 } },
+  show: { opacity: 1, y: 0, transition: { ease: [0.21, 0.47, 0.32, 0.98] as [number, number, number, number], duration: 0.4 } },
 }
 
 interface StaggerListProps {

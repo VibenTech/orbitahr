@@ -124,7 +124,7 @@ export default function CreateTestPage() {
 
       // Add questions
       for (const question of questions) {
-        const questionData = {
+        const questionData: Record<string, unknown> = {
           question: question.question,
           type: question.type,
           points: question.points,
