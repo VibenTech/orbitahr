@@ -188,25 +188,31 @@ async function main() {
     data: { managerId: users[0].id }, // Admin as manager
   });
 
-  // Create some sample projects
+  // Sample projects / tasks (fixed ids — safe to re-run seed)
   const projects = await Promise.all([
-    prisma.project.create({
-      data: {
+    prisma.project.upsert({
+      where: { id: 'proj-website-redesign' },
+      update: {},
+      create: {
+        id: 'proj-website-redesign',
         name: 'Website Redesign',
         description: 'Complete redesign of company website',
-        departmentId: departments[0].id, // IT
-        createdById: users[0].id, // Admin
+        departmentId: departments[0].id,
+        createdById: users[0].id,
         budget: 50000,
         startDate: new Date('2024-01-01'),
         endDate: new Date('2024-06-30'),
       },
     }),
-    prisma.project.create({
-      data: {
+    prisma.project.upsert({
+      where: { id: 'proj-sales-campaign' },
+      update: {},
+      create: {
+        id: 'proj-sales-campaign',
         name: 'Sales Campaign Q1',
         description: 'Q1 sales campaign and lead generation',
-        departmentId: departments[2].id, // Sales
-        createdById: users[1].id, // Manager
+        departmentId: departments[2].id,
+        createdById: users[1].id,
         budget: 25000,
         startDate: new Date('2024-01-01'),
         endDate: new Date('2024-03-31'),
@@ -216,10 +222,12 @@ async function main() {
 
   console.log('✅ Projects created:', projects.length);
 
-  // Create some sample tasks
   const tasks = await Promise.all([
-    prisma.task.create({
-      data: {
+    prisma.task.upsert({
+      where: { id: 'task-homepage-design' },
+      update: {},
+      create: {
+        id: 'task-homepage-design',
         title: 'Design new homepage',
         description: 'Create wireframes and mockups for new homepage',
         projectId: projects[0].id,
@@ -227,8 +235,11 @@ async function main() {
         dueDate: new Date('2024-02-15'),
       },
     }),
-    prisma.task.create({
-      data: {
+    prisma.task.upsert({
+      where: { id: 'task-responsive-design' },
+      update: {},
+      create: {
+        id: 'task-responsive-design',
         title: 'Implement responsive design',
         description: 'Make the website responsive for mobile devices',
         projectId: projects[0].id,
@@ -240,125 +251,99 @@ async function main() {
 
   console.log('✅ Tasks created:', tasks.length);
 
-  // Assign tasks to users
   await Promise.all([
-    prisma.taskUser.create({
-      data: {
-        taskId: tasks[0].id,
-        userId: users[3].id, // Employee
-      },
+    prisma.taskUser.upsert({
+      where: { taskId_userId: { taskId: tasks[0].id, userId: users[3].id } },
+      update: {},
+      create: { taskId: tasks[0].id, userId: users[3].id },
     }),
-    prisma.taskUser.create({
-      data: {
-        taskId: tasks[1].id,
-        userId: users[3].id, // Employee
-      },
+    prisma.taskUser.upsert({
+      where: { taskId_userId: { taskId: tasks[1].id, userId: users[3].id } },
+      update: {},
+      create: { taskId: tasks[1].id, userId: users[3].id },
     }),
   ]);
 
   console.log('✅ Task assignments created');
 
-  // Create some sample attendance records
   const today = new Date();
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
+  const todayDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+
+  const attendanceSeed = (
+    userId: string,
+    checkInHour: number,
+    checkInMin: number,
+    checkOut?: { hour: number; min: number },
+  ) =>
+    prisma.attendance.upsert({
+      where: { userId_date: { userId, date: todayDate } },
+      update: {},
+      create: {
+        userId,
+        date: todayDate,
+        checkIn: new Date(
+          today.getFullYear(),
+          today.getMonth(),
+          today.getDate(),
+          checkInHour,
+          checkInMin,
+        ),
+        ...(checkOut
+          ? {
+              checkOut: new Date(
+                today.getFullYear(),
+                today.getMonth(),
+                today.getDate(),
+                checkOut.hour,
+                checkOut.min,
+              ),
+            }
+          : {}),
+        status: 'PRESENT',
+      },
+    });
 
   await Promise.all([
-    prisma.attendance.create({
-      data: {
-        userId: users[0].id,
-        date: today,
-        checkIn: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 9, 0),
-        checkOut: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 17, 0),
-        status: 'PRESENT',
-      },
-    }),
-    prisma.attendance.create({
-      data: {
-        userId: users[1].id,
-        date: today,
-        checkIn: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 8, 30),
-        checkOut: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 17, 30),
-        status: 'PRESENT',
-      },
-    }),
-    prisma.attendance.create({
-      data: {
-        userId: users[2].id,
-        date: today,
-        checkIn: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 9, 15),
-        status: 'PRESENT',
-      },
-    }),
-    prisma.attendance.create({
-      data: {
-        userId: users[3].id,
-        date: today,
-        checkIn: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 9, 5),
-        checkOut: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 18, 0),
-        status: 'PRESENT',
-      },
-    }),
+    attendanceSeed(users[0].id, 9, 0, { hour: 17, min: 0 }),
+    attendanceSeed(users[1].id, 8, 30, { hour: 17, min: 30 }),
+    attendanceSeed(users[2].id, 9, 15),
+    attendanceSeed(users[3].id, 9, 5, { hour: 18, min: 0 }),
   ]);
 
   console.log('✅ Attendance records created');
 
-  // Create some sample payroll records
   const currentMonth = new Date().getMonth() + 1;
 
+  const payrollSeed = (
+    userId: string,
+    baseSalary: number,
+    allowances: number,
+    deductions: number,
+    netSalary: number,
+  ) =>
+    prisma.payroll.upsert({
+      where: {
+        userId_month_year: { userId, month: currentMonth, year: currentYear },
+      },
+      update: {},
+      create: {
+        userId,
+        month: currentMonth,
+        year: currentYear,
+        baseSalary,
+        allowances,
+        deductions,
+        netSalary,
+        status: 'PROCESSED',
+        payDate: new Date(),
+      },
+    });
+
   await Promise.all([
-    prisma.payroll.create({
-      data: {
-        userId: users[0].id,
-        month: currentMonth,
-        year: currentYear,
-        baseSalary: 10000,
-        allowances: 2000,
-        deductions: 1500,
-        netSalary: 10500,
-        status: 'PROCESSED',
-        payDate: new Date(),
-      },
-    }),
-    prisma.payroll.create({
-      data: {
-        userId: users[1].id,
-        month: currentMonth,
-        year: currentYear,
-        baseSalary: 7916.67,
-        allowances: 1500,
-        deductions: 1200,
-        netSalary: 8216.67,
-        status: 'PROCESSED',
-        payDate: new Date(),
-      },
-    }),
-    prisma.payroll.create({
-      data: {
-        userId: users[2].id,
-        month: currentMonth,
-        year: currentYear,
-        baseSalary: 6250,
-        allowances: 1000,
-        deductions: 900,
-        netSalary: 6350,
-        status: 'PROCESSED',
-        payDate: new Date(),
-      },
-    }),
-    prisma.payroll.create({
-      data: {
-        userId: users[3].id,
-        month: currentMonth,
-        year: currentYear,
-        baseSalary: 6666.67,
-        allowances: 1200,
-        deductions: 1000,
-        netSalary: 6866.67,
-        status: 'PROCESSED',
-        payDate: new Date(),
-      },
-    }),
+    payrollSeed(users[0].id, 10000, 2000, 1500, 10500),
+    payrollSeed(users[1].id, 7916.67, 1500, 1200, 8216.67),
+    payrollSeed(users[2].id, 6250, 1000, 900, 6350),
+    payrollSeed(users[3].id, 6666.67, 1200, 1000, 6866.67),
   ]);
 
   console.log('✅ Payroll records created');

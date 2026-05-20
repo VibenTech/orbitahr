@@ -920,7 +920,16 @@ export function TaskDetailModal({
               </label>
               <button
                 className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-raised px-2.5 py-1 text-xs font-medium text-foreground transition-all hover:bg-secondary"
-                onClick={() => dueDateInputRef.current?.showPicker?.()}
+                onClick={() => {
+                  const input = dueDateInputRef.current
+                  if (!input) return
+                  try {
+                    input.showPicker()
+                  } catch {
+                    input.focus()
+                    input.click()
+                  }
+                }}
                 type="button"
               >
                 <Calendar className="h-3.5 w-3.5 text-muted-foreground" />

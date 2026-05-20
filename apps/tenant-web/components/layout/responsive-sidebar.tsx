@@ -89,13 +89,32 @@ type NavItem = {
   icon: LucideIcon
 }
 
+type NavGroup = ReturnType<typeof groupNavItemsForSidebar<NavItem>>[number]
+
+function CategoryIconBadge({
+  icon: Icon,
+  color,
+  colorMix,
+}: {
+  icon: LucideIcon
+  color: string
+  colorMix: string
+}) {
+  return (
+    <span
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+      style={{ background: colorMix, color }}
+    >
+      <Icon className="h-4 w-4" />
+    </span>
+  )
+}
+
 function DashboardSidebarNav({
   grouped,
-  flatItems,
   isNavActive,
 }: {
-  grouped: ReturnType<typeof groupNavItemsForSidebar<NavItem>>
-  flatItems: NavItem[]
+  grouped: NavGroup[]
   isNavActive: (href: string) => boolean
 }) {
   const { isMobile, state, setOpenMobile } = useSidebar()
@@ -104,102 +123,176 @@ function DashboardSidebarNav({
     if (isMobile) setOpenMobile(false)
   }
 
-  if (!isMobile && state === "collapsed") {
+  const renderCollapsedGroup = (group: NavGroup) => {
+    const CategoryIcon = group.icon
+    const groupActive = group.items.some((i) => isNavActive(i.href))
+
+    const collapsedIconStyle = {
+      background: group.colorMix,
+      color: group.color,
+    } as const
+
+    if (group.items.length === 1) {
+      const sole = group.items[0]
+      return (
+        <SidebarMenuItem key={group.categoryId}>
+          <SidebarMenuButton
+            asChild
+            isActive={isNavActive(sole.href)}
+            tooltip={sole.label}
+            className="justify-center [&>svg]:size-4"
+            style={collapsedIconStyle}
+          >
+            <Link href={sole.href} onClick={closeMobile} aria-label={sole.label}>
+              <CategoryIcon />
+            </Link>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      )
+    }
+
     return (
-      <SidebarContent className="gap-0">
-        <SidebarMenu>
-          {flatItems.map((item) => {
-            const Icon = item.icon
-            return (
-              <SidebarMenuItem key={item.href}>
-                <SidebarMenuButton
-                  asChild
-                  isActive={isNavActive(item.href)}
-                  tooltip={item.label}
-                >
-                  <Link href={item.href} onClick={closeMobile}>
-                    <Icon />
+      <SidebarMenuItem key={group.categoryId}>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <SidebarMenuButton
+              tooltip={group.label}
+              isActive={groupActive}
+              className="justify-center [&>svg]:size-4"
+              style={collapsedIconStyle}
+              aria-label={group.label}
+            >
+              <CategoryIcon />
+            </SidebarMenuButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="right" align="start" className="min-w-48">
+            <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {group.items.map((item) => {
+              const ItemIcon = item.icon
+              return (
+                <DropdownMenuItem key={item.href} asChild>
+                  <Link
+                    href={item.href}
+                    onClick={closeMobile}
+                    className="flex items-center gap-3"
+                  >
+                    <ItemIcon className="h-4 w-4 shrink-0" />
                     <span>{item.label}</span>
                   </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            )
-          })}
+                </DropdownMenuItem>
+              )
+            })}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </SidebarMenuItem>
+    )
+  }
+
+  if (!isMobile && state === "collapsed") {
+    return (
+      <SidebarContent className="gap-3 overflow-x-hidden py-3 group-data-[collapsible=icon]:items-center">
+        <SidebarMenu className="gap-2 group-data-[collapsible=icon]:px-0">
+          {grouped.map((group) => renderCollapsedGroup(group))}
         </SidebarMenu>
       </SidebarContent>
     )
   }
 
   return (
-    <SidebarContent className="gap-2">
-      {grouped.map((group) => {
+    <SidebarContent className="gap-0 overflow-x-hidden py-2">
+      {grouped.map((group, index) => {
+        const CategoryIcon = group.icon
+
         if (group.items.length === 1) {
           const sole = group.items[0]
-          const CategoryIcon = group.icon
           return (
-            <SidebarMenu key={group.categoryId}>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  asChild
-                  isActive={isNavActive(sole.href)}
-                  tooltip={sole.label}
-                >
-                  <Link href={sole.href} onClick={closeMobile} className="items-center">
-                    <span
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-                      style={{ background: group.colorMix, color: group.color }}
+            <div key={group.categoryId}>
+              {index > 0 && (
+                <div className="mx-3 my-1.5 h-px bg-sidebar-border/50 group-data-[collapsible=icon]:hidden" />
+              )}
+              <SidebarMenu className="min-w-0 px-2">
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={isNavActive(sole.href)}
+                    tooltip={sole.label}
+                  >
+                    <Link
+                      href={sole.href}
+                      onClick={closeMobile}
+                      className="flex min-w-0 w-full items-center gap-3"
                     >
-                      <CategoryIcon className="h-4 w-4" />
-                    </span>
-                    <span className="truncate">{sole.label}</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
+                      <CategoryIconBadge
+                        icon={CategoryIcon}
+                        color={group.color}
+                        colorMix={group.colorMix}
+                      />
+                      <span className="min-w-0 flex-1 truncate">{sole.label}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </div>
           )
         }
 
-        const CategoryIcon = group.icon
         return (
-          <SidebarMenu key={group.categoryId}>
-            <Collapsible
-              asChild
-              className="group/collapsible"
-              defaultOpen={group.items.some((i) => isNavActive(i.href))}
-            >
-              <SidebarMenuItem>
-                <CollapsibleTrigger asChild>
-                  <SidebarMenuButton className="text-sidebar-foreground/90">
-                    <span
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-                      style={{ background: group.colorMix, color: group.color }}
-                    >
-                      <CategoryIcon className="h-4 w-4" />
-                    </span>
-                    <span className="truncate text-left font-medium">{group.label}</span>
-                    <ChevronRight className="ml-auto shrink-0 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-                  </SidebarMenuButton>
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                  <SidebarMenuSub className="border-none mx-0 px-0">
-                    {group.items.map((item) => {
-                      const ItemIcon = item.icon
-                      return (
-                        <SidebarMenuSubItem key={item.href}>
-                          <SidebarMenuSubButton asChild isActive={isNavActive(item.href)}>
-                            <Link href={item.href} onClick={closeMobile}>
-                              <ItemIcon />
-                              <span>{item.label}</span>
-                            </Link>
-                          </SidebarMenuSubButton>
-                        </SidebarMenuSubItem>
-                      )
-                    })}
-                  </SidebarMenuSub>
-                </CollapsibleContent>
-              </SidebarMenuItem>
-            </Collapsible>
-          </SidebarMenu>
+          <div key={group.categoryId}>
+            {index > 0 && (
+              <div className="mx-3 my-1.5 h-px bg-sidebar-border/50 group-data-[collapsible=icon]:hidden" />
+            )}
+            <SidebarMenu className="min-w-0 px-2">
+              <Collapsible
+                asChild
+                className="group/collapsible"
+                defaultOpen={group.items.some((i) => isNavActive(i.href))}
+              >
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton className="min-w-0 gap-3 text-sidebar-foreground/90 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0">
+                      <CategoryIconBadge
+                        icon={CategoryIcon}
+                        color={group.color}
+                        colorMix={group.colorMix}
+                      />
+                      <span className="min-w-0 flex-1 truncate text-left font-medium group-data-[collapsible=icon]:hidden">
+                        {group.label}
+                      </span>
+                      <ChevronRight className="ml-auto size-4 shrink-0 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90 group-data-[collapsible=icon]:hidden" />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="pt-1 group-data-[collapsible=icon]:hidden">
+                    <SidebarMenuSub className="mx-0 gap-1.5 border-none px-0 py-1">
+                      {group.items.map((item) => {
+                        const ItemIcon = item.icon
+                        return (
+                          <SidebarMenuSubItem key={item.href}>
+                            <SidebarMenuSubButton
+                              asChild
+                              isActive={isNavActive(item.href)}
+                              className="h-8 max-w-full gap-2"
+                            >
+                              <Link
+                                href={item.href}
+                                onClick={closeMobile}
+                                className="flex min-w-0 w-full items-center gap-2"
+                              >
+                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg">
+                                  <ItemIcon className="h-4 w-4" />
+                                </span>
+                                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                              </Link>
+                            </SidebarMenuSubButton>
+                          </SidebarMenuSubItem>
+                        )
+                      })}
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
+            </SidebarMenu>
+          </div>
         )
       })}
     </SidebarContent>
@@ -367,7 +460,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   }
 
   return (
-    <div className="h-screen bg-background flex flex-col">
+    <div className="h-screen w-screen max-w-full overflow-x-hidden bg-background flex flex-col">
       <SidebarProvider
         open={!sidebarCollapsed}
         onOpenChange={(open) => {
@@ -459,13 +552,13 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           </div>
         </header>
 
-        <div className="flex flex-1 min-h-0 w-full">
+        <div className="flex flex-1 min-h-0 w-full overflow-x-hidden">
           <Sidebar
             collapsible="icon"
-            className="z-40 md:top-16 md:h-[calc(100vh-4rem)] md:!bottom-auto"
+            className="z-40 overflow-x-hidden md:top-16 md:h-[calc(100vh-4rem)] md:!bottom-auto"
           >
             <SidebarHeader
-              className="border-b border-sidebar-border px-2 py-3 group-data-[collapsible=icon]:p-2"
+              className="mb-1 border-b border-sidebar-border px-2 py-4 group-data-[collapsible=icon]:p-2"
               title={tenantLabel}
             >
               <div className="flex items-center gap-2 min-w-0 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
@@ -478,16 +571,12 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
               </div>
             </SidebarHeader>
 
-            <DashboardSidebarNav
-              grouped={groupedNav}
-              flatItems={navigationItems}
-              isNavActive={isNavActive}
-            />
+            <DashboardSidebarNav grouped={groupedNav} isNavActive={isNavActive} />
 
             <SidebarMobileAccount />
           </Sidebar>
 
-          <SidebarInset className="min-h-0 min-w-0 overflow-hidden flex flex-col">
+          <SidebarInset className="min-h-0 min-w-0 w-0 overflow-hidden flex flex-col">
             <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8">
               <PageTransition>{children}</PageTransition>
             </div>
