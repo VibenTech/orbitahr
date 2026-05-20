@@ -1,6 +1,14 @@
 "use client"
 
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { AlertTriangle, Trash2 } from "lucide-react"
 
@@ -21,44 +29,35 @@ export function DeleteConfirmationModal({
   title,
   description,
   itemName,
-  isLoading = false
+  isLoading = false,
 }: DeleteConfirmationModalProps) {
-  const handleConfirm = () => {
-    onConfirm()
-  }
-
-  const handleClose = () => {
-    if (!isLoading) {
-      onClose()
-    }
-  }
-
   return (
-    <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
+    <AlertDialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open && !isLoading) onClose()
+      }}
+    >
+      <AlertDialogContent className="sm:max-w-[425px]">
+        <AlertDialogHeader>
           <div className="flex items-center gap-3">
-            <div className="flex-shrink-0 w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
-              <AlertTriangle className="w-5 h-5 text-red-600" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-100">
+              <AlertTriangle className="h-5 w-5 text-red-600" aria-hidden />
             </div>
             <div>
-              <DialogTitle className="text-lg font-semibold">{title}</DialogTitle>
-              <DialogDescription className="mt-1">
-                {description}
-              </DialogDescription>
+              <AlertDialogTitle className="text-lg font-semibold">{title}</AlertDialogTitle>
+              <AlertDialogDescription className="mt-1">{description}</AlertDialogDescription>
             </div>
           </div>
-        </DialogHeader>
+        </AlertDialogHeader>
 
         <div className="py-4">
-          <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+          <div className="rounded-lg border border-red-200 bg-red-50 p-4">
             <div className="flex items-start gap-3">
-              <Trash2 className="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0" />
+              <Trash2 className="mt-0.5 h-5 w-5 shrink-0 text-red-600" aria-hidden />
               <div>
-                <p className="text-sm font-medium text-red-800">
-                  This action cannot be undone.
-                </p>
-                <p className="text-sm text-red-700 mt-1">
+                <p className="text-sm font-medium text-red-800">This action cannot be undone.</p>
+                <p className="mt-1 text-sm text-red-700">
                   You are about to delete the attendance record for <strong>{itemName}</strong>.
                 </p>
               </div>
@@ -66,36 +65,31 @@ export function DeleteConfirmationModal({
           </div>
         </div>
 
-        <div className="flex justify-end space-x-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleClose}
-            disabled={isLoading}
-          >
+        <AlertDialogFooter>
+          <AlertDialogCancel type="button" disabled={isLoading}>
             Cancel
-          </Button>
+          </AlertDialogCancel>
           <Button
             type="button"
             variant="destructive"
-            onClick={handleConfirm}
             disabled={isLoading}
             className="bg-red-600 hover:bg-red-700"
+            onClick={onConfirm}
           >
             {isLoading ? (
               <>
-                <div className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                <span className="mr-2 inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
                 Deleting...
               </>
             ) : (
               <>
-                <Trash2 className="mr-2 h-4 w-4" />
+                <Trash2 className="mr-2 h-4 w-4" aria-hidden />
                 Delete Record
               </>
             )}
           </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }

@@ -696,6 +696,8 @@ model Attendance {
 
   @@unique([userId, date])
   @@index([userId])
+  @@index([userId, status])
+  @@index([status, date])
   @@index([date])
   @@index([checkIn])
   @@index([checkOut])
@@ -856,6 +858,8 @@ model Payroll {
 
   @@unique([userId, month, year])
   @@index([userId])
+  @@index([userId, status])
+  @@index([status])
   @@index([year, month, status])
   @@map("payroll")
 }

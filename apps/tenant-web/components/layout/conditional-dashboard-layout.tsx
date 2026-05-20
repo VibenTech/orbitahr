@@ -57,5 +57,5 @@ export function ConditionalDashboardLayout({ children }: ConditionalDashboardLay
     )
   }
 
-  return <PageTransition>{children}</PageTransition>
+  return <PageTransition><main id="main-content" tabIndex={-1} className="outline-none min-h-[50vh]">{children}</main></PageTransition>
 }

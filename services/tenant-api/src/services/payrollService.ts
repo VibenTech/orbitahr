@@ -325,6 +325,13 @@ export class PayrollService {
         return { success: false, message: 'Payroll record not found' };
       }
 
+      if (existingPayroll.status === 'PAID') {
+        return {
+          success: false,
+          message: 'Paid payroll records cannot be modified',
+        };
+      }
+
       // Enforce valid status transitions
       if (data.status && data.status !== existingPayroll.status) {
         const validTransitions: Record<string, string[]> = {
@@ -580,6 +587,13 @@ export class PayrollService {
         }
       });
 
+      if (result.count === 0) {
+        return {
+          success: false,
+          message: 'No payrolls matched the criteria (nothing left to process)',
+        };
+      }
+
       return {
         success: true,
         message: `${result.count} payrolls processed successfully`,
@@ -614,6 +628,13 @@ export class PayrollService {
           payDate: new Date()
         }
       });
+
+      if (result.count === 0) {
+        return {
+          success: false,
+          message: 'No payrolls matched the criteria (nothing left to mark as paid)',
+        };
+      }
 
       return {
         success: true,
@@ -748,70 +769,98 @@ export class PayrollService {
 
       console.log(`Generating payrolls for company - Month: ${targetMonth}, Year: ${targetYear}`);
 
-      // Get all employees in the company (excluding ADMIN role)
-      const employees = await db.user.findMany({
-        where: {
-          isActive: true,
-          role: {
-            not: 'ADMIN'
-          },
-          employmentType: { not: 'CONTRACTOR' },
-        } as any,
-        include: {
-          position: true,
-          department: true,
-          salaryAllowances: {
-            where: { isActive: true }
-          }
-        }
-      });
+      const employeeWhere = {
+        isActive: true,
+        role: { not: 'ADMIN' as const },
+        employmentType: { not: 'CONTRACTOR' as const },
+      };
 
-      if (employees.length === 0) {
+      const totalEmployees = await db.user.count({ where: employeeWhere });
+      if (totalEmployees === 0) {
         return {
           success: false,
-          message: 'No employees found to generate payrolls for'
+          message: 'No employees found to generate payrolls for',
         };
       }
 
-      const generatedPayrolls = [];
-      const errors = [];
-
-      // Fetch all existing payrolls for this month in one query to avoid N+1
       const existingPayrolls = await db.payroll.findMany({
-        where: {
-          userId: { in: employees.map(e => e.id) },
-          month: targetMonth,
-          year: targetYear,
-        },
+        where: { month: targetMonth, year: targetYear },
         select: { userId: true },
       });
-      const existingUserIds = new Set(existingPayrolls.map(p => p.userId));
+      const existingUserIds = new Set(existingPayrolls.map((p) => p.userId));
 
-      const newEmployees = employees.filter(emp => {
-        if (existingUserIds.has(emp.id)) {
-          console.log(`Payroll already exists for ${emp.firstName} ${emp.lastName} - ${targetMonth}/${targetYear}`);
-          return false;
-        }
-        return true;
-      });
+      const generatedPayrolls: {
+        id: string;
+        employee: string;
+        email: string;
+        baseSalary: number;
+        allowances: number;
+        deductions: number;
+        netSalary: number;
+      }[] = [];
+      const errors: string[] = [];
 
-      const results = await Promise.allSettled(
-        newEmployees.map(async (employee) => {
-          const basicSalaryD = employee.basicSalary
-            ? new Prisma.Decimal(employee.basicSalary)
-            : new Prisma.Decimal(0);
-          const allowanceRows = (employee as typeof employee & { salaryAllowances?: { amount: unknown }[] }).salaryAllowances;
-          const allowancesD = allowanceRows?.length
-            ? allowanceRows.reduce(
-                (sum: Prisma.Decimal, a: { amount: unknown }) => sum.plus(new Prisma.Decimal(String(a.amount))),
-                new Prisma.Decimal(0),
-              )
-            : new Prisma.Decimal(0);
-          const deductionsD = new Prisma.Decimal(0);
-          const netSalaryD = basicSalaryD.plus(allowancesD).minus(deductionsD);
+      const PAGE_SIZE = 200;
+      let lastUserId: string | undefined;
 
-          const payroll = await db.payroll.create({
-            data: {
+      for (;;) {
+        const employees = await db.user.findMany({
+          where: {
+            ...employeeWhere,
+            ...(lastUserId ? { id: { gt: lastUserId } } : {}),
+          },
+          orderBy: { id: 'asc' },
+          take: PAGE_SIZE,
+          include: {
+            position: true,
+            department: true,
+            salaryAllowances: {
+              where: { isActive: true },
+            },
+          },
+        });
+
+        if (employees.length === 0) break;
+        lastUserId = employees[employees.length - 1]!.id;
+
+        const newEmployees = employees.filter((emp) => {
+          if (existingUserIds.has(emp.id)) {
+            console.log(
+              `Payroll already exists for ${emp.firstName} ${emp.lastName} - ${targetMonth}/${targetYear}`,
+            );
+            return false;
+          }
+          return true;
+        });
+
+        type RowIn = {
+          userId: string;
+          month: number;
+          year: number;
+          baseSalary: Prisma.Decimal;
+          allowances: Prisma.Decimal;
+          deductions: Prisma.Decimal;
+          netSalary: Prisma.Decimal;
+          status: 'PENDING';
+        };
+        const rows: RowIn[] = [];
+
+        for (const employee of newEmployees) {
+          try {
+            const basicSalaryD = employee.basicSalary
+              ? new Prisma.Decimal(employee.basicSalary)
+              : new Prisma.Decimal(0);
+            const allowanceRows = employee.salaryAllowances;
+            const allowancesD = allowanceRows?.length
+              ? allowanceRows.reduce(
+                  (sum: Prisma.Decimal, a: { amount: unknown }) => sum.plus(new Prisma.Decimal(String(a.amount))),
+                  new Prisma.Decimal(0),
+                )
+              : new Prisma.Decimal(0);
+            const deductionsD = new Prisma.Decimal(0);
+            const netSalaryD = basicSalaryD.plus(allowancesD).minus(deductionsD);
+
+            rows.push({
               userId: employee.id,
               month: targetMonth,
               year: targetYear,
@@ -820,32 +869,51 @@ export class PayrollService {
               deductions: deductionsD,
               netSalary: netSalaryD,
               status: 'PENDING',
-            },
+            });
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : 'Unknown error';
+            errors.push(`${employee.firstName} ${employee.lastName}: ${msg}`);
+          }
+        }
+
+        if (rows.length === 0) {
+          continue;
+        }
+
+        await db.$transaction(async (tx) => {
+          await tx.payroll.createMany({ data: rows });
+        });
+
+        for (const uid of rows.map((r) => r.userId)) {
+          existingUserIds.add(uid);
+        }
+
+        const inserted = await db.payroll.findMany({
+          where: {
+            month: targetMonth,
+            year: targetYear,
+            userId: { in: rows.map((r) => r.userId) },
+          },
+        });
+        const empById = new Map(newEmployees.map((e) => [e.id, e]));
+        for (const p of inserted) {
+          const emp = empById.get(p.userId);
+          const base = p.baseSalary;
+          const allow = p.allowances;
+          const ded = p.deductions;
+          const net = p.netSalary;
+          console.log(
+            `Generated payroll for ${emp ? `${emp.firstName} ${emp.lastName}` : p.userId} - Base: $${base}, Allowances: $${allow}, Net: $${net}`,
+          );
+          generatedPayrolls.push({
+            id: p.id,
+            employee: emp ? `${emp.firstName} ${emp.lastName}` : p.userId,
+            email: emp?.email ?? '',
+            baseSalary: Number(base),
+            allowances: Number(allow),
+            deductions: Number(ded),
+            netSalary: Number(net),
           });
-
-          console.log(`Generated payroll for ${employee.firstName} ${employee.lastName} - Base: $${basicSalaryD}, Allowances: $${allowancesD}, Net: $${netSalaryD}`);
-          return {
-            id: payroll.id,
-            employee: `${employee.firstName} ${employee.lastName}`,
-            email: employee.email,
-            baseSalary: Number(basicSalaryD),
-            allowances: Number(allowancesD),
-            deductions: Number(deductionsD),
-            netSalary: Number(netSalaryD),
-          };
-        })
-      );
-
-      for (let i = 0; i < results.length; i++) {
-        const result = results[i]!;
-        const emp = newEmployees[i]!;
-        if (result.status === 'fulfilled') {
-          generatedPayrolls.push(result.value);
-        } else {
-          const errorMessage =
-            result.reason instanceof Error ? result.reason.message : 'Unknown error';
-          errors.push(`${emp.firstName} ${emp.lastName}: ${errorMessage}`);
-          console.error(`Error generating payroll for ${emp.firstName} ${emp.lastName}:`, result.reason);
         }
       }
 
@@ -854,19 +922,19 @@ export class PayrollService {
         message: `Generated ${generatedPayrolls.length} payroll records for ${targetMonth}/${targetYear}`,
         data: {
           generated: generatedPayrolls.length,
-          totalEmployees: employees.length,
+          totalEmployees,
           month: targetMonth,
           year: targetYear,
           payrolls: generatedPayrolls,
-          errors: errors
-        }
+          errors,
+        },
       };
     } catch (error) {
       console.error('Error generating payrolls for company:', error);
       return {
         success: false,
         message: 'Failed to generate payrolls',
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : 'Unknown error',
       };
     }
   }

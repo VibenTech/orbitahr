@@ -3,6 +3,7 @@ import { AttendanceApprovalController } from '../controllers/attendanceApprovalC
 import { authenticateToken, requireHR } from '../middleware/auth';
 import { body, param } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
+import { escapeFreeTextOptional } from '../utils/sanitizeText';
 
 const router = Router();
 const approvalController = new AttendanceApprovalController();
@@ -26,7 +27,7 @@ router.get('/status/:status',
 // Approve single attendance
 router.post('/:attendanceId/approve',
   param('attendanceId').isString().notEmpty().withMessage('Attendance ID is required'),
-  body('notes').optional().isString().withMessage('Notes must be a string'),
+  body('notes').optional().isString().withMessage('Notes must be a string').customSanitizer(escapeFreeTextOptional),
   validateRequest,
   approvalController.approveAttendance
 );
@@ -34,7 +35,7 @@ router.post('/:attendanceId/approve',
 // Reject single attendance
 router.post('/:attendanceId/reject',
   param('attendanceId').isString().notEmpty().withMessage('Attendance ID is required'),
-  body('notes').optional().isString().withMessage('Notes must be a string'),
+  body('notes').optional().isString().withMessage('Notes must be a string').customSanitizer(escapeFreeTextOptional),
   validateRequest,
   approvalController.rejectAttendance
 );
@@ -43,7 +44,7 @@ router.post('/:attendanceId/reject',
 router.post('/bulk/approve',
   body('attendanceIds').isArray({ min: 1 }).withMessage('Attendance IDs array is required'),
   body('attendanceIds.*').isString().withMessage('Each attendance ID must be a string'),
-  body('notes').optional().isString().withMessage('Notes must be a string'),
+  body('notes').optional().isString().withMessage('Notes must be a string').customSanitizer(escapeFreeTextOptional),
   validateRequest,
   approvalController.bulkApprove
 );
@@ -52,7 +53,7 @@ router.post('/bulk/approve',
 router.post('/bulk/reject',
   body('attendanceIds').isArray({ min: 1 }).withMessage('Attendance IDs array is required'),
   body('attendanceIds.*').isString().withMessage('Each attendance ID must be a string'),
-  body('notes').optional().isString().withMessage('Notes must be a string'),
+  body('notes').optional().isString().withMessage('Notes must be a string').customSanitizer(escapeFreeTextOptional),
   validateRequest,
   approvalController.bulkReject
 );

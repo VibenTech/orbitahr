@@ -152,14 +152,10 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
       return
     }
 
-    try {
-      await createLeaveRequestMutation.mutateAsync(payload)
-      resetForm()
-      onOpenChange(false)
-      onSuccess?.()
-    } catch {
-      /* createLeaveRequestMutation onError */
-    }
+    await createLeaveRequestMutation.mutateAsync(payload)
+    resetForm()
+    onOpenChange(false)
+    onSuccess?.()
   }
 
   const handleDateChange = (field: 'startDate' | 'endDate', date: Date | undefined) => {

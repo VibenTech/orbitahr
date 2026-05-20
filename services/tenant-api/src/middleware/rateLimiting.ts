@@ -1,5 +1,7 @@
+import type { IncomingMessage } from 'node:http';
 import rateLimit from 'express-rate-limit';
 import { config } from '../config/server';
+import { tenantIpRateLimitKey } from './rateLimitKey';
 
 // Development-friendly rate limiter
 export const devLimiter = rateLimit({
@@ -11,6 +13,7 @@ export const devLimiter = rateLimit({
   },
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req): string => tenantIpRateLimitKey(req as IncomingMessage),
 });
 
 // General API rate limiting
@@ -23,6 +26,7 @@ export const generalLimiter = rateLimit({
   },
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req): string => tenantIpRateLimitKey(req as IncomingMessage),
   // Development already uses a high RATE_LIMIT_MAX_REQUESTS cap; never bypass limits
   // for loopback — misconfigured NODE_ENV or local abuse testing should still hit the limiter.
 });
@@ -38,6 +42,7 @@ export const authLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   skipSuccessfulRequests: true, // Don't count successful requests
+  keyGenerator: (req): string => tenantIpRateLimitKey(req as IncomingMessage),
 });
 
 // Moderate rate limiting for sensitive operations
@@ -50,6 +55,7 @@ export const sensitiveLimiter = rateLimit({
   },
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req): string => tenantIpRateLimitKey(req as IncomingMessage),
 });
 
 // Loose rate limiting for general operations
@@ -62,4 +68,5 @@ export const looseLimiter = rateLimit({
   },
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req): string => tenantIpRateLimitKey(req as IncomingMessage),
 });

@@ -31,7 +31,7 @@ const loginSchema = z.object({
     ? z.string().min(1, "Workspace slug is required").regex(/^[a-z0-9-]+$/, "Slug must be lowercase letters, numbers, or hyphens")
     : z.string().optional(),
   email: z.string().min(1, "Email is required").email("Enter a valid email address"),
-  password: z.string().min(1, "Password is required").max(512),
+  password: z.string().min(8, "Password must be at least 8 characters").max(128),
 })
 
 type LoginValues = z.infer<typeof loginSchema>

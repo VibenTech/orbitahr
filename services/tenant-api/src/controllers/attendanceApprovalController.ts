@@ -1,5 +1,6 @@
 import { getDb } from '../utils/getDb';
 import type { Request, Response } from 'express';
+import { ManagerScopeError } from '../errors/scopeErrors';
 import { AttendanceApprovalService } from '../services/attendanceApprovalService';
 import { successResponse, errorResponse } from '../utils/response';
 
@@ -60,10 +61,25 @@ export class AttendanceApprovalController {
         return;
       }
 
-      const updatedAttendance = await approvalService.updateApprovalStatus(attendanceId, approverId, 'APPROVED', getDb(req), notes);
-      
+      const updatedAttendance = await approvalService.updateApprovalStatus(
+        attendanceId,
+        approverId,
+        'APPROVED',
+        getDb(req),
+        notes,
+        role,
+      );
+
       res.status(200).json(successResponse(updatedAttendance, 'Attendance approved successfully'));
     } catch (error) {
+      if (error instanceof ManagerScopeError) {
+        res.status(403).json(errorResponse(error.message));
+        return;
+      }
+      if (error instanceof Error && error.message === 'Attendance record not found') {
+        res.status(404).json(errorResponse(error.message));
+        return;
+      }
       console.error('Error approving attendance:', error);
       res.status(500).json(errorResponse('Failed to approve attendance'));
     }
@@ -82,10 +98,25 @@ export class AttendanceApprovalController {
         return;
       }
 
-      const updatedAttendance = await approvalService.updateApprovalStatus(attendanceId, approverId, 'REJECTED', getDb(req), notes);
-      
+      const updatedAttendance = await approvalService.updateApprovalStatus(
+        attendanceId,
+        approverId,
+        'REJECTED',
+        getDb(req),
+        notes,
+        role,
+      );
+
       res.status(200).json(successResponse(updatedAttendance, 'Attendance rejected successfully'));
     } catch (error) {
+      if (error instanceof ManagerScopeError) {
+        res.status(403).json(errorResponse(error.message));
+        return;
+      }
+      if (error instanceof Error && error.message === 'Attendance record not found') {
+        res.status(404).json(errorResponse(error.message));
+        return;
+      }
       console.error('Error rejecting attendance:', error);
       res.status(500).json(errorResponse('Failed to reject attendance'));
     }
@@ -108,10 +139,25 @@ export class AttendanceApprovalController {
         return;
       }
 
-      const result = await approvalService.bulkUpdateApprovalStatus(attendanceIds, approverId, 'APPROVED', getDb(req), notes);
-      
+      const result = await approvalService.bulkUpdateApprovalStatus(
+        attendanceIds,
+        approverId,
+        'APPROVED',
+        getDb(req),
+        notes,
+        role,
+      );
+
       res.status(200).json(successResponse(result, `${result.count} attendance records approved successfully`));
     } catch (error) {
+      if (error instanceof ManagerScopeError) {
+        res.status(403).json(errorResponse(error.message));
+        return;
+      }
+      if (error instanceof Error && error.message === 'One or more attendance records were not found') {
+        res.status(400).json(errorResponse(error.message));
+        return;
+      }
       console.error('Error bulk approving attendance:', error);
       res.status(500).json(errorResponse('Failed to bulk approve attendance'));
     }
@@ -134,10 +180,25 @@ export class AttendanceApprovalController {
         return;
       }
 
-      const result = await approvalService.bulkUpdateApprovalStatus(attendanceIds, approverId, 'REJECTED', getDb(req), notes);
-      
+      const result = await approvalService.bulkUpdateApprovalStatus(
+        attendanceIds,
+        approverId,
+        'REJECTED',
+        getDb(req),
+        notes,
+        role,
+      );
+
       res.status(200).json(successResponse(result, `${result.count} attendance records rejected successfully`));
     } catch (error) {
+      if (error instanceof ManagerScopeError) {
+        res.status(403).json(errorResponse(error.message));
+        return;
+      }
+      if (error instanceof Error && error.message === 'One or more attendance records were not found') {
+        res.status(400).json(errorResponse(error.message));
+        return;
+      }
       console.error('Error bulk rejecting attendance:', error);
       res.status(500).json(errorResponse('Failed to bulk reject attendance'));
     }

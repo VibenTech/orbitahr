@@ -49,6 +49,15 @@ const requireRecruitment = requireFeature('recruitment') as unknown as RequestHa
 
 router.use(requireRecruitment);
 
+/** Bypass tenant resolver Redis cache for suspension: suspended workspaces must not expose public job APIs (SEC-008). */
+router.use((req, res, next) => {
+  if (!req.tenant?.isActive) {
+    res.status(403).json({ success: false, message: 'Workspace is not available' });
+    return;
+  }
+  next();
+});
+
 router.get('/v1', docsLimit, ctl.getDocumentation);
 router.get('/v1/listings', readLimit, ctl.listPublished);
 router.get(

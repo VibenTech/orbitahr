@@ -1,15 +1,11 @@
 import type { Request, Response } from 'express';
-import type { PrismaClient } from '@prisma/tenant-client';
 import { NotificationService } from '../services/notificationService';
 import { pushService } from '../services/pushService';
 import { sendResponse } from '../utils/response';
 import { publicHttpErrorMessage, publicServerErrorMessage } from '../utils/publicError';
+import { getDb } from '../utils/getDb';
 
 const notificationService = new NotificationService();
-
-function getDb(req: Request): PrismaClient {
-  return req.db as PrismaClient;
-}
 
 function paramString(v: string | string[] | undefined): string | undefined {
   if (v === undefined) return undefined;

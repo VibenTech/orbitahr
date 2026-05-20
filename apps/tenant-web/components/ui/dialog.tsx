@@ -56,9 +56,8 @@ function DialogContent({
 }) {
   return (
     <DialogPortal data-slot="dialog-portal">
-      <DialogPrimitive.Close asChild>
-        <DialogOverlay />
-      </DialogPrimitive.Close>
+      {/* Overlay must not be a Close trigger wrapper — interferes with focus trap + outside-dismiss semantics */}
+      <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(

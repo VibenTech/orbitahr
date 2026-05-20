@@ -33,11 +33,8 @@ export async function requireJobBoardApplySecret(req: Request, res: Response, ne
     const matches = plain ? await bcrypt.compare(plain, hashToCompare) : false;
 
     if (!matches || !settings.applicationSecretHash) {
-      res.status(401).json(errorResponse(
-        !settings.applicationSecretHash
-          ? 'Applications are disabled until HR generates an apply secret.'
-          : 'Invalid or missing integration secret.',
-      ));
+      // Uniform message to avoid enumerating whether an apply secret is configured (SEC-009).
+      res.status(401).json(errorResponse('Invalid or missing integration secret.'));
       return;
     }
 

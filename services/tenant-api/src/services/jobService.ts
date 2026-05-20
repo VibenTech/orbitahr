@@ -1,6 +1,7 @@
 import { JobStatus, ApplicationStatus, InterviewStatus, UserRole } from '@prisma/tenant-client'
 import type { PrismaClient } from '@prisma/tenant-client'
 import  type{ CreateJobDto, UpdateJobDto, CreateJobApplicationDto, UpdateJobApplicationDto, CreateInterviewDto, UpdateInterviewDto } from '../types'
+import { JobNotAcceptingApplicationsError } from '../errors/scopeErrors'
 import { NotificationService } from './notificationService'
 
 const notificationService = new NotificationService()
@@ -193,7 +194,17 @@ export class JobService {
   }
 
   // Job Application operations
-  async createJobApplication(data: CreateJobApplicationDto, db: PrismaClient) {
+  async createJobApplication(
+    data: CreateJobApplicationDto,
+    db: PrismaClient,
+    options?: { requirePublicListing?: boolean },
+  ) {
+    if (options?.requirePublicListing) {
+      const ok = await this.acceptsPublicApplications(data.jobId, db)
+      if (!ok) {
+        throw new JobNotAcceptingApplicationsError()
+      }
+    }
     return await db.jobApplication.create({
       data,
       include: {

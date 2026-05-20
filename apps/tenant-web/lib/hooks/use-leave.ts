@@ -287,9 +287,8 @@ export function useApproveLeaveRequest() {
       }
       toast.error(error.message || 'Failed to approve leave request')
     },
-    onSuccess: () => {
-      // Invalidate all leave request queries to trigger auto-refresh
-      queryClient.invalidateQueries({ queryKey: leaveKeys.all })
+    onSuccess: async () => {
+      await queryClient.refetchQueries({ queryKey: leaveKeys.all })
       toast.success('Leave request approved successfully!')
     },
   })
@@ -328,9 +327,8 @@ export function useRejectLeaveRequest() {
       }
       toast.error(error.message || 'Failed to reject leave request')
     },
-    onSuccess: () => {
-      // Invalidate all leave request queries to trigger auto-refresh
-      queryClient.invalidateQueries({ queryKey: leaveKeys.all })
+    onSuccess: async () => {
+      await queryClient.refetchQueries({ queryKey: leaveKeys.all })
       toast.success('Leave request rejected successfully!')
     },
   })

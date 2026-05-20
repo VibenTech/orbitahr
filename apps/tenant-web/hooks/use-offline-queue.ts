@@ -1,6 +1,10 @@
 "use client"
 
 import { useEffect, useState, useCallback } from "react"
+import { toast } from "sonner"
+
+/** Set when offline leave payloads are persisted; cleared when queue is empty after sync. */
+export const LEAVE_PENDING_SYNC_LS_KEY = "wsp_leave_pending_sync"
 
 export interface PendingLeavePayload {
   startDate: string
@@ -57,6 +61,29 @@ async function countPending(): Promise<number> {
   }
 }
 
+function setPendingLsFlag(active: boolean) {
+  if (typeof window === "undefined") return
+  try {
+    if (active) localStorage.setItem(LEAVE_PENDING_SYNC_LS_KEY, "1")
+    else localStorage.removeItem(LEAVE_PENDING_SYNC_LS_KEY)
+  } catch {
+    /* storage full / private mode */
+  }
+}
+
+async function registerLeaveBackgroundSync(sw: ServiceWorkerRegistration): Promise<boolean> {
+  const syncApi = (
+    sw as ServiceWorkerRegistration & { sync?: { register: (tag: string) => Promise<void> } }
+  ).sync
+  if (!syncApi?.register) return false
+  try {
+    await syncApi.register('leave-sync')
+    return true
+  } catch {
+    return false
+  }
+}
+
 async function addToQueue(record: Omit<IdbLeaveRecord, 'id'>): Promise<void> {
   const db = await openIdb()
   const tx = db.transaction(STORE, 'readwrite')
@@ -78,11 +105,15 @@ export function useOfflineQueue() {
 
     const handleOnline = () => {
       setIsOnline(true)
-      // Trigger background sync if SW supports it
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.ready
-          .then((sw) => (sw as ServiceWorkerRegistration & { sync?: { register: (tag: string) => Promise<void> } }).sync?.register('leave-sync'))
-          .catch(() => {})
+      if ("serviceWorker" in navigator) {
+        void navigator.serviceWorker.ready.then(async (sw) => {
+          const ok = await registerLeaveBackgroundSync(sw)
+          if (!ok && (await countPending()) > 0) {
+            toast.warning(
+              "Background Sync is not available — leave submissions may flush when you reload or keep the tab open.",
+            )
+          }
+        })
       }
       refreshCount()
     }
@@ -104,21 +135,49 @@ export function useOfflineQueue() {
     }
   }, [refreshCount])
 
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    if (pendingCount === 0) setPendingLsFlag(false)
+  }, [pendingCount])
+
+  const tryRegisterLeaveSync = useCallback(async () => {
+    if (!("serviceWorker" in navigator)) {
+      toast.error("Background sync needs a supporting browser and an installed worker.")
+      return
+    }
+    const sw = await navigator.serviceWorker.ready
+    const ok = await registerLeaveBackgroundSync(sw)
+    if (ok) {
+      toast.message("Leave sync queued in the browser. You can continue working.")
+      return
+    }
+    toast.warning(
+      "Could not queue background sync. Reload the page or keep this tab active until you are back online.",
+    )
+  }, [])
+
   const queueLeave = useCallback(async (
     payload: PendingLeavePayload,
     authHeader?: string,
     tenantSlug?: string,
   ): Promise<void> => {
     await addToQueue({ body: payload, authHeader, tenantSlug, queuedAt: Date.now() })
-    setPendingCount((n) => n + 1)
+    const n = await countPending()
+    setPendingCount(n)
+    setPendingLsFlag(n > 0)
 
     // Register Background Sync so the SW flushes when connectivity returns
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.ready
-        .then((sw) => (sw as ServiceWorkerRegistration & { sync?: { register: (tag: string) => Promise<void> } }).sync?.register('leave-sync'))
-        .catch(() => {})
+    if ("serviceWorker" in navigator) {
+      const ok = await navigator.serviceWorker.ready.then((reg) =>
+        registerLeaveBackgroundSync(reg),
+      )
+      if (!ok && n > 0) {
+        toast.warning(
+          "This browser may not flush offline leave sync automatically — use “Sync now” after reconnect.",
+        )
+      }
     }
   }, [])
 
-  return { isOnline, pendingCount, queueLeave, refreshCount }
+  return { isOnline, pendingCount, queueLeave, refreshCount, tryRegisterLeaveSync }
 }

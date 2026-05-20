@@ -29,22 +29,24 @@ export class AnalyticsService {
     heatFrom.setDate(heatFrom.getDate() - heatmapDays);
     heatFrom.setHours(0, 0, 0, 0);
 
-    const att = await db.attendance.findMany({
+    const grouped = await db.attendance.groupBy({
+      by: ['date', 'status'],
       where: { date: { gte: heatFrom } },
-      select: { date: true, status: true },
+      _count: { _all: true },
     });
 
     const byDay = new Map<string, { present: number; absent: number; late: number }>();
-    for (const row of att) {
+    for (const row of grouped) {
       const d = new Date(row.date).toISOString().slice(0, 10);
       let cell = byDay.get(d);
       if (!cell) {
         cell = { present: 0, absent: 0, late: 0 };
         byDay.set(d, cell);
       }
-      if (row.status === 'PRESENT' || row.status === 'HALF_DAY') cell.present += 1;
-      else if (row.status === 'ABSENT') cell.absent += 1;
-      else if (row.status === 'LATE') cell.late += 1;
+      const n = row._count._all;
+      if (row.status === 'PRESENT' || row.status === 'HALF_DAY') cell.present += n;
+      else if (row.status === 'ABSENT') cell.absent += n;
+      else if (row.status === 'LATE') cell.late += n;
     }
 
     const attendanceHeatmap = [...byDay.entries()]
@@ -61,11 +63,24 @@ export class AnalyticsService {
       where: { isActive: true },
       select: { hireDate: true },
     });
-    const hireTimes = activeHires.map((u) => new Date(u.hireDate as Date).getTime());
+    const hireTimes = activeHires
+      .map((u) => new Date(u.hireDate as Date).getTime())
+      .sort((a, b) => a - b);
+
+    const countHiredOnOrBefore = (sorted: number[], endT: number): number => {
+      let lo = 0;
+      let hi = sorted.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (sorted[mid]! <= endT) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    };
 
     const headcountTrend: AnalyticsDashboard['headcountTrend'] = monthRefs.map(({ ref }, idx) => {
       const endT = monthEnds[idx]!;
-      const activeUsers = hireTimes.filter((t) => t <= endT).length;
+      const activeUsers = countHiredOnOrBefore(hireTimes, endT);
       return {
         month: `${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, '0')}`,
         activeUsers,

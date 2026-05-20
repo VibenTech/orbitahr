@@ -57,8 +57,18 @@ export class LeaveController {
       }
 
       const isPrivileged = ['HR', 'ADMIN', 'MANAGER'].includes(userRole);
+      const targetUserId = isPrivileged ? (req.body.userId || userId) : userId;
+      const targetUser = await getDb(req).user.findUnique({
+        where: { id: targetUserId },
+        select: { id: true },
+      });
+      if (!targetUser) {
+        res.status(404).json(errorResponse('User not found'));
+        return;
+      }
+
       const leaveData: CreateLeaveRequestData = {
-        userId: isPrivileged ? (req.body.userId || userId) : userId,
+        userId: targetUserId,
         startDate: new Date(req.body.startDate),
         endDate: new Date(req.body.endDate),
         leaveTypeId: leaveTypeId,
@@ -212,6 +222,10 @@ export class LeaveController {
       }
 
       const result = await this.leaveService.bulkCancelLeaveRequests(ids, requesterId, requesterRole, getDb(req));
+      if (!result.success) {
+        res.status(422).json(errorResponse(result.message, result.error));
+        return;
+      }
       res.status(200).json(successResponse(result.data, result.message));
     } catch (error) {
       console.error('Bulk cancel leave requests error:', error);

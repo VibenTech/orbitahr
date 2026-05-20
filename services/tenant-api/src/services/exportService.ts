@@ -1,8 +1,14 @@
 import PDFDocument from 'pdfkit';
 import type { Response } from 'express';
+import { Prisma } from '@prisma/tenant-client';
 import type { PrismaClient } from '@prisma/tenant-client';
 import { AnalyticsService } from './analyticsService';
 import { publicServerErrorMessage } from '../utils/publicError';
+
+/** Fetch size for streamed exports — keeps memory bounded for large tenants. */
+const EXPORT_BATCH_SIZE = 1000;
+
+type PDFDoc = InstanceType<typeof PDFDocument>;
 
 // ── CSV helpers ────────────────────────────────────────────────────────────────
 
@@ -28,9 +34,16 @@ function sendCsv(res: Response, filename: string, headers: string[], rows: (stri
   res.end();
 }
 
+function beginStreamingCsv(res: Response, filename: string, headers: string[]): void {
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.write('﻿');
+  res.write(csvRow(headers) + '\n');
+}
+
 // ── PDF helpers ────────────────────────────────────────────────────────────────
 
-function sendPdf(res: Response, filename: string, buildFn: (doc: InstanceType<typeof PDFDocument>) => void): void {
+function sendPdf(res: Response, filename: string, buildFn: (doc: PDFDoc) => void): void {
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   const doc = new PDFDocument({ margin: 50, size: 'A4' });
@@ -39,12 +52,18 @@ function sendPdf(res: Response, filename: string, buildFn: (doc: InstanceType<ty
   doc.end();
 }
 
-function pdfTable(doc: InstanceType<typeof PDFDocument>, headers: string[], rows: (string | number | null | undefined)[][]): void {
+interface PdfGridLayout {
+  colWidth: number;
+  startX: number;
+  numCols: number;
+}
+
+/** Draw table header row; advances `doc.y`. */
+function pdfDrawTableHeader(doc: PDFDoc, headers: string[]): PdfGridLayout & { startY: number } {
   const colWidth = (doc.page.width - 100) / headers.length;
   const startX = 50;
   let y = doc.y;
 
-  // Header row
   doc.font('Helvetica-Bold').fontSize(9);
   headers.forEach((h, i) => {
     doc.text(h, startX + i * colWidth, y, { width: colWidth, lineBreak: false });
@@ -52,53 +71,166 @@ function pdfTable(doc: InstanceType<typeof PDFDocument>, headers: string[], rows
   y += 20;
   doc.moveTo(startX, y - 4).lineTo(doc.page.width - 50, y - 4).stroke();
 
-  // Data rows
+  doc.y = y;
+  return { colWidth, startX, numCols: headers.length, startY: y };
+}
+
+/** Append data rows without re-drawing headers; mutates layout via `cursorY`. */
+function pdfAppendGridRows(
+  doc: PDFDoc,
+  grid: PdfGridLayout,
+  rows: (string | number | null | undefined)[][],
+  cursorY: { y: number },
+): void {
+  const { colWidth, startX, numCols } = grid;
+  let y = cursorY.y;
   doc.font('Helvetica').fontSize(8);
   for (const row of rows) {
     if (y > doc.page.height - 80) {
       doc.addPage();
       y = 50;
     }
-    row.forEach((cell, i) => {
-      doc.text(cell == null ? '' : String(cell), startX + i * colWidth, y, { width: colWidth, lineBreak: false });
+    row.slice(0, numCols).forEach((cell, i) => {
+      doc.text(cell == null ? '' : String(cell), startX + i * colWidth, y, {
+        width: colWidth,
+        lineBreak: false,
+      });
     });
     y += 16;
   }
+  cursorY.y = y;
   doc.y = y;
+}
+
+function pdfTable(doc: PDFDoc, headers: string[], rows: (string | number | null | undefined)[][]): void {
+  const grid = pdfDrawTableHeader(doc, headers);
+  const cursorY = { y: grid.startY };
+  pdfAppendGridRows(doc, grid, rows, cursorY);
+}
+
+// ── Row mappers ─────────────────────────────────────────────────────────────────
+
+function employeeCsvRow(u: {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  role: string;
+  phone: string | null;
+  hireDate: Date | null;
+  department: { name: string } | null;
+  position: { title: string } | null;
+}): (string | number | null)[] {
+  return [
+    u.id,
+    u.firstName,
+    u.lastName,
+    u.email,
+    u.role,
+    u.department?.name ?? '',
+    u.position?.title ?? '',
+    u.phone ?? '',
+    u.hireDate ? new Date(u.hireDate).toLocaleDateString() : '',
+  ];
+}
+
+function payrollCsvRow(p: {
+  user: { firstName: string; lastName: string; email: string };
+  month: number;
+  year: number;
+  baseSalary: unknown;
+  allowances: unknown;
+  deductions: unknown;
+  netSalary: unknown;
+  status: string;
+}): string[] {
+  return [
+    `${p.user.firstName} ${p.user.lastName}`,
+    p.user.email,
+    String(p.month),
+    String(p.year),
+    Number(p.baseSalary).toFixed(2),
+    Number(p.allowances).toFixed(2),
+    Number(p.deductions).toFixed(2),
+    Number(p.netSalary).toFixed(2),
+    p.status,
+  ];
 }
 
 // ── Export functions ───────────────────────────────────────────────────────────
 
 export async function exportEmployees(format: 'csv' | 'pdf', res: Response, db: PrismaClient): Promise<void> {
-  const users = await db.user.findMany({
-    where: { isActive: true },
-    select: {
-      id: true, firstName: true, lastName: true, email: true,
-      role: true, phone: true, hireDate: true,
-      department: { select: { name: true } },
-      position: { select: { title: true } },
-    },
-    orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
-  });
-
   const headers = ['ID', 'First Name', 'Last Name', 'Email', 'Role', 'Department', 'Position', 'Phone', 'Hire Date'];
-  const rows = users.map((u) => [
-    u.id, u.firstName, u.lastName, u.email, u.role,
-    u.department?.name ?? '', u.position?.title ?? '', u.phone ?? '',
-    u.hireDate ? new Date(u.hireDate).toLocaleDateString() : '',
-  ]);
+  const userSelect = {
+    id: true,
+    firstName: true,
+    lastName: true,
+    email: true,
+    role: true,
+    phone: true,
+    hireDate: true,
+    department: { select: { name: true } },
+    position: { select: { title: true } },
+  } as const;
 
   if (format === 'csv') {
-    sendCsv(res, 'employees.csv', headers, rows);
-  } else {
-    sendPdf(res, 'employees.pdf', (doc) => {
-      doc.font('Helvetica-Bold').fontSize(16).text('Employee List', { align: 'center' });
-      doc.moveDown();
-      doc.fontSize(10).text(`Generated: ${new Date().toLocaleString()}`, { align: 'right' });
-      doc.moveDown();
-      pdfTable(doc, headers, rows);
-    });
+    beginStreamingCsv(res, 'employees.csv', headers);
+    let cursor: string | undefined;
+    // eslint-disable-next-line no-constant-condition
+    while (true) {
+      const batch = await db.user.findMany({
+        where: { isActive: true },
+        select: userSelect,
+        orderBy: [{ id: 'asc' }],
+        take: EXPORT_BATCH_SIZE,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      });
+      if (batch.length === 0) break;
+      for (const u of batch) {
+        res.write(csvRow(employeeCsvRow(u)) + '\n');
+      }
+      cursor = batch[batch.length - 1]?.id;
+    }
+    res.end();
+    return;
   }
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', 'attachment; filename="employees.pdf"');
+  const pdfDocEmp = new PDFDocument({ margin: 50, size: 'A4' });
+  pdfDocEmp.pipe(res);
+  pdfDocEmp.font('Helvetica-Bold').fontSize(16).text('Employee List', { align: 'center' });
+  pdfDocEmp.moveDown();
+  pdfDocEmp.fontSize(10).text(`Generated: ${new Date().toLocaleString()}`, { align: 'right' });
+  pdfDocEmp.moveDown();
+
+  let gridEmp: (PdfGridLayout & { startY: number }) | null = null;
+  const cursorYEmp = { y: pdfDocEmp.y };
+
+  const flushEmployeePdfBatch = (rows: (string | number | null | undefined)[][]) => {
+    if (!gridEmp) {
+      const g = pdfDrawTableHeader(pdfDocEmp, headers);
+      gridEmp = g;
+      cursorYEmp.y = g.startY;
+    }
+    pdfAppendGridRows(pdfDocEmp, gridEmp, rows, cursorYEmp);
+  };
+
+  let idCursorPdf: string | undefined;
+  // eslint-disable-next-line no-constant-condition
+  while (true) {
+    const batch = await db.user.findMany({
+      where: { isActive: true },
+      select: userSelect,
+      orderBy: [{ id: 'asc' }],
+      take: EXPORT_BATCH_SIZE,
+      ...(idCursorPdf ? { cursor: { id: idCursorPdf }, skip: 1 } : {}),
+    });
+    if (batch.length === 0) break;
+    flushEmployeePdfBatch(batch.map((u) => employeeCsvRow(u)));
+    idCursorPdf = batch[batch.length - 1]?.id;
+  }
+  pdfDocEmp.end();
 }
 
 export async function exportPayroll(
@@ -107,43 +239,74 @@ export async function exportPayroll(
   db: PrismaClient,
   filters: { month?: number; year?: number; userId?: string },
 ): Promise<void> {
-  const where: Record<string, unknown> = {};
-  if (filters.month) where.month = filters.month;
-  if (filters.year) where.year = filters.year;
+  const where: Prisma.PayrollWhereInput = {};
+  if (filters.month !== undefined && filters.month !== null) where.month = filters.month;
+  if (filters.year !== undefined && filters.year !== null) where.year = filters.year;
   if (filters.userId) where.userId = filters.userId;
 
-  const payrolls = await (db as any).payroll.findMany({
-    where,
-    include: { user: { select: { firstName: true, lastName: true, email: true } } },
-    orderBy: [{ year: 'desc' }, { month: 'desc' }],
-  });
-
   const headers = ['Employee', 'Email', 'Month', 'Year', 'Base Salary', 'Allowances', 'Deductions', 'Net Salary', 'Status'];
-  const rows = payrolls.map((p: any) => [
-    `${p.user.firstName} ${p.user.lastName}`,
-    p.user.email,
-    p.month, p.year,
-    Number(p.baseSalary).toFixed(2),
-    Number(p.allowances).toFixed(2),
-    Number(p.deductions).toFixed(2),
-    Number(p.netSalary).toFixed(2),
-    p.status,
-  ]);
 
-  const monthName = filters.month ? new Date(filters.year ?? 2024, (filters.month) - 1).toLocaleString('default', { month: 'long' }) : 'All';
+  const monthName = filters.month ? new Date(filters.year ?? 2024, filters.month - 1).toLocaleString('default', { month: 'long' }) : 'All';
   const label = `${monthName}${filters.year ? ` ${filters.year}` : ''}`;
 
   if (format === 'csv') {
-    sendCsv(res, `payroll-${label}.csv`, headers, rows);
-  } else {
-    sendPdf(res, `payroll-${label}.pdf`, (doc) => {
-      doc.font('Helvetica-Bold').fontSize(16).text(`Payroll Report — ${label}`, { align: 'center' });
-      doc.moveDown();
-      doc.fontSize(10).text(`Generated: ${new Date().toLocaleString()}`, { align: 'right' });
-      doc.moveDown();
-      pdfTable(doc, headers, rows);
-    });
+    beginStreamingCsv(res, `payroll-${label}.csv`, headers);
+    let cursor: string | undefined;
+    // eslint-disable-next-line no-constant-condition
+    while (true) {
+      const batch = await db.payroll.findMany({
+        where,
+        include: { user: { select: { firstName: true, lastName: true, email: true } } },
+        orderBy: [{ id: 'asc' }],
+        take: EXPORT_BATCH_SIZE,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      });
+      if (batch.length === 0) break;
+      for (const p of batch) {
+        res.write(csvRow(payrollCsvRow(p)) + '\n');
+      }
+      cursor = batch[batch.length - 1]?.id;
+    }
+    res.end();
+    return;
   }
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="payroll-${label}.pdf"`);
+  const pdfPay = new PDFDocument({ margin: 50, size: 'A4' });
+  pdfPay.pipe(res);
+  pdfPay.font('Helvetica-Bold').fontSize(16).text(`Payroll Report — ${label}`, { align: 'center' });
+  pdfPay.moveDown();
+  pdfPay.fontSize(10).text(`Generated: ${new Date().toLocaleString()}`, { align: 'right' });
+  pdfPay.moveDown();
+
+  let gridPay: (PdfGridLayout & { startY: number }) | null = null;
+  const cursorYPay = { y: pdfPay.y };
+
+  const flushPayrollPdfBatch = (rows: string[][]) => {
+    if (!gridPay) {
+      const g = pdfDrawTableHeader(pdfPay, headers);
+      gridPay = g;
+      cursorYPay.y = g.startY;
+    }
+    pdfAppendGridRows(pdfPay, gridPay, rows, cursorYPay);
+  };
+
+  let idCursorPay: string | undefined;
+  // eslint-disable-next-line no-constant-condition
+  while (true) {
+    const batch = await db.payroll.findMany({
+      where,
+      include: { user: { select: { firstName: true, lastName: true, email: true } } },
+      orderBy: [{ id: 'asc' }],
+      take: EXPORT_BATCH_SIZE,
+      ...(idCursorPay ? { cursor: { id: idCursorPay }, skip: 1 } : {}),
+    });
+    if (batch.length === 0) break;
+    flushPayrollPdfBatch(batch.map((p) => payrollCsvRow(p)));
+    idCursorPay = batch[batch.length - 1]?.id;
+  }
+  pdfPay.end();
 }
 
 export async function exportAttendance(

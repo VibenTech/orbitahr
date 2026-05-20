@@ -1,9 +1,10 @@
 import path from 'path';
 import type { Request, Response } from 'express';
-import type { Readable } from 'node:stream';
 import type { PrismaClient } from '@prisma/tenant-client';
+import type { Readable } from 'node:stream';
 import { storageService, type FileCategory } from '../services/storageService';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { getDb } from '../utils/getDb';
 
 function paramString(v: string | string[] | undefined): string | undefined {
   if (v === undefined) return undefined;
@@ -30,10 +31,6 @@ function mimeFromFilename(filename: string): string | undefined {
   if (ext === '.doc') return 'application/msword';
   if (ext === '.docx') return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
   return undefined;
-}
-
-function getDb(req: Request): PrismaClient {
-  return req.db as PrismaClient;
 }
 
 export class UploadController {
@@ -77,11 +74,16 @@ export class UploadController {
       const { entityType, entityId } = req.body;
       if (entityType && entityId) {
         const db = getDb(req);
-        await this.linkToEntity(db, entityType, entityId, category, url);
+        await this.linkToEntity(db, entityType, entityId, category, url, req);
       }
 
       res.status(201).json({ success: true, message: 'File uploaded successfully', data: { url, objectKey, category } });
     } catch (error) {
+      const msg = error instanceof Error ? error.message : '';
+      if (msg.startsWith('FORBIDDEN')) {
+        res.status(403).json({ success: false, message: 'Access denied' });
+        return;
+      }
       res.status(500).json({ success: false, message: publicServerErrorMessage(error, 'Upload failed') });
     }
   }
@@ -160,15 +162,10 @@ export class UploadController {
   // GET /api/uploads/presign?key=...
   async presign(req: Request, res: Response): Promise<void> {
     try {
-      if (req.tenant?.slug && req.user?.tenantSlug && req.user.tenantSlug !== req.tenant.slug) {
-        res.status(403).json({ success: false, message: 'Token tenant mismatch' });
-        return;
-      }
-
       const key = req.query.key as string;
       if (!key) { res.status(400).json({ success: false, message: 'key query param required' }); return; }
 
-      const tenantSlug = req.user?.tenantSlug;
+      const tenantSlug = req.tenant?.slug;
       if (!tenantSlug || !key.startsWith(`tenants/${tenantSlug}/`)) {
         res.status(403).json({ success: false, message: 'Access denied' });
         return;
@@ -181,18 +178,56 @@ export class UploadController {
     }
   }
 
-  private async linkToEntity(db: PrismaClient, entityType: string, entityId: string, category: FileCategory, url: string): Promise<void> {
+  private async linkToEntity(
+    db: PrismaClient,
+    entityType: string,
+    entityId: string,
+    category: FileCategory,
+    url: string,
+    req: Request,
+  ): Promise<void> {
     const ALLOWED_ENTITY_TYPES = ['user', 'payroll', 'application'] as const;
     if (entityType && !ALLOWED_ENTITY_TYPES.includes(entityType as any)) {
       throw new Error(`Invalid entity type: ${entityType}`);
     }
+
+    const userId = req.user?.userId;
+    const role = req.user?.role;
+    if (!userId || !role) {
+      throw new Error('FORBIDDEN: Authentication required');
+    }
+
     const db_ = db as any;
+
     if (entityType === 'user' && category === 'avatars') {
+      if (entityId !== userId) {
+        throw new Error('FORBIDDEN: You can only link an avatar to your own profile');
+      }
       await db_.user.update({ where: { id: entityId }, data: { avatarUrl: url } });
-    } else if (entityType === 'payroll' && category === 'payslips') {
+      return;
+    }
+
+    if (entityType === 'payroll' && category === 'payslips') {
+      const row = await db.payroll.findFirst({
+        where: { id: entityId },
+        select: { userId: true },
+      });
+      if (!row) {
+        throw new Error('Payroll record not found');
+      }
+      if (row.userId !== userId && role !== 'HR' && role !== 'ADMIN') {
+        throw new Error('FORBIDDEN: You cannot attach a payslip to this payroll record');
+      }
       await db_.payroll.update({ where: { id: entityId }, data: { payslipUrl: url } });
-    } else if (entityType === 'application' && category === 'resumes') {
+      return;
+    }
+
+    if (entityType === 'application' && category === 'resumes') {
+      if (role !== 'HR' && role !== 'ADMIN') {
+        throw new Error('FORBIDDEN: Only HR or Admin can attach a resume to an application');
+      }
       await db_.jobApplication.update({ where: { id: entityId }, data: { resumeUrl: url } });
+      return;
     }
   }
 }

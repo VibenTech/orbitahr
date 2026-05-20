@@ -1,15 +1,11 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import type { PrismaClient } from '@prisma/tenant-client';
 import { authenticateToken, requireHR } from '../middleware/auth';
 import { query, validationResult } from 'express-validator';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { getDb } from '../utils/getDb';
 
 const router = Router();
-
-function getDb(req: Request): PrismaClient {
-  return req.db as PrismaClient;
-}
 
 /**
  * @swagger

@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { config } from '../config/server';
 import { UserRole, type JWTPayload } from '../types';
+import { getDb as getTenantDbFromRequest } from '../utils/getDb';
 
 // Extend Express Request to carry permissions
 declare global {
@@ -14,8 +15,17 @@ declare global {
 }
 
 function getDb(req: Request): PrismaClient {
-  if (!req.db) throw new Error('Tenant DB not initialized — resolveTenantMiddleware must run first');
-  return req.db as PrismaClient;
+  return getTenantDbFromRequest(req);
+}
+
+function isJwtPayloadShape(raw: unknown): raw is JWTPayload {
+  if (raw === null || typeof raw !== 'object') return false;
+  const o = raw as Record<string, unknown>;
+  if (typeof o.userId !== 'string' || o.userId.trim() === '') return false;
+  if (typeof o.email !== 'string' || o.email.trim() === '') return false;
+  if (typeof o.tenantSlug !== 'string' || o.tenantSlug.trim() === '') return false;
+  if (typeof o.role !== 'string' || !Object.values(UserRole).includes(o.role as UserRole)) return false;
+  return true;
 }
 
 export const authenticateToken = async (
@@ -36,17 +46,18 @@ export const authenticateToken = async (
       return;
     }
 
-    const decoded = jwt.verify(token, config.jwtSecret) as JWTPayload;
+    const decodedUnknown: unknown = jwt.verify(token, config.jwtSecret);
+    if (!isJwtPayloadShape(decodedUnknown)) {
+      res.status(401).json({ success: false, message: 'Invalid token' });
+      return;
+    }
+    const decoded = decodedUnknown;
 
     const headerSlugRaw = req.headers['x-tenant-slug'];
     const headerSlug =
       typeof headerSlugRaw === 'string' ? headerSlugRaw.trim() : headerSlugRaw?.[0]?.trim();
 
-    if (
-      decoded.tenantSlug &&
-      headerSlug &&
-      decoded.tenantSlug !== headerSlug
-    ) {
+    if (!decoded.tenantSlug || !headerSlug || decoded.tenantSlug !== headerSlug) {
       res.status(403).json({ success: false, message: 'Token is not valid for this workspace' });
       return;
     }

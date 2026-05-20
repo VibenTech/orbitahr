@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { ApplicationStatus } from '@prisma/tenant-client';
+import { JobNotAcceptingApplicationsError } from '../errors/scopeErrors';
 import { buildPublicJobsIntegrationDoc } from '../doc/publicJobsIntegration';
 import { JobService } from '../services/jobService';
 import { storageService } from '../services/storageService';
@@ -139,12 +140,6 @@ export class PublicJobController {
         }
       }
 
-      const accepting = await jobService.acceptsPublicApplications(jobId, getDb(req));
-      if (!accepting) {
-        res.status(404).json(errorResponse('Job not found or not accepting applications'));
-        return;
-      }
-
       const duplicate = await getDb(req).jobApplication.findFirst({
         where: { jobId, candidateEmail: email },
       });
@@ -153,7 +148,9 @@ export class PublicJobController {
         return;
       }
 
-      const row = await jobService.createJobApplication(
+      let row;
+      try {
+        row = await jobService.createJobApplication(
         {
           jobId,
           candidateName: name,
@@ -168,7 +165,15 @@ export class PublicJobController {
           status: ApplicationStatus.APPLIED,
         },
         getDb(req),
+        { requirePublicListing: true },
       );
+      } catch (e) {
+        if (e instanceof JobNotAcceptingApplicationsError) {
+          res.status(404).json(errorResponse(e.message));
+          return;
+        }
+        throw e;
+      }
 
       const safe = {
         id: row.id,

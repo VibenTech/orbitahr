@@ -46,6 +46,10 @@ export class PayrollController {
 
   async getPayrolls(req: Request, res: Response) {
     try {
+      if (!req.user?.userId || !req.user?.role) {
+        return res.status(401).json(errorResponse('Authentication required', undefined, req));
+      }
+
       const {
         userId,
         month,
@@ -325,7 +329,11 @@ export class PayrollController {
 
   async generatePayrolls(req: Request, res: Response) {
     try {
-      const userRole = req.user?.role;
+      if (!req.user?.userId || !req.user?.role) {
+        return res.status(401).json(errorResponse('Authentication required', undefined, req));
+      }
+
+      const userRole = req.user.role;
 
       // Only HR and Admin can generate payrolls
       if (userRole !== 'HR' && userRole !== 'ADMIN') {
@@ -347,7 +355,11 @@ export class PayrollController {
 
   async processPayrolls(req: Request, res: Response) {
     try {
-      const userRole = req.user?.role;
+      if (!req.user?.userId || !req.user?.role) {
+        return res.status(401).json(errorResponse('Authentication required', undefined, req));
+      }
+
+      const userRole = req.user.role;
 
       // Only HR and Admin can process payrolls
       if (userRole !== 'HR' && userRole !== 'ADMIN') {
@@ -369,6 +381,10 @@ export class PayrollController {
 
   async downloadPayslip(req: Request, res: Response) {
     try {
+      if (!req.user?.userId || !req.user?.role) {
+        return res.status(401).json(errorResponse('Authentication required', undefined, req));
+      }
+
       const id = req.params['id'] as string;
       const userRole = req.user?.role;
       const currentUserId = req.user?.userId;
@@ -379,6 +395,10 @@ export class PayrollController {
       }
 
       const payroll = result.data;
+
+      if (!payroll.user) {
+        return res.status(400).json(errorResponse('Payroll user data not found'));
+      }
 
       if (userRole === 'EMPLOYEE' && payroll.userId !== currentUserId) {
         return res.status(403).json(errorResponse('Access denied'));

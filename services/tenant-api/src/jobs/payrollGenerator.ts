@@ -1,11 +1,10 @@
 import type { PrismaClient } from '@prisma/tenant-client';
+import { Prisma } from '@prisma/tenant-client';
 import { ensureResendSuccess } from '../lib/resend-result';
 import { PayrollSettingsService } from '../services/payrollSettingsService';
-import { PayrollService } from '../services/payrollService';
 import { Resend } from 'resend';
 
 const payrollSettingsService = new PayrollSettingsService();
-const payrollService = new PayrollService();
 
 export interface PayrollGenerationResult {
   payrollsGenerated: number;
@@ -39,48 +38,77 @@ export class PayrollGenerator {
       const existingCount = await db.payroll.count({ where: { month: currentMonth, year: currentYear } });
       if (existingCount > 0) return result;
 
-      const users = await db.user.findMany({
-        where: { isActive: true, basicSalary: { not: null } },
-        include: { position: true, department: true },
-      });
+      const rawAllowances = String(settings.defaultAllowances ?? 0);
+      const parsedAllowances = parseFloat(rawAllowances);
+      if (Number.isNaN(parsedAllowances) || parsedAllowances < 0) {
+        result.success = false;
+        result.errors.push(`Invalid value for allowances: ${rawAllowances}`);
+        return result;
+      }
+      const rawDeductions = String(settings.defaultDeductions ?? 0);
+      const parsedDeductions = parseFloat(rawDeductions);
+      if (Number.isNaN(parsedDeductions) || parsedDeductions < 0) {
+        result.success = false;
+        result.errors.push(`Invalid value for deductions: ${rawDeductions}`);
+        return result;
+      }
 
-      for (const user of users) {
-        try {
+      const PAGE_SIZE = 200;
+      let lastUserId: string | undefined;
+
+      for (;;) {
+        const users = await db.user.findMany({
+          where: {
+            isActive: true,
+            basicSalary: { not: null },
+            ...(lastUserId ? { id: { gt: lastUserId } } : {}),
+          },
+          orderBy: { id: 'asc' },
+          take: PAGE_SIZE,
+          include: { position: true, department: true },
+        });
+
+        if (users.length === 0) break;
+        lastUserId = users[users.length - 1]!.id;
+
+        const batchRows: Prisma.PayrollCreateManyInput[] = [];
+
+        for (const user of users) {
           if (!user.basicSalary || Number(user.basicSalary) <= 0) {
             result.errors.push(`User ${user.firstName} ${user.lastName} has no basic salary set`);
             continue;
           }
 
-          // Pass salary values as numbers parsed from their Decimal string representation
-          // to preserve precision (avoid IEEE-754 float truncation before Decimal wrapping).
-          const rawAllowances = String(settings.defaultAllowances ?? 0);
-          const parsedAllowances = parseFloat(rawAllowances);
-          if (isNaN(parsedAllowances) || parsedAllowances < 0) {
-            result.errors.push(`Invalid value for allowances: ${rawAllowances}`);
-            continue;
-          }
-          const rawDeductions = String(settings.defaultDeductions ?? 0);
-          const parsedDeductions = parseFloat(rawDeductions);
-          if (isNaN(parsedDeductions) || parsedDeductions < 0) {
-            result.errors.push(`Invalid value for deductions: ${rawDeductions}`);
-            continue;
-          }
-          const payrollResult = await payrollService.createPayroll({
+          const base = parseFloat(String(user.basicSalary));
+          const netSalary = new Prisma.Decimal(base)
+            .plus(new Prisma.Decimal(parsedAllowances))
+            .minus(new Prisma.Decimal(parsedDeductions));
+
+          batchRows.push({
             userId: user.id,
             month: currentMonth,
             year: currentYear,
-            baseSalary: parseFloat(String(user.basicSalary)),
-            allowances: parsedAllowances,
-            deductions: parsedDeductions,
-          }, db);
+            baseSalary: new Prisma.Decimal(base),
+            allowances: new Prisma.Decimal(parsedAllowances),
+            deductions: new Prisma.Decimal(parsedDeductions),
+            netSalary,
+            status: 'PENDING',
+          });
+        }
 
-          if (payrollResult.success) {
-            result.payrollsGenerated++;
-          } else {
-            result.errors.push(`Failed payroll for ${user.firstName} ${user.lastName}: ${payrollResult.message}`);
-          }
+        if (batchRows.length === 0) {
+          continue;
+        }
+
+        try {
+          await db.$transaction(async (tx) => {
+            await tx.payroll.createMany({ data: batchRows });
+          });
+          result.payrollsGenerated += batchRows.length;
         } catch (error) {
-          result.errors.push(`Error for ${user.firstName} ${user.lastName}: ${error instanceof Error ? error.message : 'Unknown'}`);
+          result.errors.push(
+            `Batch insert failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+          );
         }
       }
 

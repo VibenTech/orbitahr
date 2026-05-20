@@ -1,4 +1,5 @@
 import type { PrismaClient, ApprovalStatus, UserRole } from '@prisma/tenant-client'
+import { ManagerScopeError } from '../errors/scopeErrors'
 
 export class AttendanceApprovalService {
   // Get attendance records requiring approval
@@ -55,8 +56,29 @@ export class AttendanceApprovalService {
     approverId: string,
     status: ApprovalStatus,
     db: PrismaClient,
-    notes?: string
+    notes?: string,
+    approverRole?: UserRole,
   ) {
+    const existing = await db.attendance.findFirst({
+      where: { id: attendanceId },
+      include: {
+        user: {
+          include: {
+            department: { select: { managerId: true } },
+          },
+        },
+      },
+    })
+    if (!existing) {
+      throw new Error('Attendance record not found')
+    }
+
+    if (approverRole === 'MANAGER') {
+      if (existing.user.department?.managerId !== approverId) {
+        throw new ManagerScopeError('You can only approve attendance for employees in your department')
+      }
+    }
+
     return await db.attendance.update({
       where: { id: attendanceId },
       data: {
@@ -177,8 +199,32 @@ export class AttendanceApprovalService {
     approverId: string,
     status: ApprovalStatus,
     db: PrismaClient,
-    notes?: string
+    notes?: string,
+    approverRole?: UserRole,
   ) {
+    const uniqueIds = [...new Set(attendanceIds)]
+
+    if (approverRole === 'MANAGER') {
+      const rows = await db.attendance.findMany({
+        where: { id: { in: uniqueIds } },
+        include: {
+          user: {
+            include: {
+              department: { select: { managerId: true } },
+            },
+          },
+        },
+      })
+      if (rows.length !== uniqueIds.length) {
+        throw new Error('One or more attendance records were not found')
+      }
+      for (const row of rows) {
+        if (row.user.department?.managerId !== approverId) {
+          throw new ManagerScopeError('You can only approve attendance for employees in your department')
+        }
+      }
+    }
+
     return await db.attendance.updateMany({
       where: {
         id: {

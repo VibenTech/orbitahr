@@ -6,6 +6,8 @@ import { authenticateToken, requireHR } from '../middleware/auth';
 import { authLimiter, sensitiveLimiter } from '../middleware/rateLimiting';
 import {
   handleValidationErrors,
+  PASSWORD_POLICY_MAX,
+  PASSWORD_POLICY_MIN,
   validateChangePassword,
   validateCreateUser,
   validateLogin,
@@ -45,7 +47,15 @@ router.post(
   authLimiter as unknown as RequestHandler,
   [
     body('token').notEmpty(),
-    body('newPassword').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
+    body('newPassword')
+      .trim()
+      .isLength({
+        min: PASSWORD_POLICY_MIN,
+        max: PASSWORD_POLICY_MAX,
+      })
+      .withMessage(
+        `Password must be ${PASSWORD_POLICY_MIN}–${PASSWORD_POLICY_MAX} characters`,
+      ),
     handleValidationErrors,
   ],
   authController.resetPassword,
@@ -56,7 +66,15 @@ router.post(
   authLimiter as unknown as RequestHandler,
   [
     body('token').notEmpty(),
-    body('newPassword').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
+    body('newPassword')
+      .trim()
+      .isLength({
+        min: PASSWORD_POLICY_MIN,
+        max: PASSWORD_POLICY_MAX,
+      })
+      .withMessage(
+        `Password must be ${PASSWORD_POLICY_MIN}–${PASSWORD_POLICY_MAX} characters`,
+      ),
     handleValidationErrors,
   ],
   authController.acceptInvite,

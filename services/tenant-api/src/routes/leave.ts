@@ -3,6 +3,7 @@ import { LeaveController } from '../controllers/leaveController';
 import { authenticateToken, requireHR, requireAdmin, requireSelfOrManagerAccess } from '../middleware/auth';
 import { body, param, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
+import { escapeFreeTextOptional } from '../utils/sanitizeText';
 
 function afterOrEqualStartDate(endDate: string, { req }: { req: any }): boolean {
   const start = req.body?.startDate;
@@ -29,7 +30,7 @@ const validateCreateLeaveRequest = [
   body('leaveTypeId').optional().isUUID().withMessage('leaveTypeId must be a valid UUID'),
   body('type').optional().isString().notEmpty().withMessage('type must not be empty'),
   body('leaveType').optional().isString().notEmpty().withMessage('leaveType must not be empty'),
-  body('reason').notEmpty().trim().isLength({ min: 1, max: 500 }).withMessage('reason is required and must not exceed 500 characters'),
+  body('reason').trim().notEmpty().isLength({ min: 1, max: 500 }).withMessage('reason is required and must not exceed 500 characters').customSanitizer(escapeFreeTextOptional),
   body('isHalfDay').optional().isBoolean().withMessage('isHalfDay must be a boolean'),
   body('halfDayType').optional().isIn(['first_half', 'second_half']).withMessage('halfDayType must be first_half or second_half'),
   validateRequest
@@ -40,7 +41,7 @@ const validateUpdateLeaveRequest = [
   body('endDate').optional().isISO8601().withMessage('endDate must be a valid ISO 8601 date')
     .custom((endDate, meta) => !endDate || afterOrEqualStartDate(endDate, meta)).withMessage('endDate must not be before startDate'),
   body('type').optional().isIn(['SICK_LEAVE', 'CASUAL_LEAVE', 'ANNUAL_LEAVE', 'EMERGENCY_LEAVE', 'MATERNITY_LEAVE', 'PATERNITY_LEAVE', 'COMPENSATORY_LEAVE']).withMessage('type must be a valid leave type'),
-  body('reason').optional().trim().isLength({ min: 1, max: 500 }).withMessage('reason must not exceed 500 characters'),
+  body('reason').optional().trim().isLength({ min: 1, max: 500 }).withMessage('reason must not exceed 500 characters').customSanitizer(escapeFreeTextOptional),
   body('isHalfDay').optional().isBoolean().withMessage('isHalfDay must be a boolean'),
   body('halfDayType').optional().isIn(['first_half', 'second_half']).withMessage('halfDayType must be first_half or second_half'),
   validateRequest
@@ -52,27 +53,27 @@ const validateLeaveRequestId = [
 ];
 
 const validateApprovalData = [
-  body('comments').optional().trim().isLength({ max: 500 }).withMessage('Comments must be less than 500 characters'),
+  body('comments').optional().trim().isLength({ max: 500 }).withMessage('Comments must be less than 500 characters').customSanitizer(escapeFreeTextOptional),
   validateRequest
 ];
 
 const validateRejectionData = [
-  body('rejectionReason').notEmpty().trim().isLength({ min: 1, max: 500 }).withMessage('Rejection reason is required and must be less than 500 characters'),
+  body('rejectionReason').trim().notEmpty().isLength({ min: 1, max: 500 }).withMessage('Rejection reason is required and must be less than 500 characters').customSanitizer(escapeFreeTextOptional),
   validateRequest
 ];
 
 const validateCreateHoliday = [
-  body('name').notEmpty().trim().isLength({ min: 1, max: 100 }).withMessage('name is required and must not exceed 100 characters'),
+  body('name').trim().notEmpty().isLength({ min: 1, max: 100 }).withMessage('name is required and must not exceed 100 characters').customSanitizer(escapeFreeTextOptional),
   body('date').isISO8601().withMessage('date must be a valid ISO 8601 date'),
-  body('description').optional().trim().isLength({ max: 500 }).withMessage('description must not exceed 500 characters'),
+  body('description').optional().trim().isLength({ max: 500 }).withMessage('description must not exceed 500 characters').customSanitizer(escapeFreeTextOptional),
   body('isRecurring').optional().isBoolean().withMessage('isRecurring must be a boolean'),
   validateRequest
 ];
 
 const validateUpdateHoliday = [
-  body('name').optional().trim().isLength({ min: 1, max: 100 }).withMessage('name must not exceed 100 characters'),
+  body('name').optional().trim().isLength({ min: 1, max: 100 }).withMessage('name must not exceed 100 characters').customSanitizer(escapeFreeTextOptional),
   body('date').optional().isISO8601().withMessage('date must be a valid ISO 8601 date'),
-  body('description').optional().trim().isLength({ max: 500 }).withMessage('description must not exceed 500 characters'),
+  body('description').optional().trim().isLength({ max: 500 }).withMessage('description must not exceed 500 characters').customSanitizer(escapeFreeTextOptional),
   body('isRecurring').optional().isBoolean().withMessage('isRecurring must be a boolean'),
   validateRequest
 ];

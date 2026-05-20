@@ -76,6 +76,7 @@ import { NotificationsPopover } from "@/components/layout/notifications-popover"
 import { getTenantDisplayName } from "@/lib/tenant-display-name"
 import { groupNavItemsForSidebar } from "@/lib/nav-sidebar-groups"
 import { OfflineBanner } from "@/components/pwa/offline-banner"
+import { PendingLeaveSyncBanner } from "@/components/pwa/pending-leave-sync-banner"
 import { PageTransition } from "@/components/motion/page-transition"
 
 interface DashboardLayoutProps {
@@ -552,6 +553,8 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           </div>
         </header>
 
+        <PendingLeaveSyncBanner />
+
         <div className="flex flex-1 min-h-0 w-full overflow-x-hidden">
           <Sidebar
             collapsible="icon"
@@ -577,9 +580,13 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           </Sidebar>
 
           <SidebarInset className="min-h-0 min-w-0 w-0 overflow-hidden flex flex-col">
-            <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8">
+            <main
+              id="main-content"
+              tabIndex={-1}
+              className="flex-1 min-h-0 outline-none overflow-y-auto p-4 sm:p-6 lg:p-8"
+            >
               <PageTransition>{children}</PageTransition>
-            </div>
+            </main>
           </SidebarInset>
         </div>
       </SidebarProvider>

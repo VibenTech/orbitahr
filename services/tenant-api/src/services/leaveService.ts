@@ -759,6 +759,13 @@ export class LeaveService {
         };
       }
 
+      if (approverRole === 'MANAGER' && leaveRequest.user.managerId !== approverId) {
+        return {
+          success: false,
+          message: 'Managers can only approve leave for their direct reports',
+        };
+      }
+
       const approvalPolicy = await fetchLeaveApprovalPolicy(db);
 
       // Check if approver has permission to approve at current level
@@ -802,26 +809,38 @@ export class LeaveService {
         })
       };
 
-      // Wrap status update + balance deduction in a single transaction to prevent race conditions
+      // Wrap status update + balance deduction in one transaction (state guard + atomic balance)
       const updatedLeave = await db.$transaction(async (tx) => {
-        const updated = await tx.leaveRequest.update({
-          where: { id: leaveRequestId },
+        const statusRows = await tx.leaveRequest.updateMany({
+          where: { id: leaveRequestId, status: leaveRequest.status },
           data: updateData,
+        });
+        if (statusRows.count !== 1) {
+          throw new Error(
+            'Leave request is no longer in an approvable state. Refresh and try again.',
+          );
+        }
+
+        const updated = await tx.leaveRequest.findUnique({
+          where: { id: leaveRequestId },
           include: {
             user: {
-              select: { id: true, firstName: true, lastName: true, email: true, role: true }
+              select: { id: true, firstName: true, lastName: true, email: true, role: true },
             },
             managerApprover: {
-              select: { id: true, firstName: true, lastName: true, email: true }
+              select: { id: true, firstName: true, lastName: true, email: true },
             },
             hrApprover: {
-              select: { id: true, firstName: true, lastName: true, email: true }
+              select: { id: true, firstName: true, lastName: true, email: true },
             },
             adminApprover: {
-              select: { id: true, firstName: true, lastName: true, email: true }
-            }
-          }
+              select: { id: true, firstName: true, lastName: true, email: true },
+            },
+          },
         });
+        if (!updated) {
+          throw new Error('Leave request not found after update');
+        }
 
         if (nextStatus === 'APPROVED') {
           const currentYear = new Date().getFullYear();
@@ -836,7 +855,7 @@ export class LeaveService {
           });
           if (!currentBalance || currentBalance.remainingDays < leaveRequest.daysRequested) {
             throw new Error(
-              `Insufficient leave balance: ${currentBalance?.remainingDays ?? 0} days remaining, ${leaveRequest.daysRequested} days requested`
+              `Insufficient leave balance: ${currentBalance?.remainingDays ?? 0} days remaining, ${leaveRequest.daysRequested} days requested`,
             );
           }
           await this.updateEmployeeLeaveBalance(
@@ -857,8 +876,10 @@ export class LeaveService {
           const { user } = updatedLeave as any;
           const start = leaveRequest.startDate.toISOString().split('T')[0]!;
           const end = leaveRequest.endDate.toISOString().split('T')[0]!;
-          emailService.sendLeaveApproved(user.email, user.firstName, leaveRequest.leaveType?.name ?? leaveRequest.leaveTypeId, start, end).catch(() => null);
-        }).catch((err) => console.warn('[email] sendLeaveApproved failed:', err));
+          emailService
+            .sendLeaveApproved(user.email, user.firstName, leaveRequest.leaveType?.name ?? leaveRequest.leaveTypeId, start, end)
+            .catch((err) => console.warn('[email] sendLeaveApproved failed:', err));
+        }).catch((err) => console.warn('[email] sendLeaveApproved load failed:', err));
 
         notificationService.create(leaveRequest.userId, 'Leave request approved', 'Your leave request has been approved.', db).catch(() => {});
       }
@@ -904,6 +925,13 @@ export class LeaveService {
         return {
           success: false,
           message: 'Leave request not found'
+        };
+      }
+
+      if (rejectorRole === 'MANAGER' && leaveRequest.user.managerId !== rejectorId) {
+        return {
+          success: false,
+          message: 'Managers can only reject leave for their direct reports',
         };
       }
 
@@ -973,8 +1001,8 @@ export class LeaveService {
         emailService.sendLeaveRejected(
           user.email, user.firstName, leaveRequest.leaveType?.name ?? leaveRequest.leaveTypeId,
           leaveRequest.startDate.toISOString().split('T')[0]!, leaveRequest.endDate.toISOString().split('T')[0]!, rejectionReason,
-        ).catch(() => null);
-      }).catch(() => null);
+        ).catch((err) => console.warn('[email] sendLeaveRejected failed:', err));
+      }).catch((err) => console.warn('[email] sendLeaveRejected load failed:', err));
 
       notificationService.create(leaveRequest.userId, 'Leave request rejected', 'Your leave request has been rejected.', db).catch(() => {});
 
@@ -1050,15 +1078,37 @@ export class LeaveService {
     db: PrismaClient
   ): Promise<ApiResponse<any>> {
     try {
+      const uniqueIds = [...new Set(leaveRequestIds)];
+      if (approverRole === 'MANAGER') {
+        const leaves = await db.leaveRequest.findMany({
+          where: { id: { in: uniqueIds } },
+          include: { user: { select: { managerId: true } } },
+        });
+        if (leaves.length !== uniqueIds.length) {
+          return {
+            success: false,
+            message: 'One or more leave requests were not found',
+          };
+        }
+        for (const l of leaves) {
+          if (l.user.managerId !== approverId) {
+            return {
+              success: false,
+              message: 'Managers can only bulk-approve leave for their direct reports',
+            };
+          }
+        }
+      }
+
       const settled = await Promise.allSettled(
-        leaveRequestIds.map(id => this.approveLeaveRequest(id, approverId, approverRole, approvalData, db))
+        uniqueIds.map((id) => this.approveLeaveRequest(id, approverId, approverRole, approvalData, db))
       );
 
       const results = [];
       const errors = [];
       for (let i = 0; i < settled.length; i++) {
         const entry = settled[i]!;
-        const reqId = leaveRequestIds[i]!;
+        const reqId = uniqueIds[i]!;
         if (entry.status === 'fulfilled' && entry.value.success) {
           results.push(entry.value.data);
         } else if (entry.status === 'rejected') {
@@ -1093,15 +1143,37 @@ export class LeaveService {
     db: PrismaClient
   ): Promise<ApiResponse<any>> {
     try {
+      const uniqueIds = [...new Set(leaveRequestIds)];
+      if (rejectorRole === 'MANAGER') {
+        const leaves = await db.leaveRequest.findMany({
+          where: { id: { in: uniqueIds } },
+          include: { user: { select: { managerId: true } } },
+        });
+        if (leaves.length !== uniqueIds.length) {
+          return {
+            success: false,
+            message: 'One or more leave requests were not found',
+          };
+        }
+        for (const l of leaves) {
+          if (l.user.managerId !== rejectorId) {
+            return {
+              success: false,
+              message: 'Managers can only bulk-reject leave for their direct reports',
+            };
+          }
+        }
+      }
+
       const settled = await Promise.allSettled(
-        leaveRequestIds.map(id => this.rejectLeaveRequest(id, rejectorId, rejectorRole, rejectionReason, db))
+        uniqueIds.map((id) => this.rejectLeaveRequest(id, rejectorId, rejectorRole, rejectionReason, db))
       );
 
       const results = [];
       const errors = [];
       for (let i = 0; i < settled.length; i++) {
         const entry = settled[i]!;
-        const reqId = leaveRequestIds[i]!;
+        const reqId = uniqueIds[i]!;
         if (entry.status === 'fulfilled' && entry.value.success) {
           results.push(entry.value.data);
         } else if (entry.status === 'rejected') {
@@ -1179,6 +1251,14 @@ export class LeaveService {
           cancelled.push(id);
         }
       });
+    }
+
+    if (cancelled.length === 0) {
+      return {
+        success: false,
+        message: 'No leave requests were cancelled',
+        data: { cancelled, errors },
+      };
     }
 
     return {
@@ -1345,7 +1425,9 @@ export class LeaveService {
           },
         });
         if (result.count === 0) {
-          console.error(`Leave balance deduction failed (insufficient balance or not found) for user ${userId}, leaveType ${leaveTypeId}, year ${currentYear}`);
+          throw new Error(
+            `Could not deduct leave balance for user ${userId} — insufficient days or balance row missing`,
+          );
         }
       } else {
         // restore: clamp so usedDays never goes below 0

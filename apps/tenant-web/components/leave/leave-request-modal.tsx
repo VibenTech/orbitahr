@@ -226,15 +226,15 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
 
   const handleApprove = async () => {
     if (!canApprove()) return
-    
+
     setIsApproving(true)
     try {
       await approveMutation.mutateAsync({
         id: leaveRequest.id,
-        comments: comments.trim() || undefined
+        comments: comments.trim() || undefined,
       })
-      onClose()
       setComments("")
+      onClose()
     } catch {
       /* Mutation onError also toasts — keep swallow so dialog stays open */
     } finally {
@@ -245,19 +245,19 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
   const handleReject = async () => {
     if (!canReject() || !rejectionReason.trim()) {
       if (!rejectionReason.trim()) {
-        toast.error('Please provide a reason for rejection')
+        toast.error("Please provide a reason for rejection")
       }
       return
     }
-    
+
     setIsRejecting(true)
     try {
       await rejectMutation.mutateAsync({
         id: leaveRequest.id,
-        rejectionReason: rejectionReason.trim()
+        rejectionReason: rejectionReason.trim(),
       })
-      onClose()
       setRejectionReason("")
+      onClose()
     } catch {
       /* Mutation onError also toasts */
     } finally {

@@ -1,11 +1,11 @@
 import type { Request, Response } from 'express';
-import type { PrismaClient } from '@prisma/tenant-client';
 import { AuthService } from '../services/authService';
 import { auditService } from '../services/auditService';
 import { config } from '../config/server';
 import type { CreateUserRequest, LoginRequest } from '../types';
 import { redis } from '../lib/redis';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { getDb } from '../utils/getDb';
 
 const authService = new AuthService();
 
@@ -20,10 +20,6 @@ const REFRESH_COOKIE_OPTS = {
   maxAge: 7 * 24 * 60 * 60 * 1000,
   path: '/api/auth',
 };
-
-function getDb(req: Request): PrismaClient {
-  return req.db as PrismaClient;
-}
 
 function getSlug(req: Request): string {
   return req.tenant?.slug ?? '';

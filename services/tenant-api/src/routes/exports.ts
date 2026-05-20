@@ -1,15 +1,11 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import type { PrismaClient } from '@prisma/tenant-client';
 import { authenticateToken, requireHR } from '../middleware/auth';
 import * as exportService from '../services/exportService';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { getDb } from '../utils/getDb';
 
 const router = Router();
-
-function getDb(req: Request): PrismaClient {
-  return req.db as PrismaClient;
-}
 
 function getFormat(req: Request): 'csv' | 'pdf' {
   const f = req.query.format as string;

@@ -2,11 +2,24 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-if (!process.env.JWT_SECRET?.trim()) {
-  throw new Error('JWT_SECRET environment variable is required');
+const jwtSecretRaw = process.env.JWT_SECRET?.trim() ?? '';
+if (jwtSecretRaw.length < 32) {
+  throw new Error('JWT_SECRET must be at least 32 non-whitespace characters');
 }
-if (!process.env.JWT_REFRESH_SECRET?.trim()) {
-  throw new Error('JWT_REFRESH_SECRET environment variable is required');
+const jwtRefreshRaw = process.env.JWT_REFRESH_SECRET?.trim() ?? '';
+if (jwtRefreshRaw.length < 32) {
+  throw new Error('JWT_REFRESH_SECRET must be at least 32 non-whitespace characters');
+}
+
+const jobsCorsConfigured = Boolean(process.env['PUBLIC_JOBS_CORS_ORIGINS']?.trim());
+
+if (
+  jobsCorsConfigured === false &&
+  (process.env.NODE_ENV ?? '').toLowerCase() === 'production'
+) {
+  throw new Error(
+    'PUBLIC_JOBS_CORS_ORIGINS must be set in production for /api/public/jobs CORS.',
+  );
 }
 
 export const config = {
@@ -18,9 +31,9 @@ export const config = {
   databaseUrl: process.env.DATABASE_URL || '',
 
   // JWT — access token short-lived; refresh token rotated on every use
-  jwtSecret: process.env.JWT_SECRET!,
+  jwtSecret: jwtSecretRaw,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '15m',
-  jwtRefreshSecret: process.env.JWT_REFRESH_SECRET!,
+  jwtRefreshSecret: jwtRefreshRaw,
   jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
 
   // MinIO (S3-compatible)

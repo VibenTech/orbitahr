@@ -1,10 +1,12 @@
 import type { Request, Response, NextFunction } from 'express';
 import { body, param, query, validationResult } from 'express-validator';
 import { UserRole } from '../types';
+import { escapeFreeTextOptional } from '../utils/sanitizeText';
 
 /** Minimum length when setting a password (signup, HR create-user, change-password). */
 export const PASSWORD_POLICY_MIN = 8;
-const LOGIN_PASSWORD_MAX = 512;
+/** Max length applied to passwords on all auth-facing endpoints including login payloads. */
+export const PASSWORD_POLICY_MAX = 128;
 
 // Validation error handler
 export const handleValidationErrors = (
@@ -34,8 +36,13 @@ export const validateLogin = [
     .withMessage('Valid email is required'),
   body('password')
     .trim()
-    .isLength({ min: 1, max: LOGIN_PASSWORD_MAX })
-    .withMessage('Password is required'),
+    .isLength({
+      min: PASSWORD_POLICY_MIN,
+      max: PASSWORD_POLICY_MAX,
+    })
+    .withMessage(
+      `Password must be ${PASSWORD_POLICY_MIN}–${PASSWORD_POLICY_MAX} characters`,
+    ),
   handleValidationErrors,
 ];
 
@@ -45,8 +52,9 @@ export const validateSignup = [
     .normalizeEmail()
     .withMessage('Valid email is required'),
   body('password')
-    .isLength({ min: PASSWORD_POLICY_MIN })
-    .withMessage(`Password must be at least ${PASSWORD_POLICY_MIN} characters long`),
+    .trim()
+    .isLength({ min: PASSWORD_POLICY_MIN, max: PASSWORD_POLICY_MAX })
+    .withMessage(`Password must be ${PASSWORD_POLICY_MIN}–${PASSWORD_POLICY_MAX} characters`),
   body('firstName')
     .trim()
     .isLength({ min: 1, max: 50 })
@@ -73,8 +81,9 @@ export const validateRegister = [
     .normalizeEmail()
     .withMessage('Valid email is required'),
   body('password')
-    .isLength({ min: PASSWORD_POLICY_MIN })
-    .withMessage(`Password must be at least ${PASSWORD_POLICY_MIN} characters long`),
+    .trim()
+    .isLength({ min: PASSWORD_POLICY_MIN, max: PASSWORD_POLICY_MAX })
+    .withMessage(`Password must be ${PASSWORD_POLICY_MIN}–${PASSWORD_POLICY_MAX} characters`),
   body('firstName')
     .trim()
     .isLength({ min: 1, max: 50 })
@@ -92,15 +101,17 @@ export const validateRegister = [
 export const validateChangePassword = [
   body('currentPassword')
     .trim()
-    .isLength({ min: 1, max: LOGIN_PASSWORD_MAX })
+    .isLength({ min: 1, max: PASSWORD_POLICY_MAX })
     .withMessage('Current password is required'),
   body('newPassword')
     .trim()
     .isLength({
       min: PASSWORD_POLICY_MIN,
-      max: 128,
+      max: PASSWORD_POLICY_MAX,
     })
-    .withMessage(`New password must be ${PASSWORD_POLICY_MIN}–128 characters`),
+    .withMessage(
+      `New password must be ${PASSWORD_POLICY_MIN}–${PASSWORD_POLICY_MAX} characters`,
+    ),
   handleValidationErrors,
 ];
 
@@ -111,8 +122,9 @@ export const validateCreateUser = [
     .normalizeEmail()
     .withMessage('Valid email is required'),
   body('password')
-    .isLength({ min: PASSWORD_POLICY_MIN })
-    .withMessage(`Password must be at least ${PASSWORD_POLICY_MIN} characters long`),
+    .trim()
+    .isLength({ min: PASSWORD_POLICY_MIN, max: PASSWORD_POLICY_MAX })
+    .withMessage(`Password must be ${PASSWORD_POLICY_MIN}–${PASSWORD_POLICY_MAX} characters`),
   body('firstName')
     .trim()
     .isLength({ min: 1, max: 50 })
@@ -219,7 +231,8 @@ export const validateCreateAttendance = [
     .optional()
     .trim()
     .isLength({ max: 500 })
-    .withMessage('Notes must be less than 500 characters'),
+    .withMessage('Notes must be less than 500 characters')
+    .customSanitizer(escapeFreeTextOptional),
   handleValidationErrors,
 ];
 
@@ -238,7 +251,8 @@ export const validateCreateLeaveRequest = [
   body('reason')
     .trim()
     .isLength({ min: 1, max: 500 })
-    .withMessage('Reason is required and must be less than 500 characters'),
+    .withMessage('Reason is required and must be less than 500 characters')
+    .customSanitizer(escapeFreeTextOptional),
   handleValidationErrors,
 ];
 
@@ -273,12 +287,14 @@ export const validateCreateProject = [
   body('name')
     .trim()
     .isLength({ min: 1, max: 100 })
-    .withMessage('Project name is required and must be less than 100 characters'),
+    .withMessage('Project name is required and must be less than 100 characters')
+    .customSanitizer(escapeFreeTextOptional),
   body('description')
     .optional()
     .trim()
     .isLength({ max: 1000 })
-    .withMessage('Description must be less than 1000 characters'),
+    .withMessage('Description must be less than 1000 characters')
+    .customSanitizer(escapeFreeTextOptional),
   body('startDate')
     .optional()
     .isISO8601()
@@ -303,12 +319,14 @@ export const validateCreateTask = [
   body('title')
     .trim()
     .isLength({ min: 1, max: 100 })
-    .withMessage('Task title is required and must be less than 100 characters'),
+    .withMessage('Task title is required and must be less than 100 characters')
+    .customSanitizer(escapeFreeTextOptional),
   body('description')
     .optional()
     .trim()
     .isLength({ max: 1000 })
-    .withMessage('Description must be less than 1000 characters'),
+    .withMessage('Description must be less than 1000 characters')
+    .customSanitizer(escapeFreeTextOptional),
   body('priority')
     .isIn(['LOW', 'MEDIUM', 'HIGH', 'URGENT'])
     .withMessage('Valid priority is required'),
@@ -335,7 +353,8 @@ export const validateCreateMessage = [
   body('content')
     .trim()
     .isLength({ min: 1, max: 1000 })
-    .withMessage('Message content is required and must be less than 1000 characters'),
+    .withMessage('Message content is required and must be less than 1000 characters')
+    .customSanitizer(escapeFreeTextOptional),
   body('receiverId')
     .optional()
     .isUUID()
@@ -372,12 +391,14 @@ export const validateCreateTest = [
   body('title')
     .trim()
     .isLength({ min: 1, max: 200 })
-    .withMessage('Test title is required and must be less than 200 characters'),
+    .withMessage('Test title is required and must be less than 200 characters')
+    .customSanitizer(escapeFreeTextOptional),
   body('description')
     .optional()
     .trim()
     .isLength({ max: 1000 })
-    .withMessage('Description must be less than 1000 characters'),
+    .withMessage('Description must be less than 1000 characters')
+    .customSanitizer(escapeFreeTextOptional),
   body('totalTime')
     .optional()
     .isInt({ min: 1, max: 1440 })
@@ -394,7 +415,8 @@ export const validateCreateTest = [
     .optional()
     .trim()
     .isLength({ max: 2000 })
-    .withMessage('Instructions must be less than 2000 characters'),
+    .withMessage('Instructions must be less than 2000 characters')
+    .customSanitizer(escapeFreeTextOptional),
   handleValidationErrors,
 ];
 
@@ -402,7 +424,8 @@ export const validateCreateQuestion = [
   body('question')
     .trim()
     .isLength({ min: 1, max: 1000 })
-    .withMessage('Question text is required and must be less than 1000 characters'),
+    .withMessage('Question text is required and must be less than 1000 characters')
+    .customSanitizer(escapeFreeTextOptional),
   body('type')
     .isIn(['MULTIPLE_CHOICE', 'TRUE_FALSE', 'QUESTION_ANSWER', 'CODE_EDITOR'])
     .withMessage('Valid question type is required'),
@@ -418,7 +441,8 @@ export const validateCreateQuestion = [
     .optional()
     .trim()
     .isLength({ max: 500 })
-    .withMessage('Correct answer must be less than 500 characters'),
+    .withMessage('Correct answer must be less than 500 characters')
+    .customSanitizer(escapeFreeTextOptional),
   body('points')
     .optional()
     .isInt({ min: 1, max: 100 })
@@ -441,7 +465,8 @@ export const validateTestInvitation = [
     .optional()
     .trim()
     .isLength({ max: 500 })
-    .withMessage('Message must be less than 500 characters'),
+    .withMessage('Message must be less than 500 characters')
+    .customSanitizer(escapeFreeTextOptional),
   body('expiresAt')
     .optional()
     .isISO8601()
@@ -456,7 +481,8 @@ export const validateSubmitAnswer = [
   body('answer')
     .trim()
     .isLength({ max: 5000 })
-    .withMessage('Answer must be less than 5000 characters'),
+    .withMessage('Answer must be less than 5000 characters')
+    .customSanitizer(escapeFreeTextOptional),
   body('timeSpent')
     .optional()
     .isInt({ min: 0 })

@@ -1,16 +1,12 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import type { PrismaClient } from '@prisma/tenant-client';
 import { authenticateToken, requireHR } from '../middleware/auth';
 import { body, param } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { getDb } from '../utils/getDb';
 
 const router = Router();
-
-function getDb(req: Request): PrismaClient {
-  return req.db as PrismaClient;
-}
 
 function userRole(req: Request): string {
   return (req.user as any)?.role ?? 'EMPLOYEE';
