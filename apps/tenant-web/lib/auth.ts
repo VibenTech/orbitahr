@@ -10,6 +10,12 @@
 // - Appropriate role permissions (admin, manager, or employee)
 // - Route-specific access control
 //
+// UserRole is the canonical uppercase type from role-utils.
+
+import type { UserRole } from './role-utils'
+
+export type { UserRole }
+
 export interface User {
   id: string
   email: string
@@ -25,7 +31,8 @@ export interface User {
   isManager: boolean
 }
 
-export type UserRole = "admin" | "manager" | "hr" | "employee"
+// NOTE: UserRole is re-exported from role-utils above (uppercase: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE')
+// Do NOT redefine it here.
 
 export interface AuthState {
   user: User | null
@@ -40,7 +47,7 @@ export const mockUsers: Record<string, User> = {
     email: "admin@worksyncpro.com",
     firstName: "John",
     lastName: "Admin",
-    role: "admin",
+    role: "ADMIN",
     department: "IT",
     position: "System Administrator",
     isManager: true,
@@ -50,7 +57,7 @@ export const mockUsers: Record<string, User> = {
     email: "manager@worksyncpro.com",
     firstName: "Sarah",
     lastName: "Manager",
-    role: "manager",
+    role: "MANAGER",
     department: "Sales",
     position: "Sales Manager",
     isManager: true,
@@ -60,7 +67,7 @@ export const mockUsers: Record<string, User> = {
     email: "hr@worksyncpro.com",
     firstName: "Emily",
     lastName: "HR",
-    role: "hr",
+    role: "HR",
     department: "Human Resources",
     position: "HR Specialist",
     isManager: false,
@@ -70,7 +77,7 @@ export const mockUsers: Record<string, User> = {
     email: "employee@worksyncpro.com",
     firstName: "Mike",
     lastName: "Employee",
-    role: "employee",
+    role: "EMPLOYEE",
     department: "Engineering",
     position: "Software Developer",
     isManager: false,
@@ -144,7 +151,8 @@ export const departmentProjectPermissions = {
 }
 
 export function hasPermission(userRole: UserRole, permission: string): boolean {
-  return rolePermissions[userRole]?.includes(permission) || false
+  const bucket = rolePermissions[userRole.toLowerCase() as keyof typeof rolePermissions]
+  return bucket?.includes(permission) || false
 }
 
 export function canAccessRoute(userRole: UserRole, route: string): boolean {
@@ -167,16 +175,18 @@ export function canAccessRoute(userRole: UserRole, route: string): boolean {
     "/projects": ["admin", "manager", "employee"],
   }
 
+  const normalizedRole = userRole.toLowerCase()
+
   // Check exact route match first
   const allowedRoles = routePermissions[route]
   if (allowedRoles) {
-    return allowedRoles.includes(userRole)
+    return allowedRoles.includes(normalizedRole)
   }
 
   // Check if route starts with any allowed parent route (for dynamic routes)
   for (const [baseRoute, roles] of Object.entries(routePermissions)) {
     if (route.startsWith(baseRoute + "/")) {
-      return roles.includes(userRole)
+      return roles.includes(normalizedRole)
     }
   }
 
@@ -192,40 +202,40 @@ export function canAccessRoute(userRole: UserRole, route: string): boolean {
 
 // Helper functions for department-based project permissions
 export function canCreateProjectInDepartment(user: User, department: string): boolean {
-  if (user.role === "admin") return true
-  if (user.role === "manager" && user.department === department) return true
+  if (user.role === "ADMIN") return true
+  if (user.role === "MANAGER" && user.department === department) return true
   return false
 }
 
 export function canManageProject(user: User, projectDepartment: string): boolean {
-  if (user.role === "admin") return true
-  if (user.role === "manager" && user.department === projectDepartment) return true
+  if (user.role === "ADMIN") return true
+  if (user.role === "MANAGER" && user.department === projectDepartment) return true
   return false
 }
 
 export function canAssignTasks(user: User, targetDepartment: string): boolean {
-  if (user.role === "admin") return true
-  if (user.role === "manager" && user.department === targetDepartment) return true
+  if (user.role === "ADMIN") return true
+  if (user.role === "MANAGER" && user.department === targetDepartment) return true
   return false
 }
 
 export function canViewProject(user: User, projectDepartment: string): boolean {
-  if (user.role === "admin") return true
-  if (user.role === "manager" && user.department === projectDepartment) return true
-  if (user.role === "hr") return true
+  if (user.role === "ADMIN") return true
+  if (user.role === "MANAGER" && user.department === projectDepartment) return true
+  if (user.role === "HR") return true
   return false
 }
 
 export function getAccessibleDepartments(user: User): string[] {
-  if (user.role === "admin") {
+  if (user.role === "ADMIN") {
     // Admin can see all departments
     return ["IT", "Sales", "Marketing", "Engineering", "Human Resources", "Finance", "Operations"]
   }
-  if (user.role === "manager") {
+  if (user.role === "MANAGER") {
     // Manager can only see their own department
     return [user.department]
   }
-  if (user.role === "hr") {
+  if (user.role === "HR") {
     // HR can see all departments for reporting
     return ["IT", "Sales", "Marketing", "Engineering", "Human Resources", "Finance", "Operations"]
   }

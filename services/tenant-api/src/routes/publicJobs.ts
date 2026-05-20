@@ -1,4 +1,5 @@
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
+import { config } from '../config/server';
 import multer from 'multer';
 import { requireFeature } from '@worksyncpro/shared-middleware';
 import { body, param } from 'express-validator';
@@ -16,7 +17,7 @@ const ctl = new PublicJobController();
 
 const resumeUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 },
+  limits: { fileSize: config.maxUploadFileSizeBytes },
 });
 
 /** JSON and multipart both POST here — run multer only for multipart so fields populate `req.body`. */

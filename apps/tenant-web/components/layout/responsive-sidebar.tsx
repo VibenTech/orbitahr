@@ -92,6 +92,13 @@ type NavItem = {
 
 type NavGroup = ReturnType<typeof groupNavItemsForSidebar<NavItem>>[number]
 
+/** SidebarTrigger with aria-expanded from provider (desktop open vs mobile sheet). */
+function DashboardHeaderSidebarToggle({ className }: { className?: string }) {
+  const { open, openMobile, isMobile } = useSidebar()
+  const expanded = isMobile ? openMobile : open
+  return <SidebarTrigger className={className} aria-expanded={expanded} />
+}
+
 function CategoryIconBadge({
   icon: Icon,
   color,
@@ -474,7 +481,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 flex-shrink-0">
           <div className="flex h-16 items-center justify-between px-4 lg:px-6">
             <div className="flex items-center gap-2">
-              <SidebarTrigger className="shrink-0" />
+              <DashboardHeaderSidebarToggle className="shrink-0" />
 
               <Link
                 href="/dashboard"

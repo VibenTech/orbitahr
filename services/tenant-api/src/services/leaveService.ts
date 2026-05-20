@@ -89,7 +89,7 @@ export class LeaveService {
         }
       }
 
-      const publicHolidays = await getPublicHolidaysInRange(db, data.startDate, data.endDate);
+      const publicHolidays = await getPublicHolidaysInRange(data.startDate, data.endDate, db);
       if (data.isHalfDay && publicHolidays.length > 0) {
         return {
           success: false,

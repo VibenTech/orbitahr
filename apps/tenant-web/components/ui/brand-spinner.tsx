@@ -16,6 +16,7 @@ export function BrandSpinner({
 }: BrandSpinnerProps) {
   const icon = (
     <Loader2
+      aria-hidden="true"
       className={cn(
         "animate-spin shrink-0 text-primary",
         showText ? "mx-auto h-8 w-8" : "h-8 w-8",
@@ -24,16 +25,26 @@ export function BrandSpinner({
     />
   )
 
+  const statusProps = {
+    role: "status" as const,
+    "aria-live": "polite" as const,
+    "aria-label": "Loading",
+  }
+
   if (showText) {
     return (
-      <div className="flex flex-col items-center justify-center gap-2 py-8">
+      <div {...statusProps} className="flex flex-col items-center justify-center gap-2 py-8">
         {icon}
         <span className={textClassName}>WorkSyncPro</span>
       </div>
     )
   }
 
-  return icon
+  return (
+    <div {...statusProps} className="inline-flex shrink-0 items-center justify-center">
+      {icon}
+    </div>
+  )
 }
 
 export default BrandSpinner

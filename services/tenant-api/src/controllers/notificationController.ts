@@ -155,9 +155,19 @@ export class NotificationController {
 
     // Push immediately then on interval
     await send();
-    const interval = setInterval(send, 25_000);
 
-    // Clean up when the client disconnects
-    req.on('close', () => clearInterval(interval));
+    const INACTIVITY_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
+    let interval: ReturnType<typeof setInterval>;
+    let inactivityTimer = setTimeout(() => { clearInterval(interval); res.end(); }, INACTIVITY_TIMEOUT_MS);
+    const resetInactivity = () => {
+      clearTimeout(inactivityTimer);
+      inactivityTimer = setTimeout(() => { clearInterval(interval); res.end(); }, INACTIVITY_TIMEOUT_MS);
+    };
+
+    interval = setInterval(async () => { await send(); resetInactivity(); }, 25_000);
+
+    const cleanup = () => { clearInterval(interval); clearTimeout(inactivityTimer); };
+    req.on('close', cleanup);
+    res.on('finish', cleanup);
   };
 }

@@ -47,6 +47,7 @@ import {
   CheckSquare,
   Square,
   Mail,
+  Loader2,
 } from "lucide-react"
 import { usePayrolls, usePayrollStats, useCreatePayroll, useUpdatePayroll, useDeletePayroll, useBulkProcessPayrolls, useBulkPayPayrolls, useSendPayrollEmail, useGeneratePayrolls, useProcessPayrolls } from "@/lib/hooks/use-payroll"
 import { useEmployees } from "@/lib/hooks/use-employees"
@@ -126,6 +127,8 @@ export function AdminPayrollPanel() {
 
   const payrolls = payrollsData?.items || []
   const stats = statsData || {}
+  const bulkSelectionBusy =
+    bulkProcessMutation.isPending || bulkPayMutation.isPending || sendEmailMutation.isPending
 
   // Filter payrolls
   const filteredPayrolls = payrolls.filter((payroll: Payroll) => {
@@ -611,19 +614,24 @@ export function AdminPayrollPanel() {
 
               {/* Bulk Actions */}
               {selectedPayrolls.length > 0 && (
-                <div className="flex items-center gap-2 mb-4 p-3 bg-muted rounded-lg">
-                  <span className="text-sm font-medium">{selectedPayrolls.length} selected</span>
-                  <Button size="sm" variant="outline" onClick={handleBulkProcess} disabled={bulkProcessMutation.isPending}>
+                <div className="flex flex-wrap items-center gap-2 mb-4 p-3 bg-muted rounded-lg">
+                  <span className="text-sm font-medium inline-flex items-center gap-2">
+                    {bulkSelectionBusy && (
+                      <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden />
+                    )}
+                    {selectedPayrolls.length} selected
+                  </span>
+                  <Button size="sm" variant="outline" onClick={handleBulkProcess} disabled={bulkSelectionBusy}>
                     <CheckSquare className="h-4 w-4 mr-2" />
-                    Process Selected
+                    {bulkProcessMutation.isPending ? "Processing…" : "Process Selected"}
                   </Button>
-                  <Button size="sm" variant="outline" onClick={handleBulkPay} disabled={bulkPayMutation.isPending}>
+                  <Button size="sm" variant="outline" onClick={handleBulkPay} disabled={bulkSelectionBusy}>
                     <CreditCard className="h-4 w-4 mr-2" />
-                    Mark as Paid
+                    {bulkPayMutation.isPending ? "Marking paid…" : "Mark as Paid"}
                   </Button>
-                  <Button size="sm" variant="outline" onClick={handleBulkEmail} disabled={sendEmailMutation.isPending}>
+                  <Button size="sm" variant="outline" onClick={handleBulkEmail} disabled={bulkSelectionBusy}>
                     <Mail className="h-4 w-4 mr-2" />
-                    Send Emails
+                    {sendEmailMutation.isPending ? "Sending…" : "Send Emails"}
                   </Button>
                 </div>
               )}

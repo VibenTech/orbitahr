@@ -79,7 +79,7 @@ const ToastClose = React.forwardRef<
   <ToastPrimitives.Close
     ref={ref}
     className={cn(
-      "absolute right-2 top-2 rounded-md p-1 text-foreground/60 opacity-0 transition-all hover:text-foreground hover:bg-foreground/10 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-foreground/20 group-hover:opacity-100",
+      "absolute right-2 top-2 rounded-md p-1 text-foreground/80 opacity-65 transition-all hover:opacity-100 hover:text-foreground hover:bg-foreground/10 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/20",
       className
     )}
     toast-close=""

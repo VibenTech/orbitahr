@@ -6,7 +6,10 @@ export interface LeaveApprovalPolicy {
   requireAdminLeaveApproval: boolean;
 }
 
+// CONVENTION: `db` is the only parameter here but must remain last when any
+// additional parameters are added (monorepo rule: db is always the final argument).
 export async function fetchLeaveApprovalPolicy(db: PrismaClient): Promise<LeaveApprovalPolicy> {
+
   const rules = await db.attendanceRules.findFirst({
     select: {
       requireManagerLeaveApproval: true,

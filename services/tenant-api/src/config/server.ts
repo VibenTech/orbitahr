@@ -55,6 +55,9 @@ export const config = {
   rateLimitWindowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '900000'),
   rateLimitMaxRequests: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || (process.env.NODE_ENV === 'development' ? '10000' : '500')),
   
+  // File uploads
+  maxUploadFileSizeBytes: parseInt(process.env.MAX_UPLOAD_FILE_SIZE_BYTES || String(10 * 1024 * 1024)),
+
   // Validation
   isDevelopment: process.env.NODE_ENV === 'development',
   isProduction: process.env.NODE_ENV === 'production',

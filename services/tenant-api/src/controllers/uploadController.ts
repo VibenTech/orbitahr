@@ -5,6 +5,7 @@ import type { Readable } from 'node:stream';
 import { storageService, type FileCategory } from '../services/storageService';
 import { publicServerErrorMessage } from '../utils/publicError';
 import { getDb } from '../utils/getDb';
+import { config } from '../config/server';
 
 function paramString(v: string | string[] | undefined): string | undefined {
   if (v === undefined) return undefined;
@@ -13,7 +14,7 @@ function paramString(v: string | string[] | undefined): string | undefined {
 }
 
 const VALID_CATEGORIES: FileCategory[] = ['avatars', 'documents', 'payslips', 'resumes'];
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+const MAX_FILE_SIZE = config.maxUploadFileSizeBytes;
 
 const ALLOWED_MIME: Record<FileCategory, string[]> = {
   avatars:   ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],

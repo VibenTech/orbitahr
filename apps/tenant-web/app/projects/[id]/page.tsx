@@ -44,6 +44,21 @@ const STATUS_COLOR: Record<string, string> = {
   Cancelled: "bg-red-100 text-red-800 border-red-200",
 }
 
+/** Safe YYYY-MM-DD for `<input type="date">` and display — avoids slicing invalid/non-ISO strings. */
+function toIsoDateOnlyInput(isoLike: unknown): string {
+  if (isoLike == null) return ""
+  if (typeof isoLike !== "string") return ""
+  const s = isoLike.trim()
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10)
+  try {
+    const d = new Date(s)
+    if (Number.isNaN(d.getTime())) return ""
+    return d.toISOString().slice(0, 10)
+  } catch {
+    return ""
+  }
+}
+
 export default function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
   const router = useRouter()
@@ -142,14 +157,19 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   })
 
   // ── Helpers ────────────────────────────────────────────────────────────────
-  const openEditDialog = () => {
+  const resetEditFieldsFromProject = () => {
     if (!project) return
     setEditName(project.name)
     setEditDescription(project.description ?? "")
     setEditStatus(project.status)
-    setEditStartDate(project.startDate ? project.startDate.slice(0, 10) : "")
-    setEditEndDate(project.endDate ? project.endDate.slice(0, 10) : "")
+    setEditStartDate(toIsoDateOnlyInput(project.startDate))
+    setEditEndDate(toIsoDateOnlyInput(project.endDate))
     setEditError("")
+  }
+
+  const openEditDialog = () => {
+    if (!project) return
+    resetEditFieldsFromProject()
     setShowEditProject(true)
   }
 
@@ -245,11 +265,11 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                 </p>
                 <div className="flex flex-wrap items-center gap-3">
                   <Badge className={`${statusColor} border text-xs sm:text-sm`}>{displayStatus}</Badge>
-                  {project.startDate && (
+                  {Boolean(toIsoDateOnlyInput(project.startDate)) && (
                     <div className="flex items-center gap-1 text-xs sm:text-sm text-gray-600">
                       <Calendar className="w-3 h-3" />
-                      {project.startDate.slice(0, 10)}
-                      {project.endDate && ` → ${project.endDate.slice(0, 10)}`}
+                      {toIsoDateOnlyInput(project.startDate)}
+                      {Boolean(toIsoDateOnlyInput(project.endDate)) && ` → ${toIsoDateOnlyInput(project.endDate)}`}
                     </div>
                   )}
                   <div className="flex items-center gap-1 text-xs sm:text-sm text-gray-600">
@@ -369,7 +389,14 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
       {/* ── Edit Project Dialog ─────────────────────────────────────────────── */}
       <Dialog
         open={showEditProject}
-        onOpenChange={(o) => { if (!updateProjectMutation.isPending) setShowEditProject(o) }}
+        onOpenChange={(open) => {
+          if (!updateProjectMutation.isPending) {
+            if (!open) {
+              resetEditFieldsFromProject()
+            }
+            setShowEditProject(open)
+          }
+        }}
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -416,7 +443,16 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
             </div>
             {editError && <p className="text-sm text-red-600">{editError}</p>}
             <div className="flex gap-3 pt-2">
-              <Button variant="outline" onClick={() => setShowEditProject(false)} disabled={updateProjectMutation.isPending} className="flex-1">
+              <Button
+                variant="outline"
+                type="button"
+                onClick={() => {
+                  resetEditFieldsFromProject()
+                  setShowEditProject(false)
+                }}
+                disabled={updateProjectMutation.isPending}
+                className="flex-1"
+              >
                 Cancel
               </Button>
               <Button onClick={handleSaveProject} disabled={!editName.trim() || updateProjectMutation.isPending} className="flex-1">

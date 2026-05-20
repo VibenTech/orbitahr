@@ -23,7 +23,7 @@ router.get(
   '/messages/direct/:peerId',
   param('peerId').notEmpty().withMessage('Peer user ID is required'),
   query('page').optional().isInt({ min: 1 }),
-  query('limit').optional().isInt({ min: 1, max: 200 }),
+  query('limit').optional().isInt({ min: 1, max: 100 }),
   validateRequest,
   communicationController.getDirectMessages.bind(communicationController),
 );
@@ -81,7 +81,7 @@ router.get(
   '/groups/:groupId/messages',
   param('groupId').notEmpty().withMessage('Group ID is required'),
   query('page').optional().isInt({ min: 1 }),
-  query('limit').optional().isInt({ min: 1, max: 200 }),
+  query('limit').optional().isInt({ min: 1, max: 100 }),
   validateRequest,
   communicationController.getGroupMessages.bind(communicationController),
 );

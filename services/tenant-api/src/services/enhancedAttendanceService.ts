@@ -13,7 +13,6 @@ export class EnhancedAttendanceService {
     userId: string,
 
     checkInTime: Date,
-    db: PrismaClient,
     location?: string,
     latitude?: number,
     longitude?: number,
@@ -24,7 +23,8 @@ export class EnhancedAttendanceService {
       distance: number
       reason: string
       requiresApproval: boolean
-    }
+    },
+    db?: PrismaClient
   ): Promise<{
     success: boolean
     attendance?: Attendance

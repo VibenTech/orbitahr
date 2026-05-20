@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { DashboardService } from '../services/dashboardService';
 import { sendResponse } from '../utils/response';
 import { getDb } from '../utils/getDb';
+import { logApiError } from '../lib/logger';
 
 const dashboardService = new DashboardService();
 
@@ -11,6 +12,7 @@ export class DashboardController {
       const data = await dashboardService.getAdminDashboard(getDb(req));
       sendResponse(res, 200, 'Admin dashboard data retrieved successfully', data);
     } catch (error) {
+      logApiError(req, 'dashboard.admin', error);
       sendResponse(res, 500, 'Internal server error');
     }
   };
@@ -20,6 +22,7 @@ export class DashboardController {
       const data = await dashboardService.getHRDashboard(getDb(req));
       sendResponse(res, 200, 'HR dashboard data retrieved successfully', data);
     } catch (error) {
+      logApiError(req, 'dashboard.hr', error);
       sendResponse(res, 500, 'Internal server error');
     }
   };
@@ -31,6 +34,7 @@ export class DashboardController {
       const data = await dashboardService.getManagerDashboard(managerId, getDb(req));
       sendResponse(res, 200, 'Manager dashboard data retrieved successfully', data);
     } catch (error) {
+      logApiError(req, 'dashboard.manager', error);
       sendResponse(res, 500, 'Internal server error');
     }
   };
@@ -42,6 +46,7 @@ export class DashboardController {
       const data = await dashboardService.getEmployeeDashboard(employeeId, getDb(req));
       sendResponse(res, 200, 'Employee dashboard data retrieved successfully', data);
     } catch (error) {
+      logApiError(req, 'dashboard.employee', error);
       sendResponse(res, 500, 'Internal server error');
     }
   };
@@ -62,6 +67,7 @@ export class DashboardController {
 
       sendResponse(res, 200, 'Dashboard data retrieved successfully', data);
     } catch (error) {
+      logApiError(req, 'dashboard.unified', error);
       sendResponse(res, 500, 'Internal server error');
     }
   };

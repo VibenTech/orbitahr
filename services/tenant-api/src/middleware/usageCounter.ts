@@ -24,10 +24,10 @@ export function usageCounter(req: Request, _res: Response, next: NextFunction): 
   const slug = req.tenant?.slug;
   if (!slug) return;
   const prefix = `usage:${slug}:${monthKey()}`;
-  void redis.incr(`${prefix}:api`);
+  redis.incr(`${prefix}:api`).catch((err) => console.warn('[usageCounter] Redis incr failed:', err.message));
   for (const [pattern, feature] of FEATURE_PATTERNS) {
     if (pattern.test(req.path)) {
-      void redis.incr(`${prefix}:feat:${feature}`);
+      redis.incr(`${prefix}:feat:${feature}`).catch((err) => console.warn('[usageCounter] Redis incr failed:', err.message));
       break;
     }
   }

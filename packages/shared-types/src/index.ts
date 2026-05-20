@@ -6,6 +6,25 @@ export type PlanType = 'FREE' | 'STARTER' | 'GROWTH' | 'ENTERPRISE';
 
 export type UserRole = 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
 
+// Generic API response shapes — shared across all services
+export interface ApiResponse<T = unknown> {
+  success: boolean;
+  message: string;
+  data?: T;
+  error?: string;
+  /** Echoed from X-Request-Id for client ↔ ops correlation on failures. */
+  requestId?: string;
+}
+
+export interface PaginatedResponse<T> extends ApiResponse<T[]> {
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
 // Tenant context attached to every request in tenant-api
 export interface TenantContext {
   slug: string;

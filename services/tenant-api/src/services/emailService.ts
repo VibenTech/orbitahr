@@ -27,20 +27,37 @@ class EmailService {
   }
 
   private async send(to: string, subject: string, html: string): Promise<void> {
-    try {
-      const client = this.getClient();
-      const timeout = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Email send timed out after 10s')), 10_000),
-      );
-      const result = await Promise.race([
-        client.emails.send({ from: config.resendFromEmail, to, subject, html }),
-        timeout,
-      ]);
-      ensureResendSuccess(result, '[emailService]');
-    } catch (err) {
-      console.error('[emailService] Failed to send email:', err);
-      throw err;
+    const MAX_ATTEMPTS = 3;
+    const BASE_DELAY_MS = 2_000;
+    let lastError: unknown;
+
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      try {
+        const client = this.getClient();
+        const timeout = new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Email send timed out after 10s')), 10_000),
+        );
+        const result = await Promise.race([
+          client.emails.send({ from: config.resendFromEmail, to, subject, html }),
+          timeout,
+        ]);
+        ensureResendSuccess(result, '[emailService]');
+        return; // success
+      } catch (err) {
+        lastError = err;
+        const isLastAttempt = attempt === MAX_ATTEMPTS;
+        // Only retry on non-validation errors (avoid retrying bad email addresses)
+        const isTransient = !(err instanceof Error && err.message.includes('validation'));
+        if (!isLastAttempt && isTransient) {
+          const delay = BASE_DELAY_MS * Math.pow(2, attempt - 1); // 2s, 4s, 8s
+          console.warn(`[emailService] Attempt ${attempt} failed, retrying in ${delay}ms:`, (err as Error).message);
+          await new Promise((resolve) => setTimeout(resolve, delay));
+        }
+      }
     }
+
+    console.error('[emailService] All retry attempts exhausted. Failed to send email:', lastError);
+    throw lastError;
   }
 
   // ── Auth ──────────────────────────────────────────────────────────────────

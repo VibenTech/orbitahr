@@ -66,6 +66,11 @@ export default function PayrollPage() {
           <p className="text-muted-foreground">
             Manage employee payrolls and salary processing
           </p>
+          {(user.role === "ADMIN" || user.role === "HR") && (
+            <p className="mt-2 text-sm text-muted-foreground max-w-xl">
+              Removing payroll records asks for confirmation in a dialog before anything is deleted.
+            </p>
+          )}
         </div>
       </div>
 

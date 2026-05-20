@@ -14,9 +14,9 @@ export function calculateDaysRequested(startDate: Date, endDate: Date, isHalfDay
 
 /** Holidays in range that fall on configured working days (weekend-only holidays excluded). */
 export async function getPublicHolidaysInRange(
-  db: PrismaClient,
   startDate: Date,
   endDate: Date,
+  db: PrismaClient,
 ): Promise<{ name: string; date: Date }[]> {
   // A holiday overlaps the range when its startDate <= rangeEnd AND its endDate >= rangeStart
   const holidays = await (db as any).publicHoliday.findMany({

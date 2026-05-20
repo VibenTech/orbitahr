@@ -10,6 +10,7 @@ export function ThemeSwitcher() {
   const { theme, mode, setTheme, setMode } = useTheme()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
 
   const active = themes.find(t => t.id === theme)
 
@@ -18,7 +19,7 @@ export function ThemeSwitcher() {
     const down = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
     }
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); triggerRef.current?.focus() } }
     document.addEventListener('mousedown', down)
     document.addEventListener('keydown', key)
     return () => {
@@ -111,6 +112,7 @@ export function ThemeSwitcher() {
 
       {/* Trigger */}
       <button
+        ref={triggerRef}
         onClick={() => setOpen(v => !v)}
         aria-label={`Themes — ${active?.name ?? theme}`}
         aria-expanded={open}

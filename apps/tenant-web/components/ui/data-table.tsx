@@ -48,10 +48,16 @@ export function SortableHeader({
   column: any
   label: string
 }) {
+  const sorted = column.getIsSorted()
+  let sortPhrase = "Activate to sort ascending"
+  if (sorted === "asc") sortPhrase = "Currently sorted ascending. Activate to sort descending"
+  else if (sorted === "desc") sortPhrase = "Currently sorted descending. Activate to sort ascending"
   return (
     <button
+      type="button"
       className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground transition-colors"
       onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+      aria-label={`Sort column ${label}. ${sortPhrase}.`}
     >
       {label}
       <ArrowUpDown className="h-3.5 w-3.5" />

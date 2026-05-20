@@ -106,7 +106,7 @@ export const mockDepartments: Department[] = [
       email: "manager@worksyncpro.com",
       firstName: "Sarah",
       lastName: "Manager",
-      role: "manager",
+      role: "MANAGER",
       department: "Engineering",
       position: "Engineering Manager",
       isManager: true,
@@ -127,7 +127,7 @@ export const mockDepartments: Department[] = [
       email: "sales@worksyncpro.com",
       firstName: "Alex",
       lastName: "Sales",
-      role: "manager",
+      role: "MANAGER",
       department: "Sales",
       position: "Sales Manager",
       isManager: true,
@@ -148,7 +148,7 @@ export const mockDepartments: Department[] = [
       email: "marketing@worksyncpro.com",
       firstName: "Lisa",
       lastName: "Marketing",
-      role: "manager",
+      role: "MANAGER",
       department: "Marketing",
       position: "Marketing Manager",
       isManager: true,
@@ -169,7 +169,7 @@ export const mockDepartments: Department[] = [
       email: "hr@worksyncpro.com",
       firstName: "Emily",
       lastName: "HR",
-      role: "hr",
+      role: "HR",
       department: "Human Resources",
       position: "HR Specialist",
       isManager: false,
@@ -202,7 +202,7 @@ export const mockProjects: Project[] = [
       email: "manager@worksyncpro.com",
       firstName: "Sarah",
       lastName: "Manager",
-      role: "manager",
+      role: "MANAGER",
       department: "Engineering",
       position: "Engineering Manager",
       isManager: true,
@@ -232,7 +232,7 @@ export const mockProjects: Project[] = [
       email: "manager@worksyncpro.com",
       firstName: "Sarah",
       lastName: "Manager",
-      role: "manager",
+      role: "MANAGER",
       department: "Engineering",
       position: "Engineering Manager",
       isManager: true,
@@ -262,7 +262,7 @@ export const mockProjects: Project[] = [
       email: "sales@worksyncpro.com",
       firstName: "Alex",
       lastName: "Sales",
-      role: "manager",
+      role: "MANAGER",
       department: "Sales",
       position: "Sales Manager",
       isManager: true,
@@ -290,7 +290,7 @@ export const mockTasks: Task[] = [
       email: "employee@worksyncpro.com",
       firstName: "Mike",
       lastName: "Employee",
-      role: "employee",
+      role: "EMPLOYEE",
       department: "Engineering",
       position: "Software Developer",
       isManager: false,
@@ -335,7 +335,7 @@ export const mockTasks: Task[] = [
       email: "employee@worksyncpro.com",
       firstName: "Mike",
       lastName: "Employee",
-      role: "employee",
+      role: "EMPLOYEE",
       department: "Engineering",
       position: "Software Developer",
       isManager: false,
@@ -377,10 +377,10 @@ export function getDepartmentByName(name: string): Department | undefined {
 }
 
 export function canUserAccessProject(user: User, project: Project): boolean {
-  if (user.role === "admin") return true
-  if (user.role === "hr") return true
-  if (user.role === "manager" && user.department === project.department) return true
-  if (user.role === "employee" && project.team.some(member => member.id === user.id)) return true
+  if (user.role === "ADMIN") return true
+  if (user.role === "HR") return true
+  if (user.role === "MANAGER" && user.department === project.department) return true
+  if (user.role === "EMPLOYEE" && project.team.some(member => member.id === user.id)) return true
   return false
 }
 

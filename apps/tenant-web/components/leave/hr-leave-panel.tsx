@@ -9,13 +9,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import {
   CheckCircle,
   XCircle,
@@ -109,13 +111,12 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
   const [selectedLeaveType, setSelectedLeaveType] = useState("all")
   const [selectedDepartment, setSelectedDepartment] = useState("all")
   const [selectedRequests, setSelectedRequests] = useState<string[]>([])
-  const [showBulkActions, setShowBulkActions] = useState(false)
   const [rejectionReason, setRejectionReason] = useState("")
   const [selectedLeaveRequest, setSelectedLeaveRequest] = useState<LeaveRequest | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [activeTab, setActiveTab] = useState("all")
-
-  // React Query hooks
+  const [showBulkApproveConfirm, setShowBulkApproveConfirm] = useState(false)
+  const [bulkRejectConfirmOpen, setBulkRejectConfirmOpen] = useState(false)
   const { 
     data: allLeaveRequests = [], 
     isLoading, 
@@ -187,34 +188,37 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
   // Handle bulk actions
   const handleBulkApprove = async () => {
     if (selectedRequests.length === 0) return
-    
+    const ids = [...selectedRequests]
+
     try {
       await bulkApproveMutation.mutateAsync({
-        ids: selectedRequests,
+        ids,
         approvedBy: user?.id || '',
         notes: 'Bulk approved by HR'
       })
       setSelectedRequests([])
-      setShowBulkActions(false)
-      toast.success(`${selectedRequests.length} requests approved successfully`)
+      setShowBulkApproveConfirm(false)
+      toast.success(`${ids.length} requests approved successfully`)
     } catch (error) {
       toast.error('Failed to approve requests')
     }
   }
 
   const handleBulkReject = async () => {
-    if (selectedRequests.length === 0 || !rejectionReason) return
-    
+    if (selectedRequests.length === 0 || !rejectionReason.trim()) return
+    const ids = [...selectedRequests]
+
     try {
       await bulkRejectMutation.mutateAsync({
-        ids: selectedRequests,
-        reason: rejectionReason,
+        ids,
+        reason: rejectionReason.trim(),
         rejectedBy: user?.id || ''
       })
+      const n = ids.length
       setSelectedRequests([])
-      setShowBulkActions(false)
+      setBulkRejectConfirmOpen(false)
       setRejectionReason("")
-      toast.success(`${selectedRequests.length} requests rejected successfully`)
+      toast.success(`${n} requests rejected successfully`)
     } catch (error) {
       toast.error('Failed to reject requests')
     }
@@ -527,10 +531,39 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
               
               {/* Action Buttons - Stack on mobile, side by side on desktop */}
               <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+                <AlertDialog open={showBulkApproveConfirm} onOpenChange={setShowBulkApproveConfirm}>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Confirm bulk approval</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        Approve {selectedRequests.length} leave request{selectedRequests.length !== 1 ? 's' : ''}? This moves them forward in your workflow.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel disabled={bulkApproveMutation.isPending}>Cancel</AlertDialogCancel>
+                      <AlertDialogAction
+                        disabled={bulkApproveMutation.isPending}
+                        onClick={(e) => {
+                          e.preventDefault()
+                          void handleBulkApprove()
+                        }}
+                      >
+                        {bulkApproveMutation.isPending ? (
+                          <>
+                            <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                            Approving…
+                          </>
+                        ) : (
+                          'Approve All'
+                        )}
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
                 <Button
                   size="sm"
-                  onClick={handleBulkApprove}
-                  disabled={bulkApproveMutation.isPending}
+                  onClick={() => setShowBulkApproveConfirm(true)}
+                  disabled={bulkApproveMutation.isPending || bulkRejectMutation.isPending}
                   className="h-8 px-3 text-xs sm:h-9 sm:px-4 sm:text-sm"
                 >
                   {bulkApproveMutation.isPending ? (
@@ -545,56 +578,66 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                     </>
                   )}
                 </Button>
-                <Dialog open={showBulkActions} onOpenChange={setShowBulkActions}>
-                  <DialogTrigger asChild>
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      disabled={bulkRejectMutation.isPending}
-                      className="h-8 px-3 text-xs sm:h-9 sm:px-4 sm:text-sm"
-                    >
+                <AlertDialog open={bulkRejectConfirmOpen} onOpenChange={setBulkRejectConfirmOpen}>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Reject {selectedRequests.length} leave request{selectedRequests.length !== 1 ? 's' : ''}?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This will reject every selected request. Add a clear reason—the employees will rely on this message.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <div className="space-y-2 py-2">
+                      <label htmlFor="bulk-rejection-reason" className="text-sm font-medium">
+                        Rejection reason
+                      </label>
+                      <Input
+                        id="bulk-rejection-reason"
+                        placeholder="Enter reason for rejection..."
+                        value={rejectionReason}
+                        onChange={(e) => setRejectionReason(e.target.value)}
+                      />
+                    </div>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel disabled={bulkRejectMutation.isPending}>Cancel</AlertDialogCancel>
+                      <AlertDialogAction
+                        disabled={!rejectionReason.trim() || bulkRejectMutation.isPending}
+                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        onClick={(e) => {
+                          e.preventDefault()
+                          void handleBulkReject()
+                        }}
+                      >
+                        {bulkRejectMutation.isPending ? (
+                          <>
+                            <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                            Rejecting…
+                          </>
+                        ) : (
+                          'Reject All'
+                        )}
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => setBulkRejectConfirmOpen(true)}
+                  disabled={bulkRejectMutation.isPending || bulkApproveMutation.isPending}
+                  className="h-8 px-3 text-xs sm:h-9 sm:px-4 sm:text-sm"
+                >
+                  {bulkRejectMutation.isPending ? (
+                    <>
+                      <RefreshCw className="mr-1 h-3 w-3 animate-spin sm:mr-2 sm:h-4 sm:w-4" />
+                      Rejecting...
+                    </>
+                  ) : (
+                    <>
                       <XCircle className="mr-1 h-3 w-3 sm:mr-2 sm:h-4 sm:w-4" />
                       Reject All
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>Reject Leave Requests</DialogTitle>
-                      <DialogDescription>
-                        Provide a reason for rejecting {selectedRequests.length} leave request{selectedRequests.length > 1 ? 's' : ''}.
-                      </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-4">
-                      <div>
-                        <label className="text-sm font-medium">Rejection Reason</label>
-                        <Input
-                          placeholder="Enter reason for rejection..."
-                          value={rejectionReason}
-                          onChange={(e) => setRejectionReason(e.target.value)}
-                        />
-                      </div>
-                      <div className="flex justify-end gap-2">
-                        <Button variant="outline" onClick={() => setShowBulkActions(false)}>
-                          Cancel
-                        </Button>
-                        <Button
-                          variant="destructive"
-                          onClick={handleBulkReject}
-                          disabled={!rejectionReason || bulkRejectMutation.isPending}
-                        >
-                          {bulkRejectMutation.isPending ? (
-                            <>
-                              <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                              Rejecting...
-                            </>
-                          ) : (
-                            'Reject All'
-                          )}
-                        </Button>
-                      </div>
-                    </div>
-                  </DialogContent>
-                </Dialog>
+                    </>
+                  )}
+                </Button>
               </div>
             </div>
           </CardContent>

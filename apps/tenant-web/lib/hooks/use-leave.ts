@@ -1,6 +1,6 @@
 "use client"
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query"
 import { apiClient } from "@/lib/api"
 import { toast } from "sonner"
 
@@ -18,6 +18,17 @@ export const leaveKeys = {
   leaveBalances: (userId: string) => [...leaveKeys.all, 'leaveBalances', userId] as const,
   teamRequests: (managerId: string) => [...leaveKeys.all, 'teamRequests', managerId] as const,
   teamRequestsList: (managerId: string, filters: any) => [...leaveKeys.teamRequests(managerId), { filters }] as const,
+}
+
+/** Narrow invalidation for mutations: lists/stats/analytics instead of wiping `leaveKeys.all`. */
+function invalidateLeaveAffectedQueries(queryClient: QueryClient) {
+  queryClient.invalidateQueries({ queryKey: leaveKeys.requests() })
+  queryClient.invalidateQueries({ queryKey: leaveKeys.stats() })
+  queryClient.invalidateQueries({ queryKey: ['leave', 'userRequests'], exact: false })
+  queryClient.invalidateQueries({ queryKey: ['leave', 'teamRequests'], exact: false })
+  queryClient.invalidateQueries({ queryKey: ['leave', 'leaveBalances'], exact: false })
+  queryClient.invalidateQueries({ queryKey: [...leaveKeys.all, 'calendar'], exact: false })
+  queryClient.invalidateQueries({ queryKey: [...leaveKeys.all, 'analytics'], exact: false })
 }
 
 // Leave Requests Query
@@ -107,7 +118,7 @@ export function useLeaveStats(query: {
       }
       return response.data
     },
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: 2 * 60 * 1000, // 2 minutes
   })
 }
 
@@ -157,7 +168,7 @@ export function useLeaveBalances(userId: string) {
       return response.data
     },
     enabled: !!userId,
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: 2 * 60 * 1000, // 2 minutes
   })
 }
 
@@ -181,9 +192,8 @@ export function useCreateLeaveRequest() {
       }
       return response.data
     },
-    onSuccess: (data, variables) => {
-      // Invalidate all leave-related queries so employee/admin screens refresh immediately.
-      queryClient.invalidateQueries({ queryKey: leaveKeys.all })
+    onSuccess: () => {
+      invalidateLeaveAffectedQueries(queryClient)
       toast.success('Leave request created successfully!')
     },
     onError: (error: Error) => {
@@ -215,11 +225,7 @@ export function useUpdateLeaveRequest() {
       return response.data
     },
     onSuccess: () => {
-      // Invalidate all leave request queries
-      queryClient.invalidateQueries({ queryKey: leaveKeys.requests() })
-      queryClient.invalidateQueries({ queryKey: leaveKeys.stats() })
-      queryClient.invalidateQueries({ queryKey: leaveKeys.userRequests('') })
-      queryClient.invalidateQueries({ queryKey: leaveKeys.teamRequests('') })
+      invalidateLeaveAffectedQueries(queryClient)
       toast.success('Leave request updated successfully!')
     },
     onError: (error: Error) => {
@@ -241,11 +247,7 @@ export function useDeleteLeaveRequest() {
       return response.data
     },
     onSuccess: () => {
-      // Invalidate all leave request queries
-      queryClient.invalidateQueries({ queryKey: leaveKeys.requests() })
-      queryClient.invalidateQueries({ queryKey: leaveKeys.stats() })
-      queryClient.invalidateQueries({ queryKey: leaveKeys.userRequests('') })
-      queryClient.invalidateQueries({ queryKey: leaveKeys.teamRequests('') })
+      invalidateLeaveAffectedQueries(queryClient)
       toast.success('Leave request deleted successfully!')
     },
     onError: (error: Error) => {
@@ -269,26 +271,11 @@ export function useApproveLeaveRequest() {
       }
       return response.data
     },
-    onMutate: async ({ id }) => {
-      // Cancel any outgoing refetches
-      await queryClient.cancelQueries({ queryKey: leaveKeys.all })
-      
-      // Snapshot the previous value
-      const previousData = queryClient.getQueriesData({ queryKey: leaveKeys.all })
-      
-      return { previousData }
-    },
-    onError: (error: Error, variables, context) => {
-      // If the mutation fails, use the context returned from onMutate to roll back
-      if (context?.previousData) {
-        context.previousData.forEach(([queryKey, data]) => {
-          queryClient.setQueryData(queryKey, data)
-        })
-      }
+    onError: (error: Error) => {
       toast.error(error.message || 'Failed to approve leave request')
     },
-    onSuccess: async () => {
-      await queryClient.refetchQueries({ queryKey: leaveKeys.all })
+    onSuccess: () => {
+      invalidateLeaveAffectedQueries(queryClient)
       toast.success('Leave request approved successfully!')
     },
   })
@@ -309,26 +296,11 @@ export function useRejectLeaveRequest() {
       }
       return response.data
     },
-    onMutate: async ({ id }) => {
-      // Cancel any outgoing refetches
-      await queryClient.cancelQueries({ queryKey: leaveKeys.all })
-      
-      // Snapshot the previous value
-      const previousData = queryClient.getQueriesData({ queryKey: leaveKeys.all })
-      
-      return { previousData }
-    },
-    onError: (error: Error, variables, context) => {
-      // If the mutation fails, use the context returned from onMutate to roll back
-      if (context?.previousData) {
-        context.previousData.forEach(([queryKey, data]) => {
-          queryClient.setQueryData(queryKey, data)
-        })
-      }
+    onError: (error: Error) => {
       toast.error(error.message || 'Failed to reject leave request')
     },
-    onSuccess: async () => {
-      await queryClient.refetchQueries({ queryKey: leaveKeys.all })
+    onSuccess: () => {
+      invalidateLeaveAffectedQueries(queryClient)
       toast.success('Leave request rejected successfully!')
     },
   })
@@ -351,8 +323,7 @@ export function useBulkApproveLeaveRequests() {
       return response.data
     },
     onSuccess: () => {
-      // Invalidate all leave request queries to trigger auto-refresh
-      queryClient.invalidateQueries({ queryKey: leaveKeys.all })
+      invalidateLeaveAffectedQueries(queryClient)
       toast.success('Leave requests approved successfully!')
     },
     onError: (error: Error) => {
@@ -378,8 +349,7 @@ export function useBulkRejectLeaveRequests() {
       return response.data
     },
     onSuccess: () => {
-      // Invalidate all leave request queries to trigger auto-refresh
-      queryClient.invalidateQueries({ queryKey: leaveKeys.all })
+      invalidateLeaveAffectedQueries(queryClient)
       toast.success('Leave requests rejected successfully!')
     },
     onError: (error: Error) => {
@@ -404,7 +374,7 @@ export function useCancelLeaveRequest() {
       return response.data
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: leaveKeys.all })
+      invalidateLeaveAffectedQueries(queryClient)
       toast.success('Leave request cancelled successfully!')
     },
     onError: (error: Error) => {
@@ -439,7 +409,7 @@ export function useLeaveCalendarEvents(query: {
       }
       return response.data || []
     },
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: 2 * 60 * 1000, // 2 minutes
   })
 }
 

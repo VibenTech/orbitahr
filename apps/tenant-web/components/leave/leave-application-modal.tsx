@@ -198,6 +198,7 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
             <div className="space-y-2">
               <Label htmlFor="startDate">Start Date *</Label>
               <Input
+                id="startDate"
                 type="date"
                 value={formData.startDate ? formData.startDate.toISOString().split('T')[0] : ''}
                 onChange={(e) => {
@@ -205,9 +206,11 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
                   handleDateChange('startDate', date)
                 }}
                 min={new Date().toISOString().split('T')[0]}
+                aria-invalid={Boolean(errors.startDate) || undefined}
+                aria-describedby={errors.startDate ? 'startDate-error' : undefined}
               />
               {errors.startDate && (
-                <p className="text-sm text-red-500 flex items-center gap-1">
+                <p id="startDate-error" role="alert" className="text-sm text-red-500 flex items-center gap-1">
                   <AlertCircle className="h-3 w-3" />
                   {errors.startDate}
                 </p>
@@ -217,6 +220,7 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
             <div className="space-y-2">
               <Label htmlFor="endDate">End Date *</Label>
               <Input
+                id="endDate"
                 type="date"
                 value={formData.endDate ? formData.endDate.toISOString().split('T')[0] : ''}
                 onChange={(e) => {
@@ -224,9 +228,11 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
                   handleDateChange('endDate', date)
                 }}
                 min={formData.startDate ? formData.startDate.toISOString().split('T')[0] : new Date().toISOString().split('T')[0]}
+                aria-invalid={Boolean(errors.endDate) || undefined}
+                aria-describedby={errors.endDate ? 'endDate-error' : undefined}
               />
               {errors.endDate && (
-                <p className="text-sm text-red-500 flex items-center gap-1">
+                <p id="endDate-error" role="alert" className="text-sm text-red-500 flex items-center gap-1">
                   <AlertCircle className="h-3 w-3" />
                   {errors.endDate}
                 </p>
@@ -282,7 +288,11 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
                 }
               }}
             >
-              <SelectTrigger>
+              <SelectTrigger
+                id="type"
+                aria-invalid={Boolean(errors.type) || undefined}
+                aria-describedby={errors.type ? "type-error" : undefined}
+              >
                 <SelectValue placeholder="Select leave type" />
               </SelectTrigger>
               <SelectContent>
@@ -294,7 +304,7 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
               </SelectContent>
             </Select>
             {errors.type && (
-              <p className="text-sm text-red-500 flex items-center gap-1">
+              <p id="type-error" role="alert" className="text-sm text-red-500 flex items-center gap-1">
                 <AlertCircle className="h-3 w-3" />
                 {errors.type}
               </p>
@@ -321,10 +331,12 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
               rows={4}
               maxLength={500}
               className="resize-none"
+              aria-invalid={Boolean(errors.reason) || undefined}
+              aria-describedby={errors.reason ? 'reason-error' : undefined}
             />
             <div className="flex flex-col space-y-2 sm:flex-row sm:justify-between sm:items-center sm:space-y-0">
               {errors.reason && (
-                <p className="text-sm text-red-500 flex items-center gap-1">
+                <p id="reason-error" role="alert" className="text-sm text-red-500 flex items-center gap-1">
                   <AlertCircle className="h-3 w-3 flex-shrink-0" />
                   <span className="break-words">{errors.reason}</span>
                 </p>

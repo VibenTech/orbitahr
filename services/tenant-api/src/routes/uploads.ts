@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { config } from '../config/server';
 import multer from 'multer';
 import { body } from 'express-validator';
 import { authenticateToken } from '../middleware/auth';
@@ -9,7 +10,7 @@ const router = Router();
 // Keep file in memory (buffer) — storageService sends directly to MinIO
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB hard limit at middleware level
+  limits: { fileSize: config.maxUploadFileSizeBytes }, // configured via MAX_UPLOAD_FILE_SIZE_BYTES env var (default 10 MB)
 });
 
 /**

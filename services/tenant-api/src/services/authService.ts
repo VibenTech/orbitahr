@@ -45,8 +45,9 @@ export class AuthService {
 
   generateToken(payload: JWTPayload): string {
     if (!config.jwtSecret) throw new Error('JWT secret is not configured');
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return jwt.sign(payload, config.jwtSecret, { expiresIn: config.jwtExpiresIn as any });
+    const ttl = config.jwtExpiresIn;
+    if (!ttl || !ttl.trim()) throw new Error('JWT_EXPIRES_IN is not configured');
+    return jwt.sign(payload, config.jwtSecret, { expiresIn: ttl as jwt.SignOptions['expiresIn'] });
   }
 
   // ── Stateful refresh token (DB-stored hash, httpOnly cookie) ───────────────

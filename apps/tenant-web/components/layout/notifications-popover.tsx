@@ -173,6 +173,7 @@ export function NotificationsPopover() {
                 size="sm"
                 className="h-8 px-2 text-xs text-muted-foreground"
                 disabled={markAllRead.isPending}
+                aria-label="Mark all notifications as read"
                 onClick={() => markAllRead.mutate()}
               >
                 {markAllRead.isPending ? (
@@ -213,6 +214,10 @@ export function NotificationsPopover() {
             ) : (
               notifications.map((n, i) => {
                 const Icon = iconFor(n.type, n.category)
+                const previewLen = 80
+                const previewMsg =
+                  n.message && n.message.length > previewLen ? `${n.message.slice(0, previewLen)}…` : (n.message || "")
+                const rowLabel = `${n.isRead ? "Read notification" : "Unread notification"}: ${n.title}. ${previewMsg}`
                 return (
                   <div key={n.id}>
                     {i > 0 && <Separator className="my-0.5" />}
@@ -224,6 +229,7 @@ export function NotificationsPopover() {
                         "hover:bg-muted/80 focus-visible:bg-muted/80 cursor-pointer",
                         !n.isRead && "bg-primary/5 border-l-2 border-l-primary",
                       )}
+                      aria-label={rowLabel}
                       onClick={() => onRowActivate(n)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
@@ -252,14 +258,17 @@ export function NotificationsPopover() {
                           </p>
                           <div className="flex shrink-0 items-center gap-0.5">
                             {!n.isRead && (
-                              <span className="h-1.5 w-1.5 rounded-full bg-primary" title="Unread" />
+                              <span className="relative inline-flex shrink-0 items-center">
+                                <span className="sr-only">Unread</span>
+                                <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
+                              </span>
                             )}
                             <Button
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="h-7 w-7 opacity-0 group-hover:opacity-100 focus:opacity-100 text-muted-foreground hover:text-destructive"
-                              aria-label="Delete notification"
+                              className="h-7 w-7 opacity-70 hover:opacity-100 focus-visible:opacity-100 text-muted-foreground hover:text-destructive"
+                              aria-label={`Delete notification: ${n.title}`}
                               onClick={(e) => {
                                 e.stopPropagation()
                                 removeOne.mutate(n.id)
