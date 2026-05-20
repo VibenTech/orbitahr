@@ -9,6 +9,7 @@ import {
   renderLeaveRejectedEmail,
   renderPasswordResetEmail,
   renderPayslipReadyEmail,
+  renderProjectAddedEmail,
   renderTaskAssignedEmail,
 } from '../email-templates';
 
@@ -83,6 +84,13 @@ class EmailService {
     portalUrl?: string,
   ): Promise<void> {
     const { subject, html } = renderAssetAssignedEmail(firstName, assetName, assetTag, portalUrl);
+    await this.send(to, subject, html);
+  }
+
+  // ── Projects ──────────────────────────────────────────────────────────────
+
+  async sendProjectAdded(to: string, firstName: string, projectName: string, role?: string): Promise<void> {
+    const { subject, html } = renderProjectAddedEmail(firstName, projectName, role);
     await this.send(to, subject, html);
   }
 

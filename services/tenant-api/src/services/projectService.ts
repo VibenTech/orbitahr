@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@prisma/tenant-client';
 import type { ApiResponse, PaginatedResponse } from '../types';
 import { NotificationService } from './notificationService';
+import { emailService } from './emailService';
 
 const notificationService = new NotificationService();
 
@@ -69,6 +70,11 @@ export interface ProjectFilters {
 const PROJECT_INCLUDE = {
   department: { select: { id: true, name: true } },
   createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
+  users: {
+    include: {
+      user: { select: { id: true, firstName: true, lastName: true, email: true, role: true } },
+    },
+  },
   _count: { select: { tasks: true, users: true } },
 } as const;
 
@@ -220,7 +226,7 @@ export class ProjectService {
 
     const user = await db.user.findUnique({
       where: { id: data.userId },
-      select: { id: true, isActive: true },
+      select: { id: true, isActive: true, email: true, firstName: true },
     });
     if (!user || !user.isActive) return { success: false, message: 'User not found or inactive' };
 
@@ -242,7 +248,10 @@ export class ProjectService {
     if (projectRecord) {
       notificationService
         .create(data.userId, 'Added to project', `You have been added to the project "${projectRecord.name}".`, db)
-        .catch(() => {/* non-critical, swallow errors */});
+        .catch(() => {/* non-critical */});
+      emailService
+        .sendProjectAdded(user.email, user.firstName, projectRecord.name, data.role ?? 'MEMBER')
+        .catch(() => {/* non-critical */});
     }
 
     const refreshed = await this.getProjectById(projectId, db);

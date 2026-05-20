@@ -873,18 +873,13 @@ export class PayrollService {
 
   async processPayrollsForCompany(db: PrismaClient): Promise<ApiResponse<any>> {
     try {
-      const now = new Date();
-      const { month: targetMonth, year: targetYear } = previousMonthPeriod(now);
+      console.log('Processing all pending payrolls for company');
 
-      console.log(`Processing payrolls for company - Month: ${targetMonth}, Year: ${targetYear}`);
-
-      // Atomically transition PENDING → PROCESSED in a single statement.
+      // Atomically transition ALL PENDING → PROCESSED in a single statement.
       // If two calls race, only the first updateMany wins rows; the second gets count=0 and exits.
       const batchProcessedAt = new Date();
       const updateResult = await db.payroll.updateMany({
         where: {
-          month: targetMonth,
-          year: targetYear,
           status: 'PENDING',
         },
         data: {
@@ -896,15 +891,13 @@ export class PayrollService {
       if (updateResult.count === 0) {
         return {
           success: false,
-          message: `No pending payrolls found for ${targetMonth}/${targetYear}`,
+          message: 'No pending payrolls found',
         };
       }
 
       // Fetch only the records updated in this batch (identified by exact processedAt timestamp)
       const processedPayrolls = await db.payroll.findMany({
         where: {
-          month: targetMonth,
-          year: targetYear,
           status: 'PROCESSED',
           processedAt: batchProcessedAt,
         },
@@ -923,19 +916,19 @@ export class PayrollService {
       const resend = new Resend(config.resendApiKey);
 
       const { payslipMonthName, buildPayslipStatementEmailHtml } = await import('./payslipStatementEmailHtml');
-      const monthName = payslipMonthName(targetMonth);
       let emailsSent = 0;
       let emailsFailed = 0;
       const failedEmails: string[] = [];
 
       const emailResults = await Promise.allSettled(
         processedPayrolls.map(async (payroll) => {
-          const subject = `Your Payroll Statement - ${monthName} ${targetYear}`;
+          const monthName = payslipMonthName(payroll.month);
+          const subject = `Your Payroll Statement - ${monthName} ${payroll.year}`;
 
           const emailHtml = buildPayslipStatementEmailHtml({
             user: payroll.user,
-            periodMonth: targetMonth,
-            periodYear: targetYear,
+            periodMonth: payroll.month,
+            periodYear: payroll.year,
             baseSalary: payroll.baseSalary,
             allowances: payroll.allowances,
             deductions: payroll.deductions,
@@ -958,7 +951,7 @@ export class PayrollService {
           ]);
 
           ensureResendSuccess(emailResult, '[payrollService] payslip-batch');
-          console.log(`Payroll email sent to ${payroll.user.email} for ${monthName} ${targetYear} (ID: ${emailResult.data?.id})`);
+          console.log(`Payroll email sent to ${payroll.user.email} for ${monthName} ${payroll.year} (ID: ${emailResult.data?.id})`);
           return payroll.user.email;
         })
       );
@@ -984,8 +977,6 @@ export class PayrollService {
           emailsSent: emailsSent,
           emailsFailed: emailsFailed,
           failedEmails: failedEmails,
-          month: targetMonth,
-          year: targetYear
         }
       };
     } catch (error) {

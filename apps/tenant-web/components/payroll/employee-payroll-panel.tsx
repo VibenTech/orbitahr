@@ -96,7 +96,7 @@ export function EmployeePayrollPanel() {
 
   // Calculate personal stats from all fetched payrolls (not search-filtered subset)
   const personalStats = {
-    totalEarnings: payrolls.reduce((sum: number, payroll: Payroll) => sum + payroll.netSalary, 0),
+    totalEarnings: payrolls.reduce((sum: number, payroll: Payroll) => sum + Number(payroll.netSalary), 0),
     totalRecords: payrolls.length,
     pendingCount: payrolls.filter((p: Payroll) => p.status === 'PENDING').length,
     paidCount: payrolls.filter((p: Payroll) => p.status === 'PAID').length,
@@ -315,7 +315,11 @@ export function EmployeePayrollPanel() {
                           <TableCell className="font-medium">{formatCurrency(payroll.netSalary)}</TableCell>
                           <TableCell>{getStatusBadge(payroll.status)}</TableCell>
                           <TableCell>
-                            {payroll.payDate ? new Date(payroll.payDate).toLocaleDateString() : 'N/A'}
+                            {payroll.payDate
+                              ? new Date(payroll.payDate).toLocaleDateString()
+                              : payroll.processedAt
+                                ? new Date(payroll.processedAt).toLocaleDateString()
+                                : 'N/A'}
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center space-x-2">
@@ -455,7 +459,13 @@ export function EmployeePayrollPanel() {
                           <TableCell className="text-red-600">{formatCurrency(payroll.deductions)}</TableCell>
                           <TableCell className="font-medium">{formatCurrency(payroll.netSalary)}</TableCell>
                           <TableCell>{getStatusBadge(payroll.status)}</TableCell>
-                          <TableCell>{payroll.payDate ? new Date(payroll.payDate).toLocaleDateString() : '—'}</TableCell>
+                          <TableCell>
+                            {payroll.payDate
+                              ? new Date(payroll.payDate).toLocaleDateString()
+                              : payroll.processedAt
+                                ? new Date(payroll.processedAt).toLocaleDateString()
+                                : '—'}
+                          </TableCell>
                         </TableRow>
                       ))}
                     </TableBody>

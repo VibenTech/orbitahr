@@ -123,7 +123,6 @@ export class AttendanceRulesService {
     if (isWeekend && !rules.weekendWorking) return { status: 'ABSENT' as const, reason: 'Weekend - working not allowed' };
 
     const checkInValidation = this.validateCheckInTime(checkInTime, rules);
-    if (!checkInValidation.isValid) return { status: 'ABSENT' as const, reason: 'Invalid check-in time' };
 
     if (!checkOutTime) {
       const hoursSinceCheckIn = (Date.now() - checkInTime.getTime()) / 3600000;
