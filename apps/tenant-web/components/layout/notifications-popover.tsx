@@ -1,5 +1,6 @@
 "use client"
 
+import { useRef } from "react"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { formatDistanceToNow } from "date-fns"
@@ -16,12 +17,11 @@ import {
   Eye,
   Inbox,
   ArrowUpRight,
-  Sparkles,
+  RotateCcw,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
 import {
   useNotifications,
@@ -33,7 +33,20 @@ import {
 import { usePushNotifications } from "@/lib/hooks/use-push-notifications"
 
 type RowType = "info" | "success" | "warning" | "error"
-type RowCategory = "attendance" | "leave" | "payroll" | "system" | "general" | "communication" | "interview" | "task" | "project" | "asset" | "disciplinary" | "offboarding" | "performance"
+type RowCategory =
+  | "attendance"
+  | "leave"
+  | "payroll"
+  | "system"
+  | "general"
+  | "communication"
+  | "interview"
+  | "task"
+  | "project"
+  | "asset"
+  | "disciplinary"
+  | "offboarding"
+  | "performance"
 
 export interface InAppNotificationRow {
   id: string
@@ -83,60 +96,155 @@ function mapApiToRow(raw: Record<string, unknown>): InAppNotificationRow {
 function iconFor(type: RowType, category?: RowCategory) {
   if (category === "communication") return MessageCircle
   switch (type) {
-    case "success":
-      return CheckCircle
-    case "warning":
-      return AlertTriangle
-    case "error":
-      return AlertCircle
-    default:
-      return Info
+    case "success": return CheckCircle
+    case "warning": return AlertTriangle
+    case "error": return AlertCircle
+    default: return Info
   }
 }
 
-function iconClass(type: RowType, category?: RowCategory) {
-  if (category === "communication") {
-    return "text-violet-500 bg-violet-500/10 dark:text-violet-400 dark:bg-violet-400/10 border-violet-500/20"
-  }
+function iconColors(type: RowType, category?: RowCategory) {
+  if (category === "communication")
+    return "text-violet-500 bg-violet-500/10 border-violet-500/20"
   switch (type) {
-    case "success":
-      return "text-emerald-500 bg-emerald-500/10 dark:text-emerald-400 dark:bg-emerald-400/10 border-emerald-500/20"
-    case "warning":
-      return "text-amber-500 bg-amber-500/10 dark:text-amber-400 dark:bg-amber-400/10 border-amber-500/20"
-    case "error":
-      return "text-rose-500 bg-rose-500/10 dark:text-rose-400 dark:bg-rose-400/10 border-rose-500/20"
-    default:
-      return "text-sky-500 bg-sky-500/10 dark:text-sky-400 dark:bg-sky-400/10 border-sky-500/20"
+    case "success": return "text-emerald-500 bg-emerald-500/10 border-emerald-500/20"
+    case "warning": return "text-amber-500 bg-amber-500/10 border-amber-500/20"
+    case "error":   return "text-rose-500 bg-rose-500/10 border-rose-500/20"
+    default:        return "text-sky-500 bg-sky-500/10 border-sky-500/20"
   }
 }
 
-function rowLeftBorder(type: RowType, category?: RowCategory) {
-  if (category === "communication") return "border-l-violet-500/70 shadow-[inset_3px_0_0_0_rgba(139,92,246,0.2)]"
+function accentBorder(type: RowType, category?: RowCategory) {
+  if (category === "communication") return "border-l-violet-500"
   switch (type) {
-    case "success":
-      return "border-l-emerald-500/70 shadow-[inset_3px_0_0_0_rgba(16,185,129,0.2)]"
-    case "warning":
-      return "border-l-amber-500/70 shadow-[inset_3px_0_0_0_rgba(245,158,11,0.2)]"
-    case "error":
-      return "border-l-rose-500/70 shadow-[inset_3px_0_0_0_rgba(239,68,68,0.2)]"
-    default:
-      return "border-l-sky-500/70 shadow-[inset_3px_0_0_0_rgba(14,165,233,0.2)]"
+    case "success": return "border-l-emerald-500"
+    case "warning": return "border-l-amber-500"
+    case "error":   return "border-l-rose-500"
+    default:        return "border-l-sky-500"
   }
 }
 
+// ── Single notification row ───────────────────────────────────────────────────
+function NotificationRow({
+  n,
+  onActivate,
+  onMarkRead,
+  onDelete,
+  isMarkingRead,
+  isDeleting,
+}: {
+  n: InAppNotificationRow
+  onActivate: () => void
+  onMarkRead: () => void
+  onDelete: () => void
+  isMarkingRead: boolean
+  isDeleting: boolean
+}) {
+  const Icon = iconFor(n.type, n.category)
+
+  return (
+    <div className="relative group px-2 py-0.5">
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label={`${n.isRead ? "Read" : "Unread"}: ${n.title}`}
+        onClick={onActivate}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onActivate() }
+        }}
+        className={cn(
+          "flex gap-3 rounded-xl p-3 text-left outline-none transition-all duration-150 cursor-pointer",
+          "border border-transparent hover:border-border/40 hover:bg-muted/50 focus-visible:bg-muted/50",
+          !n.isRead
+            ? cn("border-l-[3px] bg-primary/[0.025]", accentBorder(n.type, n.category))
+            : "border-l-[3px] border-l-transparent opacity-70 hover:opacity-100"
+        )}
+      >
+        {/* Icon */}
+        <div
+          className={cn(
+            "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border",
+            iconColors(n.type, n.category)
+          )}
+        >
+          <Icon className="h-[17px] w-[17px]" />
+        </div>
+
+        {/* Text */}
+        <div className="min-w-0 flex-1 space-y-0.5 pr-16">
+          <p className={cn(
+            "text-[12.5px] leading-snug line-clamp-1",
+            !n.isRead ? "font-semibold text-foreground" : "font-medium text-muted-foreground"
+          )}>
+            {n.title}
+          </p>
+          <p className="text-[11.5px] text-muted-foreground leading-relaxed line-clamp-2">
+            {n.message}
+          </p>
+          <div className="flex items-center gap-1.5 pt-0.5">
+            <span className="text-[10px] text-muted-foreground/70">
+              {formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}
+            </span>
+            <span className="text-border/60 text-[10px]">·</span>
+            <span className="text-[9px] bg-muted px-1.5 py-0.5 rounded-md text-muted-foreground capitalize">
+              {n.category}
+            </span>
+            {n.actionUrl && (
+              <>
+                <span className="text-border/60 text-[10px]">·</span>
+                <span className="text-[10px] text-primary inline-flex items-center gap-0.5">
+                  View <ArrowUpRight className="h-2.5 w-2.5" />
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Hover action buttons */}
+      <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
+        {!n.isRead && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="icon"
+            className="h-7 w-7 rounded-lg bg-background border border-border/80 shadow-sm text-muted-foreground hover:text-primary hover:bg-muted transition-colors"
+            aria-label="Mark as read"
+            disabled={isMarkingRead}
+            onClick={(e) => { e.stopPropagation(); onMarkRead() }}
+          >
+            {isMarkingRead ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Eye className="h-3.5 w-3.5" />}
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon"
+          className="h-7 w-7 rounded-lg bg-background border border-border/80 shadow-sm text-muted-foreground hover:text-rose-500 hover:border-rose-200/50 hover:bg-rose-500/5 transition-colors"
+          aria-label="Delete notification"
+          disabled={isDeleting}
+          onClick={(e) => { e.stopPropagation(); onDelete() }}
+        >
+          {isDeleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+// ── Main component ────────────────────────────────────────────────────────────
 export function NotificationsPopover() {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState<"all" | "unread">("all")
-  
+  const listRef = useRef<HTMLDivElement>(null)
+
   const { data: rawList, isLoading, isError, refetch, isFetching } = useNotifications()
   const markOneRead = useMarkNotificationAsRead()
   const markAllRead = useMarkAllNotificationsAsRead()
   const removeOne = useDeleteNotification()
 
-  // Open SSE stream so the badge count updates live
   useNotificationStream()
-  // Request browser push permission and register the subscription
   usePushNotifications()
 
   const notifications: InAppNotificationRow[] = Array.isArray(rawList)
@@ -144,11 +252,9 @@ export function NotificationsPopover() {
     : []
 
   const unreadCount = notifications.filter((n) => !n.isRead).length
-
-  const filteredNotifications = notifications.filter((n) => {
-    if (filter === "unread") return !n.isRead
-    return true
-  })
+  const filteredNotifications = filter === "unread"
+    ? notifications.filter((n) => !n.isRead)
+    : notifications
 
   const handleOpenChange = (o: boolean) => {
     setOpen(o)
@@ -165,6 +271,7 @@ export function NotificationsPopover() {
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
+      {/* ── Bell trigger ── */}
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -175,227 +282,202 @@ export function NotificationsPopover() {
         >
           <Bell className="h-[21px] w-[21px] text-muted-foreground hover:text-foreground transition-colors duration-200" />
           {unreadCount > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground ring-2 ring-background animate-pulse shadow-sm">
+            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground ring-2 ring-background animate-pulse shadow-sm">
               {unreadCount > 99 ? "99+" : unreadCount}
             </span>
           )}
         </Button>
       </PopoverTrigger>
+
+      {/*
+        ── Panel ──
+        Key layout rule:
+          PopoverContent → flex flex-col, fixed height (h-[32rem] clamped to viewport)
+          ├─ Header      → shrink-0
+          ├─ Filter bar  → shrink-0
+          └─ List        → flex-1 min-h-0 overflow-y-auto   ← THE key line
+        
+        `flex-1 min-h-0` lets the list grow into whatever space the header/filter
+        leave behind; `min-h-0` overrides the default min-height:auto so the browser
+        can actually shrink it and enable the scrollbar.
+      */}
       <PopoverContent
         align="end"
-        className="flex max-h-[min(92vh,36rem)] w-[min(100vw-1.5rem,24rem)] flex-col overflow-hidden p-0 shadow-2xl border border-border/80 rounded-2xl backdrop-blur-md bg-popover/95"
         sideOffset={8}
+        className={cn(
+          // Fixed max height — panel won't grow beyond this
+          "h-[min(88vh,34rem)] w-[min(100vw-1rem,26rem)]",
+          // Flex column — children stack vertically
+          "flex flex-col",
+          // No internal padding (each section handles its own)
+          "p-0 overflow-hidden",
+          // Aesthetics
+          "rounded-2xl border border-border/70 shadow-2xl bg-popover/98 backdrop-blur-md",
+        )}
       >
-        {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 px-4 py-3 bg-muted/20">
+        {/* ── Sticky Header ─────────────────────────────────────────────── */}
+        <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-3 border-b border-border/50 bg-muted/20">
           <div className="flex items-center gap-2">
-            <span className="text-[15px] font-semibold text-foreground tracking-tight">Notifications</span>
+            <Bell className="h-4 w-4 text-muted-foreground" />
+            <span className="text-[14px] font-semibold text-foreground tracking-tight">Notifications</span>
             {unreadCount > 0 && (
-              <Badge variant="secondary" className="px-2 py-0.5 text-[10px] font-semibold bg-primary/10 text-primary hover:bg-primary/25 border-none rounded-full">
-                {unreadCount} unread
+              <Badge
+                variant="secondary"
+                className="px-2 py-0 text-[10px] font-bold bg-primary/10 text-primary border-none rounded-full"
+              >
+                {unreadCount}
               </Badge>
             )}
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
+            {/* Refresh */}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/80"
+              aria-label="Refresh notifications"
+              disabled={isFetching}
+              onClick={() => void refetch()}
+            >
+              <RotateCcw className={cn("h-3.5 w-3.5", isFetching && "animate-spin")} />
+            </Button>
+            {/* Mark all read */}
             {unreadCount > 0 && (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted/80 transition-all duration-200"
+                className="h-7 px-2.5 text-[11px] font-medium text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted/80"
                 disabled={markAllRead.isPending}
                 onClick={() => markAllRead.mutate()}
               >
                 {markAllRead.isPending ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <div className="flex items-center gap-1.5 font-medium">
+                  <span className="flex items-center gap-1.5">
                     <CheckCheck className="h-3.5 w-3.5" />
-                    <span>Mark all read</span>
-                  </div>
+                    All read
+                  </span>
                 )}
               </Button>
             )}
           </div>
         </div>
 
-        {/* Custom Segmented Sliders/Filters */}
-        <div className="px-4 py-2 border-b border-border/40 bg-muted/10 shrink-0">
-          <div className="flex bg-muted/50 p-0.5 rounded-lg border border-border/20">
-            <button
-              onClick={() => setFilter("all")}
-              className={cn(
-                "flex-1 text-center py-1.5 text-xs font-semibold rounded-md transition-all duration-200 cursor-pointer",
-                filter === "all"
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              All ({notifications.length})
-            </button>
-            <button
-              onClick={() => setFilter("unread")}
-              className={cn(
-                "flex-1 text-center py-1.5 text-xs font-semibold rounded-md transition-all duration-200 cursor-pointer flex items-center justify-center gap-1.5",
-                filter === "unread"
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <span>Unread</span>
-              {unreadCount > 0 && (
-                <span className={cn(
-                  "inline-flex items-center justify-center px-1.5 py-0.5 rounded-full text-[9px] font-bold",
-                  filter === "unread" ? "bg-primary text-primary-foreground" : "bg-muted-foreground/20 text-muted-foreground"
-                )}>
-                  {unreadCount}
-                </span>
-              )}
-            </button>
+        {/* ── Filter Tab Bar ─────────────────────────────────────────────── */}
+        <div className="shrink-0 px-3 py-2 border-b border-border/40 bg-muted/10">
+          <div className="flex bg-muted/60 p-0.5 rounded-lg border border-border/20 gap-0.5">
+            {(["all", "unread"] as const).map((tab) => (
+              <button
+                key={tab}
+                onClick={() => setFilter(tab)}
+                className={cn(
+                  "flex-1 flex items-center justify-center gap-1.5 py-1.5 text-[11.5px] font-semibold rounded-md transition-all duration-200 cursor-pointer",
+                  filter === tab
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {tab === "all" ? (
+                  <>All <span className="text-muted-foreground font-normal">({notifications.length})</span></>
+                ) : (
+                  <>
+                    Unread
+                    {unreadCount > 0 && (
+                      <span className={cn(
+                        "inline-flex items-center justify-center px-1.5 py-0 rounded-full text-[9px] font-bold leading-5",
+                        filter === "unread" ? "bg-primary text-primary-foreground" : "bg-muted-foreground/20 text-muted-foreground"
+                      )}>
+                        {unreadCount}
+                      </span>
+                    )}
+                  </>
+                )}
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* Scrollable Container */}
-        <div className="overflow-y-auto overscroll-contain" style={{ maxHeight: "calc(min(92vh, 36rem) - 8rem)" }}>
-          <div className="p-2 space-y-1">
-            {isLoading || (isFetching && !rawList) ? (
-              <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-3">
-                <Loader2 className="h-7 w-7 animate-spin text-primary" aria-hidden />
-                <span className="text-xs font-medium tracking-wide">Loading your updates...</span>
+        {/* ── Scrollable List ────────────────────────────────────────────────
+            flex-1      → take all remaining vertical space
+            min-h-0     → allow shrinking below natural height (enables scroll)
+            overflow-y-auto → show scrollbar when content overflows
+        ──────────────────────────────────────────────────────────────────── */}
+        <div
+          ref={listRef}
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain"
+        >
+          {/* Loading */}
+          {(isLoading || (isFetching && !rawList)) ? (
+            <div className="flex flex-col items-center justify-center h-full min-h-40 gap-3 text-muted-foreground">
+              <Loader2 className="h-7 w-7 animate-spin text-primary" />
+              <span className="text-xs font-medium">Loading notifications…</span>
+            </div>
+          ) : isError ? (
+            /* Error */
+            <div className="flex flex-col items-center justify-center h-full min-h-40 gap-3 text-muted-foreground text-center px-6">
+              <AlertCircle className="h-9 w-9 text-rose-400" />
+              <div>
+                <p className="text-sm font-semibold text-foreground">Failed to load</p>
+                <p className="text-xs mt-0.5">Could not fetch notifications.</p>
               </div>
-            ) : isError ? (
-              <div className="px-4 py-12 text-center text-sm text-muted-foreground flex flex-col items-center gap-3">
-                <AlertCircle className="h-8 w-8 text-rose-400" />
-                <p>Could not load notifications.</p>
-                <Button variant="outline" size="sm" className="h-8 mt-1 border-border/80" onClick={() => refetch()}>
-                  Retry
-                </Button>
+              <Button variant="outline" size="sm" className="h-8 border-border/80 text-xs" onClick={() => refetch()}>
+                <RotateCcw className="h-3.5 w-3.5 mr-1.5" /> Retry
+              </Button>
+            </div>
+          ) : filteredNotifications.length === 0 ? (
+            /* Empty */
+            <div className="flex flex-col items-center justify-center h-full min-h-40 gap-3 text-muted-foreground text-center px-6">
+              <div className="h-14 w-14 rounded-2xl bg-muted/60 flex items-center justify-center border border-dashed border-border">
+                <Inbox className="h-6 w-6 text-muted-foreground/60" />
               </div>
-            ) : filteredNotifications.length === 0 ? (
-              <div className="py-16 text-center text-sm text-muted-foreground flex flex-col items-center justify-center gap-3">
-                <div className="h-12 w-12 rounded-full bg-muted/60 flex items-center justify-center border border-dashed border-border animate-pulse">
-                  <Inbox className="h-6 w-6 text-muted-foreground/80" />
-                </div>
-                <div className="space-y-0.5">
-                  <p className="font-semibold text-foreground/80 text-[13.5px]">All caught up!</p>
-                  <p className="text-xs text-muted-foreground max-w-[200px]">
-                    {filter === "unread" ? "You have no unread notifications." : "No new notifications found at this time."}
-                  </p>
-                </div>
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-foreground/80">All caught up!</p>
+                <p className="text-xs text-muted-foreground max-w-[200px]">
+                  {filter === "unread" ? "No unread notifications." : "No notifications yet."}
+                </p>
               </div>
-            ) : (
-              filteredNotifications.map((n, i) => {
-                const Icon = iconFor(n.type, n.category)
-                const previewLen = 95
-                const previewMsg =
-                  n.message && n.message.length > previewLen ? `${n.message.slice(0, previewLen)}…` : (n.message || "")
-                const rowLabel = `${n.isRead ? "Read notification" : "Unread notification"}: ${n.title}. ${previewMsg}`
-                
-                return (
-                  <div key={n.id} className="relative group">
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      className={cn(
-                        "flex gap-3 rounded-xl p-3 text-left outline-none transition-all duration-200 border border-transparent",
-                        "hover:bg-muted/50 focus-visible:bg-muted/50 cursor-pointer relative",
-                        !n.isRead 
-                          ? "bg-primary/[0.02] dark:bg-primary/[0.01] border-l-[3.5px] border-y-border/20 border-r-border/20" 
-                          : "opacity-75 hover:opacity-100 border-l-[3.5px] border-l-transparent",
-                        !n.isRead && rowLeftBorder(n.type, n.category)
-                      )}
-                      aria-label={rowLabel}
-                      onClick={() => onRowActivate(n)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault()
-                          onRowActivate(n)
-                        }
-                      }}
-                    >
-                      {/* Icon Container with soft gradient background */}
-                      <div
-                        className={cn(
-                          "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-all duration-200",
-                          iconClass(n.type, n.category),
-                        )}
-                      >
-                        <Icon className="h-[17px] w-[17px]" />
-                      </div>
+            </div>
+          ) : (
+            /* Notification rows */
+            <div className="py-1.5 space-y-0.5">
+              {filteredNotifications.map((n) => (
+                <NotificationRow
+                  key={n.id}
+                  n={n}
+                  onActivate={() => onRowActivate(n)}
+                  onMarkRead={() => markOneRead.mutate(n.id)}
+                  onDelete={() => removeOne.mutate(n.id)}
+                  isMarkingRead={markOneRead.isPending && markOneRead.variables === n.id}
+                  isDeleting={removeOne.isPending && removeOne.variables === n.id}
+                />
+              ))}
+              {/* Bottom padding so last item isn't flush against edge */}
+              <div className="h-2" />
+            </div>
+          )}
+        </div>
 
-                      {/* Text details */}
-                      <div className="min-w-0 flex-1 space-y-1 pr-6">
-                        <div className="flex items-start justify-between gap-2">
-                          <p
-                            className={cn(
-                              "text-xs leading-snug tracking-tight line-clamp-2",
-                              !n.isRead ? "font-semibold text-foreground" : "font-medium text-muted-foreground/90",
-                            )}
-                          >
-                            {n.title}
-                          </p>
-                        </div>
-                        
-                        <p className="text-xs text-muted-foreground/85 leading-relaxed line-clamp-2">{n.message}</p>
-                        
-                        {/* Footer row */}
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5 text-[10px] uppercase font-semibold tracking-wide text-muted-foreground/60">
-                          <span>
-                            {formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}
-                          </span>
-                          <span className="text-border/60">·</span>
-                          <span className="text-[9px] bg-muted px-1.5 py-0.5 rounded-md text-muted-foreground">{n.category}</span>
-                          {n.actionUrl && (
-                            <>
-                              <span className="text-border/60">·</span>
-                              <span className="text-primary hover:underline inline-flex items-center gap-0.5">
-                                View <ArrowUpRight className="h-2.5 w-2.5" />
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Translucent Hover Quick Action Overlay */}
-                    <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200 pr-1">
-                      {!n.isRead && (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="icon"
-                          className="h-7 w-7 rounded-lg bg-background border border-border/80 shadow-sm text-muted-foreground hover:text-primary transition-colors hover:bg-muted duration-150"
-                          aria-label="Mark as read"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            markOneRead.mutate(n.id)
-                          }}
-                          disabled={markOneRead.isPending}
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="icon"
-                        className="h-7 w-7 rounded-lg bg-background border border-border/80 shadow-sm text-muted-foreground hover:text-rose-500 hover:border-rose-200/50 transition-colors hover:bg-rose-500/5 duration-150"
-                        aria-label={`Delete notification`}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          removeOne.mutate(n.id)
-                        }}
-                        disabled={removeOne.isPending}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-                )
-              })
+        {/* ── Footer ──────────────────────────────────────────────────────── */}
+        {filteredNotifications.length > 0 && (
+          <div className="shrink-0 border-t border-border/40 px-4 py-2.5 bg-muted/10 flex items-center justify-between gap-2">
+            <span className="text-[10.5px] text-muted-foreground">
+              {filteredNotifications.length} notification{filteredNotifications.length !== 1 ? "s" : ""}
+            </span>
+            {notifications.some((n) => n.isRead) && (
+              <button
+                className="text-[10.5px] text-muted-foreground hover:text-rose-500 transition-colors font-medium flex items-center gap-1"
+                onClick={() => {
+                  // delete all read ones
+                  notifications.filter((n) => n.isRead).forEach((n) => removeOne.mutate(n.id))
+                }}
+              >
+                <Trash2 className="h-3 w-3" /> Clear read
+              </button>
             )}
           </div>
-        </div>
+        )}
       </PopoverContent>
     </Popover>
   )

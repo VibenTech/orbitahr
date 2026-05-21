@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/tenant-client';
 import type { ApiResponse, PaginatedResponse } from '../types';
 import { NotificationService } from './notificationService';
+import { pushService } from './pushService';
 
 /** Cast for models/fields added in schema before `prisma generate` refreshes `@prisma/tenant-client`. */
 type Db = any;
@@ -209,12 +210,17 @@ export class CommunicationService {
         });
 
         if (recentNotif) {
-          // Update the existing notification so it reflects the latest message content
-          // and is marked unread again (receiver hasn't seen this new message yet).
+          // Update the existing in-app notification with the latest message content
+          // and reset to unread. Push is always sent regardless of the throttle.
           await db.inAppNotification.update({
             where: { id: recentNotif.id },
             data: { message: preview, isRead: false },
           });
+          pushService.sendToUser(
+            data.receiverId,
+            { title: `💬 ${senderName}`, body: preview, url: `/communication/direct/${data.senderId}` },
+            db,
+          ).catch(() => null);
         } else {
           await notifications.create(
             data.receiverId,
@@ -300,12 +306,20 @@ export class CommunicationService {
           const toUpdate = recentlySent;
 
           await Promise.all([
-            // Update existing notifications with latest message content
+            // Update existing in-app notifications + always push
             ...toUpdate.map((n) =>
               db.inAppNotification.update({
                 where: { id: n.id },
                 data: { message: `${senderName}: ${preview}`, isRead: false },
-              }).catch(() => null),
+              })
+              .then(() =>
+                pushService.sendToUser(
+                  n.userId,
+                  { title: `#${groupName}`, body: `${senderName}: ${preview}`, url: `/communication/groups/${data.groupId}` },
+                  db,
+                ),
+              )
+              .catch(() => null),
             ),
             // Create notifications for members who haven't gotten one yet
             ...toNotify.map((m) =>
