@@ -137,6 +137,7 @@ export const AUTH_ROUTE_ROLES: Record<string, UserRole[]> = {
   "/org-chart": ["ADMIN", "MANAGER", "HR"],
   "/documents": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
   "/announcements": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+  "/notifications": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
   "/audit-logs": ["ADMIN", "HR"],
   "/disciplinary": ["ADMIN", "HR"],
   "/offboarding": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],

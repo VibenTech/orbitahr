@@ -30,6 +30,7 @@ export function ConditionalDashboardLayout({ children }: ConditionalDashboardLay
     '/analytics',
     '/performance-reviews',
     '/announcements',
+    '/notifications',
     '/audit-logs',
     '/timesheet',
     '/pulse',

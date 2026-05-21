@@ -188,6 +188,7 @@ res.status(400).json({ success: false, message: "...", errors?: [...] });
 - Custom hooks in `hooks/` for API calls
 - `lib/api.ts` — fetch wrapper, auto-injects `X-Tenant-Slug` and `Authorization` headers
 - `lib/stores/auth-store.ts` — Zustand store, persists token in cookie
+- **TanStack libraries (React Query, `@tanstack/react-virtual`, etc.):** the project relies on TanStack. Whenever you implement or change anything that depends on a TanStack library, you MUST verify it actually works end-to-end — do not just wire it up and assume it's correct. For `@tanstack/react-virtual` specifically: the scroll element needs a definite bounded height and the inner container's height must come from `getTotalSize()`; if measurement doesn't resolve inside a flex/popover layout, the container won't overflow and scrolling/scrollbars silently break. Test the real interaction (scroll, fetch, mutation) in the browser, and prefer a plain implementation when virtualization isn't clearly needed.
 - **Career API (public jobs):** `GET /api/tenant-context` returns `jobApiPublicBaseUrl` (runtime server resolution). Override with **`TENANT_JOB_API_PUBLIC_BASE`** env on tenant-web — do **not** use `NEXT_PUBLIC_*` for that. Cross-origin browser CORS for tenant-api **`/api/public/jobs/*`** is configured per workspace in **`job_board_settings.allowed_cors_origins`** (Jobs → Career API), not via deploy env.
 
 ### Frontend — admin-web (platform-web)
