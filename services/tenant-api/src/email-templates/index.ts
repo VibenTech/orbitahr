@@ -7,3 +7,5 @@ export { renderPasswordResetEmail } from './password-reset';
 export { renderPayslipReadyEmail } from './payslip-ready';
 export { renderTaskAssignedEmail } from './task-assigned';
 export { renderProjectAddedEmail } from './project-added';
+export { renderEmployeeWelcomeEmail } from './employee-welcome';
+

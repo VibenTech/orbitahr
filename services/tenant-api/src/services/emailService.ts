@@ -12,6 +12,7 @@ import {
   renderPayslipReadyEmail,
   renderProjectAddedEmail,
   renderTaskAssignedEmail,
+  renderEmployeeWelcomeEmail,
 } from '../email-templates';
 
 class EmailService {
@@ -75,6 +76,18 @@ class EmailService {
 
   async sendInvite(to: string, firstName: string, inviteUrl: string, expiryDays: number): Promise<void> {
     const { subject, html } = renderInviteEmail(firstName, inviteUrl, expiryDays);
+    await this.send(to, subject, html);
+  }
+
+  async sendEmployeeWelcome(
+    to: string,
+    firstName: string,
+    email: string,
+    password: string,
+    loginUrl: string,
+    companyName: string,
+  ): Promise<void> {
+    const { subject, html } = renderEmployeeWelcomeEmail(firstName, email, password, loginUrl, companyName);
     await this.send(to, subject, html);
   }
 

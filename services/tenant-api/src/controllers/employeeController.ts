@@ -21,6 +21,7 @@ export class EmployeeController {
           phone, address, city, country, dateOfBirth, hireDate,
           managerId, jobType, employmentType, workingHours, basicSalary, salary, allowances } as CreateEmployeeData,
         db,
+        req.tenant?.slug,
       );
 
       if (result.success) {

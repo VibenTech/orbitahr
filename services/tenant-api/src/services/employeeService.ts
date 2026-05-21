@@ -3,6 +3,7 @@ import type { PrismaClient } from '@prisma/tenant-client';
 import bcrypt from 'bcryptjs';
 import { randomBytes } from 'crypto';
 import type { ApiResponse, PaginatedResponse } from '../types';
+import { config } from '../config/server';
 
 function generateTempPassword(): string {
   // 16 random bytes → base64 → first 20 chars, always contains mixed chars
@@ -88,7 +89,11 @@ const USER_SELECT = {
 };
 
 export class EmployeeService {
-  async createEmployee(data: CreateEmployeeData, db: PrismaClient): Promise<ApiResponse<unknown>> {
+  async createEmployee(
+    data: CreateEmployeeData,
+    db: PrismaClient,
+    tenantSlug?: string,
+  ): Promise<ApiResponse<unknown>> {
     const existing = await db.user.findUnique({ where: { email: data.email } });
     if (existing) return { success: false, message: 'User with this email already exists' };
 
@@ -124,7 +129,7 @@ export class EmployeeService {
         isActive: true,
       } as any,
       select: USER_SELECT,
-    });
+    }) as any;
 
     if (data.allowances?.length) {
       await db.salaryAllowance.createMany({
@@ -138,6 +143,34 @@ export class EmployeeService {
     }
 
     await this.createEmployeeLeaveBalances(user.id, db);
+
+    // Send onboarding welcome email to the employee
+    if (tenantSlug && process.env.NODE_ENV !== 'test') {
+      try {
+        const MasterPrisma = await import('@prisma/master-client');
+        const masterDb = new MasterPrisma.PrismaClient({
+          datasources: { db: { url: process.env['MASTER_DATABASE_URL'] } },
+        });
+        const tenant = await masterDb.tenant.findUnique({ where: { slug: tenantSlug } });
+        const companyName = tenant?.name || tenantSlug.charAt(0).toUpperCase() + tenantSlug.slice(1);
+        await masterDb.$disconnect();
+
+        const baseUrl = (config.frontendUrl || '').split(',')[0]?.trim() || 'http://localhost:3000';
+        const loginUrl = `${baseUrl.replace(/\/$/, '')}/login`;
+
+        const { emailService } = await import('./emailService');
+        await emailService.sendEmployeeWelcome(
+          user.email,
+          user.firstName,
+          user.email,
+          plainPassword,
+          loginUrl,
+          companyName,
+        );
+      } catch (err) {
+        console.error('[employeeService] Failed to send welcome email:', err);
+      }
+    }
 
     return { success: true, message: 'Employee created successfully', data: user };
   }

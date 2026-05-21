@@ -49,7 +49,6 @@ import {
   BarChart3,
   LogOut,
   User,
-  Loader2,
   Package,
   ClipboardCheck,
   FlaskConical,
@@ -488,7 +487,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                 aria-label="WorkSyncPro — dashboard home"
                 className="flex min-w-0 max-w-[min(100%,18rem)] sm:max-w-md items-center gap-2 sm:gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
-                <Loader2 className="h-7 w-7 shrink-0 text-primary animate-spin" aria-hidden />
+                <img src="/logo.png" alt="Logo" className="h-6 w-auto shrink-0" />
                 <div className="flex min-w-0 flex-col gap-0 leading-tight sm:flex-row sm:items-baseline sm:gap-2">
                   <span className="shrink-0 text-sm font-semibold tracking-tight text-foreground sm:text-base">
                     WorkSyncPro
