@@ -20,7 +20,6 @@ RUN bun install --frozen-lockfile --ignore-scripts
 
 FROM oven/bun:1-alpine AS builder
 WORKDIR /app
-ENV PATH="/app/node_modules/.bin:${PATH}"
 
 COPY --from=deps /app/node_modules ./node_modules
 
@@ -30,9 +29,11 @@ COPY packages/shared-types ./packages/shared-types
 # App source
 COPY apps/tenant-web ./apps/tenant-web
 
+# bun run prepends only the local node_modules/.bin (which doesn't exist here —
+# all deps are hoisted to /app/node_modules). Call next directly with an absolute path.
 WORKDIR /app/apps/tenant-web
 RUN mkdir -p public
-RUN bun run build
+RUN /app/node_modules/.bin/next build
 
 FROM oven/bun:1-alpine AS runner
 WORKDIR /app
