@@ -78,6 +78,8 @@ export default function DirectChatPage() {
   const scrollRef = useRef<HTMLDivElement | null>(null)
   // Track last real message id so polls don't re-render when nothing changed
   const lastMsgIdRef = useRef<string | null>(null)
+  // Track count of read messages — changes when the peer reads our messages
+  const lastReadCountRef = useRef<number>(0)
   // Track if user is near bottom to auto-scroll
   const nearBottomRef = useRef(true)
 
@@ -95,19 +97,25 @@ export default function DirectChatPage() {
 
   const load = useCallback((isInitial = false) => {
     if (!otherUserId) return
-    setErr(null)
-    void apiClient.getDirectMessages(otherUserId, 1, 200).then((r) => {
+    if (isInitial) setErr(null)
+    apiClient.getDirectMessages(otherUserId, 1, 200).then((r) => {
       if (r.success && Array.isArray(r.data)) {
         const msgs = r.data as any[]
-        const newLastId = msgs.filter(m => !String(m.id).startsWith("opt-")).at(-1)?.id ?? null
-        // Skip state update if nothing new (prevents flicker on polls)
-        if (!isInitial && newLastId === lastMsgIdRef.current) return
+        const realMsgs = msgs.filter(m => !String(m.id).startsWith("opt-"))
+        const newLastId = realMsgs.at(-1)?.id ?? null
+        const newReadCount = realMsgs.reduce((n, m) => n + (m.isRead ? 1 : 0), 0)
+        // Skip state update if nothing new — check both last ID and read count
+        // so that read receipts update when the peer opens the conversation.
+        if (!isInitial && newLastId === lastMsgIdRef.current && newReadCount === lastReadCountRef.current) return
         lastMsgIdRef.current = newLastId
+        lastReadCountRef.current = newReadCount
         setMessages(msgs)
         void apiClient.markDirectThreadRead(otherUserId).catch(() => null)
       } else {
-        setErr(r.message || "Could not load messages")
+        if (isInitial) setErr(r.message || "Could not load messages")
       }
+    }).catch((e) => {
+      if (isInitial) setErr(e?.message || "Could not load messages")
     }).finally(() => {
       if (isInitial) setInitialLoading(false)
     })
@@ -117,11 +125,12 @@ export default function DirectChatPage() {
   useEffect(() => {
     setMessages([])
     lastMsgIdRef.current = null
+    lastReadCountRef.current = 0
     setInitialLoading(true)
     load(true)
     const id = setInterval(() => {
       if (document.visibilityState === "visible") load(false)
-    }, 4000)
+    }, 2000)
     return () => clearInterval(id)
   }, [load])
 
@@ -151,11 +160,17 @@ export default function DirectChatPage() {
     nearBottomRef.current = true
     setText("")
     setIsSending(true)
-    void apiClient
+    setErr(null)
+    apiClient
       .sendCommunicationMessage({ content: optimistic.content, receiverId: otherUserId })
       .then((r) => {
-        if (r.success) load(false)
-        else {
+        if (r.success) {
+          // Reset dedup so the next poll/load always fetches fresh data
+          lastMsgIdRef.current = null
+          load(false)
+          // Notify sidebar to refresh thread list
+          window.dispatchEvent(new Event('comm:message-sent'))
+        } else {
           setErr(r.message || "Send failed")
           setMessages((prev) => prev.filter((m) => m.id !== optimistic.id))
         }

@@ -142,7 +142,7 @@ export default function GroupChatPage() {
 
   const loadMessages = useCallback((isInitial = false) => {
     if (!groupId) return
-    void apiClient.getGroupMessages(groupId, 1, 200).then((r) => {
+    apiClient.getGroupMessages(groupId, 1, 200).then((r) => {
       if (r.success && Array.isArray(r.data)) {
         const msgs = r.data as any[]
         const newLastId = msgs.filter(m => !String(m.id).startsWith("opt-")).at(-1)?.id ?? null
@@ -153,9 +153,11 @@ export default function GroupChatPage() {
         if (!isInitial) return
         // Mark read only on initial open
         void apiClient.markGroupChannelRead(groupId).catch(() => null)
-      } else if (!r.success) {
-        setErr(r.message || "Could not load messages")
+      } else if (r.success === false) {
+        if (isInitial) setErr(r.message || "Could not load messages")
       }
+    }).catch((e) => {
+      if (isInitial) setErr(e?.message || "Could not load messages")
     }).finally(() => {
       if (isInitial) setInitialLoading(false)
     })
@@ -169,7 +171,7 @@ export default function GroupChatPage() {
     loadMessages(true)
     const id = setInterval(() => {
       if (document.visibilityState === "visible") loadMessages(false)
-    }, 4000)
+    }, 2000)
     return () => clearInterval(id)
   }, [loadGroup, loadMessages])
 
@@ -188,11 +190,17 @@ export default function GroupChatPage() {
     setMessages((prev) => [...prev, optimistic])
     nearBottomRef.current = true
     setText("")
-    void apiClient
+    setErr(null)
+    apiClient
       .sendCommunicationMessage({ content: optimistic.content, groupId })
       .then((r) => {
-        if (r.success) loadMessages(false)
-        else {
+        if (r.success) {
+          // Reset dedup so the next poll always fetches fresh data
+          lastMsgIdRef.current = null
+          loadMessages(false)
+          // Notify sidebar to refresh group list
+          window.dispatchEvent(new Event('comm:message-sent'))
+        } else {
           setErr(r.message || "Send failed")
           setMessages((prev) => prev.filter((m) => m.id !== optimistic.id))
         }

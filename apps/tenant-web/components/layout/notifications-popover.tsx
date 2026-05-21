@@ -21,7 +21,6 @@ import {
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
 import {
@@ -257,10 +256,7 @@ export function NotificationsPopover() {
         </div>
 
         {/* Scrollable Container */}
-        <ScrollArea
-          className="w-full min-h-0 flex-1 notification-scroll-area"
-          style={{ height: "min(68vh, 26rem)", maxHeight: "min(68vh, 26rem)" }}
-        >
+        <div className="overflow-y-auto overscroll-contain" style={{ maxHeight: "calc(min(92vh, 36rem) - 8rem)" }}>
           <div className="p-2 space-y-1">
             {isLoading || (isFetching && !rawList) ? (
               <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-3">
@@ -399,7 +395,7 @@ export function NotificationsPopover() {
               })
             )}
           </div>
-        </ScrollArea>
+        </div>
       </PopoverContent>
     </Popover>
   )

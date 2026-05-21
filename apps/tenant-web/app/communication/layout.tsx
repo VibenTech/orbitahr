@@ -54,7 +54,7 @@ function CommunicationShell({ children }: { children: React.ReactNode }) {
 
   // Stable poll — only updates state if data actually changed
   const pollSidebar = useCallback(() => {
-    void apiClient.listCommunicationThreads().then((r) => {
+    apiClient.listCommunicationThreads().then((r) => {
       if (r.success && Array.isArray(r.data)) {
         setThreads((prev) => {
           const next = r.data as Thread[]
@@ -64,32 +64,38 @@ function CommunicationShell({ children }: { children: React.ReactNode }) {
           return changed ? next : prev
         })
       }
-    })
-    void apiClient.getCommunicationGroups().then((r) => {
+    }).catch(() => null)
+    apiClient.getCommunicationGroups().then((r) => {
       if (r.success && Array.isArray(r.data)) {
         setGroups((prev) => {
           const next = r.data as any[]
           return next.length !== prev.length ? next : prev
         })
       }
-    })
+    }).catch(() => null)
   }, [])
 
   // Initial load
   useEffect(() => {
     let pending = 2
     const done = () => { if (--pending <= 0) setLoading(false) }
-    void apiClient.listCommunicationThreads().then((r) => {
+    apiClient.listCommunicationThreads().then((r) => {
       if (r.success && Array.isArray(r.data)) setThreads(r.data as Thread[])
-    }).finally(done)
-    void apiClient.getCommunicationGroups().then((r) => {
+    }).catch(() => null).finally(done)
+    apiClient.getCommunicationGroups().then((r) => {
       if (r.success && Array.isArray(r.data)) setGroups(r.data)
-    }).finally(done)
-    // Refresh sidebar every 15 s — much less aggressive than per-page polling
+    }).catch(() => null).finally(done)
+    // Refresh sidebar every 8 s
     const id = setInterval(() => {
       if (document.visibilityState === "visible") pollSidebar()
-    }, 15000)
-    return () => clearInterval(id)
+    }, 8000)
+    // Also refresh immediately when a message is sent from a child page
+    const onMsgSent = () => pollSidebar()
+    window.addEventListener('comm:message-sent', onMsgSent)
+    return () => {
+      clearInterval(id)
+      window.removeEventListener('comm:message-sent', onMsgSent)
+    }
   }, [pollSidebar])
 
   // Active route detection (no state, derived from pathname — no re-mount)

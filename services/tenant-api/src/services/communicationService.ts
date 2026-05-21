@@ -208,7 +208,14 @@ export class CommunicationService {
           select: { id: true },
         });
 
-        if (!recentNotif) {
+        if (recentNotif) {
+          // Update the existing notification so it reflects the latest message content
+          // and is marked unread again (receiver hasn't seen this new message yet).
+          await db.inAppNotification.update({
+            where: { id: recentNotif.id },
+            data: { message: preview, isRead: false },
+          });
+        } else {
           await notifications.create(
             data.receiverId,
             `💬 ${senderName}`,
@@ -286,13 +293,22 @@ export class CommunicationService {
               actionUrl: `/communication/groups/${data.groupId}`,
               createdAt: { gte: FIVE_MIN_AGO },
             },
-            select: { userId: true },
+            select: { id: true, userId: true },
           });
-          const alreadyNotified = new Set(recentlySent.map((n) => n.userId));
-          const toNotify = nonMentionedOthers.filter((m) => !alreadyNotified.has(m.userId));
+          const alreadyNotifiedMap = new Map(recentlySent.map((n) => [n.userId, n.id]));
+          const toNotify = nonMentionedOthers.filter((m) => !alreadyNotifiedMap.has(m.userId));
+          const toUpdate = recentlySent;
 
-          await Promise.all(
-            toNotify.map((m) =>
+          await Promise.all([
+            // Update existing notifications with latest message content
+            ...toUpdate.map((n) =>
+              db.inAppNotification.update({
+                where: { id: n.id },
+                data: { message: `${senderName}: ${preview}`, isRead: false },
+              }).catch(() => null),
+            ),
+            // Create notifications for members who haven't gotten one yet
+            ...toNotify.map((m) =>
               notifications.create(
                 m.userId,
                 `#${groupName}`,
@@ -305,7 +321,7 @@ export class CommunicationService {
                 },
               ).catch(() => null),
             ),
-          );
+          ]);
         }
       }
     } catch (e) {

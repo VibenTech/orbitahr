@@ -51,8 +51,8 @@ export class CommunicationController {
       const parsedLimit = parseInt(String(req.query['limit'] ?? '20'), 10);
       const page = Number.isFinite(parsedPage) ? Math.max(1, parsedPage) : 1;
       const limit = Number.isFinite(parsedLimit)
-        ? Math.min(100, Math.max(1, parsedLimit))
-        : 20;
+        ? Math.min(200, Math.max(1, parsedLimit))
+        : 50;
 
       const result = await communicationService.getDirectMessages(userId, peerId, page, limit, getDb(req));
       return res.status(200).json(successResponse(result.data, result.message, result.pagination));
@@ -131,8 +131,8 @@ export class CommunicationController {
       const parsedLimit = parseInt(String(req.query['limit'] ?? '20'), 10);
       const page = Number.isFinite(parsedPage) ? Math.max(1, parsedPage) : 1;
       const limit = Number.isFinite(parsedLimit)
-        ? Math.min(100, Math.max(1, parsedLimit))
-        : 20;
+        ? Math.min(200, Math.max(1, parsedLimit))
+        : 50;
 
       const result = await communicationService.getGroupMessages(groupId, userId, page, limit, getDb(req));
       if (!result.success) return res.status(403).json(errorResponse(result.message));
