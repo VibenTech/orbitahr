@@ -51,13 +51,13 @@ function NotificationsContent() {
   const showList = !isLoading && !isError && filtered.length > 0
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 py-6">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <Bell className="h-6 w-6 text-primary" />
-            Notifications
+          <div className="flex flex-wrap items-center gap-2">
+            <Bell className="h-5 w-5 text-primary" />
+            <h1 className="text-xl font-semibold tracking-tight">Notifications</h1>
             {unreadCount > 0 && (
               <Badge
                 variant="secondary"
@@ -66,7 +66,7 @@ function NotificationsContent() {
                 {unreadCount} unread
               </Badge>
             )}
-          </h1>
+          </div>
           <p className="mt-0.5 text-sm text-muted-foreground">
             Everything happening across your workspace
           </p>
