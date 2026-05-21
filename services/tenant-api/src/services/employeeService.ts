@@ -92,6 +92,11 @@ export class EmployeeService {
     const existing = await db.user.findUnique({ where: { email: data.email } });
     if (existing) return { success: false, message: 'User with this email already exists' };
 
+    if (data.departmentId) {
+      const dept = await db.department.findUnique({ where: { id: data.departmentId } });
+      if (!dept) return { success: false, message: 'Department not found' };
+    }
+
     const plainPassword = data.password?.trim() || generateTempPassword();
     const hashedPassword = await bcrypt.hash(plainPassword, 12);
 
@@ -213,6 +218,22 @@ export class EmployeeService {
     };
 
     const updated = await db.user.update({ where: { id: employeeId }, data: updateData, select: USER_SELECT });
+
+    if (data.role && data.role !== existing.role) {
+      try {
+        await (db as any).auditLog.create({
+          data: {
+            action: 'ROLE_CHANGE',
+            entity: 'User',
+            entityId: employeeId,
+            oldValues: { role: existing.role },
+            newValues: { role: data.role },
+          },
+        });
+      } catch {
+        // audit failures must never break the main flow
+      }
+    }
 
     if (data.allowances) {
       await db.salaryAllowance.updateMany({ where: { userId: employeeId }, data: { isActive: false } });

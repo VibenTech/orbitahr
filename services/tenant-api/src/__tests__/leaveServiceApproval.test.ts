@@ -153,7 +153,7 @@ describe('LeaveService.approveLeaveRequest — ADMIN bypass', () => {
     // ADMIN should not be blocked by "direct reports only" restriction
     expect(result.message).not.toMatch(/direct report/i);
     expect(result.success).toBe(true);
-  });
+  }, 10000); // email timeout is 5s; allow extra headroom
 });
 
 // ── rejectLeaveRequest — manager scope check ──────────────────────────────────

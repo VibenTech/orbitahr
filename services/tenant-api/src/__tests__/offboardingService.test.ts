@@ -327,3 +327,71 @@ describe('OffboardingService.completeTask', () => {
     expect(db.offboardingTask.update).not.toHaveBeenCalled();
   });
 });
+
+// ── getFinalSettlement ─────────────────────────────────────────────────────────
+
+describe('OffboardingService.getFinalSettlement', () => {
+  it('calculates prorated final salary correctly (15 days of a 30-day month = 50%)', async () => {
+    const db = makeDb({
+      offboardingProcess: {
+        ...makeDb().offboardingProcess,
+        findUnique: mock(async () => ({
+          id: 'proc-1',
+          lastWorkingDate: new Date('2025-06-15'), // day 15 of a 30-day month
+          employee: { id: 'emp-1', firstName: 'Alice', lastName: 'Smith', basicSalary: 60000 },
+        })),
+      },
+    });
+    const result = await service.getFinalSettlement('proc-1', db);
+    expect(result.success).toBe(true);
+    expect(result.data.daysWorked).toBe(15);
+    expect(result.data.daysInMonth).toBe(30);
+    expect(result.data.finalSalary).toBeCloseTo(30000, 2);
+  });
+
+  it('calculates full month settlement when last day is end of month', async () => {
+    const db = makeDb({
+      offboardingProcess: {
+        ...makeDb().offboardingProcess,
+        findUnique: mock(async () => ({
+          id: 'proc-2',
+          lastWorkingDate: new Date('2025-07-31'),
+          employee: { id: 'emp-2', firstName: 'Bob', lastName: 'Jones', basicSalary: 90000 },
+        })),
+      },
+    });
+    const result = await service.getFinalSettlement('proc-2', db);
+    expect(result.success).toBe(true);
+    expect(result.data.daysWorked).toBe(31);
+    expect(result.data.daysInMonth).toBe(31);
+    expect(result.data.finalSalary).toBeCloseTo(90000, 2);
+  });
+
+  it('returns failure when process does not exist', async () => {
+    const db = makeDb({
+      offboardingProcess: {
+        ...makeDb().offboardingProcess,
+        findUnique: mock(async () => null),
+      },
+    });
+    const result = await service.getFinalSettlement('nonexistent', db);
+    expect(result.success).toBe(false);
+    expect(result.message).toMatch(/not found/i);
+  });
+
+  it('returns failure when employee has no base salary', async () => {
+    const db = makeDb({
+      offboardingProcess: {
+        ...makeDb().offboardingProcess,
+        findUnique: mock(async () => ({
+          id: 'proc-3',
+          lastWorkingDate: new Date('2025-06-15'),
+          employee: { id: 'emp-3', firstName: 'Charlie', lastName: 'Brown', basicSalary: null },
+        })),
+      },
+    });
+    const result = await service.getFinalSettlement('proc-3', db);
+    expect(result.success).toBe(false);
+    expect(result.message).toMatch(/no base salary/i);
+  });
+});

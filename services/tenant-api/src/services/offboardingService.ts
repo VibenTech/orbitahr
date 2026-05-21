@@ -217,4 +217,29 @@ export class OffboardingService {
       : await db(prisma).exitInterview.create({ data: { processId, ...payload } });
     return { success: true, message: 'Exit interview saved', data: row };
   }
+
+  async getFinalSettlement(processId: string, prisma: PrismaClient): Promise<ApiResponse<any>> {
+    const process = await db(prisma).offboardingProcess.findUnique({
+      where: { id: processId },
+      select: {
+        id: true,
+        lastWorkingDate: true,
+        employee: { select: { id: true, firstName: true, lastName: true, basicSalary: true } },
+      },
+    });
+    if (!process) return { success: false, message: 'Offboarding process not found' };
+    if (!process.employee.basicSalary) return { success: false, message: 'Employee has no base salary on record' };
+
+    const lastDate = new Date(process.lastWorkingDate);
+    const daysInMonth = new Date(lastDate.getFullYear(), lastDate.getMonth() + 1, 0).getDate();
+    const daysWorked = lastDate.getDate();
+    const basicSalary = Number(process.employee.basicSalary);
+    const finalSalary = Math.round((basicSalary / daysInMonth) * daysWorked * 100) / 100;
+
+    return {
+      success: true,
+      message: 'Final settlement calculated',
+      data: { employeeId: process.employee.id, basicSalary, daysWorked, daysInMonth, finalSalary },
+    };
+  }
 }
