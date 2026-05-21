@@ -20,6 +20,7 @@ RUN bun install --frozen-lockfile --ignore-scripts
 
 FROM oven/bun:1-alpine AS builder
 WORKDIR /app
+ENV PATH="/app/node_modules/.bin:${PATH}"
 
 COPY --from=deps /app/node_modules ./node_modules
 
