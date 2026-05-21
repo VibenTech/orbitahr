@@ -10,6 +10,13 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -439,16 +446,16 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
         </div>
       )}
 
-      {/* Create Project Dialog */}
-      <Dialog open={showCreateProject} onOpenChange={(open) => { if (!isCreating) { setShowCreateProject(open); if (!open) setCreateError("") } }}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Create New Project</DialogTitle>
-            <DialogDescription>
+      <Sheet open={showCreateProject} onOpenChange={(open) => { if (!isCreating) { setShowCreateProject(open); if (!open) setCreateError("") } }}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Create New Project</SheetTitle>
+            <SheetDescription>
               Create a new project within the {department?.name ?? "this"} space.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
             <div className="space-y-2">
               <Label htmlFor="create-project-name">Project Name</Label>
               <Input
@@ -480,26 +487,27 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
               />
             </div>
             {createError && <p className="text-sm text-red-600">{createError}</p>}
-            <div className="flex gap-3 pt-2">
+            </div>
+            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
               <Button variant="outline" onClick={() => setShowCreateProject(false)} disabled={isCreating} className="flex-1">
                 Cancel
               </Button>
               <Button onClick={handleCreateProject} disabled={!createName.trim() || isCreating} className="flex-1 bg-green-600 hover:bg-green-700">
-                {isCreating ? "Creating..." : "Create Project"}
+                {isCreating ? "Creating…" : "Create project"}
               </Button>
             </div>
           </div>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
-      {/* Edit Project Dialog */}
-      <Dialog open={showEditProject} onOpenChange={(open) => { if (!isSaving) { setShowEditProject(open); if (!open) setEditingProject(null) } }}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Edit Project</DialogTitle>
-            <DialogDescription>Update the details for {editingProject?.name}.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
+      <Sheet open={showEditProject} onOpenChange={(open) => { if (!isSaving) { setShowEditProject(open); if (!open) setEditingProject(null) } }}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Edit Project</SheetTitle>
+            <SheetDescription>Update the details for {editingProject?.name}.</SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
             <div className="space-y-2">
               <Label htmlFor="edit-project-name">Project Name</Label>
               <Input
@@ -546,19 +554,19 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
               />
             </div>
             {editError && <p className="text-sm text-red-600">{editError}</p>}
-            <div className="flex gap-3 pt-2">
+            </div>
+            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
               <Button variant="outline" onClick={() => setShowEditProject(false)} disabled={isSaving} className="flex-1">
                 Cancel
               </Button>
               <Button onClick={handleEditProject} disabled={!editName.trim() || isSaving} className="flex-1">
-                {isSaving ? "Saving..." : "Save Changes"}
+                {isSaving ? "Saving…" : "Save changes"}
               </Button>
             </div>
           </div>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
-      {/* Delete Confirm Dialog */}
       <Dialog open={!!deletingProject} onOpenChange={(open) => { if (!isDeleting && !open) setDeletingProject(null) }}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>

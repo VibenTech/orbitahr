@@ -10,12 +10,12 @@ import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog"
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -225,74 +225,74 @@ export function ContractTemplates() {
         </CardContent>
       </Card>
 
-      {/* Create / Edit dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editingTemplate ? "Edit Template" : "New Contract Template"}</DialogTitle>
-          </DialogHeader>
-
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label htmlFor="ct-name">Name</Label>
-              <Input
-                id="ct-name"
-                placeholder="e.g. Standard Offer Letter"
-                value={form.name}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              />
+      {/* Create / Edit sheet */}
+      <Sheet open={dialogOpen} onOpenChange={setDialogOpen}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>{editingTemplate ? "Edit Template" : "New Contract Template"}</SheetTitle>
+            <SheetDescription>
+              {editingTemplate ? "Update template name, type, or body." : "Create a reusable contract template with merge variables."}
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+              <div className="space-y-2">
+                <Label htmlFor="ct-name">Name</Label>
+                <Input
+                  id="ct-name"
+                  placeholder="e.g. Standard Offer Letter"
+                  value={form.name}
+                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ct-type">Type</Label>
+                <Select value={form.type} onValueChange={(v) => setForm((f) => ({ ...f, type: v }))}>
+                  <SelectTrigger id="ct-type">
+                    <SelectValue placeholder="Select type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CONTRACT_TYPES.map((t) => (
+                      <SelectItem key={t.value} value={t.value}>
+                        {t.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ct-body">Body</Label>
+                <Textarea
+                  id="ct-body"
+                  placeholder={"Dear {{employeeName}},\n\nWe are pleased to offer you the position of {{position}}..."}
+                  rows={10}
+                  value={form.body}
+                  onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))}
+                  className="font-mono text-sm resize-y"
+                />
+                <p className="text-xs text-muted-foreground">{VARIABLE_HINT}</p>
+              </div>
+              <div className="flex items-center gap-3">
+                <Switch
+                  id="ct-active"
+                  checked={form.isActive}
+                  onCheckedChange={(v) => setForm((f) => ({ ...f, isActive: v }))}
+                />
+                <Label htmlFor="ct-active">Active</Label>
+              </div>
             </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="ct-type">Type</Label>
-              <Select value={form.type} onValueChange={(v) => setForm((f) => ({ ...f, type: v }))}>
-                <SelectTrigger id="ct-type">
-                  <SelectValue placeholder="Select type" />
-                </SelectTrigger>
-                <SelectContent>
-                  {CONTRACT_TYPES.map((t) => (
-                    <SelectItem key={t.value} value={t.value}>
-                      {t.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="ct-body">Body</Label>
-              <Textarea
-                id="ct-body"
-                placeholder={"Dear {{employeeName}},\n\nWe are pleased to offer you the position of {{position}}..."}
-                rows={10}
-                value={form.body}
-                onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))}
-                className="font-mono text-sm resize-y"
-              />
-              <p className="text-xs text-muted-foreground">{VARIABLE_HINT}</p>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <Switch
-                id="ct-active"
-                checked={form.isActive}
-                onCheckedChange={(v) => setForm((f) => ({ ...f, isActive: v }))}
-              />
-              <Label htmlFor="ct-active">Active</Label>
+            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+              <Button variant="outline" className="flex-1" onClick={() => setDialogOpen(false)} disabled={saving}>
+                Cancel
+              </Button>
+              <Button className="flex-1" onClick={handleSave} disabled={saving}>
+                {saving && <RefreshCw className="mr-2 h-4 w-4 animate-spin" />}
+                {editingTemplate ? "Save changes" : "Create template"}
+              </Button>
             </div>
           </div>
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
-              Cancel
-            </Button>
-            <Button onClick={handleSave} disabled={saving}>
-              {saving && <RefreshCw className="mr-2 h-4 w-4 animate-spin" />}
-              {editingTemplate ? "Save Changes" : "Create Template"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
       {/* Delete confirmation */}
       <AlertDialog open={!!deleteId} onOpenChange={(open) => { if (!open) setDeleteId(null) }}>

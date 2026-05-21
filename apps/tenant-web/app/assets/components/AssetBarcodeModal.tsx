@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react"
 import QRCode from "qrcode"
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog"
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { Download, Printer } from "lucide-react"
 
@@ -116,16 +116,16 @@ export function AssetBarcodeModal({ open, onClose, asset }: Props) {
   }
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Asset QR Label</DialogTitle>
-          <DialogDescription>
+    <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
+      <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-md">
+        <SheetHeader className="shrink-0 border-b px-6 py-5">
+          <SheetTitle>Asset QR Label</SheetTitle>
+          <SheetDescription>
             Scan with any mobile camera to view asset details. Print to attach to the physical asset.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="flex flex-col items-center gap-4 py-2">
+          </SheetDescription>
+        </SheetHeader>
+        <div className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex flex-1 flex-col items-center gap-4 overflow-y-auto px-6 py-5">
           {/* Label preview */}
           <div className="border rounded-lg p-5 bg-white flex flex-col items-center gap-2 w-full shadow-sm">
             <p className="text-[10px] font-bold tracking-widest text-gray-500 uppercase">WorkSyncPro</p>
@@ -167,7 +167,8 @@ export function AssetBarcodeModal({ open, onClose, asset }: Props) {
             {scanUrl}
           </p>
 
-          <div className="flex gap-2">
+          </div>
+          <div className="flex shrink-0 justify-center gap-2 border-t bg-background px-6 py-4">
             <Button variant="outline" size="sm" onClick={handleDownloadSVG} disabled={!qrSvg}>
               <Download className="h-4 w-4 mr-1.5" />
               Download QR
@@ -178,7 +179,7 @@ export function AssetBarcodeModal({ open, onClose, asset }: Props) {
             </Button>
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   )
 }

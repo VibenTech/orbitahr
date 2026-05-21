@@ -9,7 +9,13 @@ import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
@@ -335,13 +341,14 @@ function RecognitionContent() {
         </TabsContent>
       </Tabs>
 
-      {/* Give recognition dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Recognise a Colleague</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-4">
+      <Sheet open={dialogOpen} onOpenChange={setDialogOpen}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Recognise a Colleague</SheetTitle>
+            <SheetDescription>Send a badge and message to celebrate a teammate.</SheetDescription>
+          </SheetHeader>
+          <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
             <div className="space-y-2">
               <Label>Colleague</Label>
               <Select value={form.toUserId} onValueChange={(v) => setForm((f) => ({ ...f, toUserId: v }))}>
@@ -406,20 +413,22 @@ function RecognitionContent() {
               </Label>
             </div>
 
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
+            </div>
+            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+              <Button type="button" variant="outline" className="flex-1" onClick={() => setDialogOpen(false)}>
                 Cancel
               </Button>
               <Button
                 type="submit"
+                className="flex-1"
                 disabled={submitting || !form.toUserId || !form.badge || form.message.trim().length < 5}
               >
-                {submitting ? "Sending…" : "Send Recognition"}
+                {submitting ? "Sending…" : "Send recognition"}
               </Button>
-            </DialogFooter>
+            </div>
           </form>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }

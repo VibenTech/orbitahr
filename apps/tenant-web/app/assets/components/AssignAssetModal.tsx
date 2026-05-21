@@ -2,12 +2,12 @@
 
 import { useState } from "react"
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog"
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -43,16 +43,16 @@ export function AssignAssetModal({ open, onClose, asset }: Props) {
   }
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Assign Asset</DialogTitle>
-          <DialogDescription>
+    <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
+      <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetHeader className="shrink-0 border-b px-6 py-5">
+          <SheetTitle>Assign Asset</SheetTitle>
+          <SheetDescription>
             Assign <span className="font-semibold">{asset?.name}</span> ({asset?.assetTag}) to an employee.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4 mt-2">
+          </SheetDescription>
+        </SheetHeader>
+        <div className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
           <div className="space-y-1">
             <Label>Select Employee *</Label>
             <Select value={selectedUserId} onValueChange={setSelectedUserId}>
@@ -90,14 +90,17 @@ export function AssignAssetModal({ open, onClose, asset }: Props) {
             />
           </div>
 
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={onClose} disabled={assign.isPending}>Cancel</Button>
-            <Button onClick={handleSubmit} disabled={!selectedUserId || assign.isPending}>
-              {assign.isPending ? 'Assigning...' : 'Assign Asset'}
+          </div>
+          <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+            <Button variant="outline" className="flex-1" onClick={onClose} disabled={assign.isPending}>
+              Cancel
+            </Button>
+            <Button className="flex-1" onClick={handleSubmit} disabled={!selectedUserId || assign.isPending}>
+              {assign.isPending ? "Assigning…" : "Assign asset"}
             </Button>
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   )
 }

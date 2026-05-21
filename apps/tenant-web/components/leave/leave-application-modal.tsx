@@ -10,12 +10,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import {
   Clock,
   AlertCircle,
@@ -174,25 +174,21 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
   if (!user) return null
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[95vw] max-w-2xl max-h-[90vh] overflow-y-auto sm:w-full min-w-0">
-        <DialogHeader>
-          <div className="space-y-3">
-            <div className="min-w-0 pr-8">
-              <DialogTitle className="text-xl sm:text-2xl">Apply for Leave</DialogTitle>
-            </div>
-            <div>
-              <Badge variant="outline" className="capitalize">
-                {user.role}
-              </Badge>
-            </div>
-            <DialogDescription className="text-sm sm:text-base leading-relaxed keep-words-intact">
-              Submit a new leave request. You can select today's date or any future date.
-            </DialogDescription>
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
+        <SheetHeader className="shrink-0 border-b px-6 py-5">
+          <div className="space-y-3 pr-8">
+            <SheetTitle className="text-xl sm:text-2xl">Apply for Leave</SheetTitle>
+            <Badge variant="outline" className="capitalize w-fit">
+              {user.role}
+            </Badge>
+            <SheetDescription className="text-sm sm:text-base leading-relaxed keep-words-intact">
+              Submit a new leave request. You can select today&apos;s date or any future date.
+            </SheetDescription>
           </div>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
+        </SheetHeader>
+        <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5 sm:space-y-6">
           {/* Date Selection */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
@@ -393,15 +389,15 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
             </div>
           </div>
 
-          {/* Action Buttons */}
-          <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 pt-4">
+          </div>
+          <div className="flex shrink-0 flex-col gap-3 border-t bg-background px-6 py-4 sm:flex-row">
             <Button
               type="button"
               variant="outline"
               onClick={resetForm}
               className="w-full sm:flex-1 order-2 sm:order-1"
             >
-              Reset Form
+              Reset form
             </Button>
             <Button
               type="submit"
@@ -411,20 +407,18 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
               {createLeaveRequestMutation.isPending ? (
                 <>
                   <Clock className="mr-2 h-4 w-4 animate-spin" />
-                  <span className="hidden sm:inline">Submitting...</span>
-                  <span className="sm:hidden">Submitting...</span>
+                  Submitting…
                 </>
               ) : (
                 <>
                   <CheckCircle className="mr-2 h-4 w-4" />
-                  <span className="hidden sm:inline">Submit Leave Request</span>
-                  <span className="sm:hidden">Submit Request</span>
+                  Submit leave request
                 </>
               )}
             </Button>
           </div>
         </form>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   )
 }

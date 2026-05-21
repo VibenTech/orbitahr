@@ -3,11 +3,12 @@
 import { useEffect } from "react"
 import { useForm } from "react-hook-form"
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -111,13 +112,16 @@ export function CreateEditAssetModal({ open, onClose, asset }: Props) {
   const isPending = create.isPending || update.isPending
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{isEditing ? 'Edit Asset' : 'Create New Asset'}</DialogTitle>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 mt-2">
+    <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
+      <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
+        <SheetHeader className="shrink-0 border-b px-6 py-5">
+          <SheetTitle>{isEditing ? "Edit Asset" : "Create New Asset"}</SheetTitle>
+          <SheetDescription>
+            {isEditing ? "Update asset details and status." : "Register a new asset in your inventory."}
+          </SheetDescription>
+        </SheetHeader>
+        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
               <Label htmlFor="name">Asset Name *</Label>
@@ -207,14 +211,17 @@ export function CreateEditAssetModal({ open, onClose, asset }: Props) {
             <Textarea id="notes" {...register('notes')} rows={2} placeholder="Internal notes..." />
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>Cancel</Button>
-            <Button type="submit" disabled={isPending}>
-              {isPending ? 'Saving...' : isEditing ? 'Save Changes' : 'Create Asset'}
+          </div>
+          <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+            <Button type="button" variant="outline" className="flex-1" onClick={onClose} disabled={isPending}>
+              Cancel
+            </Button>
+            <Button type="submit" className="flex-1" disabled={isPending}>
+              {isPending ? "Saving…" : isEditing ? "Save changes" : "Create asset"}
             </Button>
           </div>
         </form>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   )
 }

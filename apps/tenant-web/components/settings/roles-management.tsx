@@ -9,13 +9,12 @@ import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -86,7 +85,7 @@ function PermissionMatrix({ allPermissions, selectedIds, onChange, disabled }: P
   )
 }
 
-// ── Create Role Dialog ─────────────────────────────────────────────────────────
+// ── Create Role Sheet ──────────────────────────────────────────────────────────
 
 interface CreateRoleDialogProps {
   open: boolean
@@ -124,62 +123,63 @@ function CreateRoleDialog({ open, onClose, allPermissions }: CreateRoleDialogPro
   }
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Create New Role</DialogTitle>
-          <DialogDescription>Define the role and select which permissions it grants.</DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <Label htmlFor="role-name">Internal name</Label>
-              <Input
-                id="role-name"
-                placeholder="SALES_REP"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">Uppercase, no spaces (auto-formatted)</p>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="role-label">Display name</Label>
-              <Input
-                id="role-label"
-                placeholder="Sales Rep"
-                value={label}
-                onChange={(e) => setLabel(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label>Permissions</Label>
-            <ScrollArea className="h-[360px] rounded-md border">
-              <div className="p-3">
-                <PermissionMatrix
-                  allPermissions={allPermissions}
-                  selectedIds={selectedIds}
-                  onChange={handlePermissionChange}
+    <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
+      <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
+        <SheetHeader className="shrink-0 border-b px-6 py-5">
+          <SheetTitle>Create New Role</SheetTitle>
+          <SheetDescription>Define the role and select which permissions it grants.</SheetDescription>
+        </SheetHeader>
+        <div className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="role-name">Internal name</Label>
+                <Input
+                  id="role-name"
+                  placeholder="SALES_REP"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">Uppercase, no spaces (auto-formatted)</p>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="role-label">Display name</Label>
+                <Input
+                  id="role-label"
+                  placeholder="Sales Rep"
+                  value={label}
+                  onChange={(e) => setLabel(e.target.value)}
                 />
               </div>
-            </ScrollArea>
+            </div>
+            <div className="space-y-2">
+              <Label>Permissions</Label>
+              <ScrollArea className="h-[min(360px,50vh)] rounded-md border">
+                <div className="p-3">
+                  <PermissionMatrix
+                    allPermissions={allPermissions}
+                    selectedIds={selectedIds}
+                    onChange={handlePermissionChange}
+                  />
+                </div>
+              </ScrollArea>
+            </div>
+          </div>
+          <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+            <Button variant="outline" className="flex-1" onClick={onClose} disabled={isPending}>
+              Cancel
+            </Button>
+            <Button className="flex-1" onClick={handleSubmit} disabled={isPending || !name.trim() || !label.trim()}>
+              {isPending ? "Creating…" : "Create role"}
+            </Button>
           </div>
         </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={isPending}>Cancel</Button>
-          <Button onClick={handleSubmit} disabled={isPending || !name.trim() || !label.trim()}>
-            {isPending ? "Creating…" : "Create Role"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   )
 }
 
-// ── Edit Permissions Dialog ────────────────────────────────────────────────────
+// ── Edit Permissions Sheet ─────────────────────────────────────────────────────
 
 interface EditPermissionsDialogProps {
   role: Role | null
@@ -255,52 +255,53 @@ function EditPermissionsDialog({ role, onClose, allPermissions }: EditPermission
     }
   }
 
-  if (!role) return null
-
   return (
-    <Dialog open={!!role} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4" />
-            Edit "{role.label}"
-            {role.isSystem && <Badge variant="secondary" className="text-xs">System</Badge>}
-          </DialogTitle>
-          <DialogDescription>Change display name or adjust which permissions this role grants.</DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          <div className="space-y-1">
-            <Label htmlFor="edit-label">Display name</Label>
-            <Input
-              id="edit-label"
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label>Permissions</Label>
-            <ScrollArea className="h-[360px] rounded-md border">
-              <div className="p-3">
-                <PermissionMatrix
-                  allPermissions={allPermissions}
-                  selectedIds={selectedIds}
-                  onChange={handlePermissionChange}
-                />
+    <Sheet open={!!role} onOpenChange={(v) => !v && onClose()}>
+      <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
+        {role && (
+          <>
+            <SheetHeader className="shrink-0 border-b px-6 py-5">
+              <SheetTitle className="flex flex-wrap items-center gap-2">
+                <ShieldCheck className="h-4 w-4" />
+                Edit &quot;{role.label}&quot;
+                {role.isSystem && <Badge variant="secondary" className="text-xs">System</Badge>}
+              </SheetTitle>
+              <SheetDescription>
+                Change display name or adjust which permissions this role grants.
+              </SheetDescription>
+            </SheetHeader>
+            <div className="flex flex-1 flex-col overflow-hidden">
+              <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+                <div className="space-y-1">
+                  <Label htmlFor="edit-label">Display name</Label>
+                  <Input id="edit-label" value={label} onChange={(e) => setLabel(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Permissions</Label>
+                  <ScrollArea className="h-[min(360px,50vh)] rounded-md border">
+                    <div className="p-3">
+                      <PermissionMatrix
+                        allPermissions={allPermissions}
+                        selectedIds={selectedIds}
+                        onChange={handlePermissionChange}
+                      />
+                    </div>
+                  </ScrollArea>
+                </div>
               </div>
-            </ScrollArea>
-          </div>
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={isPending}>Cancel</Button>
-          <Button onClick={handleSave} disabled={isPending || !label.trim()}>
-            {isPending ? "Saving…" : "Save Changes"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+              <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+                <Button variant="outline" className="flex-1" onClick={onClose} disabled={isPending}>
+                  Cancel
+                </Button>
+                <Button className="flex-1" onClick={handleSave} disabled={isPending || !label.trim()}>
+                  {isPending ? "Saving…" : "Save changes"}
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
   )
 }
 

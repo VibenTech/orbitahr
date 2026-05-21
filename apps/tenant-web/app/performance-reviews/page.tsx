@@ -12,11 +12,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Progress } from "@/components/ui/progress"
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useUser } from "@/lib/stores/auth-store"
 import { useEmployees } from "@/lib/hooks/use-employees"
@@ -87,14 +88,16 @@ function CompleteReviewDialog({
   if (!assignment) return null
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose() }}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>
+    <Sheet open={open} onOpenChange={(v) => { if (!v) handleClose() }}>
+      <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-lg">
+        <SheetHeader className="shrink-0 border-b px-6 py-5">
+          <SheetTitle>
             Complete review — {assignment.subject?.firstName} {assignment.subject?.lastName}
-          </DialogTitle>
-        </DialogHeader>
-        <div className="space-y-4 pt-1">
+          </SheetTitle>
+          <SheetDescription>Submit strengths, improvements, and an overall rating.</SheetDescription>
+        </SheetHeader>
+        <div className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <span className="font-medium text-foreground">{relationshipLabel(assignment.relationship)}</span>
             {assignment.cycle?.name && (
@@ -148,19 +151,19 @@ function CompleteReviewDialog({
           </div>
 
           {error && <p className="text-sm text-destructive">{error}</p>}
-
-          <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="outline" onClick={handleClose} disabled={busy}>
+          </div>
+          <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+            <Button type="button" variant="outline" className="flex-1" onClick={handleClose} disabled={busy}>
               Cancel
             </Button>
-            <Button type="button" onClick={handleSubmit} disabled={busy}>
+            <Button type="button" className="flex-1" onClick={handleSubmit} disabled={busy}>
               {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Submit review
             </Button>
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   )
 }
 
@@ -253,12 +256,16 @@ function GoalDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose() }}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{editGoal ? "Edit goal" : "Add goal"}</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-4 pt-1">
+    <Sheet open={open} onOpenChange={(v) => { if (!v) handleClose() }}>
+      <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetHeader className="shrink-0 border-b px-6 py-5">
+          <SheetTitle>{editGoal ? "Edit goal" : "Add goal"}</SheetTitle>
+          <SheetDescription>
+            {editGoal ? "Update this performance goal." : "Create a new goal for an employee."}
+          </SheetDescription>
+        </SheetHeader>
+        <div className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
           {isHr && !editGoal && (
             <div className="space-y-1.5">
               <Label htmlFor="goal-user">Employee <span className="text-destructive">*</span></Label>
@@ -343,17 +350,19 @@ function GoalDialog({
           </div>
 
           {error && <p className="text-sm text-destructive">{error}</p>}
-
-          <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="outline" onClick={handleClose} disabled={busy}>Cancel</Button>
-            <Button type="button" onClick={handleSubmit} disabled={busy || !title.trim() || !userId}>
+          </div>
+          <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+            <Button type="button" variant="outline" className="flex-1" onClick={handleClose} disabled={busy}>
+              Cancel
+            </Button>
+            <Button type="button" className="flex-1" onClick={handleSubmit} disabled={busy || !title.trim() || !userId}>
               {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {editGoal ? "Save changes" : "Create goal"}
             </Button>
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   )
 }
 

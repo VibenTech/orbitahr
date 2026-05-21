@@ -12,13 +12,12 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -504,19 +503,18 @@ export function AdminPayrollPanel() {
                   />
                 </div>
                 <div className="flex gap-2">
-                  <Dialog open={showCreateModal} onOpenChange={(open) => { setShowCreateModal(open); if (!open) setFormErrors({}) }}>
-                    <DialogTrigger asChild>
-                      <Button size="sm">
-                        <Plus className="h-4 w-4 mr-2" />
-                        Create Payroll
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent className="max-w-2xl">
-                      <DialogHeader>
-                        <DialogTitle>Create New Payroll</DialogTitle>
-                        <DialogDescription>Add a new payroll record for an employee</DialogDescription>
-                      </DialogHeader>
-                      <form onSubmit={handleCreatePayroll} className="space-y-4">
+                  <Button size="sm" onClick={() => setShowCreateModal(true)}>
+                    <Plus className="h-4 w-4 mr-2" />
+                    Create Payroll
+                  </Button>
+                  <Sheet open={showCreateModal} onOpenChange={(open) => { setShowCreateModal(open); if (!open) setFormErrors({}) }}>
+                    <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
+                      <SheetHeader className="shrink-0 border-b px-6 py-5">
+                        <SheetTitle>Create New Payroll</SheetTitle>
+                        <SheetDescription>Add a new payroll record for an employee</SheetDescription>
+                      </SheetHeader>
+                      <form onSubmit={handleCreatePayroll} className="flex flex-1 flex-col overflow-hidden">
+                        <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
                         <div className="grid md:grid-cols-2 gap-4">
                           <div className="space-y-2">
                             <Label htmlFor="userId">Employee <span className="text-destructive">*</span></Label>
@@ -597,17 +595,18 @@ export function AdminPayrollPanel() {
                             />
                           </div>
                         </div>
-                        <div className="flex justify-end space-x-2">
-                          <Button type="button" variant="outline" onClick={() => setShowCreateModal(false)}>
+                        </div>
+                        <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+                          <Button type="button" variant="outline" className="flex-1" onClick={() => setShowCreateModal(false)}>
                             Cancel
                           </Button>
-                          <Button type="submit" disabled={createPayrollMutation.isPending}>
-                            {createPayrollMutation.isPending ? 'Creating...' : 'Create Payroll'}
+                          <Button type="submit" className="flex-1" disabled={createPayrollMutation.isPending}>
+                            {createPayrollMutation.isPending ? "Creating…" : "Create payroll"}
                           </Button>
                         </div>
                       </form>
-                    </DialogContent>
-                  </Dialog>
+                    </SheetContent>
+                  </Sheet>
                   <Button variant="outline" size="sm" onClick={handleExport}>
                     <Download className="h-4 w-4 mr-2" />
                     Export
@@ -830,60 +829,61 @@ export function AdminPayrollPanel() {
         </TabsContent>
       </Tabs>
 
-      {/* Edit Modal */}
-      <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Edit Payroll</DialogTitle>
-            <DialogDescription>Update payroll details</DialogDescription>
-          </DialogHeader>
+      <Sheet open={showEditModal} onOpenChange={setShowEditModal}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Edit Payroll</SheetTitle>
+            <SheetDescription>Update payroll details</SheetDescription>
+          </SheetHeader>
           {editingPayroll && (
-            <form onSubmit={handleUpdatePayroll} className="space-y-4">
-              <div className="space-y-2">
-                <Label>Employee</Label>
-                <div className="p-2 bg-muted rounded-md">
-                  {editingPayroll.user?.firstName} {editingPayroll.user?.lastName} - {getMonthName(editingPayroll.month)} {editingPayroll.year}
+            <form onSubmit={handleUpdatePayroll} className="flex flex-1 flex-col overflow-hidden">
+              <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+                <div className="space-y-2">
+                  <Label>Employee</Label>
+                  <div className="p-2 bg-muted rounded-md">
+                    {editingPayroll.user?.firstName} {editingPayroll.user?.lastName} - {getMonthName(editingPayroll.month)} {editingPayroll.year}
+                  </div>
+                </div>
+                <div className="grid md:grid-cols-3 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="editBaseSalary">Base Salary ($)</Label>
+                    <Input
+                      type="number"
+                      value={newPayroll.baseSalary}
+                      onChange={(e) => setNewPayroll(prev => ({ ...prev, baseSalary: e.target.value }))}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="editAllowances">Allowances ($)</Label>
+                    <Input
+                      type="number"
+                      value={newPayroll.allowances}
+                      onChange={(e) => setNewPayroll(prev => ({ ...prev, allowances: e.target.value }))}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="editDeductions">Deductions ($)</Label>
+                    <Input
+                      type="number"
+                      value={newPayroll.deductions}
+                      onChange={(e) => setNewPayroll(prev => ({ ...prev, deductions: e.target.value }))}
+                    />
+                  </div>
                 </div>
               </div>
-              <div className="grid md:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="editBaseSalary">Base Salary ($)</Label>
-                  <Input
-                    type="number"
-                    value={newPayroll.baseSalary}
-                    onChange={(e) => setNewPayroll(prev => ({ ...prev, baseSalary: e.target.value }))}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="editAllowances">Allowances ($)</Label>
-                  <Input
-                    type="number"
-                    value={newPayroll.allowances}
-                    onChange={(e) => setNewPayroll(prev => ({ ...prev, allowances: e.target.value }))}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="editDeductions">Deductions ($)</Label>
-                  <Input
-                    type="number"
-                    value={newPayroll.deductions}
-                    onChange={(e) => setNewPayroll(prev => ({ ...prev, deductions: e.target.value }))}
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end space-x-2">
-                <Button type="button" variant="outline" onClick={() => setShowEditModal(false)}>
+              <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+                <Button type="button" variant="outline" className="flex-1" onClick={() => setShowEditModal(false)}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={updatePayrollMutation.isPending}>
-                  {updatePayrollMutation.isPending ? 'Updating...' : 'Update Payroll'}
+                <Button type="submit" className="flex-1" disabled={updatePayrollMutation.isPending}>
+                  {updatePayrollMutation.isPending ? "Updating…" : "Update payroll"}
                 </Button>
               </div>
             </form>
           )}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
       <AlertDialog open={!!payrollToDelete} onOpenChange={(open) => !open && setPayrollToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

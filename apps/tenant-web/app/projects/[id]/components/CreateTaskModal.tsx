@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -161,16 +163,14 @@ export function CreateTaskModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[520px] rounded-xl border border-border bg-surface-raised p-0 shadow-2xl">
-        <DialogTitle className="sr-only">Add New Task</DialogTitle>
-
-        <div className="border-b border-border px-6 py-4">
-          <h2 className="text-lg font-bold text-foreground">Create Task</h2>
-          <p className="text-xs text-muted-foreground mt-0.5">Add a new task to your board</p>
-        </div>
-
-        <div className="space-y-4 px-6 py-4">
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[520px]">
+        <SheetHeader className="shrink-0 border-b px-6 py-5">
+          <SheetTitle>Create Task</SheetTitle>
+          <SheetDescription>Add a new task to your board</SheetDescription>
+        </SheetHeader>
+        <div className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground">Title *</label>
             <Input
@@ -374,17 +374,17 @@ export function CreateTaskModal({
               </div>
             )}
           </div>
+          </div>
+          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-background px-6 py-4">
+            <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
+              Cancel
+            </Button>
+            <Button onClick={() => void handleSubmit()} disabled={!title.trim() || isSubmitting}>
+              <Plus className="h-4 w-4 mr-1" /> Create task
+            </Button>
+          </div>
         </div>
-
-        <div className="flex items-center justify-end gap-2 border-t border-border px-6 py-4">
-          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-            Cancel
-          </Button>
-          <Button onClick={() => void handleSubmit()} disabled={!title.trim() || isSubmitting}>
-            <Plus className="h-4 w-4 mr-1" /> Create Task
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }

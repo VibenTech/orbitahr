@@ -4,13 +4,12 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { 
@@ -159,26 +158,27 @@ export function PayrollViewModal({ payroll, children }: PayrollViewModalProps) {
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger asChild>
+    <>
+      <span className="inline-flex" onClick={() => setIsOpen(true)} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && setIsOpen(true)}>
         {children || (
           <Button variant="ghost" size="sm">
             <Eye className="h-4 w-4" />
           </Button>
         )}
-      </DialogTrigger>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Eye className="h-5 w-5" />
-            Payroll Details
-          </DialogTitle>
-          <DialogDescription>
-            View detailed information for {payroll.user.firstName} {payroll.user.lastName}'s payroll
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-6">
+      </span>
+      <Sheet open={isOpen} onOpenChange={setIsOpen}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle className="flex items-center gap-2">
+              <Eye className="h-5 w-5" />
+              Payroll Details
+            </SheetTitle>
+            <SheetDescription>
+              View detailed information for {payroll.user.firstName} {payroll.user.lastName}&apos;s payroll
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
           {/* Employee Information */}
           <Card>
             <CardHeader>
@@ -301,31 +301,26 @@ export function PayrollViewModal({ payroll, children }: PayrollViewModalProps) {
             </CardContent>
           </Card>
 
-          {/* Actions */}
-          <div className="flex justify-end gap-2 pt-4">
-            <Button
-              variant="outline"
-              onClick={handleDownloadPdf}
-              className="flex items-center gap-2"
-            >
-              <Download className="h-4 w-4" />
-              Download PDF
-            </Button>
-            <Button
-              variant="outline"
-              onClick={handleSendEmail}
-              disabled={sendEmailMutation.isPending}
-              className="flex items-center gap-2"
-            >
-              <Mail className="h-4 w-4" />
-              {sendEmailMutation.isPending ? 'Sending...' : 'Send Email'}
-            </Button>
-            <Button onClick={() => setIsOpen(false)}>
-              Close
-            </Button>
+            </div>
+            <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t bg-background px-6 py-4">
+              <Button variant="outline" onClick={handleDownloadPdf} className="flex items-center gap-2">
+                <Download className="h-4 w-4" />
+                Download PDF
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handleSendEmail}
+                disabled={sendEmailMutation.isPending}
+                className="flex items-center gap-2"
+              >
+                <Mail className="h-4 w-4" />
+                {sendEmailMutation.isPending ? "Sending…" : "Send email"}
+              </Button>
+              <Button onClick={() => setIsOpen(false)}>Close</Button>
+            </div>
           </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+        </SheetContent>
+      </Sheet>
+    </>
   )
 }

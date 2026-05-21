@@ -11,13 +11,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import {
   DollarSign,
   Users,
@@ -74,6 +73,7 @@ export function EmployeePayrollPanel() {
   const [filterStatus, setFilterStatus] = useState("all")
   const [filterMonth, setFilterMonth] = useState("all")
   const [filterYear, setFilterYear] = useState(new Date().getFullYear().toString())
+  const [payslipPayroll, setPayslipPayroll] = useState<Payroll | null>(null)
 
   // Fetch user's own payrolls only
   const { data: payrollsData, isLoading: payrollsLoading, isError: payrollsError, error: payrollsErr, refetch } = useUserPayrolls(user?.id || "", {
@@ -323,98 +323,9 @@ export function EmployeePayrollPanel() {
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center space-x-2">
-                              <Dialog>
-                                <DialogTrigger asChild>
-                                  <Button variant="ghost" size="sm">
-                                    <Eye className="h-4 w-4" />
-                                  </Button>
-                                </DialogTrigger>
-                                <DialogContent className="max-w-2xl">
-                                  <DialogHeader>
-                                    <DialogTitle>Payslip - {getMonthName(payroll.month)} {payroll.year}</DialogTitle>
-                                    <DialogDescription>Your salary details for this period</DialogDescription>
-                                  </DialogHeader>
-                                  <div className="space-y-6">
-                                    <div className="grid grid-cols-2 gap-4">
-                                      <div>
-                                        <Label className="text-sm font-medium">Employee Name</Label>
-                                        <p className="text-sm text-muted-foreground">
-                                          {payroll.user?.firstName} {payroll.user?.lastName}
-                                        </p>
-                                      </div>
-                                      <div>
-                                        <Label className="text-sm font-medium">Position</Label>
-                                        <p className="text-sm text-muted-foreground">
-                                          {payroll.user?.position?.title || 'No Position'}
-                                        </p>
-                                      </div>
-                                      <div>
-                                        <Label className="text-sm font-medium">Department</Label>
-                                        <p className="text-sm text-muted-foreground">
-                                          {payroll.user?.department?.name || 'No Department'}
-                                        </p>
-                                      </div>
-                                      <div>
-                                        <Label className="text-sm font-medium">Pay Period</Label>
-                                        <p className="text-sm text-muted-foreground">
-                                          {getMonthName(payroll.month)} {payroll.year}
-                                        </p>
-                                      </div>
-                                    </div>
-
-                                    <div className="border rounded-lg p-4 space-y-3">
-                                      <h4 className="font-medium">Salary Breakdown</h4>
-                                      <div className="space-y-2">
-                                        <div className="flex justify-between">
-                                          <span>Base Salary</span>
-                                          <span>{formatCurrency(payroll.baseSalary)}</span>
-                                        </div>
-                                        <div className="flex justify-between text-green-600">
-                                          <span>Allowances</span>
-                                          <span>+{formatCurrency(payroll.allowances)}</span>
-                                        </div>
-                                        <div className="flex justify-between text-red-600">
-                                          <span>Deductions</span>
-                                          <span>-{formatCurrency(payroll.deductions)}</span>
-                                        </div>
-                                        <div className="border-t pt-2 flex justify-between font-medium">
-                                          <span>Net Salary</span>
-                                          <span>{formatCurrency(payroll.netSalary)}</span>
-                                        </div>
-                                      </div>
-                                    </div>
-
-                                    <div className="border rounded-lg p-4 space-y-3">
-                                      <h4 className="font-medium">Payment Information</h4>
-                                      <div className="space-y-2">
-                                        <div className="flex justify-between">
-                                          <span>Status</span>
-                                          <span>{getStatusBadge(payroll.status)}</span>
-                                        </div>
-                                        {payroll.payDate && (
-                                          <div className="flex justify-between">
-                                            <span>Pay Date</span>
-                                            <span>{new Date(payroll.payDate).toLocaleDateString()}</span>
-                                          </div>
-                                        )}
-                                        {payroll.processedAt && (
-                                          <div className="flex justify-between">
-                                            <span>Processed At</span>
-                                            <span>{new Date(payroll.processedAt).toLocaleDateString()}</span>
-                                          </div>
-                                        )}
-                                      </div>
-                                    </div>
-
-                                    <div className="flex justify-end space-x-2">
-                                      <Button variant="outline" size="sm" onClick={() => handleDownloadPdf(payroll)} disabled={downloadingId === payroll.id}>
-                                        <Download className="h-4 w-4 mr-2" />
-                                        {downloadingId === payroll.id ? 'Downloading…' : 'Download PDF'}
-                                      </Button>
-                                    </div>
-                                  </div>
-                                </DialogContent>
-                              </Dialog>
+                              <Button variant="ghost" size="sm" onClick={() => setPayslipPayroll(payroll)}>
+                                <Eye className="h-4 w-4" />
+                              </Button>
                             </div>
                           </TableCell>
                         </TableRow>
@@ -476,6 +387,107 @@ export function EmployeePayrollPanel() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <Sheet open={!!payslipPayroll} onOpenChange={(open) => !open && setPayslipPayroll(null)}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
+          {payslipPayroll && (
+            <>
+              <SheetHeader className="shrink-0 border-b px-6 py-5">
+                <SheetTitle>
+                  Payslip — {getMonthName(payslipPayroll.month)} {payslipPayroll.year}
+                </SheetTitle>
+                <SheetDescription>Your salary details for this period</SheetDescription>
+              </SheetHeader>
+              <div className="flex flex-1 flex-col overflow-hidden">
+                <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label className="text-sm font-medium">Employee Name</Label>
+                      <p className="text-sm text-muted-foreground">
+                        {payslipPayroll.user?.firstName} {payslipPayroll.user?.lastName}
+                      </p>
+                    </div>
+                    <div>
+                      <Label className="text-sm font-medium">Position</Label>
+                      <p className="text-sm text-muted-foreground">
+                        {payslipPayroll.user?.position?.title || "No Position"}
+                      </p>
+                    </div>
+                    <div>
+                      <Label className="text-sm font-medium">Department</Label>
+                      <p className="text-sm text-muted-foreground">
+                        {payslipPayroll.user?.department?.name || "No Department"}
+                      </p>
+                    </div>
+                    <div>
+                      <Label className="text-sm font-medium">Pay Period</Label>
+                      <p className="text-sm text-muted-foreground">
+                        {getMonthName(payslipPayroll.month)} {payslipPayroll.year}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="border rounded-lg p-4 space-y-3">
+                    <h4 className="font-medium">Salary Breakdown</h4>
+                    <div className="space-y-2">
+                      <div className="flex justify-between">
+                        <span>Base Salary</span>
+                        <span>{formatCurrency(payslipPayroll.baseSalary)}</span>
+                      </div>
+                      <div className="flex justify-between text-green-600">
+                        <span>Allowances</span>
+                        <span>+{formatCurrency(payslipPayroll.allowances)}</span>
+                      </div>
+                      <div className="flex justify-between text-red-600">
+                        <span>Deductions</span>
+                        <span>-{formatCurrency(payslipPayroll.deductions)}</span>
+                      </div>
+                      <div className="border-t pt-2 flex justify-between font-medium">
+                        <span>Net Salary</span>
+                        <span>{formatCurrency(payslipPayroll.netSalary)}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="border rounded-lg p-4 space-y-3">
+                    <h4 className="font-medium">Payment Information</h4>
+                    <div className="space-y-2">
+                      <div className="flex justify-between">
+                        <span>Status</span>
+                        <span>{getStatusBadge(payslipPayroll.status)}</span>
+                      </div>
+                      {payslipPayroll.payDate && (
+                        <div className="flex justify-between">
+                          <span>Pay Date</span>
+                          <span>{new Date(payslipPayroll.payDate).toLocaleDateString()}</span>
+                        </div>
+                      )}
+                      {payslipPayroll.processedAt && (
+                        <div className="flex justify-between">
+                          <span>Processed At</span>
+                          <span>{new Date(payslipPayroll.processedAt).toLocaleDateString()}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex shrink-0 justify-end gap-2 border-t bg-background px-6 py-4">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleDownloadPdf(payslipPayroll)}
+                    disabled={downloadingId === payslipPayroll.id}
+                  >
+                    <Download className="h-4 w-4 mr-2" />
+                    {downloadingId === payslipPayroll.id ? "Downloading…" : "Download PDF"}
+                  </Button>
+                  <Button variant="outline" onClick={() => setPayslipPayroll(null)}>
+                    Close
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }

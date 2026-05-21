@@ -3,6 +3,13 @@
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -386,8 +393,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
         </Tabs>
       </div>
 
-      {/* ── Edit Project Dialog ─────────────────────────────────────────────── */}
-      <Dialog
+      <Sheet
         open={showEditProject}
         onOpenChange={(open) => {
           if (!updateProjectMutation.isPending) {
@@ -398,12 +404,13 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
           }
         }}
       >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Edit Project</DialogTitle>
-            <DialogDescription>Update the details for this project.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Edit Project</SheetTitle>
+            <SheetDescription>Update the details for this project.</SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
             <div className="space-y-2">
               <Label htmlFor="edit-name">Project Name</Label>
               <Input id="edit-name" value={editName} onChange={(e) => setEditName(e.target.value)} />
@@ -442,7 +449,8 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
               </div>
             </div>
             {editError && <p className="text-sm text-red-600">{editError}</p>}
-            <div className="flex gap-3 pt-2">
+            </div>
+            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
               <Button
                 variant="outline"
                 type="button"
@@ -456,15 +464,14 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                 Cancel
               </Button>
               <Button onClick={handleSaveProject} disabled={!editName.trim() || updateProjectMutation.isPending} className="flex-1">
-                {updateProjectMutation.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving…</> : "Save Changes"}
+                {updateProjectMutation.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving…</> : "Save changes"}
               </Button>
             </div>
           </div>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
-      {/* ── Manage Members Dialog ─────────────────────────────────────────── */}
-      <Dialog
+      <Sheet
         open={showManageMembers}
         onOpenChange={(o) => {
           if (!addMembersMutation.isPending && !removeMemberMutation.isPending) {
@@ -476,15 +483,15 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
           }
         }}
       >
-        <DialogContent className="sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle>Manage Project Members</DialogTitle>
-            <DialogDescription>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-xl">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Manage Project Members</SheetTitle>
+            <SheetDescription>
               Add members to this project so they can be assigned to tasks.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-5">
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
             <div className="space-y-2">
               <Label>Current Members ({teamMembers.length})</Label>
               {teamMembers.length === 0 ? (
@@ -550,8 +557,8 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
             </div>
 
             {memberError && <p className="text-sm text-red-600">{memberError}</p>}
-
-            <div className="flex justify-end gap-2">
+            </div>
+            <div className="flex shrink-0 justify-end gap-2 border-t bg-background px-6 py-4">
               <Button
                 variant="outline"
                 onClick={() => {
@@ -570,16 +577,16 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                 {addMembersMutation.isPending ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Adding...
+                    Adding…
                   </>
                 ) : (
-                  `Add Selected (${selectedMemberIds.length})`
+                  `Add selected (${selectedMemberIds.length})`
                 )}
               </Button>
             </div>
           </div>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
       {/* ── Delete Confirm Dialog ───────────────────────────────────────────── */}
       <Dialog

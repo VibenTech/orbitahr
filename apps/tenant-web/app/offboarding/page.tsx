@@ -10,7 +10,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import {
   Sheet,
   SheetContent,
@@ -272,46 +271,51 @@ function ProcessDetail({
         )}
       </div>
 
-      {/* Exit interview dialog */}
-      <Dialog open={exitOpen} onOpenChange={setExitOpen}>
-        <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Exit Interview</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleExitSubmit} className="space-y-4">
-            {EXIT_QUESTIONS.map((q, i) => (
-              <div key={i} className="space-y-1.5">
-                <Label className="text-sm">{q}</Label>
-                <Textarea
-                  rows={2}
-                  value={exitResponses[q] ?? ""}
-                  onChange={(e) => setExitResponses((prev) => ({ ...prev, [q]: e.target.value }))}
-                  placeholder="Employee's response…"
-                />
+      {/* Exit interview sheet */}
+      <Sheet open={exitOpen} onOpenChange={setExitOpen}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-lg">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Exit Interview</SheetTitle>
+            <SheetDescription>Record responses and an overall rating for this exit interview.</SheetDescription>
+          </SheetHeader>
+          <form onSubmit={handleExitSubmit} className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+              {EXIT_QUESTIONS.map((q, i) => (
+                <div key={i} className="space-y-1.5">
+                  <Label className="text-sm">{q}</Label>
+                  <Textarea
+                    rows={2}
+                    value={exitResponses[q] ?? ""}
+                    onChange={(e) => setExitResponses((prev) => ({ ...prev, [q]: e.target.value }))}
+                    placeholder="Employee's response…"
+                  />
+                </div>
+              ))}
+              <div className="space-y-1.5">
+                <Label>Overall rating (1–5)</Label>
+                <Select value={exitRating} onValueChange={setExitRating}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select rating" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[1, 2, 3, 4, 5].map((v) => (
+                      <SelectItem key={v} value={String(v)}>{v} – {["Poor", "Fair", "Average", "Good", "Excellent"][v - 1]}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-            ))}
-            <div className="space-y-1.5">
-              <Label>Overall rating (1–5)</Label>
-              <Select value={exitRating} onValueChange={setExitRating}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select rating" />
-                </SelectTrigger>
-                <SelectContent>
-                  {[1, 2, 3, 4, 5].map((v) => (
-                    <SelectItem key={v} value={String(v)}>{v} – {["Poor", "Fair", "Average", "Good", "Excellent"][v - 1]}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
             </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setExitOpen(false)}>Cancel</Button>
-              <Button type="submit" disabled={submittingExit}>
+            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+              <Button type="button" variant="outline" className="flex-1" onClick={() => setExitOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" className="flex-1" disabled={submittingExit}>
                 {submittingExit ? "Saving…" : "Save interview"}
               </Button>
-            </DialogFooter>
+            </div>
           </form>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }

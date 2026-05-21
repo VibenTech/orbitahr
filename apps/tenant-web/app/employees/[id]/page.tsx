@@ -13,7 +13,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -1418,225 +1424,237 @@ export default function EmployeeProfilePage() {
         </div>
       </div>
 
-      <Dialog open={showSalaryDialog} onOpenChange={(open) => { if (!open) setShowSalaryDialog(false) }}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Record Salary Change</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label>Previous Salary</Label>
-              <Input
-                type="number"
-                min="0"
-                step="0.01"
-                placeholder="0.00"
-                value={salaryForm.previousSalary}
-                onChange={(e) => setSalaryForm((p) => ({ ...p, previousSalary: e.target.value }))}
-              />
+      <Sheet open={showSalaryDialog} onOpenChange={(open) => { if (!open) setShowSalaryDialog(false) }}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Record Salary Change</SheetTitle>
+            <SheetDescription>Log a salary revision with effective date and optional reason.</SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+              <div className="space-y-2">
+                <Label>Previous Salary</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                  value={salaryForm.previousSalary}
+                  onChange={(e) => setSalaryForm((p) => ({ ...p, previousSalary: e.target.value }))}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>New Salary *</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                  value={salaryForm.newSalary}
+                  onChange={(e) => setSalaryForm((p) => ({ ...p, newSalary: e.target.value }))}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Effective Date *</Label>
+                <Input
+                  type="date"
+                  value={salaryForm.effectiveDate}
+                  onChange={(e) => setSalaryForm((p) => ({ ...p, effectiveDate: e.target.value }))}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Reason</Label>
+                <Input
+                  placeholder="e.g. Annual review, promotion..."
+                  value={salaryForm.reason}
+                  onChange={(e) => setSalaryForm((p) => ({ ...p, reason: e.target.value }))}
+                />
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label>New Salary *</Label>
-              <Input
-                type="number"
-                min="0"
-                step="0.01"
-                placeholder="0.00"
-                value={salaryForm.newSalary}
-                onChange={(e) => setSalaryForm((p) => ({ ...p, newSalary: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Effective Date *</Label>
-              <Input
-                type="date"
-                value={salaryForm.effectiveDate}
-                onChange={(e) => setSalaryForm((p) => ({ ...p, effectiveDate: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Reason</Label>
-              <Input
-                placeholder="e.g. Annual review, promotion..."
-                value={salaryForm.reason}
-                onChange={(e) => setSalaryForm((p) => ({ ...p, reason: e.target.value }))}
-              />
+            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+              <Button variant="outline" className="flex-1" onClick={() => setShowSalaryDialog(false)} disabled={salarySubmitting}>
+                Cancel
+              </Button>
+              <Button className="flex-1" onClick={handleSalaryRevisionSubmit} disabled={salarySubmitting}>
+                {salarySubmitting ? "Saving…" : "Save"}
+              </Button>
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowSalaryDialog(false)} disabled={salarySubmitting}>
-              Cancel
-            </Button>
-            <Button onClick={handleSalaryRevisionSubmit} disabled={salarySubmitting}>
-              {salarySubmitting ? "Saving..." : "Save"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
-      <Dialog open={showDisciplinaryDialog} onOpenChange={(open) => { if (!open) setShowDisciplinaryDialog(false) }}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Log Disciplinary Action</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label>Type *</Label>
-              <Select value={disciplinaryForm.type} onValueChange={(v) => setDisciplinaryForm((p) => ({ ...p, type: v }))}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select type" />
-                </SelectTrigger>
-                <SelectContent>
-                  {[
-                    { value: "VERBAL_WARNING", label: "Verbal Warning" },
-                    { value: "WRITTEN_WARNING", label: "Written Warning" },
-                    { value: "FINAL_WARNING", label: "Final Warning" },
-                    { value: "SUSPENSION", label: "Suspension" },
-                    { value: "PIP", label: "PIP" },
-                    { value: "TERMINATION", label: "Termination" },
-                  ].map((t) => (
-                    <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+      <Sheet open={showDisciplinaryDialog} onOpenChange={(open) => { if (!open) setShowDisciplinaryDialog(false) }}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Log Disciplinary Action</SheetTitle>
+            <SheetDescription>Record a disciplinary event for this employee.</SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+              <div className="space-y-2">
+                <Label>Type *</Label>
+                <Select value={disciplinaryForm.type} onValueChange={(v) => setDisciplinaryForm((p) => ({ ...p, type: v }))}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[
+                      { value: "VERBAL_WARNING", label: "Verbal Warning" },
+                      { value: "WRITTEN_WARNING", label: "Written Warning" },
+                      { value: "FINAL_WARNING", label: "Final Warning" },
+                      { value: "SUSPENSION", label: "Suspension" },
+                      { value: "PIP", label: "PIP" },
+                      { value: "TERMINATION", label: "Termination" },
+                    ].map((t) => (
+                      <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Action Date *</Label>
+                <Input
+                  type="date"
+                  value={disciplinaryForm.actionDate}
+                  onChange={(e) => setDisciplinaryForm((p) => ({ ...p, actionDate: e.target.value }))}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Description *</Label>
+                <Textarea
+                  rows={3}
+                  placeholder="Describe the incident..."
+                  value={disciplinaryForm.description}
+                  onChange={(e) => setDisciplinaryForm((p) => ({ ...p, description: e.target.value }))}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Notes (optional)</Label>
+                <Textarea
+                  rows={2}
+                  placeholder="Any additional notes..."
+                  value={disciplinaryForm.notes}
+                  onChange={(e) => setDisciplinaryForm((p) => ({ ...p, notes: e.target.value }))}
+                />
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label>Action Date *</Label>
-              <Input
-                type="date"
-                value={disciplinaryForm.actionDate}
-                onChange={(e) => setDisciplinaryForm((p) => ({ ...p, actionDate: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Description *</Label>
-              <Textarea
-                rows={3}
-                placeholder="Describe the incident..."
-                value={disciplinaryForm.description}
-                onChange={(e) => setDisciplinaryForm((p) => ({ ...p, description: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Notes (optional)</Label>
-              <Textarea
-                rows={2}
-                placeholder="Any additional notes..."
-                value={disciplinaryForm.notes}
-                onChange={(e) => setDisciplinaryForm((p) => ({ ...p, notes: e.target.value }))}
-              />
+            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+              <Button variant="outline" className="flex-1" onClick={() => setShowDisciplinaryDialog(false)} disabled={disciplinarySubmitting}>
+                Cancel
+              </Button>
+              <Button
+                className="flex-1"
+                disabled={disciplinarySubmitting || !disciplinaryForm.type || !disciplinaryForm.description || !disciplinaryForm.actionDate}
+                onClick={async () => {
+                  setDisciplinarySubmitting(true)
+                  try {
+                    const res = await apiClient.createDisciplinaryAction({
+                      userId: employeeId,
+                      type: disciplinaryForm.type,
+                      description: disciplinaryForm.description,
+                      actionDate: disciplinaryForm.actionDate,
+                      notes: disciplinaryForm.notes || undefined,
+                    })
+                    if (res.success) {
+                      toast.success("Disciplinary action logged")
+                      setShowDisciplinaryDialog(false)
+                      loadDisciplinaryActions(employeeId)
+                    } else {
+                      toast.error(res.message ?? "Failed to log action")
+                    }
+                  } catch (e: any) {
+                    toast.error(e.message ?? "Failed to log action")
+                  } finally {
+                    setDisciplinarySubmitting(false)
+                  }
+                }}
+              >
+                {disciplinarySubmitting ? "Logging…" : "Log action"}
+              </Button>
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowDisciplinaryDialog(false)} disabled={disciplinarySubmitting}>
-              Cancel
-            </Button>
-            <Button
-              disabled={disciplinarySubmitting || !disciplinaryForm.type || !disciplinaryForm.description || !disciplinaryForm.actionDate}
-              onClick={async () => {
-                setDisciplinarySubmitting(true)
-                try {
-                  const res = await apiClient.createDisciplinaryAction({
-                    userId: employeeId,
-                    type: disciplinaryForm.type,
-                    description: disciplinaryForm.description,
-                    actionDate: disciplinaryForm.actionDate,
-                    notes: disciplinaryForm.notes || undefined,
-                  })
-                  if (res.success) {
-                    toast.success("Disciplinary action logged")
-                    setShowDisciplinaryDialog(false)
-                    loadDisciplinaryActions(employeeId)
-                  } else {
-                    toast.error(res.message ?? "Failed to log action")
-                  }
-                } catch (e: any) {
-                  toast.error(e.message ?? "Failed to log action")
-                } finally {
-                  setDisciplinarySubmitting(false)
-                }
-              }}
-            >
-              {disciplinarySubmitting ? "Logging..." : "Log Action"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
-      {/* Offboarding dialog */}
-      <Dialog open={showOffboardingDialog} onOpenChange={(v) => { if (!v) setShowOffboardingDialog(false) }}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Initiate Offboarding</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label>Reason *</Label>
-              <Select value={offboardingForm.reason} onValueChange={(v) => setOffboardingForm((p) => ({ ...p, reason: v }))}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select reason" />
-                </SelectTrigger>
-                <SelectContent>
-                  {[
-                    { value: "RESIGNATION", label: "Resignation" },
-                    { value: "TERMINATION", label: "Termination" },
-                    { value: "RETIREMENT", label: "Retirement" },
-                    { value: "END_OF_CONTRACT", label: "End of Contract" },
-                    { value: "OTHER", label: "Other" },
-                  ].map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
-                </SelectContent>
-              </Select>
+      <Sheet open={showOffboardingDialog} onOpenChange={(v) => { if (!v) setShowOffboardingDialog(false) }}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Initiate Offboarding</SheetTitle>
+            <SheetDescription>Start the offboarding workflow for this employee.</SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+              <div className="space-y-2">
+                <Label>Reason *</Label>
+                <Select value={offboardingForm.reason} onValueChange={(v) => setOffboardingForm((p) => ({ ...p, reason: v }))}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select reason" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[
+                      { value: "RESIGNATION", label: "Resignation" },
+                      { value: "TERMINATION", label: "Termination" },
+                      { value: "RETIREMENT", label: "Retirement" },
+                      { value: "END_OF_CONTRACT", label: "End of Contract" },
+                      { value: "OTHER", label: "Other" },
+                    ].map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Last Working Date *</Label>
+                <Input
+                  type="date"
+                  value={offboardingForm.lastWorkingDate}
+                  onChange={(e) => setOffboardingForm((p) => ({ ...p, lastWorkingDate: e.target.value }))}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Notes</Label>
+                <Textarea
+                  rows={3}
+                  value={offboardingForm.notes}
+                  onChange={(e) => setOffboardingForm((p) => ({ ...p, notes: e.target.value }))}
+                  placeholder="Any additional context…"
+                />
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label>Last Working Date *</Label>
-              <Input
-                type="date"
-                value={offboardingForm.lastWorkingDate}
-                onChange={(e) => setOffboardingForm((p) => ({ ...p, lastWorkingDate: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Notes</Label>
-              <Textarea
-                rows={3}
-                value={offboardingForm.notes}
-                onChange={(e) => setOffboardingForm((p) => ({ ...p, notes: e.target.value }))}
-                placeholder="Any additional context…"
-              />
+            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+              <Button variant="outline" className="flex-1" onClick={() => setShowOffboardingDialog(false)} disabled={offboardingSubmitting}>
+                Cancel
+              </Button>
+              <Button
+                className="flex-1"
+                disabled={offboardingSubmitting || !offboardingForm.reason || !offboardingForm.lastWorkingDate}
+                onClick={async () => {
+                  setOffboardingSubmitting(true)
+                  try {
+                    const r = await apiClient.initiateOffboarding({
+                      userId: employeeId,
+                      reason: offboardingForm.reason,
+                      lastWorkingDate: offboardingForm.lastWorkingDate,
+                      notes: offboardingForm.notes || undefined,
+                    })
+                    if (r.success) {
+                      toast.success("Offboarding initiated")
+                      setShowOffboardingDialog(false)
+                      router.push("/offboarding")
+                    } else {
+                      toast.error(r.message || "Failed to initiate offboarding")
+                    }
+                  } catch {
+                    toast.error("Failed to initiate offboarding")
+                  } finally {
+                    setOffboardingSubmitting(false)
+                  }
+                }}
+              >
+                {offboardingSubmitting ? "Initiating…" : "Initiate offboarding"}
+              </Button>
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowOffboardingDialog(false)} disabled={offboardingSubmitting}>Cancel</Button>
-            <Button
-              disabled={offboardingSubmitting || !offboardingForm.reason || !offboardingForm.lastWorkingDate}
-              onClick={async () => {
-                setOffboardingSubmitting(true)
-                try {
-                  const r = await apiClient.initiateOffboarding({
-                    userId: employeeId,
-                    reason: offboardingForm.reason,
-                    lastWorkingDate: offboardingForm.lastWorkingDate,
-                    notes: offboardingForm.notes || undefined,
-                  })
-                  if (r.success) {
-                    toast.success("Offboarding initiated")
-                    setShowOffboardingDialog(false)
-                    router.push("/offboarding")
-                  } else {
-                    toast.error(r.message || "Failed to initiate offboarding")
-                  }
-                } catch {
-                  toast.error("Failed to initiate offboarding")
-                } finally {
-                  setOffboardingSubmitting(false)
-                }
-              }}
-            >
-              {offboardingSubmitting ? "Initiating…" : "Initiate Offboarding"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
       {/* Delete Confirmation */}
       <AlertDialog open={showDeleteModal} onOpenChange={(v) => !v && setShowDeleteModal(false)}>

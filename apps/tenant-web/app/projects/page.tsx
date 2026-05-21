@@ -17,12 +17,12 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -352,61 +352,62 @@ export default function ProjectsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Edit Department Dialog */}
-      <Dialog open={showEditDept} onOpenChange={(open) => { if (!isDeptSubmitting) setShowEditDept(open) }}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Edit Department</DialogTitle>
-            <DialogDescription>Update the department name and description.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="edit-dept-name">Department Name</Label>
-              <Input
-                id="edit-dept-name"
-                value={editDeptName}
-                onChange={(e) => setEditDeptName(e.target.value)}
-                placeholder="Enter department name"
-              />
+      <Sheet open={showEditDept} onOpenChange={(open) => { if (!isDeptSubmitting) setShowEditDept(open) }}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Edit Department</SheetTitle>
+            <SheetDescription>Update the department name and description.</SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+              <div className="space-y-2">
+                <Label htmlFor="edit-dept-name">Department Name</Label>
+                <Input
+                  id="edit-dept-name"
+                  value={editDeptName}
+                  onChange={(e) => setEditDeptName(e.target.value)}
+                  placeholder="Enter department name"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-dept-desc">Description</Label>
+                <Textarea
+                  id="edit-dept-desc"
+                  value={editDeptDescription}
+                  onChange={(e) => setEditDeptDescription(e.target.value)}
+                  placeholder="Department description"
+                  rows={3}
+                  className="resize-none"
+                />
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-dept-desc">Description</Label>
-              <Textarea
-                id="edit-dept-desc"
-                value={editDeptDescription}
-                onChange={(e) => setEditDeptDescription(e.target.value)}
-                placeholder="Department description"
-                rows={3}
-                className="resize-none"
-              />
-            </div>
-            <div className="flex gap-3 pt-2">
+            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
               <Button variant="outline" onClick={() => setShowEditDept(false)} disabled={isDeptSubmitting} className="flex-1">
                 Cancel
               </Button>
               <Button onClick={handleSaveEditDept} disabled={!editDeptName.trim() || isDeptSubmitting} className="flex-1">
-                {isDeptSubmitting ? "Saving..." : "Save Changes"}
+                {isDeptSubmitting ? "Saving…" : "Save changes"}
               </Button>
             </div>
           </div>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
-      {/* Create Project Dialog */}
-      <Dialog open={showCreateProject} onOpenChange={(open) => {
+      <Sheet open={showCreateProject} onOpenChange={(open) => {
         if (!isSubmitting) {
           setShowCreateProject(open)
           if (!open) setError("")
         }
       }}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Create New Project</DialogTitle>
-            <DialogDescription>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Create New Project</SheetTitle>
+            <SheetDescription>
               Create a new project within a space to organize your work.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
             <div className="space-y-2">
               <Label htmlFor="project-name">Project Name</Label>
               <Input
@@ -455,26 +456,27 @@ export default function ProjectsPage() {
             {error && (
               <p className="text-sm text-red-600">{error}</p>
             )}
-            <div className="flex gap-3 pt-2">
+            </div>
+            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
               <Button
                 variant="outline"
                 onClick={() => { setShowCreateProject(false); setError("") }}
                 disabled={isSubmitting}
-                className="flex-1 h-10"
+                className="flex-1"
               >
                 Cancel
               </Button>
               <Button
                 onClick={handleCreateProject}
                 disabled={!createName.trim() || isSubmitting}
-                className="flex-1 h-10 bg-green-600 hover:bg-green-700"
+                className="flex-1 bg-green-600 hover:bg-green-700"
               >
-                {isSubmitting ? "Creating..." : "Create Project"}
+                {isSubmitting ? "Creating…" : "Create project"}
               </Button>
             </div>
           </div>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
         </>
       )}
     </div>
