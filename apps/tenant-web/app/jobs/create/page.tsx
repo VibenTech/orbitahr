@@ -10,14 +10,12 @@ import { Textarea } from "@/components/ui/textarea"
 import { RichTextEditor } from "@/components/ui/rich-text-editor"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
-import { Calendar } from "@/components/ui/calendar"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { CalendarIcon, ArrowLeft, Save, Eye } from "lucide-react"
+import { DatePickerField } from "@/components/ui/date-picker"
+import { ArrowLeft, Save, Eye } from "lucide-react"
 import { useCreateJob } from "@/lib/hooks/use-jobs"
 import { useUser } from "@/lib/stores/auth-store"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 import { toast } from "sonner"
-import { format } from "date-fns"
 import Link from "next/link"
 
 export default function CreateJobPage() {
@@ -348,48 +346,21 @@ export default function CreateJobPage() {
 
                 <div className="space-y-2">
                   <Label>Post Date</Label>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button
-                        variant="outline"
-                        className="w-full justify-start text-left font-normal"
-                      >
-                        <CalendarIcon className="mr-2 h-4 w-4" />
-                        {formData.postedDate ? format(formData.postedDate, "PPP") : "Select date"}
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0">
-                      <Calendar
-                        mode="single"
-                        selected={formData.postedDate || undefined}
-                        onSelect={(date) => handleInputChange("postedDate", date)}
-                        initialFocus
-                      />
-                    </PopoverContent>
-                  </Popover>
+                  <DatePickerField
+                    value={formData.postedDate ?? undefined}
+                    onChange={(date) => handleInputChange("postedDate", date ?? null)}
+                    placeholder="Select date"
+                  />
                 </div>
 
                 <div className="space-y-2">
                   <Label>Application Deadline</Label>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button
-                        variant="outline"
-                        className="w-full justify-start text-left font-normal"
-                      >
-                        <CalendarIcon className="mr-2 h-4 w-4" />
-                        {formData.deadline ? format(formData.deadline, "PPP") : "Select date"}
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0">
-                      <Calendar
-                        mode="single"
-                        selected={formData.deadline || undefined}
-                        onSelect={(date) => handleInputChange("deadline", date)}
-                        initialFocus
-                      />
-                    </PopoverContent>
-                  </Popover>
+                  <DatePickerField
+                    value={formData.deadline ?? undefined}
+                    onChange={(date) => handleInputChange("deadline", date ?? null)}
+                    placeholder="Select date"
+                    fromDate={formData.postedDate ?? undefined}
+                  />
                 </div>
 
                 <div className="flex items-center space-x-3 pt-2">

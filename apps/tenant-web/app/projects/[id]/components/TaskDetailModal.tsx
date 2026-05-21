@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
@@ -557,7 +557,6 @@ export function TaskDetailModal({
 }: TaskDetailModalProps) {
   const updateTask = useUpdateTask(projectId)
   const addComment = useAddComment(projectId)
-  const dueDateInputRef = useRef<HTMLInputElement | null>(null)
   const [activeTab, setActiveTab] = useState<"subtasks" | "activity">("subtasks")
   const [newComment, setNewComment] = useState("")
   const [saving, setSaving] = useState(false)
@@ -915,32 +914,15 @@ export function TaskDetailModal({
             </div>
 
             <div className="space-y-1.5">
-              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <label htmlFor="task-due-date" className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Calendar className="h-3.5 w-3.5" /> Due date
               </label>
-              <button
-                className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-raised px-2.5 py-1 text-xs font-medium text-foreground transition-all hover:bg-secondary"
-                onClick={() => {
-                  const input = dueDateInputRef.current
-                  if (!input) return
-                  try {
-                    input.showPicker()
-                  } catch {
-                    input.focus()
-                    input.click()
-                  }
-                }}
-                type="button"
-              >
-                <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-                {fmtDate(localTask.dueDate) ?? "No date"}
-              </button>
-              <input
-                ref={dueDateInputRef}
+              <Input
+                id="task-due-date"
                 type="date"
                 value={toDateInputValue(localTask.dueDate)}
                 onChange={(e) => save({ dueDate: toApiDueDate(e.target.value) })}
-                className="h-0 w-0 opacity-0"
+                className="bg-surface-raised border-border text-xs"
               />
             </div>
 
