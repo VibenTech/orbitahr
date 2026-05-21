@@ -795,8 +795,8 @@ export function TaskDetailModal({
           <div className="flex items-center gap-2 border-b border-border px-5 py-2.5">
             <StatusBadge currentValue={localTask.status} availableStatuses={effectiveStatuses} onChange={(status) => save({ status })} />
             <div className="ml-auto flex items-center gap-1">
-              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground"><Share2 className="h-4 w-4" /></Button>
-              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground"><MoreHorizontal className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" aria-label="Share task"><Share2 className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" aria-label="More options"><MoreHorizontal className="h-4 w-4" /></Button>
             </div>
           </div>
 

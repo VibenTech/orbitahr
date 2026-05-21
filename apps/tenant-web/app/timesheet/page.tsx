@@ -525,7 +525,7 @@ function TimesheetContent() {
 
       {/* Week navigation */}
       <div className="flex items-center gap-3">
-        <Button variant="outline" size="icon" onClick={goToPrevWeek}>
+        <Button variant="outline" size="icon" aria-label="Previous week" onClick={goToPrevWeek}>
           <ChevronLeft className="w-4 h-4" />
         </Button>
         <div className="flex-1 text-center">
@@ -533,7 +533,7 @@ function TimesheetContent() {
             {formatShort(monday)} – {formatFull(sunday)}
           </span>
         </div>
-        <Button variant="outline" size="icon" onClick={goToNextWeek}>
+        <Button variant="outline" size="icon" aria-label="Next week" onClick={goToNextWeek}>
           <ChevronRight className="w-4 h-4" />
         </Button>
         {!isCurrentWeek && (

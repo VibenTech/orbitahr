@@ -323,10 +323,10 @@ function BenefitsContent() {
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1">
-                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEditPlan(plan)}>
+                            <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Edit plan" onClick={() => openEditPlan(plan)}>
                               <Edit className="h-3.5 w-3.5" />
                             </Button>
-                            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => setDeletePlan(plan)}>
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" aria-label="Delete plan" onClick={() => setDeletePlan(plan)}>
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
                           </div>

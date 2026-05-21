@@ -66,7 +66,7 @@ import { useUser } from "@/lib/stores/auth-store"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 import { RichTextHtml } from "@/components/ui/rich-text-html"
 import { toast } from "sonner"
-import { formatDate } from "@/lib/attendance"
+import { formatDate } from "@/lib/format-date"
 import Link from "next/link"
 import {
   Dialog,

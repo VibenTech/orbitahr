@@ -320,6 +320,7 @@ function AddItemDialog({
                   variant="ghost"
                   size="icon"
                   className="h-5 w-5 text-muted-foreground hover:text-destructive"
+                  aria-label="Remove receipt"
                   onClick={() => { setReceiptUrl(null); setReceiptName(null) }}
                 >
                   <XCircle className="h-3.5 w-3.5" />
@@ -590,6 +591,7 @@ function ExpenseDetailContent() {
                           variant="ghost"
                           size="icon"
                           className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                          aria-label="Delete item"
                           onClick={() => setDeleteItemId(item.id)}
                           disabled={removeItemMutation.isPending && deleteItemId === item.id}
                         >

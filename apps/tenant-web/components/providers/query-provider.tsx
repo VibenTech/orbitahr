@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools"
+import { MotionConfig } from "framer-motion"
 import { useState } from "react"
 
 export function QueryProvider({ children }: { children: React.ReactNode }) {
@@ -38,8 +39,12 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {children}
-      <ReactQueryDevtools initialIsOpen={false} />
+      {/* reducedMotion="user" makes all framer-motion animations honor the OS
+          "Reduce motion" setting (suppresses transform/layout motion, keeps opacity). */}
+      <MotionConfig reducedMotion="user">
+        {children}
+        <ReactQueryDevtools initialIsOpen={false} />
+      </MotionConfig>
     </QueryClientProvider>
   )
 }

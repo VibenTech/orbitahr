@@ -35,7 +35,7 @@ import { useJobs, useJobStats, useDeleteJob } from "@/lib/hooks/use-jobs"
 import { useUser } from "@/lib/stores/auth-store"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 import { toast } from "sonner"
-import { formatDate } from "@/lib/attendance"
+import { formatDate } from "@/lib/format-date"
 import Link from "next/link"
 import { JobsCareerApiPanel } from "@/components/jobs/jobs-career-api-panel"
 

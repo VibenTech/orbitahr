@@ -981,3 +981,18 @@ textarea.force-break {
   font-size: 0.9rem !important;
   font-weight: 600 !important;
 }
+
+/* ── Accessibility: honor the OS "Reduce motion" preference ──────────────────
+   Covers CSS transitions/animations and tw-animate-css (dialogs, accordions,
+   skeleton pulse, etc.). framer-motion is handled separately via
+   <MotionConfig reducedMotion="user"> in providers/query-provider.tsx. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

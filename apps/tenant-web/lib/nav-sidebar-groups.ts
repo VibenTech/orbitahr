@@ -87,13 +87,16 @@ const NAME_TO_CATEGORY: Record<string, NavSidebarCategoryId> = {
   Attendance: "time-leave",
   "My Attendance": "time-leave",
   "Leave Management": "time-leave",
+  "Overtime Approval": "time-leave",
   Timesheet: "time-leave",
   Schedules: "time-leave",
   "My schedule": "time-leave",
 
   Payroll: "payroll",
   "My Payroll": "payroll",
+  Expenses: "payroll",
   Benefits: "payroll",
+  "Leave Encashment": "payroll",
 
   "Performance reviews": "talent",
   Succession: "talent",
