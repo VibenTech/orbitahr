@@ -38,6 +38,8 @@ export interface PaginatedResponse<T> extends ApiResponse<T[]> {
 export interface TenantContext {
   slug: string;
   tenantId: string;
+  name: string;
+  logoUrl: string | null;
   dbName: string;
   secretsPath: string;
   plan: PlanType;

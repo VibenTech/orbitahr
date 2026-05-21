@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -42,7 +42,7 @@ import {
   Globe,
   CreditCard,
 } from "lucide-react"
-import { useUser } from "@/lib/stores/auth-store"
+import { useUser, useAuthStore } from "@/lib/stores/auth-store"
 import { toast } from "sonner"
 import { apiClient } from "@/lib/api"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
@@ -88,6 +88,10 @@ export default function EmployeeProfilePage() {
     bankAccountNumber: "", bankName: "", bankBranchCode: "",
   })
 
+  const [companyForm, setCompanyForm] = useState({ name: "", logoUrl: "" })
+  const [isEditingCompany, setIsEditingCompany] = useState(false)
+  const [logoUploading, setLogoUploading] = useState(false)
+
   const { data: profile, isLoading, error, refetch } = useQuery({
     queryKey: ["profile"],
     queryFn: async () => {
@@ -96,6 +100,106 @@ export default function EmployeeProfilePage() {
       return res.data
     },
   })
+
+  const { data: tenantSettings, refetch: refetchTenantSettings } = useQuery({
+    queryKey: ["tenantSettings"],
+    queryFn: async () => {
+      const res = await apiClient.getTenantSettings()
+      if (!res.success) throw new Error(res.message || "Failed to load tenant settings")
+      return res.data
+    },
+    enabled: profile?.role === "ADMIN",
+  })
+
+  useEffect(() => {
+    if (tenantSettings) {
+      setCompanyForm({
+        name: tenantSettings.name || "",
+        logoUrl: tenantSettings.logoUrl || "",
+      })
+    }
+  }, [tenantSettings])
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    const loadingToast = toast.loading("Uploading photo...")
+    try {
+      const res = await apiClient.uploadFile(file, {
+        category: 'avatars',
+        entityType: 'user',
+        entityId: profile?.id
+      })
+      
+      if (!res.success) {
+        throw new Error(res.message || "Upload failed")
+      }
+
+      toast.dismiss(loadingToast)
+      toast.success("Profile picture updated!")
+      queryClient.invalidateQueries({ queryKey: ["profile"] })
+      
+      const { refreshPermissions } = useAuthStore.getState()
+      await refreshPermissions()
+    } catch (err) {
+      toast.dismiss(loadingToast)
+      toast.error(err instanceof Error ? err.message : "Failed to upload photo")
+    }
+  }
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    setLogoUploading(true)
+    const loadingToast = toast.loading("Uploading logo...")
+    try {
+      const res = await apiClient.uploadFile(file, {
+        category: 'logos'
+      })
+      if (!res.success || !res.data) throw new Error(res.message || "Upload failed")
+
+      toast.dismiss(loadingToast)
+      toast.success("Logo uploaded!")
+      setCompanyForm(f => ({ ...f, logoUrl: res.data?.url || "" }))
+    } catch (err) {
+      toast.dismiss(loadingToast)
+      toast.error(err instanceof Error ? err.message : "Failed to upload logo")
+    } finally {
+      setLogoUploading(false)
+    }
+  }
+
+  const handleSaveCompany = async () => {
+    if (!companyForm.name.trim()) {
+      toast.error("Company name is required")
+      return
+    }
+
+    const loadingToast = toast.loading("Saving company settings...")
+    try {
+      const res = await apiClient.updateTenantSettings({
+        name: companyForm.name.trim(),
+        logoUrl: companyForm.logoUrl || null,
+      })
+      if (!res.success) throw new Error(res.message || "Save failed")
+
+      toast.dismiss(loadingToast)
+      toast.success("Company settings saved successfully!")
+      setIsEditingCompany(false)
+      refetchTenantSettings()
+      
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("tenant-settings-updated"))
+      }
+    } catch (err) {
+      toast.dismiss(loadingToast)
+      toast.error(err instanceof Error ? err.message : "Failed to save settings")
+    }
+  }
+
+  // profile query moved above tenantSettings query to fix block-scoped variable declaration reference
 
   const updateMutation = useMutation({
     mutationFn: async (data: Partial<SelfServiceForm>) => {
@@ -191,10 +295,23 @@ export default function EmployeeProfilePage() {
       <Card>
         <CardContent className="p-6">
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
-            <Avatar className="h-20 w-20 text-xl">
-              <AvatarImage src={profile.avatarUrl || profile.avatar || ""} alt={`${profile.firstName} ${profile.lastName} avatar`} />
-              <AvatarFallback>{initials(profile)}</AvatarFallback>
-            </Avatar>
+            <div className="relative group h-20 w-20 rounded-full overflow-hidden cursor-pointer shadow-md transition-transform duration-300 hover:scale-105">
+              <Avatar className="h-full w-full text-xl">
+                <AvatarImage src={profile.avatarUrl || profile.avatar || ""} alt={`${profile.firstName} ${profile.lastName} avatar`} />
+                <AvatarFallback>{initials(profile)}</AvatarFallback>
+              </Avatar>
+              <label htmlFor="avatar-upload" className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-full cursor-pointer text-white">
+                <Edit className="h-5 w-5" />
+                <span className="text-[10px] font-semibold mt-1">Upload</span>
+              </label>
+              <input
+                id="avatar-upload"
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleAvatarUpload}
+              />
+            </div>
             <div className="flex-1 min-w-0">
               <h1 className="text-2xl font-bold">{profile.firstName} {profile.lastName}</h1>
               <p className="text-muted-foreground text-sm mt-0.5">{profile.email}</p>
@@ -214,10 +331,13 @@ export default function EmployeeProfilePage() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <div className="overflow-x-auto pb-1">
-          <TabsList className="grid grid-cols-4 w-full min-w-0">
+          <TabsList className={`grid w-full min-w-0 ${profile?.role === "ADMIN" ? "grid-cols-5" : "grid-cols-4"}`}>
             <TabsTrigger value="personal"><User className="h-4 w-4 mr-1.5 hidden sm:inline" />Personal</TabsTrigger>
             <TabsTrigger value="emergency"><HeartHandshake className="h-4 w-4 mr-1.5 hidden sm:inline" />Emergency</TabsTrigger>
             <TabsTrigger value="bank"><Landmark className="h-4 w-4 mr-1.5 hidden sm:inline" />Bank</TabsTrigger>
+            {profile?.role === "ADMIN" && (
+              <TabsTrigger value="company"><Building className="h-4 w-4 mr-1.5 hidden sm:inline" />Company</TabsTrigger>
+            )}
             <TabsTrigger value="privacy"><Shield className="h-4 w-4 mr-1.5 hidden sm:inline" />Privacy</TabsTrigger>
           </TabsList>
         </div>
@@ -372,6 +492,141 @@ export default function EmployeeProfilePage() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* ── Company Tab (Admin only) ───────────────────────── */}
+        {profile?.role === "ADMIN" && (
+          <TabsContent value="company">
+            <Card className="overflow-hidden transition-all duration-300 hover:shadow-lg border-primary/10">
+              <CardHeader className="flex flex-row items-center justify-between pb-3 bg-gradient-to-r from-primary/5 to-transparent">
+                <div>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Building className="h-4 w-4 text-primary" />
+                    Company Settings
+                  </CardTitle>
+                  <CardDescription>Configure your workspace name and branding</CardDescription>
+                </div>
+                {isEditingCompany ? (
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setIsEditingCompany(false)
+                        if (tenantSettings) {
+                          setCompanyForm({
+                            name: tenantSettings.name || "",
+                            logoUrl: tenantSettings.logoUrl || "",
+                          })
+                        }
+                      }}
+                    >
+                      <X className="h-4 w-4 mr-1" />
+                      Cancel
+                    </Button>
+                    <Button size="sm" onClick={handleSaveCompany}>
+                      <Save className="h-4 w-4 mr-1" />
+                      Save
+                    </Button>
+                  </div>
+                ) : (
+                  <Button size="sm" variant="outline" onClick={() => setIsEditingCompany(true)}>
+                    <Edit className="h-4 w-4 mr-1" />
+                    Edit
+                  </Button>
+                )}
+              </CardHeader>
+              <CardContent className="pt-6 space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                  {/* Left Column: Logo Upload */}
+                  <div className="flex flex-col items-center justify-center space-y-4 p-4 border border-dashed border-border rounded-xl bg-muted/20 relative group">
+                    <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Company Logo</Label>
+                    
+                    <div className="relative h-32 w-32 rounded-xl border border-border bg-background flex items-center justify-center overflow-hidden shadow-inner">
+                      {companyForm.logoUrl ? (
+                        <img
+                          src={companyForm.logoUrl}
+                          alt="Company Logo Preview"
+                          className="h-full w-full object-contain p-2"
+                        />
+                      ) : (
+                        <div className="flex flex-col items-center justify-center text-muted-foreground p-4">
+                          <Building className="h-10 w-10 stroke-1 mb-1" />
+                          <span className="text-[10px] text-center">No Logo Uploaded</span>
+                        </div>
+                      )}
+                      
+                      {isEditingCompany && (
+                        <label
+                          htmlFor="logo-upload"
+                          className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center text-white cursor-pointer transition-opacity duration-300"
+                        >
+                          {logoUploading ? (
+                            <RefreshCw className="h-6 w-6 animate-spin" />
+                          ) : (
+                            <>
+                              <Edit className="h-6 w-6 mb-1" />
+                              <span className="text-xs font-medium">Upload Logo</span>
+                            </>
+                          )}
+                        </label>
+                      )}
+                    </div>
+                    
+                    {isEditingCompany && (
+                      <>
+                        <input
+                          id="logo-upload"
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={handleLogoUpload}
+                          disabled={logoUploading}
+                        />
+                        <p className="text-[10px] text-muted-foreground text-center max-w-xs">
+                          Allowed: PNG, JPEG, GIF, WebP. Max size: 10MB.
+                        </p>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Right Column: Name & Details */}
+                  <div className="md:col-span-2 space-y-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="company-name">Company Name</Label>
+                      {isEditingCompany ? (
+                        <Input
+                          id="company-name"
+                          type="text"
+                          value={companyForm.name}
+                          onChange={(e) => setCompanyForm(f => ({ ...f, name: e.target.value }))}
+                          placeholder="e.g. Acme Corp"
+                          className="max-w-md"
+                        />
+                      ) : (
+                        <p className="text-lg font-semibold text-foreground py-1">
+                          {tenantSettings?.name || <span className="text-muted-foreground italic">Not provided</span>}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="pt-4 border-t border-border/60 grid grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <span className="text-xs text-muted-foreground font-medium block">Account Role</span>
+                        <span className="font-medium text-foreground">{profile.role}</span>
+                      </div>
+                      <div>
+                        <span className="text-xs text-muted-foreground font-medium block">Account Plan</span>
+                        <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                          Professional
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
 
         {/* ── Privacy & Data (GDPR) ─────────────────────────── */}
         <TabsContent value="privacy">

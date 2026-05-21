@@ -156,7 +156,27 @@ export class EmployeeService {
         await masterDb.$disconnect();
 
         const baseUrl = (config.frontendUrl || '').split(',')[0]?.trim() || 'http://localhost:3000';
-        const loginUrl = `${baseUrl.replace(/\/$/, '')}/login`;
+        let tenantUrl = baseUrl;
+        
+        try {
+          const urlObj = new URL(baseUrl);
+          if (tenant?.customDomain) {
+            urlObj.hostname = tenant.customDomain;
+          } else {
+            const subdomainPrefix = tenant?.subdomain || tenantSlug;
+            if (urlObj.hostname === 'localhost' || urlObj.hostname === '127.0.0.1') {
+              urlObj.hostname = `${subdomainPrefix}.localhost`;
+            } else {
+              urlObj.hostname = `${subdomainPrefix}.${urlObj.hostname}`;
+            }
+          }
+          tenantUrl = urlObj.origin;
+        } catch (e) {
+          console.error('[employeeService] Failed to parse frontendUrl:', e);
+          tenantUrl = `http://${tenantSlug}.localhost:3000`;
+        }
+
+        const loginUrl = `${tenantUrl.replace(/\/$/, '')}/login`;
 
         const { emailService } = await import('./emailService');
         await emailService.sendEmployeeWelcome(

@@ -12,7 +12,7 @@ function paramString(v: string | string[] | undefined): string | undefined {
   return typeof s === 'string' ? s : undefined;
 }
 
-const VALID_CATEGORIES: FileCategory[] = ['avatars', 'documents', 'payslips', 'resumes'];
+const VALID_CATEGORIES: FileCategory[] = ['avatars', 'documents', 'payslips', 'resumes', 'logos'];
 const MAX_FILE_SIZE = config.maxUploadFileSizeBytes;
 
 const ALLOWED_MIME: Record<FileCategory, string[]> = {
@@ -23,6 +23,7 @@ const ALLOWED_MIME: Record<FileCategory, string[]> = {
   payslips:  ['application/pdf'],
   resumes:   ['application/pdf', 'application/msword',
               'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  logos:     ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
 };
 
 function mimeFromFilename(filename: string): string | undefined {

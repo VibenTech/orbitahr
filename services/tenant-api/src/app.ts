@@ -76,7 +76,7 @@ import { publicJobsDynamicCors, tenantMainCorsWithPublicJobsBypass } from './mid
 import { usageCounter } from './middleware/usageCounter';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
-const masterPrisma = new MasterPrismaClient({
+export const masterPrisma = new MasterPrismaClient({
   datasources: { db: { url: process.env['MASTER_DATABASE_URL'] } },
 });
 initTenantResolver({ redisClient: redis ?? undefined, prismaClient: masterPrisma });

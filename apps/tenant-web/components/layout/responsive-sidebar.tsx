@@ -77,6 +77,7 @@ import { groupNavItemsForSidebar } from "@/lib/nav-sidebar-groups"
 import { OfflineBanner } from "@/components/pwa/offline-banner"
 import { PendingLeaveSyncBanner } from "@/components/pwa/pending-leave-sync-banner"
 import { PageTransition } from "@/components/motion/page-transition"
+import { apiClient } from "@/lib/api"
 
 interface DashboardLayoutProps {
   children: React.ReactNode
@@ -324,7 +325,7 @@ function SidebarMobileAccount() {
       <div className="flex items-center gap-3 mb-3">
         <Avatar className="h-10 w-10">
           <AvatarImage
-            src={user?.avatar || "/placeholder.svg"}
+            src={user?.avatarUrl || user?.avatar || "/placeholder.svg"}
             alt={user ? `${user.firstName} ${user.lastName} avatar` : "User avatar"}
           />
           <AvatarFallback>
@@ -377,6 +378,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const [resolvedTenantSlug, setResolvedTenantSlug] = useState<string | null>(null)
   const [clientHostname, setClientHostname] = useState("")
   const [brandReady, setBrandReady] = useState(false)
+  const [tenantSettings, setTenantSettings] = useState<{ name: string; logoUrl: string | null } | null>(null)
 
   useLayoutEffect(() => {
     setClientHostname(window.location.hostname)
@@ -397,7 +399,33 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     }
   }, [])
 
-  const tenantLabel = getTenantDisplayName(clientHostname, user?.company?.name, resolvedTenantSlug)
+  useEffect(() => {
+    let cancelled = false
+    
+    const fetchSettings = () => {
+      apiClient.getTenantSettings()
+        .then((res) => {
+          if (cancelled || !res.success || !res.data) return
+          setTenantSettings(res.data)
+        })
+        .catch(() => {})
+    }
+
+    fetchSettings()
+
+    if (typeof window !== "undefined") {
+      window.addEventListener("tenant-settings-updated", fetchSettings)
+    }
+
+    return () => {
+      cancelled = true
+      if (typeof window !== "undefined") {
+        window.removeEventListener("tenant-settings-updated", fetchSettings)
+      }
+    }
+  }, [])
+ 
+  const tenantLabel = tenantSettings?.name || getTenantDisplayName(clientHostname, user?.company?.name, resolvedTenantSlug)
 
   const iconMap: Record<string, LucideIcon> = {
     Dashboard: BarChart3,
@@ -487,7 +515,15 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                 aria-label="WorkSyncPro — dashboard home"
                 className="flex min-w-0 max-w-[min(100%,18rem)] sm:max-w-md items-center gap-2 sm:gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
-                <img src="/logo.png" alt="Logo" className="h-6 w-auto shrink-0" />
+                {tenantSettings?.logoUrl ? (
+                  <img
+                    src={tenantSettings.logoUrl}
+                    alt="Logo"
+                    className="h-6 w-auto max-w-[2.5rem] shrink-0 object-contain"
+                  />
+                ) : (
+                  <img src="/logo.png" alt="Logo" className="h-6 w-auto shrink-0" />
+                )}
                 <div className="flex min-w-0 flex-col gap-0 leading-tight sm:flex-row sm:items-baseline sm:gap-2">
                   <span className="shrink-0 text-sm font-semibold tracking-tight text-foreground sm:text-base">
                     WorkSyncPro
@@ -503,10 +539,10 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                 </div>
               </Link>
             </div>
-
+ 
             <div className="flex items-center gap-3">
               <NotificationsPopover />
-
+ 
               <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -523,7 +559,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                     </div>
                     <Avatar className="h-8 w-8 ring-offset-background transition-[box-shadow] group-hover:ring-2 group-hover:ring-primary/30 group-data-[state=open]:ring-2 group-data-[state=open]:ring-primary/30">
                       <AvatarImage
-                        src={user?.avatar || "/placeholder.svg"}
+                        src={user?.avatarUrl || user?.avatar || "/placeholder.svg"}
                         alt={user ? `${user.firstName} ${user.lastName} avatar` : "User avatar"}
                       />
                       <AvatarFallback>
@@ -571,9 +607,17 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
               title={tenantLabel}
             >
               <div className="flex items-center gap-2 min-w-0 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-accent-foreground text-sm font-bold leading-none">
-                  {tenantLabel.charAt(0).toUpperCase()}
-                </div>
+                {tenantSettings?.logoUrl ? (
+                  <img
+                    src={tenantSettings.logoUrl}
+                    alt="Company Logo"
+                    className="h-9 w-9 shrink-0 rounded-lg object-contain bg-sidebar-accent"
+                  />
+                ) : (
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-accent-foreground text-sm font-bold leading-none">
+                    {tenantLabel.charAt(0).toUpperCase()}
+                  </div>
+                )}
                 <p className="text-sm font-semibold text-sidebar-foreground truncate group-data-[collapsible=icon]:hidden">
                   {tenantLabel}
                 </p>

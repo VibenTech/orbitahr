@@ -58,6 +58,8 @@ export async function getTenantContext(slug: string): Promise<TenantContext> {
   const ctx: TenantContext = {
     slug: tenant.slug,
     tenantId: tenant.id,
+    name: tenant.name,
+    logoUrl: tenant.logoUrl,
     dbName: tenant.dbName,
     secretsPath: tenant.secretsPath,
     plan: tenant.plan,

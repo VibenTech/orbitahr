@@ -14,13 +14,14 @@ type MinioClientWithStat = MinioClient & {
   statObject(bucketName: string, objectName: string): Promise<MinioObjectStat>;
 };
 
-type FileCategory = 'avatars' | 'documents' | 'payslips' | 'resumes';
+type FileCategory = 'avatars' | 'documents' | 'payslips' | 'resumes' | 'logos';
 
 const ALLOWED_MIME_TYPES: Record<FileCategory, string[]> = {
   avatars: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
   documents: ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
   payslips: ['application/pdf'],
   resumes: ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  logos: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
 };
 
 class StorageService {
@@ -47,18 +48,22 @@ class StorageService {
     const exists = await client.bucketExists(bucket);
     if (!exists) {
       await client.makeBucket(bucket, 'us-east-1');
-      // Public read policy for avatars; other categories are private
-      const policy = JSON.stringify({
-        Version: '2012-10-17',
-        Statement: [{
-          Effect: 'Allow',
-          Principal: { AWS: ['*'] },
-          Action: ['s3:GetObject'],
-          Resource: [`arn:aws:s3:::${bucket}/avatars/*`],
-        }],
-      });
-      await client.setBucketPolicy(bucket, policy);
     }
+    
+    // Public read policy for avatars and logos; other categories are private
+    const policy = JSON.stringify({
+      Version: '2012-10-17',
+      Statement: [{
+        Effect: 'Allow',
+        Principal: { AWS: ['*'] },
+        Action: ['s3:GetObject'],
+        Resource: [
+          `arn:aws:s3:::${bucket}/avatars/*`,
+          `arn:aws:s3:::${bucket}/logos/*`
+        ],
+      }],
+    });
+    await client.setBucketPolicy(bucket, policy);
     this.initialised = true;
   }
 

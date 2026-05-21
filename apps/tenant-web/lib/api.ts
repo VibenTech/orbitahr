@@ -1977,11 +1977,18 @@ class ApiClient {
   /** FormData upload to tenant-api (do not use JSON Content-Type). */
   async uploadFile(
     file: File,
-    options?: { category?: 'avatars' | 'documents' | 'payslips' | 'resumes' },
+    options?: {
+      category?: 'avatars' | 'documents' | 'payslips' | 'resumes' | 'logos';
+      entityType?: string;
+      entityId?: string;
+    },
   ): Promise<ApiResponse<{ url: string; objectKey: string; category?: string }>> {
     const form = new FormData();
     form.append('file', file);
     form.append('category', options?.category ?? 'documents');
+    if (options?.entityType) form.append('entityType', options.entityType);
+    if (options?.entityId) form.append('entityId', options.entityId);
+
     const response = await fetch('/api/uploads', {
       method: 'POST',
       credentials: 'same-origin',
@@ -2012,6 +2019,17 @@ class ApiClient {
       throw new Error(errorMessage);
     }
     return response.json();
+  }
+
+  async getTenantSettings(): Promise<ApiResponse<{ name: string; logoUrl: string | null }>> {
+    return this.request('/api/tenant/settings');
+  }
+
+  async updateTenantSettings(data: { name: string; logoUrl: string | null }): Promise<ApiResponse<{ name: string; logoUrl: string | null }>> {
+    return this.request('/api/tenant/settings', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
   }
 
   // ── Communication (tenant feature: communication) ─────────────────────────
