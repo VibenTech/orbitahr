@@ -58,8 +58,8 @@ class StorageService {
         Principal: { AWS: ['*'] },
         Action: ['s3:GetObject'],
         Resource: [
-          `arn:aws:s3:::${bucket}/avatars/*`,
-          `arn:aws:s3:::${bucket}/logos/*`
+          `arn:aws:s3:::${bucket}/tenants/*/avatars/*`,
+          `arn:aws:s3:::${bucket}/tenants/*/logos/*`
         ],
       }],
     });

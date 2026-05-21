@@ -129,7 +129,7 @@ export default function EmployeeProfilePage() {
       const res = await apiClient.uploadFile(file, {
         category: 'avatars',
         entityType: 'user',
-        entityId: profile?.id
+        entityId: profile?.id || user?.id
       })
       
       if (!res.success) {

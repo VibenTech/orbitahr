@@ -633,7 +633,11 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             <main
               id="main-content"
               tabIndex={-1}
-              className="flex-1 min-h-0 outline-none overflow-y-auto p-4 sm:p-6 lg:p-8"
+              className={`flex-1 min-h-0 outline-none ${
+                pathname.startsWith("/communication")
+                  ? "overflow-hidden"
+                  : "overflow-y-auto p-4 sm:p-6 lg:p-8"
+              }`}
             >
               <PageTransition>{children}</PageTransition>
             </main>

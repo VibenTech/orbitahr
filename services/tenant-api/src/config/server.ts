@@ -1,9 +1,17 @@
 import dotenv from 'dotenv';
 import { Resend } from 'resend';
+import fs from 'fs';
 
 import { normalizeJwtExpiresIn } from './jwtExpiresIn';
 
 dotenv.config();
+
+let isRunningInDocker = false;
+try {
+  isRunningInDocker = fs.existsSync('/.dockerenv') || (fs.existsSync('/proc/1/cgroup') && fs.readFileSync('/proc/1/cgroup', 'utf8').includes('docker'));
+} catch {
+  // Ignore
+}
 
 const jwtSecretRaw = process.env.JWT_SECRET?.trim() ?? '';
 if (jwtSecretRaw.length < 32) {
@@ -17,6 +25,9 @@ if (jwtRefreshRaw.length < 32) {
 const jwtExpiresInRaw = (process.env.JWT_EXPIRES_IN ?? '').trim() || '15m';
 const jwtRefreshExpiresInRaw =
   (process.env.JWT_REFRESH_EXPIRES_IN ?? '').trim() || '7d';
+
+const envMinioEndpoint = process.env.MINIO_ENDPOINT || 'localhost';
+const resolvedMinioEndpoint = (envMinioEndpoint === 'localhost' && isRunningInDocker) ? 'minio' : envMinioEndpoint;
 
 export const config = {
   // Server
@@ -36,7 +47,7 @@ export const config = {
   ),
 
   // MinIO (S3-compatible)
-  minioEndpoint: process.env.MINIO_ENDPOINT || 'localhost',
+  minioEndpoint: resolvedMinioEndpoint,
   minioPort: parseInt(process.env.MINIO_PORT || '9000'),
   minioUseSsl: process.env.MINIO_USE_SSL === 'true',
   minioAccessKey: process.env.MINIO_ACCESS_KEY || '',

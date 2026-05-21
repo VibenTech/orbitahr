@@ -3,6 +3,7 @@ import { config } from '../config/server';
 import multer from 'multer';
 import { body } from 'express-validator';
 import { authenticateToken } from '../middleware/auth';
+import { validateRequest } from '../middleware/validation';
 import { uploadController } from '../controllers/uploadController';
 
 const router = Router();
@@ -41,6 +42,7 @@ const upload = multer({
  *                 description: Optionally auto-link file to an entity
  *               entityId:
  *                 type: string
+ *             
  *     responses:
  *       201:
  *         description: File uploaded successfully
@@ -51,6 +53,7 @@ router.post(
   upload.single('file'),
   body('entityType').optional().isIn(['user', 'payroll', 'application']).withMessage('Invalid entity type'),
   body('entityId').optional().isUUID().withMessage('entityId must be a valid UUID'),
+  validateRequest,
   uploadController.upload,
 );
 
@@ -104,6 +107,16 @@ router.get('/presign', authenticateToken, uploadController.presign);
  *       404:
  *         description: File not found
  */
-router.get('/tenants/:slug/:category/:filename', authenticateToken, uploadController.serveFile);
+router.get(
+  '/tenants/:slug/:category/:filename',
+  (req, res, next) => {
+    const { category } = req.params;
+    if (category === 'avatars' || category === 'logos') {
+      return next(); // Bypass token authentication for public folders
+    }
+    return authenticateToken(req, res, next);
+  },
+  uploadController.serveFile
+);
 
 export default router;

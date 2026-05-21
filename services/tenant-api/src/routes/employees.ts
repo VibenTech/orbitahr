@@ -416,7 +416,7 @@ router.get('/upcoming-celebrations', authenticateToken, async (req, res) => {
     const users = await db.user.findMany({
       where: {
         isActive: true,
-        OR: [{ dateOfBirth: { not: null } }, { hireDate: { not: null } }],
+        OR: [{ NOT: { dateOfBirth: null } }, { NOT: { hireDate: null } }],
       },
       select: { id: true, firstName: true, lastName: true, avatarUrl: true, dateOfBirth: true, hireDate: true, department: { select: { name: true } } },
     });
