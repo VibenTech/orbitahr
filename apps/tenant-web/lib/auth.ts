@@ -10,7 +10,7 @@
 // - Appropriate role permissions (admin, manager, or employee)
 // - Route-specific access control
 
-import type { UserRole } from '@worksyncpro/shared-types'
+import type { UserRole } from '@/lib/role-utils'
 
 export type { UserRole }
 

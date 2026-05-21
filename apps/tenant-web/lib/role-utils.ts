@@ -1,8 +1,12 @@
 // Role utilities for consistent role handling across the frontend
-import type { UserRole } from '@worksyncpro/shared-types'
-import { isUserRole } from '@worksyncpro/shared-types'
 
-export type { UserRole }
+export type UserRole = 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
+
+const USER_ROLES = ['ADMIN', 'MANAGER', 'HR', 'EMPLOYEE'] as const satisfies readonly UserRole[];
+
+export function isUserRole(value: string): value is UserRole {
+  return (USER_ROLES as readonly string[]).includes(value)
+}
 
 /** Normalize API/user input to the canonical uppercase `UserRole`. */
 export function toUserRole(role: string | undefined | null): UserRole {

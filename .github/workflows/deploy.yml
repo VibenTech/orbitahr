@@ -144,7 +144,7 @@ jobs:
               (github.event_name == 'workflow_dispatch' || needs.changes.outputs.tenant-web == 'true') }}
         uses: docker/build-push-action@v7
         with:
-          context: .
+          context: apps/tenant-web
           file: apps/tenant-web/Dockerfile
           push: true
           tags: |

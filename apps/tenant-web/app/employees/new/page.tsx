@@ -14,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ArrowLeft, Save, User, Building, MapPin, Users, ChevronRight, ChevronLeft, DollarSign, Clock, RefreshCw, Plus, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { useCreateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeeManagers } from "@/lib/hooks/use-employees"
-import type { UserRole } from "@worksyncpro/shared-types"
+import type { UserRole } from "@/lib/role-utils"
 import { getRoleDisplayName } from "@/lib/role-utils"
 import { toast } from "sonner"
 

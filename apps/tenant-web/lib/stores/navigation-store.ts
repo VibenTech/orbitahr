@@ -1,4 +1,4 @@
-import type { UserRole } from '@worksyncpro/shared-types'
+import type { UserRole } from '@/lib/role-utils'
 import { ROLE_NAVIGATION_ITEMS, AUTH_ROUTE_ROLES, toUserRole } from '@/lib/role-utils'
 import {
     BarChart3,

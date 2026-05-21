@@ -2,8 +2,8 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import type { QueryClient } from "@tanstack/react-query"
-import type { UserRole } from "@worksyncpro/shared-types"
-import { isUserRole } from "@worksyncpro/shared-types"
+import type { UserRole } from "@/lib/role-utils"
+import { isUserRole } from "@/lib/role-utils"
 import { apiClient, User, Department, Position, type CreateEmployeeRequest } from "@/lib/api"
 import { toUserRole } from "@/lib/role-utils"
 import { dashboardKeys } from "@/lib/hooks/use-dashboard"

@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import type { UserRole } from '@worksyncpro/shared-types'
+import type { UserRole } from '@/lib/role-utils'
 import { apiClient } from '@/lib/api'
 
 // Types
