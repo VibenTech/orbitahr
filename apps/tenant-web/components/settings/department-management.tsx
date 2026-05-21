@@ -16,8 +16,14 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import {
   Building,
   Plus,
@@ -115,76 +121,10 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
               </CardTitle>
               <CardDescription>Manage your organization's departments and teams</CardDescription>
             </div>
-            <Dialog open={showDepartmentModal} onOpenChange={setShowDepartmentModal}>
-              <DialogTrigger asChild>
-                <Button className="w-full sm:w-auto">
-                  <Plus className="mr-2 h-4 w-4" />
-                  Add Department
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="w-[95vw] max-w-2xl mx-2">
-                <DialogHeader>
-                  <DialogTitle>Add New Department</DialogTitle>
-                  <DialogDescription>Create a new department for your organization</DialogDescription>
-                </DialogHeader>
-                <form onSubmit={handleCreateDepartment} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="departmentName">Department Name *</Label>
-                    <Input
-                      id="departmentName"
-                      value={newDepartment.name}
-                      onChange={(e) => setNewDepartment(prev => ({ ...prev, name: e.target.value }))}
-                      required
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="departmentDescription">Description</Label>
-                    <Textarea
-                      id="departmentDescription"
-                      value={newDepartment.description}
-                      onChange={(e) => setNewDepartment(prev => ({ ...prev, description: e.target.value }))}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="departmentManager">Manager</Label>
-                    <Select
-                      value={newDepartment.managerId}
-                      onValueChange={(value) => setNewDepartment(prev => ({ ...prev, managerId: value }))}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select manager" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">No Manager</SelectItem>
-                        {managers.map((manager) => (
-                          <SelectItem key={manager.id} value={manager.id}>
-                            {manager.firstName} {manager.lastName} ({manager.role})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="flex items-center justify-between p-4 border rounded-lg">
-                    <div className="space-y-0.5">
-                      <Label className="text-base font-medium">Status</Label>
-                      <p className="text-sm text-muted-foreground">Enable or disable this department</p>
-                    </div>
-                    <Switch
-                      checked={newDepartment.isActive}
-                      onCheckedChange={(checked) => setNewDepartment(prev => ({ ...prev, isActive: checked }))}
-                    />
-                  </div>
-                  <div className="flex justify-end space-x-2">
-                    <Button type="button" variant="outline" onClick={() => setShowDepartmentModal(false)}>
-                      Cancel
-                    </Button>
-                    <Button type="submit" disabled={createDepartmentMutation.isPending}>
-                      {createDepartmentMutation.isPending ? 'Creating...' : 'Create Department'}
-                    </Button>
-                  </div>
-                </form>
-              </DialogContent>
-            </Dialog>
+            <Button className="w-full sm:w-auto" onClick={() => setShowDepartmentModal(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              Add Department
+            </Button>
           </div>
         </CardHeader>
         <CardContent>
@@ -331,39 +271,39 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
         </CardContent>
       </Card>
 
-      {/* Edit Department Modal */}
-      <Dialog open={!!editingDepartment} onOpenChange={() => setEditingDepartment(null)}>
-        <DialogContent className="w-[95vw] max-w-2xl mx-2">
-          <DialogHeader>
-            <DialogTitle>Edit Department</DialogTitle>
-            <DialogDescription>Update department information</DialogDescription>
-          </DialogHeader>
-          {editingDepartment && (
-            <form onSubmit={handleUpdateDepartment} className="space-y-4">
+      {/* Add department sheet */}
+      <Sheet open={showDepartmentModal} onOpenChange={setShowDepartmentModal}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Add New Department</SheetTitle>
+            <SheetDescription>Create a new department for your organization</SheetDescription>
+          </SheetHeader>
+          <form onSubmit={handleCreateDepartment} className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
               <div className="space-y-2">
-                <Label htmlFor="editDepartmentName">Department Name *</Label>
+                <Label htmlFor="departmentName">Department Name *</Label>
                 <Input
-                  id="editDepartmentName"
-                  value={editingDepartment.name}
-                  onChange={(e) => setEditingDepartment((prev: Department | null) => prev ? { ...prev, name: e.target.value } : null)}
+                  id="departmentName"
+                  value={newDepartment.name}
+                  onChange={(e) => setNewDepartment((prev) => ({ ...prev, name: e.target.value }))}
                   required
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="editDepartmentDescription">Description</Label>
+                <Label htmlFor="departmentDescription">Description</Label>
                 <Textarea
-                  id="editDepartmentDescription"
-                  value={editingDepartment.description || ""}
-                  onChange={(e) => setEditingDepartment((prev: Department | null) => prev ? { ...prev, description: e.target.value } : null)}
+                  id="departmentDescription"
+                  value={newDepartment.description}
+                  onChange={(e) => setNewDepartment((prev) => ({ ...prev, description: e.target.value }))}
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="editDepartmentManager">Manager</Label>
+                <Label htmlFor="departmentManager">Manager</Label>
                 <Select
-                  value={editingDepartment.managerId || "none"}
-                  onValueChange={(value) => setEditingDepartment((prev: Department | null) => prev ? { ...prev, managerId: value === "none" ? null : value } : null)}
+                  value={newDepartment.managerId}
+                  onValueChange={(value) => setNewDepartment((prev) => ({ ...prev, managerId: value }))}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="departmentManager">
                     <SelectValue placeholder="Select manager" />
                   </SelectTrigger>
                   <SelectContent>
@@ -376,28 +316,114 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
                   </SelectContent>
                 </Select>
               </div>
-              <div className="flex items-center justify-between p-4 border rounded-lg">
+              <div className="flex items-center justify-between rounded-lg border p-4">
                 <div className="space-y-0.5">
                   <Label className="text-base font-medium">Status</Label>
                   <p className="text-sm text-muted-foreground">Enable or disable this department</p>
                 </div>
                 <Switch
-                  checked={editingDepartment.isActive ?? true}
-                  onCheckedChange={(checked) => setEditingDepartment((prev: Department | null) => prev ? { ...prev, isActive: checked } : null)}
+                  checked={newDepartment.isActive}
+                  onCheckedChange={(checked) => setNewDepartment((prev) => ({ ...prev, isActive: checked }))}
                 />
               </div>
-              <div className="flex justify-end space-x-2">
-                <Button type="button" variant="outline" onClick={() => setEditingDepartment(null)}>
+            </div>
+            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+              <Button type="button" variant="outline" className="flex-1" onClick={() => setShowDepartmentModal(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" className="flex-1" disabled={createDepartmentMutation.isPending}>
+                {createDepartmentMutation.isPending ? "Creating…" : "Create department"}
+              </Button>
+            </div>
+          </form>
+        </SheetContent>
+      </Sheet>
+
+      {/* Edit department sheet */}
+      <Sheet open={!!editingDepartment} onOpenChange={(open) => { if (!open) setEditingDepartment(null) }}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Edit Department</SheetTitle>
+            <SheetDescription>Update department information</SheetDescription>
+          </SheetHeader>
+          {editingDepartment && (
+            <form onSubmit={handleUpdateDepartment} className="flex flex-1 flex-col overflow-hidden">
+              <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+                <div className="space-y-2">
+                  <Label htmlFor="editDepartmentName">Department Name *</Label>
+                  <Input
+                    id="editDepartmentName"
+                    value={editingDepartment.name}
+                    onChange={(e) =>
+                      setEditingDepartment((prev: Department | null) =>
+                        prev ? { ...prev, name: e.target.value } : null
+                      )
+                    }
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="editDepartmentDescription">Description</Label>
+                  <Textarea
+                    id="editDepartmentDescription"
+                    value={editingDepartment.description || ""}
+                    onChange={(e) =>
+                      setEditingDepartment((prev: Department | null) =>
+                        prev ? { ...prev, description: e.target.value } : null
+                      )
+                    }
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="editDepartmentManager">Manager</Label>
+                  <Select
+                    value={editingDepartment.managerId || "none"}
+                    onValueChange={(value) =>
+                      setEditingDepartment((prev: Department | null) =>
+                        prev ? { ...prev, managerId: value === "none" ? null : value } : null
+                      )
+                    }
+                  >
+                    <SelectTrigger id="editDepartmentManager">
+                      <SelectValue placeholder="Select manager" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">No Manager</SelectItem>
+                      {managers.map((manager) => (
+                        <SelectItem key={manager.id} value={manager.id}>
+                          {manager.firstName} {manager.lastName} ({manager.role})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex items-center justify-between rounded-lg border p-4">
+                  <div className="space-y-0.5">
+                    <Label className="text-base font-medium">Status</Label>
+                    <p className="text-sm text-muted-foreground">Enable or disable this department</p>
+                  </div>
+                  <Switch
+                    checked={editingDepartment.isActive ?? true}
+                    onCheckedChange={(checked) =>
+                      setEditingDepartment((prev: Department | null) =>
+                        prev ? { ...prev, isActive: checked } : null
+                      )
+                    }
+                  />
+                </div>
+              </div>
+              <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+                <Button type="button" variant="outline" className="flex-1" onClick={() => setEditingDepartment(null)}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={updateDepartmentMutation.isPending}>
-                  {updateDepartmentMutation.isPending ? 'Updating...' : 'Update Department'}
+                <Button type="submit" className="flex-1" disabled={updateDepartmentMutation.isPending}>
+                  {updateDepartmentMutation.isPending ? "Updating…" : "Save changes"}
                 </Button>
               </div>
             </form>
           )}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
       {/* Delete Department Confirmation Modal */}
       <Dialog open={showDeleteModal} onOpenChange={setShowDeleteModal}>

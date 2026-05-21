@@ -10,13 +10,12 @@ import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Switch } from "@/components/ui/switch"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import { CalendarDays, Plus, Edit, Trash2 } from "lucide-react"
 import { PublicHoliday } from "@/lib/api"
 import { useCreateHoliday, useUpdateHoliday, useDeleteHoliday } from "@/lib/hooks/use-settings"
@@ -135,89 +134,17 @@ export function HolidayManagement({ holidays, loading }: HolidayManagementProps)
               </CardTitle>
               <CardDescription>Manage company public holidays. Multi-day events are supported.</CardDescription>
             </div>
-            <Dialog open={showModal} onOpenChange={setShowModal}>
-              <DialogTrigger asChild>
-                <Button className="w-full sm:w-auto" onClick={() => { setForm(emptyForm); setFormError(null) }}>
-                  <Plus className="mr-2 h-4 w-4" />
-                  Add Holiday
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="w-[95vw] max-w-lg mx-2 sm:mx-0">
-                <DialogHeader>
-                  <DialogTitle>Add New Holiday</DialogTitle>
-                  <DialogDescription>Create a public holiday or multi-day event for your organisation</DialogDescription>
-                </DialogHeader>
-                <form onSubmit={handleCreate} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="holidayName">Holiday Name <span className="text-destructive">*</span></Label>
-                    <Input
-                      id="holidayName"
-                      placeholder="e.g. Independence Day"
-                      value={form.name}
-                      onChange={(e) => setForm(p => ({ ...p, name: e.target.value }))}
-                      required
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-2">
-                      <Label htmlFor="holidayStart">From <span className="text-destructive">*</span></Label>
-                      <Input
-                        id="holidayStart"
-                        type="date"
-                        value={form.startDate}
-                        onChange={(e) => setForm(p => ({ ...p, startDate: e.target.value, endDate: p.endDate || e.target.value }))}
-                        required
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="holidayEnd">To</Label>
-                      <Input
-                        id="holidayEnd"
-                        type="date"
-                        value={form.endDate}
-                        min={form.startDate}
-                        onChange={(e) => setForm(p => ({ ...p, endDate: e.target.value }))}
-                      />
-                    </div>
-                  </div>
-
-                  {form.startDate && form.endDate && form.startDate !== form.endDate && (
-                    <p className="text-xs text-muted-foreground">
-                      Duration: {durationDays(form.startDate, form.endDate)} day{durationDays(form.startDate, form.endDate) !== 1 ? "s" : ""}
-                    </p>
-                  )}
-
-                  <div className="space-y-2">
-                    <Label htmlFor="holidayDescription">Description</Label>
-                    <Textarea
-                      id="holidayDescription"
-                      placeholder="Optional details"
-                      value={form.description}
-                      onChange={(e) => setForm(p => ({ ...p, description: e.target.value }))}
-                      rows={2}
-                    />
-                  </div>
-
-                  <div className="flex items-center space-x-2">
-                    <Switch
-                      checked={form.isRecurring}
-                      onCheckedChange={(checked) => setForm(p => ({ ...p, isRecurring: checked }))}
-                    />
-                    <Label>Recurring Holiday (repeats annually)</Label>
-                  </div>
-
-                  {formError && <p className="text-sm text-destructive">{formError}</p>}
-
-                  <div className="flex justify-end space-x-2">
-                    <Button type="button" variant="outline" onClick={() => setShowModal(false)}>Cancel</Button>
-                    <Button type="submit" disabled={createMutation.isPending}>
-                      {createMutation.isPending ? 'Creating…' : 'Create Holiday'}
-                    </Button>
-                  </div>
-                </form>
-              </DialogContent>
-            </Dialog>
+            <Button
+              className="w-full sm:w-auto"
+              onClick={() => {
+                setForm(emptyForm)
+                setFormError(null)
+                setShowModal(true)
+              }}
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              Add Holiday
+            </Button>
           </div>
         </CardHeader>
 
@@ -336,84 +263,173 @@ export function HolidayManagement({ holidays, loading }: HolidayManagementProps)
         </CardContent>
       </Card>
 
-      {/* Edit Dialog */}
-      <Dialog open={!!editingHoliday} onOpenChange={(open) => { if (!open) setEditingHoliday(null) }}>
-        <DialogContent className="w-[95vw] max-w-lg mx-2 sm:mx-0">
-          <DialogHeader>
-            <DialogTitle>Edit Holiday</DialogTitle>
-            <DialogDescription>Update holiday information</DialogDescription>
-          </DialogHeader>
-          {editingHoliday && (
-            <form onSubmit={handleUpdate} className="space-y-4">
+      {/* Add holiday sheet */}
+      <Sheet open={showModal} onOpenChange={setShowModal}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Add New Holiday</SheetTitle>
+            <SheetDescription>
+              Create a public holiday or multi-day event for your organisation
+            </SheetDescription>
+          </SheetHeader>
+          <form onSubmit={handleCreate} className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
               <div className="space-y-2">
-                <Label htmlFor="editName">Holiday Name <span className="text-destructive">*</span></Label>
+                <Label htmlFor="holidayName">
+                  Holiday Name <span className="text-destructive">*</span>
+                </Label>
                 <Input
-                  id="editName"
-                  value={editForm.name}
-                  onChange={(e) => setEditForm(p => ({ ...p, name: e.target.value }))}
+                  id="holidayName"
+                  placeholder="e.g. Independence Day"
+                  value={form.name}
+                  onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
                   required
                 />
               </div>
-
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2">
-                  <Label htmlFor="editStart">From <span className="text-destructive">*</span></Label>
+                  <Label htmlFor="holidayStart">
+                    From <span className="text-destructive">*</span>
+                  </Label>
                   <Input
-                    id="editStart"
+                    id="holidayStart"
                     type="date"
-                    value={editForm.startDate}
-                    onChange={(e) => setEditForm(p => ({ ...p, startDate: e.target.value }))}
+                    value={form.startDate}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, startDate: e.target.value, endDate: p.endDate || e.target.value }))
+                    }
                     required
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="editEnd">To</Label>
+                  <Label htmlFor="holidayEnd">To</Label>
                   <Input
-                    id="editEnd"
+                    id="holidayEnd"
                     type="date"
-                    value={editForm.endDate}
-                    min={editForm.startDate}
-                    onChange={(e) => setEditForm(p => ({ ...p, endDate: e.target.value }))}
+                    value={form.endDate}
+                    min={form.startDate}
+                    onChange={(e) => setForm((p) => ({ ...p, endDate: e.target.value }))}
                   />
                 </div>
               </div>
-
-              {editForm.startDate && editForm.endDate && editForm.startDate !== editForm.endDate && (
+              {form.startDate && form.endDate && form.startDate !== form.endDate && (
                 <p className="text-xs text-muted-foreground">
-                  Duration: {durationDays(editForm.startDate, editForm.endDate)} day{durationDays(editForm.startDate, editForm.endDate) !== 1 ? "s" : ""}
+                  Duration: {durationDays(form.startDate, form.endDate)} day
+                  {durationDays(form.startDate, form.endDate) !== 1 ? "s" : ""}
                 </p>
               )}
-
               <div className="space-y-2">
-                <Label htmlFor="editDescription">Description</Label>
+                <Label htmlFor="holidayDescription">Description</Label>
                 <Textarea
-                  id="editDescription"
-                  value={editForm.description}
-                  onChange={(e) => setEditForm(p => ({ ...p, description: e.target.value }))}
+                  id="holidayDescription"
+                  placeholder="Optional details"
+                  value={form.description}
+                  onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
                   rows={2}
                 />
               </div>
-
               <div className="flex items-center space-x-2">
                 <Switch
-                  checked={editForm.isRecurring}
-                  onCheckedChange={(checked) => setEditForm(p => ({ ...p, isRecurring: checked }))}
+                  checked={form.isRecurring}
+                  onCheckedChange={(checked) => setForm((p) => ({ ...p, isRecurring: checked }))}
                 />
-                <Label>Recurring Holiday</Label>
+                <Label>Recurring holiday (repeats annually)</Label>
               </div>
+              {formError && <p className="text-sm text-destructive">{formError}</p>}
+            </div>
+            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+              <Button type="button" variant="outline" className="flex-1" onClick={() => setShowModal(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" className="flex-1" disabled={createMutation.isPending}>
+                {createMutation.isPending ? "Creating…" : "Create holiday"}
+              </Button>
+            </div>
+          </form>
+        </SheetContent>
+      </Sheet>
 
-              {editError && <p className="text-sm text-destructive">{editError}</p>}
-
-              <div className="flex justify-end space-x-2">
-                <Button type="button" variant="outline" onClick={() => setEditingHoliday(null)}>Cancel</Button>
-                <Button type="submit" disabled={updateMutation.isPending}>
-                  {updateMutation.isPending ? 'Updating…' : 'Update Holiday'}
+      {/* Edit holiday sheet */}
+      <Sheet open={!!editingHoliday} onOpenChange={(open) => { if (!open) setEditingHoliday(null) }}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Edit Holiday</SheetTitle>
+            <SheetDescription>Update holiday information</SheetDescription>
+          </SheetHeader>
+          {editingHoliday && (
+            <form onSubmit={handleUpdate} className="flex flex-1 flex-col overflow-hidden">
+              <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+                <div className="space-y-2">
+                  <Label htmlFor="editName">
+                    Holiday Name <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="editName"
+                    value={editForm.name}
+                    onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))}
+                    required
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="editStart">
+                      From <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      id="editStart"
+                      type="date"
+                      value={editForm.startDate}
+                      onChange={(e) => setEditForm((p) => ({ ...p, startDate: e.target.value }))}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="editEnd">To</Label>
+                    <Input
+                      id="editEnd"
+                      type="date"
+                      value={editForm.endDate}
+                      min={editForm.startDate}
+                      onChange={(e) => setEditForm((p) => ({ ...p, endDate: e.target.value }))}
+                    />
+                  </div>
+                </div>
+                {editForm.startDate && editForm.endDate && editForm.startDate !== editForm.endDate && (
+                  <p className="text-xs text-muted-foreground">
+                    Duration: {durationDays(editForm.startDate, editForm.endDate)} day
+                    {durationDays(editForm.startDate, editForm.endDate) !== 1 ? "s" : ""}
+                  </p>
+                )}
+                <div className="space-y-2">
+                  <Label htmlFor="editDescription">Description</Label>
+                  <Textarea
+                    id="editDescription"
+                    value={editForm.description}
+                    onChange={(e) => setEditForm((p) => ({ ...p, description: e.target.value }))}
+                    rows={2}
+                  />
+                </div>
+                <div className="flex items-center space-x-2">
+                  <Switch
+                    checked={editForm.isRecurring}
+                    onCheckedChange={(checked) => setEditForm((p) => ({ ...p, isRecurring: checked }))}
+                  />
+                  <Label>Recurring holiday</Label>
+                </div>
+                {editError && <p className="text-sm text-destructive">{editError}</p>}
+              </div>
+              <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+                <Button type="button" variant="outline" className="flex-1" onClick={() => setEditingHoliday(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" className="flex-1" disabled={updateMutation.isPending}>
+                  {updateMutation.isPending ? "Updating…" : "Save changes"}
                 </Button>
               </div>
             </form>
           )}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }

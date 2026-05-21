@@ -12,13 +12,12 @@ import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -304,36 +303,10 @@ export function PositionManagement({ positions, departments, loading }: Position
                 Each position belongs to a role (access family) and carries its own permission set.
               </CardDescription>
             </div>
-            <Dialog open={showCreate} onOpenChange={setShowCreate}>
-              <DialogTrigger asChild>
-                <Button className="w-full sm:w-auto">
-                  <Plus className="mr-2 h-4 w-4" />
-                  Add Position
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="w-[95vw] max-w-2xl mx-2 sm:mx-0">
-                <DialogHeader>
-                  <DialogTitle>Add New Position</DialogTitle>
-                  <DialogDescription>Define the job title, role family, and exact permissions.</DialogDescription>
-                </DialogHeader>
-                <form onSubmit={handleCreate} className="space-y-4">
-                  <PositionForm
-                    form={createForm}
-                    departments={departments}
-                    roles={roles}
-                    allPermissions={allPermissions}
-                    onChange={patchCreateForm}
-                    onPermissionChange={toggleCreatePerm}
-                  />
-                  <div className="flex justify-end gap-2 pt-2">
-                    <Button type="button" variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
-                    <Button type="submit" disabled={createMutation.isPending || !createForm.title}>
-                      {createMutation.isPending ? "Creating…" : "Create Position"}
-                    </Button>
-                  </div>
-                </form>
-              </DialogContent>
-            </Dialog>
+            <Button className="w-full sm:w-auto" onClick={() => setShowCreate(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              Add Position
+            </Button>
           </div>
         </CardHeader>
 
@@ -472,34 +445,76 @@ export function PositionManagement({ positions, departments, loading }: Position
         </CardContent>
       </Card>
 
-      {/* Edit Dialog */}
-      <Dialog open={!!editingPosition} onOpenChange={(v) => !v && setEditingPosition(null)}>
-        <DialogContent className="w-[95vw] max-w-2xl mx-2 sm:mx-0">
-          <DialogHeader>
-            <DialogTitle>Edit Position</DialogTitle>
-            <DialogDescription>Update role, department, and permissions for this position.</DialogDescription>
-          </DialogHeader>
-          {editingPosition && (
-            <form onSubmit={handleUpdate} className="space-y-4">
+      {/* Add position sheet */}
+      <Sheet open={showCreate} onOpenChange={setShowCreate}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Add New Position</SheetTitle>
+            <SheetDescription>Define the job title, role family, and exact permissions.</SheetDescription>
+          </SheetHeader>
+          <form onSubmit={handleCreate} className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 overflow-y-auto px-6 py-5">
               <PositionForm
-                form={editForm}
+                form={createForm}
                 departments={departments}
                 roles={roles}
                 allPermissions={allPermissions}
-                onChange={patchEditForm}
-                onPermissionChange={toggleEditPerm}
-                isEdit
+                onChange={patchCreateForm}
+                onPermissionChange={toggleCreatePerm}
               />
-              <div className="flex justify-end gap-2 pt-2">
-                <Button type="button" variant="outline" onClick={() => setEditingPosition(null)}>Cancel</Button>
-                <Button type="submit" disabled={updateMutation.isPending || !editForm.title}>
-                  {updateMutation.isPending ? "Saving…" : "Save Changes"}
+            </div>
+            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+              <Button type="button" variant="outline" className="flex-1" onClick={() => setShowCreate(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                className="flex-1"
+                disabled={createMutation.isPending || !createForm.title}
+              >
+                {createMutation.isPending ? "Creating…" : "Create position"}
+              </Button>
+            </div>
+          </form>
+        </SheetContent>
+      </Sheet>
+
+      {/* Edit position sheet */}
+      <Sheet open={!!editingPosition} onOpenChange={(open) => { if (!open) setEditingPosition(null) }}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Edit Position</SheetTitle>
+            <SheetDescription>Update role, department, and permissions for this position.</SheetDescription>
+          </SheetHeader>
+          {editingPosition && (
+            <form onSubmit={handleUpdate} className="flex flex-1 flex-col overflow-hidden">
+              <div className="flex-1 overflow-y-auto px-6 py-5">
+                <PositionForm
+                  form={editForm}
+                  departments={departments}
+                  roles={roles}
+                  allPermissions={allPermissions}
+                  onChange={patchEditForm}
+                  onPermissionChange={toggleEditPerm}
+                  isEdit
+                />
+              </div>
+              <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+                <Button type="button" variant="outline" className="flex-1" onClick={() => setEditingPosition(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  className="flex-1"
+                  disabled={updateMutation.isPending || !editForm.title}
+                >
+                  {updateMutation.isPending ? "Saving…" : "Save changes"}
                 </Button>
               </div>
             </form>
           )}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
       {/* Delete Confirmation */}
       <AlertDialog open={!!deletingPosition} onOpenChange={(v) => !v && setDeletingPosition(null)}>
