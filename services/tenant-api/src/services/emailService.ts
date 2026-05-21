@@ -16,16 +16,8 @@ import {
 } from '../email-templates';
 
 class EmailService {
-  private resend: Resend | null = null;
-
   private getClient(): Resend {
-    if (!this.resend) {
-      if (!config.resendApiKey) {
-        throw new Error('RESEND_API_KEY is not configured');
-      }
-      this.resend = new Resend(config.resendApiKey);
-    }
-    return this.resend;
+    return config.resendClient;
   }
 
   private async send(to: string, subject: string, html: string): Promise<void> {

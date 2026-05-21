@@ -678,9 +678,9 @@ export class PayrollService {
         };
       }
 
-      // Import Resend here to avoid circular dependencies
-      const { Resend } = await import('resend');
-      const resend = new Resend(process.env.RESEND_API_KEY);
+      // Use global config resend client to avoid creating client every time
+      const { config } = await import('../config/server');
+      const resend = config.resendClient;
 
       const { payslipMonthName, buildPayslipStatementEmailHtml } = await import('./payslipStatementEmailHtml');
       const monthName = payslipMonthName(payroll.month);
@@ -993,8 +993,7 @@ export class PayrollService {
       }
 
       // Send emails to all employees
-      const { Resend } = await import('resend');
-      const resend = new Resend(config.resendApiKey);
+      const resend = config.resendClient;
 
       const { payslipMonthName, buildPayslipStatementEmailHtml } = await import('./payslipStatementEmailHtml');
       let emailsSent = 0;

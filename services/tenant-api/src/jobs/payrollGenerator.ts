@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/tenant-client';
 import { ensureResendSuccess } from '../lib/resend-result';
 import { PayrollSettingsService } from '../services/payrollSettingsService';
 import { Resend } from 'resend';
+import { config } from '../config/server';
 
 const payrollSettingsService = new PayrollSettingsService();
 
@@ -16,7 +17,7 @@ export class PayrollGenerator {
   private resend: Resend;
 
   constructor() {
-    this.resend = new Resend(process.env['RESEND_API_KEY']);
+    this.resend = config.resendClient;
   }
 
   async generatePayrolls(db: PrismaClient): Promise<PayrollGenerationResult> {

@@ -1,4 +1,5 @@
 import dotenv from 'dotenv';
+import { Resend } from 'resend';
 
 import { normalizeJwtExpiresIn } from './jwtExpiresIn';
 
@@ -45,6 +46,7 @@ export const config = {
   // Email (Resend)
   resendApiKey: process.env.RESEND_API_KEY || '',
   resendFromEmail: process.env.RESEND_FROM_EMAIL || 'noreply@worksyncpro.com',
+  resendClient: new Resend((process.env.RESEND_API_KEY || '').trim() || 're_mock_key'),
   
   // CORS
   frontendUrl: process.env.CORS_ORIGIN || 'http://localhost:3000',
