@@ -4,6 +4,7 @@ import type { Readable } from 'node:stream';
 import { storageService, type FileCategory } from '../services/storageService';
 import { publicServerErrorMessage } from '../utils/publicError';
 import { getDb } from '../utils/getDb';
+import { logApiError } from '../lib/logger';
 import { config } from '../config/server';
 
 function paramString(v: string | string[] | undefined): string | undefined {
@@ -35,6 +36,12 @@ function mimeFromFilename(filename: string): string | undefined {
 }
 
 export class UploadController {
+  constructor() {
+    this.upload = this.upload.bind(this);
+    this.serveFile = this.serveFile.bind(this);
+    this.presign = this.presign.bind(this);
+  }
+
   // POST /api/uploads
   async upload(req: Request, res: Response): Promise<void> {
     try {
@@ -80,6 +87,7 @@ export class UploadController {
 
       res.status(201).json({ success: true, message: 'File uploaded successfully', data: { url, objectKey, category } });
     } catch (error) {
+      logApiError(req, 'upload_controller_error', error);
       const msg = error instanceof Error ? error.message : '';
       if (msg.startsWith('FORBIDDEN')) {
         res.status(403).json({ success: false, message: 'Access denied' });
