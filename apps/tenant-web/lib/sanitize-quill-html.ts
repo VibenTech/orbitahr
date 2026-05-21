@@ -69,11 +69,16 @@ export function sanitizeQuillHtml(html: string): string {
         continue
       }
       if (!ALLOWED.has(tag)) {
+        // Unwrap: promote children into the parent. Continue traversal from the
+        // first promoted child (not `next`) so the promoted subtree is itself
+        // sanitized — otherwise e.g. `<font><img onerror=…></font>` would slip an
+        // unsanitized <img> through.
+        const firstPromoted = el.firstChild
         while (el.firstChild) {
           parent.insertBefore(el.firstChild, el)
         }
         parent.removeChild(el)
-        child = next
+        child = firstPromoted ?? next
         continue
       }
 

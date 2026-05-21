@@ -70,10 +70,13 @@ export async function POST(req: NextRequest) {
     maxAge: 60 * 60 * 24 * 30,
   });
 
-  // Capture the refresh token set by the backend and store it in a Next.js cookie
-  const setCookieHeader = upstream.headers.get('set-cookie');
-  if (setCookieHeader) {
-    const match = setCookieHeader.match(/refreshToken=([^;]+)/);
+  // Capture the refresh token set by the backend and store it in a Next.js cookie.
+  // Use getSetCookie() — Headers.get('set-cookie') collapses multiple cookies into
+  // one comma-joined value, which can corrupt parsing if more than one is sent.
+  const setCookies = upstream.headers.getSetCookie?.() ?? [];
+  const refreshCookie = setCookies.find((c) => /(?:^|;\s*)refreshToken=/.test(c));
+  if (refreshCookie) {
+    const match = refreshCookie.match(/refreshToken=([^;]+)/);
     if (match) {
       cookieStore.set('refresh_token', match[1], {
         httpOnly: true,
