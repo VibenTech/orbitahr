@@ -13,7 +13,13 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -39,7 +45,7 @@ export function LeaveSettings() {
   const queryClient = useQueryClient()
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all")
-  const [showCreateDialog, setShowCreateDialog] = useState(false)
+  const [showCreateSheet, setShowCreateSheet] = useState(false)
   const [editingLeaveType, setEditingLeaveType] = useState<LeaveType | null>(null)
   const [deletingLeaveType, setDeletingLeaveType] = useState<LeaveType | null>(null)
 
@@ -122,7 +128,7 @@ export function LeaveSettings() {
   const handleCreateLeaveType = async (data: CreateLeaveTypeData) => {
     try {
       await createLeaveTypeMutation.mutateAsync(data)
-      setShowCreateDialog(false)
+      setShowCreateSheet(false)
     } catch (error) {
       // Error is handled by the mutation
     }
@@ -184,21 +190,10 @@ export function LeaveSettings() {
           </h2>
           <p className="text-muted-foreground">Manage leave types and policies for your organization</p>
         </div>
-        <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="mr-2 h-4 w-4" />
-              Add Leave Type
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <LeaveTypeForm
-              onSubmit={handleCreateLeaveType}
-              onCancel={() => setShowCreateDialog(false)}
-              isLoading={createLeaveTypeMutation.isPending}
-            />
-          </DialogContent>
-        </Dialog>
+        <Button onClick={() => setShowCreateSheet(true)}>
+          <Plus className="mr-2 h-4 w-4" />
+          Add Leave Type
+        </Button>
       </div>
 
       {/* Stats Cards */}
@@ -308,7 +303,7 @@ export function LeaveSettings() {
                         : "Get started by creating your first leave type."}
                     </p>
                     {!searchTerm && statusFilter === "all" && (
-                      <Button onClick={() => setShowCreateDialog(true)}>
+                      <Button onClick={() => setShowCreateSheet(true)}>
                         <Plus className="mr-2 h-4 w-4" />
                         Create Leave Type
                       </Button>
@@ -523,19 +518,33 @@ export function LeaveSettings() {
         </TabsContent>
       </Tabs>
 
-      {/* Edit Dialog */}
-      {editingLeaveType && (
-        <Dialog open={!!editingLeaveType} onOpenChange={() => setEditingLeaveType(null)}>
-          <DialogContent>
+      {/* Create leave type sheet */}
+      <Sheet open={showCreateSheet} onOpenChange={setShowCreateSheet}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+          {showCreateSheet && (
+            <LeaveTypeForm
+              key="create-leave-type"
+              onSubmit={handleCreateLeaveType}
+              onCancel={() => setShowCreateSheet(false)}
+              isLoading={createLeaveTypeMutation.isPending}
+            />
+          )}
+        </SheetContent>
+      </Sheet>
+
+      {/* Edit leave type sheet */}
+      <Sheet open={!!editingLeaveType} onOpenChange={(open) => { if (!open) setEditingLeaveType(null) }}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+          {editingLeaveType && (
             <LeaveTypeForm
               leaveType={editingLeaveType}
               onSubmit={(data) => handleUpdateLeaveType(editingLeaveType.id, data)}
               onCancel={() => setEditingLeaveType(null)}
               isLoading={updateLeaveTypeMutation.isPending}
             />
-          </DialogContent>
-        </Dialog>
-      )}
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }
@@ -613,18 +622,17 @@ function LeaveTypeForm({ leaveType, onSubmit, onCancel, isLoading }: LeaveTypeFo
 
   return (
     <>
-      <DialogHeader>
-        <DialogTitle>
-          {leaveType ? "Edit Leave Type" : "Create Leave Type"}
-        </DialogTitle>
-        <DialogDescription>
-          {leaveType 
-            ? "Update the leave type details below." 
+      <SheetHeader className="shrink-0 border-b px-6 py-5">
+        <SheetTitle>{leaveType ? "Edit Leave Type" : "Create Leave Type"}</SheetTitle>
+        <SheetDescription>
+          {leaveType
+            ? "Update the leave type details below."
             : "Add a new leave type that employees can use for their leave requests."}
-        </DialogDescription>
-      </DialogHeader>
+        </SheetDescription>
+      </SheetHeader>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
+        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
         <div className="space-y-2">
           <Label htmlFor="name">Name *</Label>
           <Input
@@ -689,15 +697,16 @@ function LeaveTypeForm({ leaveType, onSubmit, onCancel, isLoading }: LeaveTypeFo
           />
           <Label htmlFor="isActive">Active</Label>
         </div>
+        </div>
 
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onCancel}>
+        <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+          <Button type="button" variant="outline" className="flex-1" onClick={onCancel} disabled={isLoading}>
             Cancel
           </Button>
-          <Button type="submit" disabled={isLoading}>
-            {isLoading ? "Saving..." : leaveType ? "Update" : "Create"}
+          <Button type="submit" className="flex-1" disabled={isLoading}>
+            {isLoading ? "Saving…" : leaveType ? "Save changes" : "Create leave type"}
           </Button>
-        </DialogFooter>
+        </div>
       </form>
     </>
   )

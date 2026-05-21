@@ -11,6 +11,13 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 import {
@@ -321,7 +328,7 @@ function OffboardingContent() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [employees, setEmployees] = useState<{ id: string; firstName: string; lastName: string }[]>([])
 
-  // New process dialog
+  // Initiate offboarding sheet (right-side panel)
   const [newOpen, setNewOpen] = useState(false)
   const [form, setForm] = useState({ userId: "", reason: "", lastWorkingDate: "", notes: "" })
   const [submitting, setSubmitting] = useState(false)
@@ -534,68 +541,101 @@ function OffboardingContent() {
         </div>
       )}
 
-      {/* Initiate dialog */}
-      <Dialog open={newOpen} onOpenChange={setNewOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Initiate Offboarding</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleCreate} className="space-y-4">
-            <div className="space-y-2">
-              <Label>Employee</Label>
-              <Select value={form.userId} onValueChange={(v) => setForm((f) => ({ ...f, userId: v }))}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select employee" />
-                </SelectTrigger>
-                <SelectContent>
-                  {employees.map((e) => (
-                    <SelectItem key={e.id} value={e.id}>
-                      {e.firstName} {e.lastName}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+      {/* Initiate sheet — slides in from the right (same pattern as New Announcement) */}
+      <Sheet
+        open={newOpen}
+        onOpenChange={(open) => {
+          setNewOpen(open)
+          if (!open) setForm({ userId: "", reason: "", lastWorkingDate: "", notes: "" })
+        }}
+      >
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Initiate Offboarding</SheetTitle>
+            <SheetDescription>
+              Start an exit process, checklist, and interview for a departing employee.
+            </SheetDescription>
+          </SheetHeader>
+          <form onSubmit={handleCreate} className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+              <div className="space-y-2">
+                <Label htmlFor="offboard-employee">
+                  Employee <span className="text-destructive">*</span>
+                </Label>
+                <Select value={form.userId} onValueChange={(v) => setForm((f) => ({ ...f, userId: v }))}>
+                  <SelectTrigger id="offboard-employee">
+                    <SelectValue placeholder="Select employee" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {employees.map((e) => (
+                      <SelectItem key={e.id} value={e.id}>
+                        {e.firstName} {e.lastName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="offboard-reason">
+                  Reason <span className="text-destructive">*</span>
+                </Label>
+                <Select value={form.reason} onValueChange={(v) => setForm((f) => ({ ...f, reason: v }))}>
+                  <SelectTrigger id="offboard-reason">
+                    <SelectValue placeholder="Select reason" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {REASONS.map((r) => (
+                      <SelectItem key={r.value} value={r.value}>
+                        {r.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="offboard-last-day">
+                  Last working date <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="offboard-last-day"
+                  type="date"
+                  value={form.lastWorkingDate}
+                  onChange={(e) => setForm((f) => ({ ...f, lastWorkingDate: e.target.value }))}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="offboard-notes">Notes (optional)</Label>
+                <Textarea
+                  id="offboard-notes"
+                  rows={3}
+                  value={form.notes}
+                  onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
+                  placeholder="Any additional context…"
+                />
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label>Reason</Label>
-              <Select value={form.reason} onValueChange={(v) => setForm((f) => ({ ...f, reason: v }))}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select reason" />
-                </SelectTrigger>
-                <SelectContent>
-                  {REASONS.map((r) => (
-                    <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Last Working Date</Label>
-              <Input
-                type="date"
-                value={form.lastWorkingDate}
-                onChange={(e) => setForm((f) => ({ ...f, lastWorkingDate: e.target.value }))}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Notes (optional)</Label>
-              <Textarea
-                rows={3}
-                value={form.notes}
-                onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-                placeholder="Any additional context…"
-              />
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setNewOpen(false)}>Cancel</Button>
-              <Button type="submit" disabled={submitting || !form.userId || !form.reason || !form.lastWorkingDate}>
-                {submitting ? "Initiating…" : "Initiate Offboarding"}
+            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+              <Button
+                type="button"
+                variant="outline"
+                className="flex-1"
+                onClick={() => setNewOpen(false)}
+                disabled={submitting}
+              >
+                Cancel
               </Button>
-            </DialogFooter>
+              <Button
+                type="submit"
+                className="flex-1"
+                disabled={submitting || !form.userId || !form.reason || !form.lastWorkingDate}
+              >
+                {submitting ? "Initiating…" : "Initiate offboarding"}
+              </Button>
+            </div>
           </form>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }

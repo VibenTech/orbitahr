@@ -10,7 +10,13 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import { Card, CardContent } from "@/components/ui/card"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 import {
@@ -423,68 +429,94 @@ function OnboardingContent() {
         </div>
       )}
 
-      {/* Initiate dialog */}
-      <Dialog open={newOpen} onOpenChange={setNewOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Start Onboarding</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleCreate} className="space-y-4">
-            <div className="space-y-2">
-              <Label>Employee</Label>
-              <Select value={form.userId} onValueChange={(v) => setForm((f) => ({ ...f, userId: v }))}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select employee" />
-                </SelectTrigger>
-                <SelectContent>
-                  {employees.map((e) => (
-                    <SelectItem key={e.id} value={e.id}>
-                      {e.firstName} {e.lastName}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+      {/* Start onboarding sheet — slides in from the right (same as announcements / offboarding) */}
+      <Sheet
+        open={newOpen}
+        onOpenChange={(open) => {
+          setNewOpen(open)
+          if (!open) setForm({ userId: "", startDate: "", targetDate: "", notes: "" })
+        }}
+      >
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Start Onboarding</SheetTitle>
+            <SheetDescription>
+              Create an onboarding checklist and timeline for a new hire.
+            </SheetDescription>
+          </SheetHeader>
+          <form onSubmit={handleCreate} className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+              <div className="space-y-2">
+                <Label htmlFor="onboard-employee">
+                  Employee <span className="text-destructive">*</span>
+                </Label>
+                <Select value={form.userId} onValueChange={(v) => setForm((f) => ({ ...f, userId: v }))}>
+                  <SelectTrigger id="onboard-employee">
+                    <SelectValue placeholder="Select employee" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {employees.map((e) => (
+                      <SelectItem key={e.id} value={e.id}>
+                        {e.firstName} {e.lastName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="onboard-start">
+                  Start date <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="onboard-start"
+                  type="date"
+                  value={form.startDate}
+                  onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value }))}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="onboard-target">Target completion date (optional)</Label>
+                <Input
+                  id="onboard-target"
+                  type="date"
+                  value={form.targetDate}
+                  min={form.startDate || undefined}
+                  onChange={(e) => setForm((f) => ({ ...f, targetDate: e.target.value }))}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="onboard-notes">Notes (optional)</Label>
+                <Textarea
+                  id="onboard-notes"
+                  rows={3}
+                  value={form.notes}
+                  onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
+                  placeholder="Any additional context for the new hire…"
+                />
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label>Start Date</Label>
-              <Input
-                type="date"
-                value={form.startDate}
-                onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value }))}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Target Completion Date (optional)</Label>
-              <Input
-                type="date"
-                value={form.targetDate}
-                onChange={(e) => setForm((f) => ({ ...f, targetDate: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Notes (optional)</Label>
-              <Textarea
-                rows={3}
-                value={form.notes}
-                onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-                placeholder="Any additional context for the new hire…"
-              />
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setNewOpen(false)}>
+            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+              <Button
+                type="button"
+                variant="outline"
+                className="flex-1"
+                onClick={() => setNewOpen(false)}
+                disabled={submitting}
+              >
                 Cancel
               </Button>
               <Button
                 type="submit"
+                className="flex-1"
                 disabled={submitting || !form.userId || !form.startDate}
               >
-                {submitting ? "Starting…" : "Start Onboarding"}
+                {submitting ? "Starting…" : "Start onboarding"}
               </Button>
-            </DialogFooter>
+            </div>
           </form>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }

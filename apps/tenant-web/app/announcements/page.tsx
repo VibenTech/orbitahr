@@ -524,15 +524,15 @@ function AnnouncementsContent() {
   })
 
   return (
-    <div className="max-w-3xl mx-auto py-6 space-y-6">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <Megaphone className="h-6 w-6 text-primary" />
-            Announcements
-          </h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
+          <div className="flex items-center gap-2">
+            <Megaphone className="h-5 w-5 text-primary" />
+            <h1 className="text-xl font-semibold tracking-tight">Announcements</h1>
+          </div>
+          <p className="mt-0.5 text-sm text-muted-foreground">
             Company-wide notices and updates
           </p>
         </div>
