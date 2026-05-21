@@ -233,9 +233,10 @@ describe('AttendanceApprovalService.updateApprovalStatus — reject with notes',
       'Shift overlap with existing approved leave',
       'MANAGER',
     );
-    const updateCall = updateMock.mock.calls[0][0];
-    expect(updateCall.data.approvalStatus).toBe('REJECTED');
-    expect(updateCall.data.approvalNotes).toBe('Shift overlap with existing approved leave');
+    const updateCall = updateMock.mock.calls.at(0)?.[0];
+    expect(updateCall).toBeDefined();
+    expect(updateCall!.data.approvalStatus).toBe('REJECTED');
+    expect(updateCall!.data.approvalNotes).toBe('Shift overlap with existing approved leave');
   });
 
   it('stores approvedBy and approvedAt on rejection', async () => {
@@ -253,8 +254,9 @@ describe('AttendanceApprovalService.updateApprovalStatus — reject with notes',
       },
     });
     await service.updateApprovalStatus('att-1', 'mgr-1', 'REJECTED', db, 'Late without notice', 'MANAGER');
-    const updateCall = updateMock.mock.calls[0][0];
-    expect(updateCall.data.approvedBy).toBe('mgr-1');
-    expect(updateCall.data.approvedAt).toBeInstanceOf(Date);
+    const updateCall = updateMock.mock.calls.at(0)?.[0];
+    expect(updateCall).toBeDefined();
+    expect(updateCall!.data.approvedBy).toBe('mgr-1');
+    expect(updateCall!.data.approvedAt).toBeInstanceOf(Date);
   });
 });

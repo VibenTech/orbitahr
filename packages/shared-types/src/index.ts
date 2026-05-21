@@ -4,7 +4,16 @@
 
 export type PlanType = 'FREE' | 'STARTER' | 'GROWTH' | 'ENTERPRISE';
 
+/** Canonical tenant-scoped role (UPPERCASE). Matches `UserRole` in `prisma-tenant` and tenant-api JWT payloads. */
 export type UserRole = 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
+
+/** Runtime list for validation / normalization (order matches Prisma enum). */
+export const USER_ROLES = ['ADMIN', 'MANAGER', 'HR', 'EMPLOYEE'] as const satisfies readonly UserRole[];
+
+/** Narrowing guard for JWT/API role strings already normalized to uppercase ASCII. */
+export function isUserRole(value: string): value is UserRole {
+  return (USER_ROLES as readonly string[]).includes(value)
+}
 
 // Generic API response shapes — shared across all services
 export interface ApiResponse<T = unknown> {

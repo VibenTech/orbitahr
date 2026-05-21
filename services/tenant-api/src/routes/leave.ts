@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { LeaveController } from '../controllers/leaveController';
 import { authenticateToken, requireHR, requireAdmin, requireSelfOrManagerAccess } from '../middleware/auth';
 import { body, param, query } from 'express-validator';
+import { idempotencyResponseCache } from '../middleware/idempotency';
 import { validateRequest } from '../middleware/validation';
 import { escapeFreeTextOptional } from '../utils/sanitizeText';
 
@@ -153,7 +154,7 @@ const validateHolidayId = [
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
-router.post('/requests', authenticateToken, validateCreateLeaveRequest, leaveController.createLeaveRequest);
+router.post('/requests', authenticateToken, idempotencyResponseCache(), validateCreateLeaveRequest, leaveController.createLeaveRequest);
 
 /**
  * @swagger
@@ -1036,7 +1037,7 @@ router.delete('/holidays/:id', authenticateToken, requireHR, validateHolidayId, 
  *                 example: 2024
  *                 description: Year to create recurring holidays for
  *     responses:
- *       200:
+ *       201:
  *         description: Recurring holidays created successfully
  *         content:
  *           application/json:

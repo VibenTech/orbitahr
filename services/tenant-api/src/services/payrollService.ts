@@ -1,4 +1,4 @@
-import { PrismaClient, Prisma } from '@prisma/tenant-client';
+import { PrismaClient, Prisma, type Payroll } from '@prisma/tenant-client';
 import { ensureResendSuccess } from '../lib/resend-result';
 import { config } from '../config/server';
 import type { ApiResponse, PaginatedResponse } from '../types';
@@ -44,7 +44,7 @@ export interface PayrollFilters {
 }
 
 export class PayrollService {
-  async createPayroll(data: CreatePayrollData, db: PrismaClient): Promise<ApiResponse<any>> {
+  async createPayroll(data: CreatePayrollData, db: PrismaClient): Promise<ApiResponse<Payroll>> {
     try {
       // Check if user exists and belongs to the company
       const user = await db.user.findFirst({
@@ -149,7 +149,7 @@ export class PayrollService {
     page: number = 1,
     limit: number = 10,
     db: PrismaClient
-  ): Promise<PaginatedResponse<any>> {
+  ): Promise<PaginatedResponse<Payroll>> {
     try {
       const where: Prisma.PayrollWhereInput = {
         user: {
@@ -251,7 +251,7 @@ export class PayrollService {
     }
   }
 
-  async getPayrollById(payrollId: string, db: PrismaClient): Promise<ApiResponse<any>> {
+  async getPayrollById(payrollId: string, db: PrismaClient): Promise<ApiResponse<Payroll>> {
     try {
       const payroll = await db.payroll.findFirst({
         where: {
@@ -978,6 +978,19 @@ export class PayrollService {
           },
         },
       });
+
+      if (processedPayrolls.length === 0) {
+        return {
+          success: true,
+          message: `Updated ${updateResult.count} payroll record(s); no rows returned for downstream processing`,
+          data: {
+            processed: 0,
+            emailsSent: 0,
+            emailsFailed: 0,
+            failedEmails: [],
+          },
+        };
+      }
 
       // Send emails to all employees
       const { Resend } = await import('resend');

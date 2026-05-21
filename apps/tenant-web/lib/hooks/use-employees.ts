@@ -1,7 +1,11 @@
 "use client"
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
-import { apiClient, User, Department, Position, type CreateEmployeeRequest, type FilterQuery } from "@/lib/api"
+import type { QueryClient } from "@tanstack/react-query"
+import type { UserRole } from "@worksyncpro/shared-types"
+import { isUserRole } from "@worksyncpro/shared-types"
+import { apiClient, User, Department, Position, type CreateEmployeeRequest } from "@/lib/api"
+import { toUserRole } from "@/lib/role-utils"
 import { dashboardKeys } from "@/lib/hooks/use-dashboard"
 import { toast } from "sonner"
 
@@ -12,18 +16,130 @@ export const employeeKeys = {
   list: (filters: any) => [...employeeKeys.lists(), { filters }] as const,
   details: () => [...employeeKeys.all, 'detail'] as const,
   detail: (id: string) => [...employeeKeys.details(), id] as const,
-  stats: () => [...employeeKeys.all, 'stats'] as const,
+  /** Org-wide employee snapshot (limit 9999) — stats + unfiltered list slice share this key. */
+  rollup: () => [...employeeKeys.all, 'rollup'] as const,
   departments: () => [...employeeKeys.all, 'departments'] as const,
   positions: () => [...employeeKeys.all, 'positions'] as const,
   managers: () => [...employeeKeys.all, 'managers'] as const,
   team: (managerId: string) => [...employeeKeys.all, 'team', managerId] as const,
+  /** `/employees` list: one observer for parallel rollup + departments fetches (PERF-008). */
+  listPageBootstrap: () => [...employeeKeys.all, 'listPageBootstrap'] as const,
 }
 
-function parseEmployeeRoleFilter(role: string | undefined): FilterQuery["role"] | undefined {
+/** Keep org-wide employee caches coherent after mutations (rollup + list page bootstrap + filtered lists). */
+export function invalidateEmployeeRosterCaches(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: employeeKeys.lists() })
+  void queryClient.invalidateQueries({ queryKey: employeeKeys.rollup() })
+  void queryClient.invalidateQueries({ queryKey: employeeKeys.listPageBootstrap() })
+}
+
+/** Deterministic subset of filters for react-query keys (semantic equality regardless of key order) */
+function sortedEmployeeFilters(query: {
+  page?: number
+  limit?: number
+  search?: string
+  department?: string
+  role?: string
+  status?: string
+  manager?: string
+}): Record<string, string | number> {
+  const out: Record<string, string | number> = {}
+  for (const key of Object.keys(query).sort() as Array<keyof typeof query>) {
+    const value = query[key]
+    if (value !== undefined) out[key as string] = value
+  }
+  return out
+}
+
+function parseEmployeeRoleFilter(role: string | undefined): UserRole | undefined {
   if (!role?.trim()) return undefined
   const u = role.trim().toUpperCase()
-  if (u === "ADMIN" || u === "MANAGER" || u === "HR" || u === "EMPLOYEE") return u
-  return undefined
+  return isUserRole(u) ? u : undefined
+}
+
+/** Full-tenant employee list for org-wide stats and unfiltered client-side paging (same cap as prior stats query). */
+export function useEmployeesRollup() {
+  return useQuery({
+    queryKey: employeeKeys.rollup(),
+    queryFn: async () => {
+      const response = await apiClient.getEmployees({ limit: 9999 })
+      if (!response.success) {
+        throw new Error(response.message || "Failed to fetch employees")
+      }
+      return (response.data || []) as User[]
+    },
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: true,
+  })
+}
+
+export type EmployeesListPageBootstrap = {
+  employees: User[]
+  departments: Department[]
+}
+
+/**
+ * Employees index page bootstrap: parallel `getEmployees(limit 9999)` + `getDepartments` behind one react-query observer
+ * (avoids duplicated refetch/markers versus separate rollup + departments hooks).
+ */
+export function useEmployeesListPageBootstrap() {
+  return useQuery({
+    queryKey: employeeKeys.listPageBootstrap(),
+    queryFn: async () => {
+      const [empRes, deptRes] = await Promise.all([
+        apiClient.getEmployees({ limit: 9999 }),
+        apiClient.getDepartments({ isActive: true }),
+      ])
+      if (!empRes.success) {
+        throw new Error(empRes.message || 'Failed to fetch employees')
+      }
+      if (!deptRes.success) {
+        throw new Error(deptRes.message || 'Failed to fetch departments')
+      }
+      return {
+        employees: (empRes.data || []) as User[],
+        departments: deptRes.data || [],
+      }
+    },
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: true,
+  })
+}
+
+export type EmployeeOrgStats = {
+  total: number
+  active: number
+  inactive: number
+  newThisMonth: number
+  activeAdminCount: number
+  byRole: Record<UserRole, number>
+  byDepartment: Record<string, number>
+}
+
+export function deriveEmployeeOrgStats(employees: User[]): EmployeeOrgStats {
+  const now = new Date()
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
+
+  return {
+    total: employees.length,
+    active: employees.filter((emp) => emp.isActive === true).length,
+    inactive: employees.filter((emp) => emp.isActive === false).length,
+    newThisMonth: employees.filter((emp) => emp.hireDate && new Date(emp.hireDate) >= monthStart).length,
+    activeAdminCount: employees.filter(
+      (emp) => toUserRole(emp.role) === 'ADMIN' && emp.isActive === true,
+    ).length,
+    byRole: {
+      ADMIN: employees.filter((emp) => toUserRole(emp.role) === 'ADMIN').length,
+      MANAGER: employees.filter((emp) => toUserRole(emp.role) === 'MANAGER').length,
+      HR: employees.filter((emp) => toUserRole(emp.role) === 'HR').length,
+      EMPLOYEE: employees.filter((emp) => toUserRole(emp.role) === 'EMPLOYEE').length,
+    },
+    byDepartment: employees.reduce<Record<string, number>>((acc, emp) => {
+      const dept = emp.departmentId || "No Department"
+      acc[dept] = (acc[dept] || 0) + 1
+      return acc
+    }, {}),
+  }
 }
 
 // Employee List Query (returns flat array — use useEmployeeList for pagination metadata)
@@ -36,6 +152,7 @@ export function useEmployees(query: {
   status?: string
   manager?: string
 } = {}) {
+  const cacheKey = sortedEmployeeFilters(query)
   const { status, department, role, ...rest } = query
   const roleFilter = parseEmployeeRoleFilter(role)
   const apiQuery = {
@@ -46,7 +163,7 @@ export function useEmployees(query: {
     ...(roleFilter && { role: roleFilter }),
   }
   return useQuery({
-    queryKey: employeeKeys.list(query),
+    queryKey: employeeKeys.list(cacheKey),
     queryFn: async () => {
       const response = await apiClient.getEmployees(apiQuery)
       if (!response.success) {
@@ -60,14 +177,18 @@ export function useEmployees(query: {
 }
 
 // Paginated employee list — returns both the employee array and pagination metadata
-export function useEmployeeList(query: {
-  page?: number
-  limit?: number
-  search?: string
-  department?: string
-  role?: string
-  status?: string
-} = {}) {
+export function useEmployeeList(
+  query: {
+    page?: number
+    limit?: number
+    search?: string
+    department?: string
+    role?: string
+    status?: string
+  } = {},
+  options?: { enabled?: boolean },
+) {
+  const cacheKey = sortedEmployeeFilters(query)
   const { status, department, role, ...rest } = query
   const roleFilter = parseEmployeeRoleFilter(role)
   const apiQuery = {
@@ -77,8 +198,9 @@ export function useEmployeeList(query: {
     ...(status === 'inactive' && { isActive: false }),
     ...(roleFilter && { role: roleFilter }),
   }
+  const enabled = options?.enabled ?? true
   return useQuery({
-    queryKey: [...employeeKeys.list(query), 'paginated'],
+    queryKey: [...employeeKeys.list(cacheKey), 'paginated'],
     queryFn: async () => {
       const response = await apiClient.getEmployees(apiQuery)
       if (!response.success) {
@@ -91,6 +213,7 @@ export function useEmployeeList(query: {
     },
     staleTime: 2 * 60 * 1000,
     refetchOnWindowFocus: true,
+    enabled,
   })
 }
 
@@ -203,8 +326,7 @@ export function useCreateEmployee() {
       return response.data
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: employeeKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: employeeKeys.stats() })
+      invalidateEmployeeRosterCaches(queryClient)
       queryClient.invalidateQueries({ queryKey: dashboardKeys.admin() })
       toast.success('Employee created successfully!')
     },
@@ -229,7 +351,7 @@ export function useUpdateEmployee() {
     onSuccess: (data, variables) => {
       // Invalidate employee lists
       queryClient.invalidateQueries({ queryKey: employeeKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: employeeKeys.stats() })
+      queryClient.invalidateQueries({ queryKey: employeeKeys.rollup() })
       // Invalidate specific employee detail
       queryClient.invalidateQueries({ queryKey: employeeKeys.detail(variables.id) })
       toast.success('Employee updated successfully!')
@@ -255,7 +377,7 @@ export function useDeleteEmployee() {
     onSuccess: () => {
       // Invalidate all employee lists
       queryClient.invalidateQueries({ queryKey: employeeKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: employeeKeys.stats() })
+      queryClient.invalidateQueries({ queryKey: employeeKeys.rollup() })
       toast.success('Employee deleted successfully!')
     },
     onError: (error: Error) => {
@@ -284,7 +406,7 @@ export function useBulkDeleteEmployees() {
     onSuccess: () => {
       // Invalidate all employee lists
       queryClient.invalidateQueries({ queryKey: employeeKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: employeeKeys.stats() })
+      queryClient.invalidateQueries({ queryKey: employeeKeys.rollup() })
       toast.success('Selected employees deleted successfully!')
     },
     onError: (error: Error) => {
@@ -309,7 +431,7 @@ export function useUpdateEmployeeStatus() {
     onSuccess: (data, variables) => {
       // Invalidate employee lists
       queryClient.invalidateQueries({ queryKey: employeeKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: employeeKeys.stats() })
+      queryClient.invalidateQueries({ queryKey: employeeKeys.rollup() })
       // Invalidate specific employee detail
       queryClient.invalidateQueries({ queryKey: employeeKeys.detail(variables.id) })
       toast.success(`Employee ${variables.status.toLowerCase()} successfully!`)
@@ -325,7 +447,7 @@ export function useUpdateEmployeeRole() {
   const queryClient = useQueryClient()
   
   return useMutation({
-    mutationFn: async ({ id, role }: { id: string; role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE' }) => {
+    mutationFn: async ({ id, role }: { id: string; role: UserRole }) => {
       const response = await apiClient.updateEmployee(id, { role })
       if (!response.success) {
         throw new Error(response.message || 'Failed to update employee role')
@@ -335,7 +457,7 @@ export function useUpdateEmployeeRole() {
     onSuccess: (data, variables) => {
       // Invalidate employee lists
       queryClient.invalidateQueries({ queryKey: employeeKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: employeeKeys.stats() })
+      queryClient.invalidateQueries({ queryKey: employeeKeys.rollup() })
       // Invalidate specific employee detail
       queryClient.invalidateQueries({ queryKey: employeeKeys.detail(variables.id) })
       toast.success(`Employee role updated to ${variables.role} successfully!`)
@@ -371,42 +493,9 @@ export function useSearchEmployees(searchTerm: string) {
   })
 }
 
-// Employee Statistics
+// Employee Statistics (shared rollup query — callers should prefer `deriveEmployeeOrgStats` + `useEmployeesRollup`)
 export function useEmployeeStats() {
-  return useQuery({
-    queryKey: employeeKeys.stats(),
-    queryFn: async () => {
-      const response = await apiClient.getEmployees({ limit: 9999 })
-      if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch employee stats')
-      }
-      
-      const employees = response.data || []
-
-      const now = new Date()
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
-
-      // Calculate stats from employee data
-      const stats = {
-        total: employees.length,
-        active: employees.filter((emp: User) => emp.isActive === true).length,
-        inactive: employees.filter((emp: User) => emp.isActive === false).length,
-        newThisMonth: employees.filter((emp: User) => emp.hireDate && new Date(emp.hireDate) >= monthStart).length,
-        byRole: {
-          ADMIN: employees.filter((emp: User) => emp.role === 'ADMIN').length,
-          MANAGER: employees.filter((emp: User) => emp.role === 'MANAGER').length,
-          HR: employees.filter((emp: User) => emp.role === 'HR').length,
-          EMPLOYEE: employees.filter((emp: User) => emp.role === 'EMPLOYEE').length,
-        },
-        byDepartment: employees.reduce((acc: any, emp: User) => {
-          const dept = emp.departmentId || 'No Department'
-          acc[dept] = (acc[dept] || 0) + 1
-          return acc
-        }, {}),
-      }
-      
-      return stats
-    },
-    staleTime: 5 * 60 * 1000, // 5 minutes
-  })
+  const rollup = useEmployeesRollup()
+  const data = rollup.data === undefined ? undefined : deriveEmployeeOrgStats(rollup.data)
+  return { ...rollup, data }
 }

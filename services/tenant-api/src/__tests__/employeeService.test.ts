@@ -173,7 +173,6 @@ describe('EmployeeService.updateEmployee — happy path', () => {
         ...makeDb().user,
         findUnique: mock(async () => existingEmployee),
         update: mock(async ({ data }: any) => ({
-          id: 'emp-1',
           ...existingEmployee,
           ...data,
           department: null,

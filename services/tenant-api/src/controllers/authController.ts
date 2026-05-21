@@ -6,6 +6,7 @@ import type { CreateUserRequest, LoginRequest } from '../types';
 import { redis } from '../lib/redis';
 import { publicServerErrorMessage } from '../utils/publicError';
 import { getDb } from '../utils/getDb';
+import { errorResponse } from '../utils/response';
 
 const authService = new AuthService();
 
@@ -45,7 +46,7 @@ export class AuthController {
       }
       res.json({ success: true, message: 'Login successful', data: authResponse });
     } catch (error) {
-      res.status(401).json({ success: false, message: error instanceof Error ? error.message : 'Login failed' });
+      res.status(401).json(errorResponse(error instanceof Error ? error.message : 'Login failed'));
     }
   }
 
@@ -54,7 +55,7 @@ export class AuthController {
     try {
       const rawToken: string | undefined = req.cookies?.[REFRESH_COOKIE] ?? req.body?.refreshToken;
       if (!rawToken) {
-        res.status(401).json({ success: false, message: 'Refresh token required' });
+        res.status(401).json(errorResponse('Refresh token required'));
         return;
       }
       const { token, rawRefreshToken } = await authService.rotateRefreshToken(rawToken, getDb(req), getSlug(req));
@@ -62,7 +63,7 @@ export class AuthController {
       res.json({ success: true, message: 'Token refreshed', data: { token } });
     } catch (error) {
       res.clearCookie(REFRESH_COOKIE, { path: '/api/auth' });
-      res.status(401).json({ success: false, message: error instanceof Error ? error.message : 'Token refresh failed' });
+      res.status(401).json(errorResponse(error instanceof Error ? error.message : 'Token refresh failed'));
     }
   }
 
@@ -89,7 +90,7 @@ export class AuthController {
       res.cookie(REFRESH_COOKIE, rawRefreshToken, REFRESH_COOKIE_OPTS);
       res.status(201).json({ success: true, message: 'User created successfully', data: authResponse });
     } catch (error) {
-      res.status(400).json({ success: false, message: error instanceof Error ? error.message : 'User creation failed' });
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'User creation failed'));
     }
   }
 
@@ -99,7 +100,7 @@ export class AuthController {
       const profile = await authService.getUserProfile(req.user!.userId, getDb(req));
       res.json({ success: true, message: 'Profile retrieved successfully', data: profile });
     } catch (error) {
-      res.status(404).json({ success: false, message: error instanceof Error ? error.message : 'Failed to retrieve profile' });
+      res.status(404).json(errorResponse(error instanceof Error ? error.message : 'Failed to retrieve profile'));
     }
   }
 
@@ -109,7 +110,7 @@ export class AuthController {
       const profile = await authService.updateUserProfile(req.user!.userId, req.body, getDb(req));
       res.json({ success: true, message: 'Profile updated successfully', data: profile });
     } catch (error) {
-      res.status(400).json({ success: false, message: error instanceof Error ? error.message : 'Failed to update profile' });
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to update profile'));
     }
   }
 
@@ -119,7 +120,7 @@ export class AuthController {
       const data = await authService.getMyData(req.user!.userId, getDb(req));
       res.json({ success: true, data });
     } catch (error) {
-      res.status(500).json({ success: false, message: publicServerErrorMessage(error, 'Export failed') });
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Export failed')));
     }
   }
 
@@ -129,7 +130,7 @@ export class AuthController {
       const result = await authService.eraseMyData(req.user!.userId, getDb(req));
       res.json({ success: true, message: result.message });
     } catch (error) {
-      res.status(500).json({ success: false, message: publicServerErrorMessage(error, 'Erasure failed') });
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Erasure failed')));
     }
   }
 
@@ -141,7 +142,7 @@ export class AuthController {
       res.clearCookie(REFRESH_COOKIE, { path: '/api/auth' });
       res.json({ success: true, message: 'Password changed successfully' });
     } catch (error) {
-      res.status(400).json({ success: false, message: error instanceof Error ? error.message : 'Failed to change password' });
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to change password'));
     }
   }
 
@@ -149,11 +150,11 @@ export class AuthController {
   async verifyToken(req: Request, res: Response): Promise<void> {
     try {
       const token = req.headers.authorization?.split(' ')[1];
-      if (!token) { res.status(401).json({ success: false, message: 'Token required' }); return; }
+      if (!token) { res.status(401).json(errorResponse('Token required')); return; }
       const decoded = await authService.verifyToken(token, getDb(req));
       res.json({ success: true, message: 'Token is valid', data: decoded });
     } catch (error) {
-      res.status(401).json({ success: false, message: error instanceof Error ? error.message : 'Token verification failed' });
+      res.status(401).json(errorResponse(error instanceof Error ? error.message : 'Token verification failed'));
     }
   }
 
@@ -166,7 +167,7 @@ export class AuthController {
       // Always 200 — never reveal whether email exists
       res.json({ success: true, message: 'If that email is registered, a reset link has been sent' });
     } catch (error) {
-      res.status(500).json({ success: false, message: publicServerErrorMessage(error, 'Failed to process request') });
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to process request')));
     }
   }
 
@@ -177,7 +178,7 @@ export class AuthController {
       await authService.resetPassword(token, newPassword, getDb(req));
       res.json({ success: true, message: 'Password has been reset successfully' });
     } catch (error) {
-      res.status(400).json({ success: false, message: error instanceof Error ? error.message : 'Password reset failed' });
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Password reset failed'));
     }
   }
 
@@ -188,7 +189,7 @@ export class AuthController {
       await authService.inviteEmployee(data, req.user!.userId, getDb(req), getFrontendUrl(req));
       res.status(201).json({ success: true, message: 'Invite sent successfully' });
     } catch (error) {
-      res.status(400).json({ success: false, message: error instanceof Error ? error.message : 'Failed to send invite' });
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to send invite'));
     }
   }
 
@@ -202,7 +203,7 @@ export class AuthController {
       res.cookie(REFRESH_COOKIE, rawRefreshToken, REFRESH_COOKIE_OPTS);
       res.json({ success: true, message: 'Account activated successfully', data: authResponse });
     } catch (error) {
-      res.status(400).json({ success: false, message: error instanceof Error ? error.message : 'Failed to accept invite' });
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to accept invite'));
     }
   }
 }

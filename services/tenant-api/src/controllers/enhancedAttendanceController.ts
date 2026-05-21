@@ -21,11 +21,13 @@ export class EnhancedAttendanceController {
       const result = await this.attendanceService.checkIn(
         userId,
         new Date(),
-        location,
-        latitude,
-        longitude,
-        notes,
-        locationValidation,
+        {
+          location,
+          latitude,
+          longitude,
+          notes,
+          locationValidation,
+        },
         db
       );
 
@@ -52,11 +54,13 @@ export class EnhancedAttendanceController {
       const result = await this.attendanceService.checkOut(
         userId,
         new Date(),
-        db,
-        location,
-        latitude,
-        longitude,
-        notes
+        {
+          location,
+          latitude,
+          longitude,
+          notes,
+        },
+        db
       );
 
       if (result.success) {

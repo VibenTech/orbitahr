@@ -1,5 +1,24 @@
 // Role utilities for consistent role handling across the frontend
-export type UserRole = 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE'
+import type { UserRole } from '@worksyncpro/shared-types'
+import { isUserRole } from '@worksyncpro/shared-types'
+
+export type { UserRole }
+
+/** Normalize API/user input to the canonical uppercase `UserRole`. */
+export function toUserRole(role: string | undefined | null): UserRole {
+  const u = (role ?? 'EMPLOYEE').trim().toUpperCase()
+  return isUserRole(u) ? u : 'EMPLOYEE'
+}
+
+/** Compare user role strings case-insensitively after trimming (canonical uppercase). */
+export function userMatchesRoleList(
+  userRole: string | undefined | null,
+  allowed: readonly string[],
+): boolean {
+  if (!allowed.length) return true
+  const u = toUserRole(userRole)
+  return allowed.some((role) => toUserRole(role) === u)
+}
 
 // Role display names
 export const ROLE_DISPLAY_NAMES: Record<UserRole, string> = {
@@ -58,11 +77,11 @@ export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
 
 // Helper functions
 export function getRoleDisplayName(role: string): string {
-  return ROLE_DISPLAY_NAMES[role as UserRole] || role
+  return ROLE_DISPLAY_NAMES[toUserRole(role)]
 }
 
 export function getRoleBadgeColor(role: string): string {
-  return ROLE_BADGE_COLORS[role as UserRole] || ROLE_BADGE_COLORS.EMPLOYEE
+  return ROLE_BADGE_COLORS[toUserRole(role)]
 }
 
 export function hasPermission(userPermissions: string[], permission: string): boolean {
@@ -128,17 +147,18 @@ export const AUTH_ROUTE_ROLES: Record<string, UserRole[]> = {
 
 export function canAccessRoute(userRole: string, route: string): boolean {
   const routePermissions = AUTH_ROUTE_ROLES
+  const role = toUserRole(userRole)
 
   // Check exact route match first
   const allowedRoles = routePermissions[route]
   if (allowedRoles) {
-    return allowedRoles.includes(userRole as UserRole)
+    return allowedRoles.includes(role)
   }
 
   // Check if route starts with any allowed parent route (for dynamic routes)
   for (const [baseRoute, roles] of Object.entries(routePermissions)) {
     if (route.startsWith(baseRoute + "/")) {
-      return roles.includes(userRole as UserRole)
+      return roles.includes(role)
     }
   }
 

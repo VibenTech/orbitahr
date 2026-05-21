@@ -1,4 +1,5 @@
-import { ROLE_NAVIGATION_ITEMS, UserRole, AUTH_ROUTE_ROLES } from '@/lib/role-utils'
+import type { UserRole } from '@worksyncpro/shared-types'
+import { ROLE_NAVIGATION_ITEMS, AUTH_ROUTE_ROLES, toUserRole } from '@/lib/role-utils'
 import {
     BarChart3,
     Briefcase,
@@ -147,11 +148,13 @@ const PUBLIC_ROUTES = ["/", "/login", "/signup", "/pricing", "/features", "/abou
 export function checkRouteAccess(route: string, role: string | null | undefined): boolean {
   if (!role) return false
 
+  const canonical = toUserRole(role)
+
   const allowedRoles = AUTH_ROUTE_ROLES[route]
-  if (allowedRoles) return allowedRoles.includes(role as UserRole)
+  if (allowedRoles) return allowedRoles.includes(canonical)
 
   for (const [baseRoute, roles] of Object.entries(AUTH_ROUTE_ROLES)) {
-    if (route.startsWith(baseRoute + '/')) return roles.includes(role as UserRole)
+    if (route.startsWith(baseRoute + '/')) return roles.includes(canonical)
   }
 
   if (PUBLIC_ROUTES.includes(route)) return true

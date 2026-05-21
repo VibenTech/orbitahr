@@ -2,6 +2,7 @@
 // Supports direct messages and role-guarded group chats
 
 import { type User } from "@/lib/auth"
+import { toUserRole } from "@/lib/role-utils"
 
 export type ConversationType = "direct" | "group"
 
@@ -164,8 +165,8 @@ export function getOrCreateDirectConversation(currentUserId: string, otherUserId
 }
 
 export function canCreateGroup(user: { role: string }): boolean {
-  const r = user.role.toLowerCase()
-  return r === "admin" || r === "manager"
+  const r = toUserRole(user.role)
+  return r === "ADMIN" || r === "MANAGER"
 }
 
 export function createGroup(user: User, name: string, memberIds: string[]): GroupConversation {

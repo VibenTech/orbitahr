@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -52,7 +52,7 @@ import {
 import Link from "next/link"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
 import { useUser } from "@/lib/stores/auth-store"
-import { useEmployees, useEmployee, useDeleteEmployee, useUpdateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeeManagers } from "@/lib/hooks/use-employees"
+import { useEmployeesRollup, deriveEmployeeOrgStats, useEmployee, useDeleteEmployee, useUpdateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeeManagers } from "@/lib/hooks/use-employees"
 import { toast } from "sonner"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 import { apiClient } from "@/lib/api"
@@ -99,8 +99,18 @@ export default function EmployeeProfilePage() {
   const { data: employee, isLoading, error } = useEmployee(employeeId)
   const deleteEmployeeMutation = useDeleteEmployee()
   const updateEmployeeMutation = useUpdateEmployee()
-  const { data: activeAdmins = [] } = useEmployees({ role: 'ADMIN', status: 'active', limit: 200 })
-  const isLastAdmin = employee?.role === 'ADMIN' && activeAdmins.length <= 1
+  const rollupQuery = useEmployeesRollup()
+  const rollupStats = useMemo(
+    () => (rollupQuery.data ? deriveEmployeeOrgStats(rollupQuery.data) : null),
+    [rollupQuery.data],
+  )
+  const adminRollupUnresolved =
+    employee?.role === 'ADMIN' &&
+    (rollupQuery.isLoading || rollupQuery.isError)
+  const isLastAdmin =
+    employee?.role === 'ADMIN' &&
+    rollupStats !== null &&
+    rollupStats.activeAdminCount <= 1
   const { data: departments = [] } = useEmployeeDepartments()
   const { data: positions = [], isLoading: positionsLoading } = useEmployeePositionsByDepartment(formData.departmentId)
   const { data: managers = [] } = useEmployeeManagers()
@@ -532,8 +542,16 @@ export default function EmployeeProfilePage() {
           <Button
             variant="destructive"
             onClick={() => setShowDeleteModal(true)}
-            disabled={deleteEmployeeMutation.isPending || isLastAdmin}
-            title={isLastAdmin ? 'Cannot delete the last admin' : undefined}
+            disabled={deleteEmployeeMutation.isPending || adminRollupUnresolved || isLastAdmin}
+            title={
+              rollupQuery.isLoading && employee?.role === 'ADMIN'
+                ? 'Checking admin count…'
+                : rollupQuery.isError && employee?.role === 'ADMIN'
+                  ? 'Could not verify admin count'
+                  : isLastAdmin
+                    ? 'Cannot delete the last admin'
+                    : undefined
+            }
           >
             {deleteEmployeeMutation.isPending ? (
               <RefreshCw className="mr-2 h-4 w-4 animate-spin" />

@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { HolidayService } from '../services/holidayService';
 import { getDb } from '../utils/getDb';
+import { errorResponse } from '../utils/response';
 
 const holidayService = new HolidayService();
 
@@ -20,7 +21,7 @@ export class HolidayController {
       );
       res.json({ success: true, message: 'Holidays retrieved successfully', data: result.holidays, pagination: result.pagination });
     } catch (error) {
-      res.status(500).json({ success: false, message: 'Failed to retrieve holidays' });
+      res.status(500).json(errorResponse('Failed to retrieve holidays'));
     }
   };
 
@@ -28,12 +29,12 @@ export class HolidayController {
     try {
       const holiday = await holidayService.getHolidayById(req.params['id'] as string, getDb(req));
       if (!holiday) {
-        res.status(404).json({ success: false, message: 'Holiday not found' });
+        res.status(404).json(errorResponse('Holiday not found'));
         return;
       }
       res.json({ success: true, message: 'Holiday retrieved successfully', data: holiday });
     } catch (error) {
-      res.status(500).json({ success: false, message: 'Failed to retrieve holiday' });
+      res.status(500).json(errorResponse('Failed to retrieve holiday'));
     }
   };
 
@@ -47,7 +48,7 @@ export class HolidayController {
       res.status(201).json({ success: true, message: 'Holiday created successfully', data: holiday });
     } catch (error: any) {
       const isValidation = error?.message?.includes('endDate must be');
-      res.status(isValidation ? 400 : 500).json({ success: false, message: isValidation ? error.message : 'Failed to create holiday' });
+      res.status(isValidation ? 400 : 500).json(errorResponse(isValidation ? error.message : 'Failed to create holiday'));
     }
   };
 
@@ -55,13 +56,13 @@ export class HolidayController {
     try {
       const holiday = await holidayService.updateHoliday(req.params['id'] as string, req.body, getDb(req));
       if (!holiday) {
-        res.status(404).json({ success: false, message: 'Holiday not found' });
+        res.status(404).json(errorResponse('Holiday not found'));
         return;
       }
       res.json({ success: true, message: 'Holiday updated successfully', data: holiday });
     } catch (error: any) {
       const isValidation = error?.message?.includes('endDate must be');
-      res.status(isValidation ? 400 : 500).json({ success: false, message: isValidation ? error.message : 'Failed to update holiday' });
+      res.status(isValidation ? 400 : 500).json(errorResponse(isValidation ? error.message : 'Failed to update holiday'));
     }
   };
 
@@ -69,12 +70,12 @@ export class HolidayController {
     try {
       const deleted = await holidayService.deleteHoliday(req.params['id'] as string, getDb(req));
       if (!deleted) {
-        res.status(404).json({ success: false, message: 'Holiday not found' });
+        res.status(404).json(errorResponse('Holiday not found'));
         return;
       }
       res.json({ success: true, message: 'Holiday deleted successfully' });
     } catch (error) {
-      res.status(500).json({ success: false, message: 'Failed to delete holiday' });
+      res.status(500).json(errorResponse('Failed to delete holiday'));
     }
   };
 
@@ -84,7 +85,7 @@ export class HolidayController {
       const holidays = await holidayService.getUpcomingHolidays(limit, getDb(req));
       res.json({ success: true, message: 'Upcoming holidays retrieved successfully', data: holidays });
     } catch (error) {
-      res.status(500).json({ success: false, message: 'Failed to retrieve upcoming holidays' });
+      res.status(500).json(errorResponse('Failed to retrieve upcoming holidays'));
     }
   };
 }

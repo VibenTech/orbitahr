@@ -4,6 +4,7 @@ import { useEffect } from "react"
 import { useRouter, usePathname } from "next/navigation"
 import { useUser, useIsAuthenticated, useIsInitialized, useInitError } from "@/lib/stores/auth-store"
 import { checkRouteAccess } from "@/lib/stores/navigation-store"
+import { userMatchesRoleList } from "@/lib/role-utils"
 import { Card, CardContent } from "@/components/ui/card"
 import { Loader2 } from "lucide-react"
 
@@ -33,7 +34,7 @@ export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) 
       return
     }
 
-    if (user && requiredRole && !requiredRole.includes(user.role)) {
+    if (user && requiredRole && !userMatchesRoleList(user.role, requiredRole)) {
       router.push("/dashboard")
       return
     }
@@ -70,7 +71,7 @@ export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) 
     return null
   }
 
-  if (requiredRole && !requiredRole.includes(user.role)) {
+  if (requiredRole && !userMatchesRoleList(user.role, requiredRole)) {
     return null
   }
 

@@ -63,7 +63,7 @@ interface AssigneeOption {
 interface CreateTaskModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onCreate: (payload: CreateTaskPayload) => void;
+  onCreate: (payload: CreateTaskPayload) => void | Promise<void>;
   statuses: StatusOption[];
   initialStatus?: string;
   isSubmitting?: boolean;
@@ -128,20 +128,26 @@ export function CreateTaskModal({
     }
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!title.trim()) return;
     const apiPriority = priorityOptions?.length
       ? priority
       : toApiPriority(priority as "urgent" | "high" | "normal" | "low");
-    onCreate({
-      title: title.trim(),
-      description: description.trim() || undefined,
-      status: toApiStatus(status),
-      priority: apiPriority,
-      dueDate: dueDate || undefined,
-      tags,
-      assignedUserIds: selectedAssigneeIds.length > 0 ? selectedAssigneeIds : undefined,
-    });
+    try {
+      await Promise.resolve(
+        onCreate({
+          title: title.trim(),
+          description: description.trim() || undefined,
+          status: toApiStatus(status),
+          priority: apiPriority,
+          dueDate: dueDate || undefined,
+          tags,
+          assignedUserIds: selectedAssigneeIds.length > 0 ? selectedAssigneeIds : undefined,
+        }),
+      );
+    } catch {
+      return;
+    }
     setTitle("");
     setDescription("");
     setStatus(statuses[0]?.id || "todo");
@@ -374,7 +380,7 @@ export function CreateTaskModal({
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={!title.trim() || isSubmitting}>
+          <Button onClick={() => void handleSubmit()} disabled={!title.trim() || isSubmitting}>
             <Plus className="h-4 w-4 mr-1" /> Create Task
           </Button>
         </div>

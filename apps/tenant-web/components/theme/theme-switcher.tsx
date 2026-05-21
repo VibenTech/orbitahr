@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import { Palette, Check, Moon, Sun } from 'lucide-react'
 import { themes } from '@/lib/themes'
 import { useTheme } from './theme-provider'
@@ -14,19 +14,28 @@ export function ThemeSwitcher() {
 
   const active = themes.find(t => t.id === theme)
 
+  const closePanel = useCallback(() => {
+    setOpen(false)
+    queueMicrotask(() => triggerRef.current?.focus())
+  }, [])
+
   useEffect(() => {
     if (!open) return
     const down = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+      if (ref.current && !ref.current.contains(e.target as Node)) closePanel()
     }
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); triggerRef.current?.focus() } }
-    document.addEventListener('mousedown', down)
-    document.addEventListener('keydown', key)
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closePanel()
+    }
+    document.addEventListener("mousedown", down)
+    document.addEventListener("keydown", key)
     return () => {
-      document.removeEventListener('mousedown', down)
-      document.removeEventListener('keydown', key)
+      document.removeEventListener("mousedown", down)
+      document.removeEventListener("keydown", key)
     }
-  }, [open])
+  }, [open, closePanel])
+
+  const toggleOpen = () => setOpen((v) => !v)
 
   return (
     <div ref={ref} className="fixed bottom-6 right-6 z-[9999]">
@@ -64,7 +73,10 @@ export function ThemeSwitcher() {
               return (
                 <button
                   key={t.id}
-                  onClick={() => { setTheme(t.id); setOpen(false) }}
+                  onClick={() => {
+                    setTheme(t.id)
+                    closePanel()
+                  }}
                   aria-pressed={isActive}
                   title={t.name}
                   className={[
@@ -113,7 +125,7 @@ export function ThemeSwitcher() {
       {/* Trigger */}
       <button
         ref={triggerRef}
-        onClick={() => setOpen(v => !v)}
+        onClick={() => toggleOpen()}
         aria-label={`Themes — ${active?.name ?? theme}`}
         aria-expanded={open}
         className={[

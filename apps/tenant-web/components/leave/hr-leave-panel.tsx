@@ -169,6 +169,8 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
   const approvedRequests = filteredRequests.filter((req: LeaveRequest) => req.status === 'HR_APPROVED' || req.status === 'APPROVED')
   const rejectedRequests = filteredRequests.filter((req: LeaveRequest) => req.status === 'REJECTED')
 
+  const noRowsDueToFilters = filteredRequests.length === 0 && allLeaveRequests.length > 0
+
   // Get unique departments
   const departments = Array.from(new Set(
     allLeaveRequests.map((req: LeaveRequest) => req.employee?.department?.name).filter(Boolean)
@@ -693,9 +695,13 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
               ) : filteredRequests.length === 0 ? (
                 <div className="text-center py-8">
                   <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No leave requests found</h3>
+                  <h3 className="text-lg font-semibold mb-2">
+                    {noRowsDueToFilters ? "No matching requests" : "No leave requests found"}
+                  </h3>
                   <p className="text-muted-foreground mb-4">
-                    No leave requests match your current filters.
+                    {noRowsDueToFilters
+                      ? "No leave requests match your filters."
+                      : "There are no leave requests to display yet."}
                   </p>
                 </div>
               ) : (
@@ -808,7 +814,11 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                 <div className="text-center py-8">
                   <Clock className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                   <h3 className="text-lg font-semibold mb-2">No pending requests</h3>
-                  <p className="text-muted-foreground">All leave requests have been processed.</p>
+                  <p className="text-muted-foreground">
+                    {noRowsDueToFilters
+                      ? "No leave requests match your filters."
+                      : "All leave requests have been processed."}
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -903,7 +913,11 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                 <div className="text-center py-8">
                   <CheckCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                   <h3 className="text-lg font-semibold mb-2">No approved requests</h3>
-                  <p className="text-muted-foreground">No leave requests have been approved yet.</p>
+                  <p className="text-muted-foreground">
+                    {noRowsDueToFilters
+                      ? "No leave requests match your filters."
+                      : "No leave requests have been approved yet."}
+                  </p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
@@ -985,7 +999,11 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                 <div className="text-center py-8">
                   <XCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                   <h3 className="text-lg font-semibold mb-2">No rejected requests</h3>
-                  <p className="text-muted-foreground">No leave requests have been rejected yet.</p>
+                  <p className="text-muted-foreground">
+                    {noRowsDueToFilters
+                      ? "No leave requests match your filters."
+                      : "No leave requests have been rejected yet."}
+                  </p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">

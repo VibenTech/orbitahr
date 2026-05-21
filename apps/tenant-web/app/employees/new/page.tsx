@@ -14,6 +14,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ArrowLeft, Save, User, Building, MapPin, Users, ChevronRight, ChevronLeft, DollarSign, Clock, RefreshCw, Plus, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { useCreateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeeManagers } from "@/lib/hooks/use-employees"
+import type { UserRole } from "@worksyncpro/shared-types"
+import { getRoleDisplayName } from "@/lib/role-utils"
 import { toast } from "sonner"
 
 interface FormData {
@@ -201,7 +203,7 @@ export default function NewEmployeePage() {
         email: formData.email,
         phone: formData.phone,
         dateOfBirth: formData.dateOfBirth || undefined,
-        role: formData.role as 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE',
+        role: formData.role as UserRole,
         departmentId: formData.departmentId || undefined,
         positionId: formData.positionId || undefined,
         managerId: formData.managerId === "none" ? undefined : formData.managerId || undefined,
@@ -718,7 +720,7 @@ export default function NewEmployeePage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-muted/50 rounded-lg">
                   <div>
                     <span className="text-sm font-medium text-muted-foreground">Role:</span>
-                    <p className="font-medium capitalize">{formData.role?.toLowerCase()}</p>
+                    <p className="font-medium">{getRoleDisplayName(formData.role)}</p>
                   </div>
                   <div>
                     <span className="text-sm font-medium text-muted-foreground">Department:</span>

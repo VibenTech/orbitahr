@@ -3,18 +3,21 @@ import { Prisma } from '@prisma/tenant-client';
 import { PayrollService } from '../services/payrollService';
 
 function makeDb(overrides: Record<string, any> = {}) {
-  return {
+  const db: Record<string, any> = {
     user: {
       findFirst: mock(async () => ({ id: 'user-1', role: 'EMPLOYEE', isActive: true })),
       findMany: mock(async () => []),
+      count: mock(async () => 0),
     },
     payroll: {
       findUnique: mock(async () => null),
       findFirst: mock(async () => null),
       create: mock(async ({ data }: any) => ({ id: 'payroll-1', ...data })),
+      createMany: mock(async () => ({ count: 1 })),
       findMany: mock(async () => []),
       count: mock(async () => 0),
       update: mock(async ({ data }: any) => ({ id: 'payroll-1', ...data })),
+      updateMany: mock(async () => ({ count: 0 })),
     },
     salaryAllowance: {
       findMany: mock(async () => []),
@@ -23,7 +26,11 @@ function makeDb(overrides: Record<string, any> = {}) {
       findUnique: mock(async () => null),
     },
     ...overrides,
-  } as any;
+  };
+
+  db.$transaction = mock(async (fn: (tx: unknown) => Promise<unknown>) => fn(db));
+
+  return db as any;
 }
 
 const service = new PayrollService();
@@ -125,12 +132,13 @@ describe('PayrollService.generatePayrollsForCompany', () => {
     const db = makeDb({
       user: {
         ...makeDb().user,
+        count: mock(async () => 0),
         findMany: mock(async () => []),
       },
     });
     const result = await service.generatePayrollsForCompany(db);
     expect(result.success).toBe(false);
-    expect(result.message).toMatch(/No employees/i);
+    expect(result.message).toMatch(/No employees found to generate payrolls/i);
   });
 
   it('creates payroll rows for employees missing a row for the period', async () => {
@@ -144,21 +152,39 @@ describe('PayrollService.generatePayrollsForCompany', () => {
       position: null,
       department: null,
     };
-    const create = mock(async ({ data }: any) => ({ id: 'p-new', ...data }));
+    const createMany = mock(async () => ({ count: 1 }));
     const db = makeDb({
       user: {
         ...makeDb().user,
+        count: mock(async () => 1),
         findMany: mock(async () => [employee]),
       },
       payroll: {
         ...makeDb().payroll,
-        findMany: mock(async () => []),
-        create,
+        findMany: mock(async ({ where }: any) => {
+          const userIdIn = where?.userId?.in ?? [];
+          if (Array.isArray(userIdIn) && userIdIn.includes('e1')) {
+            return [
+              {
+                id: 'p-new',
+                userId: 'e1',
+                month: where.month,
+                year: where.year,
+                baseSalary: new Prisma.Decimal(5000),
+                allowances: new Prisma.Decimal(0),
+                deductions: new Prisma.Decimal(0),
+                netSalary: new Prisma.Decimal(5000),
+              },
+            ];
+          }
+          return [];
+        }),
+        createMany,
       },
     });
     const result = await service.generatePayrollsForCompany(db);
     expect(result.success).toBe(true);
-    expect(create).toHaveBeenCalled();
+    expect(createMany).toHaveBeenCalled();
     expect((result as any).data.generated).toBe(1);
   });
 });

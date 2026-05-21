@@ -166,8 +166,16 @@ export class NotificationController {
 
     interval = setInterval(async () => { await send(); resetInactivity(); }, 25_000);
 
-    const cleanup = () => { clearInterval(interval); clearTimeout(inactivityTimer); };
-    req.on('close', cleanup);
+    let cleanedUp = false;
+    const cleanup = () => {
+      if (cleanedUp) return;
+      cleanedUp = true;
+      clearInterval(interval);
+      clearTimeout(inactivityTimer);
+    };
+    req.once('close', cleanup);
+    /** `finish` emits when this response finishes; paired with `close` guards abrupt disconnect paths (API-007). */
     res.on('finish', cleanup);
+    res.once('close', cleanup);
   };
 }

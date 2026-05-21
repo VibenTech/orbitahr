@@ -205,12 +205,14 @@ describe('OnboardingService.toggleTask — process auto-complete', () => {
     expect(result.success).toBe(true);
     // Process should be marked COMPLETED
     expect(processUpdate).toHaveBeenCalled();
-    const processUpdateCall = processUpdate.mock.calls[0][0];
-    expect(processUpdateCall.data.status).toBe('COMPLETED');
+    const processUpdateCall = processUpdate.mock.calls.at(0)?.[0];
+    expect(processUpdateCall).toBeDefined();
+    expect(processUpdateCall!.data.status).toBe('COMPLETED');
     // Employee should be marked as fully onboarded
     expect(userUpdate).toHaveBeenCalled();
-    const userUpdateCall = userUpdate.mock.calls[0][0];
-    expect(userUpdateCall.data.isOnboarded).toBe(true);
+    const userUpdateCall = userUpdate.mock.calls.at(0)?.[0];
+    expect(userUpdateCall).toBeDefined();
+    expect(userUpdateCall!.data.isOnboarded).toBe(true);
   });
 
   it('does NOT auto-complete when some tasks remain incomplete', async () => {

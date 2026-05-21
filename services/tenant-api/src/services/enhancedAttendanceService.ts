@@ -1,6 +1,28 @@
 import type { PrismaClient, Attendance, AttendanceStatus } from '@prisma/tenant-client'
 import { AttendanceRulesService } from './attendanceRulesService'
 
+/** Optional payload for check-in; keeps `db` as the final required argument (repo convention). */
+export type EnhancedAttendanceCheckInOptions = {
+  location?: string
+  latitude?: number
+  longitude?: number
+  notes?: string
+  locationValidation?: {
+    isValid: boolean
+    isWithinRadius: boolean
+    distance: number
+    reason: string
+    requiresApproval: boolean
+  }
+}
+
+export type EnhancedAttendanceCheckOutOptions = {
+  location?: string
+  latitude?: number
+  longitude?: number
+  notes?: string
+}
+
 export class EnhancedAttendanceService {
   private rulesService: AttendanceRulesService
 
@@ -13,24 +35,15 @@ export class EnhancedAttendanceService {
     userId: string,
 
     checkInTime: Date,
-    location?: string,
-    latitude?: number,
-    longitude?: number,
-    notes?: string,
-    locationValidation?: {
-      isValid: boolean
-      isWithinRadius: boolean
-      distance: number
-      reason: string
-      requiresApproval: boolean
-    },
-    db?: PrismaClient
+    opts: EnhancedAttendanceCheckInOptions = {},
+    db: PrismaClient
   ): Promise<{
     success: boolean
     attendance?: Attendance
     validation?: any
     message: string
   }> {
+    const { location, latitude, longitude, notes } = opts
     try {
       // Get attendance rules, auto-creating defaults if none exist yet
       let rules = await this.rulesService.getAttendanceRules(db)
@@ -166,11 +179,8 @@ export class EnhancedAttendanceService {
     userId: string,
 
     checkOutTime: Date,
-    db: PrismaClient,
-    location?: string,
-    latitude?: number,
-    longitude?: number,
-    notes?: string
+    opts: EnhancedAttendanceCheckOutOptions = {},
+    db: PrismaClient
   ): Promise<{
     success: boolean
     attendance?: Attendance
@@ -178,6 +188,7 @@ export class EnhancedAttendanceService {
     overtimeCalculation?: any
     message: string
   }> {
+    const { location, latitude, longitude, notes } = opts
     try {
       // Get attendance rules, auto-creating defaults if none exist yet
       let rules = await this.rulesService.getAttendanceRules(db)

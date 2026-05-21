@@ -1,6 +1,7 @@
 import { Resend } from 'resend';
 import { ensureResendSuccess } from '../lib/resend-result';
 import { config } from '../config/server';
+import { logApiError, logWarn } from '../lib/logger';
 import {
   renderAssetAssignedEmail,
   renderInterviewScheduledEmail,
@@ -27,8 +28,9 @@ class EmailService {
   }
 
   private async send(to: string, subject: string, html: string): Promise<void> {
-    const MAX_ATTEMPTS = 3;
-    const BASE_DELAY_MS = 2_000;
+    /** Initial try + three retries ≈ 2s, 4s, 8s between attempts (API-010). */
+    const MAX_ATTEMPTS = 4;
+    const RETRY_DELAY_MS = [2_000, 4_000, 8_000] as const;
     let lastError: unknown;
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
@@ -49,14 +51,18 @@ class EmailService {
         // Only retry on non-validation errors (avoid retrying bad email addresses)
         const isTransient = !(err instanceof Error && err.message.includes('validation'));
         if (!isLastAttempt && isTransient) {
-          const delay = BASE_DELAY_MS * Math.pow(2, attempt - 1); // 2s, 4s, 8s
-          console.warn(`[emailService] Attempt ${attempt} failed, retrying in ${delay}ms:`, (err as Error).message);
+          const delay = RETRY_DELAY_MS[attempt - 1] ?? 8_000;
+          logWarn(undefined, 'emailService.sendRetry', {
+            attempt,
+            delayMs: delay,
+            message: err instanceof Error ? err.message : String(err),
+          });
           await new Promise((resolve) => setTimeout(resolve, delay));
         }
       }
     }
 
-    console.error('[emailService] All retry attempts exhausted. Failed to send email:', lastError);
+    logApiError(undefined, 'emailService.sendExhausted', lastError);
     throw lastError;
   }
 

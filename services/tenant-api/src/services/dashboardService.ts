@@ -90,11 +90,32 @@ export class DashboardService {
 
       const today = new Date(); today.setHours(0, 0, 0, 0);
       const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
-      const todaysAttendanceRows = await db.attendance.findMany({
-        where: { checkIn: { gte: today, lt: tomorrow } },
-        select: { userId: true },
-      });
-      const uniqueAttendeesToday = new Set(todaysAttendanceRows.map((r) => r.userId)).size;
+
+      // Single round-trip: super-aggregate row (GROUPING = 1) = distinct attendees today;
+      // detail rows = per-department DISTINCT user counts — avoids parallel queries + avoids in-app merges (PERF-007).
+      type DeptPresentAggRow = {
+        departmentId: string | null;
+        present: bigint;
+        dept_grouping: number;
+      };
+      const deptPresentRows = await db.$queryRaw<DeptPresentAggRow[]>`
+        SELECT u."departmentId",
+               COUNT(DISTINCT a."userId")::bigint AS present,
+               GROUPING(u."departmentId") AS dept_grouping
+        FROM attendance a
+        INNER JOIN users u ON u.id = a."userId"
+        WHERE a."checkIn" >= ${today} AND a."checkIn" < ${tomorrow}
+        GROUP BY GROUPING SETS ((), (u."departmentId"))
+      `;
+
+      let uniqueAttendeesToday = 0;
+      const presentTodayByDept = new Map<string | null, number>();
+      for (const row of deptPresentRows) {
+        const n = Number(row.present);
+        if (Number(row.dept_grouping) === 1) uniqueAttendeesToday = n;
+        else presentTodayByDept.set(row.departmentId, n);
+      }
+
       const attendanceRate =
         totalEmployees > 0 ? Math.round((uniqueAttendeesToday / totalEmployees) * 100) : 0;
 
@@ -121,21 +142,6 @@ export class DashboardService {
         },
         orderBy: { name: 'asc' },
       });
-
-      const attendeeIds = [...new Set(todaysAttendanceRows.map((r) => r.userId))];
-      const attendees =
-        attendeeIds.length === 0
-          ? []
-          : await db.user.findMany({
-              where: { id: { in: attendeeIds } },
-              select: { id: true, departmentId: true },
-            });
-      const deptIdByUserId = new Map(attendees.map((u) => [u.id, u.departmentId] as const));
-      const presentTodayByDept = new Map<string | null, number>();
-      for (const row of todaysAttendanceRows) {
-        const deptId = deptIdByUserId.get(row.userId) ?? null;
-        presentTodayByDept.set(deptId, (presentTodayByDept.get(deptId) ?? 0) + 1);
-      }
 
       const departmentStats = departments.map((department) => {
         const presentToday = presentTodayByDept.get(department.id) ?? 0;

@@ -47,8 +47,12 @@ export class CommunicationController {
     try {
       const userId = req.user!.userId;
       const peerId = req.params['peerId'] as string;
-      const page = parseInt((req.query['page'] as string) ?? '1');
-      const limit = parseInt((req.query['limit'] as string) ?? '20');
+      const parsedPage = parseInt(String(req.query['page'] ?? '1'), 10);
+      const parsedLimit = parseInt(String(req.query['limit'] ?? '20'), 10);
+      const page = Number.isFinite(parsedPage) ? Math.max(1, parsedPage) : 1;
+      const limit = Number.isFinite(parsedLimit)
+        ? Math.min(100, Math.max(1, parsedLimit))
+        : 20;
 
       const result = await communicationService.getDirectMessages(userId, peerId, page, limit, getDb(req));
       return res.status(200).json(successResponse(result.data, result.message, result.pagination));
@@ -123,8 +127,12 @@ export class CommunicationController {
     try {
       const userId = req.user!.userId;
       const groupId = req.params['groupId'] as string;
-      const page = parseInt((req.query['page'] as string) ?? '1');
-      const limit = parseInt((req.query['limit'] as string) ?? '20');
+      const parsedPage = parseInt(String(req.query['page'] ?? '1'), 10);
+      const parsedLimit = parseInt(String(req.query['limit'] ?? '20'), 10);
+      const page = Number.isFinite(parsedPage) ? Math.max(1, parsedPage) : 1;
+      const limit = Number.isFinite(parsedLimit)
+        ? Math.min(100, Math.max(1, parsedLimit))
+        : 20;
 
       const result = await communicationService.getGroupMessages(groupId, userId, page, limit, getDb(req));
       if (!result.success) return res.status(403).json(errorResponse(result.message));
@@ -183,7 +191,9 @@ export class CommunicationController {
       const actorId = req.user!.userId;
       const result = await communicationService.ensureDepartmentChannel(departmentId, actorId, getDb(req));
       if (!result.success) return res.status(400).json(errorResponse(result.message));
-      return res.status(200).json(successResponse(result.data, result.message));
+      const created =
+        typeof result.message === 'string' && result.message.endsWith(' created');
+      return res.status(created ? 201 : 200).json(successResponse(result.data, result.message));
     } catch (error) {
       console.error('ensureDepartmentChannel:', error);
       return res.status(500).json(errorResponse('Internal server error'));
@@ -196,7 +206,9 @@ export class CommunicationController {
       const actorId = req.user!.userId;
       const result = await communicationService.ensureProjectChannel(projectId, actorId, getDb(req));
       if (!result.success) return res.status(400).json(errorResponse(result.message));
-      return res.status(200).json(successResponse(result.data, result.message));
+      const created =
+        typeof result.message === 'string' && result.message.endsWith(' created');
+      return res.status(created ? 201 : 200).json(successResponse(result.data, result.message));
     } catch (error) {
       console.error('ensureProjectChannel:', error);
       return res.status(500).json(errorResponse('Internal server error'));

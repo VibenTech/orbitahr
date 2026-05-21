@@ -20,10 +20,10 @@ import {
   MessageSquare,
   TrendingUp
 } from "lucide-react"
-import { useApproveLeaveRequest, useRejectLeaveRequest } from "@/lib/hooks/use-leave"
+import { useApproveLeaveRequest, useRejectLeaveRequest, leaveKeys } from "@/lib/hooks/use-leave"
 import { useUser } from "@/lib/stores/auth-store"
 import { apiClient } from "@/lib/api"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 interface LeaveRequest {
@@ -100,6 +100,7 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
   const [isRejecting, setIsRejecting] = useState(false)
 
   const user = useUser()
+  const queryClient = useQueryClient()
   const approveMutation = useApproveLeaveRequest()
   const rejectMutation = useRejectLeaveRequest()
 
@@ -234,6 +235,8 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
         comments: comments.trim() || undefined,
       })
       setComments("")
+      // Refetch the leave list so it reflects the new status before closing the modal
+      await queryClient.refetchQueries({ queryKey: leaveKeys.requests() })
       onClose()
     } catch {
       /* Mutation onError also toasts — keep swallow so dialog stays open */
@@ -257,6 +260,8 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
         rejectionReason: rejectionReason.trim(),
       })
       setRejectionReason("")
+      // Refetch the leave list so it reflects the new status before closing the modal
+      await queryClient.refetchQueries({ queryKey: leaveKeys.requests() })
       onClose()
     } catch {
       /* Mutation onError also toasts */

@@ -3,7 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { config } from '../config/server';
 import { UserRole, type JWTPayload } from '../types';
-import { getDb as getTenantDbFromRequest } from '../utils/getDb';
+import { getDb } from '../utils/getDb';
 
 // Extend Express Request to carry permissions
 declare global {
@@ -14,9 +14,6 @@ declare global {
   }
 }
 
-function getDb(req: Request): PrismaClient {
-  return getTenantDbFromRequest(req);
-}
 
 function isJwtPayloadShape(raw: unknown): raw is JWTPayload {
   if (raw === null || typeof raw !== 'object') return false;

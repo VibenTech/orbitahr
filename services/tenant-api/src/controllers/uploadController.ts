@@ -1,6 +1,5 @@
 import path from 'path';
 import type { Request, Response } from 'express';
-import type { PrismaClient } from '@prisma/tenant-client';
 import type { Readable } from 'node:stream';
 import { storageService, type FileCategory } from '../services/storageService';
 import { publicServerErrorMessage } from '../utils/publicError';
@@ -180,7 +179,7 @@ export class UploadController {
   }
 
   private async linkToEntity(
-    db: PrismaClient,
+    db: ReturnType<typeof getDb>,
     entityType: string,
     entityId: string,
     category: FileCategory,

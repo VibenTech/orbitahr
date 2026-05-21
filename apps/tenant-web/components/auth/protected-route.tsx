@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useAuthStore } from "@/lib/stores/auth-store"
+import { userMatchesRoleList } from "@/lib/role-utils"
 
 interface ProtectedRouteProps {
   children: React.ReactNode
@@ -29,10 +30,7 @@ export function ProtectedRoute({
 
     // Check if user has required role
     if (requiredRole.length > 0) {
-      const userRole = user.role?.toLowerCase()
-      const hasRequiredRole = requiredRole.some(role => 
-        role.toLowerCase() === userRole
-      )
+      const hasRequiredRole = userMatchesRoleList(user.role, requiredRole)
       
       if (!hasRequiredRole) {
         router.push("/unauthorized")

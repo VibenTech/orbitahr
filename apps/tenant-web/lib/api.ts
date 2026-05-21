@@ -5,6 +5,7 @@
 // from an httpOnly cookie) and X-Tenant-Slug (derived from subdomain or a
 // server-set cookie) before forwarding to tenant-api. The browser never sees
 // the backend URL, the token, or the slug.
+import type { UserRole } from '@worksyncpro/shared-types'
 import { redirectToLogin } from './auth-redirect';
 
 export interface ApiResponse<T = any> {
@@ -35,7 +36,7 @@ export interface User {
   email: string;
   firstName: string;
   lastName: string;
-  role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
+  role: UserRole;
   permissions: string[];
   avatar?: string;
   avatarUrl?: string;
@@ -115,7 +116,7 @@ export interface RegisterRequest {
   password: string;
   firstName: string;
   lastName: string;
-  role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
+  role: UserRole;
   departmentId?: string;
   positionId?: string;
   phone?: string;
@@ -158,7 +159,7 @@ export interface SortQuery {
 export interface FilterQuery {
   search?: string;
   status?: string;
-  role?: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
+  role?: UserRole;
   departmentId?: string;
   projectId?: string;
   userId?: string;

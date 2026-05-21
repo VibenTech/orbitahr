@@ -529,7 +529,7 @@ export class LeaveController {
       const year = parseInt(req.body.year) || new Date().getFullYear();
 
       const data = await this.holidayService.createRecurringHolidays(year, getDb(req));
-      res.status(200).json(successResponse(data, `Recurring holidays ensured for ${year}`));
+      res.status(201).json(successResponse(data, `Recurring holidays ensured for ${year}`));
     } catch (error) {
       console.error('Create recurring holidays controller error:', error);
       res.status(500).json(errorResponse('Internal server error'));

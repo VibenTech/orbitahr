@@ -302,8 +302,8 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
         priorityOptions={priorityOptions}
         availableAssignees={availableAssignees}
         isSubmitting={createTask.isPending}
-        onCreate={(payload) => {
-          createTask.mutate({
+        onCreate={async (payload) => {
+          await createTask.mutateAsync({
             title: payload.title,
             description: payload.description,
             status: payload.status,

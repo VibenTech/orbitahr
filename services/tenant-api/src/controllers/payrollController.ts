@@ -125,19 +125,22 @@ export class PayrollController {
       }
 
       // Role-based access control
+      // result.data is Payroll base type; service includes user relation at runtime
+      const payrollData = result.data as any;
+
       if (userRole === 'HR' || userRole === 'ADMIN') {
         return res.status(200).json(successResponse(result.data, result.message));
       }
 
       if (userRole === 'EMPLOYEE') {
-        if (result.data.userId !== currentUserId) {
+        if (payrollData.userId !== currentUserId) {
           return res.status(403).json(errorResponse('Access denied'));
         }
         return res.status(200).json(successResponse(result.data, result.message));
       }
 
       if (userRole === 'MANAGER') {
-        if (result.data.user?.managerId !== currentUserId) {
+        if (payrollData.user?.managerId !== currentUserId) {
           return res.status(403).json(errorResponse('Access denied'));
         }
         return res.status(200).json(successResponse(result.data, result.message));
@@ -346,7 +349,7 @@ export class PayrollController {
         return res.status(400).json(errorResponse(result.message));
       }
 
-      return res.status(200).json(successResponse(result.data, result.message));
+      return res.status(201).json(successResponse(result.data, result.message));
     } catch (error) {
       logApiError(req, 'payroll.generatePayrolls', error);
       return res.status(500).json(errorResponse('Internal server error', undefined, req));
@@ -394,7 +397,8 @@ export class PayrollController {
         return res.status(404).json(errorResponse(result.message));
       }
 
-      const payroll = result.data;
+      // Service includes user relation at runtime; cast to any to access joined fields
+      const payroll = result.data as any;
 
       if (!payroll.user) {
         return res.status(400).json(errorResponse('Payroll user data not found'));
@@ -418,10 +422,10 @@ export class PayrollController {
         position: payroll.user?.position?.title ?? null,
         month: payroll.month,
         year: payroll.year,
-        baseSalary: payroll.baseSalary,
-        allowances: payroll.allowances ?? 0,
-        deductions: payroll.deductions ?? 0,
-        netSalary: payroll.netSalary,
+        baseSalary: Number(payroll.baseSalary),
+        allowances: Number(payroll.allowances ?? 0),
+        deductions: Number(payroll.deductions ?? 0),
+        netSalary: Number(payroll.netSalary),
         status: payroll.status,
         payDate: payroll.payDate ? new Date(payroll.payDate) : null,
         currency,

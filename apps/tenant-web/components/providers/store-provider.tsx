@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useUser, useIsInitialized, useInitialize, useAuthStore, useRefreshPermissions } from '@/lib/stores/auth-store'
 import { useSetUserRole } from '@/lib/stores/navigation-store'
-import { UserRole } from '@/lib/role-utils'
+import { toUserRole } from '@/lib/role-utils'
 import { BrandSpinner } from '@/components/ui/brand-spinner'
 
 interface StoreProviderProps {
@@ -53,7 +53,7 @@ export function StoreProvider({ children }: StoreProviderProps) {
   // Update navigation store when user changes
   useEffect(() => {
     if (user && user.role) {
-      setUserRole(user.role as UserRole)
+      setUserRole(toUserRole(user.role))
     }
   }, [user?.role, setUserRole])
 

@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import { body, param, query } from 'express-validator';
+import { body, param } from 'express-validator';
 import { CommunicationController } from '../controllers/communicationController';
 import { authenticateToken } from '../middleware/auth';
-import { validateRequest } from '../middleware/validation';
+import { validatePagination, validateRequest } from '../middleware/validation';
 
 const router = Router();
 const communicationController = new CommunicationController();
@@ -22,9 +22,7 @@ router.patch(
 router.get(
   '/messages/direct/:peerId',
   param('peerId').notEmpty().withMessage('Peer user ID is required'),
-  query('page').optional().isInt({ min: 1 }),
-  query('limit').optional().isInt({ min: 1, max: 100 }),
-  validateRequest,
+  ...validatePagination,
   communicationController.getDirectMessages.bind(communicationController),
 );
 
@@ -80,9 +78,7 @@ router.post(
 router.get(
   '/groups/:groupId/messages',
   param('groupId').notEmpty().withMessage('Group ID is required'),
-  query('page').optional().isInt({ min: 1 }),
-  query('limit').optional().isInt({ min: 1, max: 100 }),
-  validateRequest,
+  ...validatePagination,
   communicationController.getGroupMessages.bind(communicationController),
 );
 

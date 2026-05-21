@@ -13,7 +13,8 @@ import {
   InterviewStatus,
 } from '@prisma/tenant-client';
 import type { PrismaClient } from '@prisma/tenant-client';
-import type { TenantContext } from '@worksyncpro/shared-types';
+import type { ApiResponse, PaginatedResponse, TenantContext } from '@worksyncpro/shared-types';
+export type { ApiResponse, PaginatedResponse };
 
 // Re-export Prisma enums
 export {
@@ -54,24 +55,6 @@ export interface AuthenticatedRequest extends Request {
   tenant?: TenantContext;
 }
 
-// API response shapes
-export interface ApiResponse<T = unknown> {
-  success: boolean;
-  message: string;
-  data?: T;
-  error?: string;
-  /** Echoed from X-Request-Id for client ↔ ops correlation on failures. */
-  requestId?: string;
-}
-
-export interface PaginatedResponse<T> extends ApiResponse<T[]> {
-  pagination: {
-    page: number;
-    limit: number;
-    total: number;
-    totalPages: number;
-  };
-}
 
 // Auth types
 export interface LoginRequest {

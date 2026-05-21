@@ -36,7 +36,7 @@ export class AnalyticsController {
       await exportService.exportAnalyticsReport(format, res, getDb(req));
     } catch (e) {
       if (!res.headersSent) {
-        res.status(500).json({ success: false, message: 'Export failed' });
+        res.status(500).json(errorResponse('Export failed'));
       }
     }
   };

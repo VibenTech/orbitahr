@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useRef, useMemo } from "react"
+import { useVirtualizer } from "@tanstack/react-virtual"
 import { useDebounce } from "@/lib/hooks/use-debounce"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -9,7 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,7 +24,8 @@ import {
 import { Search, Plus, Filter, Users, Building, Mail, Phone, RefreshCw, TrendingUp, Calendar, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { useUser } from "@/lib/stores/auth-store"
-import { useEmployeeList, useEmployeeDepartments, useEmployeeStats, useDeleteEmployee, useEmployees } from "@/lib/hooks/use-employees"
+import { useEmployeeList, useEmployeeDepartments, useEmployeesRollup, deriveEmployeeOrgStats, useDeleteEmployee } from "@/lib/hooks/use-employees"
+import { getRoleBadgeColor } from "@/lib/role-utils"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 
 export default function EmployeesPage() {
@@ -36,22 +38,71 @@ export default function EmployeesPage() {
   const [currentPage, setCurrentPage] = useState(1)
   const [employeeToDelete, setEmployeeToDelete] = useState<{ id: string; name: string } | null>(null)
 
-  // React Query hooks
-  const { data: empPage, isLoading: employeesLoading, error: employeesError } = useEmployeeList({
-    page: currentPage,
-    limit: 10,
-    ...(selectedDepartment !== "all" && { department: selectedDepartment }),
-    ...(selectedRole !== "all" && { role: selectedRole }),
-    ...(selectedStatus !== "all" && { status: selectedStatus }),
-    ...(debouncedSearch && { search: debouncedSearch })
-  })
-  const employees = empPage?.employees ?? []
-  const pagination = empPage?.pagination
+  const pageSize = 10
+
+  const filtersDefault =
+    debouncedSearch === "" &&
+    selectedDepartment === "all" &&
+    selectedRole === "all" &&
+    selectedStatus === "all"
+
+  const rollupQuery = useEmployeesRollup()
+
+  const stats = useMemo(
+    () => (rollupQuery.data ? deriveEmployeeOrgStats(rollupQuery.data) : undefined),
+    [rollupQuery.data],
+  )
+
+  const filteredListQuery = useEmployeeList(
+    {
+      page: currentPage,
+      limit: pageSize,
+      ...(selectedDepartment !== "all" && { department: selectedDepartment }),
+      ...(selectedRole !== "all" && { role: selectedRole }),
+      ...(selectedStatus !== "all" && { status: selectedStatus }),
+      ...(debouncedSearch && { search: debouncedSearch }),
+    },
+    { enabled: !filtersDefault },
+  )
+
+  const employees = useMemo(() => {
+    if (!filtersDefault) return filteredListQuery.data?.employees ?? []
+    const all = rollupQuery.data
+    if (!all) return []
+    const start = (currentPage - 1) * pageSize
+    return all.slice(start, start + pageSize)
+  }, [filtersDefault, filteredListQuery.data, rollupQuery.data, currentPage, pageSize])
+
+  const pagination = useMemo(() => {
+    if (!filtersDefault) return filteredListQuery.data?.pagination ?? null
+    const all = rollupQuery.data
+    if (!all) return null
+    const total = all.length
+    return {
+      total,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      page: currentPage,
+      limit: pageSize,
+    }
+  }, [filtersDefault, filteredListQuery.data, rollupQuery.data, currentPage, pageSize])
+
+  const employeesLoading = filtersDefault ? rollupQuery.isLoading : filteredListQuery.isLoading
+  const employeesError = filtersDefault ? rollupQuery.error : filteredListQuery.error
+  const refetchEmployees = () =>
+    void (filtersDefault ? rollupQuery.refetch() : filteredListQuery.refetch())
 
   const { data: departments = [], isLoading: departmentsLoading } = useEmployeeDepartments()
-  const { data: stats, isLoading: statsLoading } = useEmployeeStats()
   const deleteEmployeeMutation = useDeleteEmployee()
-  const { data: activeAdmins = [] } = useEmployees({ role: 'ADMIN', status: 'active', limit: 200 })
+
+  const activeAdminCount = stats?.activeAdminCount ?? 0
+
+  const tableScrollRef = useRef<HTMLDivElement>(null)
+  const rowVirtualizer = useVirtualizer({
+    count: employees.length,
+    getScrollElement: () => tableScrollRef.current,
+    estimateSize: () => 64,
+    overscan: 8,
+  })
 
   // Handle employee deletion
   const handleDeleteEmployee = (employeeId: string, employeeName: string) => {
@@ -96,18 +147,7 @@ export default function EmployeesPage() {
     setCurrentPage(1)
   }
 
-  // Get role badge color
-  const getRoleBadgeColor = (role: string) => {
-    switch (role) {
-      case 'ADMIN': return 'bg-red-100 text-red-800'
-      case 'MANAGER': return 'bg-blue-100 text-blue-800'
-      case 'HR': return 'bg-green-100 text-green-800'
-      case 'EMPLOYEE': return 'bg-gray-100 text-gray-800'
-      default: return 'bg-gray-100 text-gray-800'
-    }
-  }
-
-  // Get status badge color
+  // Role badge colors: shared `getRoleBadgeColor` from role-utils (canonical UserRole)
   const getStatusBadgeColor = (isActive: boolean) => {
     return isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
   }
@@ -144,6 +184,10 @@ export default function EmployeesPage() {
           <div className="text-red-500 text-lg">Failed to load employees</div>
           <p className="text-muted-foreground">{employeesError.message}</p>
           <p className="text-sm text-muted-foreground">Please try refreshing the page or contact support if the issue persists.</p>
+          <Button onClick={() => void refetchEmployees()}>
+            <RefreshCw className="mr-2 h-4 w-4" />
+            Retry
+          </Button>
         </div>
       </div>
     )
@@ -359,117 +403,136 @@ export default function EmployeesPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Employee</TableHead>
-                    <TableHead>Role</TableHead>
-                    <TableHead>Employment</TableHead>
-                    <TableHead>Department</TableHead>
-                    <TableHead>Contact</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Hire Date</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {employees.map((employee) => (
-                    <TableRow key={employee.id}>
-                      <TableCell>
-                        <div className="flex items-center space-x-3">
-                          <Avatar className="h-8 w-8">
-                            <AvatarImage src={employee.avatar} alt={`${employee.firstName} ${employee.lastName} avatar`} />
-                            <AvatarFallback>
-                              {employee.firstName[0]}{employee.lastName[0]}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div>
-                            <div className="font-medium">
-                              {employee.firstName} {employee.lastName}
-                            </div>
-                            <div className="text-sm text-muted-foreground">
-                              {employee.position?.title || 'No position'}
-                            </div>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge className={getRoleBadgeColor(employee.role)}>
-                          {employee.role}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <EmploymentTypeBadge type={(employee as { employmentType?: string }).employmentType} />
-                      </TableCell>
-                      <TableCell>
-                        {employee.department?.name || 'No department'}
-                      </TableCell>
-                      <TableCell>
-                        <div className="space-y-1">
-                          <div className="flex items-center text-sm">
-                            <Mail className="h-3 w-3 mr-1" />
-                            {employee.email}
-                          </div>
-                          {employee.phone && (
-                            <div className="flex items-center text-sm text-muted-foreground">
-                              <Phone className="h-3 w-3 mr-1" />
-                              {employee.phone}
-                            </div>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge className={getStatusBadgeColor(employee.isActive)}>
-                          {employee.isActive ? 'Active' : 'Inactive'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {new Date(employee.hireDate).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end space-x-2">
-                          <Link href={`/employees/${employee.id}`}>
-                            <Button variant="outline" size="sm">
-                              View
-                            </Button>
-                          </Link>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-destructive hover:text-destructive"
-                            onClick={() => handleDeleteEmployee(employee.id, `${employee.firstName} ${employee.lastName}`)}
-                            disabled={
-                              deleteEmployeeMutation.isPending ||
-                              employee.id === user?.id ||
-                              (employee.role === 'ADMIN' && activeAdmins.length <= 1)
-                            }
-                            title={
-                              employee.id === user?.id
-                                ? 'You cannot delete your own account'
-                                : employee.role === 'ADMIN' && activeAdmins.length <= 1
-                                  ? 'Cannot delete the last admin'
-                                  : undefined
-                            }
-                            aria-label={
-                              employee.id === user?.id
-                                ? 'You cannot delete your own account'
-                                : employee.role === 'ADMIN' && activeAdmins.length <= 1
-                                  ? 'Cannot delete the last admin'
-                                  : `Delete employee ${employee.firstName} ${employee.lastName}`
-                            }
-                          >
-                            {deleteEmployeeMutation.isPending && employeeToDelete?.id === employee.id ? (
-                              <RefreshCw className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <Trash2 className="h-4 w-4" />
-                            )}
-                          </Button>
-                        </div>
-                      </TableCell>
+              <div
+                ref={tableScrollRef}
+                className="relative max-h-[min(70vh,560px)] overflow-auto rounded-md border"
+              >
+                <table className="w-full min-w-[1000px] caption-bottom text-sm">
+                  <TableHeader className="sticky top-0 z-10 bg-background shadow-sm [&_tr]:border-b">
+                    <TableRow className="flex w-full">
+                      <TableHead className="flex-[2] min-w-[200px]">Employee</TableHead>
+                      <TableHead className="flex w-[100px] shrink-0">Role</TableHead>
+                      <TableHead className="flex w-[120px] shrink-0">Employment</TableHead>
+                      <TableHead className="flex min-w-[120px] flex-1">Department</TableHead>
+                      <TableHead className="flex min-w-[180px] flex-1">Contact</TableHead>
+                      <TableHead className="flex w-[88px] shrink-0">Status</TableHead>
+                      <TableHead className="flex w-[100px] shrink-0">Hire Date</TableHead>
+                      <TableHead className="flex w-[160px] shrink-0 justify-end text-right">Actions</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody
+                    className="relative [&_tr]:border-b"
+                    style={{ height: rowVirtualizer.getTotalSize(), display: 'block' }}
+                  >
+                    {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+                      const employee = employees[virtualRow.index]
+                      return (
+                        <TableRow
+                          key={employee.id}
+                          data-index={virtualRow.index}
+                          className="absolute left-0 flex w-full border-b"
+                          style={{
+                            transform: `translateY(${virtualRow.start}px)`,
+                            height: virtualRow.size,
+                          }}
+                        >
+                          <TableCell className="flex-[2] min-w-[200px]">
+                            <div className="flex items-center space-x-3">
+                              <Avatar className="h-8 w-8 shrink-0">
+                                <AvatarImage src={employee.avatar} alt={`${employee.firstName} ${employee.lastName} avatar`} />
+                                <AvatarFallback>
+                                  {employee.firstName[0]}{employee.lastName[0]}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="min-w-0">
+                                <div className="font-medium">
+                                  {employee.firstName} {employee.lastName}
+                                </div>
+                                <div className="text-sm text-muted-foreground">
+                                  {employee.position?.title || 'No position'}
+                                </div>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell className="flex w-[100px] shrink-0 items-center">
+                            <Badge className={getRoleBadgeColor(employee.role)}>
+                              {employee.role}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="flex w-[120px] shrink-0 items-center">
+                            <EmploymentTypeBadge type={(employee as { employmentType?: string }).employmentType} />
+                          </TableCell>
+                          <TableCell className="flex min-w-[120px] flex-1 items-center">
+                            {employee.department?.name || 'No department'}
+                          </TableCell>
+                          <TableCell className="flex min-w-[180px] flex-1 items-center">
+                            <div className="space-y-1">
+                              <div className="flex items-center text-sm">
+                                <Mail className="mr-1 h-3 w-3 shrink-0" />
+                                <span className="truncate">{employee.email}</span>
+                              </div>
+                              {employee.phone && (
+                                <div className="flex items-center text-sm text-muted-foreground">
+                                  <Phone className="mr-1 h-3 w-3 shrink-0" />
+                                  <span className="truncate">{employee.phone}</span>
+                                </div>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="flex w-[88px] shrink-0 items-center">
+                            <Badge className={getStatusBadgeColor(employee.isActive)}>
+                              {employee.isActive ? 'Active' : 'Inactive'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="flex w-[100px] shrink-0 items-center whitespace-nowrap">
+                            {new Date(employee.hireDate).toLocaleDateString()}
+                          </TableCell>
+                          <TableCell className="ml-auto flex w-[160px] shrink-0 justify-end border-0 py-3">
+                            <div className="flex items-center justify-end space-x-2">
+                              <Link href={`/employees/${employee.id}`}>
+                                <Button variant="outline" size="sm">
+                                  View
+                                </Button>
+                              </Link>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-destructive hover:text-destructive"
+                                onClick={() => handleDeleteEmployee(employee.id, `${employee.firstName} ${employee.lastName}`)}
+                                disabled={
+                                  deleteEmployeeMutation.isPending ||
+                                  employee.id === user?.id ||
+                                  (employee.role === 'ADMIN' && activeAdminCount <= 1)
+                                }
+                                title={
+                                  employee.id === user?.id
+                                    ? 'You cannot delete your own account'
+                                    : employee.role === 'ADMIN' && activeAdminCount <= 1
+                                      ? 'Cannot delete the last admin'
+                                      : undefined
+                                }
+                                aria-label={
+                                  employee.id === user?.id
+                                    ? 'You cannot delete your own account'
+                                    : employee.role === 'ADMIN' && activeAdminCount <= 1
+                                      ? 'Cannot delete the last admin'
+                                      : `Delete employee ${employee.firstName} ${employee.lastName}`
+                                }
+                              >
+                                {deleteEmployeeMutation.isPending && employeeToDelete?.id === employee.id ? (
+                                  <RefreshCw className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <Trash2 className="h-4 w-4" />
+                                )}
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </table>
+              </div>
             </div>
           )}
         </CardContent>
@@ -479,7 +542,7 @@ export default function EmployeesPage() {
       {pagination && pagination.totalPages > 1 && (
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <span>
-            Showing {((currentPage - 1) * 10) + 1}–{Math.min(currentPage * 10, pagination.total)} of {pagination.total}
+            Showing {((currentPage - 1) * pageSize) + 1}–{Math.min(currentPage * pageSize, pagination.total)} of {pagination.total}
           </span>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" disabled={currentPage === 1} onClick={() => setCurrentPage(p => p - 1)}>

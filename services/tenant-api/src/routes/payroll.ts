@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { body, param, query } from 'express-validator';
 import { PayrollController } from '../controllers/payrollController';
 import { authenticateToken, requireHR, requireRole } from '../middleware/auth';
+import { idempotencyResponseCache } from '../middleware/idempotency';
 import {
   validateCreatePayroll,
   validateRequest
@@ -22,6 +23,7 @@ router.use(authenticateToken);
 // Create payroll (HR/Admin only)
 router.post('/',
   requireHR,
+  idempotencyResponseCache(),
   validateCreatePayroll,
   payrollController.createPayroll.bind(payrollController)
 );
@@ -56,6 +58,7 @@ router.post('/bulk/pay',
 // Generate payrolls for current month (HR/Admin only)
 router.post('/generate',
   requireHR,
+  idempotencyResponseCache(),
   payrollController.generatePayrolls.bind(payrollController)
 );
 

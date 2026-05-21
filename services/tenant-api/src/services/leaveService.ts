@@ -1,4 +1,4 @@
-import { PrismaClient, Prisma, LeaveStatus } from '@prisma/tenant-client';
+import { PrismaClient, Prisma, LeaveStatus, type LeaveRequest } from '@prisma/tenant-client';
 import type { ApiResponse, PaginatedResponse } from '../types';
 import { NotificationService } from './notificationService';
 import { calculateDaysRequested, getPublicHolidaysInRange } from './leaveComputation';
@@ -46,7 +46,7 @@ export interface ApprovalData {
 }
 
 export class LeaveService {
-  async createLeaveRequest(data: CreateLeaveRequestData, db: PrismaClient): Promise<ApiResponse<any>> {
+  async createLeaveRequest(data: CreateLeaveRequestData, db: PrismaClient): Promise<ApiResponse<LeaveRequest>> {
     try {
       // Validate user belongs to company
       const user = await db.user.findFirst({
@@ -738,7 +738,7 @@ export class LeaveService {
     approverRole: string,
     approvalData: ApprovalData,
     db: PrismaClient
-  ): Promise<ApiResponse<any>> {
+  ): Promise<ApiResponse<LeaveRequest>> {
     try {
       const leaveRequest = await db.leaveRequest.findFirst({
         where: {
@@ -871,17 +871,35 @@ export class LeaveService {
       });
 
       if (nextStatus === 'APPROVED') {
-        // Fire-and-forget email — never block the response
-        import('../services/emailService').then(({ emailService }) => {
+        let emailNote = '';
+        try {
+          const { emailService } = await import('../services/emailService');
           const { user } = updatedLeave as any;
           const start = leaveRequest.startDate.toISOString().split('T')[0]!;
           const end = leaveRequest.endDate.toISOString().split('T')[0]!;
-          emailService
-            .sendLeaveApproved(user.email, user.firstName, leaveRequest.leaveType?.name ?? leaveRequest.leaveTypeId, start, end)
-            .catch((err) => console.warn('[email] sendLeaveApproved failed:', err));
-        }).catch((err) => console.warn('[email] sendLeaveApproved load failed:', err));
+          const EMAIL_TIMEOUT_MS = 5_000;
+          await Promise.race([
+            emailService.sendLeaveApproved(
+              user.email, user.firstName,
+              leaveRequest.leaveType?.name ?? leaveRequest.leaveTypeId,
+              start, end,
+            ),
+            new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error('Email send timed out')), EMAIL_TIMEOUT_MS),
+            ),
+          ]);
+        } catch (err) {
+          console.warn('[email] sendLeaveApproved failed:', err);
+          emailNote = ' Email notification may be delayed.';
+        }
 
         notificationService.create(leaveRequest.userId, 'Leave request approved', 'Your leave request has been approved.', db).catch(() => {});
+
+        return {
+          success: true,
+          message: `Leave request ${nextStatus.toLowerCase().replace('_', ' ')} successfully.${emailNote}`,
+          data: updatedLeave,
+        };
       }
 
       return {
@@ -905,7 +923,7 @@ export class LeaveService {
     rejectorRole: string,
     rejectionReason: string,
     db: PrismaClient
-  ): Promise<ApiResponse<any>> {
+  ): Promise<ApiResponse<LeaveRequest>> {
     try {
       const leaveRequest = await db.leaveRequest.findFirst({
         where: {
@@ -995,20 +1013,33 @@ export class LeaveService {
         return updated;
       });
 
-      // Fire-and-forget email
-      import('../services/emailService').then(({ emailService }) => {
+      let emailNote = '';
+      try {
+        const { emailService } = await import('../services/emailService');
         const { user } = updatedLeave as any;
-        emailService.sendLeaveRejected(
-          user.email, user.firstName, leaveRequest.leaveType?.name ?? leaveRequest.leaveTypeId,
-          leaveRequest.startDate.toISOString().split('T')[0]!, leaveRequest.endDate.toISOString().split('T')[0]!, rejectionReason,
-        ).catch((err) => console.warn('[email] sendLeaveRejected failed:', err));
-      }).catch((err) => console.warn('[email] sendLeaveRejected load failed:', err));
+        const EMAIL_TIMEOUT_MS = 5_000;
+        await Promise.race([
+          emailService.sendLeaveRejected(
+            user.email, user.firstName,
+            leaveRequest.leaveType?.name ?? leaveRequest.leaveTypeId,
+            leaveRequest.startDate.toISOString().split('T')[0]!,
+            leaveRequest.endDate.toISOString().split('T')[0]!,
+            rejectionReason,
+          ),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('Email send timed out')), EMAIL_TIMEOUT_MS),
+          ),
+        ]);
+      } catch (err) {
+        console.warn('[email] sendLeaveRejected failed:', err);
+        emailNote = ' Email notification may be delayed.';
+      }
 
       notificationService.create(leaveRequest.userId, 'Leave request rejected', 'Your leave request has been rejected.', db).catch(() => {});
 
       return {
         success: true,
-        message: 'Leave request rejected successfully',
+        message: `Leave request rejected successfully.${emailNote}`,
         data: updatedLeave
       };
     } catch (error) {

@@ -4,6 +4,9 @@ import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tansta
 import { apiClient } from "@/lib/api"
 import { toast } from "sonner"
 
+/** Keeps balances, stats, requests, calendar, and holidays in sync when navigating leave UI */
+const LEAVE_QUERY_STALE_MS = 2 * 60 * 1000 // 2 minutes
+
 // Query Keys
 export const leaveKeys = {
   all: ['leave'] as const,
@@ -51,7 +54,7 @@ export function useLeaveRequests(query: {
       }
       return response.data || []
     },
-    staleTime: 2 * 60 * 1000, // 2 minutes
+    staleTime: LEAVE_QUERY_STALE_MS,
     refetchOnWindowFocus: true,
   })
 }
@@ -75,7 +78,7 @@ export function useUserLeaveRequests(userId: string, query: {
       return response.data || []
     },
     enabled: !!userId,
-    staleTime: 2 * 60 * 1000, // 2 minutes
+    staleTime: LEAVE_QUERY_STALE_MS,
   })
 }
 
@@ -98,7 +101,7 @@ export function useTeamLeaveRequests(managerId: string, query: {
       return response.data || []
     },
     enabled: !!managerId,
-    staleTime: 2 * 60 * 1000, // 2 minutes
+    staleTime: LEAVE_QUERY_STALE_MS,
   })
 }
 
@@ -118,7 +121,7 @@ export function useLeaveStats(query: {
       }
       return response.data
     },
-    staleTime: 2 * 60 * 1000, // 2 minutes
+    staleTime: LEAVE_QUERY_STALE_MS,
   })
 }
 
@@ -137,7 +140,7 @@ export function usePublicHolidays(query: {
       }
       return response.data || []
     },
-    staleTime: 10 * 60 * 1000, // 10 minutes
+    staleTime: LEAVE_QUERY_STALE_MS,
   })
 }
 
@@ -168,7 +171,7 @@ export function useLeaveBalances(userId: string) {
       return response.data
     },
     enabled: !!userId,
-    staleTime: 2 * 60 * 1000, // 2 minutes
+    staleTime: LEAVE_QUERY_STALE_MS,
   })
 }
 
@@ -409,7 +412,7 @@ export function useLeaveCalendarEvents(query: {
       }
       return response.data || []
     },
-    staleTime: 2 * 60 * 1000, // 2 minutes
+    staleTime: LEAVE_QUERY_STALE_MS,
   })
 }
 
@@ -429,6 +432,6 @@ export function useLeaveAnalytics(query: {
       }
       return response.data
     },
-    staleTime: 10 * 60 * 1000, // 10 minutes
+    staleTime: LEAVE_QUERY_STALE_MS,
   })
 }

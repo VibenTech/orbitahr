@@ -70,7 +70,7 @@ import {
 } from "lucide-react"
 import { useAuthStore } from "@/lib/stores/auth-store"
 import { useNavigationStore } from "@/lib/stores/navigation-store"
-import { getNavigationItemsForRole } from "@/lib/role-utils"
+import { getNavigationItemsForRole, toUserRole } from "@/lib/role-utils"
 import { useTenantFeatures } from "@/hooks/use-feature-flag"
 import { NotificationsPopover } from "@/components/layout/notifications-popover"
 import { getTenantDisplayName } from "@/lib/tenant-display-name"
@@ -439,7 +439,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
   const navigationItems: NavItem[] = (() => {
     if (!user) return []
-    const userRole = (user.role || "EMPLOYEE") as keyof typeof import("@/lib/role-utils").ROLE_NAVIGATION_ITEMS
+    const userRole = toUserRole(user.role)
     const roleItems = getNavigationItemsForRole(userRole, isLoaded ? features : [])
     return roleItems.map((item) => ({
       ...item,

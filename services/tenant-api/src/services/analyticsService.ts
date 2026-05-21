@@ -55,37 +55,40 @@ export class AnalyticsService {
 
     const monthRefs = Array.from({ length: trendMonths }, (_, idx) => {
       const ref = new Date(now.getFullYear(), now.getMonth() - (trendMonths - 1 - idx), 1);
-      const end = new Date(ref.getFullYear(), ref.getMonth() + 1, 0, 23, 59, 59, 999);
-      return { ref, end };
+      return ref;
     });
-    const monthEnds = monthRefs.map(({ end }) => end.getTime());
-    const activeHires = await db.user.findMany({
-      where: { isActive: true },
-      select: { hireDate: true },
-    });
-    const hireTimes = activeHires
-      .map((u) => new Date(u.hireDate as Date).getTime())
-      .sort((a, b) => a - b);
 
-    const countHiredOnOrBefore = (sorted: number[], endT: number): number => {
-      let lo = 0;
-      let hi = sorted.length;
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (sorted[mid]! <= endT) lo = mid + 1;
-        else hi = mid;
-      }
-      return lo;
-    };
+    // Single DB round-trip: group active users by hire-month using raw SQL DATE_TRUNC.
+    const trendStart = new Date(now.getFullYear(), now.getMonth() - (trendMonths - 1), 1);
+    type HireMonthRow = { month: Date; count: bigint };
+    const hireRows = await db.$queryRaw<HireMonthRow[]>`
+      SELECT DATE_TRUNC('month', "hireDate") AS month, COUNT(*)::bigint AS count
+      FROM "User"
+      WHERE "isActive" = true AND "hireDate" IS NOT NULL
+      GROUP BY DATE_TRUNC('month', "hireDate")
+      ORDER BY month ASC
+    `;
 
-    const headcountTrend: AnalyticsDashboard['headcountTrend'] = monthRefs.map(({ ref }, idx) => {
-      const endT = monthEnds[idx]!;
-      const activeUsers = countHiredOnOrBefore(hireTimes, endT);
+    // Build a cumulative headcount map: for each target month, sum all hires up to that month-end.
+    // Convert raw rows to a sorted array of { monthMs, count } for efficient prefix-sum.
+    const hireSorted = hireRows.map((r) => ({
+      monthMs: new Date(r.month).getTime(),
+      count: Number(r.count),
+    })).sort((a, b) => a.monthMs - b.monthMs);
+
+    const headcountTrend: AnalyticsDashboard['headcountTrend'] = monthRefs.map((ref) => {
+      const monthEndMs = new Date(ref.getFullYear(), ref.getMonth() + 1, 0, 23, 59, 59, 999).getTime();
+      const activeUsers = hireSorted
+        .filter((r) => r.monthMs <= monthEndMs)
+        .reduce((sum, r) => sum + r.count, 0);
       return {
         month: `${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, '0')}`,
         activeUsers,
       };
     });
+
+    // suppress unused-variable warning for trendStart (used only for documentation clarity)
+    void trendStart;
 
     const approvedLeaves = await db.leaveRequest.findMany({
       where: {

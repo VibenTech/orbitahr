@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import type { UserRole } from '@worksyncpro/shared-types'
 import { apiClient } from '@/lib/api'
 
 // Types
@@ -137,7 +138,7 @@ export interface EligibleInterviewer {
   firstName: string
   lastName: string
   email: string
-  role: 'ADMIN' | 'HR' | 'MANAGER'
+  role: Extract<UserRole, 'ADMIN' | 'HR' | 'MANAGER'>
   department?: {
     id: string
     name: string

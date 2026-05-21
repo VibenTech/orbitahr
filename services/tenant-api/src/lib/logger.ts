@@ -38,3 +38,23 @@ export function logApiError(
   };
   console.error(JSON.stringify(payload));
 }
+
+/** Structured one-line warning (operations / infra). */
+export function logWarn(
+  req: Request | undefined,
+  event: string,
+  extra?: Record<string, unknown>,
+): void {
+  const payload = {
+    level: 'warn' as const,
+    time: new Date().toISOString(),
+    event,
+    ...pickRequestFields(req),
+    ...extra,
+  };
+  console.warn(JSON.stringify(payload));
+}
+
+export function serializeErrorForLog(err: unknown): Record<string, unknown> {
+  return serializeError(err);
+}

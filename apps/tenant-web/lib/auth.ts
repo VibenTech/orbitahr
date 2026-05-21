@@ -1,5 +1,5 @@
 // Authentication utilities and types
-// 
+//
 // This file defines the authentication system for WorkSyncPro:
 // - User roles and permissions
 // - Route access control
@@ -9,10 +9,8 @@
 // - Valid user session
 // - Appropriate role permissions (admin, manager, or employee)
 // - Route-specific access control
-//
-// UserRole is the canonical uppercase type from role-utils.
 
-import type { UserRole } from './role-utils'
+import type { UserRole } from '@worksyncpro/shared-types'
 
 export type { UserRole }
 
@@ -30,9 +28,6 @@ export interface User {
   managerId?: string
   isManager: boolean
 }
-
-// NOTE: UserRole is re-exported from role-utils above (uppercase: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE')
-// Do NOT redefine it here.
 
 export interface AuthState {
   user: User | null
@@ -84,42 +79,42 @@ export const mockUsers: Record<string, User> = {
   },
 }
 
-// Role-based permissions for specific actions
-export const rolePermissions = {
-  admin: [
+// Role-based permissions for specific actions (keys are canonical UPPERCASE `UserRole`)
+export const rolePermissions: Record<UserRole, string[]> = {
+  ADMIN: [
     "manage_users",
-    "manage_company", 
+    "manage_company",
     "view_all_data",
     "manage_payroll",
     "manage_attendance",
-    "manage_projects",      // Can manage all projects across all departments
+    "manage_projects", // Can manage all projects across all departments
     "manage_jobs",
     "view_all_departments",
   ],
-  manager: [
-    "view_team_data", 
-    "manage_team_attendance", 
-    "manage_team_projects",  // Can manage projects within their department
+  MANAGER: [
+    "view_team_data",
+    "manage_team_attendance",
+    "manage_team_projects", // Can manage projects within their department
     "view_team_payroll",
     "manage_department_projects",
     "assign_tasks_to_team",
   ],
-  hr: [
-    "manage_employees", 
-    "manage_attendance", 
-    "manage_payroll", 
-    "manage_jobs", 
+  HR: [
+    "manage_employees",
+    "manage_attendance",
+    "manage_payroll",
+    "manage_jobs",
     "view_hr_analytics",
-    "view_all_projects",     // Can view all projects for reporting
+    "view_all_projects", // Can view all projects for reporting
     "generate_project_reports",
   ],
-  employee: [
-    "view_own_data", 
-    "manage_own_attendance", 
-    "view_own_payroll", 
-    "view_assigned_tasks",   // Can view tasks assigned to them
-    "update_task_status",    // Can update status of assigned tasks
-    "comment_on_tasks",      // Can comment on assigned tasks
+  EMPLOYEE: [
+    "view_own_data",
+    "manage_own_attendance",
+    "view_own_payroll",
+    "view_assigned_tasks", // Can view tasks assigned to them
+    "update_task_status", // Can update status of assigned tasks
+    "comment_on_tasks", // Can comment on assigned tasks
   ],
 }
 
@@ -127,66 +122,64 @@ export const rolePermissions = {
 export const departmentProjectPermissions = {
   // Who can create projects in each department
   createProject: {
-    admin: true,        // Can create projects in any department
-    manager: "own",     // Can only create projects in their own department
-    hr: false,          // Cannot create projects
-    employee: false,    // Cannot create projects
+    ADMIN: true, // Can create projects in any department
+    MANAGER: "own" as const, // Can only create projects in their own department
+    HR: false, // Cannot create projects
+    EMPLOYEE: false, // Cannot create projects
   },
-  
+
   // Who can manage projects in each department
   manageProjects: {
-    admin: true,        // Can manage all projects
-    manager: "own",     // Can manage projects in their own department
-    hr: "view",         // Can only view projects for reporting
-    employee: "assigned", // Can only see assigned tasks
+    ADMIN: true, // Can manage all projects
+    MANAGER: "own" as const, // Can manage projects in their own department
+    HR: "view" as const, // Can only view projects for reporting
+    EMPLOYEE: "assigned" as const, // Can only see assigned tasks
   },
-  
+
   // Who can assign tasks
   assignTasks: {
-    admin: true,        // Can assign tasks to anyone
-    manager: "own",     // Can assign tasks within their department
-    hr: false,          // Cannot assign tasks
-    employee: false,    // Cannot assign tasks
+    ADMIN: true, // Can assign tasks to anyone
+    MANAGER: "own" as const, // Can assign tasks within their department
+    HR: false, // Cannot assign tasks
+    EMPLOYEE: false, // Cannot assign tasks
   },
 }
 
 export function hasPermission(userRole: UserRole, permission: string): boolean {
-  const bucket = rolePermissions[userRole.toLowerCase() as keyof typeof rolePermissions]
-  return bucket?.includes(permission) || false
+  const bucket = rolePermissions[userRole]
+  return bucket?.includes(permission) ?? false
 }
 
 export function canAccessRoute(userRole: UserRole, route: string): boolean {
-  // Define all authenticated routes with their allowed roles
-  const routePermissions: Record<string, string[]> = {
+  // Define all authenticated routes with their allowed roles (canonical UPPERCASE)
+  const routePermissions: Record<string, UserRole[]> = {
     // Dashboard routes
-    "/dashboard/admin": ["admin"],
-    "/dashboard/manager": ["manager"],
-    "/dashboard/hr": ["hr"],
-    "/dashboard/employee": ["employee"],
-    
-    // Core feature routes
-    "/employees": ["admin", "hr"],
-    "/attendance": ["admin", "hr", "manager"],
-    "/payroll": ["admin", "hr"],
-    "/jobs": ["admin", "hr"],
-    "/settings": ["admin", "manager", "hr", "employee"],
-    
-    // Project management routes (authenticated)
-    "/projects": ["admin", "manager", "employee"],
-  }
+    "/dashboard/admin": ["ADMIN"],
+    "/dashboard/manager": ["MANAGER"],
+    "/dashboard/hr": ["HR"],
+    "/dashboard/employee": ["EMPLOYEE"],
 
-  const normalizedRole = userRole.toLowerCase()
+    // Core feature routes
+    "/employees": ["ADMIN", "HR"],
+    "/attendance": ["ADMIN", "HR", "MANAGER"],
+    "/payroll": ["ADMIN", "HR"],
+    "/jobs": ["ADMIN", "HR"],
+    "/settings": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
+
+    // Project management routes (authenticated)
+    "/projects": ["ADMIN", "MANAGER", "EMPLOYEE"],
+  }
 
   // Check exact route match first
   const allowedRoles = routePermissions[route]
   if (allowedRoles) {
-    return allowedRoles.includes(normalizedRole)
+    return allowedRoles.includes(userRole)
   }
 
   // Check if route starts with any allowed parent route (for dynamic routes)
   for (const [baseRoute, roles] of Object.entries(routePermissions)) {
     if (route.startsWith(baseRoute + "/")) {
-      return roles.includes(normalizedRole)
+      return roles.includes(userRole)
     }
   }
 
