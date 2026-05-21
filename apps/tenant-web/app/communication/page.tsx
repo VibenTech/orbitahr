@@ -5,7 +5,13 @@ import { useUser } from "@/lib/stores/auth-store"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import { canCreateGroup } from "@/lib/communication"
 import { useEmployees } from "@/lib/hooks/use-employees"
 import { MessageCircle, Hash, MessagesSquare, Search } from "lucide-react"
@@ -15,7 +21,7 @@ function initials(name: string) {
   return name.split(" ").filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase()
 }
 
-function NewDmDialog({ open, onClose, choices }: { open: boolean; onClose: () => void; choices: any[] }) {
+function NewDmSheet({ open, onClose, choices }: { open: boolean; onClose: () => void; choices: any[] }) {
   const router = useRouter()
   const [pick, setPick] = useState("")
   const [q, setQ] = useState("")
@@ -24,39 +30,50 @@ function NewDmDialog({ open, onClose, choices }: { open: boolean; onClose: () =>
     return `${e.firstName} ${e.lastName}`.toLowerCase().includes(q.toLowerCase())
   })
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader><DialogTitle>New direct message</DialogTitle></DialogHeader>
-        <div className="space-y-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input placeholder="Search teammates…" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" />
+    <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
+      <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetHeader className="shrink-0 border-b px-6 py-5">
+          <SheetTitle>New direct message</SheetTitle>
+          <SheetDescription>Choose a teammate to start a private conversation.</SheetDescription>
+        </SheetHeader>
+        <div className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex-1 space-y-3 overflow-y-auto px-6 py-5">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input placeholder="Search teammates…" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" />
+            </div>
+            <div className="max-h-[min(360px,50vh)] overflow-y-auto rounded-lg border divide-y">
+              {filtered.map((e: any) => {
+                const name = `${e.firstName || ""} ${e.lastName || ""}`.trim() || e.email
+                return (
+                  <button
+                    key={e.id} type="button" onClick={() => setPick(e.id)}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-muted transition-colors ${pick === e.id ? "bg-muted" : ""}`}
+                  >
+                    <Avatar className="h-8 w-8 flex-shrink-0">
+                      <AvatarFallback className="bg-primary text-primary-foreground text-xs">{initials(name)}</AvatarFallback>
+                    </Avatar>
+                    <span className="text-sm font-medium flex-1 truncate">{name}</span>
+                    {pick === e.id && <span className="text-xs text-primary">Selected</span>}
+                  </button>
+                )
+              })}
+              {filtered.length === 0 && <p className="px-4 py-6 text-sm text-muted-foreground text-center">No teammates found</p>}
+            </div>
           </div>
-          <div className="max-h-56 overflow-y-auto rounded-lg border divide-y">
-            {filtered.map((e: any) => {
-              const name = `${e.firstName || ""} ${e.lastName || ""}`.trim() || e.email
-              return (
-                <button
-                  key={e.id} type="button" onClick={() => setPick(e.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-muted transition-colors ${pick === e.id ? "bg-muted" : ""}`}
-                >
-                  <Avatar className="h-8 w-8 flex-shrink-0">
-                    <AvatarFallback className="bg-primary text-primary-foreground text-xs">{initials(name)}</AvatarFallback>
-                  </Avatar>
-                  <span className="text-sm font-medium flex-1 truncate">{name}</span>
-                  {pick === e.id && <span className="text-xs text-primary">Selected</span>}
-                </button>
-              )
-            })}
-            {filtered.length === 0 && <p className="px-4 py-6 text-sm text-muted-foreground text-center">No teammates found</p>}
+          <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+            <Button variant="outline" className="flex-1" onClick={onClose}>Cancel</Button>
+            <Button
+              className="flex-1"
+              disabled={!pick}
+              onClick={() => { if (pick) router.push(`/communication/direct/${pick}`); onClose() }}
+            >
+              Open chat
+            </Button>
           </div>
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button disabled={!pick} onClick={() => { if (pick) router.push(`/communication/direct/${pick}`); onClose() }}>Open chat</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   )
 }
 
@@ -88,7 +105,7 @@ export default function CommunicationHome() {
           </Button>
         )}
       </div>
-      <NewDmDialog open={dmOpen} onClose={() => setDmOpen(false)} choices={dmChoices} />
+      <NewDmSheet open={dmOpen} onClose={() => setDmOpen(false)} choices={dmChoices} />
     </div>
   )
 }

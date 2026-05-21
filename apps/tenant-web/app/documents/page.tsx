@@ -13,11 +13,12 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -229,51 +230,59 @@ function PolicyDocumentsSection({ canManage, uploaderId }: { canManage: boolean;
         </div>
       )}
 
-      <Dialog open={dialogOpen} onOpenChange={(v) => { if (!v) { resetForm(); setDialogOpen(false) } }}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
+      <Sheet open={dialogOpen} onOpenChange={(v) => { if (!v) { resetForm(); setDialogOpen(false) } }}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle className="flex items-center gap-2">
               <Upload className="h-4 w-4" />
               Add policy document
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="policy-title">Title</Label>
-              <Input
-                id="policy-title"
-                placeholder="e.g. Code of Conduct"
-                value={title}
-                onChange={(e) => { setTitle(e.target.value); setFormError(null) }}
-                disabled={busy}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="policy-file">File</Label>
-              <input
-                id="policy-file"
-                ref={fileInputRef}
-                type="file"
-                className="block w-full text-sm text-muted-foreground file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border file:border-border file:text-sm file:font-medium file:bg-muted file:text-foreground hover:file:bg-muted/80 cursor-pointer"
-                disabled={busy}
-                onChange={handleFile}
-              />
-            </div>
-            {busy && (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                {uploading ? "Uploading…" : "Saving…"}
+            </SheetTitle>
+            <SheetDescription>Upload a company policy file. Saving starts when you choose a file.</SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+              <div className="space-y-2">
+                <Label htmlFor="policy-title">Title</Label>
+                <Input
+                  id="policy-title"
+                  placeholder="e.g. Code of Conduct"
+                  value={title}
+                  onChange={(e) => { setTitle(e.target.value); setFormError(null) }}
+                  disabled={busy}
+                />
               </div>
-            )}
-            {formError && <p className="text-sm text-destructive">{formError}</p>}
+              <div className="space-y-2">
+                <Label htmlFor="policy-file">File</Label>
+                <input
+                  id="policy-file"
+                  ref={fileInputRef}
+                  type="file"
+                  className="block w-full text-sm text-muted-foreground file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border file:border-border file:text-sm file:font-medium file:bg-muted file:text-foreground hover:file:bg-muted/80 cursor-pointer"
+                  disabled={busy}
+                  onChange={handleFile}
+                />
+              </div>
+              {busy && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  {uploading ? "Uploading…" : "Saving…"}
+                </div>
+              )}
+              {formError && <p className="text-sm text-destructive">{formError}</p>}
+            </div>
+            <div className="flex shrink-0 border-t bg-background px-6 py-4">
+              <Button variant="outline" className="flex-1" onClick={() => { resetForm(); setDialogOpen(false) }} disabled={busy}>
+                Cancel
+              </Button>
+            </div>
           </div>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }
 
-// ── Add Document Dialog ───────────────────────────────────────────────────────
+// ── Add Document Sheet ────────────────────────────────────────────────────────
 
 function AddDocumentDialog({
   open,
@@ -362,10 +371,10 @@ function AddDocumentDialog({
   const busy = uploading || saving
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose() }}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+    <Sheet open={open} onOpenChange={(v) => { if (!v) handleClose() }}>
+      <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetHeader className="shrink-0 border-b px-6 py-5">
+          <SheetTitle className="flex items-center gap-2">
             <Upload className="h-4 w-4" />
             Add document
             {targetLabel && (
@@ -373,10 +382,11 @@ function AddDocumentDialog({
                 — for {targetLabel}
               </span>
             )}
-          </DialogTitle>
-        </DialogHeader>
-
-        <div className="space-y-4 pt-1">
+          </SheetTitle>
+          <SheetDescription>Upload a file or paste a URL for this document record.</SheetDescription>
+        </SheetHeader>
+        <div className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
           {/* Title */}
           <div className="space-y-1.5">
             <Label htmlFor="doc-title">
@@ -452,9 +462,15 @@ function AddDocumentDialog({
             </div>
           )}
           {error && <p className="text-sm text-destructive">{error}</p>}
+          </div>
+          <div className="flex shrink-0 border-t bg-background px-6 py-4">
+            <Button variant="outline" className="flex-1" onClick={handleClose} disabled={busy}>
+              Cancel
+            </Button>
+          </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   )
 }
 

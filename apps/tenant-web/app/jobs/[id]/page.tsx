@@ -72,10 +72,16 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 
 type ApplicationViewModel = {
   id: string
@@ -1331,26 +1337,27 @@ export default function JobDetailPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog
+      <Sheet
         open={activeInterviewUi !== null}
         onOpenChange={(open) => {
           if (!open && !interviewSaveBusy) setActiveInterviewUi(null)
         }}
       >
-        <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-lg">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>
               {activeInterviewUi?.editing ? "Update interview slot" : "Interview details"}
-            </DialogTitle>
-            <DialogDescription>
+            </SheetTitle>
+            <SheetDescription>
               {activeInterviewUi?.interview.application?.candidateName
                 ? `Candidate · ${activeInterviewUi.interview.application.candidateName}`
                 : job.title}{" "}
               · Stage {activeInterviewUi ? formatInterviewStageType(activeInterviewUi.interview.type) : ""}
-            </DialogDescription>
-          </DialogHeader>
+            </SheetDescription>
+          </SheetHeader>
           {activeInterviewUi && (
-            <>
+            <div className="flex flex-1 flex-col overflow-hidden">
+              <div className="flex-1 overflow-y-auto px-6 py-5">
               {!activeInterviewUi.editing ? (
                 <div className="space-y-4 text-sm">
                   <div className="flex flex-wrap gap-2">
@@ -1624,12 +1631,14 @@ export default function JobDetailPage() {
                   </div>
                 </div>
               )}
-              <DialogFooter className="gap-2 sm:gap-0">
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-2 border-t bg-background px-6 py-4">
                 {!activeInterviewUi.editing ? (
                   <>
                     <Button
                       type="button"
                       variant="outline"
+                      className="flex-1 min-w-[100px]"
                       onClick={() => setActiveInterviewUi(null)}
                     >
                       Close
@@ -1640,6 +1649,7 @@ export default function JobDetailPage() {
                         <Button
                           type="button"
                           variant="secondary"
+                          className="flex-1 min-w-[100px]"
                           onClick={() =>
                             setActiveInterviewUi((prev) =>
                               prev ? { ...prev, editing: true } : prev
@@ -1652,6 +1662,7 @@ export default function JobDetailPage() {
                         <Button
                           type="button"
                           variant="destructive"
+                          className="flex-1 min-w-[100px]"
                           onClick={() => {
                             const tid = activeInterviewUi.interview.id
                             setActiveInterviewUi(null)
@@ -1668,6 +1679,7 @@ export default function JobDetailPage() {
                     <Button
                       type="button"
                       variant="ghost"
+                      className="flex-1"
                       onClick={() => resetInterviewDraft()}
                       disabled={interviewSaveBusy}
                     >
@@ -1675,6 +1687,7 @@ export default function JobDetailPage() {
                     </Button>
                     <Button
                       type="button"
+                      className="flex-1"
                       onClick={() => saveInterviewReschedule()}
                       disabled={interviewSaveBusy}
                     >
@@ -1685,27 +1698,29 @@ export default function JobDetailPage() {
                     </Button>
                   </>
                 )}
-              </DialogFooter>
-            </>
+              </div>
+            </div>
           )}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
-      <Dialog
+      <Sheet
         open={scheduleTarget !== null}
         onOpenChange={(open) => {
           if (!open && !scheduleSubmitting) setScheduleTarget(null)
         }}
       >
-        <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Schedule interview</DialogTitle>
-            <DialogDescription>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-lg">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Schedule interview</SheetTitle>
+            <SheetDescription>
               {scheduleTarget
                 ? `Plan a conversation with ${scheduleTarget.candidateName}.`
                 : "Invite a shortlisted candidate."}
-            </DialogDescription>
-          </DialogHeader>
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 overflow-y-auto px-6 py-5">
           {scheduleTarget ? (
             <div className="grid gap-3 text-sm">
               <div>
@@ -1830,26 +1845,29 @@ export default function JobDetailPage() {
               </div>
             </div>
           ) : null}
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button
-              variant="outline"
-              type="button"
-              disabled={scheduleSubmitting}
-              onClick={() => setScheduleTarget(null)}
-            >
-              Close
-            </Button>
-            <Button type="button" onClick={() => submitScheduleInterview()} disabled={scheduleSubmitting}>
-              {scheduleSubmitting ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <CalendarPlus className="mr-2 h-4 w-4" />
-              )}
-              Confirm schedule
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </div>
+            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+              <Button
+                variant="outline"
+                type="button"
+                className="flex-1"
+                disabled={scheduleSubmitting}
+                onClick={() => setScheduleTarget(null)}
+              >
+                Close
+              </Button>
+              <Button type="button" className="flex-1" onClick={() => submitScheduleInterview()} disabled={scheduleSubmitting}>
+                {scheduleSubmitting ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <CalendarPlus className="mr-2 h-4 w-4" />
+                )}
+                Confirm schedule
+              </Button>
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
 
       <AlertDialog
         open={interviewCancelId !== null}

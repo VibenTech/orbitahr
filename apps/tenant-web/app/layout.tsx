@@ -6,7 +6,6 @@ import { QueryProvider } from "@/components/providers/query-provider"
 import { ConditionalDashboardLayout } from "@/components/layout/conditional-dashboard-layout"
 import { Toaster } from "sonner"
 import { ThemeProvider, themeInitScript } from "@/components/theme/theme-provider"
-import { ThemeSwitcher } from "@/components/theme/theme-switcher"
 import { ServiceWorkerInit } from "@/components/pwa/service-worker-init"
 import { InstallPrompt } from "@/components/pwa/install-prompt"
 import { ErrorBoundary } from "@/components/error-boundary"
@@ -64,7 +63,6 @@ export default function RootLayout({
                   {children}
                 </ConditionalDashboardLayout>
               </ErrorBoundary>
-              <ThemeSwitcher />
               <Toaster />
               <ServiceWorkerInit />
               <InstallPrompt />
