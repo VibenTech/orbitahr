@@ -188,7 +188,7 @@ res.status(400).json({ success: false, message: "...", errors?: [...] });
 - Custom hooks in `hooks/` for API calls
 - `lib/api.ts` — fetch wrapper, auto-injects `X-Tenant-Slug` and `Authorization` headers
 - `lib/stores/auth-store.ts` — Zustand store, persists token in cookie
-- **Career API (public jobs):** `GET /api/tenant-context` returns `jobApiPublicBaseUrl` (runtime server resolution). Override with **`TENANT_JOB_API_PUBLIC_BASE`** env on tenant-web — do **not** use `NEXT_PUBLIC_*` for that.
+- **Career API (public jobs):** `GET /api/tenant-context` returns `jobApiPublicBaseUrl` (runtime server resolution). Override with **`TENANT_JOB_API_PUBLIC_BASE`** env on tenant-web — do **not** use `NEXT_PUBLIC_*` for that. Cross-origin browser CORS for tenant-api **`/api/public/jobs/*`** is configured per workspace in **`job_board_settings.allowed_cors_origins`** (Jobs → Career API), not via deploy env.
 
 ### Frontend — admin-web (platform-web)
 - No shadcn/ui — plain Tailwind CSS

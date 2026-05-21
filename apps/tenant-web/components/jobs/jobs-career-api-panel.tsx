@@ -20,7 +20,7 @@ import { useUser } from "@/lib/stores/auth-store"
 import { apiClient } from "@/lib/api"
 import { useTenantFeatures } from "@/hooks/use-feature-flag"
 import { toast } from "sonner"
-import { BookOpen, ClipboardCheck, Copy, ExternalLink, KeyRound } from "lucide-react"
+import { BookOpen, ClipboardCheck, Copy, ExternalLink, GlobeLock, KeyRound, Loader2 } from "lucide-react"
 import { toastErrorWithCause } from "@/lib/toast-errors"
 
 export function JobsCareerApiPanel() {
@@ -32,6 +32,8 @@ export function JobsCareerApiPanel() {
   const [issuedAt, setIssuedAt] = useState<string | null>(null)
   const [oneTimeSecret, setOneTimeSecret] = useState<string | null>(null)
   const [rotateOpen, setRotateOpen] = useState(false)
+  const [corsOriginsText, setCorsOriginsText] = useState("")
+  const [corsSaving, setCorsSaving] = useState(false)
 
   const recruitingEnabled = features.includes("recruitment")
 
@@ -69,6 +71,7 @@ export function JobsCareerApiPanel() {
       setApplyConfigured(res.data.applySecretConfigured)
       setSecretPrefix(res.data.applySecretPrefix)
       setIssuedAt(res.data.applySecretIssuedAt)
+      setCorsOriginsText((res.data.allowedCorsOrigins ?? []).join("\n"))
     }
   }, [])
 
@@ -93,6 +96,27 @@ export function JobsCareerApiPanel() {
       toast.success("New apply secret issued — save it securely now.")
     } catch (error) {
       toastErrorWithCause("Could not rotate apply secret", error)
+    }
+  }
+
+  async function saveCorsOrigins() {
+    const lines = corsOriginsText
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean)
+    setCorsSaving(true)
+    try {
+      const res = await apiClient.updateJobBoardCorsOrigins(lines)
+      if (!res.success || !res.data) {
+        toast.error(res.message || "Could not save allowed origins")
+        return
+      }
+      setCorsOriginsText((res.data.allowedCorsOrigins ?? []).join("\n"))
+      toast.success("Career API CORS allowlist saved.")
+    } catch (error) {
+      toastErrorWithCause("Could not save allowed origins", error)
+    } finally {
+      setCorsSaving(false)
     }
   }
 
@@ -191,6 +215,48 @@ export function JobsCareerApiPanel() {
             <code className="text-xs px-1 py-0.5 rounded bg-muted">TENANT_JOB_API_PUBLIC_BASE</code>
             {' '}in Docker / runtime <code>.env</code>; otherwise forwarded host headers derive the HTTPS origin automatically.
           </p>
+        </div>
+
+        <div className="rounded-lg border border-border bg-card p-4 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <GlobeLock className="h-4 w-4 text-muted-foreground" />
+            <p className="text-sm font-medium">Allowed browser origins (CORS)</p>
+            <Badge variant="outline" className="text-[10px]">
+              workspace secret
+            </Badge>
+          </div>
+          <p className="text-xs text-muted-foreground max-w-3xl">
+            If a marketing or careers site runs <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">fetch</code>{" "}
+            from the visitor&apos;s browser to this Career API, list each site&apos;s origin here (scheme + host, no path).
+            HTTPS required except{" "}
+            <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">http://localhost</code>. Empty list:
+            production blocks cross-origin browsers until you save at least one origin (server-side calls and curl still work).
+            Up to 32 origins.
+          </p>
+          <Textarea
+            rows={5}
+            id="career-api-cors-origins"
+            name="career-api-cors-origins"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={
+              "https://careers.example.com\nhttps://www.mycompany.org\nhttp://localhost:3001"
+            }
+            value={corsOriginsText}
+            onChange={(e) => setCorsOriginsText(e.target.value)}
+            className="font-mono text-xs min-h-[120px]"
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" disabled={corsSaving} onClick={() => void saveCorsOrigins()}>
+              {corsSaving ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> Saving…
+                </>
+              ) : (
+                "Save allowed origins"
+              )}
+            </Button>
+          </div>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">

@@ -72,6 +72,7 @@ import offboardingRoutes from './routes/offboarding';
 import onboardingRoutes from './routes/onboarding';
 import recognitionRoutes from './routes/recognition';
 import benefitsRoutes from './routes/benefits';
+import { publicJobsDynamicCors, tenantMainCorsWithPublicJobsBypass } from './middleware/publicJobsCors';
 import { usageCounter } from './middleware/usageCounter';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
@@ -97,47 +98,12 @@ app.use(helmet({
   },
 }));
 
-const publicJobsCors: Parameters<typeof cors>[0] = {
-  origin: (origin, callback) => {
-    const raw = process.env['PUBLIC_JOBS_CORS_ORIGINS']?.trim();
-    const list = raw ? raw.split(',').map((s) => s.trim()).filter(Boolean) : [];
-    if (list.length > 0) {
-      if (!origin) {
-        callback(null, true);
-        return;
-      }
-      if (list.includes(origin)) {
-        callback(null, true);
-        return;
-      }
-      callback(new Error('Not allowed by CORS'));
-      return;
-    }
-    if (config.isProduction) {
-      if (!origin) {
-        callback(null, true);
-        return;
-      }
-      callback(new Error('Not allowed by CORS'));
-      return;
-    }
-    console.warn('[CORS] publicJobsCors is open to all origins in non-production. Set PUBLIC_JOBS_CORS_ORIGINS to restrict.');
-    callback(null, true);
-  },
-  credentials: false,
-  methods: ['GET', 'HEAD', 'POST', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Tenant-Slug', 'X-Job-Board-Apply-Secret'],
-  maxAge: 86_400,
-};
-
-app.use('/api/public/jobs', cors(publicJobsCors));
-
 const extraCorsOrigins = (process.env['TENANT_API_EXTRA_CORS_ORIGINS'] ?? '')
   .split(',')
   .map((o) => o.trim())
   .filter(Boolean);
 
-app.use(cors({
+const tenantMainCorsOptions: Parameters<typeof cors>[0] = {
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
     if (extraCorsOrigins.includes(origin)) return callback(null, true);
@@ -152,7 +118,9 @@ app.use(cors({
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Tenant-Slug', 'X-Job-Board-Apply-Secret'],
-}));
+};
+
+app.use(tenantMainCorsWithPublicJobsBypass(tenantMainCorsOptions));
 
 app.use(
   config.isDevelopment
@@ -170,6 +138,7 @@ app.use('/api', generalLimiter as unknown as express.RequestHandler);
 // Caddy reverse-proxy sets X-Tenant-Slug from the incoming subdomain.
 app.use('/api', resolveTenantMiddleware as unknown as express.RequestHandler);
 app.use('/api', getTenantDbMiddleware as unknown as express.RequestHandler);
+app.use('/api', publicJobsDynamicCors() as unknown as express.RequestHandler);
 app.use('/api', requireActiveTenant as unknown as express.RequestHandler);
 app.use('/api', usageCounter);
 

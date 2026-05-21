@@ -923,6 +923,9 @@ model JobBoardSettings {
   applicationSecretIssuedAt DateTime? @map("application_secret_issued_at")
   /// First characters of last issued secret (for UI identification only — not cryptographic).
   applySecretPrefix       String?   @map("apply_secret_prefix")
+  /// Browser origins allowed to call `/api/public/jobs/*` (CORS). Managed in Jobs → Career API.
+  /// Empty = cross-origin browser requests denied (requests without `Origin`, e.g. curl, still work).
+  allowedCorsOrigins      String[]  @default([]) @map("allowed_cors_origins")
   createdAt               DateTime  @default(now()) @map("created_at")
   updatedAt                 DateTime  @updatedAt @map("updated_at")
 

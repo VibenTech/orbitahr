@@ -1,7 +1,10 @@
 import type { Request, Response } from 'express';
-import { JobBoardSettingsService } from '../services/jobBoardSettingsService';
+import {
+  JobBoardSettingsService,
+  normalizeJobBoardCorsOrigins,
+} from '../services/jobBoardSettingsService';
 import { getDb } from '../utils/getDb';
-import { successResponse } from '../utils/response';
+import { errorResponse, successResponse } from '../utils/response';
 
 const svc = new JobBoardSettingsService();
 
@@ -14,10 +17,27 @@ export class JobBoardSettingsController {
           applySecretConfigured: Boolean(row.applicationSecretHash),
           applySecretPrefix: row.applySecretPrefix,
           applySecretIssuedAt: row.applicationSecretIssuedAt?.toISOString() ?? null,
+          allowedCorsOrigins: row.allowedCorsOrigins ?? [],
         },
         'Job board integration status',
       ),
     );
+  };
+
+  /** Saves Career API browser CORS allowlist (HTTPS origins; HTTP only localhost). */
+  updateCorsOrigins = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const origins = normalizeJobBoardCorsOrigins(req.body.origins);
+      const row = await svc.updateAllowedCorsOrigins(getDb(req), origins);
+      res.status(200).json(
+        successResponse(
+          { allowedCorsOrigins: row.allowedCorsOrigins ?? [] },
+          'Allowed origins saved. Cross-origin browsers may take up to a minute to reflect changes.',
+        ),
+      );
+    } catch (error) {
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Invalid origins'));
+    }
   };
 
   /** Generates a new apply secret — old secret stops working immediately. */

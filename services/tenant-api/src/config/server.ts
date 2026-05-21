@@ -13,17 +13,6 @@ if (jwtRefreshRaw.length < 32) {
   throw new Error('JWT_REFRESH_SECRET must be at least 32 non-whitespace characters');
 }
 
-const jobsCorsConfigured = Boolean(process.env['PUBLIC_JOBS_CORS_ORIGINS']?.trim());
-
-if (
-  jobsCorsConfigured === false &&
-  (process.env.NODE_ENV ?? '').toLowerCase() === 'production'
-) {
-  throw new Error(
-    'PUBLIC_JOBS_CORS_ORIGINS must be set in production for /api/public/jobs CORS.',
-  );
-}
-
 const jwtExpiresInRaw = (process.env.JWT_EXPIRES_IN ?? '').trim() || '15m';
 const jwtRefreshExpiresInRaw =
   (process.env.JWT_REFRESH_EXPIRES_IN ?? '').trim() || '7d';

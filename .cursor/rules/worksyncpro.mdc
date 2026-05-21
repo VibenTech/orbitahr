@@ -33,6 +33,7 @@ Companion to [CLAUDE.md](CLAUDE.md) at repo root. Prefer **Bun** (`bun`, `bunx`)
 
 - HTTP: `GET/POST` under **`/api/public/jobs/v1/...`** on **tenant-api** (rate-limited). tenant-web proxies the same paths via **`/api/public/jobs/...`** without forwarding the user session cookie so external callers match HR-facing URLs.
 - **Apply POST** requires the per-tenant apply secret (**Bearer** or **`X-Job-Board-Apply-Secret`**); bcrypt-stored in `job_board_settings`, rotate from Jobs → Career API (**ADMIN**/**HR**) when **`recruitment`** feature is enabled.
+- **Browser CORS** for cross-origin calls to **`/api/public/jobs/*`**: allowlist in **`job_board_settings.allowed_cors_origins`**, edited under Jobs → Career API (**ADMIN**/**HR**); not build-time env.
 - **tenant-api**: optional **`TRUST_PROXY_HOPS`** for correct client IP behind proxies (rate limits).
 - **tenant-web** (runtime, server-only): **`TENANT_JOB_API_PUBLIC_BASE`** — optional override for HTTPS origin shown in Career API curl/docs. If unset, **`/api/tenant-context`** derives the base from **`X-Forwarded-Host` / `X-Forwarded-Proto`** or **`request.nextUrl.origin`**. **Do not use `NEXT_PUBLIC_*`** for this; keep config server-side/Docker `.env`.
 

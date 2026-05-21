@@ -204,6 +204,13 @@ router.get('/leave-approval-policy', authenticateToken, settingsController.getLe
 router.put('/leave-approval-policy', authenticateToken, requireHR, validateLeaveApprovalPolicy, settingsController.updateLeaveApprovalPolicy);
 
 router.get('/job-board', authenticateToken, requireHR, jobBoardSettingsController.getStatus);
+router.put(
+  '/job-board/cors-origins',
+  authenticateToken,
+  requireHR,
+  [body('origins').isArray().withMessage('origins must be an array'), validateRequest],
+  jobBoardSettingsController.updateCorsOrigins,
+);
 router.post(
   '/job-board/rotate-apply-secret',
   authenticateToken,

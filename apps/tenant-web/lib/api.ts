@@ -1390,9 +1390,22 @@ class ApiClient {
       applySecretConfigured: boolean
       applySecretPrefix: string | null
       applySecretIssuedAt: string | null
+      allowedCorsOrigins: string[]
     }>
   > {
     return this.request('/api/settings/job-board')
+  }
+
+  /** Saves Career API CORS allowlist (HTTPS origins; HTTP only localhost). */
+  async updateJobBoardCorsOrigins(origins: string[]): Promise<
+    ApiResponse<{
+      allowedCorsOrigins: string[]
+    }>
+  > {
+    return this.request('/api/settings/job-board/cors-origins', {
+      method: 'PUT',
+      body: JSON.stringify({ origins }),
+    })
   }
 
   /** Returns one-time plaintext `applySecret` — store server-side only. */
