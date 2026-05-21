@@ -38,6 +38,25 @@ class PushService {
     );
   }
 
+  async sendToMany(userIds: string[], payload: PushPayload, db: PrismaClient): Promise<void> {
+    if (!this.enabled || userIds.length === 0) return;
+    const subs = await db.pushSubscription.findMany({ where: { userId: { in: userIds } } });
+    await Promise.all(
+      subs.map(async (sub) => {
+        try {
+          await webpush.sendNotification(
+            { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+            JSON.stringify(payload),
+          );
+        } catch (err: any) {
+          if (err?.statusCode === 410 || err?.statusCode === 404) {
+            await db.pushSubscription.delete({ where: { id: sub.id } }).catch(() => {});
+          }
+        }
+      }),
+    );
+  }
+
   async subscribe(
     userId: string,
     endpoint: string,

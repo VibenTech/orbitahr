@@ -333,18 +333,21 @@ export class NotificationService {
     db: PrismaClient,
   ) {
     if (userIds.length === 0) return;
+    const message = `"${title}" — click to read.`;
     const data = userIds.map((userId) => ({
       userId,
       title: 'New announcement',
-      message: `"${title}" — click to read.`,
+      message,
       type: 'info' as NotifType,
       category: 'announcement' as NotifCategory,
       actionUrl: '/announcements',
       isRead: false,
       createdAt: new Date(),
-      updatedAt: new Date(),
     }));
     await db.inAppNotification.createMany({ data, skipDuplicates: true }).catch(() => {});
+    pushService
+      .sendToMany(userIds, { title: 'New announcement', body: message, url: '/announcements' }, db)
+      .catch(() => {});
   }
 
   // ── Performance ───────────────────────────────────────────────────────────

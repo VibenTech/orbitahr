@@ -431,7 +431,9 @@ router.get('/upcoming-celebrations', authenticateToken, async (req, res) => {
         const candidate = thisYear >= today ? thisYear : nextYear;
         const diff = Math.round((candidate.getTime() - today.getTime()) / 86400000);
         if (diff >= 0 && diff <= days) {
-          const years = type === 'anniversary' ? today.getFullYear() - new Date(d).getFullYear() : null;
+          const years = type === 'anniversary' ? candidate.getFullYear() - new Date(d).getFullYear() : null;
+          // Skip anniversaries for employees who haven't completed their first year yet
+          if (type === 'anniversary' && (years === null || years < 1)) return;
           results.push({ id: u.id, name: `${u.firstName} ${u.lastName}`, avatarUrl: u.avatarUrl ?? null, dept: u.department?.name ?? null, type, years, date: candidate.toISOString().slice(0, 10), daysAway: diff });
         }
       };

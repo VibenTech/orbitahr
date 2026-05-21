@@ -5,6 +5,9 @@ import { body, param } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { publicServerErrorMessage } from '../utils/publicError';
 import { getDb } from '../utils/getDb';
+import { NotificationService } from '../services/notificationService';
+
+const notificationService = new NotificationService();
 
 const router = Router();
 
@@ -70,6 +73,20 @@ router.post('/', authenticateToken, requireHR as any, validateAnnouncement, asyn
       },
       include: { createdBy: { select: { id: true, firstName: true, lastName: true } } },
     });
+
+    // Fire-and-forget: notify all matching users (exclude the creator)
+    const roleWhere = targetRole && targetRole !== 'ALL' ? { role: targetRole } : {};
+    (db.user.findMany({
+      where: { ...roleWhere, id: { not: req.user!.userId } },
+      select: { id: true },
+    }) as Promise<{ id: string }[]>)
+      .then((users) => {
+        if (users.length > 0) {
+          notificationService.announcementPublished(users.map((u) => u.id), title, db).catch(() => {});
+        }
+      })
+      .catch(() => {});
+
     res.status(201).json({ success: true, data: item });
   } catch (e) {
     res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed to create announcement') });

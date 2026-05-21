@@ -73,17 +73,32 @@ export function EmployeeDashboard() {
     }
   }
 
-  const formatHolidayDate = (startDate: string, endDate?: string) => {
+  const getHolidayCountdown = (startDate: string) => {
     const start = new Date(startDate)
     const today = new Date()
-    const diffDays = Math.ceil((start.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
-    const label = diffDays === 0 ? 'Today' : diffDays === 1 ? 'Tomorrow' : diffDays <= 7 ? `In ${diffDays} days` : start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-    if (endDate && endDate !== startDate) {
+    today.setHours(0, 0, 0, 0)
+    start.setHours(0, 0, 0, 0)
+    const diff = Math.round((start.getTime() - today.getTime()) / 86_400_000)
+    if (diff === 0) return 'Today'
+    if (diff === 1) return 'Tomorrow'
+    if (diff > 1) return `In ${diff} days`
+    return null
+  }
+
+  const formatHolidayMeta = (startDate: string, endDate?: string) => {
+    const start = new Date(startDate)
+    const dateStr = start.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+    if (endDate) {
       const end = new Date(endDate)
+      end.setHours(0, 0, 0, 0)
+      start.setHours(0, 0, 0, 0)
       const days = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1
-      return `${label} · ${days}d`
+      if (days > 1) {
+        const endStr = end.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+        return `${dateStr} – ${endStr} · ${days} days`
+      }
     }
-    return label
+    return dateStr
   }
 
   const formatTime = (iso: string) =>
@@ -283,21 +298,44 @@ export function EmployeeDashboard() {
             ) : upcomingHolidays.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-8">No upcoming holidays</p>
             ) : (
-              <div className="space-y-4">
-                {upcomingHolidays.map((holiday: any) => (
-                  <div key={holiday.id} className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <Calendar className="h-4 w-4 text-primary shrink-0" />
-                      <div>
-                        <p className="font-medium">{holiday.name}</p>
-                        {holiday.description && (
-                          <p className="text-sm text-muted-foreground">{holiday.description}</p>
-                        )}
+              <div className="space-y-3">
+                {upcomingHolidays.map((holiday: any) => {
+                  const countdown = getHolidayCountdown(holiday.startDate)
+                  const isToday = countdown === 'Today'
+                  return (
+                    <div key={holiday.id} className="flex items-center justify-between gap-3">
+                      {/* Date chip */}
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex flex-col items-center justify-center w-11 h-11 rounded-lg bg-primary/10 text-primary shrink-0">
+                          <span className="text-[10px] font-semibold uppercase leading-none tracking-wide">
+                            {new Date(holiday.startDate).toLocaleString('en-US', { month: 'short' })}
+                          </span>
+                          <span className="text-lg font-bold leading-tight">
+                            {new Date(holiday.startDate).getDate()}
+                          </span>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-medium text-sm leading-snug truncate">{holiday.name}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                            {formatHolidayMeta(holiday.startDate, holiday.endDate)}
+                          </p>
+                          {holiday.description && (
+                            <p className="text-xs text-muted-foreground/70 truncate">{holiday.description}</p>
+                          )}
+                        </div>
                       </div>
+                      {/* Countdown badge */}
+                      {countdown && (
+                        <Badge
+                          variant={isToday ? 'default' : 'outline'}
+                          className="shrink-0 text-xs"
+                        >
+                          {countdown}
+                        </Badge>
+                      )}
                     </div>
-                    <Badge variant="outline">{formatHolidayDate(holiday.startDate, holiday.endDate)}</Badge>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </CardContent>

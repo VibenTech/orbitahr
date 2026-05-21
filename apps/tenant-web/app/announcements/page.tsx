@@ -343,8 +343,8 @@ function AnnouncementSheet({ open, onClose, editing, onSuccess }: AnnouncementSh
 
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
-      <SheetContent className="sm:max-w-lg w-full overflow-y-auto">
-        <SheetHeader>
+      <SheetContent className="sm:max-w-[480px] flex flex-col p-0 gap-0">
+        <SheetHeader className="px-6 py-5 border-b shrink-0">
           <SheetTitle>{editing ? "Edit Announcement" : "New Announcement"}</SheetTitle>
           <SheetDescription>
             {editing
@@ -353,96 +353,101 @@ function AnnouncementSheet({ open, onClose, editing, onSuccess }: AnnouncementSh
           </SheetDescription>
         </SheetHeader>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-          {/* Title */}
-          <div className="space-y-1.5">
-            <Label htmlFor="ann-title">
-              Title <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="ann-title"
-              placeholder="Announcement title"
-              value={form.title}
-              onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-              disabled={isPending}
-            />
-          </div>
-
-          {/* Content */}
-          <div className="space-y-1.5">
-            <Label htmlFor="ann-content">
-              Content <span className="text-destructive">*</span>
-            </Label>
-            <Textarea
-              id="ann-content"
-              placeholder="Write your announcement here…"
-              rows={6}
-              value={form.content}
-              onChange={(e) => setForm((f) => ({ ...f, content: e.target.value }))}
-              disabled={isPending}
-            />
-          </div>
-
-          {/* Target role */}
-          <div className="space-y-1.5">
-            <Label htmlFor="ann-role">Target audience</Label>
-            <Select
-              value={form.targetRole ?? "ALL"}
-              onValueChange={(v) =>
-                setForm((f) => ({ ...f, targetRole: v === "ALL" ? null : v }))
-              }
-              disabled={isPending}
-            >
-              <SelectTrigger id="ann-role">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {TARGET_ROLE_OPTIONS.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>
-                    {o.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Expiry date */}
-          <div className="space-y-1.5">
-            <Label htmlFor="ann-expiry">Expires on (optional)</Label>
-            <Input
-              id="ann-expiry"
-              type="date"
-              value={form.expiresAt ?? ""}
-              onChange={(e) =>
-                setForm((f) => ({
-                  ...f,
-                  expiresAt: e.target.value || null,
-                }))
-              }
-              disabled={isPending}
-            />
-          </div>
-
-          {/* Pin toggle */}
-          <div className="flex items-center justify-between rounded-lg border px-4 py-3">
-            <div>
-              <Label htmlFor="ann-pinned" className="cursor-pointer font-medium">
-                Pin announcement
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
+          <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+            {/* Title */}
+            <div className="space-y-2">
+              <Label htmlFor="ann-title">
+                Title <span className="text-destructive">*</span>
               </Label>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Pinned announcements appear at the top
-              </p>
+              <Input
+                id="ann-title"
+                placeholder="Announcement title"
+                value={form.title}
+                onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+                disabled={isPending}
+              />
             </div>
-            <Switch
-              id="ann-pinned"
-              checked={form.isPinned}
-              onCheckedChange={(v) => setForm((f) => ({ ...f, isPinned: v }))}
-              disabled={isPending}
-            />
+
+            {/* Content */}
+            <div className="space-y-2">
+              <Label htmlFor="ann-content">
+                Content <span className="text-destructive">*</span>
+              </Label>
+              <Textarea
+                id="ann-content"
+                placeholder="Write your announcement here…"
+                rows={6}
+                className="resize-none"
+                value={form.content}
+                onChange={(e) => setForm((f) => ({ ...f, content: e.target.value }))}
+                disabled={isPending}
+              />
+            </div>
+
+            {/* Target role */}
+            <div className="space-y-2">
+              <Label htmlFor="ann-role">Target audience</Label>
+              <Select
+                value={form.targetRole ?? "ALL"}
+                onValueChange={(v) =>
+                  setForm((f) => ({ ...f, targetRole: v === "ALL" ? null : v }))
+                }
+                disabled={isPending}
+              >
+                <SelectTrigger id="ann-role" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {TARGET_ROLE_OPTIONS.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Expiry date */}
+            <div className="space-y-2">
+              <Label htmlFor="ann-expiry">Expires on <span className="text-muted-foreground font-normal">(optional)</span></Label>
+              <Input
+                id="ann-expiry"
+                type="date"
+                className="w-full"
+                value={form.expiresAt ?? ""}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    expiresAt: e.target.value || null,
+                  }))
+                }
+                disabled={isPending}
+              />
+            </div>
+
+            {/* Pin toggle */}
+            <div className="flex items-center justify-between rounded-lg border bg-muted/30 px-4 py-3.5 gap-4">
+              <div className="min-w-0">
+                <Label htmlFor="ann-pinned" className="cursor-pointer font-medium text-sm">
+                  Pin announcement
+                </Label>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Pinned announcements appear at the top
+                </p>
+              </div>
+              <Switch
+                id="ann-pinned"
+                checked={form.isPinned}
+                onCheckedChange={(v) => setForm((f) => ({ ...f, isPinned: v }))}
+                disabled={isPending}
+                className="shrink-0"
+              />
+            </div>
           </div>
 
           {/* Actions */}
-          <div className="flex gap-2 pt-2">
+          <div className="flex gap-3 px-6 py-4 border-t bg-background shrink-0">
             <Button type="button" variant="outline" className="flex-1" onClick={onClose} disabled={isPending}>
               Cancel
             </Button>
