@@ -673,37 +673,60 @@ textarea.force-break {
   background: #f1f5f9;
 }
 
-/* Notifications popover — scroll behavior + always-visible scrollbar (hand-written, not Tailwind) */
-.notif-scroll {
-  max-height: 400px;
-  overflow-y: auto !important;
-  overflow-x: hidden;
+/* Notifications popover — scrollable list (matches working devtools styles) */
+.notifications-popover-content {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  max-height: 85vh !important;
+}
+
+.notifications-popover-scroll {
+  flex-shrink: 0 !important;
+  overflow: hidden !important;
+}
+
+/* Override Radix ScrollArea injected viewport styles (display:table, scrollbar-width:none, etc.) */
+.notifications-popover-scroll [data-radix-scroll-area-viewport] {
+  display: block !important;
+  overflow: auto !important;
+  overflow-x: hidden !important;
+  max-height: 280px !important;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
+  scrollbar-width: thin !important;
   scrollbar-color: #94a3b8 transparent;
 }
-.notif-scroll::-webkit-scrollbar {
+
+.notifications-popover-scroll [data-radix-scroll-area-viewport]::-webkit-scrollbar {
   width: 10px;
 }
-.notif-scroll::-webkit-scrollbar-track {
+
+.notifications-popover-scroll [data-radix-scroll-area-viewport]::-webkit-scrollbar-track {
   background: transparent;
 }
-.notif-scroll::-webkit-scrollbar-thumb {
+
+.notifications-popover-scroll [data-radix-scroll-area-viewport]::-webkit-scrollbar-thumb {
   background-color: #94a3b8;
   border-radius: 9999px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
-.notif-scroll::-webkit-scrollbar-thumb:hover {
+
+.notifications-popover-scroll [data-radix-scroll-area-viewport]::-webkit-scrollbar-thumb:hover {
   background-color: #64748b;
 }
-.dark .notif-scroll {
+
+.dark .notifications-popover-scroll [data-radix-scroll-area-viewport] {
   scrollbar-color: #475569 transparent;
 }
-.dark .notif-scroll::-webkit-scrollbar-thumb {
+
+.dark .notifications-popover-scroll [data-radix-scroll-area-viewport]::-webkit-scrollbar-thumb {
   background-color: #475569;
 }
-.dark .notif-scroll::-webkit-scrollbar-thumb:hover {
+
+.dark .notifications-popover-scroll [data-radix-scroll-area-viewport]::-webkit-scrollbar-thumb:hover {
   background-color: #64748b;
 }
 

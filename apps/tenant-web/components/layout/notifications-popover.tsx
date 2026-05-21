@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useRef, useState } from "react"
+import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
   Bell,
@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import {
   useNotifications,
@@ -30,8 +31,6 @@ export function NotificationsPopover() {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState<"all" | "unread">("all")
-  const scrollRef = useRef<HTMLDivElement>(null)
-
   const { data: rawList, isLoading, isError, refetch, isFetching } = useNotifications()
   const markOneRead = useMarkNotificationAsRead()
   const markAllRead = useMarkAllNotificationsAsRead()
@@ -93,9 +92,7 @@ export function NotificationsPopover() {
         align="end"
         sideOffset={8}
         className={cn(
-          // Cap overall height to the viewport; the list itself has an explicit
-          // max-height so it always overflows + scrolls (no flex-height guesswork).
-          "flex max-h-[85vh] w-[min(100vw-1rem,32rem)] flex-col",
+          "notifications-popover-content flex w-[min(100vw-1rem,32rem)] flex-col",
           "overflow-hidden p-0",
           "rounded-2xl border border-border/70 bg-popover shadow-2xl",
         )}
@@ -173,21 +170,20 @@ export function NotificationsPopover() {
           </div>
         </div>
 
-        {/* ── Scrollable, virtualized list ── */}
-        <div
-          ref={scrollRef}
+        {/* ── Scrollable list (ScrollArea + CSS overrides on [data-radix-scroll-area-viewport]) ── */}
+        <ScrollArea
           role="feed"
           aria-busy={loading}
           aria-label="Notifications list"
-          className="notif-scroll bg-card"
+          className="notifications-popover-scroll w-full shrink-0 bg-card"
         >
           {loading ? (
-            <div className="flex h-full min-h-40 flex-col items-center justify-center gap-3 text-muted-foreground">
+            <div className="flex min-h-40 flex-col items-center justify-center gap-3 py-10 text-muted-foreground">
               <Loader2 className="h-7 w-7 animate-spin text-primary" />
               <span className="text-xs font-medium">Loading notifications…</span>
             </div>
           ) : errored ? (
-            <div className="flex h-full min-h-40 flex-col items-center justify-center gap-3 px-6 text-center text-muted-foreground">
+            <div className="flex min-h-40 flex-col items-center justify-center gap-3 px-6 py-10 text-center text-muted-foreground">
               <AlertCircle className="h-9 w-9 text-rose-400" />
               <div>
                 <p className="text-sm font-semibold text-foreground">Failed to load</p>
@@ -198,7 +194,7 @@ export function NotificationsPopover() {
               </Button>
             </div>
           ) : !showList ? (
-            <div className="flex h-full min-h-40 flex-col items-center justify-center gap-3 px-6 text-center text-muted-foreground">
+            <div className="flex min-h-40 flex-col items-center justify-center gap-3 px-6 py-10 text-center text-muted-foreground">
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-dashed border-border bg-muted/60">
                 <Inbox className="h-6 w-6 text-muted-foreground/60" />
               </div>
@@ -224,7 +220,7 @@ export function NotificationsPopover() {
               ))}
             </ul>
           )}
-        </div>
+        </ScrollArea>
 
         {/* ── Sticky footer actions ── */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border/40 bg-muted px-3 py-2.5">
