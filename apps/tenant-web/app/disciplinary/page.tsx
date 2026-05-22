@@ -4,6 +4,21 @@ import { useState, useEffect, useCallback } from "react"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
 import { toast } from "sonner"
+import { z } from "zod"
+import { LIMITS, requiredText, optionalLongText, validateForm } from "@/lib/validation/limits"
+
+const disciplinarySchema = z.object({
+  userId: requiredText("Employee", LIMITS.SHORT),
+  type: requiredText("Type", LIMITS.TINY),
+  description: requiredText("Description", LIMITS.LONG),
+  actionDate: requiredText("Action date", LIMITS.TINY),
+  notes: optionalLongText("Notes", LIMITS.LONG),
+})
+
+const disciplinaryDetailSchema = z.object({
+  status: requiredText("Status", LIMITS.TINY),
+  notes: optionalLongText("Notes", LIMITS.LONG),
+})
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -138,8 +153,9 @@ export default function DisciplinaryPage() {
     : actions
 
   const handleCreate = async () => {
-    if (!createForm.userId || !createForm.type || !createForm.description || !createForm.actionDate) {
-      toast.error("Please fill in all required fields")
+    const validation = validateForm(disciplinarySchema, createForm)
+    if (!validation.success) {
+      toast.error(validation.firstError)
       return
     }
     setCreateLoading(true)
@@ -172,6 +188,11 @@ export default function DisciplinaryPage() {
 
   const handleSaveDetail = async () => {
     if (!detailAction) return
+    const validation = validateForm(disciplinaryDetailSchema, detailForm)
+    if (!validation.success) {
+      toast.error(validation.firstError)
+      return
+    }
     setDetailLoading(true)
     try {
       const res = await apiClient.updateDisciplinaryAction(detailAction.id, {

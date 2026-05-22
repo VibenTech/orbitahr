@@ -3,6 +3,16 @@
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
+import { z } from "zod"
+import { LIMITS, requiredText, validateForm } from "@/lib/validation/limits"
+
+const announcementSchema = z.object({
+  title: requiredText("Title", LIMITS.NAME),
+  content: requiredText("Content", LIMITS.RICH),
+  isPinned: z.boolean().optional(),
+  targetRole: z.string().nullable().optional(),
+  expiresAt: z.string().nullable().optional(),
+})
 import { formatDistanceToNow } from "date-fns"
 import {
   Bell,
@@ -326,12 +336,9 @@ function AnnouncementSheet({ open, onClose, editing, onSuccess }: AnnouncementSh
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.title.trim()) {
-      toast.error("Title is required")
-      return
-    }
-    if (!form.content.trim()) {
-      toast.error("Content is required")
+    const validation = validateForm(announcementSchema, form)
+    if (!validation.success) {
+      toast.error(validation.firstError)
       return
     }
     if (editing) {

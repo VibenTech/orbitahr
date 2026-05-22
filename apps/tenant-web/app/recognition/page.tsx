@@ -1,9 +1,17 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
+import { z } from "zod"
+import { LIMITS, requiredText, validateForm } from "@/lib/validation/limits"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
 import { toast } from "sonner"
+
+const giveRecognitionSchema = z.object({
+  toUserId: requiredText("Colleague", LIMITS.SHORT),
+  badge: requiredText("Badge", LIMITS.SHORT),
+  message: requiredText("Message", LIMITS.LONG).min(5, "Message must be at least 5 characters"),
+})
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
@@ -158,7 +166,11 @@ function RecognitionContent() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!form.toUserId || !form.badge || !form.message.trim()) return
+    const check = validateForm(giveRecognitionSchema, form)
+    if (!check.success) {
+      toast.error(check.firstError)
+      return
+    }
     setSubmitting(true)
     try {
       const r = await apiClient.giveRecognition({

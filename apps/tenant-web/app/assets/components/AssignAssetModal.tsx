@@ -1,6 +1,9 @@
 "use client"
 
 import { useState } from "react"
+import { z } from "zod"
+import { toast } from "sonner"
+import { LIMITS, optionalLongText, validateForm } from "@/lib/validation/limits"
 import {
   Sheet,
   SheetContent,
@@ -22,6 +25,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useAssignAsset } from "@/lib/hooks/use-assets"
 import { useEmployees } from "@/lib/hooks/use-employees"
 
+const assignAssetSchema = z.object({
+  notes: optionalLongText("Notes", LIMITS.LONG),
+})
+
 interface Props {
   open: boolean
   onClose: () => void
@@ -35,8 +42,18 @@ export function AssignAssetModal({ open, onClose, asset }: Props) {
   const { data: employees = [] } = useEmployees({ limit: 200 })
 
   const handleSubmit = async () => {
-    if (!selectedUserId) return
-    await assign.mutateAsync({ id: asset.id, data: { assignedToId: selectedUserId, notes: notes || undefined } })
+    if (!selectedUserId) {
+      toast.error("Please select an employee")
+      return
+    }
+
+    const check = validateForm(assignAssetSchema, { notes })
+    if (!check.success) {
+      toast.error(check.firstError)
+      return
+    }
+
+    await assign.mutateAsync({ id: asset.id, data: { assignedToId: selectedUserId, notes: notes.trim() || undefined } })
     setSelectedUserId('')
     setNotes('')
     onClose()

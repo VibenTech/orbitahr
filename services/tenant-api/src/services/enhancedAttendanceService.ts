@@ -300,6 +300,14 @@ export class EnhancedAttendanceService {
           totalHours: checkOutValidation.totalHours,
           regularHours: checkOutValidation.regularHours,
           overtimeHours: checkOutValidation.overtimeHours,
+          ...(checkOutValidation.isOvertime
+            ? {
+                requiresApproval: true,
+                approvalStatus: 'PENDING' as const,
+                approvedBy: null,
+                approvedAt: null,
+              }
+            : {}),
           breakDuration: Math.floor(finalTotalBreakMs / (1000 * 60)),
           checkOutLocation: location,
           checkOutLatitude: latitude,

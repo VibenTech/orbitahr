@@ -46,6 +46,27 @@ import { useUser, useAuthStore } from "@/lib/stores/auth-store"
 import { toast } from "sonner"
 import { apiClient } from "@/lib/api"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { z } from "zod"
+import { requiredText, optionalText, optionalLongText, optionalPhoneField, validateForm, LIMITS } from "@/lib/validation/limits"
+
+const selfServiceSchema = z.object({
+  phone: optionalPhoneField("Phone"),
+  address: optionalLongText("Address", LIMITS.MEDIUM),
+  city: optionalText("City", LIMITS.SHORT),
+  country: optionalText("Country", LIMITS.SHORT),
+  dateOfBirth: optionalText("Date of birth", LIMITS.TINY),
+  emergencyContactName: optionalText("Emergency contact name", LIMITS.NAME),
+  emergencyContactPhone: optionalPhoneField("Emergency contact phone"),
+  emergencyContactRelation: optionalText("Emergency contact relation", LIMITS.TINY),
+  bankAccountNumber: optionalText("Bank account number", LIMITS.SHORT),
+  bankName: optionalText("Bank name", LIMITS.SHORT),
+  bankBranchCode: optionalText("Bank branch code", LIMITS.TINY),
+})
+
+const companySettingsSchema = z.object({
+  name: requiredText("Company name", LIMITS.NAME),
+  logoUrl: optionalText("Logo URL", LIMITS.URL),
+})
 
 interface SelfServiceForm {
   phone: string
@@ -172,8 +193,12 @@ export default function EmployeeProfilePage() {
   }
 
   const handleSaveCompany = async () => {
-    if (!companyForm.name.trim()) {
-      toast.error("Company name is required")
+    const check = validateForm(companySettingsSchema, {
+      name: companyForm.name,
+      logoUrl: companyForm.logoUrl || undefined,
+    })
+    if (!check.success) {
+      toast.error(check.firstError)
       return
     }
 
@@ -261,6 +286,13 @@ export default function EmployeeProfilePage() {
 
   const saveSection = (section: string) => {
     if (!profile) return
+
+    const check = validateForm(selfServiceSchema, form)
+    if (!check.success) {
+      toast.error(check.firstError)
+      return
+    }
+
     const keys: Record<string, (keyof SelfServiceForm)[]> = {
       personal: ["phone", "address", "city", "country", "dateOfBirth"],
       emergency: ["emergencyContactName", "emergencyContactPhone", "emergencyContactRelation"],

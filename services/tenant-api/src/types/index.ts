@@ -11,6 +11,7 @@ import {
   ApplicationStatus,
   InterviewType,
   InterviewStatus,
+  InterviewRecommendation,
 } from '@prisma/tenant-client';
 import type { PrismaClient } from '@prisma/tenant-client';
 import type { ApiResponse, PaginatedResponse, TenantContext } from '@worksyncpro/shared-types';
@@ -30,6 +31,7 @@ export {
   ApplicationStatus,
   InterviewType,
   InterviewStatus,
+  InterviewRecommendation,
 };
 
 // JWT payload — companyId removed; tenant is determined by DB connection
@@ -204,6 +206,9 @@ export interface CreateInterviewDto {
   meetingLink?: string;
   notes?: string;
   duration?: number;
+  round?: number;
+  recommendation?: InterviewRecommendation;
+  scorecard?: any;
 }
 
 export interface UpdateInterviewDto {
@@ -220,4 +225,7 @@ export interface UpdateInterviewDto {
   rating?: number;
   duration?: number;
   conductedAt?: Date;
+  round?: number;
+  recommendation?: InterviewRecommendation;
+  scorecard?: any;
 }

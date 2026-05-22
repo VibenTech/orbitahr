@@ -293,8 +293,9 @@ export interface Role {
 }
 
 // ── Overtime Approval types ───────────────────────────────────────────────────
-export interface AttendanceWithOvertime {
+export interface OvertimeRecord {
   id: string
+  source: 'ATTENDANCE' | 'MANUAL'
   userId: string
   date: string
   checkIn: string | null
@@ -304,6 +305,7 @@ export interface AttendanceWithOvertime {
   approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED'
   approvalNotes: string | null
   approvedAt: string | null
+  reason: string | null
   user: {
     id: string
     firstName: string
@@ -312,6 +314,9 @@ export interface AttendanceWithOvertime {
     department: { name: string } | null
   }
 }
+
+/** @deprecated Use OvertimeRecord */
+export type AttendanceWithOvertime = OvertimeRecord
 
 // ── Leave Encashment types ────────────────────────────────────────────────────
 export interface LeaveEncashment {
@@ -2271,12 +2276,31 @@ class ApiClient {
 
   // ── Overtime Approval ─────────────────────────────────────────────────────
 
-  async getOvertimeRecords(query: { status?: string; page?: number } = {}): Promise<ApiResponse<AttendanceWithOvertime[]>> {
+  async getOvertimeRecords(query: { status?: string; page?: number } = {}): Promise<ApiResponse<OvertimeRecord[]>> {
     const params = new URLSearchParams();
     if (query.status) params.append('status', query.status);
     if (query.page) params.append('page', query.page.toString());
     const qs = params.toString();
     return this.request(`/api/overtime${qs ? `?${qs}` : ''}`);
+  }
+
+  async createOvertimeRequest(data: {
+    workDate: string;
+    overtimeHours: number;
+    reason: string;
+    checkInTime?: string;
+    checkOutTime?: string;
+  }): Promise<ApiResponse<OvertimeRecord>> {
+    return this.request('/api/overtime/requests', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async cancelOvertimeRequest(id: string): Promise<ApiResponse<void>> {
+    return this.request(`/api/overtime/requests/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
   }
 
   async approveOvertime(id: string, notes?: string): Promise<ApiResponse<any>> {

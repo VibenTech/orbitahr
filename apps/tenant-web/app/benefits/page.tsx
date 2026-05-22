@@ -4,6 +4,15 @@ import { useState, useEffect, useCallback } from "react"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
 import { toast } from "sonner"
+import { z } from "zod"
+import { LIMITS, requiredText, optionalLongText, validateForm } from "@/lib/validation/limits"
+
+const benefitPlanSchema = z.object({
+  name: requiredText("Name", LIMITS.NAME),
+  type: requiredText("Type", LIMITS.TINY),
+  description: optionalLongText("Description", LIMITS.LONG),
+  isActive: z.boolean(),
+})
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -222,6 +231,11 @@ function BenefitsContent() {
 
   async function handlePlanSubmit(e: React.FormEvent) {
     e.preventDefault()
+    const validation = validateForm(benefitPlanSchema, planForm)
+    if (!validation.success) {
+      toast.error(validation.firstError)
+      return
+    }
     setPlanSubmitting(true)
     try {
       const body = { name: planForm.name, description: planForm.description || undefined, type: planForm.type, isActive: planForm.isActive }

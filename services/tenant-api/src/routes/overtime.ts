@@ -4,9 +4,19 @@ import { authenticateToken } from '../middleware/auth';
 import { body } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { publicServerErrorMessage } from '../utils/publicError';
+import {
+  listOvertimeRecords,
+  getOvertimeStats,
+  createManualOvertimeRequest,
+  cancelManualOvertimeRequest,
+  approveOvertimeRecord,
+  rejectOvertimeRecord,
+} from '../services/overtimeService';
 
 const router = Router();
 router.use(authenticateToken);
+
+const CAN_APPROVE = ['ADMIN', 'HR', 'MANAGER'];
 
 function db(req: Request) {
   return req.db as any;
@@ -18,164 +28,140 @@ function role(req: Request): string {
   return (req.user as any)?.role ?? 'EMPLOYEE';
 }
 
-const CAN_APPROVE = ['ADMIN', 'HR', 'MANAGER'];
-
-/** User IDs a manager may view or approve overtime for (direct reports + self). */
-async function managerOvertimeUserIds(req: Request): Promise<string[]> {
-  const reports = await db(req).user.findMany({
-    where: { managerId: uid(req) },
-    select: { id: true },
-  });
-  return [...reports.map((r: { id: string }) => r.id), uid(req)];
+function handleServiceError(res: Response, e: unknown, fallback: string): void {
+  const err = e as { statusCode?: number; message?: string };
+  if (err.statusCode) {
+    res.status(err.statusCode).json({ success: false, message: err.message ?? fallback });
+    return;
+  }
+  res.status(500).json({ success: false, message: publicServerErrorMessage(e, fallback) });
 }
 
-async function assertCanApproveAttendanceRow(req: Request, attendanceUserId: string): Promise<boolean> {
-  const r = role(req);
-  if (r === 'ADMIN' || r === 'HR') return true;
-  if (r !== 'MANAGER') return false;
-  if (attendanceUserId === uid(req)) return true;
-  const report = await db(req).user.findFirst({
-    where: { id: attendanceUserId, managerId: uid(req) },
-    select: { id: true },
-  });
-  return !!report;
-}
+// GET /api/overtime/stats — summary for approvers only
+router.get('/stats', async (req: Request, res: Response): Promise<void> => {
+  try {
+    if (!CAN_APPROVE.includes(role(req))) {
+      res.status(403).json({ success: false, message: 'Forbidden' });
+      return;
+    }
+    const data = await getOvertimeStats(db(req), role(req), uid(req));
+    res.json({ success: true, data });
+  } catch (e) {
+    handleServiceError(res, e, 'Failed to load stats');
+  }
+});
 
-// GET /api/overtime — pending overtime records (for approvers) or own (for employees)
+// POST /api/overtime/requests — employee manual overtime request
+router.post(
+  '/requests',
+  [
+    body('workDate').isISO8601().withMessage('Valid work date is required'),
+    body('overtimeHours').isFloat({ min: 0.1, max: 24 }).withMessage('Overtime hours must be between 0.1 and 24'),
+    body('reason').isString().isLength({ min: 10, max: 2000 }).withMessage('Reason is required (10–2000 characters)'),
+    body('checkInTime').optional().isISO8601(),
+    body('checkOutTime').optional().isISO8601(),
+    validateRequest,
+  ],
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const data = await createManualOvertimeRequest(db(req), uid(req), {
+        workDate: req.body.workDate,
+        overtimeHours: parseFloat(req.body.overtimeHours),
+        reason: req.body.reason,
+        checkInTime: req.body.checkInTime,
+        checkOutTime: req.body.checkOutTime,
+      });
+      res.status(201).json({ success: true, data });
+    } catch (e) {
+      handleServiceError(res, e, 'Failed to create overtime request');
+    }
+  },
+);
+
+// DELETE /api/overtime/requests/:id — cancel own pending manual request
+router.delete('/requests/:id', async (req: Request, res: Response): Promise<void> => {
+  try {
+    await cancelManualOvertimeRequest(db(req), uid(req), req.params.id as string);
+    res.json({ success: true, message: 'Request cancelled' });
+  } catch (e) {
+    handleServiceError(res, e, 'Failed to cancel request');
+  }
+});
+
+// GET /api/overtime — attendance OT + manual requests (merged)
 router.get('/', async (req: Request, res: Response): Promise<void> => {
   try {
     const r = role(req);
     const isApprover = CAN_APPROVE.includes(r);
     const page = Math.max(1, parseInt(req.query.page as string) || 1);
-    const limit = 50;
-    const skip = (page - 1) * limit;
+    const status = req.query.status as string | undefined;
+    const filterUserId = req.query.userId as string | undefined;
 
-    const where: Record<string, unknown> = { isOvertime: true };
+    const { records, total, limit } = await listOvertimeRecords(db(req), {
+      viewerId: uid(req),
+      viewerRole: r,
+      status,
+      page,
+      limit: 50,
+      filterUserId,
+    });
 
-    if (!isApprover) {
-      where.userId = uid(req);
-    } else {
-      if (req.query.status) {
-        where.approvalStatus = req.query.status;
-      } else {
-        where.approvalStatus = 'PENDING';
-      }
-
-      if (r === 'MANAGER') {
-        const allowedIds = await managerOvertimeUserIds(req);
-        const qUser = req.query.userId as string | undefined;
-        if (qUser) {
-          if (!allowedIds.includes(qUser)) {
-            res.status(403).json({ success: false, message: 'Forbidden' });
-            return;
-          }
-          where.userId = qUser;
-        } else {
-          where.userId = { in: allowedIds };
-        }
-      } else if (req.query.userId) {
-        where.userId = req.query.userId;
-      }
-    }
-
-    const [records, total] = await Promise.all([
-      db(req).attendance.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { date: 'desc' },
-        include: { user: { select: { id: true, firstName: true, lastName: true, avatarUrl: true, department: { select: { name: true } } } } },
-      }),
-      db(req).attendance.count({ where }),
-    ]);
-
-    res.json({ success: true, data: records, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
+    res.json({
+      success: true,
+      data: records,
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    });
   } catch (e) {
-    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
-  }
-});
-
-// GET /api/overtime/stats — summary for approvers only (managers: their team + self)
-router.get('/stats', async (req: Request, res: Response): Promise<void> => {
-  try {
-    const r = role(req);
-    if (!CAN_APPROVE.includes(r)) {
-      res.status(403).json({ success: false, message: 'Forbidden' });
-      return;
-    }
-
-    const baseWhere: Record<string, unknown> = { isOvertime: true };
-    if (r === 'MANAGER') {
-      baseWhere.userId = { in: await managerOvertimeUserIds(req) };
-    }
-
-    const [pending, approved, rejected] = await Promise.all([
-      db(req).attendance.count({ where: { ...baseWhere, approvalStatus: 'PENDING' } }),
-      db(req).attendance.count({ where: { ...baseWhere, approvalStatus: 'APPROVED' } }),
-      db(req).attendance.count({ where: { ...baseWhere, approvalStatus: 'REJECTED' } }),
-    ]);
-    res.json({ success: true, data: { pending, approved, rejected } });
-  } catch (e) {
-    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
+    handleServiceError(res, e, 'Failed to load overtime records');
   }
 });
 
 // POST /api/overtime/:id/approve
-router.post('/:id/approve', [body('notes').optional().isString(), validateRequest], async (req: Request, res: Response): Promise<void> => {
-  try {
-    if (!CAN_APPROVE.includes(role(req))) {
-      res.status(403).json({ success: false, message: 'Forbidden' });
-      return;
+router.post(
+  '/:id/approve',
+  [body('notes').optional().isString().isLength({ max: 2000 }), validateRequest],
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      if (!CAN_APPROVE.includes(role(req))) {
+        res.status(403).json({ success: false, message: 'Forbidden' });
+        return;
+      }
+      const result = await approveOvertimeRecord(
+        db(req),
+        role(req),
+        uid(req),
+        req.params.id as string,
+        req.body.notes,
+      );
+      res.json({ success: true, data: result.data });
+    } catch (e) {
+      handleServiceError(res, e, 'Failed to approve');
     }
-    const row = await db(req).attendance.findUnique({
-      where: { id: req.params.id },
-      select: { userId: true, isOvertime: true },
-    });
-    if (!row?.isOvertime) {
-      res.status(404).json({ success: false, message: 'Overtime record not found' });
-      return;
-    }
-    if (!(await assertCanApproveAttendanceRow(req, row.userId))) {
-      res.status(403).json({ success: false, message: 'Forbidden' });
-      return;
-    }
-    const updated = await db(req).attendance.update({
-      where: { id: req.params.id },
-      data: { approvalStatus: 'APPROVED', approvedBy: uid(req), approvedAt: new Date(), approvalNotes: req.body.notes ?? null },
-    });
-    res.json({ success: true, data: updated });
-  } catch (e) {
-    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
-  }
-});
+  },
+);
 
 // POST /api/overtime/:id/reject
-router.post('/:id/reject', [body('notes').optional().isString(), validateRequest], async (req: Request, res: Response): Promise<void> => {
-  try {
-    if (!CAN_APPROVE.includes(role(req))) {
-      res.status(403).json({ success: false, message: 'Forbidden' });
-      return;
+router.post(
+  '/:id/reject',
+  [body('notes').optional().isString().isLength({ max: 2000 }), validateRequest],
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      if (!CAN_APPROVE.includes(role(req))) {
+        res.status(403).json({ success: false, message: 'Forbidden' });
+        return;
+      }
+      const result = await rejectOvertimeRecord(
+        db(req),
+        role(req),
+        uid(req),
+        req.params.id as string,
+        req.body.notes,
+      );
+      res.json({ success: true, data: result.data });
+    } catch (e) {
+      handleServiceError(res, e, 'Failed to reject');
     }
-    const row = await db(req).attendance.findUnique({
-      where: { id: req.params.id },
-      select: { userId: true, isOvertime: true },
-    });
-    if (!row?.isOvertime) {
-      res.status(404).json({ success: false, message: 'Overtime record not found' });
-      return;
-    }
-    if (!(await assertCanApproveAttendanceRow(req, row.userId))) {
-      res.status(403).json({ success: false, message: 'Forbidden' });
-      return;
-    }
-    const updated = await db(req).attendance.update({
-      where: { id: req.params.id },
-      data: { approvalStatus: 'REJECTED', approvedBy: uid(req), approvedAt: new Date(), approvalNotes: req.body.notes ?? null },
-    });
-    res.json({ success: true, data: updated });
-  } catch (e) {
-    res.status(500).json({ success: false, message: publicServerErrorMessage(e, 'Failed') });
-  }
-});
+  },
+);
 
 export default router;

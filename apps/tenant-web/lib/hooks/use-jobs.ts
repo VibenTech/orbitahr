@@ -95,6 +95,9 @@ export interface Interview {
   type: 'PHONE' | 'VIDEO' | 'IN_PERSON' | 'TECHNICAL' | 'HR' | 'FINAL'
   status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'RESCHEDULED' | 'NO_SHOW'
   interviewer: string
+  round: number
+  recommendation?: 'STRONG_HIRE' | 'HIRE' | 'NEUTRAL' | 'NO_HIRE' | 'STRONG_NO_HIRE'
+  scorecard?: { skill: string; rating: number }[]
   interviewerId?: string
   location?: string
   meetingLink?: string

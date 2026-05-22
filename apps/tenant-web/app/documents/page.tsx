@@ -1,6 +1,18 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { z } from "zod"
+import { toast } from "sonner"
+import { LIMITS, requiredText, optionalText, validateForm } from "@/lib/validation/limits"
+
+const policyDocumentSchema = z.object({
+  title: requiredText("Title", LIMITS.NAME),
+})
+
+const addDocumentSchema = z.object({
+  title: requiredText("Title", LIMITS.NAME),
+  pasteUrl: optionalText("Paste URL", LIMITS.URL),
+})
 import {
   AlertDialog,
   AlertDialogAction,
@@ -141,11 +153,14 @@ function PolicyDocumentsSection({ canManage, uploaderId }: { canManage: boolean;
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
-    if (!title.trim()) {
-      setFormError("Enter a title before uploading")
+
+    const check = validateForm(policyDocumentSchema, { title })
+    if (!check.success) {
+      setFormError(check.firstError ?? null)
       e.target.value = ""
       return
     }
+
     setUploading(true)
     setFormError(null)
     void apiClient
@@ -339,11 +354,14 @@ function AddDocumentDialog({
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
-    if (!title.trim()) {
-      setError("Enter a title before uploading")
+
+    const check = validateForm(addDocumentSchema, { title, pasteUrl })
+    if (!check.success) {
+      setError(check.firstError ?? null)
       e.target.value = ""
       return
     }
+
     setUploading(true)
     setError(null)
     void apiClient
@@ -364,7 +382,11 @@ function AddDocumentDialog({
   }
 
   function handleUrlSave() {
-    if (!pasteUrl.trim() || !title.trim()) return
+    const check = validateForm(addDocumentSchema, { title, pasteUrl })
+    if (!check.success) {
+      setError(check.firstError ?? null)
+      return
+    }
     saveRecord(pasteUrl.trim())
   }
 

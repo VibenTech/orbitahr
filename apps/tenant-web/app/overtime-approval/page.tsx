@@ -3,19 +3,47 @@
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { Clock, CheckCircle2, XCircle, AlertTriangle } from "lucide-react"
+import { Clock, CheckCircle2, XCircle, AlertTriangle, Loader2, Plus } from "lucide-react"
+import { z } from "zod"
+import { optionalLongText, requiredText, validateForm, LIMITS } from "@/lib/validation/limits"
+
+const rejectOvertimeSchema = z.object({
+  notes: optionalLongText("Reason", LIMITS.LONG),
+})
+
+const overtimeRequestSchema = z.object({
+  workDate: z.string().min(1, "Work date is required"),
+  overtimeHours: z.coerce.number().min(0.1, "Enter overtime hours").max(24, "Maximum 24 hours"),
+  reason: requiredText("Reason", LIMITS.LONG),
+  checkInTime: z.string().optional(),
+  checkOutTime: z.string().optional(),
+})
 
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 import { useUser } from "@/lib/stores/auth-store"
-import { apiClient, type AttendanceWithOvertime } from "@/lib/api"
+import { apiClient, type OvertimeRecord } from "@/lib/api"
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,12 +59,19 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
-type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+type ApprovalStatus = "PENDING" | "APPROVED" | "REJECTED"
+type StatusFilter = ApprovalStatus | "ALL"
+
+const STATUS_TABS: { key: StatusFilter; label: string }[] = [
+  { key: "ALL", label: "All" },
+  { key: "PENDING", label: "Pending" },
+  { key: "APPROVED", label: "Approved" },
+  { key: "REJECTED", label: "Rejected" },
+]
 
 function formatTime(iso: string | null): string {
   if (!iso) return "—"
-  const d = new Date(iso)
-  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
 }
 
 function formatDate(iso: string): string {
@@ -49,68 +84,231 @@ function initials(first: string, last: string) {
 
 function StatusBadge({ status }: { status: ApprovalStatus }) {
   const map: Record<ApprovalStatus, { label: string; className: string }> = {
-    PENDING:  { label: "Pending",  className: "bg-amber-100 text-amber-800 border-amber-200" },
+    PENDING: { label: "Pending", className: "bg-amber-100 text-amber-800 border-amber-200" },
     APPROVED: { label: "Approved", className: "bg-green-100 text-green-800 border-green-200" },
     REJECTED: { label: "Rejected", className: "bg-red-100 text-red-800 border-red-200" },
   }
   const { label, className } = map[status]
-  return <Badge variant="outline" className={className}>{label}</Badge>
-}
-
-// ── Stat cards ────────────────────────────────────────────────────────────────
-
-function StatCards() {
-  const { data, isLoading } = useQuery({
-    queryKey: ["overtime-stats"],
-    queryFn: () => apiClient.getOvertimeStats(),
-  })
-
-  const stats = data?.data
-
-  if (isLoading) {
-    return (
-      <div className="grid gap-4 sm:grid-cols-3">
-        {[0, 1, 2].map((i) => (
-          <Card key={i}>
-            <CardContent className="p-5 space-y-2">
-              <Skeleton className="h-3 w-20" />
-              <Skeleton className="h-8 w-12" />
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    )
-  }
-
-  const cards = [
-    { label: "Pending",  value: stats?.pending  ?? 0, icon: AlertTriangle, color: "text-amber-600",  bg: "bg-amber-50" },
-    { label: "Approved", value: stats?.approved ?? 0, icon: CheckCircle2,  color: "text-green-600", bg: "bg-green-50" },
-    { label: "Rejected", value: stats?.rejected ?? 0, icon: XCircle,       color: "text-red-600",   bg: "bg-red-50"   },
-  ]
-
   return (
-    <div className="grid gap-4 sm:grid-cols-3">
-      {cards.map(({ label, value, icon: Icon, color, bg }) => (
-        <Card key={label}>
-          <CardContent className="p-5 flex items-center gap-4">
-            <div className={`h-11 w-11 rounded-xl flex items-center justify-center flex-shrink-0 ${bg}`}>
-              <Icon className={`h-5 w-5 ${color}`} />
-            </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
-              <p className="text-2xl font-bold">{value}</p>
-            </div>
-          </CardContent>
-        </Card>
-      ))}
-    </div>
+    <Badge variant="outline" className={className}>
+      {label}
+    </Badge>
   )
 }
 
 // ── Reject dialog ─────────────────────────────────────────────────────────────
 
+function SourceBadge({ source }: { source: OvertimeRecord["source"] }) {
+  if (source === "MANUAL") {
+    return (
+      <Badge variant="outline" className="text-xs bg-blue-50 text-blue-800 border-blue-200">
+        Manual
+      </Badge>
+    )
+  }
+  return (
+    <Badge variant="outline" className="text-xs bg-muted text-muted-foreground">
+      Clock-out
+    </Badge>
+  )
+}
+
+// ── Request overtime sheet ────────────────────────────────────────────────────
+
+function RequestOvertimeSheet({
+  open,
+  onClose,
+  onSubmit,
+  isPending,
+}: {
+  open: boolean
+  onClose: () => void
+  onSubmit: (data: {
+    workDate: string
+    overtimeHours: number
+    reason: string
+    checkInTime?: string
+    checkOutTime?: string
+  }) => void
+  isPending: boolean
+}) {
+  const [workDate, setWorkDate] = useState("")
+  const [hours, setHours] = useState("")
+  const [reason, setReason] = useState("")
+  const [checkIn, setCheckIn] = useState("")
+  const [checkOut, setCheckOut] = useState("")
+
+  const today = new Date().toISOString().slice(0, 10)
+
+  function reset() {
+    setWorkDate("")
+    setHours("")
+    setReason("")
+    setCheckIn("")
+    setCheckOut("")
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    const check = validateForm(overtimeRequestSchema, {
+      workDate,
+      overtimeHours: hours,
+      reason,
+      checkInTime: checkIn || undefined,
+      checkOutTime: checkOut || undefined,
+    })
+    if (!check.success) {
+      toast.error(check.firstError)
+      return
+    }
+
+    const payload: Parameters<typeof onSubmit>[0] = {
+      workDate: new Date(workDate + "T12:00:00").toISOString(),
+      overtimeHours: parseFloat(hours),
+      reason: reason.trim(),
+    }
+    if (checkIn) payload.checkInTime = new Date(checkIn).toISOString()
+    if (checkOut) payload.checkOutTime = new Date(checkOut).toISOString()
+    if (payload.checkInTime && payload.checkOutTime && payload.checkOutTime <= payload.checkInTime) {
+      toast.error("Check-out must be after check-in")
+      return
+    }
+
+    onSubmit(payload)
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={(v) => { if (!v) { reset(); onClose() } }}>
+      <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetHeader className="shrink-0 border-b px-6 py-5">
+          <SheetTitle className="flex items-center gap-2">
+            <Clock className="h-4 w-4" />
+            Request Overtime
+          </SheetTitle>
+          <SheetDescription>
+            Add extra overtime alongside clock-out OT (e.g. forgot to check out, off-site work, or additional hours).
+          </SheetDescription>
+        </SheetHeader>
+        <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+            <div className="space-y-2">
+              <Label htmlFor="ot-date">Work date *</Label>
+              <Input
+                id="ot-date"
+                type="date"
+                max={today}
+                value={workDate}
+                onChange={(e) => setWorkDate(e.target.value)}
+                required
+                disabled={isPending}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="ot-hours">Overtime hours *</Label>
+              <Input
+                id="ot-hours"
+                type="number"
+                min={0.1}
+                max={24}
+                step={0.25}
+                placeholder="e.g. 2.5"
+                value={hours}
+                onChange={(e) => setHours(e.target.value)}
+                required
+                disabled={isPending}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="ot-reason">Reason *</Label>
+              <Textarea
+                id="ot-reason"
+                rows={4}
+                placeholder="e.g. Client site work past 6pm; forgot to check out on mobile…"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                required
+                disabled={isPending}
+              />
+              <p className="text-xs text-muted-foreground">At least 10 characters.</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="ot-in">Check-in time (optional)</Label>
+              <Input
+                id="ot-in"
+                type="datetime-local"
+                value={checkIn}
+                onChange={(e) => setCheckIn(e.target.value)}
+                disabled={isPending}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="ot-out">Check-out time (optional)</Label>
+              <Input
+                id="ot-out"
+                type="datetime-local"
+                value={checkOut}
+                onChange={(e) => setCheckOut(e.target.value)}
+                disabled={isPending}
+              />
+            </div>
+          </div>
+          <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+            <Button type="button" variant="outline" className="flex-1" onClick={() => { reset(); onClose() }} disabled={isPending}>
+              Cancel
+            </Button>
+            <Button type="submit" className="flex-1" disabled={isPending}>
+              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Submit request
+            </Button>
+          </div>
+        </form>
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+// ── Cancel manual request ─────────────────────────────────────────────────────
+
+function CancelRequestDialog({
+  record,
+  onConfirm,
+  isPending,
+}: {
+  record: OvertimeRecord
+  onConfirm: (id: string) => void
+  isPending: boolean
+}) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button size="sm" variant="outline" className="h-7 text-xs">
+          Cancel
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Cancel overtime request?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Remove your pending request for {formatDate(record.date)}? This cannot be undone.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep request</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => onConfirm(record.id)}
+            disabled={isPending}
+            className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+          >
+            Yes, cancel
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
 interface RejectDialogProps {
-  record: AttendanceWithOvertime
+  record: OvertimeRecord
   onConfirm: (id: string, notes: string) => void
   isPending: boolean
 }
@@ -120,7 +318,13 @@ function RejectDialog({ record, onConfirm, isPending }: RejectDialogProps) {
   const [open, setOpen] = useState(false)
 
   function handleConfirm() {
-    onConfirm(record.id, notes)
+    const check = validateForm(rejectOvertimeSchema, { notes: notes.trim() || undefined })
+    if (!check.success) {
+      toast.error(check.firstError)
+      return
+    }
+
+    onConfirm(record.id, notes.trim())
     setOpen(false)
     setNotes("")
   }
@@ -128,7 +332,12 @@ function RejectDialog({ record, onConfirm, isPending }: RejectDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger asChild>
-        <Button size="sm" variant="outline" className="border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800">
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 text-xs border-destructive text-destructive hover:bg-destructive/10"
+        >
+          <XCircle className="h-3 w-3 mr-1" />
           Reject
         </Button>
       </AlertDialogTrigger>
@@ -156,7 +365,7 @@ function RejectDialog({ record, onConfirm, isPending }: RejectDialogProps) {
           <AlertDialogAction
             onClick={handleConfirm}
             disabled={isPending}
-            className="bg-red-600 hover:bg-red-700 text-white"
+            className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
           >
             Confirm Reject
           </AlertDialogAction>
@@ -169,25 +378,31 @@ function RejectDialog({ record, onConfirm, isPending }: RejectDialogProps) {
 // ── Table row ────────────────────────────────────────────────────────────────
 
 interface RowProps {
-  record: AttendanceWithOvertime
+  record: OvertimeRecord
   isApprover: boolean
+  currentUserId?: string
   onApprove: (id: string) => void
   onReject: (id: string, notes: string) => void
-  approving: boolean
-  rejecting: boolean
+  onCancel: (id: string) => void
+  actioning: boolean
 }
 
-function OvertimeRow({ record, isApprover, onApprove, onReject, approving, rejecting }: RowProps) {
+function OvertimeRow({ record, isApprover, currentUserId, onApprove, onReject, onCancel, actioning }: RowProps) {
   return (
-    <tr className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors">
-      <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">
+    <TableRow>
+      <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
         {formatDate(record.date)}
-      </td>
+      </TableCell>
       {isApprover && (
-        <td className="px-4 py-3">
-          <div className="flex items-center gap-2.5">
+        <TableCell>
+          <div className="flex items-center gap-2.5 min-w-0">
             <Avatar className="h-7 w-7 flex-shrink-0">
-              {record.user.avatarUrl && <AvatarImage src={record.user.avatarUrl} alt={`${record.user.firstName} ${record.user.lastName} avatar`} />}
+              {record.user.avatarUrl && (
+                <AvatarImage
+                  src={record.user.avatarUrl}
+                  alt={`${record.user.firstName} ${record.user.lastName} avatar`}
+                />
+              )}
               <AvatarFallback className="text-[11px]">
                 {initials(record.user.firstName, record.user.lastName)}
               </AvatarFallback>
@@ -197,78 +412,63 @@ function OvertimeRow({ record, isApprover, onApprove, onReject, approving, rejec
                 {record.user.firstName} {record.user.lastName}
               </p>
               {record.user.department && (
-                <p className="text-xs text-muted-foreground truncate">{record.user.department.name}</p>
+                <p className="text-xs text-muted-foreground truncate">
+                  {record.user.department.name}
+                </p>
               )}
             </div>
           </div>
-        </td>
+        </TableCell>
       )}
-      <td className="px-4 py-3 text-sm whitespace-nowrap">{formatTime(record.checkIn)}</td>
-      <td className="px-4 py-3 text-sm whitespace-nowrap">{formatTime(record.checkOut)}</td>
-      <td className="px-4 py-3 text-sm font-semibold whitespace-nowrap">
+      <TableCell className="text-sm whitespace-nowrap">{formatTime(record.checkIn)}</TableCell>
+      <TableCell className="text-sm whitespace-nowrap">{formatTime(record.checkOut)}</TableCell>
+      <TableCell className="text-sm font-semibold whitespace-nowrap">
         {record.overtimeHours != null ? `${record.overtimeHours.toFixed(1)}h` : "—"}
-      </td>
-      <td className="px-4 py-3">
+      </TableCell>
+      <TableCell>
+        <SourceBadge source={record.source} />
+      </TableCell>
+      <TableCell>
         <StatusBadge status={record.approvalStatus} />
-      </td>
-      <td className="px-4 py-3">
+      </TableCell>
+      <TableCell className="max-w-[200px]">
+        {record.reason && (
+          <span className="text-xs text-muted-foreground line-clamp-2" title={record.reason}>
+            {record.reason}
+          </span>
+        )}
+      </TableCell>
+      <TableCell>
         {isApprover && record.approvalStatus === "PENDING" ? (
           <div className="flex items-center gap-2">
             <Button
               size="sm"
-              className="bg-green-600 hover:bg-green-700 text-white"
+              className="h-7 text-xs bg-green-600 hover:bg-green-700 text-white"
               onClick={() => onApprove(record.id)}
-              disabled={approving || rejecting}
+              disabled={actioning}
             >
+              <CheckCircle2 className="h-3 w-3 mr-1" />
               Approve
             </Button>
-            <RejectDialog
-              record={record}
-              onConfirm={onReject}
-              isPending={approving || rejecting}
-            />
+            <RejectDialog record={record} onConfirm={onReject} isPending={actioning} />
           </div>
+        ) : !isApprover &&
+          record.source === "MANUAL" &&
+          record.approvalStatus === "PENDING" &&
+          record.userId === currentUserId ? (
+          <CancelRequestDialog record={record} onConfirm={onCancel} isPending={actioning} />
+        ) : record.approvalNotes ? (
+          <span
+            className="text-xs text-muted-foreground max-w-[160px] truncate block"
+            title={record.approvalNotes}
+          >
+            {record.approvalNotes}
+          </span>
         ) : (
-          record.approvalNotes ? (
-            <span className="text-xs text-muted-foreground max-w-[160px] truncate block" title={record.approvalNotes}>
-              {record.approvalNotes}
-            </span>
-          ) : (
-            <span className="text-xs text-muted-foreground">—</span>
-          )
+          <span className="text-xs text-muted-foreground">—</span>
         )}
-      </td>
-    </tr>
-  )
-}
-
-// ── Loading skeleton ──────────────────────────────────────────────────────────
-
-function TableSkeleton({ cols }: { cols: number }) {
-  return (
-    <div className="space-y-2 p-4">
-      {[0, 1, 2, 3, 4].map((i) => (
-        <div key={i} className="flex gap-4">
-          {Array.from({ length: cols }).map((_, c) => (
-            <Skeleton key={c} className="h-8 flex-1" />
-          ))}
-        </div>
-      ))}
-    </div>
-  )
-}
-
-// ── Empty state ───────────────────────────────────────────────────────────────
-
-function EmptyState({ label }: { label: string }) {
-  return (
-    <div className="flex flex-col items-center justify-center py-16 gap-3 text-center">
-      <div className="h-14 w-14 rounded-full bg-muted flex items-center justify-center">
-        <Clock className="h-7 w-7 text-muted-foreground" />
-      </div>
-      <p className="font-medium">No records found</p>
-      <p className="text-sm text-muted-foreground">{label}</p>
-    </div>
+      </TableCell>
+    </TableRow>
   )
 }
 
@@ -277,22 +477,56 @@ function EmptyState({ label }: { label: string }) {
 function OvertimeApprovalContent() {
   const user = useUser()
   const qc = useQueryClient()
-  const [statusFilter, setStatusFilter] = useState<ApprovalStatus | "ALL">("PENDING")
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL")
+  const [sheetOpen, setSheetOpen] = useState(false)
 
   const isApprover = user?.role === "ADMIN" || user?.role === "HR" || user?.role === "MANAGER"
 
-  const queryKey = ["overtime-records", isApprover ? statusFilter : "ALL"]
+  const { data: statsData } = useQuery({
+    queryKey: ["overtime-stats"],
+    queryFn: () => apiClient.getOvertimeStats(),
+    enabled: !!user && isApprover,
+  })
 
-  const { data, isLoading } = useQuery({
-    queryKey,
+  const stats = statsData?.data
+
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["overtime-records", statusFilter],
     queryFn: () => {
-      const status = isApprover && statusFilter !== "ALL" ? statusFilter : undefined
+      const status = statusFilter !== "ALL" ? statusFilter : undefined
       return apiClient.getOvertimeRecords({ status })
     },
     enabled: !!user,
   })
 
-  const records: AttendanceWithOvertime[] = (data?.data ?? []) as AttendanceWithOvertime[]
+  const records: OvertimeRecord[] = (data?.data ?? []) as OvertimeRecord[]
+
+  const requestMut = useMutation({
+    mutationFn: (payload: {
+      workDate: string
+      overtimeHours: number
+      reason: string
+      checkInTime?: string
+      checkOutTime?: string
+    }) => apiClient.createOvertimeRequest(payload),
+    onSuccess: () => {
+      toast.success("Overtime request submitted")
+      setSheetOpen(false)
+      void qc.invalidateQueries({ queryKey: ["overtime-records"] })
+      void qc.invalidateQueries({ queryKey: ["overtime-stats"] })
+    },
+    onError: (err: Error) => toast.error(err.message ?? "Failed to submit request"),
+  })
+
+  const cancelMut = useMutation({
+    mutationFn: (id: string) => apiClient.cancelOvertimeRequest(id),
+    onSuccess: () => {
+      toast.success("Request cancelled")
+      void qc.invalidateQueries({ queryKey: ["overtime-records"] })
+      void qc.invalidateQueries({ queryKey: ["overtime-stats"] })
+    },
+    onError: (err: Error) => toast.error(err.message ?? "Failed to cancel"),
+  })
 
   const approveMut = useMutation({
     mutationFn: (id: string) => apiClient.approveOvertime(id),
@@ -305,7 +539,8 @@ function OvertimeApprovalContent() {
   })
 
   const rejectMut = useMutation({
-    mutationFn: ({ id, notes }: { id: string; notes: string }) => apiClient.rejectOvertime(id, notes),
+    mutationFn: ({ id, notes }: { id: string; notes: string }) =>
+      apiClient.rejectOvertime(id, notes),
     onSuccess: () => {
       toast.success("Overtime rejected")
       void qc.invalidateQueries({ queryKey: ["overtime-records"] })
@@ -314,95 +549,163 @@ function OvertimeApprovalContent() {
     onError: (err: Error) => toast.error(err.message ?? "Failed to reject"),
   })
 
-  const colCount = isApprover ? 7 : 6
+  const actioning =
+    approveMut.isPending || rejectMut.isPending || cancelMut.isPending || requestMut.isPending
+
+  function tabCount(key: StatusFilter): number {
+    if (!isApprover || !stats) {
+      if (key === "ALL") return records.length
+      return records.filter((r) => r.approvalStatus === key).length
+    }
+    if (key === "ALL") {
+      return (stats.pending ?? 0) + (stats.approved ?? 0) + (stats.rejected ?? 0)
+    }
+    if (key === "PENDING") return stats.pending ?? 0
+    if (key === "APPROVED") return stats.approved ?? 0
+    return stats.rejected ?? 0
+  }
 
   return (
-    <div className="container max-w-6xl py-8 space-y-6">
+    <div className="space-y-5">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Overtime Approval</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">
-          {isApprover
-            ? "Review and manage overtime requests from your team."
-            : "Your overtime records and approval status."}
-        </p>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
+            <Clock className="h-5 w-5 text-primary" />
+            {isApprover ? "Overtime Approval" : "My Overtime"}
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            {isApprover
+              ? "Review clock-out and manual overtime separately — both can exist for the same day."
+              : "Clock-out creates automatic OT; use Request overtime for extra hours or missed punches."}
+          </p>
+        </div>
+        <Button onClick={() => setSheetOpen(true)} className="flex-shrink-0">
+          <Plus className="h-4 w-4 mr-1.5" />
+          Request overtime
+        </Button>
       </div>
 
-      {/* Stat cards for approvers */}
-      {isApprover && <StatCards />}
+      {/* Status filter pills */}
+      <div className="flex flex-wrap gap-1.5">
+        {STATUS_TABS.map(({ key, label }) => {
+          const count = tabCount(key)
+          const active = statusFilter === key
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setStatusFilter(key)}
+              className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                active
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+              }`}
+            >
+              {label}
+              {count > 0 && (
+                <span
+                  className={`rounded-full px-1.5 text-[10px] ${
+                    active ? "bg-primary-foreground/20" : "bg-muted"
+                  }`}
+                >
+                  {count}
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </div>
 
-      {/* Filter tabs for approvers */}
-      {isApprover && (
-        <Tabs
-          value={statusFilter}
-          onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}
-        >
-          <TabsList>
-            <TabsTrigger value="PENDING">Pending</TabsTrigger>
-            <TabsTrigger value="APPROVED">Approved</TabsTrigger>
-            <TabsTrigger value="REJECTED">Rejected</TabsTrigger>
-          </TabsList>
-        </Tabs>
+      {/* Approver summary */}
+      {isApprover && stats && (
+        <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+            {stats.pending ?? 0} pending
+          </span>
+          <span className="flex items-center gap-1.5">
+            <CheckCircle2 className="h-3.5 w-3.5 text-green-600" />
+            {stats.approved ?? 0} approved
+          </span>
+          <span className="flex items-center gap-1.5">
+            <XCircle className="h-3.5 w-3.5 text-red-600" />
+            {stats.rejected ?? 0} rejected
+          </span>
+        </div>
       )}
 
-      {/* Table */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">
-            {isApprover
-              ? `${statusFilter === "ALL" ? "All" : statusFilter.charAt(0) + statusFilter.slice(1).toLowerCase()} Records`
-              : "My Overtime Records"}
-          </CardTitle>
-          <CardDescription>
-            {isApprover
-              ? "Click Approve or Reject on pending rows to process requests."
-              : "Your submitted overtime entries and their current status."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="p-0">
-          {isLoading ? (
-            <TableSkeleton cols={colCount} />
-          ) : records.length === 0 ? (
-            <EmptyState label="No overtime records match the selected filter." />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead className="border-b border-border bg-muted/40">
-                  <tr>
-                    <th className="px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Date</th>
-                    {isApprover && (
-                      <th className="px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Employee</th>
-                    )}
-                    <th className="px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Check-in</th>
-                    <th className="px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Check-out</th>
-                    <th className="px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Overtime</th>
-                    <th className="px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Status</th>
-                    <th className="px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Actions / Notes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {records.map((r) => (
-                    <OvertimeRow
-                      key={r.id}
-                      record={r}
-                      isApprover={isApprover}
-                      onApprove={(id) => approveMut.mutate(id)}
-                      onReject={(id, notes) => rejectMut.mutate({ id, notes })}
-                      approving={approveMut.isPending}
-                      rejecting={rejectMut.isPending}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
+      {/* Content */}
+      {error ? (
+        <p className="text-sm text-destructive">
+          {error instanceof Error ? error.message : "Failed to load overtime records"}
+        </p>
+      ) : isLoading ? (
+        <div className="flex items-center justify-center py-20 text-muted-foreground text-sm">
+          <Loader2 className="h-5 w-5 animate-spin mr-2" />
+          Loading…
+        </div>
+      ) : records.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-20 border border-dashed border-border rounded-xl bg-muted/20 text-center">
+          <Clock className="h-10 w-10 text-muted-foreground/30 mb-3" />
+          <p className="text-sm font-medium text-muted-foreground">No overtime records</p>
+          <p className="text-xs text-muted-foreground mt-1 mb-4">
+            {statusFilter === "ALL"
+              ? isApprover
+                ? "No team overtime has been logged yet."
+                : "Clock out for automatic OT, or request manual OT — you can have both on the same day."
+              : `No ${statusFilter.toLowerCase()} records match this filter.`}
+          </p>
+          {statusFilter === "ALL" && (
+            <Button size="sm" onClick={() => setSheetOpen(true)}>
+              <Plus className="h-3.5 w-3.5 mr-1.5" />
+              Request overtime
+            </Button>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      ) : (
+        <div className="rounded-xl border border-border overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead>
+                {isApprover && <TableHead>Employee</TableHead>}
+                <TableHead>Check-in</TableHead>
+                <TableHead>Check-out</TableHead>
+                <TableHead>Overtime</TableHead>
+                <TableHead>Source</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Reason</TableHead>
+                <TableHead className="w-[200px]">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {records.map((r) => (
+                <OvertimeRow
+                  key={`${r.source}-${r.id}`}
+                  record={r}
+                  isApprover={isApprover}
+                  currentUserId={user?.id}
+                  onApprove={(id) => approveMut.mutate(id)}
+                  onReject={(id, notes) => rejectMut.mutate({ id, notes })}
+                  onCancel={(id) => cancelMut.mutate(id)}
+                  actioning={actioning}
+                />
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+
+      <RequestOvertimeSheet
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        onSubmit={(data) => requestMut.mutate(data)}
+        isPending={requestMut.isPending}
+      />
     </div>
   )
 }
-
-// ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function OvertimeApprovalPage() {
   return (

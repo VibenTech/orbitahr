@@ -342,8 +342,19 @@ export class JobService {
 
   // Interview operations
   async createInterview(data: CreateInterviewDto, db: PrismaClient) {
+    let round = data.round;
+    if (round === undefined || round === null) {
+      const existingCount = await db.interview.count({
+        where: { applicationId: data.applicationId },
+      });
+      round = existingCount + 1;
+    }
+
     const interview = await db.interview.create({
-      data,
+      data: {
+        ...data,
+        round,
+      },
       include: {
         job: { select: { id: true, title: true, department: true } },
         application: { select: { id: true, candidateName: true, candidateEmail: true, status: true } },

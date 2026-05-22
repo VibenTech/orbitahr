@@ -4,6 +4,57 @@ import { useCallback, useEffect, useState } from "react"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 import { apiClient } from "@/lib/api"
+import { z } from "zod"
+import { requiredText, optionalText, optionalLongText, validateForm, LIMITS } from "@/lib/validation/limits"
+
+const completeReviewSchema = z.object({
+  overallRating: z.number().min(1, "Rating must be at least 1").max(5, "Rating must be at most 5"),
+  strengths: optionalLongText("Strengths", LIMITS.LONG),
+  improvements: optionalLongText("Areas for improvement", LIMITS.LONG),
+})
+
+const goalSchema = z.object({
+  userId: requiredText("Employee", LIMITS.SHORT),
+  title: requiredText("Title", LIMITS.NAME),
+  description: optionalLongText("Description", LIMITS.LONG),
+  target: optionalText("Key result / target", LIMITS.MEDIUM),
+  dueDate: optionalText("Due date", LIMITS.TINY),
+  cycleId: optionalText("Cycle", LIMITS.SHORT),
+})
+
+const ratingScaleSchema = z.object({
+  name: requiredText("Scale name", LIMITS.NAME),
+  levels: z.array(
+    z.object({
+      label: requiredText("Level label", LIMITS.SHORT),
+      value: z.coerce.number().min(1, "Value must be at least 1").max(10, "Value must be at most 10"),
+    })
+  ).min(1, "At least one level is required"),
+})
+
+const reviewCycleSchema = z.object({
+  name: requiredText("Name", LIMITS.NAME),
+  startsAt: requiredText("Start date", LIMITS.TINY),
+  endsAt: requiredText("End date", LIMITS.TINY),
+  ratingScaleId: optionalText("Rating scale", LIMITS.SHORT),
+})
+
+const seedAssignmentsSchema = z.object({
+  cycleId: requiredText("Cycle", LIMITS.SHORT),
+  subjectUserId: requiredText("Subject", LIMITS.SHORT),
+})
+
+const addAssignmentSchema = z.object({
+  cycleId: requiredText("Cycle", LIMITS.SHORT),
+  subjectUserId: requiredText("Subject", LIMITS.SHORT),
+  reviewerUserId: requiredText("Reviewer", LIMITS.SHORT),
+  relationship: requiredText("Relationship", LIMITS.SHORT),
+})
+
+const nominatePeerSchema = z.object({
+  cycleId: requiredText("Cycle", LIMITS.SHORT),
+  reviewerUserId: requiredText("Colleague", LIMITS.SHORT),
+})
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -64,12 +115,23 @@ function CompleteReviewDialog({
   }
 
   function handleSubmit() {
+    const form = {
+      overallRating: rating,
+      strengths: strengths.trim() || undefined,
+      improvements: improvements.trim() || undefined,
+    }
+    const check = validateForm(completeReviewSchema, form)
+    if (!check.success) {
+      setError(check.firstError ?? null)
+      return
+    }
+
     setBusy(true)
     setError(null)
     void apiClient
       .submitPerformanceReview(assignment.id, {
-        strengths,
-        improvements,
+        strengths: strengths.trim() || undefined,
+        improvements: improvements.trim() || undefined,
         overallRating: rating,
       })
       .then((r) => {
@@ -222,8 +284,20 @@ function GoalDialog({
   }
 
   function handleSubmit() {
-    if (!title.trim()) { setError("Title is required"); return }
-    if (!userId) { setError("Employee is required"); return }
+    const form = {
+      userId,
+      title,
+      description: description.trim() || undefined,
+      target: target.trim() || undefined,
+      dueDate: dueDate || undefined,
+      cycleId: cycleId || undefined,
+    }
+    const check = validateForm(goalSchema, form)
+    if (!check.success) {
+      setError(check.firstError ?? null)
+      return
+    }
+
     setBusy(true)
     setError(null)
     const promise = editGoal
@@ -355,7 +429,7 @@ function GoalDialog({
             <Button type="button" variant="outline" className="flex-1" onClick={handleClose} disabled={busy}>
               Cancel
             </Button>
-            <Button type="button" className="flex-1" onClick={handleSubmit} disabled={busy || !title.trim() || !userId}>
+            <Button type="button" className="flex-1" onClick={handleSubmit} disabled={busy}>
               {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {editGoal ? "Save changes" : "Create goal"}
             </Button>
@@ -441,7 +515,16 @@ function PeerNominationSection({
   const activeCycles = cycles.filter((c: any) => c.status === "ACTIVE")
 
   function handleNominate() {
-    if (!selectedPeer || !selectedCycle) return
+    const form = {
+      cycleId: selectedCycle,
+      reviewerUserId: selectedPeer,
+    }
+    const check = validateForm(nominatePeerSchema, form)
+    if (!check.success) {
+      toast.error(check.firstError)
+      return
+    }
+
     setLoading(true)
     void apiClient
       .nominatePeer({ cycleId: selectedCycle, reviewerUserId: selectedPeer })
@@ -495,7 +578,7 @@ function PeerNominationSection({
               </select>
               <Button
                 type="button"
-                disabled={!selectedPeer || !selectedCycle || loading}
+                disabled={loading}
                 onClick={handleNominate}
               >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Send request"}
@@ -1180,8 +1263,13 @@ function PerformanceContent() {
                 <Button
                   type="button"
                   size="sm"
-                  disabled={!scaleName.trim() || scaleLevels.length === 0 || scaleLevels.some((l) => !l.label.trim())}
                   onClick={() => {
+                    const form = { name: scaleName, levels: scaleLevels }
+                    const check = validateForm(ratingScaleSchema, form)
+                    if (!check.success) {
+                      toast.error(check.firstError)
+                      return
+                    }
                     void apiClient
                       .createPerformanceRatingScale({ name: scaleName.trim(), levels: scaleLevels })
                       .then((r) => {
@@ -1233,7 +1321,17 @@ function PerformanceContent() {
                   type="button"
                   className="sm:col-span-2"
                   onClick={() => {
-                    if (!cycleName.trim() || !cycleStart || !cycleEnd) return
+                    const form = {
+                      name: cycleName,
+                      startsAt: cycleStart,
+                      endsAt: cycleEnd,
+                      ratingScaleId: cycleScaleId || undefined,
+                    }
+                    const check = validateForm(reviewCycleSchema, form)
+                    if (!check.success) {
+                      toast.error(check.firstError)
+                      return
+                    }
                     void apiClient
                       .createPerformanceCycle({
                         name: cycleName.trim(),
@@ -1307,8 +1405,16 @@ function PerformanceContent() {
                 <Button
                   type="button"
                   className="sm:col-span-2"
-                  disabled={!seedCycle || !seedSubject}
                   onClick={() => {
+                    const form = {
+                      cycleId: seedCycle,
+                      subjectUserId: seedSubject,
+                    }
+                    const check = validateForm(seedAssignmentsSchema, form)
+                    if (!check.success) {
+                      toast.error(check.firstError)
+                      return
+                    }
                     void apiClient.seedPerformanceAssignments(seedCycle, seedSubject).then(() => load())
                   }}
                 >
@@ -1429,8 +1535,18 @@ function PerformanceContent() {
                 <Button
                   type="button"
                   className="sm:col-span-2"
-                  disabled={!cockpitCycle || !addSubject || !addReviewer}
                   onClick={() => {
+                    const form = {
+                      cycleId: cockpitCycle,
+                      subjectUserId: addSubject,
+                      reviewerUserId: addReviewer,
+                      relationship: addRelationship,
+                    }
+                    const check = validateForm(addAssignmentSchema, form)
+                    if (!check.success) {
+                      toast.error(check.firstError)
+                      return
+                    }
                     void apiClient
                       .createPerformanceAssignment({
                         cycleId: cockpitCycle,

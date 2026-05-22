@@ -3,6 +3,15 @@
 import { useState, useMemo } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
+import { z } from "zod"
+import { requiredText, optionalLongText, validateForm, LIMITS } from "@/lib/validation/limits"
+
+const logTimeSchema = z.object({
+  taskId: requiredText("Task", LIMITS.SHORT),
+  date: requiredText("Date", LIMITS.TINY),
+  hours: z.coerce.number().min(0.25, "Hours must be between 0.25 and 24").max(24, "Hours must be between 0.25 and 24"),
+  description: optionalLongText("Description", LIMITS.LONG),
+})
 import {
   ChevronLeft,
   ChevronRight,
@@ -199,9 +208,20 @@ function LogTimeDialog({
   const isEditing = !!editingEntry
 
   const handleSubmit = async () => {
-    if (!taskId) { toast.error("Please select a task"); return }
+    const form = {
+      taskId: isEditing ? (editingEntry?.taskId ?? "fixed") : taskId,
+      date: isEditing ? (editingEntry?.date ?? "fixed") : date,
+      hours,
+      description: description.trim() || undefined,
+    }
+
+    const check = validateForm(logTimeSchema, form)
+    if (!check.success) {
+      toast.error(check.firstError)
+      return
+    }
+
     const h = parseFloat(hours)
-    if (!h || h < 0.25 || h > 24) { toast.error("Hours must be between 0.25 and 24"); return }
 
     setSubmitting(true)
     try {

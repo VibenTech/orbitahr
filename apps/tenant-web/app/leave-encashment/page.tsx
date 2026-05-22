@@ -3,7 +3,20 @@
 import { useState, useMemo } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
+import { z } from "zod"
+import { LIMITS, requiredText, optionalLongText, validateForm } from "@/lib/validation/limits"
 import { Banknote, CalendarDays, CheckCircle2, XCircle, Plus } from "lucide-react"
+
+const requestEncashmentSchema = z.object({
+  leaveTypeId: requiredText("Leave type", LIMITS.SHORT),
+  daysRequested: z.coerce.number({ invalid_type_error: "Days requested must be a number" }).min(1, "Days requested must be at least 1").max(LIMITS.COUNT_MAX, "Days requested is too large"),
+  amountPerDay: z.coerce.number({ invalid_type_error: "Amount per day must be a number" }).min(0.01, "Amount per day must be at least 0.01").max(LIMITS.MONEY_MAX, "Amount per day is too large"),
+  notes: optionalLongText("Notes", LIMITS.LONG),
+})
+
+const reviewNotesSchema = z.object({
+  notes: optionalLongText("Review notes", LIMITS.LONG),
+})
 
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
@@ -84,7 +97,12 @@ function ReviewDialog({ record, action, onConfirm, isPending }: ReviewDialogProp
   const [open, setOpen] = useState(false)
 
   function handleConfirm() {
-    onConfirm(record.id, notes)
+    const check = validateForm(reviewNotesSchema, { notes })
+    if (!check.success) {
+      toast.error(check.firstError)
+      return
+    }
+    onConfirm(record.id, notes.trim())
     setOpen(false)
     setNotes("")
   }
@@ -210,7 +228,22 @@ function RequestEncashmentSheet({ open, onOpenChange, leaveTypes, balances, onSu
     parsedAmt > 0
 
   function handleSubmit() {
-    if (!isValid) return
+    const check = validateForm(requestEncashmentSchema, {
+      leaveTypeId,
+      daysRequested: days,
+      amountPerDay,
+      notes,
+    })
+    if (!check.success) {
+      toast.error(check.firstError)
+      return
+    }
+
+    if (parsedDays > maxDays) {
+      toast.error(`Cannot exceed remaining balance of ${maxDays} day(s)`)
+      return
+    }
+
     onSubmit({
       leaveTypeId,
       daysRequested: parsedDays,
@@ -326,7 +359,7 @@ function RequestEncashmentSheet({ open, onOpenChange, leaveTypes, balances, onSu
 
         <SheetFooter className="flex gap-2">
           <Button variant="outline" onClick={() => handleOpenChange(false)}>Cancel</Button>
-          <Button onClick={handleSubmit} disabled={!isValid || isPending}>
+          <Button onClick={handleSubmit} disabled={isPending}>
             {isPending ? "Submitting…" : "Submit Request"}
           </Button>
         </SheetFooter>
