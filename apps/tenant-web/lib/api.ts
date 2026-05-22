@@ -1586,6 +1586,9 @@ class ApiClient {
     feedback?: string;
     rating?: number;
     duration?: number;
+    round?: number;
+    recommendation?: string;
+    scorecard?: any[];
   }): Promise<ApiResponse<any>> {
     return this.request('/api/jobs/interviews', {
       method: 'POST',
@@ -1606,6 +1609,9 @@ class ApiClient {
     feedback?: string;
     rating?: number;
     duration?: number;
+    round?: number;
+    recommendation?: string;
+    scorecard?: any[];
   }): Promise<ApiResponse<any>> {
     return this.request(`/api/jobs/interviews/${id}`, {
       method: 'PUT',

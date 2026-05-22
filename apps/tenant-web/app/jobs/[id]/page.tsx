@@ -53,6 +53,7 @@ import {
   PencilLine,
   Search,
   Loader2,
+  Plus,
 } from "lucide-react"
 import {
   useJob,
@@ -490,6 +491,24 @@ export default function JobDetailPage() {
         return <Badge className="bg-red-100 text-red-800">No-show</Badge>
       default:
         return <Badge variant="outline">{status.replace(/_/g, " ")}</Badge>
+    }
+  }
+
+  const getRecommendationBadge = (rec?: string) => {
+    if (!rec) return null
+    switch (rec) {
+      case "STRONG_HIRE":
+        return <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200">Strong Hire ⭐</Badge>
+      case "HIRE":
+        return <Badge className="bg-green-100 text-green-800 border-green-200">Hire ✓</Badge>
+      case "NEUTRAL":
+        return <Badge className="bg-slate-100 text-slate-800 border-slate-200">Neutral ➔</Badge>
+      case "NO_HIRE":
+        return <Badge className="bg-orange-100 text-orange-800 border-orange-200">No Hire ✗</Badge>
+      case "STRONG_NO_HIRE":
+        return <Badge className="bg-rose-100 text-rose-800 border-rose-200">Strong No Hire 🚫</Badge>
+      default:
+        return <Badge variant="outline">{rec}</Badge>
     }
   }
 
@@ -1123,6 +1142,12 @@ export default function JobDetailPage() {
                                 <h3 className="font-semibold">{interviewRow.application?.candidateName}</h3>
                                 <Badge variant="outline">{formatInterviewStageType(interviewRow.type)}</Badge>
                                 {getInterviewStatusBadge(interviewRow.status)}
+                                {interviewRow.round && (
+                                  <Badge variant="secondary" className="bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-800 dark:text-slate-200">
+                                    Round {interviewRow.round}
+                                  </Badge>
+                                )}
+                                {interviewRow.recommendation && getRecommendationBadge(interviewRow.recommendation)}
                               </div>
                               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                 <Calendar className="h-3 w-3" />
@@ -1163,6 +1188,18 @@ export default function JobDetailPage() {
                                 <Eye className="mr-2 h-3 w-3" />
                                 View
                               </Button>
+                              {interviewRow.status === "COMPLETED" && (canModifyInterviewBooking || user?.role === "ADMIN" || user?.role === "HR") && interviewRow.application ? (
+                                <Button
+                                  variant="default"
+                                  size="sm"
+                                  className="bg-green-600 hover:bg-green-700 text-white font-medium"
+                                  onClick={() => openScheduleDialog(interviewRow.application as any)}
+                                  disabled={interviewSaveBusy}
+                                >
+                                  <Plus className="mr-2 h-3 w-3" />
+                                  Advance to next round
+                                </Button>
+                              ) : null}
                               {canModifyInterviewBooking && actionable ? (
                                 <Button
                                   variant="outline"
@@ -1379,6 +1416,12 @@ export default function JobDetailPage() {
                 <div className="space-y-4 text-sm">
                   <div className="flex flex-wrap gap-2">
                     {getInterviewStatusBadge(activeInterviewUi.interview.status)}
+                    {activeInterviewUi.interview.round && (
+                      <Badge variant="secondary" className="bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-800 dark:text-slate-200">
+                        Round {activeInterviewUi.interview.round}
+                      </Badge>
+                    )}
+                    {activeInterviewUi.interview.recommendation && getRecommendationBadge(activeInterviewUi.interview.recommendation)}
                   </div>
                   <div>
                     <p className="text-xs font-medium text-muted-foreground">When</p>
@@ -1423,13 +1466,13 @@ export default function JobDetailPage() {
                       </a>
                     </div>
                   ) : null}
-                  {activeInterviewUi.interview.notes ? (() => {
+                  {(activeInterviewUi.interview.notes || activeInterviewUi.interview.scorecard) ? (() => {
                     const SKILLS_KEY = "__skills__"
-                    const raw = activeInterviewUi.interview.notes
+                    const raw = activeInterviewUi.interview.notes || ""
                     const idx = raw.indexOf(SKILLS_KEY)
                     const suggestions = idx !== -1 ? raw.slice(0, idx).trim() : raw
-                    let skills: { skill: string; rating: number }[] = []
-                    if (idx !== -1) {
+                    let skills: { skill: string; rating: number }[] = activeInterviewUi.interview.scorecard || []
+                    if (skills.length === 0 && idx !== -1) {
                       try { skills = JSON.parse(raw.slice(idx + SKILLS_KEY.length)) } catch { /* */ }
                     }
                     const ratedSkills = skills.filter((s) => s.rating > 0)

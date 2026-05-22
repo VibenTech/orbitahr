@@ -168,6 +168,14 @@ enum InterviewStatus {
   NO_SHOW
 }
 
+enum InterviewRecommendation {
+  STRONG_HIRE
+  HIRE
+  NEUTRAL
+  NO_HIRE
+  STRONG_NO_HIRE
+}
+
 enum QuestionType {
   MULTIPLE_CHOICE
   TRUE_FALSE
@@ -467,6 +475,8 @@ model User {
   reviewedExpenses        ExpenseClaim[]         @relation("ExpenseReviewer")
   leaveEncashments        LeaveEncashment[]      @relation("EncashmentUser")
   reviewedEncashments     LeaveEncashment[]      @relation("EncashmentReviewer")
+  overtimeRequests        OvertimeRequest[]      @relation("OvertimeRequestUser")
+  reviewedOvertimeRequests OvertimeRequest[]     @relation("OvertimeRequestReviewer")
   createdPulseSurveys     PulseSurvey[]          @relation("PulseSurveyCreator")
   pulseSurveyResponses    PulseSurveyResponse[]
   workShifts              WorkShift[]
@@ -693,6 +703,7 @@ model Attendance {
   updatedAt         DateTime       @updatedAt
   approver          User?          @relation("AttendanceApprover", fields: [approvedBy], references: [id], onDelete: SetNull)
   user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  overtimeRequest   OvertimeRequest?
 
   @@unique([userId, date])
   @@index([userId])
@@ -837,6 +848,32 @@ model LeaveEncashment {
   @@index([userId])
   @@index([status])
   @@map("leave_encashments")
+}
+
+/// Employee-submitted overtime (forgot clock-out, off-site work, etc.) — separate from auto-detected attendance OT.
+model OvertimeRequest {
+  id            String         @id @default(uuid())
+  userId        String
+  workDate      DateTime
+  overtimeHours Float
+  reason        String
+  checkInTime   DateTime?
+  checkOutTime  DateTime?
+  status        ApprovalStatus @default(PENDING)
+  attendanceId  String?        @unique
+  reviewedById  String?
+  reviewedAt    DateTime?
+  reviewNotes   String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  user          User           @relation("OvertimeRequestUser", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer      User?          @relation("OvertimeRequestReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  attendance    Attendance?    @relation(fields: [attendanceId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, workDate])
+  @@index([userId])
+  @@index([status])
+  @@map("overtime_requests")
 }
 
 model Payroll {
@@ -1003,6 +1040,8 @@ model Interview {
   scheduledTime   String
   type            InterviewType   @default(VIDEO)
   status          InterviewStatus @default(SCHEDULED)
+  /// Which hiring round this interview belongs to (1-based). Auto-incremented per application.
+  round           Int             @default(1)
   interviewer     String
   interviewerId   String?
   location        String?
@@ -1010,6 +1049,10 @@ model Interview {
   notes           String?
   feedback        String?
   rating          Float?
+  /// Interviewer's hire recommendation, captured alongside the scorecard.
+  recommendation  InterviewRecommendation?
+  /// Structured per-skill scorecard: [{ skill: string, rating: number (1-5) }]
+  scorecard       Json            @default("[]")
   duration        Int?
   conductedAt     DateTime?
   createdAt       DateTime        @default(now())
@@ -1018,6 +1061,7 @@ model Interview {
   application     JobApplication  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   interviewerUser User?           @relation("Interviewer", fields: [interviewerId], references: [id])
 
+  @@index([applicationId, round])
   @@map("interviews")
 }
 

@@ -55,7 +55,14 @@ router.get('/stats', async (req: Request, res: Response): Promise<void> => {
 router.post(
   '/requests',
   [
-    body('workDate').isISO8601().withMessage('Valid work date is required'),
+    body('workDate')
+      .notEmpty()
+      .withMessage('Work date is required')
+      .custom((value) => {
+        const d = new Date(value);
+        if (Number.isNaN(d.getTime())) throw new Error('Invalid work date');
+        return true;
+      }),
     body('overtimeHours').isFloat({ min: 0.1, max: 24 }).withMessage('Overtime hours must be between 0.1 and 24'),
     body('reason').isString().isLength({ min: 10, max: 2000 }).withMessage('Reason is required (10–2000 characters)'),
     body('checkInTime').optional().isISO8601(),

@@ -163,7 +163,7 @@ function RequestOvertimeSheet({
     }
 
     const payload: Parameters<typeof onSubmit>[0] = {
-      workDate: new Date(workDate + "T12:00:00").toISOString(),
+      workDate,
       overtimeHours: parseFloat(hours),
       reason: reason.trim(),
     }

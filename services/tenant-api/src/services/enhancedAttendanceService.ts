@@ -306,8 +306,19 @@ export class EnhancedAttendanceService {
                 approvalStatus: 'PENDING' as const,
                 approvedBy: null,
                 approvedAt: null,
+                approvalNotes: null,
               }
-            : {}),
+            : existingAttendance.isOvertime
+              ? {
+                  isOvertime: false,
+                  overtimeHours: 0,
+                  requiresApproval: false,
+                  approvalStatus: 'PENDING' as const,
+                  approvedBy: null,
+                  approvedAt: null,
+                  approvalNotes: null,
+                }
+              : {}),
           breakDuration: Math.floor(finalTotalBreakMs / (1000 * 60)),
           checkOutLocation: location,
           checkOutLatitude: latitude,
@@ -610,8 +621,20 @@ export class EnhancedAttendanceService {
           gte: startDate,
           lte: endDate
         },
-        checkOut: { not: null }
+        checkOut: { not: null },
+        isOvertime: true,
+        approvalStatus: 'APPROVED',
+        overtimeHours: { gt: 0 },
       }
+    })
+
+    const manualApproved = await db.overtimeRequest.findMany({
+      where: {
+        userId,
+        status: 'APPROVED',
+        workDate: { gte: startDate, lte: endDate },
+        overtimeHours: { gt: 0 },
+      },
     })
 
     let totalRegularHours = 0
@@ -633,12 +656,33 @@ export class EnhancedAttendanceService {
       )
 
       breakdown.push({
+        source: 'ATTENDANCE',
         date: attendance.date,
         regularHours,
         overtimeHours,
         regularPay: calculation.regularPay,
         overtimePay: calculation.overtimePay,
         totalPay: calculation.totalPay
+      })
+    }
+
+    for (const manual of manualApproved) {
+      totalOvertimeHours += manual.overtimeHours
+      const calculation = this.rulesService.calculateOvertimePay(
+        0,
+        manual.overtimeHours,
+        hourlyRate,
+        rules
+      )
+      breakdown.push({
+        source: 'MANUAL',
+        date: manual.workDate,
+        regularHours: 0,
+        overtimeHours: manual.overtimeHours,
+        regularPay: 0,
+        overtimePay: calculation.overtimePay,
+        totalPay: calculation.overtimePay,
+        reason: manual.reason,
       })
     }
 

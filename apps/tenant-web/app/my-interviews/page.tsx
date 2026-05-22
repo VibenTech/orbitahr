@@ -50,6 +50,7 @@ interface FeedbackDraft {
   rating: number        // overall candidate rating 1–5
   skills: SkillRating[] // per-skill ratings
   markCompleted: boolean
+  recommendation?: 'STRONG_HIRE' | 'HIRE' | 'NEUTRAL' | 'NO_HIRE' | 'STRONG_NO_HIRE'
 }
 
 // Serialised into the `notes` field as JSON so the backend stores it.
@@ -68,8 +69,8 @@ function serializeToNotes(draft: FeedbackDraft): { feedback: string; notes: stri
 
 function deserializeFromInterview(iv: Interview): Partial<FeedbackDraft> {
   let suggestions = ""
-  let skills: SkillRating[] = []
-  if (iv.notes) {
+  let skills: SkillRating[] = iv.scorecard || []
+  if (skills.length === 0 && iv.notes) {
     const idx = iv.notes.indexOf(SKILLS_KEY)
     if (idx !== -1) {
       suggestions = iv.notes.slice(0, idx).trim()
@@ -79,13 +80,17 @@ function deserializeFromInterview(iv: Interview): Partial<FeedbackDraft> {
     } else {
       suggestions = iv.notes
     }
+  } else if (iv.notes) {
+    const idx = iv.notes.indexOf(SKILLS_KEY)
+    suggestions = idx !== -1 ? iv.notes.slice(0, idx).trim() : iv.notes
   }
   return {
     feedback: iv.feedback ?? "",
     suggestions,
     rating: iv.rating ?? 0,
-    skills,
+    skills: skills.length > 0 ? skills : DEFAULT_SKILLS.map((s) => ({ skill: s, rating: 0 })),
     markCompleted: false,
+    recommendation: iv.recommendation,
   }
 }
 
@@ -148,6 +153,32 @@ const STATUS_FILTERS = [
 ]
 
 const DEFAULT_SKILLS = ["Communication", "Technical Knowledge", "Problem Solving", "Culture Fit", "Leadership"]
+
+const RECOMMENDATION_OPTIONS = [
+  { value: "STRONG_HIRE", label: "Strong Hire 🌟" },
+  { value: "HIRE", label: "Hire ✅" },
+  { value: "NEUTRAL", label: "Neutral ➡️" },
+  { value: "NO_HIRE", label: "No Hire ❌" },
+  { value: "STRONG_NO_HIRE", label: "Strong No Hire 🚫" },
+]
+
+function getRecommendationBadge(rec?: Interview["recommendation"]) {
+  if (!rec) return null
+  switch (rec) {
+    case "STRONG_HIRE":
+      return <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300">Strong Hire ⭐</Badge>
+    case "HIRE":
+      return <Badge className="bg-green-100 text-green-800 border-green-200 dark:bg-green-950/40 dark:text-green-300">Hire ✓</Badge>
+    case "NEUTRAL":
+      return <Badge className="bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-800 dark:text-slate-300">Neutral ➔</Badge>
+    case "NO_HIRE":
+      return <Badge className="bg-orange-100 text-orange-800 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300">No Hire ✗</Badge>
+    case "STRONG_NO_HIRE":
+      return <Badge className="bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300">Strong No Hire 🚫</Badge>
+    default:
+      return <Badge variant="outline">{rec}</Badge>
+  }
+}
 
 // ── Star Picker ───────────────────────────────────────────────────────────────
 
@@ -259,6 +290,8 @@ function FeedbackDialog({
           feedback,
           notes,
           rating: draft.rating || undefined,
+          recommendation: draft.recommendation || undefined,
+          scorecard: draft.skills,
           ...(draft.markCompleted ? { status: "COMPLETED" } : {}),
         },
       })
@@ -297,6 +330,29 @@ function FeedbackDialog({
             />
             <p className="text-xs text-muted-foreground">
               Rate the candidate's overall performance (1 = Poor, 5 = Excellent)
+            </p>
+          </div>
+
+          {/* ── Hiring Recommendation ── */}
+          <div className="space-y-1.5">
+            <Label className="text-sm font-medium">Hiring Recommendation</Label>
+            <Select
+              value={draft.recommendation || ""}
+              onValueChange={(v) => setField("recommendation", v as any)}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Select a recommendation…" />
+              </SelectTrigger>
+              <SelectContent>
+                {RECOMMENDATION_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              Provide your definitive recommendation for the hiring decision.
             </p>
           </div>
 
@@ -435,10 +491,10 @@ function InterviewCard({
   const canGiveFeedback =
     interview.status !== "CANCELLED"
 
-  // Parse skills from notes
-  let parsedSkills: SkillRating[] = []
+  // Parse skills from notes / scorecard
+  let parsedSkills: SkillRating[] = interview.scorecard || []
   let suggestions = ""
-  if (interview.notes) {
+  if (parsedSkills.length === 0 && interview.notes) {
     const idx = interview.notes.indexOf(SKILLS_KEY)
     if (idx !== -1) {
       suggestions = interview.notes.slice(0, idx).trim()
@@ -446,6 +502,9 @@ function InterviewCard({
     } else {
       suggestions = interview.notes
     }
+  } else if (interview.notes) {
+    const idx = interview.notes.indexOf(SKILLS_KEY)
+    suggestions = idx !== -1 ? interview.notes.slice(0, idx).trim() : interview.notes
   }
 
   return (
@@ -460,6 +519,12 @@ function InterviewCard({
               </p>
               {getStatusBadge(interview.status)}
               {getTypeBadge(interview.type)}
+              {interview.round && (
+                <Badge variant="secondary" className="bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-800 dark:text-slate-200">
+                  Round {interview.round}
+                </Badge>
+              )}
+              {interview.recommendation && getRecommendationBadge(interview.recommendation)}
             </div>
             <p className="text-sm text-muted-foreground">{interview.application?.candidateEmail}</p>
             {interview.job && (
