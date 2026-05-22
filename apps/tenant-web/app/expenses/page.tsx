@@ -38,6 +38,17 @@ import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
+import { z } from "zod"
+import { LIMITS, requiredText, optionalLongText, validateForm } from "@/lib/validation/limits"
+
+const claimSchema = z.object({
+  title: requiredText("Title", LIMITS.NAME),
+  description: optionalLongText("Description", LIMITS.LONG),
+})
+
+const rejectSchema = z.object({
+  notes: optionalLongText("Rejection notes", LIMITS.LONG),
+})
 import {
   CheckCircle2,
   ChevronRight,
@@ -145,7 +156,11 @@ function NewClaimSheet({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!title.trim()) { setErr("Title is required"); return }
+    const validation = validateForm(claimSchema, { title, description })
+    if (!validation.success) {
+      setErr(validation.firstError || "Invalid input")
+      return
+    }
     setBusy(true)
     setErr(null)
     try {
@@ -239,6 +254,11 @@ function RejectDialog({
   const [busy, setBusy] = useState(false)
 
   async function handleReject() {
+    const validation = validateForm(rejectSchema, { notes })
+    if (!validation.success) {
+      toast.error(validation.firstError)
+      return
+    }
     setBusy(true)
     try {
       await onReject(notes.trim())

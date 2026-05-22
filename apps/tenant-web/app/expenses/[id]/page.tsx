@@ -45,6 +45,16 @@ import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
+import { z } from "zod"
+import { LIMITS, requiredText, validateForm } from "@/lib/validation/limits"
+
+const expenseItemSchema = z.object({
+  description: requiredText("Description", LIMITS.SHORT),
+  amount: z.coerce.number({ invalid_type_error: "Amount must be a number" })
+    .min(0.01, "Amount must be greater than 0")
+    .max(LIMITS.MONEY_MAX, "Amount is too large"),
+  date: requiredText("Date", LIMITS.TINY),
+})
 import {
   ArrowLeft,
   CheckCircle2,
@@ -197,10 +207,12 @@ function AddItemDialog({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    const amountNum = parseFloat(amount)
-    if (!desc.trim()) { setErr("Description is required"); return }
-    if (isNaN(amountNum) || amountNum <= 0) { setErr("Enter a valid amount"); return }
-    if (!date) { setErr("Date is required"); return }
+    const validation = validateForm(expenseItemSchema, { description: desc, amount, date })
+    if (!validation.success || !validation.data) {
+      setErr(validation.firstError || "Invalid input")
+      return
+    }
+    const amountNum = validation.data.amount
     setSaving(true)
     setErr(null)
     try {

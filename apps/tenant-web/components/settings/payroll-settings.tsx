@@ -14,6 +14,9 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Calendar, Clock, Mail, Settings, DollarSign, Users, AlertTriangle, CheckCircle } from 'lucide-react';
 import { usePayrollSettings, useUpdatePayrollSettings, useNextPayrollDate } from '@/lib/hooks/use-payroll-settings';
 import { useUser } from '@/lib/stores/auth-store';
+import { z } from 'zod';
+import { toast } from 'sonner';
+import { LIMITS, optionalLongText, validateForm } from '@/lib/validation/limits';
 
 interface PayrollSettings {
   id: string;
@@ -32,6 +35,23 @@ interface PayrollSettings {
   medicareRate: number;
   currency: string;
 }
+
+const payrollSettingsSchema = z.object({
+  payrollCycle: z.enum(['monthly', 'bi-weekly', 'weekly']).optional(),
+  payrollDay: z.coerce.number().int().min(1).max(31).optional().nullable(),
+  payrollDayOfWeek: z.coerce.number().int().min(0).max(6).optional().nullable(),
+  specificPayrollDay: z.coerce.number().int().min(1).max(31).optional().nullable(),
+  autoGeneratePayrolls: z.boolean().optional(),
+  notificationEnabled: z.boolean().optional(),
+  notificationRoles: z.array(z.string()).optional(),
+  emailTemplate: optionalLongText("Email template", LIMITS.LONG),
+  defaultAllowances: z.coerce.number({ invalid_type_error: "Default allowances must be a number" }).min(0, "Default allowances cannot be negative").max(LIMITS.MONEY_MAX, "Default allowances limit exceeded"),
+  defaultDeductions: z.coerce.number({ invalid_type_error: "Default deductions must be a number" }).min(0, "Default deductions cannot be negative").max(LIMITS.MONEY_MAX, "Default deductions limit exceeded"),
+  taxRate: z.coerce.number({ invalid_type_error: "Tax rate must be a number" }).min(0, "Tax rate cannot be negative").max(100, "Tax rate cannot exceed 100%"),
+  socialSecurityRate: z.coerce.number({ invalid_type_error: "Social Security rate must be a number" }).min(0, "Social Security rate cannot be negative").max(100, "Social Security rate cannot exceed 100%"),
+  medicareRate: z.coerce.number({ invalid_type_error: "Medicare rate must be a number" }).min(0, "Medicare rate cannot be negative").max(100, "Medicare rate cannot exceed 100%"),
+  currency: z.string().min(3, "Currency must be exactly 3 characters").max(3, "Currency must be exactly 3 characters"),
+})
 
 export function PayrollSettings() {
   const user = useUser();
@@ -76,6 +96,11 @@ export function PayrollSettings() {
   };
 
   const handleSave = async () => {
+    const validation = validateForm(payrollSettingsSchema, formData);
+    if (!validation.success) {
+      toast.error(validation.firstError);
+      return;
+    }
     try {
       await updateSettingsMutation.mutateAsync(formData);
       setHasChanges(false);

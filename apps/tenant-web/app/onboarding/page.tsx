@@ -4,6 +4,15 @@ import { useState, useEffect, useCallback } from "react"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
 import { toast } from "sonner"
+import { z } from "zod"
+import { LIMITS, requiredText, optionalLongText, validateForm } from "@/lib/validation/limits"
+
+const onboardingSchema = z.object({
+  userId: requiredText("Employee", LIMITS.SHORT),
+  startDate: requiredText("Start date", LIMITS.TINY),
+  targetDate: optionalLongText("Target date", LIMITS.TINY),
+  notes: optionalLongText("Notes", LIMITS.LONG),
+})
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -251,6 +260,15 @@ function OnboardingContent() {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
+    const validation = validateForm(onboardingSchema, form)
+    if (!validation.success) {
+      toast.error(validation.firstError)
+      return
+    }
+    if (form.targetDate && form.startDate && new Date(form.targetDate) < new Date(form.startDate)) {
+      toast.error("Target completion date cannot be earlier than start date")
+      return
+    }
     setSubmitting(true)
     try {
       const r = await apiClient.initiateOnboarding({

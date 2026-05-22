@@ -4,6 +4,20 @@ import { useState, useEffect, useCallback } from "react"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
 import { toast } from "sonner"
+import { z } from "zod"
+import { LIMITS, requiredText, optionalLongText, validateForm } from "@/lib/validation/limits"
+
+const offboardingSchema = z.object({
+  userId: requiredText("Employee", LIMITS.SHORT),
+  reason: requiredText("Reason", LIMITS.TINY),
+  lastWorkingDate: requiredText("Last working date", LIMITS.TINY),
+  notes: optionalLongText("Notes", LIMITS.LONG),
+})
+
+const exitInterviewSchema = z.object({
+  responses: z.record(z.string().trim().max(LIMITS.LONG, "Exit interview responses must be at most 1000 characters")),
+  rating: z.coerce.number().int().min(1, "Overall rating must be between 1 and 5").max(5, "Overall rating must be between 1 and 5").optional().nullable(),
+})
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -133,15 +147,15 @@ function ProcessDetail({
 
   async function handleExitSubmit(e: React.FormEvent) {
     e.preventDefault()
-    let ratingOut: number | undefined
-    if (exitRating.trim() !== "") {
-      const n = Number.parseInt(exitRating, 10)
-      if (Number.isNaN(n) || n < 1 || n > 5) {
-        toast.error("Overall rating must be between 1 and 5")
-        return
-      }
-      ratingOut = n
+    const validation = validateForm(exitInterviewSchema, {
+      responses: exitResponses,
+      rating: exitRating.trim() === "" ? null : exitRating,
+    })
+    if (!validation.success) {
+      toast.error(validation.firstError)
+      return
     }
+    const ratingOut = validation.data?.rating ?? undefined
     setSubmittingExit(true)
     try {
       const r = await apiClient.submitExitInterview(process.id, {
@@ -368,6 +382,11 @@ function OffboardingContent() {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
+    const validation = validateForm(offboardingSchema, form)
+    if (!validation.success) {
+      toast.error(validation.firstError)
+      return
+    }
     setSubmitting(true)
     try {
       const r = await apiClient.initiateOffboarding({ ...form, notes: form.notes || undefined })
