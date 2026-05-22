@@ -134,12 +134,12 @@ export class LeaveTypeService {
     const stats = leaveTypes.map((lt) => {
       const thisYearDaysUsed = lt.leaveRequests
         .filter((r) => new Date(r.startDate).getFullYear() === currentYear)
-        .reduce((sum, r) => sum + r.daysRequested, 0);
+        .reduce((sum, r) => sum + Number(r.daysRequested), 0);
       return {
         id: lt.id,
         name: lt.name,
         maxDaysPerYear: lt.maxDaysPerYear,
-        totalDaysUsed: lt.leaveRequests.reduce((sum, r) => sum + r.daysRequested, 0),
+        totalDaysUsed: lt.leaveRequests.reduce((sum, r) => sum + Number(r.daysRequested), 0),
         thisYearDaysUsed,
         remainingDays: lt.maxDaysPerYear - thisYearDaysUsed,
         isActive: lt.isActive,

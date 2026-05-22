@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { CheckCircle, XCircle, RefreshCw, Shield } from "lucide-react"
 import {
   usePendingApprovals,
+  useApprovalStats,
   useApproveAttendance,
   useRejectAttendance,
 } from "@/lib/hooks/use-approval"
@@ -24,6 +25,8 @@ function formatTime(value?: string | null) {
 
 export function AttendanceApprovalsPanel() {
   const { data: pending = [], isLoading, refetch, isFetching } = usePendingApprovals()
+  const { data: approvalStats } = useApprovalStats()
+  const manualOtPending = approvalStats?.manualOvertimePending ?? 0
   const approveMutation = useApproveAttendance()
   const rejectMutation = useRejectAttendance()
   const [notesById, setNotesById] = useState<Record<string, string>>({})
@@ -43,7 +46,13 @@ export function AttendanceApprovalsPanel() {
           <div>
             <CardTitle>Pending attendance approvals</CardTitle>
             <CardDescription>
-              Overtime and other records flagged at check-out. Manual overtime requests are on{" "}
+              Late arrivals, invalid check-in locations, and clock-out overtime.{" "}
+              {manualOtPending > 0 ? (
+                <>
+                  <strong>{manualOtPending}</strong> manual overtime request
+                  {manualOtPending === 1 ? "" : "s"} on{" "}
+                </>
+              ) : null}
               <Link href="/overtime-approval" className="text-primary underline-offset-4 hover:underline">
                 Overtime Approval
               </Link>
@@ -72,6 +81,7 @@ export function AttendanceApprovalsPanel() {
                 checkOut?: string
                 overtimeHours?: number
                 isOvertime?: boolean
+                status?: string
                 user?: { firstName?: string; lastName?: string; email?: string }
               }) => (
                 <div key={record.id} className="border rounded-lg p-4 space-y-3">
@@ -91,6 +101,9 @@ export function AttendanceApprovalsPanel() {
                         <Badge variant="secondary">
                           OT {(record.overtimeHours ?? 0).toFixed(2)}h
                         </Badge>
+                      )}
+                      {record.status === "LATE" && (
+                        <Badge variant="outline">Late</Badge>
                       )}
                       <Badge className="bg-amber-100 text-amber-900">Pending</Badge>
                     </div>

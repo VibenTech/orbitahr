@@ -100,13 +100,13 @@ export class AnalyticsService {
       },
       select: { daysRequested: true },
     });
-    const totalApprovedDays = approvedLeaves.reduce((s, r) => s + r.daysRequested, 0);
+    const totalApprovedDays = approvedLeaves.reduce((s, r) => s + Number(r.daysRequested), 0);
 
     const balances = await db.employeeLeaveBalance.findMany({
       where: { year: leaveYear, isActive: true },
       select: { totalDays: true },
     });
-    const totalAllocatedDays = balances.reduce((s, b) => s + b.totalDays, 0);
+    const totalAllocatedDays = balances.reduce((s, b) => s + Number(b.totalDays), 0);
     const utilizationRate =
       totalAllocatedDays > 0 ? Number(((totalApprovedDays / totalAllocatedDays) * 100).toFixed(2)) : null;
 

@@ -92,12 +92,8 @@ export class SettingsController {
 
   getAttendanceRules = async (req: Request, res: Response): Promise<void> => {
     try {
-      const rules = await attendanceRulesService.getAttendanceRules(getDb(req));
-      if (rules) {
-        res.json(successResponse(rules, 'Attendance rules retrieved successfully'));
-      } else {
-        res.status(404).json(errorResponse('No attendance rules found'));
-      }
+      const rules = await attendanceRulesService.ensureAttendanceRules(getDb(req));
+      res.json(successResponse(rules, 'Attendance rules retrieved successfully'));
     } catch (error) {
       res.status(500).json(errorResponse('Internal server error'));
     }

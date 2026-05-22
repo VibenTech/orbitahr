@@ -133,13 +133,19 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
       return
     }
 
+    const startDateStr = formData.startDate?.toISOString().split('T')[0] || ''
     const payload = {
-      startDate: formData.startDate?.toISOString().split('T')[0] || '',
-      endDate: formData.endDate?.toISOString().split('T')[0] || '',
+      startDate: startDateStr,
+      // Half-day leave must start and end on the same calendar day (backend rule).
+      endDate: formData.isHalfDay
+        ? startDateStr
+        : formData.endDate?.toISOString().split('T')[0] || '',
       leaveType: formData.type,
       reason: formData.reason,
       isHalfDay: formData.isHalfDay,
-      notes: formData.isHalfDay ? `Half day: ${formData.halfDayType}` : undefined,
+      halfDayType: formData.isHalfDay
+        ? (formData.halfDayType as 'first_half' | 'second_half')
+        : undefined,
     }
 
     // Queue for later if offline — BFF cookies will handle auth on sync

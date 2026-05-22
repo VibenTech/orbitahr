@@ -786,7 +786,7 @@ model LeaveRequest {
   leaveTypeId       String
   reason            String
   status            LeaveStatus @default(PENDING)
-  daysRequested     Int
+  daysRequested     Decimal     @db.Decimal(4, 1)
   isHalfDay         Boolean     @default(false)
   halfDayType       String?
   managerApprovedBy String?
@@ -821,9 +821,9 @@ model EmployeeLeaveBalance {
   userId        String
   leaveTypeId   String
   year          Int
-  totalDays     Int
-  usedDays      Int       @default(0)
-  remainingDays Int
+  totalDays     Decimal   @db.Decimal(5, 1)
+  usedDays      Decimal   @default(0) @db.Decimal(5, 1)
+  remainingDays Decimal   @db.Decimal(5, 1)
   isActive      Boolean   @default(true)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt

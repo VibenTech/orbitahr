@@ -123,7 +123,13 @@ export class AttendanceApprovalService {
       whereClause.user = managerApprovalUserFilter(approverId)
     }
 
-    const [pending, approved, rejected] = await Promise.all([
+    const manualWhere: Prisma.OvertimeRequestWhereInput = { status: 'PENDING' }
+    if (approverRole === 'MANAGER' && approverId) {
+      const scope = await getManagerScopeUserIds(db, approverId)
+      manualWhere.userId = { in: scope.length > 0 ? scope : ['__none__'] }
+    }
+
+    const [pending, approved, rejected, manualOvertimePending] = await Promise.all([
       db.attendance.count({
         where: { ...whereClause, approvalStatus: 'PENDING' }
       }),
@@ -132,14 +138,16 @@ export class AttendanceApprovalService {
       }),
       db.attendance.count({
         where: { ...whereClause, approvalStatus: 'REJECTED' }
-      })
+      }),
+      db.overtimeRequest.count({ where: manualWhere }),
     ])
 
     return {
       pending,
       approved,
       rejected,
-      total: pending + approved + rejected
+      total: pending + approved + rejected,
+      manualOvertimePending,
     }
   }
 

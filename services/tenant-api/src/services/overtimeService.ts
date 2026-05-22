@@ -1,4 +1,6 @@
 import type { PrismaClient } from '@prisma/tenant-client';
+import { UserRole } from '../types';
+import { canViewUserAttendance, getManagerScopeUserIds } from '../utils/attendanceAccess';
 
 export type OvertimeRecordSource = 'ATTENDANCE' | 'MANUAL';
 
@@ -145,12 +147,9 @@ function mapManualRow(row: {
   };
 }
 
+/** Same team scope as attendance (direct reports + department-managed). */
 export async function managerOvertimeUserIds(db: PrismaClient, managerId: string): Promise<string[]> {
-  const reports = await db.user.findMany({
-    where: { managerId },
-    select: { id: true },
-  });
-  return [...reports.map((r) => r.id), managerId];
+  return getManagerScopeUserIds(db, managerId);
 }
 
 export async function assertCanApproveForUser(
@@ -159,14 +158,10 @@ export async function assertCanApproveForUser(
   approverId: string,
   targetUserId: string,
 ): Promise<boolean> {
-  if (approverRole === 'ADMIN' || approverRole === 'HR') return true;
-  if (approverRole !== 'MANAGER') return false;
   if (targetUserId === approverId) return true;
-  const report = await db.user.findFirst({
-    where: { id: targetUserId, managerId: approverId },
-    select: { id: true },
-  });
-  return !!report;
+  const role = approverRole as UserRole;
+  if (!Object.values(UserRole).includes(role)) return false;
+  return canViewUserAttendance(db, approverId, role, targetUserId);
 }
 
 export async function listOvertimeRecords(

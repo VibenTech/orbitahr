@@ -186,6 +186,7 @@ export function useCreateLeaveRequest() {
       endDate: string
       reason: string
       isHalfDay?: boolean
+      halfDayType?: 'first_half' | 'second_half'
       notes?: string
       emergencyContact?: string
     }) => {

@@ -227,16 +227,8 @@ export class EnhancedAttendanceController {
   // Get attendance rules
   getAttendanceRules = async (req: Request, res: Response): Promise<void> => {
     try {
-      const rules = await this.rulesService.getAttendanceRules(getDb(req));
-
-      if (!rules) {
-        // Return default rules if none configured
-        const defaultRules = this.rulesService.getDefaultRules();
-        res.status(200).json(successResponse(defaultRules));
-        return;
-      }
-
-      res.status(200).json(successResponse(rules));
+      const rules = await this.rulesService.ensureAttendanceRules(getDb(req));
+      res.status(200).json(successResponse(rules, 'Attendance rules retrieved successfully'));
     } catch (error) {
       console.error('Get attendance rules controller error:', error);
       res.status(500).json(errorResponse('Internal server error'));

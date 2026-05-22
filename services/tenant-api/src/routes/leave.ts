@@ -65,7 +65,16 @@ const validateRejectionData = [
 
 const validateCreateHoliday = [
   body('name').trim().notEmpty().isLength({ min: 1, max: 100 }).withMessage('name is required and must not exceed 100 characters').customSanitizer(escapeFreeTextOptional),
-  body('date').isISO8601().withMessage('date must be a valid ISO 8601 date'),
+  // Accept either a single `date` or a `startDate`/`endDate` range (multi-day holidays).
+  body('date').optional().isISO8601().withMessage('date must be a valid ISO 8601 date'),
+  body('startDate').optional().isISO8601().withMessage('startDate must be a valid ISO 8601 date'),
+  body('endDate').optional().isISO8601().withMessage('endDate must be a valid ISO 8601 date'),
+  body().custom((value) => {
+    if (!value?.date && !value?.startDate) {
+      throw new Error('Either date or startDate is required');
+    }
+    return true;
+  }),
   body('description').optional().trim().isLength({ max: 500 }).withMessage('description must not exceed 500 characters').customSanitizer(escapeFreeTextOptional),
   body('isRecurring').optional().isBoolean().withMessage('isRecurring must be a boolean'),
   validateRequest

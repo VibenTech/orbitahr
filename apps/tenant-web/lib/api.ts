@@ -714,6 +714,7 @@ class ApiClient {
     endDate: string;
     reason: string;
     isHalfDay?: boolean;
+    halfDayType?: 'first_half' | 'second_half';
   }): Promise<ApiResponse<any>> {
     return this.request('/api/leave/requests', {
       method: 'POST',

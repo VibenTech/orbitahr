@@ -1,14 +1,17 @@
 import { getDb } from '../utils/getDb';
 import type { Request, Response } from 'express';
 import { AttendanceService, type CreateAttendanceData, type UpdateAttendanceData, type AttendanceFilters } from '../services/attendanceService';
-import { canViewAttendanceRecord } from '../utils/attendanceAccess';
+import { EnhancedAttendanceService } from '../services/enhancedAttendanceService';
+import { canViewAttendanceRecord, canViewUserAttendance } from '../utils/attendanceAccess';
 import { successResponse, errorResponse } from '../utils/response';
 
 export class AttendanceController {
   private attendanceService: AttendanceService;
+  private enhancedAttendanceService: EnhancedAttendanceService;
 
   constructor() {
     this.attendanceService = new AttendanceService();
+    this.enhancedAttendanceService = new EnhancedAttendanceService();
   }
 
   createAttendance = async (req: Request, res: Response): Promise<void> => {
@@ -146,92 +149,34 @@ export class AttendanceController {
     }
   }
 
-  checkIn = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const userId = req.user!.userId;
-      const result = await this.attendanceService.checkIn(userId, getDb(req));
-
-      if (result.success) {
-        res.status(200).json(successResponse(result.data, result.message));
-      } else {
-        res.status(400).json(errorResponse(result.message, result.error));
-      }
-    } catch (error) {
-      console.error('Check in controller error:', error);
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  }
-
-  checkOut = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const userId = req.user!.userId;
-      const result = await this.attendanceService.checkOut(userId, getDb(req));
-
-      if (result.success) {
-        res.status(200).json(successResponse(result.data, result.message));
-      } else {
-        res.status(400).json(errorResponse(result.message, result.error));
-      }
-    } catch (error) {
-      console.error('Check out controller error:', error);
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  }
-
-  getTodayAttendance = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const userId = req.user!.userId;
-      const result = await this.attendanceService.getTodayAttendance(userId, getDb(req));
-
-      if (result.success) {
-        res.status(200).json(successResponse(result.data, result.message));
-      } else {
-        res.status(400).json(errorResponse(result.message, result.error));
-      }
-    } catch (error) {
-      console.error('Get today attendance controller error:', error);
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  }
-
-  getAttendanceStats = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const dateFrom = req.query.dateFrom as string;
-      const dateTo = req.query.dateTo as string;
-
-      // Cap date range to 90 days to prevent full-table scans
-      if (dateFrom && dateTo) {
-        const diffMs = new Date(dateTo).getTime() - new Date(dateFrom).getTime();
-        const diffDays = diffMs / (1000 * 60 * 60 * 24);
-        if (diffDays > 90) {
-          res.status(400).json(errorResponse('Date range must not exceed 90 days'));
-          return;
-        }
-      }
-
-      const result = await this.attendanceService.getAttendanceStats(dateFrom, dateTo, getDb(req));
-
-      if (result.success) {
-        res.status(200).json(successResponse(result.data, result.message));
-      } else {
-        res.status(400).json(errorResponse(result.message, result.error));
-      }
-    } catch (error) {
-      console.error('Get attendance stats controller error:', error);
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  }
-
-  // Admin/HR can check in/out for other users
+  // HR/Admin proxy check-in/out — uses enhanced service (rules, OT, approvals)
   checkInForUser = async (req: Request, res: Response): Promise<void> => {
     try {
-      const userId = req.params.userId as string;
-      const result = await this.attendanceService.checkIn(userId, getDb(req));
+      const targetUserId = req.params.userId as string;
+      const viewer = req.user!;
+      const db = getDb(req);
+
+      const allowed = await canViewUserAttendance(db, viewer.userId, viewer.role, targetUserId);
+      if (!allowed) {
+        res.status(403).json(errorResponse('Access denied'));
+        return;
+      }
+
+      const { location, latitude, longitude, notes } = req.body;
+      const result = await this.enhancedAttendanceService.checkIn(
+        targetUserId,
+        new Date(),
+        { location, latitude, longitude, notes },
+        db,
+      );
 
       if (result.success) {
-        res.status(200).json(successResponse(result.data, result.message));
+        res.status(200).json(successResponse({
+          attendance: result.attendance,
+          validation: result.validation,
+        }, result.message));
       } else {
-        res.status(400).json(errorResponse(result.message, result.error));
+        res.status(400).json(errorResponse(result.message));
       }
     } catch (error) {
       console.error('Check in for user controller error:', error);
@@ -241,13 +186,32 @@ export class AttendanceController {
 
   checkOutForUser = async (req: Request, res: Response): Promise<void> => {
     try {
-      const userId = req.params.userId as string;
-      const result = await this.attendanceService.checkOut(userId, getDb(req));
+      const targetUserId = req.params.userId as string;
+      const viewer = req.user!;
+      const db = getDb(req);
+
+      const allowed = await canViewUserAttendance(db, viewer.userId, viewer.role, targetUserId);
+      if (!allowed) {
+        res.status(403).json(errorResponse('Access denied'));
+        return;
+      }
+
+      const { location, latitude, longitude, notes } = req.body;
+      const result = await this.enhancedAttendanceService.checkOut(
+        targetUserId,
+        new Date(),
+        { location, latitude, longitude, notes },
+        db,
+      );
 
       if (result.success) {
-        res.status(200).json(successResponse(result.data, result.message));
+        res.status(200).json(successResponse({
+          attendance: result.attendance,
+          validation: result.validation,
+          overtimeCalculation: result.overtimeCalculation,
+        }, result.message));
       } else {
-        res.status(400).json(errorResponse(result.message, result.error));
+        res.status(400).json(errorResponse(result.message));
       }
     } catch (error) {
       console.error('Check out for user controller error:', error);

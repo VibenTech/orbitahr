@@ -80,7 +80,7 @@ export class EnhancedAttendanceService {
       // Validate location if required
       let locationValidation = { isValid: true, distance: 0, reason: 'Location validation not required', requiresApproval: false }
       if (rules.requireLocationCheckIn && latitude && longitude) {
-        locationValidation = { ...this.rulesService.validateLocation(latitude, longitude, rules), requiresApproval: false }
+        locationValidation = this.rulesService.validateLocation(latitude, longitude, rules)
       }
 
       // Check if it's a holiday
@@ -114,6 +114,14 @@ export class EnhancedAttendanceService {
         isHoliday
       )
 
+      const needsLateApproval = checkInValidation.isLate
+      const needsLocationApproval =
+        rules.requireLocationCheckIn &&
+        latitude != null &&
+        longitude != null &&
+        locationValidation.requiresApproval
+      const requiresApproval = needsLateApproval || needsLocationApproval
+
       // Create or update attendance record
       const attendanceData = {
         userId,
@@ -131,7 +139,15 @@ export class EnhancedAttendanceService {
         checkInLocation: location,
         checkInLatitude: latitude,
         checkInLongitude: longitude,
-        requiresApproval: false,
+        requiresApproval,
+        ...(requiresApproval
+          ? {
+              approvalStatus: 'PENDING' as const,
+              approvedBy: null,
+              approvedAt: null,
+              approvalNotes: null,
+            }
+          : {}),
         rulesApplied: {
           checkInValidation,
           locationValidation,
@@ -234,7 +250,12 @@ export class EnhancedAttendanceService {
       )
 
       // Validate location if required
-      let locationValidation = { isValid: true, distance: 0, reason: 'Location validation not required' }
+      let locationValidation = {
+        isValid: true,
+        distance: 0,
+        reason: 'Location validation not required',
+        requiresApproval: false,
+      }
       if (rules.requireLocationCheckIn && latitude && longitude) {
         locationValidation = this.rulesService.validateLocation(latitude, longitude, rules)
       }
@@ -288,6 +309,17 @@ export class EnhancedAttendanceService {
           : 0
       const finalTotalBreakMs = totalBreakMs + activeBreakMs
 
+      const needsOvertimeApproval = checkOutValidation.isOvertime
+      const needsCheckoutLocationApproval =
+        rules.requireLocationCheckIn &&
+        latitude != null &&
+        longitude != null &&
+        locationValidation.requiresApproval
+      const needsApproval =
+        needsOvertimeApproval ||
+        needsCheckoutLocationApproval ||
+        existingAttendance.requiresApproval
+
       // Update attendance record
       const updatedAttendance = await db.attendance.update({
         where: { id: existingAttendance.id },
@@ -300,7 +332,7 @@ export class EnhancedAttendanceService {
           totalHours: checkOutValidation.totalHours,
           regularHours: checkOutValidation.regularHours,
           overtimeHours: checkOutValidation.overtimeHours,
-          ...(checkOutValidation.isOvertime
+          ...(needsApproval
             ? {
                 requiresApproval: true,
                 approvalStatus: 'PENDING' as const,
@@ -308,17 +340,15 @@ export class EnhancedAttendanceService {
                 approvedAt: null,
                 approvalNotes: null,
               }
-            : existingAttendance.isOvertime
+            : checkOutValidation.isOvertime === false && existingAttendance.isOvertime
               ? {
                   isOvertime: false,
                   overtimeHours: 0,
-                  requiresApproval: false,
-                  approvalStatus: 'PENDING' as const,
-                  approvedBy: null,
-                  approvedAt: null,
-                  approvalNotes: null,
+                  requiresApproval: existingAttendance.requiresApproval,
                 }
-              : {}),
+              : needsApproval === false && !existingAttendance.requiresApproval
+                ? { requiresApproval: false }
+                : {}),
           breakDuration: Math.floor(finalTotalBreakMs / (1000 * 60)),
           checkOutLocation: location,
           checkOutLatitude: latitude,

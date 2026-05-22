@@ -4,6 +4,7 @@ import { NotificationService } from './notificationService';
 import { calculateDaysRequested, getPublicHolidaysInRange } from './leaveComputation';
 import {
   fetchLeaveApprovalPolicy,
+  getApprovalStages,
   canApproveAtLevel,
   canRejectAtLevel,
   getNextApprovalStatus,
@@ -130,6 +131,9 @@ export class LeaveService {
         };
       }
 
+      // Ensure a current-year balance row exists (year rollover / new leave types)
+      await this.ensureLeaveBalances(data.userId, db);
+
       // Check if employee has sufficient leave balance
       const balanceCheck = await this.checkLeaveBalance(data.userId, data.leaveTypeId, daysRequested, db);
       if (!balanceCheck.success) {
@@ -169,6 +173,33 @@ export class LeaveService {
           }
         }
       });
+
+      // Notify whoever needs to action this request first.
+      try {
+        const policy = await fetchLeaveApprovalPolicy(db);
+        const stages = getApprovalStages(Boolean(user.managerId), policy);
+        const firstStage = stages[0];
+        const employeeName = `${user.firstName} ${user.lastName}`.trim();
+        const title = 'New leave request to review';
+        const message = `${employeeName} submitted a leave request awaiting your approval.`;
+        if (firstStage === 'MANAGER' && user.managerId) {
+          notificationService
+            .create(user.managerId, title, message, db, { type: 'warning', category: 'leave', actionUrl: '/leave' })
+            .catch(() => {});
+        } else if (firstStage === 'HR' || firstStage === 'ADMIN') {
+          const approvers = await db.user.findMany({
+            where: { role: firstStage as any, isActive: true },
+            select: { id: true },
+          });
+          for (const a of approvers) {
+            notificationService
+              .create(a.id, title, message, db, { type: 'warning', category: 'leave', actionUrl: '/leave' })
+              .catch(() => {});
+          }
+        }
+      } catch (err) {
+        console.warn('[notify] leave submission notification failed:', err);
+      }
 
       return {
         success: true,
@@ -385,6 +416,9 @@ export class LeaveService {
 
       const currentYear = new Date().getFullYear();
 
+      // Backfill any missing current-year rows before reading.
+      await this.ensureLeaveBalances(userId, db);
+
       // Get employee leave balances for the current year
       const leaveBalances = await db.employeeLeaveBalance.findMany({
         where: {
@@ -568,19 +602,74 @@ export class LeaveService {
         };
       }
 
-      // Calculate new days requested if dates changed
-      const daysRequested = data.startDate && data.endDate 
-        ? calculateDaysRequested(data.startDate, data.endDate, data.isHalfDay)
-        : existingLeave.daysRequested;
+      // Resolve the effective values after applying the requested changes, then
+      // re-run the same validations as creation so an edit can't bypass them.
+      const effectiveStart = data.startDate ?? existingLeave.startDate;
+      const effectiveEnd = data.endDate ?? existingLeave.endDate;
+      const effectiveLeaveTypeId = data.leaveTypeId ?? existingLeave.leaveTypeId;
+      const effectiveIsHalfDay = data.isHalfDay ?? existingLeave.isHalfDay;
+
+      if (effectiveEnd < effectiveStart) {
+        return { success: false, message: 'End date must not be before start date' };
+      }
+
+      if (effectiveIsHalfDay) {
+        const s = new Date(effectiveStart);
+        const e = new Date(effectiveEnd);
+        if (s.getFullYear() !== e.getFullYear() || s.getMonth() !== e.getMonth() || s.getDate() !== e.getDate()) {
+          return { success: false, message: 'Half-day leave must start and end on the same calendar day' };
+        }
+      }
+
+      const publicHolidays = await getPublicHolidaysInRange(effectiveStart, effectiveEnd, db);
+      if (effectiveIsHalfDay && publicHolidays.length > 0) {
+        return {
+          success: false,
+          message: `Half-day leave cannot fall on a public holiday: ${publicHolidays.map((h) => h.name).join(', ')}`,
+        };
+      }
+
+      let daysRequested = calculateDaysRequested(effectiveStart, effectiveEnd, effectiveIsHalfDay);
+      if (!effectiveIsHalfDay && publicHolidays.length > 0) {
+        const chargeable = daysRequested - publicHolidays.length;
+        if (chargeable < 1) {
+          return {
+            success: false,
+            message: 'No chargeable leave days remain after excluding public holidays in this range',
+          };
+        }
+        daysRequested = chargeable;
+      }
+
+      // Reject edits that overlap another active request (ignoring this one).
+      const overlapping = await db.leaveRequest.findFirst({
+        where: {
+          id: { not: leaveRequestId },
+          userId,
+          status: { in: ['PENDING', 'MANAGER_APPROVED', 'HR_APPROVED', 'APPROVED'] },
+          startDate: { lte: effectiveEnd },
+          endDate: { gte: effectiveStart },
+        },
+      });
+      if (overlapping) {
+        return { success: false, message: 'You already have a leave request for overlapping dates' };
+      }
+
+      // Ensure the (possibly changed) leave type still has enough balance.
+      await this.ensureLeaveBalances(userId, db);
+      const balanceCheck = await this.checkLeaveBalance(userId, effectiveLeaveTypeId, daysRequested, db);
+      if (!balanceCheck.success) {
+        return balanceCheck;
+      }
 
       const updateData: Prisma.LeaveRequestUpdateInput = {
-        ...(data.startDate && { startDate: data.startDate }),
-        ...(data.endDate && { endDate: data.endDate }),
+        startDate: effectiveStart,
+        endDate: effectiveEnd,
         ...(data.leaveTypeId && { leaveTypeId: data.leaveTypeId }),
         ...(data.reason && { reason: data.reason }),
-        ...(data.isHalfDay !== undefined && { isHalfDay: data.isHalfDay }),
+        isHalfDay: effectiveIsHalfDay,
         ...(data.halfDayType && { halfDayType: data.halfDayType }),
-        ...(daysRequested !== existingLeave.daysRequested && { daysRequested })
+        daysRequested,
       };
 
       const updatedLeave = await db.leaveRequest.update({
@@ -853,7 +942,7 @@ export class LeaveService {
               },
             },
           });
-          if (!currentBalance || currentBalance.remainingDays < leaveRequest.daysRequested) {
+          if (!currentBalance || Number(currentBalance.remainingDays) < Number(leaveRequest.daysRequested)) {
             throw new Error(
               `Insufficient leave balance: ${currentBalance?.remainingDays ?? 0} days remaining, ${leaveRequest.daysRequested} days requested`,
             );
@@ -1000,7 +1089,10 @@ export class LeaveService {
           }
         });
 
-        if (leaveRequest.status === 'APPROVED' || leaveRequest.status === 'HR_APPROVED') {
+        // Balance is only deducted once the request reaches the final APPROVED
+        // state, so only restore from APPROVED. Intermediate states
+        // (MANAGER_APPROVED / HR_APPROVED) were never deducted.
+        if (leaveRequest.status === 'APPROVED') {
           await this.updateEmployeeLeaveBalance(
             leaveRequest.userId,
             leaveRequest.leaveTypeId,
@@ -1061,17 +1153,18 @@ export class LeaveService {
         }
       };
 
+      // Pending = any not-yet-final approval state; Approved = the final state only.
       const [totalRequests, pendingRequests, approvedRequests, rejectedRequests] = await Promise.all([
         db.leaveRequest.count({ where }),
-        db.leaveRequest.count({ where: { ...where, status: { in: ['PENDING', 'MANAGER_APPROVED'] } } }),
-        db.leaveRequest.count({ where: { ...where, status: { in: ['APPROVED', 'HR_APPROVED'] } } }),
+        db.leaveRequest.count({ where: { ...where, status: { in: ['PENDING', 'MANAGER_APPROVED', 'HR_APPROVED'] } } }),
+        db.leaveRequest.count({ where: { ...where, status: 'APPROVED' } }),
         db.leaveRequest.count({ where: { ...where, status: 'REJECTED' } })
       ]);
 
-      // Get leave type breakdown
+      // Get leave type breakdown (only days that are actually committed)
       const leaveTypeStats = await db.leaveRequest.groupBy({
         by: ['leaveTypeId'],
-        where: { ...where, status: { in: ['APPROVED', 'HR_APPROVED', 'MANAGER_APPROVED'] } },
+        where: { ...where, status: 'APPROVED' },
         _sum: {
           daysRequested: true
         }
@@ -1266,7 +1359,8 @@ export class LeaveService {
         for (const { id, leave } of toCancel) {
           await tx.leaveRequest.update({ where: { id }, data: { status: 'CANCELLED' } });
 
-          if (leave.status === 'APPROVED' || leave.status === 'HR_APPROVED') {
+          // Only APPROVED leave was deducted from the balance, so only it gets restored.
+          if (leave.status === 'APPROVED') {
             if (!leave.daysRequested) {
               errors.push({ id, error: 'Leave request is missing daysRequested — balance not restored' });
             } else {
@@ -1297,6 +1391,35 @@ export class LeaveService {
       message: `Bulk cancel completed. ${cancelled.length} cancelled, ${errors.length} failed.`,
       data: { cancelled, errors },
     };
+  }
+
+  /**
+   * Ensure the employee has a balance row for every active leave type in the
+   * current year. Idempotent (skipDuplicates), so it safely backfills:
+   *  - the new calendar year (no rollover job needed for requests to work), and
+   *  - leave types added after the employee was created.
+   * Newly created rows start at the leave type's annual entitlement.
+   */
+  private async ensureLeaveBalances(userId: string, db: PrismaClient): Promise<void> {
+    const currentYear = new Date().getFullYear();
+    const leaveTypes = await db.leaveType.findMany({
+      where: { isActive: true },
+      select: { id: true, maxDaysPerYear: true },
+    });
+    if (!leaveTypes.length) return;
+
+    await db.employeeLeaveBalance.createMany({
+      data: leaveTypes.map((lt) => ({
+        userId,
+        leaveTypeId: lt.id,
+        year: currentYear,
+        totalDays: lt.maxDaysPerYear,
+        usedDays: 0,
+        remainingDays: lt.maxDaysPerYear,
+        isActive: true,
+      })),
+      skipDuplicates: true,
+    });
   }
 
   // Check if employee has sufficient leave balance
@@ -1341,7 +1464,7 @@ export class LeaveService {
         };
       }
 
-      if (balance.remainingDays < daysRequested) {
+      if (Number(balance.remainingDays) < daysRequested) {
         return {
           success: false,
           message: `Insufficient leave balance. You have ${balance.remainingDays} days remaining for ${balance.leaveType.name}, but requested ${daysRequested} days`
@@ -1430,13 +1553,15 @@ export class LeaveService {
   private async updateEmployeeLeaveBalance(
     userId: string,
     leaveTypeId: string,
-    days: number,
+    days: number | Prisma.Decimal,
     operation: 'deduct' | 'restore',
     db: PrismaClient
   ): Promise<void> {
     try {
       const currentYear = new Date().getFullYear();
-      const daysDecimal = new Prisma.Decimal(days);
+      // Keep fractional precision so half-day (0.5) leave is deducted/restored
+      // accurately. Columns are NUMERIC(_, 1); Prisma accepts a JS number here.
+      const amount = Number(days);
 
       // Use atomic increment/decrement via Prisma's update with relative operators
       // to avoid a read-modify-write race condition under concurrent approvals.
@@ -1448,11 +1573,11 @@ export class LeaveService {
             userId,
             leaveTypeId,
             year: currentYear,
-            remainingDays: { gte: Math.round(Number(daysDecimal)) }, // guard: enough balance remains
+            remainingDays: { gte: amount }, // guard: enough balance remains
           },
           data: {
-            usedDays: { increment: Math.round(Number(daysDecimal)) },
-            remainingDays: { decrement: Math.round(Number(daysDecimal)) },
+            usedDays: { increment: amount },
+            remainingDays: { decrement: amount },
           },
         });
         if (result.count === 0) {
@@ -1469,10 +1594,7 @@ export class LeaveService {
           console.error(`No leave balance found for user ${userId}, leave type ${leaveTypeId}, year ${currentYear}`);
           return;
         }
-        const restoreAmount = Math.min(
-          Math.round(Number(daysDecimal)),
-          Math.round(Number(balance.usedDays)),
-        );
+        const restoreAmount = Math.min(amount, Number(balance.usedDays));
         if (restoreAmount > 0) {
           await (db as any).employeeLeaveBalance.updateMany({
             where: { userId, leaveTypeId, year: currentYear },

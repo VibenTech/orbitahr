@@ -12,6 +12,7 @@ export interface PendingLeavePayload {
   leaveType: string
   reason: string
   isHalfDay?: boolean
+  halfDayType?: 'first_half' | 'second_half'
   notes?: string
 }
 

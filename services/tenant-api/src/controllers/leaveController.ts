@@ -60,10 +60,16 @@ export class LeaveController {
       const targetUserId = isPrivileged ? (req.body.userId || userId) : userId;
       const targetUser = await getDb(req).user.findUnique({
         where: { id: targetUserId },
-        select: { id: true },
+        select: { id: true, managerId: true },
       });
       if (!targetUser) {
         res.status(404).json(errorResponse('User not found'));
+        return;
+      }
+
+      // Managers may only file leave on behalf of their own direct reports.
+      if (userRole === 'MANAGER' && targetUserId !== userId && targetUser.managerId !== userId) {
+        res.status(403).json(errorResponse('Managers can only create leave requests for their direct reports'));
         return;
       }
 
@@ -95,9 +101,13 @@ export class LeaveController {
       const page = parseInt(req.query.page as string) || 1;
       const limit = parseInt(req.query.limit as string) || 10;
       
+      // Scope by role: EMPLOYEE sees only their own; MANAGER is restricted to
+      // their direct reports; HR/ADMIN may filter freely.
+      const requesterRole = req.user!.role as string;
+      const requesterId = req.user!.userId;
       const filters: LeaveFilters = {
-        userId: req.user!.role === 'EMPLOYEE' ? req.user!.userId : req.query.userId as string,
-        managerId: req.query.managerId as string,
+        userId: requesterRole === 'EMPLOYEE' ? requesterId : req.query.userId as string,
+        managerId: requesterRole === 'MANAGER' ? requesterId : req.query.managerId as string,
         leaveTypeId: req.query.leaveType as any,
         status: req.query.status as any,
         dateFrom: req.query.dateFrom ? new Date(req.query.dateFrom as string) : undefined,
@@ -258,10 +268,23 @@ export class LeaveController {
       const { id } = req.params as { id: string };
       const userId = req.user!.userId;
 
+      // Resolve leave type — frontend may send a UUID (leaveTypeId) or a name (type/leaveType).
+      let leaveTypeId: string | undefined = req.body.leaveTypeId || req.body.type || req.body.leaveType;
+      if (leaveTypeId && !leaveTypeId.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
+        const leaveType = await getDb(req).leaveType.findFirst({
+          where: { name: leaveTypeId, isActive: true },
+        });
+        if (!leaveType) {
+          res.status(400).json(errorResponse(`Leave type '${leaveTypeId}' not found`));
+          return;
+        }
+        leaveTypeId = leaveType.id;
+      }
+
       const updateData: UpdateLeaveRequestData = {
         startDate: req.body.startDate ? new Date(req.body.startDate) : undefined,
         endDate: req.body.endDate ? new Date(req.body.endDate) : undefined,
-        leaveTypeId: req.body.type,
+        leaveTypeId,
         reason: req.body.reason,
         isHalfDay: req.body.isHalfDay,
         halfDayType: req.body.halfDayType

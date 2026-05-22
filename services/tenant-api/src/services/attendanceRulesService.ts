@@ -5,6 +5,13 @@ export class AttendanceRulesService {
     return db.attendanceRules.findFirst();
   }
 
+  /** Returns persisted rules, creating defaults when none exist (all GET surfaces behave the same). */
+  async ensureAttendanceRules(db: PrismaClient): Promise<AttendanceRules> {
+    const existing = await this.getAttendanceRules(db);
+    if (existing) return existing;
+    return this.upsertAttendanceRules({}, db);
+  }
+
   async upsertAttendanceRules(rulesData: Partial<AttendanceRules>, db: PrismaClient): Promise<AttendanceRules> {
     const existing = await db.attendanceRules.findFirst();
 
@@ -158,9 +165,12 @@ export class AttendanceRulesService {
     const isValid = distance <= allowedRadius;
 
     return {
-      isValid, distance,
-      reason: isValid ? `Location valid (${distance.toFixed(0)}m from office)` : `Location invalid (${distance.toFixed(0)}m from office, max allowed: ${allowedRadius}m)`,
-      requiresApproval: false,
+      isValid,
+      distance,
+      reason: isValid
+        ? `Location valid (${distance.toFixed(0)}m from office)`
+        : `Location invalid (${distance.toFixed(0)}m from office, max allowed: ${allowedRadius}m)`,
+      requiresApproval: !isValid,
     };
   }
 }

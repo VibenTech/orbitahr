@@ -277,7 +277,7 @@ export class DashboardService {
         where: { userId: employeeId, year: currentYear },
         _sum: { remainingDays: true },
       });
-      const leaveBalance = leaveBalances._sum.remainingDays ?? 0;
+      const leaveBalance = Number(leaveBalances._sum.remainingDays ?? 0)
 
       const stats: DashboardStats = {
         hoursThisWeek: Math.round(hoursThisWeek * 10) / 10,

@@ -54,14 +54,21 @@ export function getNextRequiredApproverRole(
   return null;
 }
 
+/** Statuses that are final and can no longer be approved or rejected. */
+const TERMINAL_STATUSES: LeaveStatus[] = ['APPROVED', 'REJECTED', 'CANCELLED'];
+
 export function canApproveAtLevel(
   currentStatus: LeaveStatus,
   approverRole: string,
   employeeHasManager: boolean,
   policy: LeaveApprovalPolicy,
 ): boolean {
+  if (TERMINAL_STATUSES.includes(currentStatus)) return false;
+  // ADMIN has full authority within the tenant and can approve/override at any
+  // pending stage, regardless of whether admin approval is a configured step.
+  if (approverRole === 'ADMIN') return true;
   const stages = getApprovalStages(employeeHasManager, policy);
-  if (stages.length === 0) return approverRole === 'ADMIN';
+  if (stages.length === 0) return false;
   const nextRole = getNextRequiredApproverRole(currentStatus, employeeHasManager, policy);
   return nextRole === approverRole;
 }
@@ -72,8 +79,11 @@ export function canRejectAtLevel(
   employeeHasManager: boolean,
   policy: LeaveApprovalPolicy,
 ): boolean {
+  if (TERMINAL_STATUSES.includes(currentStatus)) return false;
+  // ADMIN can reject at any pending stage (override authority).
+  if (rejectorRole === 'ADMIN') return true;
   const stages = getApprovalStages(employeeHasManager, policy);
-  if (stages.length === 0) return rejectorRole === 'ADMIN';
+  if (stages.length === 0) return false;
   const nextRole = getNextRequiredApproverRole(currentStatus, employeeHasManager, policy);
   return nextRole === rejectorRole;
 }
@@ -88,7 +98,11 @@ export function getNextApprovalStatus(
   if (stages.length === 0) return 'APPROVED';
 
   const roleIndex = stages.indexOf(approverRole);
-  if (roleIndex === -1) return currentStatus;
+  if (roleIndex === -1) {
+    // Approver is not a configured stage. ADMIN acts as an override and
+    // finalizes the request; any other role is a no-op.
+    return approverRole === 'ADMIN' ? 'APPROVED' : currentStatus;
+  }
 
   const isFinalApproval = roleIndex === stages.length - 1;
   if (isFinalApproval) return 'APPROVED';
