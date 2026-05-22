@@ -227,7 +227,7 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
             ) : statsError ? (
               <div className="col-span-full text-center py-8">
                 <p className="text-red-500">Failed to load statistics</p>
-                <Button variant="outline" size="sm" onClick={() => window.location.reload()} className="mt-2">
+                <Button variant="outline" size="sm" onClick={handleRetryStats} className="mt-2">
                   Retry
                 </Button>
               </div>
@@ -315,7 +315,7 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
               ) : recordsError ? (
                 <div className="text-center py-8">
                   <p className="text-red-500">Failed to load team records</p>
-                  <Button variant="outline" size="sm" onClick={() => window.location.reload()} className="mt-2">
+                  <Button variant="outline" size="sm" onClick={handleRetryRecords} className="mt-2">
                     Retry
                   </Button>
                 </div>
@@ -432,7 +432,7 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
               ) : recordsError ? (
                 <div className="text-center py-8">
                   <p className="text-red-500">Failed to load team records</p>
-                  <Button variant="outline" size="sm" onClick={() => window.location.reload()} className="mt-2">
+                  <Button variant="outline" size="sm" onClick={handleRetryRecords} className="mt-2">
                     Retry
                   </Button>
                 </div>

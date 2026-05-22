@@ -14,6 +14,7 @@ import { useTodayAttendance, useCheckIn, useCheckOut, useAttendanceRules, useSta
 import { RealtimeClock } from "@/components/ui/realtime-clock"
 import { toast } from "sonner"
 import { getCurrentLocation, validateRadius, formatDistance, type LocationCoordinates } from "@/lib/location"
+import { AttendanceQuickLinks } from "@/components/attendance/attendance-quick-links"
 
 export default function CheckInPage() {
   const user = useUser()
@@ -29,13 +30,15 @@ export default function CheckInPage() {
   const { 
     data: todayAttendance, 
     isLoading, 
-    error
+    error,
+    refetch: refetchToday,
   } = useTodayAttendance()
   
   const { 
     data: attendanceRules, 
     isLoading: rulesLoading,
-    error: rulesError 
+    error: rulesError,
+    refetch: refetchRules,
   } = useAttendanceRules()
 
   const checkInMutation = useCheckIn()
@@ -350,8 +353,8 @@ export default function CheckInPage() {
           <div className="text-red-500 text-lg">Failed to load attendance status</div>
           <p className="text-muted-foreground">{error.message}</p>
           <p className="text-sm text-muted-foreground">Data will refresh automatically</p>
-          <Button variant="outline" onClick={() => window.location.reload()}>
-            Reload Page
+          <Button variant="outline" onClick={() => void refetchToday()}>
+            Retry
           </Button>
         </div>
       </div>
@@ -378,8 +381,8 @@ export default function CheckInPage() {
           </div>
         </div>
         
-        {/* Bottom row - Clock */}
-        <div className="flex items-center justify-start">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <AttendanceQuickLinks />
           <RealtimeClock />
         </div>
       </div>
@@ -789,7 +792,7 @@ export default function CheckInPage() {
                   <Button 
                     variant="outline" 
                     size="sm" 
-                    onClick={() => window.location.reload()}
+                    onClick={() => void refetchRules()}
                     className="mt-2"
                   >
                     Retry

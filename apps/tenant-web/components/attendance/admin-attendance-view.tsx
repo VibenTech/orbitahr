@@ -28,20 +28,14 @@ import {
 } from "lucide-react"
 import { useAttendanceRecords, useAttendanceStats, useDeleteAttendanceRecord } from "@/lib/hooks/use-attendance"
 import { AttendanceApprovalsPanel } from "@/components/attendance/attendance-approvals-panel"
+import { AttendanceQuickLinks } from "@/components/attendance/attendance-quick-links"
 import { AttendanceRecordActions } from "@/components/attendance/attendance-record-actions"
+import { formatLocalYMD } from "@/lib/attendance-ui"
 import { toast } from "sonner"
 import Link from "next/link"
 
 interface AdminAttendanceViewProps {
   className?: string
-}
-
-/** YYYY-MM-DD in local timezone (avoid UTC skew from toISOString). */
-function formatLocalYMD(d: Date): string {
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, "0")
-  const day = String(d.getDate()).padStart(2, "0")
-  return `${y}-${m}-${day}`
 }
 
 export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
@@ -80,7 +74,8 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
   const {
     data: attendanceRecords,
     isLoading: recordsLoading,
-    error: recordsError
+    error: recordsError,
+    refetch: refetchRecords,
   } = useAttendanceRecords({
     page: 1,
     limit: 100,
@@ -91,7 +86,8 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
   const { 
     data: attendanceStats, 
     isLoading: statsLoading,
-    error: statsError 
+    error: statsError,
+    refetch: refetchStats,
   } = useAttendanceStats()
 
   // Extract unique department names from loaded records (dynamic)
@@ -213,7 +209,7 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
     const url = URL.createObjectURL(blob)
     const link = document.createElement("a")
     link.href = url
-    link.download = `attendance-${new Date().toISOString().split("T")[0]}.csv`
+    link.download = `attendance-${formatLocalYMD()}.csv`
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
@@ -226,6 +222,18 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
     deleteRecord.mutate(recordId)
   }
 
+  const handleRefresh = () => {
+    void Promise.all([refetchRecords(), refetchStats()])
+  }
+
+  const handleRetryStats = () => {
+    void refetchStats()
+  }
+
+  const handleRetryRecords = () => {
+    void refetchRecords()
+  }
+
   return (
     <div className={`space-y-6 ${className}`}>
       {/* Header */}
@@ -235,17 +243,24 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
             <h1 className="text-2xl sm:text-3xl font-bold">Admin Attendance Management</h1>
             <p className="text-sm sm:text-base text-muted-foreground">Comprehensive attendance management and analytics</p>
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" asChild>
-              <Link href="/settings?section=attendance-rules">
-                <Settings className="h-4 w-4 mr-2" />
-                Settings
-              </Link>
-            </Button>
-            <Button onClick={handleExport}>
-              <Download className="h-4 w-4 mr-2" />
-              Export
-            </Button>
+          <div className="flex flex-col items-end gap-2">
+            <AttendanceQuickLinks />
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={handleRefresh} disabled={recordsLoading || statsLoading}>
+                <RefreshCw className={`h-4 w-4 mr-2 ${recordsLoading || statsLoading ? "animate-spin" : ""}`} />
+                Refresh
+              </Button>
+              <Button variant="outline" asChild>
+                <Link href="/settings?section=attendance-rules">
+                  <Settings className="h-4 w-4 mr-2" />
+                  Settings
+                </Link>
+              </Button>
+              <Button onClick={handleExport}>
+                <Download className="h-4 w-4 mr-2" />
+                Export
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -272,7 +287,7 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
             ) : statsError ? (
               <div className="col-span-full text-center py-8">
                 <p className="text-red-500">Failed to load statistics</p>
-                <Button variant="outline" size="sm" onClick={() => window.location.reload()} className="mt-2">
+                <Button variant="outline" size="sm" onClick={handleRetryStats} className="mt-2">
                   Retry
                 </Button>
               </div>
@@ -419,7 +434,7 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
               ) : recordsError ? (
                 <div className="text-center py-8">
                   <p className="text-red-500">Failed to load records</p>
-                  <Button variant="outline" size="sm" onClick={() => window.location.reload()} className="mt-2">
+                  <Button variant="outline" size="sm" onClick={handleRetryRecords} className="mt-2">
                     Retry
                   </Button>
                 </div>
@@ -549,7 +564,7 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
               ) : recordsError ? (
                 <div className="text-center py-8">
                   <p className="text-red-500">Failed to load records</p>
-                  <Button variant="outline" size="sm" onClick={() => window.location.reload()} className="mt-2">
+                  <Button variant="outline" size="sm" onClick={handleRetryRecords} className="mt-2">
                     Retry
                   </Button>
                 </div>

@@ -17,6 +17,8 @@ import { getCurrentLocation, validateRadius, formatDistance, type LocationCoordi
 import { toast } from "sonner"
 import { toastErrorWithCause } from "@/lib/toast-errors"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { formatLocalYMD } from "@/lib/attendance-ui"
+import { AttendanceQuickLinks } from "@/components/attendance/attendance-quick-links"
 
 interface EmployeeAttendanceViewProps {
   className?: string
@@ -40,13 +42,15 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
   const { 
     data: todayAttendance, 
     isLoading: todayLoading, 
-    error: todayError 
+    error: todayError,
+    refetch: refetchToday,
   } = useTodayAttendance()
   
   const { 
     data: attendanceRecords, 
     isLoading: recordsLoading,
-    error: recordsError 
+    error: recordsError,
+    refetch: refetchRecords,
   } = useAttendanceRecords({
     page: 1,
     limit: 10,
@@ -56,7 +60,8 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
   const { 
     data: attendanceRules, 
     isLoading: rulesLoading,
-    error: rulesError 
+    error: rulesError,
+    refetch: refetchRules,
   } = useAttendanceRules()
   
   const checkInMutation = useCheckIn()
@@ -69,8 +74,8 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
     if (!dateFrom && !dateTo) {
       const today = new Date()
       const oneMonthAgo = new Date(today.getFullYear(), today.getMonth() - 1, today.getDate())
-      setDateFrom(oneMonthAgo.toISOString().split('T')[0])
-      setDateTo(today.toISOString().split('T')[0])
+      setDateFrom(formatLocalYMD(oneMonthAgo))
+      setDateTo(formatLocalYMD(today))
     }
   }, [dateFrom, dateTo])
 
@@ -78,7 +83,8 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
   const { 
     data: attendanceHistory, 
     isLoading: historyLoading,
-    error: historyError 
+    error: historyError,
+    refetch: refetchHistory,
   } = useAttendanceRecords({
     page: historyPage,
     limit: 20,
@@ -464,8 +470,8 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
         fromDate = new Date(today.getFullYear(), today.getMonth() - 1, today.getDate())
     }
 
-    setDateFrom(fromDate.toISOString().split('T')[0])
-    setDateTo(today.toISOString().split('T')[0])
+    setDateFrom(formatLocalYMD(fromDate))
+    setDateTo(formatLocalYMD(today))
     setHistoryPage(1)
     toast.info(`Filtering attendance history for ${period}...`)
   }
@@ -535,8 +541,8 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
         <div className="text-center space-y-4">
           <div className="text-red-500 text-lg">Failed to load attendance status</div>
           <p className="text-muted-foreground">{todayError.message || "An error occurred while loading attendance data"}</p>
-          <Button variant="outline" onClick={() => window.location.reload()}>
-            Reload Page
+          <Button variant="outline" onClick={() => void refetchToday()}>
+            Retry
           </Button>
         </div>
       </div>
@@ -551,7 +557,10 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
           <h1 className="text-2xl sm:text-3xl font-bold">My Attendance</h1>
           <p className="text-sm sm:text-base text-muted-foreground">Track your daily attendance and working hours</p>
         </div>
-        <RealtimeClock />
+        <div className="flex flex-col items-start sm:items-end gap-2">
+          <AttendanceQuickLinks showClockIn />
+          <RealtimeClock />
+        </div>
       </div>
 
       {/* Working Days Warning */}
@@ -1006,7 +1015,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                   <Button 
                     variant="outline" 
                     size="sm" 
-                    onClick={() => window.location.reload()}
+                    onClick={() => void refetchRules()}
                     className="mt-2"
                   >
                     Retry

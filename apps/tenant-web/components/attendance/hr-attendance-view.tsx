@@ -26,6 +26,8 @@ import {
 } from "lucide-react"
 import { useAttendanceRecords, useAttendanceStats } from "@/lib/hooks/use-attendance"
 import { formatLocalYMD, normalizeAttendanceStats } from "@/lib/attendance-ui"
+import { AttendanceApprovalsPanel } from "@/components/attendance/attendance-approvals-panel"
+import { AttendanceQuickLinks } from "@/components/attendance/attendance-quick-links"
 import { AttendanceRecordActions } from "@/components/attendance/attendance-record-actions"
 import { toast } from "sonner"
 
@@ -197,7 +199,7 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
     const url = URL.createObjectURL(blob)
     const link = document.createElement("a")
     link.href = url
-    link.download = `attendance-${new Date().toISOString().split("T")[0]}.csv`
+    link.download = `attendance-${formatLocalYMD()}.csv`
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
@@ -205,9 +207,16 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
     toast.success("Attendance records exported")
   }
 
-  const handleRefresh = async () => {
-    await Promise.all([refetchRecords(), refetchStats()])
-    toast.success("Records refreshed")
+  const handleRefresh = () => {
+    void Promise.all([refetchRecords(), refetchStats()])
+  }
+
+  const handleRetryStats = () => {
+    void refetchStats()
+  }
+
+  const handleRetryRecords = () => {
+    void refetchRecords()
   }
 
   return (
@@ -219,25 +228,29 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
             <h1 className="text-2xl sm:text-3xl font-bold">HR Attendance Management</h1>
             <p className="text-sm sm:text-base text-muted-foreground">Manage and monitor employee attendance</p>
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={handleRefresh} disabled={recordsLoading}>
-              <RefreshCw className={`h-4 w-4 mr-2 ${recordsLoading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-            <Button onClick={handleExport}>
-              <Download className="h-4 w-4 mr-2" />
-              Export
-            </Button>
+          <div className="flex flex-col items-end gap-2">
+            <AttendanceQuickLinks />
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={handleRefresh} disabled={recordsLoading || statsLoading}>
+                <RefreshCw className={`h-4 w-4 mr-2 ${recordsLoading || statsLoading ? 'animate-spin' : ''}`} />
+                Refresh
+              </Button>
+              <Button onClick={handleExport}>
+                <Download className="h-4 w-4 mr-2" />
+                Export
+              </Button>
+            </div>
           </div>
         </div>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <div className="overflow-x-auto pb-1">
-          <TabsList className="grid grid-cols-4 min-w-[360px] w-full">
+          <TabsList className="grid grid-cols-5 min-w-[440px] w-full">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="records">All Records</TabsTrigger>
             <TabsTrigger value="analytics">Analytics</TabsTrigger>
+            <TabsTrigger value="approvals">Approvals</TabsTrigger>
             <TabsTrigger value="reports">Reports</TabsTrigger>
           </TabsList>
         </div>
@@ -253,7 +266,7 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
             ) : statsError ? (
               <div className="col-span-full text-center py-8">
                 <p className="text-red-500">Failed to load statistics</p>
-                <Button variant="outline" size="sm" onClick={() => window.location.reload()} className="mt-2">
+                <Button variant="outline" size="sm" onClick={handleRetryStats} className="mt-2">
                   Retry
                 </Button>
               </div>
@@ -341,7 +354,7 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
               ) : recordsError ? (
                 <div className="text-center py-8">
                   <p className="text-red-500">Failed to load records</p>
-                  <Button variant="outline" size="sm" onClick={() => window.location.reload()} className="mt-2">
+                  <Button variant="outline" size="sm" onClick={handleRetryRecords} className="mt-2">
                     Retry
                   </Button>
                 </div>
@@ -471,7 +484,7 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
               ) : recordsError ? (
                 <div className="text-center py-8">
                   <p className="text-red-500">Failed to load records</p>
-                  <Button variant="outline" size="sm" onClick={() => window.location.reload()} className="mt-2">
+                  <Button variant="outline" size="sm" onClick={handleRetryRecords} className="mt-2">
                     Retry
                   </Button>
                 </div>
@@ -643,6 +656,11 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
               </div>
             </>
           )}
+        </TabsContent>
+
+        {/* Approvals Tab */}
+        <TabsContent value="approvals" className="space-y-6">
+          <AttendanceApprovalsPanel />
         </TabsContent>
 
         {/* Reports Tab */}
