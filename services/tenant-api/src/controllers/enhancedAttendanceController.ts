@@ -373,7 +373,9 @@ export class EnhancedAttendanceController {
       const viewer = req.user!;
 
       const start = startDate ? new Date(startDate as string) : new Date();
+      start.setHours(0, 0, 0, 0);
       const end = endDate ? new Date(endDate as string) : new Date();
+      end.setHours(23, 59, 59, 999);
 
       const userScope = await buildActiveUserScopeForStats(
         db,

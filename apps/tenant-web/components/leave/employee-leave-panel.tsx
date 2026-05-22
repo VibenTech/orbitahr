@@ -41,6 +41,14 @@ interface LeaveRequest {
   reason: string
   status: 'PENDING' | 'MANAGER_APPROVED' | 'HR_APPROVED' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
   createdAt: string
+  daysRequested?: number
+  rejectionReason?: string
+  managerApprover?: { firstName: string; lastName: string }
+  hrApprover?: { firstName: string; lastName: string }
+  adminApprover?: { firstName: string; lastName: string }
+  managerApprovedAt?: string
+  hrApprovedAt?: string
+  adminApprovedAt?: string
   approvedAt?: string
   approvedBy?: string
   notes?: string
@@ -198,6 +206,18 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
     return diffDays
   }
 
+  // Prefer the server-computed chargeable days (handles half-days & holiday exclusion)
+  const displayDays = (request: LeaveRequest) =>
+    request.daysRequested != null ? request.daysRequested : calculateDays(request.startDate, request.endDate)
+
+  // The most senior approver who has signed off so far
+  const finalApprover = (request: LeaveRequest) => {
+    const a = request.adminApprover ?? request.hrApprover ?? request.managerApprover
+    return a ? `${a.firstName} ${a.lastName}`.trim() : 'N/A'
+  }
+  const finalApprovedAt = (request: LeaveRequest) =>
+    request.adminApprovedAt ?? request.hrApprovedAt ?? request.managerApprovedAt ?? request.approvedAt
+
   if (error) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
@@ -233,7 +253,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
       </div>
 
       {/* Leave Balances */}
-      {leaveBalances && (
+      {Array.isArray(leaveBalances) && leaveBalances.length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -254,17 +274,17 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
               </div>
             ) : (
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {leaveBalances.balances?.map((balance: any) => (
-                  <div key={balance.type} className="text-center p-4 border rounded-lg">
+                {leaveBalances.map((balance: any) => (
+                  <div key={balance.leaveTypeId ?? balance.type} className="text-center p-4 border rounded-lg">
                     <div className="text-2xl font-bold text-emerald-600">{balance.remaining}</div>
-                    <div className="text-sm text-muted-foreground">{balance.type.replace('_', ' ')}</div>
+                    <div className="text-sm text-muted-foreground">{String(balance.type).replace(/_/g, ' ')}</div>
                     <div className="text-xs text-muted-foreground">
-                      {balance.used} of {balance.total} used
+                      {balance.used} of {balance.allowance} used
                     </div>
                     <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
-                      <div 
-                        className="bg-emerald-600 h-2 rounded-full" 
-                        style={{ width: `${balance.total > 0 ? (balance.used / balance.total) * 100 : 0}%` }}
+                      <div
+                        className="bg-emerald-600 h-2 rounded-full"
+                        style={{ width: `${balance.allowance > 0 ? (balance.used / balance.allowance) * 100 : 0}%` }}
                       ></div>
                     </div>
                   </div>
@@ -384,7 +404,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                             {getLeaveTypeBadge(request.leaveType)}
                           </TableCell>
                           <TableCell>
-                            {calculateDays(request.startDate, request.endDate)} days
+                            {displayDays(request)} days
                           </TableCell>
                           <TableCell>
                             <div className="text-sm">
@@ -455,7 +475,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                         <div className="flex items-center justify-between">
                           <div className="space-y-1">
                             <div className="font-medium">
-                              {getLeaveTypeBadge(request.leaveType)} • {calculateDays(request.startDate, request.endDate)} days
+                              {getLeaveTypeBadge(request.leaveType)} • {displayDays(request)} days
                             </div>
                             <div className="text-sm">
                               {formatDate(request.startDate)} - {formatDate(request.endDate)}
@@ -523,16 +543,16 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                       {approvedRequests.map((request: LeaveRequest) => (
                         <TableRow key={request.id}>
                           <TableCell>{getLeaveTypeBadge(request.leaveType)}</TableCell>
-                          <TableCell>{calculateDays(request.startDate, request.endDate)} days</TableCell>
+                          <TableCell>{displayDays(request)} days</TableCell>
                           <TableCell>
                             <div className="text-sm">
                               <div>{formatDate(request.startDate)}</div>
                               <div className="text-muted-foreground">to {formatDate(request.endDate)}</div>
                             </div>
                           </TableCell>
-                          <TableCell>{request.approvedBy || 'N/A'}</TableCell>
+                          <TableCell>{finalApprover(request)}</TableCell>
                           <TableCell>
-                            {request.approvedAt ? formatDate(request.approvedAt) : 'N/A'}
+                            {finalApprovedAt(request) ? formatDate(finalApprovedAt(request)!) : 'N/A'}
                           </TableCell>
                         </TableRow>
                       ))}
@@ -568,7 +588,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                         <div className="space-y-2">
                           <div className="flex items-center justify-between">
                             <div className="font-medium">
-                              {getLeaveTypeBadge(request.leaveType)} • {calculateDays(request.startDate, request.endDate)} days
+                              {getLeaveTypeBadge(request.leaveType)} • {displayDays(request)} days
                             </div>
                             <Badge variant="destructive">Rejected</Badge>
                           </div>
@@ -578,13 +598,13 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                           <div className="text-sm text-muted-foreground">
                             {request.reason}
                           </div>
-                          {request.notes && (
+                          {request.rejectionReason && (
                             <div className="p-3 bg-red-50 border border-red-200 rounded-md">
                               <div className="flex items-start gap-2">
                                 <AlertCircle className="h-4 w-4 text-red-600 mt-0.5" />
                                 <div>
                                   <div className="text-sm font-medium text-red-800">Rejection Reason:</div>
-                                  <div className="text-sm text-red-700">{request.notes}</div>
+                                  <div className="text-sm text-red-700">{request.rejectionReason}</div>
                                 </div>
                               </div>
                             </div>
@@ -631,7 +651,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                       {cancelledRequests.map((request: LeaveRequest) => (
                         <TableRow key={request.id}>
                           <TableCell>{getLeaveTypeBadge(request.leaveType)}</TableCell>
-                          <TableCell>{calculateDays(request.startDate, request.endDate)} days</TableCell>
+                          <TableCell>{displayDays(request)} days</TableCell>
                           <TableCell>
                             <div className="text-sm">
                               <div>{formatDate(request.startDate)}</div>

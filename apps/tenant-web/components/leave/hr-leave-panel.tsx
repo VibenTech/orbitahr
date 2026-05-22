@@ -97,6 +97,7 @@ interface LeaveRequest {
     email: string
   }
   rejectionReason?: string
+  daysRequested?: number
   managerComments?: string
   hrComments?: string
   adminComments?: string
@@ -301,7 +302,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
       r.leaveType?.name ?? "",
       formatDate(r.startDate),
       formatDate(r.endDate),
-      calculateDays(r.startDate, r.endDate),
+      (r.daysRequested ?? calculateDays(r.startDate, r.endDate)),
       r.status,
       r.reason ?? "",
     ])
@@ -794,7 +795,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                             {getLeaveTypeBadge(request.leaveType)}
                           </TableCell>
                           <TableCell>
-                            {calculateDays(request.startDate, request.endDate)} days
+                            {(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} days
                           </TableCell>
                           <TableCell>
                             <div className="text-sm">
@@ -868,7 +869,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                               {request.employee?.position?.title || 'No position'} • {request.employee?.department?.name || 'No department'}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {getLeaveTypeBadge(request.leaveType)} • {calculateDays(request.startDate, request.endDate)} days
+                              {getLeaveTypeBadge(request.leaveType)} • {(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} days
                             </div>
                             <div className="text-sm">
                               {formatDate(request.startDate)} - {formatDate(request.endDate)}
@@ -979,7 +980,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                             {request.employee?.position?.title || 'No position'} • {request.employee?.department?.name || 'No department'}
                           </TableCell>
                           <TableCell>{getLeaveTypeBadge(request.leaveType)}</TableCell>
-                          <TableCell>{calculateDays(request.startDate, request.endDate)} days</TableCell>
+                          <TableCell>{(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} days</TableCell>
                           <TableCell>
                             <div className="text-sm">
                               <div>{formatDate(request.startDate)}</div>
@@ -1065,7 +1066,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                             {request.employee?.position?.title || 'No position'} • {request.employee?.department?.name || 'No department'}
                           </TableCell>
                           <TableCell>{getLeaveTypeBadge(request.leaveType)}</TableCell>
-                          <TableCell>{calculateDays(request.startDate, request.endDate)} days</TableCell>
+                          <TableCell>{(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} days</TableCell>
                           <TableCell>
                             <div className="text-sm">
                               <div>{formatDate(request.startDate)}</div>
@@ -1074,7 +1075,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                           </TableCell>
                           <TableCell>
                             <div className="max-w-xs truncate">
-                              {request.notes || 'No reason provided'}
+                              {request.rejectionReason || 'No reason provided'}
                             </div>
                           </TableCell>
                           <TableCell>

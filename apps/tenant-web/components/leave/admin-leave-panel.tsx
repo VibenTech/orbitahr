@@ -106,6 +106,7 @@ interface LeaveRequest {
     email: string
   }
   rejectionReason?: string
+  daysRequested?: number
   managerComments?: string
   hrComments?: string
   adminComments?: string
@@ -370,7 +371,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
       r.status,
       formatDate(r.startDate),
       formatDate(r.endDate),
-      calculateDays(r.startDate, r.endDate),
+      (r.daysRequested ?? calculateDays(r.startDate, r.endDate)),
       `"${(r.reason ?? '').replace(/"/g, '""')}"`,
     ])
     const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n')
@@ -727,7 +728,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                             {getLeaveTypeBadge(request.leaveType)}
                           </TableCell>
                           <TableCell>
-                            {calculateDays(request.startDate, request.endDate)} days
+                            {(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} days
                           </TableCell>
                           <TableCell>
                             <div className="text-sm">
@@ -802,7 +803,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                               {request.employee?.position?.title || 'No position'} • {request.employee?.department?.name || 'No department'}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {getLeaveTypeBadge(request.leaveType)} • {calculateDays(request.startDate, request.endDate)} days
+                              {getLeaveTypeBadge(request.leaveType)} • {(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} days
                             </div>
                             <div className="text-sm">
                               {formatDate(request.startDate)} - {formatDate(request.endDate)}
@@ -898,7 +899,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                             </div>
                           </TableCell>
                           <TableCell>{getLeaveTypeBadge(request.leaveType)}</TableCell>
-                          <TableCell>{calculateDays(request.startDate, request.endDate)} days</TableCell>
+                          <TableCell>{(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} days</TableCell>
                           <TableCell>
                             <div className="text-sm">
                               <div>{formatDate(request.startDate)}</div>
@@ -976,7 +977,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                             </div>
                           </TableCell>
                           <TableCell>{getLeaveTypeBadge(request.leaveType)}</TableCell>
-                          <TableCell>{calculateDays(request.startDate, request.endDate)} days</TableCell>
+                          <TableCell>{(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} days</TableCell>
                           <TableCell>
                             <div className="text-sm">
                               <div>{formatDate(request.startDate)}</div>
@@ -985,7 +986,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                           </TableCell>
                           <TableCell>
                             <div className="max-w-xs truncate">
-                              {request.notes || 'No reason provided'}
+                              {request.rejectionReason || 'No reason provided'}
                             </div>
                           </TableCell>
                           <TableCell>

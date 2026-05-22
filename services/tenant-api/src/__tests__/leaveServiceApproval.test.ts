@@ -65,6 +65,14 @@ function makeDb(overrides: Record<string, any> = {}) {
       findUnique: mock(async () => makeBalance()),
       update: mock(async ({ data }: any) => ({ ...makeBalance(), ...data })),
       updateMany: mock(async () => ({ count: 1 })),
+      createMany: mock(async () => ({ count: 0 })),
+    },
+    leaveType: {
+      findFirst: mock(async () => ({ id: 'lt-1', name: 'Annual Leave', maxDaysPerYear: 20 })),
+      findMany: mock(async () => []),
+    },
+    publicHoliday: {
+      findMany: mock(async () => []),
     },
     leaveApprovalPolicy: {
       findFirst: mock(async () => makeApprovalPolicy()),
@@ -95,7 +103,11 @@ describe('LeaveService.updateLeaveRequest — success', () => {
     const db = makeDb({
       leaveRequest: {
         ...makeDb().leaveRequest,
-        findFirst: mock(async () => makeLeaveRequest({ status: 'PENDING' })),
+        // The existing-leave lookup queries by id; the overlap check uses
+        // `id: { not }` and must return null so there's no false conflict.
+        findFirst: mock(async (args: any) =>
+          args?.where?.id?.not ? null : makeLeaveRequest({ status: 'PENDING' }),
+        ),
         update: mock(async ({ data }: any) => ({ ...makeLeaveRequest(), ...data })),
       },
     });

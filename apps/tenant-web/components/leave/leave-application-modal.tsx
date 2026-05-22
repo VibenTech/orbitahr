@@ -26,6 +26,8 @@ import { toast } from "sonner"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 import { useOfflineQueue } from "@/hooks/use-offline-queue"
+import { useQuery } from "@tanstack/react-query"
+import { apiClient } from "@/lib/api"
 
 interface LeaveFormData {
   startDate: Date | undefined
@@ -50,6 +52,17 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
   const createLeaveRequestMutation = useCreateLeaveRequest()
   const { data: leaveTypes = [], isLoading: typesLoading } = useLeaveTypes()
   const { data: leaveBalances } = useLeaveBalances(user?.id || "")
+  const { data: approvalPolicy } = useQuery({
+    queryKey: ["leave-approval-policy"],
+    queryFn: async () => {
+      const res = await apiClient.getLeaveApprovalPolicy()
+      return res.success && res.data
+        ? res.data
+        : { requireManagerLeaveApproval: true, requireHrLeaveApproval: true, requireAdminLeaveApproval: false }
+    },
+  })
+
+  const balancesArr: any[] = Array.isArray(leaveBalances) ? leaveBalances : []
   const [formData, setFormData] = useState<LeaveFormData>({
     startDate: undefined,
     endDate: undefined,
@@ -311,6 +324,21 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
                 {errors.type}
               </p>
             )}
+            {(() => {
+              if (!formData.type) return null
+              const bal = balancesArr.find(
+                (b) => b.leaveTypeId === formData.type || b.type === formData.type,
+              )
+              if (!bal) return null
+              const requested = calculateDays()
+              const insufficient = requested > 0 && Number(bal.remaining) < requested
+              return (
+                <p className={cn("text-xs", insufficient ? "text-red-500" : "text-muted-foreground")}>
+                  Balance: <span className="font-medium">{bal.remaining}</span> of {bal.allowance} days remaining
+                  {insufficient && " — not enough for this request"}
+                </p>
+              )
+            })()}
           </div>
 
           {/* Reason */}
@@ -387,9 +415,14 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
                   Your leave request will go through the following approval hierarchy:
                 </p>
                 <ul className="text-xs sm:text-sm text-blue-700 mt-2 space-y-1">
-                  <li>1. Manager Approval</li>
-                  <li>2. HR Approval</li>
-                  <li>3. Admin Final Approval</li>
+                  {(() => {
+                    const steps: string[] = []
+                    if (approvalPolicy?.requireManagerLeaveApproval ?? true) steps.push("Manager Approval")
+                    if (approvalPolicy?.requireHrLeaveApproval ?? true) steps.push("HR Approval")
+                    if (approvalPolicy?.requireAdminLeaveApproval ?? false) steps.push("Admin Final Approval")
+                    if (steps.length === 0) steps.push("Automatic approval (no approval steps configured)")
+                    return steps.map((s, i) => <li key={s}>{i + 1}. {s}</li>)
+                  })()}
                 </ul>
               </div>
             </div>

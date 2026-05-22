@@ -155,9 +155,8 @@ export default function CheckInPage() {
       if (result?.validation) {
         const { checkInValidation, locationValidation, statusResult } = result.validation
         
-        if (checkInValidation.isLate) {
-          toast.warning(`Late by ${checkInValidation.lateMinutes} minutes`)
-        } else if (checkInValidation.isEarly) {
+        // Late warning is already handled in detail by useCheckIn hook onSuccess to avoid duplication.
+        if (checkInValidation.isEarly) {
           toast.info(`Early by ${checkInValidation.earlyMinutes} minutes`)
         }
         
@@ -165,9 +164,7 @@ export default function CheckInPage() {
           toast.error(locationValidation.reason)
         }
         
-        if (statusResult.status === 'LATE') {
-          toast.warning(`Status: ${statusResult.reason}`)
-        }
+        // Status LATE warning is skipped to prevent duplicate late notification toasts.
       }
       
       // Success toast is shown by useCheckIn mutation
@@ -445,11 +442,13 @@ export default function CheckInPage() {
               <CardTitle className="text-lg sm:text-xl">
                 {currentStatus === "not_checked_in" ? "Check In" : 
                  currentStatus === "checked_in" ? "Check Out" : 
+                 currentStatus === "on_break" ? "Currently on Break" :
                  "Attendance Complete"}
               </CardTitle>
               <CardDescription className="text-sm">
                 {currentStatus === "not_checked_in" ? "Record your arrival at work" :
                  currentStatus === "checked_in" ? "Record your departure from work" :
+                 currentStatus === "on_break" ? "You are currently on a break. You can resume work or check out." :
                  "You have completed your attendance for today"}
               </CardDescription>
             </CardHeader>
@@ -643,7 +642,49 @@ export default function CheckInPage() {
                       </>
                     )}
                   </Button>
-                ) : currentStatus === "checked_in" || currentStatus === "on_break" ? (
+                ) : currentStatus === "on_break" ? (
+                  <div className="flex w-full gap-2">
+                    <Button
+                      type="button"
+                      onClick={() => endBreakMutation.mutate()}
+                      aria-label="End break and resume work"
+                      disabled={endBreakMutation.isPending}
+                      className="flex-1 h-11 text-base font-medium bg-emerald-600 hover:bg-emerald-700 text-white"
+                    >
+                      {endBreakMutation.isPending ? (
+                        <>
+                          <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                          Resuming...
+                        </>
+                      ) : (
+                        <>
+                          <Coffee className="mr-2 h-4 w-4" />
+                          End Break
+                        </>
+                      )}
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={handleCheckOut}
+                      aria-label="Check out directly from break"
+                      disabled={checkOutMutation.isPending}
+                      variant="destructive"
+                      className="flex-1 h-11 text-base font-medium"
+                    >
+                      {checkOutMutation.isPending ? (
+                        <>
+                          <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                          Checking Out...
+                        </>
+                      ) : (
+                        <>
+                          <LogOut className="mr-2 h-4 w-4" />
+                          Check Out
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                ) : currentStatus === "checked_in" ? (
                   <Button
                     onClick={handleCheckOut}
                     aria-label="Check out to end your work day"

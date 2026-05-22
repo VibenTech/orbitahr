@@ -36,6 +36,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
   const [dateFrom, setDateFrom] = useState("")
   const [dateTo, setDateTo] = useState("")
   const [historyPage, setHistoryPage] = useState(1)
+  const [accumulatedHistory, setAccumulatedHistory] = useState<any[]>([])
   const [liveNow, setLiveNow] = useState<number>(Date.now())
 
   // React Query hooks for real API data
@@ -127,12 +128,34 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
     }
   }, [historyError])
 
-  // Show success toast when history loads successfully
+  // Reset history when showHistory dialog is closed
   useEffect(() => {
-    if (showHistory && attendanceHistory && attendanceHistory.length > 0 && !historyLoading) {
-      toast.success(`Loaded ${attendanceHistory.length} attendance records`)
+    if (!showHistory) {
+      setAccumulatedHistory([])
+      setHistoryPage(1)
     }
-  }, [showHistory, attendanceHistory, historyLoading])
+  }, [showHistory])
+
+  // Reset history when filters change
+  useEffect(() => {
+    setAccumulatedHistory([])
+    setHistoryPage(1)
+  }, [dateFrom, dateTo])
+
+  // Accumulate history data when it changes
+  useEffect(() => {
+    if (attendanceHistory) {
+      if (historyPage === 1) {
+        setAccumulatedHistory(attendanceHistory)
+      } else {
+        setAccumulatedHistory(prev => {
+          const existingIds = new Set(prev.map(r => r.id))
+          const newRecords = attendanceHistory.filter((r: any) => !existingIds.has(r.id))
+          return [...prev, ...newRecords]
+        })
+      }
+    }
+  }, [attendanceHistory, historyPage])
 
   // Get current status from today's attendance
   const currentStatus = todayAttendance?.status || "not_checked_in"
@@ -1137,21 +1160,21 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
 
             {/* History Content */}
             <div className="flex-1 overflow-auto">
-              {historyLoading ? (
+              {historyLoading && accumulatedHistory.length === 0 ? (
                 <div className="flex items-center justify-center py-8">
                   <RefreshCw className="h-6 w-6 animate-spin mr-2" />
                   <span>Loading attendance history...</span>
                 </div>
-              ) : historyError ? (
+              ) : historyError && accumulatedHistory.length === 0 ? (
                 <div className="flex items-center justify-center py-8">
                   <div className="text-center">
                     <div className="text-red-500 text-lg mb-2">Failed to load history</div>
                     <p className="text-muted-foreground">{historyError.message}</p>
                   </div>
                 </div>
-              ) : attendanceHistory && attendanceHistory.length > 0 ? (
+              ) : accumulatedHistory && accumulatedHistory.length > 0 ? (
                 <div className="space-y-2">
-                  {attendanceHistory.map((record: any) => (
+                  {accumulatedHistory.map((record: any) => (
                     <Card key={record.id} className="p-4">
                       <div className="flex items-center justify-between">
                         <div className="flex-1">
@@ -1215,7 +1238,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                   ))}
                   
                   {/* Pagination */}
-                  {attendanceHistory.length === 20 && (
+                  {attendanceHistory && attendanceHistory.length === 20 && (
                     <div className="flex justify-center pt-4">
                       <Button 
                         variant="outline" 
@@ -1225,7 +1248,14 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                         }}
                         disabled={historyLoading}
                       >
-                        Load More
+                        {historyLoading ? (
+                          <>
+                            <RefreshCw className="h-4 w-4 animate-spin mr-2" />
+                            Loading...
+                          </>
+                        ) : (
+                          'Load More'
+                        )}
                       </Button>
                     </div>
                   )}
