@@ -781,15 +781,22 @@ class ApiClient {
   }
 
   async updateAttendanceRecord(id: string, updates: {
+    checkIn?: string;
+    checkOut?: string;
     checkInTime?: string;
     checkOutTime?: string;
     status?: string;
     notes?: string;
     location?: string;
   }): Promise<ApiResponse<any>> {
+    const body = {
+      ...updates,
+      checkIn: updates.checkIn ?? updates.checkInTime,
+      checkOut: updates.checkOut ?? updates.checkOutTime,
+    };
     return this.request(`/api/attendance/${id}`, {
       method: 'PUT',
-      body: JSON.stringify(updates),
+      body: JSON.stringify(body),
     });
   }
 
@@ -1631,6 +1638,56 @@ class ApiClient {
 
   async getJobStats(): Promise<ApiResponse<any>> {
     return this.request('/api/jobs/stats/overview');
+  }
+
+  // Offer endpoints
+  async getOffer(applicationId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/jobs/applications/${applicationId}/offer`);
+  }
+
+  async createOffer(applicationId: string, data: {
+    salary: number;
+    joiningDate: string;
+    position: string;
+    department: string;
+    managerId?: string;
+    expiryDate: string;
+    notes?: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request(`/api/jobs/applications/${applicationId}/offer`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateOfferStatus(applicationId: string, data: {
+    status: string;
+    notes?: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request(`/api/jobs/applications/${applicationId}/offer/status`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  // Hire candidate endpoint
+  async hireCandidate(applicationId: string, data: {
+    joiningDate: string;
+    departmentId?: string;
+    positionId?: string;
+    managerId?: string;
+    salary?: number;
+    accountMode: 'INVITE' | 'DIRECT';
+    password?: string;
+    initiateOnboarding?: boolean;
+    assetIds?: string[];
+    sendAnnouncement?: boolean;
+    sendWelcomeEmail?: boolean;
+  }): Promise<ApiResponse<any>> {
+    return this.request(`/api/jobs/applications/${applicationId}/hire`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
   }
 
   // Project endpoints

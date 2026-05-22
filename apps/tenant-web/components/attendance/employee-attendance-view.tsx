@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Clock, MapPin, Coffee, LogOut, LogIn, RefreshCw, CheckCircle, Calendar, BarChart3, History, X, AlertTriangle } from "lucide-react"
 import { useUser } from "@/lib/stores/auth-store"
-import { useTodayAttendance, useAttendanceRecords, useAttendanceStats, useCheckIn, useCheckOut, useAttendanceRules, useStartBreak, useEndBreak } from "@/lib/hooks/use-attendance"
+import { useTodayAttendance, useAttendanceRecords, useCheckIn, useCheckOut, useAttendanceRules, useStartBreak, useEndBreak } from "@/lib/hooks/use-attendance"
 import { RealtimeClock } from "@/components/ui/realtime-clock"
 import { getCurrentLocation, validateRadius, formatDistance, type LocationCoordinates } from "@/lib/location"
 import { toast } from "sonner"
@@ -53,12 +53,6 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
     userId: user?.id
   })
   
-  const { 
-    data: attendanceStats, 
-    isLoading: statsLoading,
-    error: statsError 
-  } = useAttendanceStats()
-
   const { 
     data: attendanceRules, 
     isLoading: rulesLoading,
@@ -114,12 +108,6 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
       toast.error(recordsError.message || "Failed to load attendance records")
     }
   }, [recordsError])
-
-  useEffect(() => {
-    if (statsError) {
-      toast.error(statsError.message || "Failed to load attendance statistics")
-    }
-  }, [statsError])
 
   useEffect(() => {
     if (rulesError) {
@@ -943,9 +931,14 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                 <History className="mr-2 h-4 w-4" />
                 View History
               </Button>
-              <Button variant="outline" className="w-full justify-start">
+              <Button
+                variant="outline"
+                className="w-full justify-start"
+                onClick={handleGetLocation}
+                disabled={isGettingLocation}
+              >
                 <MapPin className="mr-2 h-4 w-4" />
-                Update Location
+                {isGettingLocation ? "Updating location…" : "Update Location"}
               </Button>
             </CardContent>
           </Card>

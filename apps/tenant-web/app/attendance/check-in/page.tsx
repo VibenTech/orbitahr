@@ -167,7 +167,7 @@ export default function CheckInPage() {
         }
       }
       
-      toast.success("Checked in successfully!")
+      // Success toast is shown by useCheckIn mutation
       // Clear notes after successful check-in
       setNotes("")
     } catch (error) {
@@ -211,7 +211,7 @@ export default function CheckInPage() {
         toast.success(`Total: ${totalHours.toFixed(2)}h (Regular: ${regularHours.toFixed(2)}h, Overtime: ${overtimeHours.toFixed(2)}h)`)
       }
       
-      toast.success("Checked out successfully!")
+      // Success toast is shown by useCheckOut mutation
       // Clear notes after successful check-out
       setNotes("")
     } catch (error) {
@@ -640,7 +640,7 @@ export default function CheckInPage() {
                       </>
                     )}
                   </Button>
-                ) : currentStatus === "checked_in" ? (
+                ) : currentStatus === "checked_in" || currentStatus === "on_break" ? (
                   <Button
                     onClick={handleCheckOut}
                     aria-label="Check out to end your work day"

@@ -19,14 +19,14 @@ import {
   CheckCircle,
   AlertTriangle,
   XCircle,
-  Eye,
-  Edit,
   Trash2,
   TrendingUp,
   TrendingDown,
   UserCheck
 } from "lucide-react"
 import { useAttendanceRecords, useAttendanceStats } from "@/lib/hooks/use-attendance"
+import { formatLocalYMD, normalizeAttendanceStats } from "@/lib/attendance-ui"
+import { AttendanceRecordActions } from "@/components/attendance/attendance-record-actions"
 import { toast } from "sonner"
 
 interface HRAttendanceViewProps {
@@ -42,12 +42,12 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
 
   const getDateRangeParams = (range: string) => {
     const today = new Date()
-    const todayStr = today.toISOString().split('T')[0]
+    const todayStr = formatLocalYMD(today)
     switch (range) {
       case 'today': return { dateFrom: todayStr, dateTo: todayStr }
-      case 'week': return { dateFrom: new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], dateTo: todayStr }
-      case 'month': return { dateFrom: new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0], dateTo: todayStr }
-      case 'quarter': return { dateFrom: new Date(today.getFullYear(), Math.floor(today.getMonth() / 3) * 3, 1).toISOString().split('T')[0], dateTo: todayStr }
+      case 'week': return { dateFrom: formatLocalYMD(new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000)), dateTo: todayStr }
+      case 'month': return { dateFrom: formatLocalYMD(new Date(today.getFullYear(), today.getMonth(), 1)), dateTo: todayStr }
+      case 'quarter': return { dateFrom: formatLocalYMD(new Date(today.getFullYear(), Math.floor(today.getMonth() / 3) * 3, 1)), dateTo: todayStr }
       default: return {}
     }
   }
@@ -71,6 +71,8 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
     error: statsError,
     refetch: refetchStats
   } = useAttendanceStats()
+
+  const stats = normalizeAttendanceStats(attendanceStats)
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -263,7 +265,7 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
                     <Users className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{attendanceStats.totalEmployees || 0}</div>
+                    <div className="text-2xl font-bold">{stats.totalEmployees}</div>
                     <p className="text-xs text-muted-foreground">Active employees</p>
                   </CardContent>
                 </Card>
@@ -274,10 +276,10 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
                     <CheckCircle className="h-4 w-4 text-green-600" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{attendanceStats.today?.present || 0}</div>
+                    <div className="text-2xl font-bold">{stats.presentToday}</div>
                     <p className="text-xs text-muted-foreground">
-                      {attendanceStats.today?.total ? 
-                        `${Math.round((attendanceStats.today.present / attendanceStats.today.total) * 100)}% attendance rate` : 
+                      {stats.totalEmployees ?
+                        `${Math.round((stats.presentToday / stats.totalEmployees) * 100)}% attendance rate` :
                         'No data'
                       }
                     </p>
@@ -290,10 +292,10 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
                     <AlertTriangle className="h-4 w-4 text-yellow-600" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{attendanceStats.today?.late || 0}</div>
+                    <div className="text-2xl font-bold">{stats.lateToday}</div>
                     <p className="text-xs text-muted-foreground">
-                      {attendanceStats.today?.total ? 
-                        `${Math.round((attendanceStats.today.late / attendanceStats.today.total) * 100)}% late rate` : 
+                      {stats.totalEmployees ?
+                        `${Math.round((stats.lateToday / stats.totalEmployees) * 100)}% late rate` :
                         'No data'
                       }
                     </p>
@@ -306,10 +308,10 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
                     <XCircle className="h-4 w-4 text-red-600" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{attendanceStats.today?.absent || 0}</div>
+                    <div className="text-2xl font-bold">{stats.absentToday}</div>
                     <p className="text-xs text-muted-foreground">
-                      {attendanceStats.today?.total ? 
-                        `${Math.round((attendanceStats.today.absent / attendanceStats.today.total) * 100)}% absence rate` : 
+                      {stats.totalEmployees ?
+                        `${Math.round((stats.absentToday / stats.totalEmployees) * 100)}% absence rate` :
                         'No data'
                       }
                     </p>
@@ -500,14 +502,7 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
                           </div>
                         </div>
                         {getStatusBadge(record.status)}
-                        <div className="flex space-x-1">
-                          <Button variant="ghost" size="sm">
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                          <Button variant="ghost" size="sm">
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                        </div>
+                        <AttendanceRecordActions record={record} canEdit />
                       </div>
                     </div>
                   ))}

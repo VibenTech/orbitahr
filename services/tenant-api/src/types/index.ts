@@ -190,6 +190,51 @@ export interface UpdateJobApplicationDto {
   shortlistedBy?: string;
   rejectedBy?: string;
   rejectionReason?: string;
+  reviewedAt?: Date;
+  shortlistedAt?: Date;
+  rejectedAt?: Date;
+}
+
+// Offer DTOs
+export interface CreateOfferDto {
+  salary: number;
+  joiningDate: string; // ISO date string
+  position: string;
+  department: string;
+  managerId?: string;
+  expiryDate: string; // ISO date string
+  notes?: string;
+}
+
+export interface UpdateOfferStatusDto {
+  status: 'APPROVED' | 'REJECTED' | 'ACCEPTED' | 'DECLINED';
+  notes?: string;
+}
+
+// Hire Candidate DTO
+export interface HireCandidateDto {
+  /** ISO date the new employee starts */
+  joiningDate: string;
+  /** Which department the employee joins */
+  departmentId?: string;
+  /** Position/title */
+  positionId?: string;
+  /** Direct manager's user ID */
+  managerId?: string;
+  /** Gross salary */
+  salary?: number;
+  /** User creation mode */
+  accountMode: 'INVITE' | 'DIRECT';
+  /** Only used when accountMode = DIRECT */
+  password?: string;
+  /** Whether to auto-start onboarding process */
+  initiateOnboarding?: boolean;
+  /** Asset IDs to assign on hire */
+  assetIds?: string[];
+  /** Send a company-wide announcement */
+  sendAnnouncement?: boolean;
+  /** Send a welcome email */
+  sendWelcomeEmail?: boolean;
 }
 
 // Interview DTOs

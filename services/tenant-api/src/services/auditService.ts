@@ -8,7 +8,10 @@ export type AuditAction =
   | 'PAYROLL_CREATE' | 'PAYROLL_UPDATE' | 'PAYROLL_PROCESS'
   | 'ASSET_ASSIGN' | 'ASSET_UNASSIGN'
   | 'ROLE_CHANGE' | 'PERMISSION_UPDATE'
-  | 'BULK_UPDATE' | 'BULK_DELETE';
+  | 'BULK_UPDATE' | 'BULK_DELETE'
+  | 'APPLICATION_STATUS_CHANGE'
+  | 'OFFER_SENT' | 'OFFER_STATUS_CHANGE'
+  | 'CANDIDATE_HIRED';
 
 export type AuditEntity =
   | 'User' | 'Employee' | 'Department' | 'Position'
@@ -16,7 +19,8 @@ export type AuditEntity =
   | 'Payroll' | 'SalaryAllowance'
   | 'Asset' | 'Task' | 'Project'
   | 'Role' | 'Permission'
-  | 'Auth';
+  | 'Auth'
+  | 'JobApplication' | 'Offer';
 
 export interface AuditContext {
   userId?: string;

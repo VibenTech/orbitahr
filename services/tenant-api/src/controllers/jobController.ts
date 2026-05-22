@@ -1,8 +1,9 @@
 import type { Request, Response } from 'express';
 import { JobService } from '../services/jobService';
-import type { CreateInterviewDto, CreateJobApplicationDto, CreateJobDto, UpdateInterviewDto, UpdateJobApplicationDto, UpdateJobDto } from '../types';
+import type { CreateInterviewDto, CreateJobApplicationDto, CreateJobDto, UpdateInterviewDto, UpdateJobApplicationDto, UpdateJobDto, CreateOfferDto, UpdateOfferStatusDto, HireCandidateDto } from '../types';
 import { getDb } from '../utils/getDb';
 import { errorResponse, successResponse } from '../utils/response';
+import { auditService } from '../services/auditService';
 
 const jobService = new JobService()
 
@@ -175,7 +176,7 @@ export class JobController {
         reviewedAt: new Date(),
       }
 
-      const application = await jobService.updateJobApplication(id, updateData, getDb(req))
+      const application = await jobService.updateJobApplication(id, updateData, getDb(req), auditService.fromReq(req))
       
       if (!application) {
         return res.status(404).json(errorResponse('Application not found'))
@@ -184,7 +185,8 @@ export class JobController {
       res.json(successResponse(application, 'Application updated successfully'))
     } catch (error) {
       console.error('Error updating job application:', error)
-      res.status(500).json(errorResponse('Failed to update application'))
+      const msg = error instanceof Error ? error.message : 'Failed to update application'
+      res.status(msg.includes('terminal state') || msg.includes('Cannot move') ? 422 : 500).json(errorResponse(msg))
     }
   }
 
@@ -311,8 +313,6 @@ export class JobController {
   // Utility operations
   async getEligibleInterviewers(req: Request, res: Response) {
     try {
-      const user = req.user!
-
       const interviewers = await jobService.getEligibleInterviewers(getDb(req))
       res.json(successResponse(interviewers, 'Eligible interviewers retrieved successfully'))
     } catch (error) {
@@ -323,13 +323,87 @@ export class JobController {
 
   async getJobStats(req: Request, res: Response) {
     try {
-      const user = req.user!
-
       const stats = await jobService.getJobStats(getDb(req))
       res.json(successResponse(stats, 'Job statistics retrieved successfully'))
     } catch (error) {
       console.error('Error fetching job statistics:', error)
       res.status(500).json(errorResponse('Failed to fetch job statistics'))
+    }
+  }
+
+  // ── Offer controllers ─────────────────────────────────────────────────────────
+
+  async getOffer(req: Request, res: Response) {
+    try {
+      const { id } = req.params
+      const offer = await jobService.getOffer(id as string, getDb(req))
+      if (!offer) return res.status(404).json(errorResponse('Offer not found'))
+      res.json(successResponse(offer, 'Offer retrieved successfully'))
+    } catch (error) {
+      console.error('Error fetching offer:', error)
+      res.status(500).json(errorResponse('Failed to fetch offer'))
+    }
+  }
+
+  async createOffer(req: Request, res: Response) {
+    try {
+      const user = req.user!
+      if (user.role !== 'ADMIN' && user.role !== 'HR') {
+        return res.status(403).json(errorResponse('Only Admin and HR can create offers'))
+      }
+      const { id } = req.params
+      const data: CreateOfferDto = req.body
+      const offer = await jobService.createOffer(id as string, data, user.userId, getDb(req), auditService.fromReq(req))
+      res.status(201).json(successResponse(offer, 'Offer created and sent successfully'))
+    } catch (error) {
+      console.error('Error creating offer:', error)
+      const msg = error instanceof Error ? error.message : 'Failed to create offer'
+      res.status(msg.includes('Cannot create offer') || msg.includes('already exists') ? 422 : 500).json(errorResponse(msg))
+    }
+  }
+
+  async updateOfferStatus(req: Request, res: Response) {
+    try {
+      const user = req.user!
+      if (user.role !== 'ADMIN' && user.role !== 'HR') {
+        return res.status(403).json(errorResponse('Only Admin and HR can update offer status'))
+      }
+      const { id } = req.params
+      const data: UpdateOfferStatusDto = req.body
+      const offer = await jobService.updateOfferStatus(id as string, data, getDb(req), auditService.fromReq(req))
+      res.json(successResponse(offer, 'Offer status updated successfully'))
+    } catch (error) {
+      console.error('Error updating offer status:', error)
+      const msg = error instanceof Error ? error.message : 'Failed to update offer status'
+      res.status(msg.includes('not found') ? 404 : 500).json(errorResponse(msg))
+    }
+  }
+
+  // ── Hire controller ────────────────────────────────────────────────────────
+
+  async hireCandidate(req: Request, res: Response) {
+    try {
+      const user = req.user!
+      if (user.role !== 'ADMIN' && user.role !== 'HR') {
+        return res.status(403).json(errorResponse('Only Admin and HR can hire candidates'))
+      }
+      const { id } = req.params
+      const data: HireCandidateDto = req.body
+      const frontendUrl = (req.headers['x-frontend-url'] as string | undefined) ??
+        process.env['TENANT_WEB_URL'] ?? 'http://localhost:3000'
+      const result = await jobService.hireCandidate(
+        id as string,
+        data,
+        user.userId,
+        getDb(req),
+        auditService.fromReq(req),
+        frontendUrl,
+      )
+      res.status(201).json(successResponse(result, 'Candidate hired successfully'))
+    } catch (error) {
+      console.error('Error hiring candidate:', error)
+      const msg = error instanceof Error ? error.message : 'Failed to hire candidate'
+      res.status(msg.includes('Cannot hire') || msg.includes('already been hired') || msg.includes('already exists') ? 422 : 500).json(errorResponse(msg))
     }
   }
 }

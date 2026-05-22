@@ -19,14 +19,15 @@ import {
   CheckCircle,
   AlertTriangle,
   XCircle,
-  Eye,
-  Edit,
   UserCheck,
   UserX
 } from "lucide-react"
 import { useAttendanceRecords, useAttendanceStats } from "@/lib/hooks/use-attendance"
 import { useUser } from "@/lib/stores/auth-store"
-import { useTeamMembers } from "@/lib/hooks/use-employees"
+import { formatLocalYMD, normalizeAttendanceStats } from "@/lib/attendance-ui"
+import { AttendanceApprovalsPanel } from "@/components/attendance/attendance-approvals-panel"
+import { AttendanceQuickLinks } from "@/components/attendance/attendance-quick-links"
+import { AttendanceRecordActions } from "@/components/attendance/attendance-record-actions"
 import { toast } from "sonner"
 
 interface ManagerAttendanceViewProps {
@@ -42,12 +43,12 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
 
   const getDateRangeParams = (range: string) => {
     const today = new Date()
-    const todayStr = today.toISOString().split('T')[0]
+    const todayStr = formatLocalYMD(today)
     switch (range) {
       case 'today': return { dateFrom: todayStr, dateTo: todayStr }
-      case 'week': return { dateFrom: new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], dateTo: todayStr }
-      case 'month': return { dateFrom: new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0], dateTo: todayStr }
-      case 'quarter': return { dateFrom: new Date(today.getFullYear(), Math.floor(today.getMonth() / 3) * 3, 1).toISOString().split('T')[0], dateTo: todayStr }
+      case 'week': return { dateFrom: formatLocalYMD(new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000)), dateTo: todayStr }
+      case 'month': return { dateFrom: formatLocalYMD(new Date(today.getFullYear(), today.getMonth(), 1)), dateTo: todayStr }
+      case 'quarter': return { dateFrom: formatLocalYMD(new Date(today.getFullYear(), Math.floor(today.getMonth() / 3) * 3, 1)), dateTo: todayStr }
       default: return {}
     }
   }
@@ -68,21 +69,19 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
   const { 
     data: attendanceStats, 
     isLoading: statsLoading,
-    error: statsError 
+    error: statsError,
+    refetch: refetchStats,
   } = useAttendanceStats()
 
-  // Fetch team members assigned to this manager
-  const { data: teamMembers = [] } = useTeamMembers(user?.id || "")
-  const teamMemberIds = new Set(teamMembers.map((m: any) => m.id))
+  const stats = normalizeAttendanceStats(attendanceStats)
 
-  // Filter to only team members, then apply search
+  // API scopes manager records to team; apply client search only
   const teamRecords = attendanceRecords?.filter((record: any) => {
-    const isTeamMember = teamMemberIds.size === 0 || teamMemberIds.has(record.userId)
     const matchesSearch = !searchTerm ||
       record.user?.firstName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       record.user?.lastName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       record.user?.email?.toLowerCase().includes(searchTerm.toLowerCase())
-    return isTeamMember && matchesSearch
+    return matchesSearch
   }) || []
 
   // Compute analytics from team records
@@ -162,7 +161,7 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
     const url = URL.createObjectURL(blob)
     const link = document.createElement("a")
     link.href = url
-    link.download = `team-attendance-${new Date().toISOString().split("T")[0]}.csv`
+    link.download = `team-attendance-${formatLocalYMD()}.csv`
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
@@ -171,8 +170,15 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
   }
 
   const handleRefresh = () => {
-    refetchRecords()
-    toast.success("Team records refreshed")
+    void Promise.all([refetchRecords(), refetchStats()])
+  }
+
+  const handleRetryStats = () => {
+    void refetchStats()
+  }
+
+  const handleRetryRecords = () => {
+    void refetchRecords()
   }
 
   return (
@@ -184,15 +190,18 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
             <h1 className="text-2xl sm:text-3xl font-bold">Team Attendance Management</h1>
             <p className="text-sm sm:text-base text-muted-foreground">Monitor and manage your team's attendance</p>
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={handleRefresh} disabled={recordsLoading}>
-              <RefreshCw className={`h-4 w-4 mr-2 ${recordsLoading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-            <Button onClick={handleExport}>
-              <Download className="h-4 w-4 mr-2" />
-              Export
-            </Button>
+          <div className="flex flex-col items-end gap-2">
+            <AttendanceQuickLinks />
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={handleRefresh} disabled={recordsLoading || statsLoading}>
+                <RefreshCw className={`h-4 w-4 mr-2 ${recordsLoading || statsLoading ? 'animate-spin' : ''}`} />
+                Refresh
+              </Button>
+              <Button onClick={handleExport}>
+                <Download className="h-4 w-4 mr-2" />
+                Export
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -230,8 +239,8 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
                     <Users className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{attendanceStats.totalEmployees || 0}</div>
-                    <p className="text-xs text-muted-foreground">In your department</p>
+                    <div className="text-2xl font-bold">{stats.totalEmployees}</div>
+                    <p className="text-xs text-muted-foreground">In your team scope</p>
                   </CardContent>
                 </Card>
 
@@ -241,10 +250,10 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
                     <CheckCircle className="h-4 w-4 text-green-600" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{attendanceStats.today?.present || 0}</div>
+                    <div className="text-2xl font-bold">{stats.presentToday}</div>
                     <p className="text-xs text-muted-foreground">
-                      {attendanceStats.today?.total ? 
-                        `${Math.round((attendanceStats.today.present / attendanceStats.today.total) * 100)}% team attendance` : 
+                      {stats.totalEmployees ?
+                        `${Math.round((stats.presentToday / stats.totalEmployees) * 100)}% team attendance` :
                         'No data'
                       }
                     </p>
@@ -257,10 +266,10 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
                     <AlertTriangle className="h-4 w-4 text-yellow-600" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{attendanceStats.today?.late || 0}</div>
+                    <div className="text-2xl font-bold">{stats.lateToday}</div>
                     <p className="text-xs text-muted-foreground">
-                      {attendanceStats.today?.total ? 
-                        `${Math.round((attendanceStats.today.late / attendanceStats.today.total) * 100)}% late rate` : 
+                      {stats.totalEmployees ?
+                        `${Math.round((stats.lateToday / stats.totalEmployees) * 100)}% late rate` :
                         'No data'
                       }
                     </p>
@@ -273,10 +282,10 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
                     <XCircle className="h-4 w-4 text-red-600" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{attendanceStats.today?.absent || 0}</div>
+                    <div className="text-2xl font-bold">{stats.absentToday}</div>
                     <p className="text-xs text-muted-foreground">
-                      {attendanceStats.today?.total ? 
-                        `${Math.round((attendanceStats.today.absent / attendanceStats.today.total) * 100)}% absence rate` : 
+                      {stats.totalEmployees ?
+                        `${Math.round((stats.absentToday / stats.totalEmployees) * 100)}% absence rate` :
                         'No data'
                       }
                     </p>
@@ -455,14 +464,7 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
                           </div>
                         </div>
                         {getStatusBadge(record.status)}
-                        <div className="flex space-x-1">
-                          <Button variant="ghost" size="sm">
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                          <Button variant="ghost" size="sm">
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                        </div>
+                        <AttendanceRecordActions record={record} canEdit={false} />
                       </div>
                     </div>
                   ))}
@@ -546,6 +548,7 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
 
         {/* Approvals Tab */}
         <TabsContent value="approvals" className="space-y-6">
+          <AttendanceApprovalsPanel />
           {recordsLoading ? (
             <div className="text-center py-8">
               <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2" />

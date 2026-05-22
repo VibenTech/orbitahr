@@ -55,20 +55,38 @@ export function EditAttendanceModal({ isOpen, onClose, attendanceRecord }: EditA
     })
   }
 
+  const mergeTimeOnRecordDate = (timeHHmm: string, isoDate?: string) => {
+    const base = isoDate ? new Date(isoDate) : new Date()
+    const [hours, minutes] = timeHHmm.split(":").map(Number)
+    base.setHours(hours, minutes, 0, 0)
+    return base.toISOString()
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!attendanceRecord) return
 
     setIsSubmitting(true)
     try {
-      const updates: any = {}
+      const updates: {
+        checkIn?: string
+        checkOut?: string
+        status?: string
+        notes?: string
+      } = {}
       
       if (checkInTime) {
-        updates.checkInTime = checkInTime
+        updates.checkIn = mergeTimeOnRecordDate(
+          checkInTime,
+          attendanceRecord.checkIn,
+        )
       }
       
       if (checkOutTime) {
-        updates.checkOutTime = checkOutTime
+        updates.checkOut = mergeTimeOnRecordDate(
+          checkOutTime,
+          attendanceRecord.checkOut ?? attendanceRecord.checkIn,
+        )
       }
       
       if (status) {

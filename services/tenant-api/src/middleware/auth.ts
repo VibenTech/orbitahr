@@ -133,6 +133,12 @@ export const requireAdmin = requireRole([UserRole.ADMIN]);
 export const requireHR = requireRole([UserRole.ADMIN, UserRole.HR]);
 export const requireManager = requireRole([UserRole.ADMIN, UserRole.MANAGER]);
 export const requireManagerOrAdmin = requireRole([UserRole.ADMIN, UserRole.MANAGER]);
+/** HR, Manager, or Admin — attendance dashboards and org/team stats. */
+export const requireAttendanceOverview = requireRole([
+  UserRole.ADMIN,
+  UserRole.HR,
+  UserRole.MANAGER,
+]);
 export const requireAnyRole = requireRole([UserRole.ADMIN, UserRole.MANAGER, UserRole.HR, UserRole.EMPLOYEE]);
 export const requireEmployee = requireAnyRole;
 

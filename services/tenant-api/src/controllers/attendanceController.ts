@@ -1,6 +1,7 @@
 import { getDb } from '../utils/getDb';
 import type { Request, Response } from 'express';
 import { AttendanceService, type CreateAttendanceData, type UpdateAttendanceData, type AttendanceFilters } from '../services/attendanceService';
+import { canViewAttendanceRecord } from '../utils/attendanceAccess';
 import { successResponse, errorResponse } from '../utils/response';
 
 export class AttendanceController {
@@ -79,13 +80,27 @@ export class AttendanceController {
         res.status(400).json(errorResponse('Attendance ID is required'));
         return;
       }
-      const result = await this.attendanceService.getAttendanceById(id, getDb(req));
+      const db = getDb(req);
+      const viewer = req.user!;
+      const result = await this.attendanceService.getAttendanceById(id, db);
 
-      if (result.success) {
-        res.status(200).json(successResponse(result.data, result.message));
-      } else {
+      if (!result.success || !result.data) {
         res.status(404).json(errorResponse(result.message));
+        return;
       }
+
+      const allowed = await canViewAttendanceRecord(
+        db,
+        viewer.userId,
+        viewer.role,
+        result.data.userId,
+      );
+      if (!allowed) {
+        res.status(403).json(errorResponse('Access denied'));
+        return;
+      }
+
+      res.status(200).json(successResponse(result.data, result.message));
     } catch (error) {
       console.error('Get attendance by ID controller error:', error);
       res.status(500).json(errorResponse('Internal server error'));
@@ -96,8 +111,8 @@ export class AttendanceController {
     try {
       const id = req.params.id as string;
       const updateData: UpdateAttendanceData = {
-        checkIn: req.body.checkIn,
-        checkOut: req.body.checkOut,
+        checkIn: req.body.checkIn ?? req.body.checkInTime,
+        checkOut: req.body.checkOut ?? req.body.checkOutTime,
         status: req.body.status,
         notes: req.body.notes
       };

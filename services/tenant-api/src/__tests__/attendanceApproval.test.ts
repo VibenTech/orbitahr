@@ -12,6 +12,7 @@ import { ManagerScopeError } from '../errors/scopeErrors';
 function makeAttendanceRecord(id: string, departmentManagerId: string | null = 'mgr-1') {
   return {
     id,
+    userId: 'emp-1',
     requiresApproval: true,
     approvalStatus: 'PENDING',
     user: {
@@ -27,6 +28,13 @@ function makeAttendanceRecord(id: string, departmentManagerId: string | null = '
 
 function makeDb(overrides: Record<string, any> = {}) {
   const base = {
+    user: {
+      findMany: mock(async (args: { where?: { managerId?: string; department?: { managerId?: string } } }) => {
+        if (args.where?.managerId === 'mgr-1') return [{ id: 'emp-1' }];
+        if (args.where?.department?.managerId === 'mgr-1') return [{ id: 'emp-1' }];
+        return [];
+      }),
+    },
     attendance: {
       findFirst: mock(async () => makeAttendanceRecord('att-1')),
       findMany: mock(async () => [makeAttendanceRecord('att-1')]),
@@ -67,7 +75,7 @@ describe('AttendanceApprovalService.updateApprovalStatus — manager scope', () 
     expect((result as any).approvedBy).toBe('mgr-1');
   });
 
-  it('throws ManagerScopeError when manager tries to approve outside their department', async () => {
+  it('throws ManagerScopeError when manager tries to approve outside their team', async () => {
     // department.managerId is 'mgr-1' but approver is 'mgr-2' → scope violation
     const db = makeDb({
       attendance: {

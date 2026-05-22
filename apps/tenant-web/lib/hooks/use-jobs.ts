@@ -47,7 +47,7 @@ export interface JobApplication {
   resume_url?: string
   coverLetter?: string
   experience?: string
-  status: 'APPLIED' | 'REVIEWED' | 'SHORTLISTED' | 'INTERVIEW_SCHEDULED' | 'INTERVIEWED' | 'OFFERED' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN'
+  status: 'APPLIED' | 'REVIEWED' | 'SHORTLISTED' | 'INTERVIEW_SCHEDULED' | 'INTERVIEWED' | 'OFFERED' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN' | 'HIRED'
   rating?: number
   notes?: string
   appliedDate: string
@@ -58,6 +58,8 @@ export interface JobApplication {
   rejectedAt?: string
   rejectedBy?: string
   rejectionReason?: string
+  hiredUserId?: string
+  hiredAt?: string
   createdAt: string
   updatedAt: string
   job: {
@@ -84,6 +86,26 @@ export interface JobApplication {
     email: string
   }
   interviews: Interview[]
+  offer?: Offer
+}
+
+export type OfferStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'ACCEPTED' | 'DECLINED'
+
+export interface Offer {
+  id: string
+  applicationId: string
+  jobId: string
+  salary: string // Decimal serialized as string
+  joiningDate: string
+  position: string
+  department: string
+  managerId?: string
+  expiryDate: string
+  status: OfferStatus
+  notes?: string
+  createdById: string
+  createdAt: string
+  updatedAt: string
 }
 
 export interface Interview {
@@ -353,6 +375,90 @@ export const useJobStats = () => {
     queryFn: async () => {
       const response = await apiClient.getJobStats()
       return response.data as JobStats
+    },
+  })
+}
+
+// Offer hooks
+export const useOffer = (applicationId: string) => {
+  return useQuery({
+    queryKey: ['offer', applicationId],
+    queryFn: async () => {
+      const response = await apiClient.getOffer(applicationId)
+      return response.data as Offer | null
+    },
+    enabled: !!applicationId,
+  })
+}
+
+export const useCreateOffer = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ applicationId, data }: { applicationId: string; data: {
+      salary: number
+      joiningDate: string
+      position: string
+      department: string
+      managerId?: string
+      expiryDate: string
+      notes?: string
+    } }) => {
+      const response = await apiClient.createOffer(applicationId, data)
+      return response.data as Offer
+    },
+    onSuccess: (_offer, { applicationId }) => {
+      void queryClient.invalidateQueries({ queryKey: ['offer', applicationId] })
+      void queryClient.invalidateQueries({ queryKey: ['job-applications'] })
+      void queryClient.invalidateQueries({ queryKey: ['job'] })
+      void queryClient.invalidateQueries({ queryKey: ['jobs'] })
+    },
+  })
+}
+
+export const useUpdateOfferStatus = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ applicationId, status, notes }: { applicationId: string; status: string; notes?: string }) => {
+      const response = await apiClient.updateOfferStatus(applicationId, { status, notes })
+      return response.data as Offer
+    },
+    onSuccess: (_offer, { applicationId }) => {
+      void queryClient.invalidateQueries({ queryKey: ['offer', applicationId] })
+      void queryClient.invalidateQueries({ queryKey: ['job-applications'] })
+      void queryClient.invalidateQueries({ queryKey: ['job'] })
+      void queryClient.invalidateQueries({ queryKey: ['jobs'] })
+    },
+  })
+}
+
+export const useHireCandidate = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ applicationId, data }: {
+      applicationId: string
+      data: {
+        joiningDate: string
+        departmentId?: string
+        positionId?: string
+        managerId?: string
+        salary?: number
+        accountMode: 'INVITE' | 'DIRECT'
+        password?: string
+        initiateOnboarding?: boolean
+        assetIds?: string[]
+        sendAnnouncement?: boolean
+        sendWelcomeEmail?: boolean
+      }
+    }) => {
+      const response = await apiClient.hireCandidate(applicationId, data)
+      return response.data
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['job-applications'] })
+      void queryClient.invalidateQueries({ queryKey: ['job'] })
+      void queryClient.invalidateQueries({ queryKey: ['jobs'] })
+      void queryClient.invalidateQueries({ queryKey: ['job-stats'] })
+      void queryClient.invalidateQueries({ queryKey: ['offer'] })
     },
   })
 }

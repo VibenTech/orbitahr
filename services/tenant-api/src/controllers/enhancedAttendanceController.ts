@@ -2,6 +2,11 @@ import type { Request, Response } from 'express';
 import type { Prisma } from '@prisma/tenant-client';
 import { AttendanceRulesService } from '../services/attendanceRulesService';
 import { EnhancedAttendanceService } from '../services/enhancedAttendanceService';
+import { UserRole } from '../types';
+import {
+  buildActiveUserScopeForStats,
+  buildAttendanceRecordsScope,
+} from '../utils/attendanceAccess';
 import { getDb } from '../utils/getDb';
 import { errorResponse, successResponse } from '../utils/response';
 
@@ -268,6 +273,18 @@ export class EnhancedAttendanceController {
       } = req.query;
 
       const db = getDb(req);
+      const viewer = req.user!;
+
+      const scope = await buildAttendanceRecordsScope(
+        db,
+        viewer.userId,
+        viewer.role as UserRole,
+        typeof userId === 'string' ? userId : undefined,
+      );
+      if (!scope.allowed) {
+        res.status(403).json(errorResponse('Access denied'));
+        return;
+      }
 
       // Support both parameter names for backward compatibility
       const fromDate = startDate || dateFrom;
@@ -279,11 +296,11 @@ export class EnhancedAttendanceController {
       const take = safeLimit;
 
       const where: Record<string, unknown> = {
-        user: { isActive: true }
+        user: { isActive: true },
       };
 
-      if (userId) {
-        where['userId'] = userId;
+      if (scope.userFilter !== undefined) {
+        where['userId'] = scope.userFilter;
       }
 
       if (fromDate && toDate) {
@@ -361,33 +378,42 @@ export class EnhancedAttendanceController {
     try {
       const { startDate, endDate } = req.query;
       const db = getDb(req);
+      const viewer = req.user!;
 
       const start = startDate ? new Date(startDate as string) : new Date();
       const end = endDate ? new Date(endDate as string) : new Date();
+
+      const userScope = await buildActiveUserScopeForStats(
+        db,
+        viewer.userId,
+        viewer.role as UserRole,
+      );
 
       const stats = await db.attendance.groupBy({
         by: ['status'],
         where: {
           date: { gte: start, lte: end },
-          user: { isActive: true }
+          user: userScope,
         },
         _count: { status: true }
       });
 
-      const totalEmployees = await db.user.count({ where: { isActive: true } });
+      const totalEmployees = await db.user.count({ where: userScope });
 
       const todayStart = new Date(new Date().setHours(0, 0, 0, 0));
       const todayEnd = new Date(new Date().setHours(23, 59, 59, 999));
 
+      const todayUserFilter = { isActive: true, ...('id' in userScope ? { id: userScope.id } : {}) };
+
       const presentToday = await db.attendance.count({
-        where: { date: { gte: todayStart, lt: todayEnd }, status: 'PRESENT', user: { isActive: true } }
+        where: { date: { gte: todayStart, lt: todayEnd }, status: 'PRESENT', user: todayUserFilter }
       });
 
       const lateToday = await db.attendance.count({
-        where: { date: { gte: todayStart, lt: todayEnd }, status: 'LATE', user: { isActive: true } }
+        where: { date: { gte: todayStart, lt: todayEnd }, status: 'LATE', user: todayUserFilter }
       });
 
-      const absentToday = totalEmployees - presentToday - lateToday;
+      const absentToday = Math.max(0, totalEmployees - presentToday - lateToday);
 
       res.status(200).json(successResponse({
         totalEmployees,

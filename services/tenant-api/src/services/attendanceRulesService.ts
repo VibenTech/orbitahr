@@ -94,8 +94,12 @@ export class AttendanceRulesService {
     const timeDiff = checkOutTime.getTime() - checkInTime.getTime();
     const totalHours = Math.floor(timeDiff / (1000 * 60)) / 60;
     const workingHoursPerDay = rules.workingHoursPerDay || 8.0;
-    const regularHours = Math.min(totalHours, workingHoursPerDay);
-    const overtimeHours = Math.max(0, totalHours - workingHoursPerDay);
+    const overtimeBaseline =
+      rules.overtimeThreshold != null && rules.overtimeThreshold > 0
+        ? rules.overtimeThreshold
+        : workingHoursPerDay;
+    const regularHours = Math.min(totalHours, overtimeBaseline);
+    const overtimeHours = Math.max(0, totalHours - overtimeBaseline);
     const isOvertime = overtimeHours > 0;
     const halfDayThreshold = parseFloat(rules.halfDayThreshold);
     const isHalfDay = totalHours < halfDayThreshold;

@@ -81,12 +81,15 @@ export function useUserAttendanceRecords(userId: string, query: {
   }
 
 // Attendance Statistics
-export function useAttendanceStats(query: {
-  userId?: string
-  dateFrom?: string
-  dateTo?: string
-  period?: 'week' | 'month' | 'year'
-} = {}) {
+export function useAttendanceStats(
+  query: {
+    userId?: string
+    dateFrom?: string
+    dateTo?: string
+    period?: 'week' | 'month' | 'year'
+  } = {},
+  options?: { enabled?: boolean },
+) {
   return useQuery({
     queryKey: attendanceKeys.stats(),
     queryFn: async () => {
@@ -96,6 +99,7 @@ export function useAttendanceStats(query: {
       }
       return response.data
     },
+    enabled: options?.enabled !== false,
     staleTime: 5 * 60 * 1000, // 5 minutes
   })
 }
@@ -223,6 +227,8 @@ export function useUpdateAttendanceRecord() {
     mutationFn: async ({ id, updates }: { 
       id: string
       updates: {
+        checkIn?: string
+        checkOut?: string
         checkInTime?: string
         checkOutTime?: string
         status?: string

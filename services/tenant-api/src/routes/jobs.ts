@@ -192,10 +192,70 @@ router.get(
   '/:jobId/applications',
   [
     param('jobId').isUUID().withMessage('Invalid job ID'),
-    query('status').optional().isIn(['APPLIED', 'REVIEWED', 'SHORTLISTED', 'INTERVIEW_SCHEDULED', 'INTERVIEWED', 'OFFERED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN']).withMessage('Invalid application status'),
+    query('status').optional().isIn(['APPLIED', 'REVIEWED', 'SHORTLISTED', 'INTERVIEW_SCHEDULED', 'INTERVIEWED', 'OFFERED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN', 'HIRED']).withMessage('Invalid application status'),
   ],
   validateRequest,
   jobController.getJobApplications
+)
+
+// Offer routes — must come after /applications to avoid route conflicts
+router.get(
+  '/applications/:id/offer',
+  [param('id').isUUID().withMessage('Invalid application ID')],
+  validateRequest,
+  jobController.getOffer
+)
+
+router.post(
+  '/applications/:id/offer',
+  requireHR,
+  [
+    param('id').isUUID().withMessage('Invalid application ID'),
+    body('salary').isFloat({ min: 0 }).withMessage('Salary must be a positive number'),
+    body('joiningDate').isISO8601().withMessage('Valid joining date is required'),
+    body('position').notEmpty().withMessage('Position is required'),
+    body('department').notEmpty().withMessage('Department is required'),
+    body('managerId').optional().isUUID().withMessage('Invalid manager ID'),
+    body('expiryDate').isISO8601().withMessage('Valid expiry date is required'),
+    body('notes').optional().isString(),
+  ],
+  validateRequest,
+  jobController.createOffer
+)
+
+router.put(
+  '/applications/:id/offer/status',
+  requireHR,
+  [
+    param('id').isUUID().withMessage('Invalid application ID'),
+    body('status').isIn(['APPROVED', 'REJECTED', 'ACCEPTED', 'DECLINED']).withMessage('Invalid offer status'),
+    body('notes').optional().isString(),
+  ],
+  validateRequest,
+  jobController.updateOfferStatus
+)
+
+// Hire candidate route
+router.post(
+  '/applications/:id/hire',
+  requireHR,
+  [
+    param('id').isUUID().withMessage('Invalid application ID'),
+    body('joiningDate').isISO8601().withMessage('Valid joining date is required'),
+    body('departmentId').optional().isUUID().withMessage('Invalid department ID'),
+    body('positionId').optional().isUUID().withMessage('Invalid position ID'),
+    body('managerId').optional().isUUID().withMessage('Invalid manager ID'),
+    body('salary').optional().isFloat({ min: 0 }).withMessage('Salary must be a positive number'),
+    body('accountMode').isIn(['INVITE', 'DIRECT']).withMessage('Account mode must be INVITE or DIRECT'),
+    body('password').optional().isString().isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
+    body('initiateOnboarding').optional().isBoolean(),
+    body('assetIds').optional().isArray(),
+    body('assetIds.*').optional().isUUID().withMessage('Each asset ID must be a valid UUID'),
+    body('sendAnnouncement').optional().isBoolean(),
+    body('sendWelcomeEmail').optional().isBoolean(),
+  ],
+  validateRequest,
+  jobController.hireCandidate
 )
 
 export default router

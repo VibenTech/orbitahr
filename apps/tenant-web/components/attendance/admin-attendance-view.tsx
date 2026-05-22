@@ -19,17 +19,16 @@ import {
   CheckCircle,
   AlertTriangle,
   XCircle,
-  Eye,
-  Edit,
   Trash2,
   Settings,
-  Shield,
   UserCheck,
   UserX,
   TrendingUp,
   TrendingDown
 } from "lucide-react"
 import { useAttendanceRecords, useAttendanceStats, useDeleteAttendanceRecord } from "@/lib/hooks/use-attendance"
+import { AttendanceApprovalsPanel } from "@/components/attendance/attendance-approvals-panel"
+import { AttendanceRecordActions } from "@/components/attendance/attendance-record-actions"
 import { toast } from "sonner"
 import Link from "next/link"
 
@@ -238,7 +237,7 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
           </div>
           <div className="flex gap-2">
             <Button variant="outline" asChild>
-              <Link href="/attendance-rules">
+              <Link href="/settings?section=attendance-rules">
                 <Settings className="h-4 w-4 mr-2" />
                 Settings
               </Link>
@@ -581,13 +580,8 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
                           </div>
                         </div>
                         {getStatusBadge(record.status)}
-                        <div className="flex space-x-1">
-                          <Button variant="ghost" size="sm">
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                          <Button variant="ghost" size="sm">
-                            <Edit className="h-4 w-4" />
-                          </Button>
+                        <div className="flex space-x-1 items-center">
+                          <AttendanceRecordActions record={record} canEdit />
                           <Button variant="ghost" size="sm" onClick={() => handleDeleteRecord(record.id)}>
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -736,21 +730,7 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
 
         {/* Approvals Tab */}
         <TabsContent value="approvals" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Pending Approvals</CardTitle>
-              <CardDescription>Attendance records requiring approval</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="text-center py-8">
-                <Shield className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                <p className="text-muted-foreground">Approval system will be implemented soon</p>
-                <p className="text-sm text-muted-foreground mt-2">
-                  You'll be able to approve/reject attendance records that require admin approval
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+          <AttendanceApprovalsPanel />
         </TabsContent>
 
         {/* Reports Tab */}

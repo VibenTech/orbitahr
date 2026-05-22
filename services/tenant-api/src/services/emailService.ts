@@ -8,12 +8,14 @@ import {
   renderInviteEmail,
   renderLeaveApprovedEmail,
   renderLeaveRejectedEmail,
+  renderOfferLetterEmail,
   renderPasswordResetEmail,
   renderPayslipReadyEmail,
   renderProjectAddedEmail,
   renderTaskAssignedEmail,
   renderEmployeeWelcomeEmail,
 } from '../email-templates';
+import type { OfferLetterData } from '../email-templates';
 
 class EmailService {
   private getClient(): Resend {
@@ -150,6 +152,12 @@ class EmailService {
       location,
       meetingLink,
     );
+    await this.send(to, subject, html);
+  }
+  // ── Offer Letters ─────────────────────────────────────────────────────────
+
+  async sendOfferLetter(to: string, data: OfferLetterData): Promise<void> {
+    const { subject, html } = renderOfferLetterEmail(data);
     await this.send(to, subject, html);
   }
 }

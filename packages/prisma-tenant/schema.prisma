@@ -148,6 +148,15 @@ enum ApplicationStatus {
   ACCEPTED
   REJECTED
   WITHDRAWN
+  HIRED
+}
+
+enum OfferStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  ACCEPTED
+  DECLINED
 }
 
 enum InterviewType {
@@ -495,6 +504,7 @@ model User {
   recognitionsReceived  Recognition[]          @relation("RecognitionTo")
   conductedExitInterviews ExitInterview[]      @relation("ExitInterviewConductor")
   benefitEnrollments    BenefitEnrollment[]
+  hiredApplications     JobApplication[]     @relation("ApplicationHiredUser")
   pushSubscriptions     PushSubscription[]
   department              Department?            @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   manager                 User?                  @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
@@ -1020,16 +1030,45 @@ model JobApplication {
   rejectedAt      DateTime?
   rejectedBy      String?
   rejectionReason String?
+  /// ID of the User record created when the candidate was hired
+  hiredUserId     String?           @unique @map("hired_user_id")
+  /// Timestamp when the Hire wizard was completed
+  hiredAt         DateTime?         @map("hired_at")
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
   job             Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
   reviewer        User?             @relation("ApplicationReviewer", fields: [reviewedBy], references: [id])
   shortlister     User?             @relation("ApplicationShortlister", fields: [shortlistedBy], references: [id])
   rejector        User?             @relation("ApplicationRejector", fields: [rejectedBy], references: [id])
+  hiredUser       User?             @relation("ApplicationHiredUser", fields: [hiredUserId], references: [id], onDelete: SetNull)
   interviews      Interview[]
+  offer           Offer?
 
   @@index([jobId])
   @@map("job_applications")
+}
+
+model Offer {
+  id            String         @id @default(uuid())
+  applicationId String         @unique @map("application_id")
+  jobId         String         @map("job_id")
+  /// Offered gross salary
+  salary        Decimal        @db.Decimal(12, 2)
+  joiningDate   DateTime       @map("joining_date")
+  position      String
+  department    String
+  managerId     String?        @map("manager_id")
+  expiryDate    DateTime       @map("expiry_date")
+  status        OfferStatus    @default(PENDING)
+  notes         String?        @db.Text
+  createdById   String         @map("created_by_id")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+  application   JobApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+  @@index([jobId])
+  @@map("offers")
 }
 
 model Interview {

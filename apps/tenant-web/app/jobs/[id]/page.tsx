@@ -54,6 +54,12 @@ import {
   Search,
   Loader2,
   Plus,
+  Briefcase,
+  Gift,
+  Building,
+  Lock,
+  Award,
+  ChevronRight,
 } from "lucide-react"
 import {
   useJob,
@@ -62,8 +68,12 @@ import {
   useCreateInterview,
   useUpdateInterview,
   useEligibleInterviewers,
+  useCreateOffer,
+  useUpdateOfferStatus,
+  useHireCandidate,
   type JobApplication,
   type Interview,
+  type Offer,
 } from "@/lib/hooks/use-jobs"
 import { useUser } from "@/lib/stores/auth-store"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
@@ -204,6 +214,7 @@ const APPLICATION_FILTER_STATUSES = [
   "ACCEPTED",
   "REJECTED",
   "WITHDRAWN",
+  "HIRED",
 ] satisfies Array<"all" | JobApplication["status"]>
 
 const INTERVIEW_STAGE_TYPES: Interview["type"][] = [
@@ -228,6 +239,9 @@ export default function JobDetailPage() {
   const updateInterviewMutation = useUpdateInterview()
 
   const { data: eligibleInterviewers = [], isLoading: eligibleLoading } = useEligibleInterviewers()
+  const createOfferMutation = useCreateOffer()
+  const updateOfferStatusMutation = useUpdateOfferStatus()
+  const hireCandidateMutation = useHireCandidate()
 
   const [activeTab, setActiveTab] = useState("overview")
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
@@ -249,6 +263,40 @@ export default function JobDetailPage() {
   const [activeInterviewUi, setActiveInterviewUi] = useState<ActiveInterviewUi | null>(null)
   const [interviewSaveBusy, setInterviewSaveBusy] = useState(false)
   const [interviewCancelId, setInterviewCancelId] = useState<string | null>(null)
+
+  // Offer drawer state
+  const [offerTarget, setOfferTarget] = useState<JobApplication | null>(null)
+  const [offerDraft, setOfferDraft] = useState({
+    salary: "",
+    joiningDate: "",
+    position: "",
+    department: "",
+    managerId: "",
+    expiryDate: "",
+    notes: "",
+  })
+  const [offerSubmitting, setOfferSubmitting] = useState(false)
+  // For update offer status
+  const [offerStatusTarget, setOfferStatusTarget] = useState<{ app: JobApplication; offer: Offer } | null>(null)
+
+  // Hire wizard state
+  type HireWizardStep = 1 | 2 | 3
+  const [hireTarget, setHireTarget] = useState<JobApplication | null>(null)
+  const [hireWizardStep, setHireWizardStep] = useState<HireWizardStep>(1)
+  const [hireDraft, setHireDraft] = useState({
+    joiningDate: "",
+    departmentId: "",
+    positionId: "",
+    managerId: "",
+    salary: "",
+    accountMode: "INVITE" as "INVITE" | "DIRECT",
+    password: "",
+    initiateOnboarding: true,
+    assetIds: [] as string[],
+    sendAnnouncement: true,
+    sendWelcomeEmail: true,
+  })
+  const [hireSubmitting, setHireSubmitting] = useState(false)
 
   const role = user?.role
   const canScreenCandidates = role === "ADMIN" || role === "HR" || role === "MANAGER"
@@ -566,8 +614,93 @@ export default function JobDetailPage() {
         return <Badge className="bg-red-100 text-red-800">Rejected</Badge>
       case 'WITHDRAWN':
         return <Badge className="bg-gray-100 text-gray-800">Withdrawn</Badge>
+      case 'HIRED':
+        return <Badge className="bg-teal-100 text-teal-800 font-semibold">🎉 Hired</Badge>
       default:
         return <Badge className="bg-gray-100 text-gray-800">{status}</Badge>
+    }
+  }
+
+  // Offer form handler
+  const submitCreateOffer = async () => {
+    if (!offerTarget) return
+    if (!offerDraft.salary || !offerDraft.joiningDate || !offerDraft.position || !offerDraft.department || !offerDraft.expiryDate) {
+      toast.error("Please fill in all required offer fields")
+      return
+    }
+    setOfferSubmitting(true)
+    try {
+      await createOfferMutation.mutateAsync({
+        applicationId: offerTarget.id,
+        data: {
+          salary: parseFloat(offerDraft.salary),
+          joiningDate: offerDraft.joiningDate,
+          position: offerDraft.position,
+          department: offerDraft.department,
+          managerId: offerDraft.managerId || undefined,
+          expiryDate: offerDraft.expiryDate,
+          notes: offerDraft.notes || undefined,
+        },
+      })
+      toast.success("Offer sent successfully! 🎉 Candidate will receive an email.")
+      setOfferTarget(null)
+    } catch (err: any) {
+      toast.error(err?.message ?? "Failed to create offer")
+    } finally {
+      setOfferSubmitting(false)
+    }
+  }
+
+  const submitUpdateOfferStatus = async (status: string) => {
+    if (!offerStatusTarget) return
+    try {
+      await updateOfferStatusMutation.mutateAsync({
+        applicationId: offerStatusTarget.app.id,
+        status,
+      })
+      toast.success(`Offer ${status.toLowerCase()} successfully`)
+      setOfferStatusTarget(null)
+    } catch (err: any) {
+      toast.error(err?.message ?? "Failed to update offer status")
+    }
+  }
+
+  // Hire wizard submit
+  const submitHireCandidate = async () => {
+    if (!hireTarget) return
+    if (!hireDraft.joiningDate) {
+      toast.error("Please set a joining date")
+      return
+    }
+    if (hireDraft.accountMode === "DIRECT" && !hireDraft.password) {
+      toast.error("A password is required for direct account creation")
+      return
+    }
+    setHireSubmitting(true)
+    try {
+      await hireCandidateMutation.mutateAsync({
+        applicationId: hireTarget.id,
+        data: {
+          joiningDate: hireDraft.joiningDate,
+          departmentId: hireDraft.departmentId || undefined,
+          positionId: hireDraft.positionId || undefined,
+          managerId: hireDraft.managerId || undefined,
+          salary: hireDraft.salary ? parseFloat(hireDraft.salary) : undefined,
+          accountMode: hireDraft.accountMode,
+          password: hireDraft.password || undefined,
+          initiateOnboarding: hireDraft.initiateOnboarding,
+          assetIds: hireDraft.assetIds.length > 0 ? hireDraft.assetIds : undefined,
+          sendAnnouncement: hireDraft.sendAnnouncement,
+          sendWelcomeEmail: hireDraft.sendWelcomeEmail,
+        },
+      })
+      toast.success(`${hireTarget.candidateName} has been hired! 🎊`)
+      setHireTarget(null)
+      setHireWizardStep(1)
+    } catch (err: any) {
+      toast.error(err?.message ?? "Failed to hire candidate")
+    } finally {
+      setHireSubmitting(false)
     }
   }
 
@@ -1072,12 +1205,68 @@ export default function JobDetailPage() {
                                     }
                                     disabled={
                                       pendingApplicationId === application.id ||
-                                      bulkActionBusy
+                                      bulkActionBusy ||
+                                      application.status === "REJECTED" ||
+                                      application.status === "WITHDRAWN" ||
+                                      application.status === "HIRED"
                                     }
                                   >
                                     <CheckCircle className="mr-2 h-3 w-3" />
                                     Shortlist
                                   </Button>
+                                  {(user?.role === "ADMIN" || user?.role === "HR") &&
+                                    (application.status === "INTERVIEWED" || application.status === "SHORTLISTED") &&
+                                    !(application as any).offer && (
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="border-emerald-300 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-500"
+                                        onClick={() => {
+                                          setOfferDraft({
+                                            salary: "",
+                                            joiningDate: "",
+                                            position: (job as any).title ?? "",
+                                            department: (job as any).department ?? "",
+                                            managerId: "",
+                                            expiryDate: "",
+                                            notes: "",
+                                          })
+                                          setOfferTarget(application)
+                                        }}
+                                      >
+                                        <Gift className="mr-2 h-3 w-3" />
+                                        Send Offer
+                                      </Button>
+                                    )}
+                                  {(user?.role === "ADMIN" || user?.role === "HR") &&
+                                    (application.status === "OFFERED" || application.status === "ACCEPTED" || application.status === "INTERVIEWED") &&
+                                    !application.hiredUserId && (
+                                      <Button
+                                        variant="default"
+                                        size="sm"
+                                        className="bg-teal-600 hover:bg-teal-700 text-white"
+                                        onClick={() => {
+                                          setHireDraft({
+                                            joiningDate: "",
+                                            departmentId: "",
+                                            positionId: "",
+                                            managerId: "",
+                                            salary: "",
+                                            accountMode: "INVITE",
+                                            password: "",
+                                            initiateOnboarding: true,
+                                            assetIds: [],
+                                            sendAnnouncement: true,
+                                            sendWelcomeEmail: true,
+                                          })
+                                          setHireWizardStep(1)
+                                          setHireTarget(application)
+                                        }}
+                                      >
+                                        <Briefcase className="mr-2 h-3 w-3" />
+                                        Hire
+                                      </Button>
+                                    )}
                                   <Button
                                     variant="outline"
                                     size="sm"
@@ -1086,7 +1275,10 @@ export default function JobDetailPage() {
                                     }
                                     disabled={
                                       pendingApplicationId === application.id ||
-                                      bulkActionBusy
+                                      bulkActionBusy ||
+                                      application.status === "REJECTED" ||
+                                      application.status === "WITHDRAWN" ||
+                                      application.status === "HIRED"
                                     }
                                   >
                                     <XCircle className="mr-2 h-3 w-3" />
@@ -1981,6 +2173,265 @@ export default function JobDetailPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* ── Offer Drawer ──────────────────────────────────────────────────── */}
+      <Sheet open={offerTarget !== null} onOpenChange={(open) => { if (!open && !offerSubmitting) setOfferTarget(null) }}>
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-lg overflow-y-auto">
+          <SheetHeader className="px-6 pt-6 pb-4 border-b">
+            <SheetTitle className="flex items-center gap-2">
+              <Gift className="h-5 w-5 text-emerald-600" />
+              Send Offer Letter
+            </SheetTitle>
+            <SheetDescription>
+              {offerTarget?.candidateName} · {(offerTarget as any)?.candidateEmail}
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <Label htmlFor="offer-position">Position *</Label>
+                <Input
+                  id="offer-position"
+                  value={offerDraft.position}
+                  onChange={(e) => setOfferDraft((d) => ({ ...d, position: e.target.value }))}
+                  placeholder="e.g. Senior Engineer"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="offer-department">Department *</Label>
+                <Input
+                  id="offer-department"
+                  value={offerDraft.department}
+                  onChange={(e) => setOfferDraft((d) => ({ ...d, department: e.target.value }))}
+                  placeholder="e.g. Engineering"
+                />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="offer-salary">Annual Salary (USD) *</Label>
+              <div className="relative">
+                <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  id="offer-salary"
+                  type="number"
+                  min={0}
+                  step={1000}
+                  className="pl-9"
+                  value={offerDraft.salary}
+                  onChange={(e) => setOfferDraft((d) => ({ ...d, salary: e.target.value }))}
+                  placeholder="85000"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <Label htmlFor="offer-joining">Joining Date *</Label>
+                <Input
+                  id="offer-joining"
+                  type="date"
+                  value={offerDraft.joiningDate}
+                  onChange={(e) => setOfferDraft((d) => ({ ...d, joiningDate: e.target.value }))}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="offer-expiry">Offer Expires *</Label>
+                <Input
+                  id="offer-expiry"
+                  type="date"
+                  value={offerDraft.expiryDate}
+                  onChange={(e) => setOfferDraft((d) => ({ ...d, expiryDate: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="offer-notes">Notes (optional)</Label>
+              <Textarea
+                id="offer-notes"
+                rows={3}
+                value={offerDraft.notes}
+                onChange={(e) => setOfferDraft((d) => ({ ...d, notes: e.target.value }))}
+                placeholder="Any additional terms or conditions..."
+              />
+            </div>
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+              <strong>📧 Email notice:</strong> An offer letter email will be sent to the candidate automatically after saving.
+            </div>
+          </div>
+          <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+            <Button variant="outline" className="flex-1" disabled={offerSubmitting} onClick={() => setOfferTarget(null)}>
+              Cancel
+            </Button>
+            <Button className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white" onClick={submitCreateOffer} disabled={offerSubmitting}>
+              {offerSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Gift className="mr-2 h-4 w-4" />}
+              Send Offer
+            </Button>
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* ── Hire Wizard Dialog ─────────────────────────────────────────────── */}
+      <Dialog open={hireTarget !== null} onOpenChange={(open) => { if (!open && !hireSubmitting) { setHireTarget(null); setHireWizardStep(1) } }}>
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Briefcase className="h-5 w-5 text-teal-600" />
+              Hire Candidate — {hireTarget?.candidateName}
+            </DialogTitle>
+            <DialogDescription>
+              Step {hireWizardStep} of 3 ·{" "}
+              {hireWizardStep === 1 ? "Employment details" : hireWizardStep === 2 ? "Account creation" : "Additional options"}
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* Step indicator */}
+          <div className="flex items-center gap-1 mb-2">
+            {([1, 2, 3] as const).map((step) => (
+              <div key={step} className="flex items-center gap-1">
+                <div className={`h-2 rounded-full flex-1 min-w-[64px] transition-colors ${hireWizardStep >= step ? "bg-teal-600" : "bg-muted"}`} />
+                {step < 3 && <ChevronRight className="h-3 w-3 text-muted-foreground" />}
+              </div>
+            ))}
+          </div>
+
+          {/* Step 1: Employment details */}
+          {hireWizardStep === 1 && (
+            <div className="space-y-4">
+              <div className="space-y-1">
+                <Label htmlFor="hire-joining">Joining Date *</Label>
+                <Input
+                  id="hire-joining"
+                  type="date"
+                  value={hireDraft.joiningDate}
+                  onChange={(e) => setHireDraft((d) => ({ ...d, joiningDate: e.target.value }))}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="hire-salary">Salary (optional)</Label>
+                <div className="relative">
+                  <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="hire-salary"
+                    type="number"
+                    min={0}
+                    className="pl-9"
+                    placeholder="Annual gross salary"
+                    value={hireDraft.salary}
+                    onChange={(e) => setHireDraft((d) => ({ ...d, salary: e.target.value }))}
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Department and position can be configured from the employee profile after hiring.
+              </p>
+            </div>
+          )}
+
+          {/* Step 2: Account creation */}
+          {hireWizardStep === 2 && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Account Creation Mode</Label>
+                <div className="grid grid-cols-2 gap-3">
+                  {(["INVITE", "DIRECT"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setHireDraft((d) => ({ ...d, accountMode: mode }))}
+                      className={`flex flex-col items-start gap-1 rounded-lg border p-3 text-left text-sm transition-colors ${hireDraft.accountMode === mode ? "border-teal-600 bg-teal-50 text-teal-800" : "border-border hover:bg-muted/50"}`}
+                    >
+                      {mode === "INVITE" ? (
+                        <>
+                          <span className="font-semibold flex items-center gap-1"><Mail className="h-4 w-4" /> Invite Link</span>
+                          <span className="text-xs text-muted-foreground">Send a secure invite email; employee sets their own password.</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="font-semibold flex items-center gap-1"><Lock className="h-4 w-4" /> Direct Create</span>
+                          <span className="text-xs text-muted-foreground">Set a temporary password now; share it securely.</span>
+                        </>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {hireDraft.accountMode === "DIRECT" && (
+                <div className="space-y-1">
+                  <Label htmlFor="hire-password">Temporary Password *</Label>
+                  <Input
+                    id="hire-password"
+                    type="password"
+                    placeholder="At least 8 characters"
+                    value={hireDraft.password}
+                    onChange={(e) => setHireDraft((d) => ({ ...d, password: e.target.value }))}
+                  />
+                  <p className="text-xs text-muted-foreground">Share this securely with the new employee and ask them to change it on first login.</p>
+                </div>
+              )}
+              <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+                <p className="font-medium mb-1">New employee email:</p>
+                <p className="text-muted-foreground font-mono text-xs">{hireTarget?.candidateEmail}</p>
+              </div>
+            </div>
+          )}
+
+          {/* Step 3: Options */}
+          {hireWizardStep === 3 && (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">Choose what happens automatically when you complete the hire:</p>
+              {[
+                { key: "initiateOnboarding", label: "Auto-start onboarding process", icon: <Award className="h-4 w-4 text-blue-600" /> },
+                { key: "sendWelcomeEmail", label: "Send welcome email to new employee", icon: <Mail className="h-4 w-4 text-purple-600" /> },
+                { key: "sendAnnouncement", label: "Post team announcement", icon: <Users className="h-4 w-4 text-orange-600" /> },
+              ].map(({ key, label, icon }) => (
+                <div
+                  key={key}
+                  role="button"
+                  onClick={() => setHireDraft((d) => ({ ...d, [key]: !d[key as keyof typeof d] }))}
+                  className={`flex items-center gap-3 rounded-lg border p-3 cursor-pointer transition-colors ${(hireDraft as any)[key] ? "border-teal-500 bg-teal-50" : "border-border hover:bg-muted/50"}`}
+                >
+                  {icon}
+                  <span className="text-sm font-medium flex-1">{label}</span>
+                  <Checkbox
+                    checked={(hireDraft as any)[key]}
+                    onCheckedChange={(v) => setHireDraft((d) => ({ ...d, [key]: Boolean(v) }))}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="flex gap-3 mt-2">
+            {hireWizardStep > 1 && (
+              <Button variant="outline" className="flex-1" disabled={hireSubmitting}
+                onClick={() => setHireWizardStep((s) => Math.max(1, s - 1) as 1 | 2 | 3)}>
+                Back
+              </Button>
+            )}
+            {hireWizardStep < 3 ? (
+              <Button className="flex-1 bg-teal-600 hover:bg-teal-700 text-white"
+                onClick={() => {
+                  if (hireWizardStep === 1 && !hireDraft.joiningDate) {
+                    toast.error("Please set a joining date")
+                    return
+                  }
+                  if (hireWizardStep === 2 && hireDraft.accountMode === "DIRECT" && hireDraft.password.length < 8) {
+                    toast.error("Password must be at least 8 characters")
+                    return
+                  }
+                  setHireWizardStep((s) => Math.min(3, s + 1) as 1 | 2 | 3)
+                }}>
+                Next <ChevronRight className="ml-1 h-4 w-4" />
+              </Button>
+            ) : (
+              <Button className="flex-1 bg-teal-600 hover:bg-teal-700 text-white" onClick={submitHireCandidate} disabled={hireSubmitting}>
+                {hireSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Briefcase className="mr-2 h-4 w-4" />}
+                Complete Hire
+              </Button>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
     </div>
   )
 }

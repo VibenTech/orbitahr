@@ -1,0 +1,133 @@
+"use client"
+
+import { useState } from "react"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Textarea } from "@/components/ui/textarea"
+import { CheckCircle, XCircle, RefreshCw, Shield } from "lucide-react"
+import {
+  usePendingApprovals,
+  useApproveAttendance,
+  useRejectAttendance,
+} from "@/lib/hooks/use-approval"
+import Link from "next/link"
+
+function formatTime(value?: string | null) {
+  if (!value) return "—"
+  return new Date(value).toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  })
+}
+
+export function AttendanceApprovalsPanel() {
+  const { data: pending = [], isLoading, refetch, isFetching } = usePendingApprovals()
+  const approveMutation = useApproveAttendance()
+  const rejectMutation = useRejectAttendance()
+  const [notesById, setNotesById] = useState<Record<string, string>>({})
+
+  const handleApprove = (id: string) => {
+    approveMutation.mutate({ attendanceId: id, notes: notesById[id] })
+  }
+
+  const handleReject = (id: string) => {
+    rejectMutation.mutate({ attendanceId: id, notes: notesById[id] })
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <div>
+            <CardTitle>Pending attendance approvals</CardTitle>
+            <CardDescription>
+              Overtime and other records flagged at check-out. Manual overtime requests are on{" "}
+              <Link href="/overtime-approval" className="text-primary underline-offset-4 hover:underline">
+                Overtime Approval
+              </Link>
+              .
+            </CardDescription>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+            <RefreshCw className={`h-4 w-4 mr-2 ${isFetching ? "animate-spin" : ""}`} />
+            Refresh
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <p className="text-sm text-muted-foreground py-8 text-center">Loading approvals…</p>
+          ) : pending.length === 0 ? (
+            <div className="text-center py-8">
+              <Shield className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+              <p className="text-muted-foreground">No pending attendance approvals</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {pending.map((record: {
+                id: string
+                date: string
+                checkIn?: string
+                checkOut?: string
+                overtimeHours?: number
+                isOvertime?: boolean
+                user?: { firstName?: string; lastName?: string; email?: string }
+              }) => (
+                <div key={record.id} className="border rounded-lg p-4 space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="font-medium">
+                        {record.user?.firstName} {record.user?.lastName}
+                      </p>
+                      <p className="text-xs text-muted-foreground">{record.user?.email}</p>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        {new Date(record.date).toLocaleDateString()} · In {formatTime(record.checkIn)} · Out{" "}
+                        {formatTime(record.checkOut)}
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      {record.isOvertime && (
+                        <Badge variant="secondary">
+                          OT {(record.overtimeHours ?? 0).toFixed(2)}h
+                        </Badge>
+                      )}
+                      <Badge className="bg-amber-100 text-amber-900">Pending</Badge>
+                    </div>
+                  </div>
+                  <Textarea
+                    placeholder="Optional approval notes"
+                    rows={2}
+                    value={notesById[record.id] ?? ""}
+                    onChange={(e) =>
+                      setNotesById((prev) => ({ ...prev, [record.id]: e.target.value }))
+                    }
+                  />
+                  <div className="flex gap-2 justify-end">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={rejectMutation.isPending}
+                      onClick={() => handleReject(record.id)}
+                    >
+                      <XCircle className="h-4 w-4 mr-1" />
+                      Reject
+                    </Button>
+                    <Button
+                      size="sm"
+                      disabled={approveMutation.isPending}
+                      onClick={() => handleApprove(record.id)}
+                    >
+                      <CheckCircle className="h-4 w-4 mr-1" />
+                      Approve
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  )
+}

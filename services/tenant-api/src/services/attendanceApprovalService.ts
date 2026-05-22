@@ -1,22 +1,26 @@
-import type { PrismaClient, ApprovalStatus, UserRole } from '@prisma/tenant-client'
+import type { Prisma, PrismaClient, ApprovalStatus, UserRole } from '@prisma/tenant-client'
 import { ManagerScopeError } from '../errors/scopeErrors'
+import { getManagerScopeUserIds } from '../utils/attendanceAccess'
+
+function managerApprovalUserFilter(managerId: string): Prisma.UserWhereInput {
+  return {
+    OR: [
+      { managerId },
+      { department: { managerId } },
+    ],
+  }
+}
 
 export class AttendanceApprovalService {
   // Get attendance records requiring approval
   async getPendingApprovals(approverRole: UserRole, db: PrismaClient, approverId?: string) {
-    const whereClause: any = {
+    const whereClause: Prisma.AttendanceWhereInput = {
       requiresApproval: true,
       approvalStatus: 'PENDING'
     }
 
-    // HR and ADMIN can see all pending approvals
-    // MANAGER can only see their department's approvals
     if (approverRole === 'MANAGER' && approverId) {
-      whereClause.user = {
-        department: {
-          managerId: approverId
-        }
-      }
+      whereClause.user = managerApprovalUserFilter(approverId)
     }
 
     return await db.attendance.findMany({
@@ -73,9 +77,10 @@ export class AttendanceApprovalService {
       throw new Error('Attendance record not found')
     }
 
-    if (approverRole === 'MANAGER') {
-      if (existing.user.department?.managerId !== approverId) {
-        throw new ManagerScopeError('You can only approve attendance for employees in your department')
+    if (approverRole === 'MANAGER' && approverId) {
+      const scope = await getManagerScopeUserIds(db, approverId)
+      if (!scope.includes(existing.userId)) {
+        throw new ManagerScopeError('You can only approve attendance for your team members')
       }
     }
 
@@ -115,11 +120,7 @@ export class AttendanceApprovalService {
     }
 
     if (approverRole === 'MANAGER' && approverId) {
-      whereClause.user = {
-        department: {
-          managerId: approverId
-        }
-      }
+      whereClause.user = managerApprovalUserFilter(approverId)
     }
 
     const [pending, approved, rejected] = await Promise.all([
@@ -155,11 +156,7 @@ export class AttendanceApprovalService {
     }
 
     if (approverRole === 'MANAGER' && approverId) {
-      whereClause.user = {
-        department: {
-          managerId: approverId
-        }
-      }
+      whereClause.user = managerApprovalUserFilter(approverId)
     }
 
     return await db.attendance.findMany({
@@ -204,23 +201,18 @@ export class AttendanceApprovalService {
   ) {
     const uniqueIds = [...new Set(attendanceIds)]
 
-    if (approverRole === 'MANAGER') {
+    if (approverRole === 'MANAGER' && approverId) {
+      const scope = await getManagerScopeUserIds(db, approverId)
       const rows = await db.attendance.findMany({
         where: { id: { in: uniqueIds } },
-        include: {
-          user: {
-            include: {
-              department: { select: { managerId: true } },
-            },
-          },
-        },
+        select: { id: true, userId: true },
       })
       if (rows.length !== uniqueIds.length) {
         throw new Error('One or more attendance records were not found')
       }
       for (const row of rows) {
-        if (row.user.department?.managerId !== approverId) {
-          throw new ManagerScopeError('You can only approve attendance for employees in your department')
+        if (!scope.includes(row.userId)) {
+          throw new ManagerScopeError('You can only approve attendance for your team members')
         }
       }
     }

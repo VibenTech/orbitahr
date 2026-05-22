@@ -113,7 +113,7 @@ export const AUTH_ROUTE_ROLES: Record<string, UserRole[]> = {
   "/dashboard/manager": ["MANAGER"],
   "/dashboard/hr": ["HR"],
   "/dashboard/employee": ["EMPLOYEE"],
-  "/dashboard/employee/my-attendance": ["EMPLOYEE"],
+  "/dashboard/employee/my-attendance": ["EMPLOYEE"], // redirects to /attendance
   "/dashboard/employee/profile": ["EMPLOYEE"],
   "/employees": ["ADMIN", "HR"],
   "/attendance": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { body, query, param } from 'express-validator';
 import { EnhancedAttendanceController } from '../controllers/enhancedAttendanceController';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requireHR, requireAttendanceOverview } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 
 const router = Router();
@@ -70,7 +70,7 @@ router.get('/stats', [
   query('startDate').optional().isISO8601(),
   query('endDate').optional().isISO8601(),
   validateRequest
-], attendanceController.getAttendanceStats);
+], requireAttendanceOverview, attendanceController.getAttendanceStats);
 
 // Get attendance rules
 router.get('/rules', attendanceController.getAttendanceRules);
