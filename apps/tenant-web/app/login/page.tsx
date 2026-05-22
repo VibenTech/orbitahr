@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
+import { LIMITS, emailField, passwordField } from "@/lib/validation/limits"
 import { useLogin, useIsLoading } from "@/lib/stores/auth-store"
 import { ClientOnly } from "@/components/client-only"
 import { Button } from "@/components/ui/button"
@@ -28,10 +29,14 @@ const isDev = process.env.NODE_ENV === "development"
 
 const loginSchema = z.object({
   slug: isDev
-    ? z.string().min(1, "Workspace slug is required").regex(/^[a-z0-9-]+$/, "Slug must be lowercase letters, numbers, or hyphens")
+    ? z
+        .string()
+        .min(1, "Workspace slug is required")
+        .max(LIMITS.TINY, `Slug must be at most ${LIMITS.TINY} characters`)
+        .regex(/^[a-z0-9-]+$/, "Slug must be lowercase letters, numbers, or hyphens")
     : z.string().optional(),
-  email: z.string().min(1, "Email is required").email("Enter a valid email address"),
-  password: z.string().min(8, "Password must be at least 8 characters").max(128),
+  email: emailField(),
+  password: passwordField(),
 })
 
 type LoginValues = z.infer<typeof loginSchema>

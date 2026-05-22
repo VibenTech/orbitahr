@@ -62,6 +62,84 @@ import { useEmployeesRollup, deriveEmployeeOrgStats, useEmployee, useDeleteEmplo
 import { toast } from "sonner"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 import { apiClient } from "@/lib/api"
+import { z } from "zod"
+import {
+  LIMITS,
+  requiredText,
+  requiredLongText,
+  optionalText,
+  optionalLongText,
+  emailField,
+  validateForm,
+} from "@/lib/validation/limits"
+
+const employeeEditSchema = z.object({
+  firstName: requiredText("First name", LIMITS.NAME),
+  lastName: requiredText("Last name", LIMITS.NAME),
+  email: emailField(),
+  phone: z
+    .string()
+    .trim()
+    .max(LIMITS.PHONE, `Phone must be at most ${LIMITS.PHONE} characters`)
+    .optional()
+    .or(z.literal("")),
+  dateOfBirth: optionalText("Date of birth", LIMITS.TINY),
+  role: requiredText("Role", LIMITS.TINY),
+  departmentId: requiredText("Department", LIMITS.SHORT),
+  positionId: optionalText("Position", LIMITS.SHORT),
+  managerId: optionalText("Manager", LIMITS.SHORT),
+  hireDate: requiredText("Hire date", LIMITS.TINY),
+  jobType: requiredText("Job type", LIMITS.TINY),
+  employmentType: requiredText("Employment type", LIMITS.TINY),
+  workingHours: z.coerce
+    .number({ invalid_type_error: "Working hours must be a number" })
+    .min(1, "Working hours must be greater than 0")
+    .max(168, "Working hours must be at most 168"),
+  address: optionalLongText("Address", LIMITS.MEDIUM),
+  city: optionalText("City", LIMITS.SHORT),
+  country: optionalText("Country", LIMITS.SHORT),
+  basicSalary: z.coerce
+    .number({ invalid_type_error: "Basic salary must be a number" })
+    .min(0, "Basic salary cannot be negative")
+    .max(LIMITS.MONEY_MAX, "Basic salary is too large"),
+  allowances: z
+    .array(
+      z.object({
+        id: z.string().optional(),
+        name: requiredText("Allowance name", LIMITS.NAME),
+        amount: z.coerce
+          .number({ invalid_type_error: "Allowance amount must be a number" })
+          .min(0, "Allowance amount cannot be negative")
+          .max(LIMITS.MONEY_MAX, "Allowance amount is too large"),
+      }).passthrough(),
+    )
+    .max(50, "At most 50 allowances are allowed")
+    .optional(),
+  notes: optionalLongText("Notes", LIMITS.LONG),
+  isActive: z.boolean().optional(),
+})
+
+const salaryRevisionSchema = z.object({
+  newSalary: z.coerce
+    .number({ invalid_type_error: "New salary must be a number" })
+    .gt(0, "New salary is required and must be greater than 0")
+    .max(LIMITS.MONEY_MAX, "New salary is too large"),
+  effectiveDate: requiredText("Effective date", LIMITS.TINY),
+  reason: optionalLongText("Reason", LIMITS.LONG),
+})
+
+const disciplinarySchema = z.object({
+  type: requiredText("Type", LIMITS.TINY),
+  description: requiredLongText("Description", LIMITS.LONG),
+  actionDate: requiredText("Action date", LIMITS.TINY),
+  notes: optionalLongText("Notes", LIMITS.LONG),
+})
+
+const offboardingSchema = z.object({
+  reason: requiredText("Reason", LIMITS.SHORT),
+  lastWorkingDate: requiredText("Last working date", LIMITS.TINY),
+  notes: optionalLongText("Notes", LIMITS.LONG),
+})
 
 export default function EmployeeProfilePage() {
   const params = useParams()
@@ -154,8 +232,9 @@ export default function EmployeeProfilePage() {
   }, [employeeId, isAdminOrHR])
 
   const handleSalaryRevisionSubmit = async () => {
-    if (!salaryForm.newSalary || !salaryForm.effectiveDate) {
-      toast.error("New salary and effective date are required")
+    const check = validateForm(salaryRevisionSchema, salaryForm)
+    if (!check.success) {
+      toast.error(check.firstError ?? "Please fix the salary revision fields")
       return
     }
     setSalarySubmitting(true)
@@ -284,6 +363,14 @@ export default function EmployeeProfilePage() {
   // Handle form submission
   const handleSubmit = async () => {
     if (!employee) return
+
+    const { success, errors: fieldErrors, firstError } = validateForm(employeeEditSchema, formData)
+    if (!success) {
+      setErrors(fieldErrors)
+      toast.error(firstError ?? "Please fix the highlighted fields")
+      return
+    }
+    setErrors({})
 
     try {
       // Filter out undefined values to avoid validation issues
@@ -1546,6 +1633,11 @@ export default function EmployeeProfilePage() {
                 className="flex-1"
                 disabled={disciplinarySubmitting || !disciplinaryForm.type || !disciplinaryForm.description || !disciplinaryForm.actionDate}
                 onClick={async () => {
+                  const check = validateForm(disciplinarySchema, disciplinaryForm)
+                  if (!check.success) {
+                    toast.error(check.firstError ?? "Please fix the disciplinary fields")
+                    return
+                  }
                   setDisciplinarySubmitting(true)
                   try {
                     const res = await apiClient.createDisciplinaryAction({
@@ -1627,6 +1719,11 @@ export default function EmployeeProfilePage() {
                 className="flex-1"
                 disabled={offboardingSubmitting || !offboardingForm.reason || !offboardingForm.lastWorkingDate}
                 onClick={async () => {
+                  const check = validateForm(offboardingSchema, offboardingForm)
+                  if (!check.success) {
+                    toast.error(check.firstError ?? "Please fix the offboarding fields")
+                    return
+                  }
                   setOffboardingSubmitting(true)
                   try {
                     const r = await apiClient.initiateOffboarding({

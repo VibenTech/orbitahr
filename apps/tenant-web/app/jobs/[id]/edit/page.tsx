@@ -17,6 +17,31 @@ import { BrandSpinner } from "@/components/ui/brand-spinner"
 import { toast } from "sonner"
 import Link from "next/link"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
+import { z } from "zod"
+import {
+  LIMITS,
+  requiredText,
+  optionalText,
+  requiredLongText,
+  optionalLongText,
+} from "@/lib/validation/limits"
+
+const jobSchema = z
+  .object({
+    title: requiredText("Job title", LIMITS.NAME),
+    description: requiredLongText("Job description", LIMITS.RICH),
+    department: requiredText("Department", LIMITS.SHORT),
+    location: optionalText("Location", LIMITS.SHORT),
+    salaryRange: optionalText("Salary range", LIMITS.SHORT),
+    requirements: optionalLongText("Requirements", LIMITS.RICH),
+    benefits: optionalLongText("Benefits", LIMITS.RICH),
+    salaryMin: z.string().max(LIMITS.TINY).optional().or(z.literal("")),
+    salaryMax: z.string().max(LIMITS.TINY).optional().or(z.literal("")),
+  })
+  .refine(
+    (d) => !(d.salaryMin && d.salaryMax) || parseFloat(d.salaryMin) < parseFloat(d.salaryMax),
+    { message: "Maximum salary must be greater than minimum salary", path: ["salaryMax"] },
+  )
 
 export default function EditJobPage() {
   const params = useParams()
@@ -73,30 +98,18 @@ export default function EditJobPage() {
   }, [job])
 
   const validateForm = () => {
+    const result = jobSchema.safeParse(formData)
+    if (result.success) {
+      setErrors({})
+      return true
+    }
     const newErrors: Record<string, string> = {}
-
-    if (!formData.title.trim()) {
-      newErrors.title = "Job title is required"
+    for (const issue of result.error.issues) {
+      const key = String(issue.path[0] ?? "_form")
+      if (!newErrors[key]) newErrors[key] = issue.message
     }
-
-    if (!formData.description.trim()) {
-      newErrors.description = "Job description is required"
-    }
-
-    if (!formData.department.trim()) {
-      newErrors.department = "Department is required"
-    }
-
-    if (formData.salaryMin && formData.salaryMax) {
-      const min = parseFloat(formData.salaryMin)
-      const max = parseFloat(formData.salaryMax)
-      if (min >= max) {
-        newErrors.salaryMax = "Maximum salary must be greater than minimum salary"
-      }
-    }
-
     setErrors(newErrors)
-    return Object.keys(newErrors).length === 0
+    return false
   }
 
   const handleSubmit = async (e: React.FormEvent) => {

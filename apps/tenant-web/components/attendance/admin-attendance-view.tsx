@@ -31,6 +31,7 @@ import {
 } from "lucide-react"
 import { useAttendanceRecords, useAttendanceStats, useDeleteAttendanceRecord } from "@/lib/hooks/use-attendance"
 import { toast } from "sonner"
+import Link from "next/link"
 
 interface AdminAttendanceViewProps {
   className?: string
@@ -236,9 +237,11 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
             <p className="text-sm sm:text-base text-muted-foreground">Comprehensive attendance management and analytics</p>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline">
-              <Settings className="h-4 w-4 mr-2" />
-              Settings
+            <Button variant="outline" asChild>
+              <Link href="/attendance-rules">
+                <Settings className="h-4 w-4 mr-2" />
+                Settings
+              </Link>
             </Button>
             <Button onClick={handleExport}>
               <Download className="h-4 w-4 mr-2" />

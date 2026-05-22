@@ -50,6 +50,15 @@ import {
 import Link from "next/link"
 import { apiClient, type Department } from "@/lib/api"
 import { toast } from "sonner"
+import { z } from "zod"
+import { LIMITS, requiredText, optionalText, optionalLongText } from "@/lib/validation/limits"
+
+const spaceProjectSchema = z.object({
+  name: requiredText("Project name", LIMITS.NAME),
+  description: optionalLongText("Description", LIMITS.LONG),
+  endDate: optionalText("End date", LIMITS.TINY),
+  status: optionalText("Status", LIMITS.TINY),
+})
 
 interface Project {
   id: string
@@ -144,7 +153,15 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
   })
 
   const handleCreateProject = async () => {
-    if (!createName.trim()) return
+    const check = spaceProjectSchema.safeParse({
+      name: createName,
+      description: createDescription,
+      endDate: createDueDate,
+    })
+    if (!check.success) {
+      setCreateError(check.error.issues[0]?.message ?? "Please fix the project fields")
+      return
+    }
     setIsCreating(true)
     setCreateError("")
     try {
@@ -179,7 +196,17 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
   }
 
   const handleEditProject = async () => {
-    if (!editingProject || !editName.trim()) return
+    if (!editingProject) return
+    const check = spaceProjectSchema.safeParse({
+      name: editName,
+      description: editDescription,
+      status: editStatus,
+      endDate: editDueDate,
+    })
+    if (!check.success) {
+      setEditError(check.error.issues[0]?.message ?? "Please fix the project fields")
+      return
+    }
     setIsSaving(true)
     setEditError("")
     try {
@@ -261,9 +288,11 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
             </div>
           </div>
           <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-            <Button variant="outline" className="w-full sm:w-auto">
-              <Settings className="w-4 h-4 mr-2" />
-              Space Settings
+            <Button variant="outline" className="w-full sm:w-auto" asChild>
+              <Link href="/settings">
+                <Settings className="w-4 h-4 mr-2" />
+                Space Settings
+              </Link>
             </Button>
             <Button onClick={() => { setCreateError(""); setShowCreateProject(true) }} className="w-full sm:w-auto">
               <Plus className="w-4 h-4 mr-2" />

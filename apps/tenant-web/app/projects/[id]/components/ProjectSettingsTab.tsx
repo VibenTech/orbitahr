@@ -26,6 +26,19 @@ import {
   KanbanColumn, TaskPriorityConfig,
   useUpdateKanbanColumns, useUpdateTaskPriorities,
 } from "@/lib/hooks/use-tasks"
+import { toast } from "sonner"
+import { LIMITS } from "@/lib/validation/limits"
+
+/** Strict cap for short status/priority labels. Returns trimmed value or null if invalid. */
+function validLabel(raw: string): string | null {
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  if (trimmed.length > LIMITS.TINY) {
+    toast.error(`Name must be at most ${LIMITS.TINY} characters`)
+    return null
+  }
+  return trimmed
+}
 
 // ── Shared color palette ─────────────────────────────────────────────────────
 
@@ -72,7 +85,8 @@ function SortableRow({ id, label, color, onDelete, onUpdate, canDelete }: Sortab
   const [draftColor, setDraftColor] = useState(color)
 
   const commit = () => {
-    if (draft.trim()) onUpdate(draft.trim(), draftColor)
+    const valid = validLabel(draft)
+    if (valid) onUpdate(valid, draftColor)
     setEditing(false)
   }
 
@@ -183,7 +197,7 @@ function AddItemDialog({
   const [color, setColor] = useState("blue")
 
   const handleAdd = () => {
-    const trimmed = label.trim()
+    const trimmed = validLabel(label)
     if (!trimmed) return
     const id = generateId(trimmed, existingIds)
     onAdd(id, trimmed, color)

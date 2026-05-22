@@ -17,6 +17,73 @@ import { useCreateEmployee, useEmployeeDepartments, useEmployeePositionsByDepart
 import type { UserRole } from "@/lib/role-utils"
 import { getRoleDisplayName } from "@/lib/role-utils"
 import { toast } from "sonner"
+import { z } from "zod"
+import {
+  LIMITS,
+  requiredText,
+  requiredLongText,
+  optionalText,
+  optionalLongText,
+  emailField,
+  validateForm,
+} from "@/lib/validation/limits"
+
+const employeeSchema = z.object({
+  firstName: requiredText("First name", LIMITS.NAME),
+  lastName: requiredText("Last name", LIMITS.NAME),
+  email: emailField(),
+  phone: z
+    .string()
+    .trim()
+    .min(1, "Phone is required")
+    .max(LIMITS.PHONE, `Phone must be at most ${LIMITS.PHONE} characters`)
+    .regex(/^\+?[\d\s\-()\.]{7,20}$/, "Enter a valid phone number (e.g. +1 234 567 8900)"),
+  dateOfBirth: requiredText("Date of birth", LIMITS.TINY),
+  address: requiredLongText("Address", LIMITS.MEDIUM),
+  city: requiredText("City", LIMITS.SHORT),
+  country: requiredText("Country", LIMITS.SHORT),
+  role: requiredText("Role", LIMITS.TINY),
+  departmentId: requiredText("Department", LIMITS.SHORT),
+  positionId: optionalText("Position", LIMITS.SHORT),
+  managerId: optionalText("Manager", LIMITS.SHORT),
+  employmentType: requiredText("Employment type", LIMITS.TINY),
+  hireDate: requiredText("Hire date", LIMITS.TINY),
+  jobType: requiredText("Job type", LIMITS.TINY),
+  workingHours: z
+    .number({ invalid_type_error: "Working hours is required" })
+    .min(1, "Working hours is required and must be greater than 0")
+    .max(168, "Working hours must be at most 168"),
+  basicSalary: z
+    .number({ invalid_type_error: "Basic salary is required" })
+    .gt(0, "Basic salary is required and must be greater than 0")
+    .max(LIMITS.MONEY_MAX, "Basic salary is too large"),
+  allowances: z
+    .array(
+      z.object({
+        name: requiredText("Allowance name", LIMITS.NAME),
+        amount: z
+          .number({ invalid_type_error: "Allowance amount must be a number" })
+          .min(0, "Allowance amount cannot be negative")
+          .max(LIMITS.MONEY_MAX, "Allowance amount is too large"),
+      }),
+    )
+    .max(50, "At most 50 allowances are allowed"),
+  notes: optionalLongText("Notes", LIMITS.LONG),
+  password: z
+    .string()
+    .trim()
+    .max(LIMITS.PASSWORD_MAX, `Password must be at most ${LIMITS.PASSWORD_MAX} characters`)
+    .refine((v) => v === "" || v.length >= LIMITS.PASSWORD_MIN, {
+      message: "Password must be at least 8 characters, or leave blank to auto-generate",
+    }),
+})
+
+const STEP_FIELDS = {
+  1: ["firstName", "lastName", "email", "phone", "dateOfBirth", "address", "city", "country"],
+  2: ["role", "departmentId", "positionId", "managerId", "employmentType", "hireDate", "jobType", "workingHours"],
+  3: ["basicSalary", "allowances"],
+  4: ["password", "notes"],
+} as const
 
 interface FormData {
   // Basic Info
@@ -137,43 +204,19 @@ export default function NewEmployeePage() {
   }
 
   const validateStep = (step: number): boolean => {
-    const newErrors: Partial<Record<keyof FormData, string>> = {}
+    const fields = STEP_FIELDS[step as keyof typeof STEP_FIELDS] ?? []
+    const mask = Object.fromEntries(fields.map((f) => [f, true]))
+    const stepSchema = employeeSchema.pick(mask as Parameters<typeof employeeSchema.pick>[0])
+    const { success, errors: fieldErrors } = validateForm(stepSchema, formData)
 
-    switch (step) {
-      case 1: // Basic Info
-        if (!formData.firstName.trim()) newErrors.firstName = "First name is required"
-        if (!formData.lastName.trim()) newErrors.lastName = "Last name is required"
-        if (!formData.email.trim()) newErrors.email = "Email is required"
-        else if (!/\S+@\S+\.\S+/.test(formData.email)) newErrors.email = "Email is invalid"
-        if (!formData.phone.trim()) newErrors.phone = "Phone is required"
-        else if (!/^\+?[\d\s\-\(\)\.]{7,20}$/.test(formData.phone)) newErrors.phone = "Enter a valid phone number (e.g. +1 234 567 8900)"
-        if (!formData.dateOfBirth) newErrors.dateOfBirth = "Date of birth is required"
-        if (!formData.address.trim()) newErrors.address = "Address is required"
-        if (!formData.city.trim()) newErrors.city = "City is required"
-        if (!formData.country.trim()) newErrors.country = "Country is required"
-        break
-      
-      case 2: // Employment
-        if (!formData.role) newErrors.role = "Role is required"
-        if (!formData.departmentId) newErrors.departmentId = "Department is required"
-        if (!formData.hireDate) newErrors.hireDate = "Hire date is required"
-        if (!formData.jobType) newErrors.jobType = "Job type is required"
-        if (!formData.workingHours || formData.workingHours <= 0) newErrors.workingHours = "Working hours is required and must be greater than 0"
-        break
-      
-      case 3: // Salary
-        if (!formData.basicSalary || formData.basicSalary <= 0) newErrors.basicSalary = "Basic salary is required and must be greater than 0"
-        break
-      
-      case 4: // Review
-        if (formData.password.trim() && formData.password.trim().length < 8) {
-          newErrors.password = 'Password must be at least 8 characters, or leave blank to auto-generate'
-        }
-        break
+    const newErrors: Partial<Record<keyof FormData, string>> = {}
+    for (const [key, msg] of Object.entries(fieldErrors)) {
+      const topKey = key.split(".")[0] as keyof FormData
+      if (!newErrors[topKey]) newErrors[topKey] = msg
     }
 
     setErrors(newErrors)
-    return Object.keys(newErrors).length === 0
+    return success
   }
 
   const handleNext = () => {

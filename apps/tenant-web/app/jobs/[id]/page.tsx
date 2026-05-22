@@ -17,6 +17,8 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { z } from "zod"
+import { LIMITS, optionalText, optionalLongText, validateForm } from "@/lib/validation/limits"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   AlertDialog,
@@ -140,6 +142,23 @@ type InterviewFormDraft = {
   meetingLink: string
   notes: string
 }
+
+const interviewDraftSchema = z.object({
+  scheduledDate: z.string().min(1, "Pick a date for the interview"),
+  scheduledTime: z
+    .string()
+    .trim()
+    .min(1, "Pick a time for the interview")
+    .max(LIMITS.TINY, `Time must be at most ${LIMITS.TINY} characters`),
+  interviewer: z
+    .string()
+    .trim()
+    .min(1, "Choose who will conduct the interview")
+    .max(LIMITS.NAME, `Interviewer must be at most ${LIMITS.NAME} characters`),
+  location: optionalText("Location", LIMITS.SHORT),
+  meetingLink: optionalText("Meeting link", LIMITS.URL),
+  notes: optionalLongText("Notes", LIMITS.LONG),
+})
 
 function interviewDraftFromRow(iv: Interview): InterviewFormDraft {
   return {
@@ -352,15 +371,12 @@ export default function JobDetailPage() {
 
   const submitScheduleInterview = async () => {
     if (!job || !scheduleTarget) return
-    if (!scheduleDraft.scheduledDate || !scheduleDraft.scheduledTime.trim()) {
-      toast.error("Pick a date and time for the interview")
+    const check = validateForm(interviewDraftSchema, scheduleDraft)
+    if (!check.success) {
+      toast.error(check.firstError ?? "Please complete the interview details")
       return
     }
     const interviewer = scheduleDraft.interviewer.trim()
-    if (!interviewer) {
-      toast.error("Choose who will conduct the interview")
-      return
-    }
     setScheduleSubmitting(true)
     try {
       await createInterviewMutation.mutateAsync({
@@ -407,8 +423,9 @@ export default function JobDetailPage() {
   const saveInterviewReschedule = async () => {
     if (!activeInterviewUi) return
     const { draft, interview } = activeInterviewUi
-    if (!draft.scheduledDate || !draft.scheduledTime.trim() || !draft.interviewer.trim()) {
-      toast.error("Date, time, and interviewer are required")
+    const check = validateForm(interviewDraftSchema, draft)
+    if (!check.success) {
+      toast.error(check.firstError ?? "Please complete the interview details")
       return
     }
     setInterviewSaveBusy(true)

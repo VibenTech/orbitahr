@@ -2,6 +2,8 @@
 
 import { useEffect } from "react"
 import { useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { z } from "zod"
 import {
   Sheet,
   SheetContent,
@@ -21,6 +23,13 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { useCreateAsset, useUpdateAsset } from "@/lib/hooks/use-assets"
+import {
+  LIMITS,
+  requiredText,
+  optionalText,
+  optionalLongText,
+  optionalMoneyString,
+} from "@/lib/validation/limits"
 
 const CONDITIONS = ['EXCELLENT', 'GOOD', 'FAIR', 'POOR', 'DAMAGED'] as const
 const STATUSES   = ['AVAILABLE', 'MAINTENANCE', 'RETIRED', 'LOST'] as const
@@ -30,19 +39,21 @@ const COMMON_CATEGORIES = [
   'Machinery', 'Tools', 'Software License', 'Other',
 ]
 
-interface FormData {
-  name: string
-  category: string
-  description: string
-  serialNumber: string
-  purchaseDate: string
-  purchasePrice: string
-  currentValue: string
-  condition: string
-  status: string
-  location: string
-  notes: string
-}
+const assetSchema = z.object({
+  name: requiredText("Name", LIMITS.NAME),
+  category: requiredText("Category", LIMITS.SHORT),
+  description: optionalLongText("Description", LIMITS.LONG),
+  serialNumber: optionalText("Serial number", LIMITS.SHORT),
+  purchaseDate: optionalText("Purchase date", LIMITS.TINY),
+  purchasePrice: optionalMoneyString("Purchase price"),
+  currentValue: optionalMoneyString("Current value"),
+  condition: z.enum(CONDITIONS),
+  status: z.enum(STATUSES),
+  location: optionalText("Location", LIMITS.SHORT),
+  notes: optionalLongText("Notes", LIMITS.LONG),
+})
+
+type FormData = z.infer<typeof assetSchema>
 
 interface Props {
   open: boolean
@@ -56,6 +67,7 @@ export function CreateEditAssetModal({ open, onClose, asset }: Props) {
   const update = useUpdateAsset()
 
   const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm<FormData>({
+    resolver: zodResolver(assetSchema),
     defaultValues: {
       name: '', category: '', description: '', serialNumber: '',
       purchaseDate: '', purchasePrice: '', currentValue: '',
@@ -125,13 +137,13 @@ export function CreateEditAssetModal({ open, onClose, asset }: Props) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
               <Label htmlFor="name">Asset Name *</Label>
-              <Input id="name" {...register('name', { required: 'Name is required' })} placeholder="e.g. MacBook Pro 14-inch" />
+              <Input id="name" {...register('name')} placeholder="e.g. MacBook Pro 14-inch" />
               {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
             </div>
 
             <div className="space-y-1">
               <Label htmlFor="category">Category *</Label>
-              <input type="hidden" {...register('category', { required: true })} />
+              <input type="hidden" {...register('category')} />
               <Select value={watch('category')} onValueChange={(v) => setValue('category', v, { shouldValidate: true })}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select category" />
@@ -172,7 +184,7 @@ export function CreateEditAssetModal({ open, onClose, asset }: Props) {
 
             <div className="space-y-1">
               <Label>Condition</Label>
-              <Select value={watch('condition')} onValueChange={(v) => setValue('condition', v)}>
+              <Select value={watch('condition')} onValueChange={(v) => setValue('condition', v as FormData["condition"])}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -187,7 +199,7 @@ export function CreateEditAssetModal({ open, onClose, asset }: Props) {
             {isEditing && (
               <div className="space-y-1">
                 <Label>Status</Label>
-                <Select value={watch('status')} onValueChange={(v) => setValue('status', v)}>
+                <Select value={watch('status')} onValueChange={(v) => setValue('status', v as FormData["status"])}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>

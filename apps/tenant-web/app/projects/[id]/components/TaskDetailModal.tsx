@@ -42,10 +42,20 @@ import {
   Activity,
   Check,
   X,
+  Trash2,
 } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { toast } from "sonner"
 import { TaskPriorityConfig, useAddComment, useUpdateTask } from "@/lib/hooks/use-tasks"
 import { cn } from "@/lib/utils"
+import { LIMITS } from "@/lib/validation/limits"
 
 interface RawTask {
   id: string
@@ -588,6 +598,19 @@ export function TaskDetailModal({
   const [localTask, setLocalTask] = useState<(RawTask & { metaSubtasks: Subtask[] }) | null>(() => hydrateTask(task))
   const [taskMeta, setTaskMeta] = useState<TaskMeta>({ tags: [], estimatedHours: null, actualHours: null, subtasks: [] })
 
+  const copyTaskLink = useCallback(() => {
+    if (!localTask?.id) return
+    const url = `${window.location.origin}/projects/${projectId}?task=${localTask.id}`
+    if (!navigator.clipboard) {
+      toast.error("Clipboard not available")
+      return
+    }
+    navigator.clipboard.writeText(url).then(
+      () => toast.success("Task link copied to clipboard"),
+      () => toast.error("Could not copy link"),
+    )
+  }, [projectId, localTask?.id])
+
   useEffect(() => {
     const hydrated = hydrateTask(task)
     setLocalTask(hydrated)
@@ -674,9 +697,14 @@ export function TaskDetailModal({
   const trackedValue = localTask.actualHours != null ? `${localTask.actualHours}` : ""
 
   const submitComment = () => {
-    if (!newComment.trim()) return
+    const trimmed = newComment.trim()
+    if (!trimmed) return
+    if (trimmed.length > LIMITS.BODY) {
+      toast.error(`Comment must be at most ${LIMITS.BODY} characters`)
+      return
+    }
     addComment.mutate(
-      { taskId: localTask.id, content: newComment.trim() },
+      { taskId: localTask.id, content: trimmed },
       { onSuccess: () => setNewComment("") },
     )
   }
@@ -686,6 +714,18 @@ export function TaskDetailModal({
       .split(",")
       .map((tag) => tag.trim())
       .filter(Boolean)
+
+    for (const tag of nextTags) {
+      if (tag.length > LIMITS.TINY) {
+        toast.error(`Each tag must be at most ${LIMITS.TINY} characters`)
+        return
+      }
+    }
+    if (nextTags.length > 20) {
+      toast.error("At most 20 tags are allowed")
+      return
+    }
+
     setLocalTask((prev) => (prev ? { ...prev, tags: nextTags } : prev))
     save({ taskMeta: { ...taskMeta, tags: nextTags } })
   }
@@ -795,8 +835,24 @@ export function TaskDetailModal({
           <div className="flex items-center gap-2 border-b border-border px-5 py-2.5">
             <StatusBadge currentValue={localTask.status} availableStatuses={effectiveStatuses} onChange={(status) => save({ status })} />
             <div className="ml-auto flex items-center gap-1">
-              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" aria-label="Share task"><Share2 className="h-4 w-4" /></Button>
-              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" aria-label="More options"><MoreHorizontal className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" aria-label="Share task" onClick={copyTaskLink}><Share2 className="h-4 w-4" /></Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" aria-label="More options"><MoreHorizontal className="h-4 w-4" /></Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={copyTaskLink}>
+                    <Link2 className="mr-2 h-4 w-4" /> Copy link
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    onClick={() => { if (localTask?.id) onDelete(localTask.id) }}
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" /> Delete task
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
 
@@ -1012,6 +1068,10 @@ export function TaskDetailModal({
               </Button>
               <Button
                 onClick={() => {
+                  if (descriptionDraft.length > LIMITS.BODY) {
+                    toast.error(`Description must be at most ${LIMITS.BODY} characters`)
+                    return
+                  }
                   setLocalTask((prev) => (prev ? { ...prev, description: descriptionDraft } : prev))
                   save({ description: descriptionDraft })
                   setShowDescriptionEditor(false)

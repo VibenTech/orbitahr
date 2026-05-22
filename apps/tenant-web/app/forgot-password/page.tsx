@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
+import { emailField } from "@/lib/validation/limits"
 import { apiClient } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -21,7 +22,7 @@ import { BrandSpinner } from "@/components/ui/brand-spinner"
 import { FadeIn } from "@/components/motion/animate-in"
 
 const forgotPasswordSchema = z.object({
-  email: z.string().min(1, "Email is required").email("Enter a valid email address"),
+  email: emailField(),
 })
 
 type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>

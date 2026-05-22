@@ -22,6 +22,17 @@ import { useTenantFeatures } from "@/hooks/use-feature-flag"
 import { toast } from "sonner"
 import { BookOpen, ClipboardCheck, Copy, ExternalLink, GlobeLock, KeyRound, Loader2 } from "lucide-react"
 import { toastErrorWithCause } from "@/lib/toast-errors"
+import { z } from "zod"
+import { LIMITS } from "@/lib/validation/limits"
+
+const corsOriginsSchema = z
+  .array(
+    z
+      .string()
+      .max(LIMITS.URL, `Each origin must be at most ${LIMITS.URL} characters`)
+      .regex(/^https?:\/\/[^\s/]+$/, "Each origin must be a scheme + host with no path (e.g. https://example.com)"),
+  )
+  .max(32, "At most 32 origins are allowed")
 
 export function JobsCareerApiPanel() {
   const user = useUser()
@@ -104,6 +115,11 @@ export function JobsCareerApiPanel() {
       .split("\n")
       .map((s) => s.trim())
       .filter(Boolean)
+    const corsCheck = corsOriginsSchema.safeParse(lines)
+    if (!corsCheck.success) {
+      toast.error(corsCheck.error.issues[0]?.message ?? "Invalid origins")
+      return
+    }
     setCorsSaving(true)
     try {
       const res = await apiClient.updateJobBoardCorsOrigins(lines)

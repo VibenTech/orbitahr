@@ -287,6 +287,37 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
     return diffDays
   }
 
+  // Export the currently-filtered leave requests as a CSV download.
+  const handleExportCsv = () => {
+    if (filteredRequests.length === 0) {
+      toast.error("No leave requests to export")
+      return
+    }
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`
+    const header = ["Employee", "Department", "Leave Type", "Start Date", "End Date", "Days", "Status", "Reason"]
+    const rows = filteredRequests.map((r: LeaveRequest) => [
+      `${r.employee?.firstName ?? "Unknown"} ${r.employee?.lastName ?? "User"}`.trim(),
+      r.employee?.department?.name ?? "",
+      r.leaveType?.name ?? "",
+      formatDate(r.startDate),
+      formatDate(r.endDate),
+      calculateDays(r.startDate, r.endDate),
+      r.status,
+      r.reason ?? "",
+    ])
+    const csv = [header, ...rows].map((row) => row.map(esc).join(",")).join("\r\n")
+    const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `leave-requests-${new Date().toISOString().slice(0, 10)}.csv`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+    toast.success(`Exported ${filteredRequests.length} leave request${filteredRequests.length === 1 ? "" : "s"}`)
+  }
+
   // Get approver information
   const getApproverInfo = (request: LeaveRequest) => {
     // For approved requests, determine who approved based on status
@@ -376,7 +407,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
           <p className="text-muted-foreground">Manage all company leave requests and HR analytics</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm">
+          <Button variant="outline" size="sm" onClick={handleExportCsv}>
             <Download className="mr-2 h-4 w-4" />
             Export
           </Button>

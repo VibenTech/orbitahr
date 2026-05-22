@@ -46,6 +46,20 @@ import Link from "next/link"
 import { useUser } from "@/lib/stores/auth-store"
 import { useRouter } from "next/navigation"
 import { apiClient, type Department } from "@/lib/api"
+import { toast } from "sonner"
+import { z } from "zod"
+import { LIMITS, requiredText, optionalText, optionalLongText } from "@/lib/validation/limits"
+
+const projectSchema = z.object({
+  name: requiredText("Project name", LIMITS.NAME),
+  description: optionalLongText("Description", LIMITS.LONG),
+  endDate: optionalText("End date", LIMITS.TINY),
+})
+
+const departmentSchema = z.object({
+  name: requiredText("Department name", LIMITS.NAME),
+  description: optionalLongText("Description", LIMITS.LONG),
+})
 
 interface Project {
   id: string
@@ -116,7 +130,12 @@ export default function ProjectsPage() {
   }
 
   const handleSaveEditDept = async () => {
-    if (!editingDept || !editDeptName.trim()) return
+    if (!editingDept) return
+    const check = departmentSchema.safeParse({ name: editDeptName, description: editDeptDescription })
+    if (!check.success) {
+      toast.error(check.error.issues[0]?.message ?? "Please fix the department fields")
+      return
+    }
     setIsDeptSubmitting(true)
     try {
       const res = await apiClient.updateDepartment(editingDept.id, {
@@ -157,7 +176,15 @@ export default function ProjectsPage() {
   }
 
   const handleCreateProject = async () => {
-    if (!createName.trim()) return
+    const check = projectSchema.safeParse({
+      name: createName,
+      description: createDescription,
+      endDate: createDueDate,
+    })
+    if (!check.success) {
+      setError(check.error.issues[0]?.message ?? "Please fix the project fields")
+      return
+    }
     setIsSubmitting(true)
     setError("")
     try {

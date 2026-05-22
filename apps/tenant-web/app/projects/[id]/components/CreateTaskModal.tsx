@@ -34,6 +34,17 @@ import {
   Check,
   ChevronDown,
 } from "lucide-react";
+import { toast } from "sonner";
+import { z } from "zod";
+import { LIMITS, requiredText, optionalLongText } from "@/lib/validation/limits";
+
+const taskSchema = z.object({
+  title: requiredText("Title", LIMITS.MEDIUM),
+  description: optionalLongText("Description", LIMITS.BODY),
+  tags: z
+    .array(z.string().trim().max(LIMITS.TINY, `Each tag must be at most ${LIMITS.TINY} characters`))
+    .max(20, "At most 20 tags are allowed"),
+});
 
 interface StatusOption {
   id: string;
@@ -124,14 +135,25 @@ export function CreateTaskModal({
 
   const handleAddTag = () => {
     const trimmed = tagInput.trim();
-    if (trimmed && !tags.includes(trimmed)) {
-      setTags([...tags, trimmed]);
-      setTagInput("");
+    if (!trimmed || tags.includes(trimmed)) return;
+    if (trimmed.length > LIMITS.TINY) {
+      toast.error(`Each tag must be at most ${LIMITS.TINY} characters`);
+      return;
     }
+    if (tags.length >= 20) {
+      toast.error("At most 20 tags are allowed");
+      return;
+    }
+    setTags([...tags, trimmed]);
+    setTagInput("");
   };
 
   const handleSubmit = async () => {
-    if (!title.trim()) return;
+    const check = taskSchema.safeParse({ title, description, tags });
+    if (!check.success) {
+      toast.error(check.error.issues[0]?.message ?? "Please fix the task fields");
+      return;
+    }
     const apiPriority = priorityOptions?.length
       ? priority
       : toApiPriority(priority as "urgent" | "high" | "normal" | "low");
