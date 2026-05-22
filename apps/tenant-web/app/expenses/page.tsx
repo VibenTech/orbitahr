@@ -29,6 +29,7 @@ import { Label } from "@/components/ui/label"
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
@@ -166,50 +167,55 @@ function NewClaimSheet({
 
   return (
     <Sheet open={open} onOpenChange={(v) => { if (!v) { reset(); onClose() } }}>
-      <SheetContent side="right" className="w-full sm:max-w-md">
-        <SheetHeader>
+      <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetHeader className="shrink-0 border-b px-6 py-5">
           <SheetTitle className="flex items-center gap-2">
             <Receipt className="h-4 w-4" />
             New Expense Claim
           </SheetTitle>
+          <SheetDescription>
+            Start a draft claim. Add line items and receipts after creation.
+          </SheetDescription>
         </SheetHeader>
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="claim-title">
-              Title <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="claim-title"
-              placeholder="e.g. Business trip to NYC"
-              value={title}
-              onChange={(e) => { setTitle(e.target.value); setErr(null) }}
-              disabled={busy}
-            />
+        <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+            <div className="space-y-2">
+              <Label htmlFor="claim-title">Title *</Label>
+              <Input
+                id="claim-title"
+                placeholder="e.g. Business trip to NYC"
+                value={title}
+                onChange={(e) => { setTitle(e.target.value); setErr(null) }}
+                disabled={busy}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="claim-desc">Description</Label>
+              <Textarea
+                id="claim-desc"
+                placeholder="Optional details about this claim…"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                disabled={busy}
+                rows={4}
+              />
+            </div>
+            {err && <p className="text-sm text-destructive">{err}</p>}
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="claim-desc">Description</Label>
-            <Textarea
-              id="claim-desc"
-              placeholder="Optional details about this claim…"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              disabled={busy}
-              rows={4}
-            />
-          </div>
-          {err && <p className="text-sm text-destructive">{err}</p>}
-          <div className="flex gap-2 pt-2">
-            <Button type="submit" disabled={busy} className="flex-1">
-              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Create Draft
-            </Button>
+          <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
             <Button
               type="button"
               variant="outline"
+              className="flex-1"
               onClick={() => { reset(); onClose() }}
               disabled={busy}
             >
               Cancel
+            </Button>
+            <Button type="submit" disabled={busy} className="flex-1">
+              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Create draft
             </Button>
           </div>
         </form>

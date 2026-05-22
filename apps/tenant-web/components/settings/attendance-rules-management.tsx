@@ -15,6 +15,23 @@ import {
 } from "lucide-react"
 import { AttendanceRules as ApiAttendanceRules } from "@/lib/api"
 import { useUpdateAttendanceRules, useResetAttendanceRules } from "@/lib/hooks/use-settings"
+import { z } from "zod"
+import { toast } from "sonner"
+import { optionalEmailField, validateForm, LIMITS } from "@/lib/validation/limits"
+
+const attendanceRulesSchema = z.object({
+  lateThreshold: z.coerce.number().int().min(0).max(1440),
+  halfDayThreshold: z.coerce.number().min(0).max(24),
+  workingHoursPerDay: z.coerce.number().min(0).max(24),
+  breakDurationMinutes: z.coerce.number().int().min(0).max(1440),
+  gracePeriodMinutes: z.coerce.number().int().min(0).max(1440),
+  maxLateArrivalsPerMonth: z.coerce.number().int().min(0).max(31),
+  autoMarkAbsentAfterHours: z.coerce.number().min(0).max(24),
+  overtimeThreshold: z.coerce.number().min(0).max(24),
+  overtimeMultiplier: z.coerce.number().min(0).max(10),
+  allowedCheckInRadius: z.coerce.number().int().min(10).max(1000).optional().nullable(),
+  notificationEmail: optionalEmailField("Notification email"),
+})
 
 interface AttendanceRulesManagementProps {
   attendanceRules: ApiAttendanceRules | null
@@ -45,6 +62,19 @@ export function AttendanceRulesManagement({ attendanceRules, loading }: Attendan
   const handleUpdateAttendanceRules = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!rules) return
+
+    const validation = validateForm(attendanceRulesSchema, rules)
+    if (!validation.success) {
+      toast.error(validation.firstError || "Validation error")
+      return
+    }
+
+    if (rules.requireLocationCheckIn) {
+      if (rules.officeLatitude == null || rules.officeLongitude == null) {
+        toast.error("Office location is required when location check-in is enabled")
+        return
+      }
+    }
 
     try {
       // Clean the rules object before sending

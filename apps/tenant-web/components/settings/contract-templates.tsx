@@ -29,6 +29,14 @@ import {
 import { Plus, Edit, Trash2, RefreshCw, FileText } from "lucide-react"
 import { apiClient } from "@/lib/api"
 import { toast } from "sonner"
+import { z } from "zod"
+import { requiredText, validateForm, LIMITS } from "@/lib/validation/limits"
+
+const templateSchema = z.object({
+  name: requiredText("Name", LIMITS.NAME),
+  type: requiredText("Type", LIMITS.TINY),
+  body: requiredText("Body", LIMITS.BODY),
+})
 
 const CONTRACT_TYPES = [
   { value: "OFFER_LETTER", label: "Offer Letter" },
@@ -101,9 +109,11 @@ export function ContractTemplates() {
   }
 
   const handleSave = async () => {
-    if (!form.name.trim()) { toast.error("Name is required"); return }
-    if (!form.type) { toast.error("Type is required"); return }
-    if (!form.body.trim()) { toast.error("Body is required"); return }
+    const validation = validateForm(templateSchema, form)
+    if (!validation.success) {
+      toast.error(validation.firstError || "Validation error")
+      return
+    }
 
     setSaving(true)
     try {

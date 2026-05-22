@@ -38,6 +38,14 @@ import {
   useRoles,
   usePermissions,
 } from "@/lib/hooks/use-settings"
+import { z } from "zod"
+import { toast } from "sonner"
+import { requiredText, optionalLongText, validateForm, LIMITS } from "@/lib/validation/limits"
+
+const positionSchema = z.object({
+  title: requiredText("Position title", LIMITS.NAME),
+  description: optionalLongText("Description", LIMITS.LONG),
+})
 
 // ── Permission Matrix ──────────────────────────────────────────────────────────
 
@@ -234,6 +242,13 @@ export function PositionManagement({ positions, departments, loading }: Position
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
+    
+    const validation = validateForm(positionSchema, createForm)
+    if (!validation.success) {
+      toast.error(validation.firstError || "Validation error")
+      return
+    }
+
     await createMutation.mutateAsync({
       title: createForm.title,
       description: createForm.description || undefined,
@@ -249,6 +264,13 @@ export function PositionManagement({ positions, departments, loading }: Position
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!editingPosition) return
+
+    const validation = validateForm(positionSchema, editForm)
+    if (!validation.success) {
+      toast.error(validation.firstError || "Validation error")
+      return
+    }
+
     await updateMutation.mutateAsync({
       id: editingPosition.id,
       updates: {

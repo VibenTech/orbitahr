@@ -11,7 +11,13 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -426,45 +432,81 @@ function BenefitsContent() {
         </div>
       )}
 
-      {/* Plan dialog */}
-      <Dialog open={!!planDialog} onOpenChange={(v) => { if (!v) setPlanDialog(null) }}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{planDialog === "new" ? "Create Benefit Plan" : "Edit Benefit Plan"}</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handlePlanSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label>Name</Label>
-              <Input value={planForm.name} onChange={(e) => setPlanForm((f) => ({ ...f, name: e.target.value }))} required placeholder="e.g. Comprehensive Health" />
+      {/* Plan sheet */}
+      <Sheet open={!!planDialog} onOpenChange={(v) => { if (!v) setPlanDialog(null) }}>
+        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle className="flex items-center gap-2">
+              <Gift className="h-4 w-4" />
+              {planDialog === "new" ? "Create Benefit Plan" : "Edit Benefit Plan"}
+            </SheetTitle>
+            <SheetDescription>
+              {planDialog === "new"
+                ? "Add a benefit plan employees can enroll in."
+                : "Update plan details and visibility."}
+            </SheetDescription>
+          </SheetHeader>
+          <form onSubmit={handlePlanSubmit} className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+              <div className="space-y-2">
+                <Label htmlFor="plan-name">Name *</Label>
+                <Input
+                  id="plan-name"
+                  value={planForm.name}
+                  onChange={(e) => setPlanForm((f) => ({ ...f, name: e.target.value }))}
+                  required
+                  placeholder="e.g. Comprehensive Health"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="plan-type">Type *</Label>
+                <Select value={planForm.type} onValueChange={(v) => setPlanForm((f) => ({ ...f, type: v }))}>
+                  <SelectTrigger id="plan-type">
+                    <SelectValue placeholder="Select type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {BENEFIT_TYPES.map((t) => (
+                      <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="plan-desc">Description</Label>
+                <Textarea
+                  id="plan-desc"
+                  rows={4}
+                  value={planForm.description}
+                  onChange={(e) => setPlanForm((f) => ({ ...f, description: e.target.value }))}
+                  placeholder="What this plan covers…"
+                />
+              </div>
+              <div className="flex items-center justify-between rounded-lg border p-4">
+                <div className="space-y-0.5">
+                  <Label className="text-base font-medium">Active</Label>
+                  <p className="text-sm text-muted-foreground">Visible to employees for enrollment</p>
+                </div>
+                <Switch
+                  checked={planForm.isActive}
+                  onCheckedChange={(v) => setPlanForm((f) => ({ ...f, isActive: v }))}
+                />
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label>Type</Label>
-              <Select value={planForm.type} onValueChange={(v) => setPlanForm((f) => ({ ...f, type: v }))}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select type" />
-                </SelectTrigger>
-                <SelectContent>
-                  {BENEFIT_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Description (optional)</Label>
-              <Textarea rows={3} value={planForm.description} onChange={(e) => setPlanForm((f) => ({ ...f, description: e.target.value }))} placeholder="What this plan covers…" />
-            </div>
-            <div className="flex items-center gap-3">
-              <Switch checked={planForm.isActive} onCheckedChange={(v) => setPlanForm((f) => ({ ...f, isActive: v }))} />
-              <Label>Active (visible to employees)</Label>
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setPlanDialog(null)}>Cancel</Button>
-              <Button type="submit" disabled={planSubmitting || !planForm.name || !planForm.type}>
-                {planSubmitting ? "Saving…" : planDialog === "new" ? "Create" : "Save changes"}
+            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+              <Button type="button" variant="outline" className="flex-1" onClick={() => setPlanDialog(null)}>
+                Cancel
               </Button>
-            </DialogFooter>
+              <Button
+                type="submit"
+                className="flex-1"
+                disabled={planSubmitting || !planForm.name || !planForm.type}
+              >
+                {planSubmitting ? "Saving…" : planDialog === "new" ? "Create plan" : "Save changes"}
+              </Button>
+            </div>
           </form>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
       {/* Delete confirm */}
       <AlertDialog open={!!deletePlan} onOpenChange={(v) => { if (!v) setDeletePlan(null) }}>

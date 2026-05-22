@@ -33,6 +33,14 @@ import {
 } from "lucide-react"
 import { Department, Manager } from "@/lib/api"
 import { useCreateDepartment, useUpdateDepartment, useDeleteDepartment } from "@/lib/hooks/use-settings"
+import { z } from "zod"
+import { toast } from "sonner"
+import { requiredText, optionalLongText, validateForm, LIMITS } from "@/lib/validation/limits"
+
+const departmentSchema = z.object({
+  name: requiredText("Name", LIMITS.NAME),
+  description: optionalLongText("Description", LIMITS.LONG),
+})
 
 interface DepartmentManagementProps {
   departments: Department[]
@@ -59,6 +67,13 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
 
   const handleCreateDepartment = async (e: React.FormEvent) => {
     e.preventDefault()
+    
+    const validation = validateForm(departmentSchema, newDepartment)
+    if (!validation.success) {
+      toast.error(validation.firstError || "Validation error")
+      return
+    }
+
     const departmentData = {
       ...newDepartment,
       managerId: newDepartment.managerId === "none" ? null : newDepartment.managerId
@@ -75,6 +90,12 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
   const handleUpdateDepartment = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!editingDepartment) return
+
+    const validation = validateForm(departmentSchema, editingDepartment)
+    if (!validation.success) {
+      toast.error(validation.firstError || "Validation error")
+      return
+    }
 
     const updates = {
       name: editingDepartment.name,

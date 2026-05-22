@@ -19,6 +19,14 @@ import {
 import { CalendarDays, Plus, Edit, Trash2 } from "lucide-react"
 import { PublicHoliday } from "@/lib/api"
 import { useCreateHoliday, useUpdateHoliday, useDeleteHoliday } from "@/lib/hooks/use-settings"
+import { z } from "zod"
+import { toast } from "sonner"
+import { requiredText, optionalLongText, validateForm, LIMITS } from "@/lib/validation/limits"
+
+const holidaySchema = z.object({
+  name: requiredText("Holiday name", LIMITS.NAME),
+  description: optionalLongText("Description", LIMITS.LONG),
+})
 
 interface HolidayManagementProps {
   holidays: PublicHoliday[]
@@ -78,8 +86,18 @@ export function HolidayManagement({ holidays, loading }: HolidayManagementProps)
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
     setFormError(null)
+
+    const validation = validateForm(holidaySchema, form)
+    if (!validation.success) {
+      const errorMsg = validation.firstError || "Validation error"
+      setFormError(errorMsg)
+      toast.error(errorMsg)
+      return
+    }
+
     if (form.endDate && form.endDate < form.startDate) {
       setFormError("End date must be on or after start date")
+      toast.error("End date must be on or after start date")
       return
     }
     try {
@@ -99,8 +117,18 @@ export function HolidayManagement({ holidays, loading }: HolidayManagementProps)
     e.preventDefault()
     if (!editingHoliday) return
     setEditError(null)
+
+    const validation = validateForm(holidaySchema, editForm)
+    if (!validation.success) {
+      const errorMsg = validation.firstError || "Validation error"
+      setEditError(errorMsg)
+      toast.error(errorMsg)
+      return
+    }
+
     if (editForm.endDate && editForm.endDate < editForm.startDate) {
       setEditError("End date must be on or after start date")
+      toast.error("End date must be on or after start date")
       return
     }
     try {

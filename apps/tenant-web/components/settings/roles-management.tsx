@@ -38,6 +38,17 @@ import {
   useUpdateRolePermissions,
   useDeleteRole,
 } from "@/lib/hooks/use-settings"
+import { z } from "zod"
+import { requiredText, validateForm, LIMITS } from "@/lib/validation/limits"
+
+const roleCreateSchema = z.object({
+  name: requiredText("Internal name", LIMITS.TINY).regex(/^[A-Z0-9_]+$/, "Internal name must be uppercase alphanumeric with underscores"),
+  label: requiredText("Display name", LIMITS.NAME),
+})
+
+const roleEditSchema = z.object({
+  label: requiredText("Display name", LIMITS.NAME),
+})
 
 // ── Permission Matrix ──────────────────────────────────────────────────────────
 
@@ -108,9 +119,14 @@ function CreateRoleDialog({ open, onClose, allPermissions }: CreateRoleDialogPro
   }
 
   const handleSubmit = () => {
-    if (!name.trim() || !label.trim()) return
+    const validation = validateForm(roleCreateSchema, { name, label })
+    if (!validation.success) {
+      toast.error(validation.firstError || "Validation error")
+      return
+    }
+    
     createRole(
-      { name, label, permissionIds: Array.from(selectedIds) },
+      { name: name.trim(), label: label.trim(), permissionIds: Array.from(selectedIds) },
       {
         onSuccess: () => {
           setName("")
@@ -216,6 +232,12 @@ function EditPermissionsDialog({ role, onClose, allPermissions }: EditPermission
 
   const handleSave = () => {
     if (!role) return
+
+    const validation = validateForm(roleEditSchema, { label })
+    if (!validation.success) {
+      toast.error(validation.firstError || "Validation error")
+      return
+    }
 
     const permsChanged = !(
       selectedIds.size === role.permissions.length &&
