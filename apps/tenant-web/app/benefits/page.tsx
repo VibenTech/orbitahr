@@ -4,29 +4,8 @@ import { useState, useEffect, useCallback } from "react"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
 import { toast } from "sonner"
-import { z } from "zod"
-import { LIMITS, requiredText, optionalLongText, validateForm } from "@/lib/validation/limits"
-
-const benefitPlanSchema = z.object({
-  name: requiredText("Name", LIMITS.NAME),
-  type: requiredText("Type", LIMITS.TINY),
-  description: optionalLongText("Description", LIMITS.LONG),
-  isActive: z.boolean(),
-})
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { Switch } from "@/components/ui/switch"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,6 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 import { Gift, Plus, Edit, Trash2, CheckCircle2, XCircle, Clock } from "lucide-react"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
+import { BenefitPlanSheet, BENEFIT_TYPES } from "@/components/benefits/benefit-plan-sheet"
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -69,15 +49,6 @@ interface Enrollment {
 }
 
 // ── Constants ──────────────────────────────────────────────────────────────────
-
-const BENEFIT_TYPES = [
-  { value: "HEALTH", label: "Health Insurance" },
-  { value: "DENTAL", label: "Dental" },
-  { value: "VISION", label: "Vision" },
-  { value: "PENSION", label: "Pension / Retirement" },
-  { value: "LIFE_INSURANCE", label: "Life Insurance" },
-  { value: "OTHER", label: "Other" },
-]
 
 const TYPE_COLORS: Record<string, string> = {
   HEALTH: "bg-green-100 text-green-800 border-green-200",
@@ -163,10 +134,8 @@ function BenefitsContent() {
   const [enrollments, setEnrollments] = useState<Enrollment[]>([])
   const [enrollmentsLoading, setEnrollmentsLoading] = useState(false)
 
-  // Plan dialog
-  const [planDialog, setPlanDialog] = useState<"new" | BenefitPlan | null>(null)
-  const [planForm, setPlanForm] = useState({ name: "", description: "", type: "", isActive: true })
-  const [planSubmitting, setPlanSubmitting] = useState(false)
+  const [planSheetOpen, setPlanSheetOpen] = useState(false)
+  const [editingPlan, setEditingPlan] = useState<BenefitPlan | null>(null)
   const [deletePlan, setDeletePlan] = useState<BenefitPlan | null>(null)
   const [deleting, setDeleting] = useState(false)
 
@@ -220,40 +189,36 @@ function BenefitsContent() {
   }
 
   function openNewPlan() {
-    setPlanForm({ name: "", description: "", type: "", isActive: true })
-    setPlanDialog("new")
+    setEditingPlan(null)
+    setPlanSheetOpen(true)
   }
 
   function openEditPlan(plan: BenefitPlan) {
-    setPlanForm({ name: plan.name, description: plan.description ?? "", type: plan.type, isActive: plan.isActive })
-    setPlanDialog(plan)
+    setEditingPlan(plan)
+    setPlanSheetOpen(true)
   }
 
-  async function handlePlanSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    const validation = validateForm(benefitPlanSchema, planForm)
-    if (!validation.success) {
-      toast.error(validation.firstError)
-      return
-    }
-    setPlanSubmitting(true)
+  async function handlePlanSubmit(body: {
+    name: string
+    description?: string
+    type: string
+    isActive: boolean
+  }): Promise<boolean> {
     try {
-      const body = { name: planForm.name, description: planForm.description || undefined, type: planForm.type, isActive: planForm.isActive }
-      const r = planDialog === "new"
-        ? await apiClient.createBenefitPlan(body)
-        : await apiClient.updateBenefitPlan((planDialog as BenefitPlan).id, body)
+      const r = editingPlan
+        ? await apiClient.updateBenefitPlan(editingPlan.id, body)
+        : await apiClient.createBenefitPlan(body)
       if (r.success) {
-        toast.success(planDialog === "new" ? "Plan created" : "Plan updated")
-        setPlanDialog(null)
+        toast.success(editingPlan ? "Plan updated" : "Plan created")
         await loadAllPlans()
         await loadMyPlans()
-      } else {
-        toast.error(r.message || "Failed to save plan")
+        return true
       }
+      toast.error(r.message || "Failed to save plan")
+      return false
     } catch {
       toast.error("Failed to save plan")
-    } finally {
-      setPlanSubmitting(false)
+      return false
     }
   }
 
@@ -291,7 +256,7 @@ function BenefitsContent() {
         {isHrAdmin && (
           <Button onClick={openNewPlan}>
             <Plus className="h-4 w-4 mr-2" />
-            New plan
+            Create Benefit Plan
           </Button>
         )}
       </div>
@@ -309,9 +274,13 @@ function BenefitsContent() {
             {allPlansLoading ? (
               <div className="flex items-center justify-center py-16"><BrandSpinner /></div>
             ) : allPlans.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-16 border border-dashed border-border rounded-xl text-center">
-                <Gift className="h-10 w-10 text-muted-foreground/30 mb-3" />
+              <div className="flex flex-col items-center justify-center py-16 border border-dashed border-border rounded-xl text-center gap-3">
+                <Gift className="h-10 w-10 text-muted-foreground/30" />
                 <p className="text-sm text-muted-foreground">No benefit plans yet. Create one to get started.</p>
+                <Button size="sm" onClick={openNewPlan}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Create Benefit Plan
+                </Button>
               </div>
             ) : (
               <div className="rounded-xl border border-border overflow-hidden">
@@ -446,81 +415,16 @@ function BenefitsContent() {
         </div>
       )}
 
-      {/* Plan sheet */}
-      <Sheet open={!!planDialog} onOpenChange={(v) => { if (!v) setPlanDialog(null) }}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
-          <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle className="flex items-center gap-2">
-              <Gift className="h-4 w-4" />
-              {planDialog === "new" ? "Create Benefit Plan" : "Edit Benefit Plan"}
-            </SheetTitle>
-            <SheetDescription>
-              {planDialog === "new"
-                ? "Add a benefit plan employees can enroll in."
-                : "Update plan details and visibility."}
-            </SheetDescription>
-          </SheetHeader>
-          <form onSubmit={handlePlanSubmit} className="flex flex-1 flex-col overflow-hidden">
-            <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
-              <div className="space-y-2">
-                <Label htmlFor="plan-name">Name *</Label>
-                <Input
-                  id="plan-name"
-                  value={planForm.name}
-                  onChange={(e) => setPlanForm((f) => ({ ...f, name: e.target.value }))}
-                  required
-                  placeholder="e.g. Comprehensive Health"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="plan-type">Type *</Label>
-                <Select value={planForm.type} onValueChange={(v) => setPlanForm((f) => ({ ...f, type: v }))}>
-                  <SelectTrigger id="plan-type">
-                    <SelectValue placeholder="Select type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {BENEFIT_TYPES.map((t) => (
-                      <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="plan-desc">Description</Label>
-                <Textarea
-                  id="plan-desc"
-                  rows={4}
-                  value={planForm.description}
-                  onChange={(e) => setPlanForm((f) => ({ ...f, description: e.target.value }))}
-                  placeholder="What this plan covers…"
-                />
-              </div>
-              <div className="flex items-center justify-between rounded-lg border p-4">
-                <div className="space-y-0.5">
-                  <Label className="text-base font-medium">Active</Label>
-                  <p className="text-sm text-muted-foreground">Visible to employees for enrollment</p>
-                </div>
-                <Switch
-                  checked={planForm.isActive}
-                  onCheckedChange={(v) => setPlanForm((f) => ({ ...f, isActive: v }))}
-                />
-              </div>
-            </div>
-            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
-              <Button type="button" variant="outline" className="flex-1" onClick={() => setPlanDialog(null)}>
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                className="flex-1"
-                disabled={planSubmitting || !planForm.name || !planForm.type}
-              >
-                {planSubmitting ? "Saving…" : planDialog === "new" ? "Create plan" : "Save changes"}
-              </Button>
-            </div>
-          </form>
-        </SheetContent>
-      </Sheet>
+      <BenefitPlanSheet
+        open={planSheetOpen}
+        onClose={() => {
+          setPlanSheetOpen(false)
+          setEditingPlan(null)
+        }}
+        mode={editingPlan ? "edit" : "create"}
+        plan={editingPlan}
+        onSubmit={handlePlanSubmit}
+      />
 
       {/* Delete confirm */}
       <AlertDialog open={!!deletePlan} onOpenChange={(v) => { if (!v) setDeletePlan(null) }}>

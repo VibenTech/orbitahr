@@ -85,6 +85,8 @@ export class PayrollGenerator {
             .plus(new Prisma.Decimal(parsedAllowances))
             .minus(new Prisma.Decimal(parsedDeductions));
 
+          const empCurrency = (user as { currency?: string }).currency || settings?.currency || 'USD';
+
           batchRows.push({
             userId: user.id,
             month: currentMonth,
@@ -94,6 +96,7 @@ export class PayrollGenerator {
             deductions: new Prisma.Decimal(parsedDeductions),
             netSalary,
             status: 'PENDING',
+            currency: empCurrency,
           });
         }
 

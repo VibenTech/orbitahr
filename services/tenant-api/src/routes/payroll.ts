@@ -28,9 +28,9 @@ router.post('/',
   payrollController.createPayroll.bind(payrollController)
 );
 
-// Get payrolls — HR/Admin/Manager (manager scope is enforced in controller)
+// Get payrolls — HR/Admin/Manager/Employee (roles scoped in controller)
 router.get('/',
-  requireHROrManager,
+  requireAnyRole,
   query('page').optional().isInt({ min: 1 }).withMessage('page must be a positive integer'),
   query('limit').optional().isInt({ min: 1, max: 100 }).withMessage('limit must be between 1 and 100'),
   validateRequest,
@@ -68,9 +68,9 @@ router.post('/process',
   payrollController.processPayrolls.bind(payrollController)
 );
 
-// Get specific payroll by ID — HR/Admin only
+// Get specific payroll by ID — HR/Admin/Manager/Employee (scoped in controller)
 router.get('/:id',
-  requireHR,
+  requireAnyRole,
   payrollController.getPayrollById.bind(payrollController)
 );
 
@@ -82,6 +82,7 @@ router.put('/:id',
   body('baseSalary').optional().isFloat({ min: 0.01 }).withMessage('baseSalary must be a positive number'),
   body('allowances').optional().isFloat({ min: 0 }).withMessage('allowances must be a non-negative number'),
   body('deductions').optional().isFloat({ min: 0 }).withMessage('deductions must be a non-negative number'),
+  body('currency').optional().isString().isLength({ min: 3, max: 3 }).withMessage('Currency must be a 3-letter ISO code'),
   validateRequest,
   payrollController.updatePayroll.bind(payrollController)
 );

@@ -92,20 +92,22 @@ function SuccessionContent() {
 
   if (!isHr) {
     return (
-      <div className="container max-w-xl py-16 text-center text-muted-foreground">
-        Succession planning is available to Admin and HR only.
+      <div className="flex min-h-[40vh] items-center justify-center text-center text-muted-foreground">
+        <p className="text-sm max-w-md">
+          Succession planning is available to Admin and HR only.
+        </p>
       </div>
     )
   }
 
   return (
-    <div className="container max-w-4xl py-8 space-y-8">
+    <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-          <Users className="h-7 w-7" />
+        <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
+          <Users className="h-5 w-5 text-primary" />
           Succession planning
         </h1>
-        <p className="text-sm text-muted-foreground mt-1">
+        <p className="text-sm text-muted-foreground mt-0.5">
           Track potential successors per position for leadership continuity.
         </p>
       </div>

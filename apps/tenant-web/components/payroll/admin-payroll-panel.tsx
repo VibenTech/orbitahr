@@ -53,6 +53,7 @@ import { useEmployees } from "@/lib/hooks/use-employees"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { PayrollViewModal } from "./payroll-view-modal"
 import { toast } from "sonner"
+import { usePayrollSettings } from "@/lib/hooks/use-payroll-settings"
 
 interface Payroll {
   id: string
@@ -64,6 +65,7 @@ interface Payroll {
   deductions: number
   netSalary: number
   status: 'PENDING' | 'PROCESSED' | 'PAID'
+  currency?: string
   payDate?: string
   processedAt?: string
   createdAt: string
@@ -85,6 +87,9 @@ interface Payroll {
 }
 
 export function AdminPayrollPanel() {
+  const { data: settings } = usePayrollSettings()
+  const currency = settings?.currency || 'USD'
+
   const [activeTab, setActiveTab] = useState("current")
   const [searchTerm, setSearchTerm] = useState("")
   const [filterStatus, setFilterStatus] = useState("all")
@@ -367,10 +372,10 @@ export function AdminPayrollPanel() {
     }
   }
 
-  const formatCurrency = (amount: number) => {
+  const formatCurrency = (amount: number, customCurrency?: string) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD'
+      currency: customCurrency || currency
     }).format(amount)
   }
 
@@ -724,10 +729,10 @@ export function AdminPayrollPanel() {
                             <TableCell className="flex w-[100px] shrink-0 items-center whitespace-nowrap">
                               {getMonthName(payroll.month)} {payroll.year}
                             </TableCell>
-                            <TableCell className="flex w-[96px] shrink-0 items-center">{formatCurrency(payroll.baseSalary)}</TableCell>
-                            <TableCell className="flex w-[96px] shrink-0 items-center text-green-600">{formatCurrency(payroll.allowances)}</TableCell>
-                            <TableCell className="flex w-[96px] shrink-0 items-center text-red-600">{formatCurrency(payroll.deductions)}</TableCell>
-                            <TableCell className="flex w-[96px] shrink-0 items-center font-medium">{formatCurrency(payroll.netSalary)}</TableCell>
+                            <TableCell className="flex w-[96px] shrink-0 items-center">{formatCurrency(payroll.baseSalary, payroll.currency)}</TableCell>
+                            <TableCell className="flex w-[96px] shrink-0 items-center text-green-600">{formatCurrency(payroll.allowances, payroll.currency)}</TableCell>
+                            <TableCell className="flex w-[96px] shrink-0 items-center text-red-600">{formatCurrency(payroll.deductions, payroll.currency)}</TableCell>
+                            <TableCell className="flex w-[96px] shrink-0 items-center font-medium">{formatCurrency(payroll.netSalary, payroll.currency)}</TableCell>
                             <TableCell className="flex w-[100px] shrink-0 items-center">{getStatusBadge(payroll.status)}</TableCell>
                             <TableCell className="flex w-[120px] shrink-0 items-center border-0">
                               <div className="flex items-center space-x-2">
@@ -810,8 +815,8 @@ export function AdminPayrollPanel() {
                               <TableCell className="flex w-[120px] shrink-0 items-center whitespace-nowrap">
                                 {getMonthName(payroll.month)} {payroll.year}
                               </TableCell>
-                              <TableCell className="flex w-[100px] shrink-0 items-center">{formatCurrency(payroll.baseSalary)}</TableCell>
-                              <TableCell className="flex w-[100px] shrink-0 items-center font-medium">{formatCurrency(payroll.netSalary)}</TableCell>
+                              <TableCell className="flex w-[100px] shrink-0 items-center">{formatCurrency(payroll.baseSalary, payroll.currency)}</TableCell>
+                              <TableCell className="flex w-[100px] shrink-0 items-center font-medium">{formatCurrency(payroll.netSalary, payroll.currency)}</TableCell>
                               <TableCell className="flex w-[100px] shrink-0 items-center">{getStatusBadge(payroll.status)}</TableCell>
                               <TableCell className="flex w-[110px] shrink-0 items-center whitespace-nowrap">
                                 {payroll.payDate ? new Date(payroll.payDate).toLocaleDateString() : '—'}

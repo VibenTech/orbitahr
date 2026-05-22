@@ -16,6 +16,7 @@ export interface CreatePayrollData {
   deductions?: number;
   overtime?: number;
   bonus?: number;
+  currency?: string;
 }
 
 export interface UpdatePayrollData {
@@ -26,6 +27,7 @@ export interface UpdatePayrollData {
   overtime?: number;
   bonus?: number;
   status?: 'PENDING' | 'PROCESSED' | 'PAID';
+  currency?: string;
 }
 
 /** Calendar month/year for the previous month (payroll cycle). */
@@ -93,6 +95,9 @@ export class PayrollService {
         .plus(new Prisma.Decimal(data.bonus ?? 0))
         .minus(new Prisma.Decimal(data.deductions ?? 0));
 
+      const settings = db.payrollSettings ? await db.payrollSettings.findFirst() : null;
+      const finalCurrency = data.currency || (user as { currency?: string }).currency || settings?.currency || 'USD';
+
       const payroll = await db.payroll.create({
         data: {
           userId: data.userId,
@@ -102,7 +107,8 @@ export class PayrollService {
           allowances: new Prisma.Decimal(data.allowances ?? 0),
           deductions: new Prisma.Decimal(data.deductions ?? 0),
           netSalary,
-          status: 'PENDING'
+          status: 'PENDING',
+          currency: finalCurrency,
         },
         include: {
           user: {
@@ -769,6 +775,13 @@ export class PayrollService {
 
       console.log(`Generating payrolls for company - Month: ${targetMonth}, Year: ${targetYear}`);
 
+      const settings = db.payrollSettings ? await db.payrollSettings.findFirst() : null;
+      const taxRate = settings?.taxRate ? new Prisma.Decimal(settings.taxRate) : new Prisma.Decimal(0);
+      const socialSecurityRate = settings?.socialSecurityRate ? new Prisma.Decimal(settings.socialSecurityRate) : new Prisma.Decimal(0);
+      const medicareRate = settings?.medicareRate ? new Prisma.Decimal(settings.medicareRate) : new Prisma.Decimal(0);
+      const defaultDeductions = settings?.defaultDeductions ? new Prisma.Decimal(settings.defaultDeductions) : new Prisma.Decimal(0);
+      const defaultAllowances = settings?.defaultAllowances ? new Prisma.Decimal(settings.defaultAllowances) : new Prisma.Decimal(0);
+
       const employeeWhere = {
         isActive: true,
         role: { not: 'ADMIN' as const },
@@ -797,6 +810,7 @@ export class PayrollService {
         allowances: number;
         deductions: number;
         netSalary: number;
+        currency: string;
       }[] = [];
       const errors: string[] = [];
 
@@ -842,6 +856,7 @@ export class PayrollService {
           deductions: Prisma.Decimal;
           netSalary: Prisma.Decimal;
           status: 'PENDING';
+          currency: string;
         };
         const rows: RowIn[] = [];
 
@@ -856,9 +871,14 @@ export class PayrollService {
                   (sum: Prisma.Decimal, a: { amount: unknown }) => sum.plus(new Prisma.Decimal(String(a.amount))),
                   new Prisma.Decimal(0),
                 )
-              : new Prisma.Decimal(0);
-            const deductionsD = new Prisma.Decimal(0);
+              : defaultAllowances;
+
+            const ratesSum = taxRate.plus(socialSecurityRate).plus(medicareRate);
+            const calculatedDeductions = basicSalaryD.times(ratesSum).div(100);
+            const deductionsD = calculatedDeductions.plus(defaultDeductions);
             const netSalaryD = basicSalaryD.plus(allowancesD).minus(deductionsD);
+
+            const empCurrency = (employee as { currency?: string }).currency || settings?.currency || 'USD';
 
             rows.push({
               userId: employee.id,
@@ -869,6 +889,7 @@ export class PayrollService {
               deductions: deductionsD,
               netSalary: netSalaryD,
               status: 'PENDING',
+              currency: empCurrency,
             });
           } catch (err) {
             const msg = err instanceof Error ? err.message : 'Unknown error';
@@ -913,6 +934,7 @@ export class PayrollService {
             allowances: Number(allow),
             deductions: Number(ded),
             netSalary: Number(net),
+            currency: p.currency,
           });
         }
       }

@@ -34,6 +34,7 @@ import { useUserPayrolls } from "@/lib/hooks/use-payroll"
 import { useUser } from "@/lib/stores/auth-store"
 import { apiClient } from "@/lib/api"
 import { toast } from "sonner"
+import { usePayrollSettings } from "@/lib/hooks/use-payroll-settings"
 
 interface Payroll {
   id: string
@@ -45,6 +46,7 @@ interface Payroll {
   deductions: number
   netSalary: number
   status: 'PENDING' | 'PROCESSED' | 'PAID'
+  currency?: string
   payDate?: string
   processedAt?: string
   createdAt: string
@@ -74,6 +76,9 @@ export function EmployeePayrollPanel() {
   const [filterMonth, setFilterMonth] = useState("all")
   const [filterYear, setFilterYear] = useState(new Date().getFullYear().toString())
   const [payslipPayroll, setPayslipPayroll] = useState<Payroll | null>(null)
+
+  const { data: settings } = usePayrollSettings()
+  const currency = settings?.currency || 'USD'
 
   // Fetch user's own payrolls only
   const { data: payrollsData, isLoading: payrollsLoading, isError: payrollsError, error: payrollsErr, refetch } = useUserPayrolls(user?.id || "", {
@@ -115,10 +120,10 @@ export function EmployeePayrollPanel() {
     }
   }
 
-  const formatCurrency = (amount: number) => {
+  const formatCurrency = (amount: number, customCurrency?: string) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD'
+      currency: customCurrency || currency
     }).format(amount)
   }
 
@@ -309,10 +314,10 @@ export function EmployeePayrollPanel() {
                               </div>
                             </div>
                           </TableCell>
-                          <TableCell>{formatCurrency(payroll.baseSalary)}</TableCell>
-                          <TableCell className="text-green-600">{formatCurrency(payroll.allowances)}</TableCell>
-                          <TableCell className="text-red-600">{formatCurrency(payroll.deductions)}</TableCell>
-                          <TableCell className="font-medium">{formatCurrency(payroll.netSalary)}</TableCell>
+                          <TableCell>{formatCurrency(payroll.baseSalary, payroll.currency)}</TableCell>
+                          <TableCell className="text-green-600">{formatCurrency(payroll.allowances, payroll.currency)}</TableCell>
+                          <TableCell className="text-red-600">{formatCurrency(payroll.deductions, payroll.currency)}</TableCell>
+                          <TableCell className="font-medium">{formatCurrency(payroll.netSalary, payroll.currency)}</TableCell>
                           <TableCell>{getStatusBadge(payroll.status)}</TableCell>
                           <TableCell>
                             {payroll.payDate
@@ -365,10 +370,10 @@ export function EmployeePayrollPanel() {
                       {[...payrolls].sort((a: Payroll, b: Payroll) => b.year - a.year || b.month - a.month).map((payroll: Payroll) => (
                         <TableRow key={payroll.id}>
                           <TableCell className="font-medium">{getMonthName(payroll.month)} {payroll.year}</TableCell>
-                          <TableCell>{formatCurrency(payroll.baseSalary)}</TableCell>
-                          <TableCell className="text-green-600">{formatCurrency(payroll.allowances)}</TableCell>
-                          <TableCell className="text-red-600">{formatCurrency(payroll.deductions)}</TableCell>
-                          <TableCell className="font-medium">{formatCurrency(payroll.netSalary)}</TableCell>
+                          <TableCell>{formatCurrency(payroll.baseSalary, payroll.currency)}</TableCell>
+                          <TableCell className="text-green-600">{formatCurrency(payroll.allowances, payroll.currency)}</TableCell>
+                          <TableCell className="text-red-600">{formatCurrency(payroll.deductions, payroll.currency)}</TableCell>
+                          <TableCell className="font-medium">{formatCurrency(payroll.netSalary, payroll.currency)}</TableCell>
                           <TableCell>{getStatusBadge(payroll.status)}</TableCell>
                           <TableCell>
                             {payroll.payDate
@@ -431,19 +436,19 @@ export function EmployeePayrollPanel() {
                     <div className="space-y-2">
                       <div className="flex justify-between">
                         <span>Base Salary</span>
-                        <span>{formatCurrency(payslipPayroll.baseSalary)}</span>
+                        <span>{formatCurrency(payslipPayroll.baseSalary, payslipPayroll.currency)}</span>
                       </div>
                       <div className="flex justify-between text-green-600">
                         <span>Allowances</span>
-                        <span>+{formatCurrency(payslipPayroll.allowances)}</span>
+                        <span>+{formatCurrency(payslipPayroll.allowances, payslipPayroll.currency)}</span>
                       </div>
                       <div className="flex justify-between text-red-600">
                         <span>Deductions</span>
-                        <span>-{formatCurrency(payslipPayroll.deductions)}</span>
+                        <span>-{formatCurrency(payslipPayroll.deductions, payslipPayroll.currency)}</span>
                       </div>
                       <div className="border-t pt-2 flex justify-between font-medium">
                         <span>Net Salary</span>
-                        <span>{formatCurrency(payslipPayroll.netSalary)}</span>
+                        <span>{formatCurrency(payslipPayroll.netSalary, payslipPayroll.currency)}</span>
                       </div>
                     </div>
                   </div>

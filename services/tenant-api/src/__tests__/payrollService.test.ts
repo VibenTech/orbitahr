@@ -153,11 +153,18 @@ describe('PayrollService.generatePayrollsForCompany', () => {
       department: null,
     };
     const createMany = mock(async () => ({ count: 1 }));
+    let findManyCallCount = 0;
     const db = makeDb({
       user: {
         ...makeDb().user,
         count: mock(async () => 1),
-        findMany: mock(async () => [employee]),
+        findMany: mock(async () => {
+          findManyCallCount++;
+          if (findManyCallCount === 1) {
+            return [employee];
+          }
+          return [];
+        }),
       },
       payroll: {
         ...makeDb().payroll,

@@ -34,6 +34,11 @@ const validateCreateLeaveRequest = [
   body('reason').trim().notEmpty().isLength({ min: 1, max: 500 }).withMessage('reason is required and must not exceed 500 characters').customSanitizer(escapeFreeTextOptional),
   body('isHalfDay').optional().isBoolean().withMessage('isHalfDay must be a boolean'),
   body('halfDayType').optional().isIn(['first_half', 'second_half']).withMessage('halfDayType must be first_half or second_half'),
+  body('unit').optional().isIn(['DAY', 'HOUR']).withMessage('unit must be DAY or HOUR'),
+  body('dayPortion').optional().isFloat({ min: 0.25, max: 1 }).withMessage('dayPortion must be between 0.25 and 1'),
+  body('hours').optional().isFloat({ min: 0.25, max: 24 }).withMessage('hours must be between 0.25 and 24'),
+  body('attachmentUrl').optional({ nullable: true }).isString().isLength({ max: 1000 }).withMessage('attachmentUrl too long'),
+  body('attachmentName').optional({ nullable: true }).isString().isLength({ max: 255 }).withMessage('attachmentName too long').customSanitizer(escapeFreeTextOptional),
   validateRequest
 ];
 
@@ -45,6 +50,11 @@ const validateUpdateLeaveRequest = [
   body('reason').optional().trim().isLength({ min: 1, max: 500 }).withMessage('reason must not exceed 500 characters').customSanitizer(escapeFreeTextOptional),
   body('isHalfDay').optional().isBoolean().withMessage('isHalfDay must be a boolean'),
   body('halfDayType').optional().isIn(['first_half', 'second_half']).withMessage('halfDayType must be first_half or second_half'),
+  body('unit').optional().isIn(['DAY', 'HOUR']).withMessage('unit must be DAY or HOUR'),
+  body('dayPortion').optional().isFloat({ min: 0.25, max: 1 }).withMessage('dayPortion must be between 0.25 and 1'),
+  body('hours').optional().isFloat({ min: 0.25, max: 24 }).withMessage('hours must be between 0.25 and 24'),
+  body('attachmentUrl').optional({ nullable: true }).isString().isLength({ max: 1000 }).withMessage('attachmentUrl too long'),
+  body('attachmentName').optional({ nullable: true }).isString().isLength({ max: 255 }).withMessage('attachmentName too long').customSanitizer(escapeFreeTextOptional),
   validateRequest
 ];
 
@@ -666,6 +676,19 @@ router.get('/stats', authenticateToken, leaveController.getLeaveStats);
 // Leave Types and Balances
 router.get('/types', authenticateToken, leaveController.getLeaveTypes);
 router.get('/balances/:userId', authenticateToken, requireSelfOrManagerAccess, leaveController.getLeaveBalances);
+
+// Manager approval delegation (a manager designates an acting approver)
+router.get('/delegations', authenticateToken, leaveController.listDelegations);
+router.post(
+  '/delegations',
+  authenticateToken,
+  body('delegateId').isUUID().withMessage('delegateId must be a valid UUID'),
+  body('startDate').optional({ nullable: true }).isISO8601().withMessage('startDate must be a valid ISO 8601 date'),
+  body('endDate').optional({ nullable: true }).isISO8601().withMessage('endDate must be a valid ISO 8601 date'),
+  validateRequest,
+  leaveController.createDelegation,
+);
+router.delete('/delegations/:id', authenticateToken, param('id').isUUID().withMessage('Delegation ID must be a valid UUID'), validateRequest, leaveController.deleteDelegation);
 
 // Bulk approve/reject/cancel leave requests — HR/Admin only
 router.post('/bulk/approve', authenticateToken, requireHR, leaveController.bulkApproveLeaveRequests);

@@ -72,7 +72,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useUser } from "@/lib/stores/auth-store"
 import { useEmployees } from "@/lib/hooks/use-employees"
-import { CheckCircle2, Clock, Loader2, Plus, Star, Trash2, Users, Target, Pencil } from "lucide-react"
+import { CheckCircle2, Clock, ClipboardList, Loader2, Plus, Star, Trash2, Users, Target, Pencil } from "lucide-react"
 import { toast } from "sonner"
 
 function cycleStatusBadge(status: string) {
@@ -660,14 +660,21 @@ function PerformanceContent() {
   const [summaryLoading, setSummaryLoading] = useState(false)
 
   return (
-    <div className="container max-w-4xl py-8 space-y-6">
+    <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Performance reviews</h1>
-        {pendingAssignments.length > 0 && (
-          <p className="text-sm text-muted-foreground mt-1">
+        <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
+          <ClipboardList className="h-5 w-5 text-primary" />
+          Performance reviews
+        </h1>
+        {pendingAssignments.length > 0 ? (
+          <p className="text-sm text-muted-foreground mt-0.5">
             You have{" "}
             <span className="font-medium text-foreground">{pendingAssignments.length}</span>{" "}
             pending review{pendingAssignments.length !== 1 ? "s" : ""} to complete.
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Complete reviews, manage cycles, and view 360° feedback.
           </p>
         )}
       </div>

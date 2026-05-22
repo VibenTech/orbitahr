@@ -13,6 +13,11 @@ export interface PendingLeavePayload {
   reason: string
   isHalfDay?: boolean
   halfDayType?: 'first_half' | 'second_half'
+  unit?: 'DAY' | 'HOUR'
+  dayPortion?: number
+  hours?: number
+  attachmentUrl?: string
+  attachmentName?: string
   notes?: string
 }
 

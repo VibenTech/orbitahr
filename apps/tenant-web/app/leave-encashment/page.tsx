@@ -594,11 +594,14 @@ function LeaveEncashmentContent() {
   const colCount = isApprover ? 8 : 7
 
   return (
-    <div className="container max-w-6xl py-8 space-y-6">
+    <div className="space-y-5">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Leave Encashment</h1>
+          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
+            <Banknote className="h-5 w-5 text-primary" />
+            Leave encashment
+          </h1>
           <p className="text-sm text-muted-foreground mt-0.5">Convert unused leave balance to cash</p>
         </div>
         {!isApprover && (

@@ -187,6 +187,11 @@ export function useCreateLeaveRequest() {
       reason: string
       isHalfDay?: boolean
       halfDayType?: 'first_half' | 'second_half'
+      unit?: 'DAY' | 'HOUR'
+      dayPortion?: number
+      hours?: number
+      attachmentUrl?: string
+      attachmentName?: string
       notes?: string
       emergencyContact?: string
     }) => {
@@ -387,6 +392,54 @@ export function useCancelLeaveRequest() {
   })
 }
 
+
+// ── Manager approval delegation ──────────────────────────────────────────────
+export const leaveDelegationKey = [...leaveKeys.all, 'delegations'] as const
+
+export function useLeaveDelegations(enabled = true) {
+  return useQuery({
+    queryKey: leaveDelegationKey,
+    queryFn: async () => {
+      const res = await apiClient.getLeaveDelegations()
+      if (!res.success) throw new Error(res.message || 'Failed to fetch delegations')
+      return res.data || []
+    },
+    enabled,
+    staleTime: LEAVE_QUERY_STALE_MS,
+  })
+}
+
+export function useCreateLeaveDelegation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (data: { delegateId: string; startDate?: string; endDate?: string }) => {
+      const res = await apiClient.createLeaveDelegation(data)
+      if (!res.success) throw new Error(res.message || 'Failed to add delegate')
+      return res.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: leaveDelegationKey })
+      toast.success('Delegate added')
+    },
+    onError: (error: Error) => toast.error(error.message || 'Failed to add delegate'),
+  })
+}
+
+export function useDeleteLeaveDelegation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiClient.deleteLeaveDelegation(id)
+      if (!res.success) throw new Error(res.message || 'Failed to remove delegate')
+      return res.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: leaveDelegationKey })
+      toast.success('Delegate removed')
+    },
+    onError: (error: Error) => toast.error(error.message || 'Failed to remove delegate'),
+  })
+}
 
 // Utility function to invalidate all leave data
 export function useInvalidateLeave() {

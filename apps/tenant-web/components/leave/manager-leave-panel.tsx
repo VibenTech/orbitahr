@@ -33,6 +33,7 @@ import { toast } from "sonner"
 import { useTeamLeaveRequests, useApproveLeaveRequest, useRejectLeaveRequest } from "@/lib/hooks/use-leave"
 import { useUser } from "@/lib/stores/auth-store"
 import { LeaveRequestModal } from "./leave-request-modal"
+import { LeaveDelegationCard } from "./leave-delegation-card"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 
 interface LeaveRequest {
@@ -324,6 +325,9 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
         </h2>
         <p className="text-muted-foreground">Manage leave requests for your team members</p>
       </div>
+
+      {/* Approval delegation */}
+      <LeaveDelegationCard />
 
       {/* Team Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

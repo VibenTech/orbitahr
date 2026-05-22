@@ -279,6 +279,11 @@ export const validateCreatePayroll = [
     .optional()
     .isFloat({ min: 0 })
     .withMessage('Deductions must be a positive number'),
+  body('currency')
+    .optional()
+    .isString()
+    .isLength({ min: 3, max: 3 })
+    .withMessage('Currency must be a 3-letter ISO code'),
   handleValidationErrors,
 ];
 

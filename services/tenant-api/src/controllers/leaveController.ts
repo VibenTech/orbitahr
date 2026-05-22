@@ -80,7 +80,12 @@ export class LeaveController {
         leaveTypeId: leaveTypeId,
         reason: req.body.reason,
         isHalfDay: req.body.isHalfDay,
-        halfDayType: req.body.halfDayType
+        halfDayType: req.body.halfDayType,
+        unit: req.body.unit,
+        dayPortion: req.body.dayPortion != null ? Number(req.body.dayPortion) : undefined,
+        hours: req.body.hours != null ? Number(req.body.hours) : undefined,
+        attachmentUrl: req.body.attachmentUrl,
+        attachmentName: req.body.attachmentName,
       };
 
       const result = await this.leaveService.createLeaveRequest(leaveData, getDb(req));
@@ -162,6 +167,50 @@ export class LeaveController {
       }
     } catch (error) {
       console.error('Get leave balances controller error:', error);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  }
+
+  // Manager approval delegation
+  listDelegations = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const result = await this.leaveService.listDelegations(req.user!.userId, getDb(req));
+      res.status(result.success ? 200 : 400).json(result.success
+        ? successResponse(result.data, result.message)
+        : errorResponse(result.message, result.error));
+    } catch (error) {
+      console.error('List delegations controller error:', error);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  }
+
+  createDelegation = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { delegateId, startDate, endDate } = req.body;
+      const result = await this.leaveService.createDelegation(
+        req.user!.userId,
+        delegateId,
+        startDate ? new Date(startDate) : undefined,
+        endDate ? new Date(endDate) : undefined,
+        getDb(req),
+      );
+      res.status(result.success ? 201 : 400).json(result.success
+        ? successResponse(result.data, result.message)
+        : errorResponse(result.message, result.error));
+    } catch (error) {
+      console.error('Create delegation controller error:', error);
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  }
+
+  deleteDelegation = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const result = await this.leaveService.deleteDelegation(req.user!.userId, req.params.id as string, getDb(req));
+      res.status(result.success ? 200 : 404).json(result.success
+        ? successResponse(null, result.message)
+        : errorResponse(result.message, result.error));
+    } catch (error) {
+      console.error('Delete delegation controller error:', error);
       res.status(500).json(errorResponse('Internal server error'));
     }
   }
@@ -287,7 +336,12 @@ export class LeaveController {
         leaveTypeId,
         reason: req.body.reason,
         isHalfDay: req.body.isHalfDay,
-        halfDayType: req.body.halfDayType
+        halfDayType: req.body.halfDayType,
+        unit: req.body.unit,
+        dayPortion: req.body.dayPortion != null ? Number(req.body.dayPortion) : undefined,
+        hours: req.body.hours != null ? Number(req.body.hours) : undefined,
+        attachmentUrl: req.body.attachmentUrl,
+        attachmentName: req.body.attachmentName,
       };
 
       const result = await this.leaveService.updateLeaveRequest(id, updateData, userId, getDb(req));

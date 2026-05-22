@@ -77,6 +77,9 @@ function makeDb(overrides: Record<string, any> = {}) {
     leaveApprovalPolicy: {
       findFirst: mock(async () => makeApprovalPolicy()),
     },
+    leaveApprovalDelegation: {
+      findFirst: mock(async () => null), // no active delegation by default
+    },
     user: {
       findFirst: mock(async () => makeLeaveRequest().user),
       findUnique: mock(async () => makeLeaveRequest().user),

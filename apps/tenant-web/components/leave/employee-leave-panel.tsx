@@ -42,6 +42,11 @@ interface LeaveRequest {
   status: 'PENDING' | 'MANAGER_APPROVED' | 'HR_APPROVED' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
   createdAt: string
   daysRequested?: number
+  unit?: string
+  hours?: number
+  attachmentUrl?: string
+  attachmentName?: string
+  cancelledAt?: string
   rejectionReason?: string
   managerApprover?: { firstName: string; lastName: string }
   hrApprover?: { firstName: string; lastName: string }
@@ -209,6 +214,22 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
   // Prefer the server-computed chargeable days (handles half-days & holiday exclusion)
   const displayDays = (request: LeaveRequest) =>
     request.daysRequested != null ? request.daysRequested : calculateDays(request.startDate, request.endDate)
+
+  // Human-readable duration: hourly shows hours, otherwise chargeable days.
+  const formatDuration = (request: LeaveRequest) => {
+    if (request.unit === 'HOUR' && request.hours != null) {
+      return `${request.hours} hour${Number(request.hours) === 1 ? '' : 's'}`
+    }
+    const d = displayDays(request)
+    return `${d} day${d !== 1 ? 's' : ''}`
+  }
+
+  // Employee can self-cancel any request that isn't terminal; approved leave only before it starts.
+  const canCancel = (request: LeaveRequest) => {
+    if (request.status === 'REJECTED' || request.status === 'CANCELLED') return false
+    if (request.status === 'APPROVED') return new Date(request.startDate).getTime() > Date.now()
+    return true
+  }
 
   // The most senior approver who has signed off so far
   const finalApprover = (request: LeaveRequest) => {
@@ -404,7 +425,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                             {getLeaveTypeBadge(request.leaveType)}
                           </TableCell>
                           <TableCell>
-                            {displayDays(request)} days
+                            {formatDuration(request)}
                           </TableCell>
                           <TableCell>
                             <div className="text-sm">
@@ -418,6 +439,16 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                           <TableCell>
                             <div className="max-w-xs truncate">
                               {request.reason}
+                              {request.attachmentUrl && (
+                                <a
+                                  href={request.attachmentUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="ml-2 text-xs text-primary underline"
+                                >
+                                  {request.attachmentName || 'Attachment'}
+                                </a>
+                              )}
                             </div>
                           </TableCell>
                           <TableCell>
@@ -425,7 +456,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end space-x-2">
-                              {request.status === 'PENDING' && (
+                              {canCancel(request) && (
                                 <Button
                                   variant="outline"
                                   size="sm"
@@ -475,7 +506,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                         <div className="flex items-center justify-between">
                           <div className="space-y-1">
                             <div className="font-medium">
-                              {getLeaveTypeBadge(request.leaveType)} • {displayDays(request)} days
+                              {getLeaveTypeBadge(request.leaveType)} • {formatDuration(request)}
                             </div>
                             <div className="text-sm">
                               {formatDate(request.startDate)} - {formatDate(request.endDate)}
@@ -543,7 +574,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                       {approvedRequests.map((request: LeaveRequest) => (
                         <TableRow key={request.id}>
                           <TableCell>{getLeaveTypeBadge(request.leaveType)}</TableCell>
-                          <TableCell>{displayDays(request)} days</TableCell>
+                          <TableCell>{formatDuration(request)}</TableCell>
                           <TableCell>
                             <div className="text-sm">
                               <div>{formatDate(request.startDate)}</div>
@@ -588,7 +619,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                         <div className="space-y-2">
                           <div className="flex items-center justify-between">
                             <div className="font-medium">
-                              {getLeaveTypeBadge(request.leaveType)} • {displayDays(request)} days
+                              {getLeaveTypeBadge(request.leaveType)} • {formatDuration(request)}
                             </div>
                             <Badge variant="destructive">Rejected</Badge>
                           </div>
@@ -651,7 +682,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                       {cancelledRequests.map((request: LeaveRequest) => (
                         <TableRow key={request.id}>
                           <TableCell>{getLeaveTypeBadge(request.leaveType)}</TableCell>
-                          <TableCell>{displayDays(request)} days</TableCell>
+                          <TableCell>{formatDuration(request)}</TableCell>
                           <TableCell>
                             <div className="text-sm">
                               <div>{formatDate(request.startDate)}</div>
@@ -664,7 +695,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                             </div>
                           </TableCell>
                           <TableCell>
-                            {request.approvedAt ? formatDate(request.approvedAt) : 'N/A'}
+                            {request.cancelledAt ? formatDate(request.cancelledAt) : 'N/A'}
                           </TableCell>
                         </TableRow>
                       ))}

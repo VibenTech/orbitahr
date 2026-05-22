@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useRef, useMemo } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -45,9 +45,12 @@ import {
   Trash2,
   CheckSquare,
   Mail,
+  Loader2,
 } from "lucide-react"
 import { usePayrolls, usePayrollStats, useCreatePayroll, useUpdatePayroll, useDeletePayroll, useBulkProcessPayrolls, useBulkPayPayrolls, useSendPayrollEmail, useGeneratePayrolls, useProcessPayrolls } from "@/lib/hooks/use-payroll"
 import { useEmployees } from "@/lib/hooks/use-employees"
+import { useVirtualizer } from "@tanstack/react-virtual"
+import { usePayrollSettings } from "@/lib/hooks/use-payroll-settings"
 import { PayrollViewModal } from "./payroll-view-modal"
 import { toast } from "sonner"
 
@@ -61,6 +64,7 @@ interface Payroll {
   deductions: number
   netSalary: number
   status: 'PENDING' | 'PROCESSED' | 'PAID'
+  currency?: string
   payDate?: string
   processedAt?: string
   createdAt: string
@@ -82,6 +86,9 @@ interface Payroll {
 }
 
 export function HRPayrollPanel() {
+  const { data: settings } = usePayrollSettings()
+  const currency = settings?.currency || 'USD'
+
   const [activeTab, setActiveTab] = useState("current")
   const [searchTerm, setSearchTerm] = useState("")
   const [filterStatus, setFilterStatus] = useState("all")
@@ -100,6 +107,7 @@ export function HRPayrollPanel() {
     allowances: "",
     deductions: "",
   })
+  const [formErrors, setFormErrors] = useState<{ userId?: string; baseSalary?: string; year?: string }>({})
 
   // Fetch data
   const { data: payrollsData, isLoading: payrollsLoading, refetch: refetchPayrolls } = usePayrolls({
@@ -123,15 +131,43 @@ export function HRPayrollPanel() {
 
   const payrolls = payrollsData?.items || []
   const stats = statsData || {}
+  const bulkSelectionBusy =
+    bulkProcessMutation.isPending || bulkPayMutation.isPending || sendEmailMutation.isPending
+
+  const scrollParentCurrentRef = useRef<HTMLDivElement>(null)
+  const scrollParentHistoryRef = useRef<HTMLDivElement>(null)
+  const PAYROLL_ROW_HEIGHT = 56
+  const HISTORY_ROW_HEIGHT = 48
+
+  const historyPayrollsSorted = useMemo(
+    () => [...payrolls].sort((a: Payroll, b: Payroll) => b.year - a.year || b.month - a.month),
+    [payrolls],
+  )
 
   // Filter payrolls
-  const filteredPayrolls = payrolls.filter((payroll: Payroll) => {
-    const matchesSearch = 
-      payroll.user?.firstName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      payroll.user?.lastName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      payroll.user?.email?.toLowerCase().includes(searchTerm.toLowerCase())
-    
-    return matchesSearch
+  const filteredPayrolls = useMemo(() => {
+    return payrolls.filter((payroll: Payroll) => {
+      const matchesSearch = 
+        payroll.user?.firstName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        payroll.user?.lastName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        payroll.user?.email?.toLowerCase().includes(searchTerm.toLowerCase())
+      
+      return matchesSearch
+    })
+  }, [payrolls, searchTerm])
+
+  const payrollRowVirtualizer = useVirtualizer({
+    count: filteredPayrolls.length,
+    getScrollElement: () => scrollParentCurrentRef.current,
+    estimateSize: () => PAYROLL_ROW_HEIGHT,
+    overscan: 10,
+  })
+
+  const historyRowVirtualizer = useVirtualizer({
+    count: historyPayrollsSorted.length,
+    getScrollElement: () => scrollParentHistoryRef.current,
+    estimateSize: () => HISTORY_ROW_HEIGHT,
+    overscan: 10,
   })
 
   // Handle bulk selection
@@ -154,14 +190,23 @@ export function HRPayrollPanel() {
   // Handle create payroll
   const handleCreatePayroll = async (e: React.FormEvent) => {
     e.preventDefault()
+
+    const errors: { userId?: string; baseSalary?: string; year?: string } = {}
     if (!newPayroll.userId) {
-      toast.error('Please select an employee')
+      errors.userId = "Please select an employee"
+    }
+    const salary = parseFloat(newPayroll.baseSalary)
+    if (!newPayroll.baseSalary || isNaN(salary) || salary <= 0) {
+      errors.baseSalary = "Base salary must be a positive number"
+    }
+    if (newPayroll.year < 2020 || newPayroll.year > 2030) {
+      errors.year = "Year must be between 2020 and 2030"
+    }
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors)
       return
     }
-    if (!newPayroll.baseSalary || parseFloat(newPayroll.baseSalary) < 0) {
-      toast.error('Please enter a valid base salary')
-      return
-    }
+
     try {
       await createPayrollMutation.mutateAsync({
         userId: newPayroll.userId,
@@ -202,6 +247,12 @@ export function HRPayrollPanel() {
   const handleUpdatePayroll = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!editingPayroll) return
+
+    const salary = parseFloat(newPayroll.baseSalary)
+    if (!newPayroll.baseSalary || isNaN(salary) || salary <= 0) {
+      toast.error("Base salary must be a positive number")
+      return
+    }
 
     try {
       await updatePayrollMutation.mutateAsync({
@@ -332,10 +383,10 @@ export function HRPayrollPanel() {
     }
   }
 
-  const formatCurrency = (amount: number) => {
+  const formatCurrency = (amount: number, customCurrency?: string) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD'
+      currency: customCurrency || currency
     }).format(amount)
   }
 
@@ -490,7 +541,7 @@ export function HRPayrollPanel() {
                     <Plus className="h-4 w-4 mr-2" />
                     Create Payroll
                   </Button>
-                  <Sheet open={showCreateModal} onOpenChange={setShowCreateModal}>
+                  <Sheet open={showCreateModal} onOpenChange={(open) => { setShowCreateModal(open); if (!open) setFormErrors({}) }}>
                     <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
                       <SheetHeader className="shrink-0 border-b px-6 py-5">
                         <SheetTitle>Create New Payroll</SheetTitle>
@@ -500,9 +551,9 @@ export function HRPayrollPanel() {
                         <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
                         <div className="grid md:grid-cols-2 gap-4">
                           <div className="space-y-2">
-                            <Label htmlFor="userId">Employee</Label>
-                            <Select value={newPayroll.userId} onValueChange={(value) => setNewPayroll(prev => ({ ...prev, userId: value }))}>
-                              <SelectTrigger>
+                            <Label htmlFor="userId">Employee <span className="text-destructive">*</span></Label>
+                            <Select value={newPayroll.userId} onValueChange={(value) => { setNewPayroll(prev => ({ ...prev, userId: value })); setFormErrors(prev => ({ ...prev, userId: undefined })) }}>
+                              <SelectTrigger className={formErrors.userId ? "border-destructive" : ""}>
                                 <SelectValue placeholder="Select employee" />
                               </SelectTrigger>
                               <SelectContent>
@@ -513,6 +564,7 @@ export function HRPayrollPanel() {
                                 ))}
                               </SelectContent>
                             </Select>
+                            {formErrors.userId && <p className="text-sm text-destructive">{formErrors.userId}</p>}
                           </div>
                           <div className="space-y-2">
                             <Label htmlFor="month">Month</Label>
@@ -532,24 +584,29 @@ export function HRPayrollPanel() {
                         </div>
                         <div className="grid md:grid-cols-2 gap-4">
                           <div className="space-y-2">
-                            <Label htmlFor="year">Year</Label>
+                            <Label htmlFor="year">Year <span className="text-destructive">*</span></Label>
                             <Input
                               type="number"
                               value={newPayroll.year}
-                              onChange={(e) => setNewPayroll(prev => ({ ...prev, year: parseInt(e.target.value) }))}
+                              onChange={(e) => { setNewPayroll(prev => ({ ...prev, year: parseInt(e.target.value) })); setFormErrors(prev => ({ ...prev, year: undefined })) }}
                               min="2020"
                               max="2030"
+                              className={formErrors.year ? "border-destructive" : ""}
                             />
+                            {formErrors.year && <p className="text-sm text-destructive">{formErrors.year}</p>}
                           </div>
                           <div className="space-y-2">
-                            <Label htmlFor="baseSalary">Base Salary ($)</Label>
+                            <Label htmlFor="baseSalary">Base Salary ($) <span className="text-destructive">*</span></Label>
                             <Input
                               type="number"
                               value={newPayroll.baseSalary}
-                              onChange={(e) => setNewPayroll(prev => ({ ...prev, baseSalary: e.target.value }))}
-                              placeholder="0"
-                              required
+                              onChange={(e) => { setNewPayroll(prev => ({ ...prev, baseSalary: e.target.value })); setFormErrors(prev => ({ ...prev, baseSalary: undefined })) }}
+                              placeholder="0.00"
+                              min="0.01"
+                              step="0.01"
+                              className={formErrors.baseSalary ? "border-destructive" : ""}
                             />
+                            {formErrors.baseSalary && <p className="text-sm text-destructive">{formErrors.baseSalary}</p>}
                           </div>
                         </div>
                         <div className="grid md:grid-cols-2 gap-4">
@@ -577,7 +634,7 @@ export function HRPayrollPanel() {
                           <Button type="button" variant="outline" className="flex-1" onClick={() => setShowCreateModal(false)}>
                             Cancel
                           </Button>
-                          <Button type="submit" className="flex-1" disabled={createPayrollMutation.isPending || !newPayroll.userId || !newPayroll.baseSalary}>
+                          <Button type="submit" className="flex-1" disabled={createPayrollMutation.isPending}>
                             {createPayrollMutation.isPending ? "Creating…" : "Create payroll"}
                           </Button>
                         </div>
@@ -615,130 +672,158 @@ export function HRPayrollPanel() {
 
               {/* Bulk Actions */}
               {selectedPayrolls.length > 0 && (
-                <div className="flex items-center gap-2 mb-4 p-3 bg-muted rounded-lg">
-                  <span className="text-sm font-medium">{selectedPayrolls.length} selected</span>
-                  <Button size="sm" variant="outline" onClick={handleBulkProcess} disabled={bulkProcessMutation.isPending}>
+                <div className="flex flex-wrap items-center gap-2 mb-4 p-3 bg-muted rounded-lg">
+                  <span className="text-sm font-medium inline-flex items-center gap-2">
+                    {bulkSelectionBusy && (
+                      <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden />
+                    )}
+                    {selectedPayrolls.length} selected
+                  </span>
+                  <Button size="sm" variant="outline" onClick={handleBulkProcess} disabled={bulkSelectionBusy}>
                     <CheckSquare className="h-4 w-4 mr-2" />
-                    Process Selected
+                    {bulkProcessMutation.isPending ? "Processing…" : "Process Selected"}
                   </Button>
-                  <Button size="sm" variant="outline" onClick={handleBulkPay} disabled={bulkPayMutation.isPending}>
+                  <Button size="sm" variant="outline" onClick={handleBulkPay} disabled={bulkSelectionBusy}>
                     <CreditCard className="h-4 w-4 mr-2" />
-                    Mark as Paid
+                    {bulkPayMutation.isPending ? "Marking paid…" : "Mark as Paid"}
                   </Button>
-                  <Button size="sm" variant="outline" onClick={handleBulkEmail} disabled={sendEmailMutation.isPending}>
+                  <Button size="sm" variant="outline" onClick={handleBulkEmail} disabled={bulkSelectionBusy}>
                     <Mail className="h-4 w-4 mr-2" />
-                    Send Emails
+                    {sendEmailMutation.isPending ? "Sending…" : "Send Emails"}
                   </Button>
                 </div>
               )}
 
-              {/* Payroll Table */}
+              {/* Payroll Table — virtualized body for large year/month result sets */}
               <div className="rounded-md border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-12">
-                        <Checkbox
-                          checked={selectedPayrolls.length === filteredPayrolls.length && filteredPayrolls.length > 0}
-                          onCheckedChange={handleSelectAll}
-                        />
-                      </TableHead>
-                      <TableHead>Employee</TableHead>
-                      <TableHead>Department</TableHead>
-                      <TableHead>Period</TableHead>
-                      <TableHead>Base Salary</TableHead>
-                      <TableHead>Allowances</TableHead>
-                      <TableHead>Deductions</TableHead>
-                      <TableHead>Net Salary</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredPayrolls.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={10} className="text-center py-8">
-                          <div className="flex flex-col items-center gap-2">
-                            <FileText className="h-8 w-8 text-muted-foreground" />
-                            <div className="text-muted-foreground">
-                              {payrolls.length === 0 ? (
-                                <div>
-                                  <p className="font-medium">No payrolls found</p>
-                                  <p className="text-sm">Create your first payroll to get started</p>
-                                </div>
-                              ) : (
-                                <div>
-                                  <p className="font-medium">No payrolls match your filters</p>
-                                  <p className="text-sm">
-                                    Try adjusting the year filter (currently: {filterYear}) or other filters
-                                  </p>
-                                  {filterYear !== new Date().getFullYear().toString() && (
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => setFilterYear(new Date().getFullYear().toString())}
-                                      className="mt-2"
-                                    >
-                                      Show Current Year ({new Date().getFullYear()})
-                                    </Button>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </TableCell>
+                <div
+                  ref={scrollParentCurrentRef}
+                  className="max-h-[min(70vh,560px)] overflow-auto"
+                >
+                  <table className="w-full min-w-[900px] caption-bottom text-sm">
+                    <TableHeader className="sticky top-0 z-10 bg-background shadow-sm [&_tr]:border-b">
+                      <TableRow className="flex w-full min-w-[900px]">
+                        <TableHead className="flex w-12 shrink-0 items-center">
+                          <Checkbox
+                            checked={selectedPayrolls.length === filteredPayrolls.length && filteredPayrolls.length > 0}
+                            onCheckedChange={handleSelectAll}
+                          />
+                        </TableHead>
+                        <TableHead className="flex min-w-[160px] flex-[1.2] items-center">Employee</TableHead>
+                        <TableHead className="flex min-w-[100px] flex-1 items-center">Department</TableHead>
+                        <TableHead className="flex w-[100px] shrink-0 items-center">Period</TableHead>
+                        <TableHead className="flex w-[96px] shrink-0 items-center">Base Salary</TableHead>
+                        <TableHead className="flex w-[96px] shrink-0 items-center">Allowances</TableHead>
+                        <TableHead className="flex w-[96px] shrink-0 items-center">Deductions</TableHead>
+                        <TableHead className="flex w-[96px] shrink-0 items-center">Net Salary</TableHead>
+                        <TableHead className="flex w-[100px] shrink-0 items-center">Status</TableHead>
+                        <TableHead className="flex w-[120px] shrink-0 items-center">Actions</TableHead>
                       </TableRow>
-                    ) : (
-                      filteredPayrolls.map((payroll: Payroll) => (
-                        <TableRow key={payroll.id}>
-                          <TableCell>
-                            <Checkbox
-                              checked={selectedPayrolls.includes(payroll.id)}
-                              onCheckedChange={(checked) => handleSelectPayroll(payroll.id, checked as boolean)}
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <div>
-                              <div className="font-medium">
-                                {payroll.user?.firstName} {payroll.user?.lastName}
+                    </TableHeader>
+                    <TableBody
+                      className="relative [&_tr]:border-b"
+                      style={{
+                        height: payrollRowVirtualizer.getTotalSize(),
+                        display: 'block',
+                      }}
+                    >
+                      {filteredPayrolls.length === 0 ? (
+                        <TableRow className="flex w-full justify-center py-8">
+                          <TableCell colSpan={10} className="text-center py-8 flex-1">
+                            <div className="flex flex-col items-center gap-2">
+                              <FileText className="h-8 w-8 text-muted-foreground" />
+                              <div className="text-muted-foreground">
+                                {payrolls.length === 0 ? (
+                                  <div>
+                                    <p className="font-medium">No payrolls found</p>
+                                    <p className="text-sm">Create your first payroll to get started</p>
+                                  </div>
+                                ) : (
+                                  <div>
+                                    <p className="font-medium">No payrolls match your filters</p>
+                                    <p className="text-sm">
+                                      Try adjusting the year filter (currently: {filterYear}) or other filters
+                                    </p>
+                                    {filterYear !== new Date().getFullYear().toString() && (
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setFilterYear(new Date().getFullYear().toString())}
+                                        className="mt-2"
+                                      >
+                                        Show Current Year ({new Date().getFullYear()})
+                                      </Button>
+                                    )}
+                                  </div>
+                                )}
                               </div>
-                              <div className="text-sm text-muted-foreground">{payroll.user?.email}</div>
-                            </div>
-                          </TableCell>
-                          <TableCell>{payroll.user?.department?.name || 'No Department'}</TableCell>
-                          <TableCell>
-                            {getMonthName(payroll.month)} {payroll.year}
-                          </TableCell>
-                          <TableCell>{formatCurrency(payroll.baseSalary)}</TableCell>
-                          <TableCell className="text-green-600">{formatCurrency(payroll.allowances)}</TableCell>
-                          <TableCell className="text-red-600">{formatCurrency(payroll.deductions)}</TableCell>
-                          <TableCell className="font-medium">{formatCurrency(payroll.netSalary)}</TableCell>
-                          <TableCell>{getStatusBadge(payroll.status)}</TableCell>
-                          <TableCell>
-                            <div className="flex items-center space-x-2">
-                              <PayrollViewModal payroll={payroll}>
-                                <Button variant="ghost" size="sm">
-                                  <Eye className="h-4 w-4" />
-                                </Button>
-                              </PayrollViewModal>
-                              <Button variant="ghost" size="sm" onClick={() => handleEditPayroll(payroll)}>
-                                <Edit className="h-4 w-4" />
-                              </Button>
-                              <Button 
-                                variant="ghost" 
-                                size="sm" 
-                                className="text-destructive hover:text-destructive"
-                                onClick={() => setPayrollToDelete(payroll)}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
                             </div>
                           </TableCell>
                         </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
+                      ) : (
+                        payrollRowVirtualizer.getVirtualItems().map((virtualRow) => {
+                          const payroll = filteredPayrolls[virtualRow.index]
+                          return (
+                            <TableRow
+                              key={payroll.id}
+                              className="absolute left-0 flex w-full min-w-[900px] border-b"
+                              style={{
+                                transform: `translateY(${virtualRow.start}px)`,
+                                height: virtualRow.size,
+                              }}
+                            >
+                              <TableCell className="flex w-12 shrink-0 items-center">
+                                <Checkbox
+                                  checked={selectedPayrolls.includes(payroll.id)}
+                                  onCheckedChange={(checked) => handleSelectPayroll(payroll.id, checked as boolean)}
+                                />
+                              </TableCell>
+                              <TableCell className="flex min-w-[160px] flex-[1.2] items-center">
+                                <div>
+                                  <div className="font-medium">
+                                    {payroll.user?.firstName} {payroll.user?.lastName}
+                                  </div>
+                                  <div className="text-sm text-muted-foreground">{payroll.user?.email}</div>
+                                </div>
+                              </TableCell>
+                              <TableCell className="flex min-w-[100px] flex-1 items-center">
+                                {payroll.user?.department?.name || 'No Department'}
+                              </TableCell>
+                              <TableCell className="flex w-[100px] shrink-0 items-center whitespace-nowrap">
+                                {getMonthName(payroll.month)} {payroll.year}
+                              </TableCell>
+                              <TableCell className="flex w-[96px] shrink-0 items-center">{formatCurrency(payroll.baseSalary, payroll.currency)}</TableCell>
+                              <TableCell className="flex w-[96px] shrink-0 items-center text-green-600">{formatCurrency(payroll.allowances, payroll.currency)}</TableCell>
+                              <TableCell className="flex w-[96px] shrink-0 items-center text-red-600">{formatCurrency(payroll.deductions, payroll.currency)}</TableCell>
+                              <TableCell className="flex w-[96px] shrink-0 items-center font-medium">{formatCurrency(payroll.netSalary, payroll.currency)}</TableCell>
+                              <TableCell className="flex w-[100px] shrink-0 items-center">{getStatusBadge(payroll.status)}</TableCell>
+                              <TableCell className="flex w-[120px] shrink-0 items-center border-0">
+                                <div className="flex items-center space-x-2">
+                                  <PayrollViewModal payroll={payroll}>
+                                    <Button variant="ghost" size="sm">
+                                      <Eye className="h-4 w-4" />
+                                    </Button>
+                                  </PayrollViewModal>
+                                  <Button variant="ghost" size="sm" onClick={() => handleEditPayroll(payroll)}>
+                                    <Edit className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-destructive hover:text-destructive"
+                                    onClick={() => setPayrollToDelete(payroll)}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          )
+                        })
+                      )}
+                    </TableBody>
+                  </table>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -755,33 +840,57 @@ export function HRPayrollPanel() {
                 <div className="text-center py-8 text-muted-foreground">No payroll records found</div>
               ) : (
                 <div className="rounded-md border">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Employee</TableHead>
-                        <TableHead>Period</TableHead>
-                        <TableHead>Base Salary</TableHead>
-                        <TableHead>Net Salary</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Pay Date</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {[...payrolls].sort((a: Payroll, b: Payroll) => b.year - a.year || b.month - a.month).map((payroll: Payroll) => (
-                        <TableRow key={payroll.id}>
-                          <TableCell>
-                            <div className="font-medium">{payroll.user?.firstName} {payroll.user?.lastName}</div>
-                            <div className="text-sm text-muted-foreground">{payroll.user?.email}</div>
-                          </TableCell>
-                          <TableCell>{getMonthName(payroll.month)} {payroll.year}</TableCell>
-                          <TableCell>{formatCurrency(payroll.baseSalary)}</TableCell>
-                          <TableCell className="font-medium">{formatCurrency(payroll.netSalary)}</TableCell>
-                          <TableCell>{getStatusBadge(payroll.status)}</TableCell>
-                          <TableCell>{payroll.payDate ? new Date(payroll.payDate).toLocaleDateString() : '—'}</TableCell>
+                  <div ref={scrollParentHistoryRef} className="max-h-[min(70vh,560px)] overflow-auto">
+                    <table className="w-full min-w-[640px] caption-bottom text-sm">
+                      <TableHeader className="sticky top-0 z-10 bg-background shadow-sm [&_tr]:border-b">
+                        <TableRow className="flex w-full min-w-[640px]">
+                          <TableHead className="flex min-w-[200px] flex-[1.4]">Employee</TableHead>
+                          <TableHead className="flex w-[120px] shrink-0">Period</TableHead>
+                          <TableHead className="flex w-[100px] shrink-0">Base Salary</TableHead>
+                          <TableHead className="flex w-[100px] shrink-0">Net Salary</TableHead>
+                          <TableHead className="flex w-[100px] shrink-0">Status</TableHead>
+                          <TableHead className="flex w-[110px] shrink-0">Pay Date</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                      </TableHeader>
+                      <TableBody
+                        className="relative [&_tr]:border-b"
+                        style={{
+                          height: historyRowVirtualizer.getTotalSize(),
+                          display: 'block',
+                        }}
+                      >
+                        {historyRowVirtualizer.getVirtualItems().map((virtualRow) => {
+                          const payroll = historyPayrollsSorted[virtualRow.index]
+                          return (
+                            <TableRow
+                              key={payroll.id}
+                              className="absolute left-0 flex w-full min-w-[640px] border-b"
+                              style={{
+                                transform: `translateY(${virtualRow.start}px)`,
+                                height: virtualRow.size,
+                              }}
+                            >
+                              <TableCell className="flex min-w-[200px] flex-[1.4] items-center">
+                                <div>
+                                  <div className="font-medium">{payroll.user?.firstName} {payroll.user?.lastName}</div>
+                                  <div className="text-sm text-muted-foreground">{payroll.user?.email}</div>
+                                </div>
+                              </TableCell>
+                              <TableCell className="flex w-[120px] shrink-0 items-center whitespace-nowrap">
+                                {getMonthName(payroll.month)} {payroll.year}
+                              </TableCell>
+                              <TableCell className="flex w-[100px] shrink-0 items-center">{formatCurrency(payroll.baseSalary, payroll.currency)}</TableCell>
+                              <TableCell className="flex w-[100px] shrink-0 items-center font-medium">{formatCurrency(payroll.netSalary, payroll.currency)}</TableCell>
+                              <TableCell className="flex w-[100px] shrink-0 items-center">{getStatusBadge(payroll.status)}</TableCell>
+                              <TableCell className="flex w-[110px] shrink-0 items-center whitespace-nowrap">
+                                {payroll.payDate ? new Date(payroll.payDate).toLocaleDateString() : '—'}
+                              </TableCell>
+                            </TableRow>
+                          )
+                        })}
+                      </TableBody>
+                    </table>
+                  </div>
                 </div>
               )}
             </CardContent>

@@ -426,6 +426,7 @@ model User {
   employmentType          EmploymentType         @default(FULL_TIME)
   jobType                 JobType?               @default(ONSITE)
   workingHours            Int?                   @default(40)
+  currency                String                 @default("USD")
   basicSalary             Decimal?               @db.Decimal(10, 2)
   salary                  Decimal?               @db.Decimal(10, 2)
   emergencyContactName     String?
@@ -506,6 +507,8 @@ model User {
   benefitEnrollments    BenefitEnrollment[]
   hiredApplications     JobApplication[]     @relation("ApplicationHiredUser")
   pushSubscriptions     PushSubscription[]
+  leaveDelegationsAsManager  LeaveApprovalDelegation[] @relation("LeaveDelegationManager")
+  leaveDelegationsAsDelegate LeaveApprovalDelegation[] @relation("LeaveDelegationDelegate")
   department              Department?            @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   manager                 User?                  @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
   subordinates            User[]                 @relation("UserManager")
@@ -786,9 +789,16 @@ model LeaveRequest {
   leaveTypeId       String
   reason            String
   status            LeaveStatus @default(PENDING)
-  daysRequested     Decimal     @db.Decimal(4, 1)
+  daysRequested     Decimal     @db.Decimal(5, 2)
   isHalfDay         Boolean     @default(false)
   halfDayType       String?
+  // Sub-day leave: unit DAY uses dayPortion (0.25/0.5/0.75/1); unit HOUR uses hours.
+  unit              String      @default("DAY")
+  dayPortion        Decimal?    @db.Decimal(3, 2)
+  hours             Decimal?    @db.Decimal(5, 2)
+  attachmentUrl     String?
+  attachmentName    String?
+  cancelledAt       DateTime?
   managerApprovedBy String?
   managerApprovedAt DateTime?
   managerComments   String?
@@ -821,9 +831,9 @@ model EmployeeLeaveBalance {
   userId        String
   leaveTypeId   String
   year          Int
-  totalDays     Decimal   @db.Decimal(5, 1)
-  usedDays      Decimal   @default(0) @db.Decimal(5, 1)
-  remainingDays Decimal   @db.Decimal(5, 1)
+  totalDays     Decimal   @db.Decimal(6, 2)
+  usedDays      Decimal   @default(0) @db.Decimal(6, 2)
+  remainingDays Decimal   @db.Decimal(6, 2)
   isActive      Boolean   @default(true)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -834,6 +844,24 @@ model EmployeeLeaveBalance {
   @@index([year])
   @@index([userId, year])
   @@map("employee_leave_balances")
+}
+
+/// A manager delegates leave-approval authority to another user, optionally for a date window (out-of-office).
+model LeaveApprovalDelegation {
+  id         String    @id @default(uuid())
+  managerId  String
+  delegateId String
+  startDate  DateTime?
+  endDate    DateTime?
+  isActive   Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  manager    User      @relation("LeaveDelegationManager", fields: [managerId], references: [id], onDelete: Cascade)
+  delegate   User      @relation("LeaveDelegationDelegate", fields: [delegateId], references: [id], onDelete: Cascade)
+
+  @@index([managerId])
+  @@index([delegateId])
+  @@map("leave_approval_delegations")
 }
 
 model LeaveEncashment {
@@ -896,6 +924,7 @@ model Payroll {
   deductions  Decimal       @default(0) @db.Decimal(10, 2)
   netSalary   Decimal       @db.Decimal(10, 2)
   status      PayrollStatus @default(PENDING)
+  currency    String        @default("USD")
   payDate     DateTime?
   processedAt DateTime?
   payslipUrl  String?

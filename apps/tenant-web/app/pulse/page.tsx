@@ -117,13 +117,13 @@ function PulseContent() {
   }
 
   return (
-    <div className="container max-w-3xl py-8 space-y-8">
+    <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-          <Activity className="h-7 w-7 text-primary" />
+        <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
+          <Activity className="h-5 w-5 text-primary" />
           Team pulse &amp; eNPS
         </h1>
-        <p className="text-sm text-muted-foreground mt-1">
+        <p className="text-sm text-muted-foreground mt-0.5">
           Quick org-wide check-in. eNPS aggregates scores; optional comments may be read by HR for context.
         </p>
       </div>

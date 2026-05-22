@@ -1,7 +1,7 @@
 import { PrismaClient, Prisma, LeaveStatus, type LeaveRequest } from '@prisma/tenant-client';
 import type { ApiResponse, PaginatedResponse } from '../types';
 import { NotificationService } from './notificationService';
-import { calculateDaysRequested, getPublicHolidaysInRange } from './leaveComputation';
+import { getPublicHolidaysInRange, resolveLeaveDuration } from './leaveComputation';
 import {
   fetchLeaveApprovalPolicy,
   getApprovalStages,
@@ -13,6 +13,8 @@ import {
 const notificationService = new NotificationService();
 
 
+export type LeaveUnit = 'DAY' | 'HOUR';
+
 export interface CreateLeaveRequestData {
   userId: string;
   startDate: Date;
@@ -21,6 +23,13 @@ export interface CreateLeaveRequestData {
   reason: string;
   isHalfDay?: boolean;
   halfDayType?: 'first_half' | 'second_half';
+  unit?: LeaveUnit;
+  /** Fraction of a working day for partial-day leave: 0.25 | 0.5 | 0.75. */
+  dayPortion?: number;
+  /** Hours requested when unit = HOUR. */
+  hours?: number;
+  attachmentUrl?: string;
+  attachmentName?: string;
 }
 
 export interface UpdateLeaveRequestData {
@@ -30,6 +39,11 @@ export interface UpdateLeaveRequestData {
   reason?: string;
   isHalfDay?: boolean;
   halfDayType?: 'first_half' | 'second_half';
+  unit?: LeaveUnit;
+  dayPortion?: number;
+  hours?: number;
+  attachmentUrl?: string;
+  attachmentName?: string;
 }
 
 export interface LeaveFilters {
@@ -74,41 +88,26 @@ export class LeaveService {
         };
       }
 
-      // Half-day must span exactly one calendar day
-      const startDay = new Date(data.startDate);
-      const endDay = new Date(data.endDate);
-      if (data.isHalfDay) {
-        if (
-          startDay.getFullYear() !== endDay.getFullYear() ||
-          startDay.getMonth() !== endDay.getMonth() ||
-          startDay.getDate() !== endDay.getDate()
-        ) {
-          return {
-            success: false,
-            message: 'Half-day leave must start and end on the same calendar day',
-          };
-        }
-      }
-
       const publicHolidays = await getPublicHolidaysInRange(data.startDate, data.endDate, db);
-      if (data.isHalfDay && publicHolidays.length > 0) {
-        return {
-          success: false,
-          message: `Half-day leave cannot fall on a public holiday: ${publicHolidays.map((h: { name: string }) => h.name).join(', ')}`,
-        };
-      }
+      const rules = await db.attendanceRules.findFirst({ select: { workingHoursPerDay: true } });
 
-      let daysRequested = calculateDaysRequested(data.startDate, data.endDate, data.isHalfDay);
-      if (!data.isHalfDay && publicHolidays.length > 0) {
-        const chargeable = daysRequested - publicHolidays.length;
-        if (chargeable < 1) {
-          return {
-            success: false,
-            message: 'No chargeable leave days remain after excluding public holidays in this range',
-          };
-        }
-        daysRequested = chargeable;
+      // Resolve chargeable days for full / partial / hourly leave (+ holiday rules).
+      const duration = resolveLeaveDuration(
+        {
+          startDate: data.startDate,
+          endDate: data.endDate,
+          unit: data.unit,
+          isHalfDay: data.isHalfDay,
+          dayPortion: data.dayPortion,
+          hours: data.hours,
+        },
+        { workingHoursPerDay: Number(rules?.workingHoursPerDay) || 8, publicHolidayCount: publicHolidays.length },
+      );
+      if (!duration.ok) {
+        return { success: false, message: duration.message ?? 'Invalid leave duration' };
       }
+      const daysRequested = duration.daysRequested;
+
       const overlappingLeave = await db.leaveRequest.findFirst({
         where: {
           userId: data.userId,
@@ -149,8 +148,13 @@ export class LeaveService {
           leaveTypeId: data.leaveTypeId,
           reason: data.reason,
           daysRequested,
-          isHalfDay: data.isHalfDay || false,
-          halfDayType: data.halfDayType,
+          isHalfDay: duration.isHalfDay,
+          halfDayType: duration.isHalfDay ? data.halfDayType : null,
+          unit: duration.unit,
+          dayPortion: duration.dayPortion,
+          hours: duration.hours,
+          attachmentUrl: data.attachmentUrl,
+          attachmentName: data.attachmentName,
           status: 'PENDING'
         },
         include: {
@@ -607,39 +611,25 @@ export class LeaveService {
       const effectiveStart = data.startDate ?? existingLeave.startDate;
       const effectiveEnd = data.endDate ?? existingLeave.endDate;
       const effectiveLeaveTypeId = data.leaveTypeId ?? existingLeave.leaveTypeId;
-      const effectiveIsHalfDay = data.isHalfDay ?? existingLeave.isHalfDay;
-
-      if (effectiveEnd < effectiveStart) {
-        return { success: false, message: 'End date must not be before start date' };
-      }
-
-      if (effectiveIsHalfDay) {
-        const s = new Date(effectiveStart);
-        const e = new Date(effectiveEnd);
-        if (s.getFullYear() !== e.getFullYear() || s.getMonth() !== e.getMonth() || s.getDate() !== e.getDate()) {
-          return { success: false, message: 'Half-day leave must start and end on the same calendar day' };
-        }
-      }
 
       const publicHolidays = await getPublicHolidaysInRange(effectiveStart, effectiveEnd, db);
-      if (effectiveIsHalfDay && publicHolidays.length > 0) {
-        return {
-          success: false,
-          message: `Half-day leave cannot fall on a public holiday: ${publicHolidays.map((h) => h.name).join(', ')}`,
-        };
-      }
+      const rules = await db.attendanceRules.findFirst({ select: { workingHoursPerDay: true } });
 
-      let daysRequested = calculateDaysRequested(effectiveStart, effectiveEnd, effectiveIsHalfDay);
-      if (!effectiveIsHalfDay && publicHolidays.length > 0) {
-        const chargeable = daysRequested - publicHolidays.length;
-        if (chargeable < 1) {
-          return {
-            success: false,
-            message: 'No chargeable leave days remain after excluding public holidays in this range',
-          };
-        }
-        daysRequested = chargeable;
+      const duration = resolveLeaveDuration(
+        {
+          startDate: effectiveStart,
+          endDate: effectiveEnd,
+          unit: data.unit ?? (existingLeave.unit as 'DAY' | 'HOUR'),
+          isHalfDay: data.isHalfDay ?? existingLeave.isHalfDay,
+          dayPortion: data.dayPortion ?? (existingLeave.dayPortion != null ? Number(existingLeave.dayPortion) : undefined),
+          hours: data.hours ?? (existingLeave.hours != null ? Number(existingLeave.hours) : undefined),
+        },
+        { workingHoursPerDay: Number(rules?.workingHoursPerDay) || 8, publicHolidayCount: publicHolidays.length },
+      );
+      if (!duration.ok) {
+        return { success: false, message: duration.message ?? 'Invalid leave duration' };
       }
+      const daysRequested = duration.daysRequested;
 
       // Reject edits that overlap another active request (ignoring this one).
       const overlapping = await db.leaveRequest.findFirst({
@@ -667,8 +657,13 @@ export class LeaveService {
         endDate: effectiveEnd,
         ...(data.leaveTypeId && { leaveTypeId: data.leaveTypeId }),
         ...(data.reason && { reason: data.reason }),
-        isHalfDay: effectiveIsHalfDay,
-        ...(data.halfDayType && { halfDayType: data.halfDayType }),
+        isHalfDay: duration.isHalfDay,
+        halfDayType: duration.isHalfDay ? (data.halfDayType ?? existingLeave.halfDayType) : null,
+        unit: duration.unit,
+        dayPortion: duration.dayPortion,
+        hours: duration.hours,
+        ...(data.attachmentUrl !== undefined && { attachmentUrl: data.attachmentUrl || null }),
+        ...(data.attachmentName !== undefined && { attachmentName: data.attachmentName || null }),
         daysRequested,
       };
 
@@ -711,40 +706,50 @@ export class LeaveService {
   ): Promise<ApiResponse<null>> {
     try {
       const leaveRequest = await db.leaveRequest.findFirst({
-        where: {
-          id: leaveRequestId,
-          userId,
-          status: {
-            in: ['PENDING', 'MANAGER_APPROVED', 'HR_APPROVED']
-          }
-        }
+        where: { id: leaveRequestId, userId },
+        select: { id: true, status: true, startDate: true, leaveTypeId: true, daysRequested: true },
       });
 
       if (!leaveRequest) {
-        const existing = await db.leaveRequest.findFirst({
-          where: { id: leaveRequestId, userId },
-          select: { status: true }
-        });
-
-        if (existing) {
-          return {
-            success: false,
-            message: `Cannot cancel leave request in ${existing.status} status`
-          };
-        }
-
-        return {
-          success: false,
-          message: 'Leave request not found or cannot be cancelled'
-        };
+        return { success: false, message: 'Leave request not found or cannot be cancelled' };
       }
 
-      await db.leaveRequest.update({
-        where: { id: leaveRequestId },
-        data: {
-          status: 'CANCELLED',
-          ...(reason && { rejectionReason: reason }),
-          updatedAt: new Date()
+      if (leaveRequest.status === 'CANCELLED' || leaveRequest.status === 'REJECTED') {
+        return { success: false, message: `Cannot cancel leave request in ${leaveRequest.status} status` };
+      }
+
+      // A fully APPROVED request can still be cancelled by the employee, but only
+      // before it starts — and its deducted balance is restored.
+      const isApproved = leaveRequest.status === 'APPROVED';
+      if (isApproved) {
+        const startsInFuture = new Date(leaveRequest.startDate).getTime() > Date.now();
+        if (!startsInFuture) {
+          return {
+            success: false,
+            message: 'Approved leave can only be cancelled before it starts. Contact an admin to remove past leave.',
+          };
+        }
+      }
+
+      await db.$transaction(async (tx) => {
+        await tx.leaveRequest.update({
+          where: { id: leaveRequestId },
+          data: {
+            status: 'CANCELLED',
+            cancelledAt: new Date(),
+            ...(reason && { rejectionReason: reason }),
+          },
+        });
+
+        // Only APPROVED leave had its balance deducted, so only it gets restored.
+        if (isApproved) {
+          await this.updateEmployeeLeaveBalance(
+            userId,
+            leaveRequest.leaveTypeId,
+            leaveRequest.daysRequested,
+            'restore',
+            tx as unknown as PrismaClient,
+          );
         }
       });
 
@@ -760,6 +765,71 @@ export class LeaveService {
         error: error instanceof Error ? error.message : 'Unknown error'
       };
     }
+  }
+
+  // ── Manager approval delegation ────────────────────────────────────────────
+
+  /** Is `delegateId` currently authorized to act for `managerId` (active + in window)? */
+  private async isActiveDelegate(managerId: string, delegateId: string, db: PrismaClient): Promise<boolean> {
+    const now = new Date();
+    const found = await db.leaveApprovalDelegation.findFirst({
+      where: {
+        managerId,
+        delegateId,
+        isActive: true,
+        AND: [
+          { OR: [{ startDate: null }, { startDate: { lte: now } }] },
+          { OR: [{ endDate: null }, { endDate: { gte: now } }] },
+        ],
+      },
+      select: { id: true },
+    });
+    return Boolean(found);
+  }
+
+  async listDelegations(managerId: string, db: PrismaClient): Promise<ApiResponse<any[]>> {
+    const rows = await db.leaveApprovalDelegation.findMany({
+      where: { managerId },
+      include: { delegate: { select: { id: true, firstName: true, lastName: true, email: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+    return { success: true, message: 'Delegations retrieved', data: rows };
+  }
+
+  async createDelegation(
+    managerId: string,
+    delegateId: string,
+    startDate: Date | undefined,
+    endDate: Date | undefined,
+    db: PrismaClient,
+  ): Promise<ApiResponse<any>> {
+    if (!delegateId || delegateId === managerId) {
+      return { success: false, message: 'Choose a different teammate to delegate approvals to' };
+    }
+    if (startDate && endDate && endDate < startDate) {
+      return { success: false, message: 'End date must not be before start date' };
+    }
+    const delegate = await db.user.findFirst({ where: { id: delegateId, isActive: true }, select: { id: true } });
+    if (!delegate) {
+      return { success: false, message: 'Delegate not found or inactive' };
+    }
+    const created = await db.leaveApprovalDelegation.create({
+      data: { managerId, delegateId, startDate: startDate ?? null, endDate: endDate ?? null, isActive: true },
+      include: { delegate: { select: { id: true, firstName: true, lastName: true, email: true } } },
+    });
+    return { success: true, message: 'Delegate added', data: created };
+  }
+
+  async deleteDelegation(managerId: string, delegationId: string, db: PrismaClient): Promise<ApiResponse<null>> {
+    const existing = await db.leaveApprovalDelegation.findFirst({
+      where: { id: delegationId, managerId },
+      select: { id: true },
+    });
+    if (!existing) {
+      return { success: false, message: 'Delegation not found' };
+    }
+    await db.leaveApprovalDelegation.delete({ where: { id: delegationId } });
+    return { success: true, message: 'Delegate removed' };
   }
 
   async deleteLeaveRequest(
@@ -848,7 +918,15 @@ export class LeaveService {
         };
       }
 
-      if (approverRole === 'MANAGER' && leaveRequest.user.managerId !== approverId) {
+      // Resolve the capacity the approver acts in. A designated delegate of the
+      // employee's manager acts at the MANAGER stage on the manager's behalf.
+      const employeeManagerId = leaveRequest.user.managerId;
+      const isActualManager = Boolean(employeeManagerId) && approverId === employeeManagerId;
+      const isDelegate = Boolean(employeeManagerId) && !isActualManager
+        && await this.isActiveDelegate(employeeManagerId!, approverId, db);
+      const effectiveRole = isDelegate ? 'MANAGER' : approverRole;
+
+      if (effectiveRole === 'MANAGER' && !isActualManager && !isDelegate) {
         return {
           success: false,
           message: 'Managers can only approve leave for their direct reports',
@@ -861,7 +939,7 @@ export class LeaveService {
       const employeeHasManager = Boolean(leaveRequest.user.managerId);
       const canApprove = canApproveAtLevel(
         leaveRequest.status,
-        approverRole,
+        effectiveRole,
         employeeHasManager,
         approvalPolicy,
       );
@@ -875,23 +953,23 @@ export class LeaveService {
       // Determine next status and update fields
       const nextStatus = getNextApprovalStatus(
         leaveRequest.status,
-        approverRole,
+        effectiveRole,
         employeeHasManager,
         approvalPolicy,
       );
       const updateData: Prisma.LeaveRequestUpdateInput = {
         status: nextStatus,
-        ...(approverRole === 'MANAGER' && {
+        ...(effectiveRole === 'MANAGER' && {
           managerApprovedBy: approverId,
           managerApprovedAt: new Date(),
           managerComments: approvalData.comments
         }),
-        ...(approverRole === 'HR' && {
+        ...(effectiveRole === 'HR' && {
           hrApprovedBy: approverId,
           hrApprovedAt: new Date(),
           hrComments: approvalData.comments
         }),
-        ...(approverRole === 'ADMIN' && {
+        ...(effectiveRole === 'ADMIN' && {
           adminApprovedBy: approverId,
           adminApprovedAt: new Date(),
           adminComments: approvalData.comments
@@ -1035,7 +1113,14 @@ export class LeaveService {
         };
       }
 
-      if (rejectorRole === 'MANAGER' && leaveRequest.user.managerId !== rejectorId) {
+      // A delegate of the employee's manager acts at the MANAGER stage.
+      const employeeManagerId = leaveRequest.user.managerId;
+      const isActualManager = Boolean(employeeManagerId) && rejectorId === employeeManagerId;
+      const isDelegate = Boolean(employeeManagerId) && !isActualManager
+        && await this.isActiveDelegate(employeeManagerId!, rejectorId, db);
+      const effectiveRole = isDelegate ? 'MANAGER' : rejectorRole;
+
+      if (effectiveRole === 'MANAGER' && !isActualManager && !isDelegate) {
         return {
           success: false,
           message: 'Managers can only reject leave for their direct reports',
@@ -1048,7 +1133,7 @@ export class LeaveService {
       const employeeHasManager = Boolean(leaveRequest.user.managerId);
       const canReject = canRejectAtLevel(
         leaveRequest.status,
-        rejectorRole,
+        effectiveRole,
         employeeHasManager,
         approvalPolicy,
       );

@@ -367,7 +367,7 @@ function OrgChartContent() {
               </p>
             </div>
           )}
-          <div className="space-y-2 max-w-xl">
+          <div className="space-y-2 w-full max-w-none">
             {visibleRoots.map((root) => (
               <OrgTreeNode
                 key={root.id}

@@ -26,6 +26,7 @@ import {
 import { usePayrolls, useSendPayrollEmail } from "@/lib/hooks/use-payroll"
 import { useUser } from "@/lib/stores/auth-store"
 import { PayrollViewModal } from "./payroll-view-modal"
+import { usePayrollSettings } from "@/lib/hooks/use-payroll-settings"
 
 interface Payroll {
   id: string
@@ -37,6 +38,7 @@ interface Payroll {
   deductions: number
   netSalary: number
   status: 'PENDING' | 'PROCESSED' | 'PAID'
+  currency?: string
   payDate?: string
   processedAt?: string
   createdAt: string
@@ -64,6 +66,9 @@ export function ManagerPayrollPanel() {
   const [filterStatus, setFilterStatus] = useState("all")
   const [filterMonth, setFilterMonth] = useState("all")
   const [filterYear, setFilterYear] = useState(new Date().getFullYear().toString())
+
+  const { data: settings } = usePayrollSettings()
+  const currency = settings?.currency || 'USD'
 
   const parsedYear = filterYear ? parseInt(filterYear) : undefined
   // Fetch team payrolls (only team members under this manager)
@@ -107,10 +112,10 @@ export function ManagerPayrollPanel() {
     }
   }
 
-  const formatCurrency = (amount: number) => {
+  const formatCurrency = (amount: number, customCurrency?: string) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD'
+      currency: customCurrency || currency
     }).format(amount)
   }
 
@@ -279,10 +284,10 @@ export function ManagerPayrollPanel() {
                           <TableCell>
                             {getMonthName(payroll.month)} {payroll.year}
                           </TableCell>
-                          <TableCell>{formatCurrency(payroll.baseSalary)}</TableCell>
-                          <TableCell className="text-green-600">{formatCurrency(payroll.allowances)}</TableCell>
-                          <TableCell className="text-red-600">{formatCurrency(payroll.deductions)}</TableCell>
-                          <TableCell className="font-medium">{formatCurrency(payroll.netSalary)}</TableCell>
+                           <TableCell>{formatCurrency(payroll.baseSalary, payroll.currency)}</TableCell>
+                           <TableCell className="text-green-600">{formatCurrency(payroll.allowances, payroll.currency)}</TableCell>
+                           <TableCell className="text-red-600">{formatCurrency(payroll.deductions, payroll.currency)}</TableCell>
+                           <TableCell className="font-medium">{formatCurrency(payroll.netSalary, payroll.currency)}</TableCell>
                           <TableCell>{getStatusBadge(payroll.status)}</TableCell>
                           <TableCell>
                             <div className="flex items-center space-x-2">
@@ -333,8 +338,8 @@ export function ManagerPayrollPanel() {
                             <div className="text-sm text-muted-foreground">{payroll.user?.email}</div>
                           </TableCell>
                           <TableCell>{getMonthName(payroll.month)} {payroll.year}</TableCell>
-                          <TableCell>{formatCurrency(payroll.baseSalary)}</TableCell>
-                          <TableCell className="font-medium">{formatCurrency(payroll.netSalary)}</TableCell>
+                           <TableCell>{formatCurrency(payroll.baseSalary, payroll.currency)}</TableCell>
+                           <TableCell className="font-medium">{formatCurrency(payroll.netSalary, payroll.currency)}</TableCell>
                           <TableCell>{getStatusBadge(payroll.status)}</TableCell>
                           <TableCell>{payroll.payDate ? new Date(payroll.payDate).toLocaleDateString() : '—'}</TableCell>
                         </TableRow>

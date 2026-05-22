@@ -715,11 +715,36 @@ class ApiClient {
     reason: string;
     isHalfDay?: boolean;
     halfDayType?: 'first_half' | 'second_half';
+    unit?: 'DAY' | 'HOUR';
+    dayPortion?: number;
+    hours?: number;
+    attachmentUrl?: string;
+    attachmentName?: string;
   }): Promise<ApiResponse<any>> {
     return this.request('/api/leave/requests', {
       method: 'POST',
       body: JSON.stringify(data),
     });
+  }
+
+  // ── Leave approval delegation ──────────────────────────────────────────────
+  async getLeaveDelegations(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/leave/delegations');
+  }
+
+  async createLeaveDelegation(data: {
+    delegateId: string;
+    startDate?: string;
+    endDate?: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/leave/delegations', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteLeaveDelegation(id: string): Promise<ApiResponse<null>> {
+    return this.request(`/api/leave/delegations/${id}`, { method: 'DELETE' });
   }
 
   // Additional attendance endpoints

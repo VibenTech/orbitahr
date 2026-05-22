@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import {
   Sheet,
@@ -29,13 +28,19 @@ import { useOfflineQueue } from "@/hooks/use-offline-queue"
 import { useQuery } from "@tanstack/react-query"
 import { apiClient } from "@/lib/api"
 
+type DurationType = "FULL" | "PARTIAL" | "HOURLY"
+
 interface LeaveFormData {
   startDate: Date | undefined
   endDate: Date | undefined
   type: string
   reason: string
-  isHalfDay: boolean
+  durationType: DurationType
+  dayPortion: string // "0.25" | "0.5" | "0.75"
+  hours: string
   halfDayType: string
+  attachmentUrl: string
+  attachmentName: string
 }
 
 interface LeaveApplicationModalProps {
@@ -68,11 +73,17 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
     endDate: undefined,
     type: "",
     reason: "",
-    isHalfDay: false,
-    halfDayType: "first_half"
+    durationType: "FULL",
+    dayPortion: "0.5",
+    hours: "",
+    halfDayType: "first_half",
+    attachmentUrl: "",
+    attachmentName: "",
   })
 
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [uploading, setUploading] = useState(false)
+  const isSingleDayMode = formData.durationType !== "FULL"
 
   // Use leave types from API or fallback to default
   const availableLeaveTypes = leaveTypes.length > 0 ? leaveTypes.map(type => ({
@@ -93,13 +104,14 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
     { value: "second_half", label: "Second Half (Afternoon)" }
   ]
 
+  // Returns chargeable days; hourly is shown separately as hours.
   const calculateDays = () => {
-    if (!formData.startDate || !formData.endDate) return 0
-    if (formData.isHalfDay) return 0.5
-    
+    if (!formData.startDate) return 0
+    if (formData.durationType === "PARTIAL") return Number(formData.dayPortion)
+    if (formData.durationType === "HOURLY") return 0 // displayed as hours instead
+    if (!formData.endDate) return 0
     const timeDiff = formData.endDate.getTime() - formData.startDate.getTime()
-    const daysDiff = Math.ceil(timeDiff / (1000 * 3600 * 24)) + 1
-    return daysDiff
+    return Math.ceil(timeDiff / (1000 * 3600 * 24)) + 1
   }
 
   const validateForm = () => {
@@ -109,12 +121,22 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
       newErrors.startDate = "Start date is required"
     }
 
-    if (!formData.endDate) {
-      newErrors.endDate = "End date is required"
+    if (formData.durationType === "FULL") {
+      if (!formData.endDate) {
+        newErrors.endDate = "End date is required"
+      }
+      if (formData.startDate && formData.endDate && formData.startDate > formData.endDate) {
+        newErrors.endDate = "End date must be after start date"
+      }
     }
 
-    if (formData.startDate && formData.endDate && formData.startDate > formData.endDate) {
-      newErrors.endDate = "End date must be after start date"
+    if (formData.durationType === "HOURLY") {
+      const h = Number(formData.hours)
+      if (!formData.hours || Number.isNaN(h) || h <= 0) {
+        newErrors.hours = "Enter the number of hours"
+      } else if (h > 24) {
+        newErrors.hours = "Hours cannot exceed 24"
+      }
     }
 
     if (!formData.type) {
@@ -134,8 +156,30 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
   }
 
   const resetForm = () => {
-    setFormData({ startDate: undefined, endDate: undefined, type: "", reason: "", isHalfDay: false, halfDayType: "first_half" })
+    setFormData({
+      startDate: undefined, endDate: undefined, type: "", reason: "",
+      durationType: "FULL", dayPortion: "0.5", hours: "", halfDayType: "first_half",
+      attachmentUrl: "", attachmentName: "",
+    })
     setErrors({})
+  }
+
+  const handleAttachmentChange = async (file: File | undefined) => {
+    if (!file) return
+    setUploading(true)
+    try {
+      const res = await apiClient.uploadFile(file, { category: "documents" })
+      if (res.success && res.data?.url) {
+        setFormData(prev => ({ ...prev, attachmentUrl: res.data!.url, attachmentName: file.name }))
+        toast.success("Attachment uploaded")
+      } else {
+        toast.error(res.message || "Upload failed")
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Upload failed")
+    } finally {
+      setUploading(false)
+    }
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -147,18 +191,24 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
     }
 
     const startDateStr = formData.startDate?.toISOString().split('T')[0] || ''
+    const isPartial = formData.durationType === "PARTIAL"
+    const isHourly = formData.durationType === "HOURLY"
+    const isHalf = isPartial && formData.dayPortion === "0.5"
     const payload = {
       startDate: startDateStr,
-      // Half-day leave must start and end on the same calendar day (backend rule).
-      endDate: formData.isHalfDay
+      // Partial-day & hourly leave must start and end on the same calendar day.
+      endDate: isPartial || isHourly
         ? startDateStr
         : formData.endDate?.toISOString().split('T')[0] || '',
       leaveType: formData.type,
       reason: formData.reason,
-      isHalfDay: formData.isHalfDay,
-      halfDayType: formData.isHalfDay
-        ? (formData.halfDayType as 'first_half' | 'second_half')
-        : undefined,
+      unit: isHourly ? ("HOUR" as const) : ("DAY" as const),
+      isHalfDay: isHalf,
+      halfDayType: isHalf ? (formData.halfDayType as 'first_half' | 'second_half') : undefined,
+      dayPortion: isPartial ? Number(formData.dayPortion) : undefined,
+      hours: isHourly ? Number(formData.hours) : undefined,
+      attachmentUrl: formData.attachmentUrl || undefined,
+      attachmentName: formData.attachmentName || undefined,
     }
 
     // Queue for later if offline — BFF cookies will handle auth on sync
@@ -232,58 +282,113 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
               )}
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="endDate">End Date *</Label>
-              <Input
-                id="endDate"
-                type="date"
-                value={formData.endDate ? formData.endDate.toISOString().split('T')[0] : ''}
-                onChange={(e) => {
-                  const date = e.target.value ? new Date(e.target.value) : undefined
-                  handleDateChange('endDate', date)
-                }}
-                min={formData.startDate ? formData.startDate.toISOString().split('T')[0] : new Date().toISOString().split('T')[0]}
-                aria-invalid={Boolean(errors.endDate) || undefined}
-                aria-describedby={errors.endDate ? 'endDate-error' : undefined}
-              />
-              {errors.endDate && (
-                <p id="endDate-error" role="alert" className="text-sm text-red-500 flex items-center gap-1">
-                  <AlertCircle className="h-3 w-3" />
-                  {errors.endDate}
-                </p>
+            {formData.durationType === "FULL" && (
+              <div className="space-y-2">
+                <Label htmlFor="endDate">End Date *</Label>
+                <Input
+                  id="endDate"
+                  type="date"
+                  value={formData.endDate ? formData.endDate.toISOString().split('T')[0] : ''}
+                  onChange={(e) => {
+                    const date = e.target.value ? new Date(e.target.value) : undefined
+                    handleDateChange('endDate', date)
+                  }}
+                  min={formData.startDate ? formData.startDate.toISOString().split('T')[0] : new Date().toISOString().split('T')[0]}
+                  aria-invalid={Boolean(errors.endDate) || undefined}
+                  aria-describedby={errors.endDate ? 'endDate-error' : undefined}
+                />
+                {errors.endDate && (
+                  <p id="endDate-error" role="alert" className="text-sm text-red-500 flex items-center gap-1">
+                    <AlertCircle className="h-3 w-3" />
+                    {errors.endDate}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Duration type */}
+          <div className="space-y-2">
+            <Label htmlFor="durationType">Duration</Label>
+            <Select
+              value={formData.durationType}
+              onValueChange={(value) => setFormData(prev => ({ ...prev, durationType: value as DurationType }))}
+            >
+              <SelectTrigger id="durationType">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="FULL">Full day(s)</SelectItem>
+                <SelectItem value="PARTIAL">Partial day</SelectItem>
+                <SelectItem value="HOURLY">Hourly</SelectItem>
+              </SelectContent>
+            </Select>
+            {isSingleDayMode && (
+              <p className="text-xs text-muted-foreground">Partial and hourly leave apply to the start date only.</p>
+            )}
+          </div>
+
+          {/* Partial-day portion */}
+          {formData.durationType === "PARTIAL" && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="dayPortion">Portion of day</Label>
+                <Select
+                  value={formData.dayPortion}
+                  onValueChange={(value) => setFormData(prev => ({ ...prev, dayPortion: value }))}
+                >
+                  <SelectTrigger id="dayPortion">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="0.25">Quarter day (0.25)</SelectItem>
+                    <SelectItem value="0.5">Half day (0.5)</SelectItem>
+                    <SelectItem value="0.75">Three-quarter day (0.75)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {formData.dayPortion === "0.5" && (
+                <div className="space-y-2">
+                  <Label htmlFor="halfDayType">Half day timing</Label>
+                  <Select
+                    value={formData.halfDayType}
+                    onValueChange={(value) => setFormData(prev => ({ ...prev, halfDayType: value }))}
+                  >
+                    <SelectTrigger id="halfDayType">
+                      <SelectValue placeholder="Select half day type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {halfDayTypes.map((type) => (
+                        <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               )}
             </div>
-          </div>
+          )}
 
-          {/* Half Day Toggle */}
-          <div className="flex items-center space-x-3 p-3 bg-muted/30 rounded-lg">
-            <Switch
-              id="isHalfDay"
-              checked={formData.isHalfDay}
-              onCheckedChange={(checked) => setFormData(prev => ({ ...prev, isHalfDay: checked }))}
-            />
-            <Label htmlFor="isHalfDay" className="text-sm font-medium">Half Day Leave</Label>
-          </div>
-
-          {/* Half Day Type Selection */}
-          {formData.isHalfDay && (
+          {/* Hourly */}
+          {formData.durationType === "HOURLY" && (
             <div className="space-y-2">
-              <Label htmlFor="halfDayType">Half Day Type</Label>
-              <Select
-                value={formData.halfDayType}
-                onValueChange={(value) => setFormData(prev => ({ ...prev, halfDayType: value }))}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select half day type" />
-                </SelectTrigger>
-                <SelectContent>
-                  {halfDayTypes.map((type) => (
-                    <SelectItem key={type.value} value={type.value}>
-                      {type.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label htmlFor="hours">Hours *</Label>
+              <Input
+                id="hours"
+                type="number"
+                min="0.25"
+                step="0.25"
+                max="24"
+                placeholder="e.g. 2"
+                value={formData.hours}
+                onChange={(e) => setFormData(prev => ({ ...prev, hours: e.target.value }))}
+                aria-invalid={Boolean(errors.hours) || undefined}
+              />
+              {errors.hours && (
+                <p role="alert" className="text-sm text-red-500 flex items-center gap-1">
+                  <AlertCircle className="h-3 w-3" />
+                  {errors.hours}
+                </p>
+              )}
             </div>
           )}
 
@@ -377,14 +482,46 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
             </div>
           </div>
 
+          {/* Attachment */}
+          <div className="space-y-2">
+            <Label htmlFor="attachment">Attachment (optional)</Label>
+            {formData.attachmentUrl ? (
+              <div className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
+                <span className="truncate">{formData.attachmentName}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setFormData(prev => ({ ...prev, attachmentUrl: "", attachmentName: "" }))}
+                >
+                  Remove
+                </Button>
+              </div>
+            ) : (
+              <Input
+                id="attachment"
+                type="file"
+                accept=".pdf,.doc,.docx,image/*"
+                disabled={uploading}
+                onChange={(e) => handleAttachmentChange(e.target.files?.[0])}
+              />
+            )}
+            <p className="text-xs text-muted-foreground">
+              {uploading ? "Uploading…" : "Attach a supporting document (e.g. medical certificate). PDF, Word, or image up to 10 MB."}
+            </p>
+          </div>
+
           {/* Summary */}
           <div className="bg-muted/50 p-3 sm:p-4 rounded-lg space-y-2">
             <h4 className="font-medium text-sm sm:text-base">Leave Summary</h4>
             <div className="flex justify-between items-start">
               <span className="text-sm font-medium">Duration:</span>
               <span className="text-sm text-right break-words">
-                {calculateDays()} day{calculateDays() !== 1 ? 's' : ''}
-                {formData.isHalfDay && ` (${formData.halfDayType === 'first_half' ? 'First Half' : 'Second Half'})`}
+                {formData.durationType === "HOURLY"
+                  ? `${formData.hours || 0} hour${Number(formData.hours) === 1 ? '' : 's'}`
+                  : `${calculateDays()} day${calculateDays() !== 1 ? 's' : ''}`}
+                {formData.durationType === "PARTIAL" && formData.dayPortion === "0.5" &&
+                  ` (${formData.halfDayType === 'first_half' ? 'First Half' : 'Second Half'})`}
               </span>
             </div>
             {formData.startDate && formData.endDate && (

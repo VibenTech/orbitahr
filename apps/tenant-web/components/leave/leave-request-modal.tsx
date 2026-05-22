@@ -85,6 +85,8 @@ interface LeaveRequest {
   managerComments?: string
   hrComments?: string
   adminComments?: string
+  attachmentUrl?: string
+  attachmentName?: string
 }
 
 interface LeaveRequestModalProps {
@@ -363,6 +365,21 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
                   <Label className="text-sm font-medium text-gray-600">Reason</Label>
                   <p className="text-sm bg-gray-50 p-3 rounded-md">{leaveRequest.reason}</p>
                 </div>
+                {leaveRequest.attachmentUrl && (
+                  <div className="md:col-span-2">
+                    <Label className="text-sm font-medium text-gray-600">Attachment</Label>
+                    <p className="text-sm">
+                      <a
+                        href={leaveRequest.attachmentUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary underline"
+                      >
+                        {leaveRequest.attachmentName || 'View attachment'}
+                      </a>
+                    </p>
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>
