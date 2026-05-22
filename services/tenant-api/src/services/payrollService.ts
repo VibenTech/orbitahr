@@ -157,6 +157,26 @@ export class PayrollService {
     db: PrismaClient
   ): Promise<PaginatedResponse<Payroll>> {
     try {
+      // Validate UUIDs to prevent PostgreSQL type exceptions on invalid/truncated inputs
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (
+        (filters.userId && !uuidRegex.test(filters.userId)) ||
+        (filters.departmentId && !uuidRegex.test(filters.departmentId)) ||
+        (filters.managerId && !uuidRegex.test(filters.managerId))
+      ) {
+        return {
+          success: true,
+          message: 'Payrolls retrieved successfully',
+          data: [],
+          pagination: {
+            page,
+            limit,
+            total: 0,
+            totalPages: 0
+          }
+        };
+      }
+
       const where: Prisma.PayrollWhereInput = {};
 
       // Apply filters
@@ -254,11 +274,17 @@ export class PayrollService {
 
   async getPayrollById(payrollId: string, db: PrismaClient): Promise<ApiResponse<Payroll>> {
     try {
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!uuidRegex.test(payrollId)) {
+        return {
+          success: false,
+          message: 'Payroll not found'
+        };
+      }
+
       const payroll = await db.payroll.findFirst({
         where: {
-          id: payrollId,
-          user: {
-          }
+          id: payrollId
         },
         include: {
           user: {
@@ -507,10 +533,7 @@ export class PayrollService {
 
   async getPayrollStats(db: PrismaClient, year?: number): Promise<ApiResponse<any>> {
     try {
-      const where: Prisma.PayrollWhereInput = {
-        user: {
-        }
-      };
+      const where: Prisma.PayrollWhereInput = {};
 
       if (year) {
         where.year = year;

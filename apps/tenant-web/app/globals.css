@@ -82,15 +82,20 @@ html {
   scroll-behavior: smooth;
 }
 
-/* Modal text wrapping fixes - keep words intact */
+/* Dialog/sheet body text — single source of truth.
+   Wrap at word boundaries (never letter-by-letter); long unbroken tokens still
+   wrap via overflow-wrap. white-space is intentionally NOT forced, so utilities
+   like `whitespace-pre-wrap` (formatted notes, job descriptions) keep working.
+   max-width:100% is supplied by the `[role="dialog"] *` rule below.
+   Opt-in aggressive breaking remains available via `.force-wrap-all`. */
 [role="dialog"] .text-wrap,
 [role="dialog"] p,
 [role="dialog"] span,
-[role="dialog"] div {
+[role="dialog"] div,
+[role="dialog"] label {
   word-break: normal !important;
   overflow-wrap: break-word !important;
   hyphens: none !important;
-  white-space: normal !important;
 }
 
 /* Specific fix for dialog descriptions */
@@ -256,19 +261,8 @@ textarea.force-break {
   hyphens: auto !important;
 }
 
-/* Apply to all text content in modals */
-[role="dialog"] .force-wrap-all,
-[role="dialog"] textarea,
-[role="dialog"] input,
-[role="dialog"] p,
-[role="dialog"] span,
-[role="dialog"] div {
-  word-break: break-all !important;
-  overflow-wrap: anywhere !important;
-  white-space: pre-wrap !important;
-  max-width: 100% !important;
-  overflow: hidden !important;
-}
+/* (Dialog/sheet text wrapping is consolidated into the single rule near the top
+   of this file — see "Dialog/sheet body text — single source of truth".) */
 
 /* Task detail modal uses a ClickUp-like two-pane layout; force normal word flow */
 /* so titles/content don't collapse into vertical letter-by-letter wrapping. */
@@ -308,6 +302,22 @@ textarea.force-break {
   --priority-high: #f97316;
   --priority-normal: #3b82f6;
   --priority-low: #6b7280;
+}
+
+/* Dark-mode status/priority tints — lighter so chips/labels stay legible on
+   dark surfaces (these tokens are theme-independent, so a plain .dark override
+   applies across every palette). */
+.dark {
+  --status-todo: #a5a9e0;
+  --status-in-progress: #6fc3e6;
+  --status-review: #e3c068;
+  --status-done: #6fcf74;
+  --status-closed: #9aa3b2;
+
+  --priority-urgent: #f87171;
+  --priority-high: #fb923c;
+  --priority-normal: #60a5fa;
+  --priority-low: #9aa3b2;
 }
 
 @theme inline {

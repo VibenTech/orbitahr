@@ -93,7 +93,7 @@ export function ManagerPayrollPanel() {
 
   // Calculate team stats from all payrolls (not search-filtered subset)
   const teamStats = {
-    totalPayroll: payrolls.reduce((sum: number, payroll: Payroll) => sum + payroll.netSalary, 0),
+    totalPayroll: payrolls.reduce((sum: number, payroll: Payroll) => sum + Number(payroll.netSalary), 0),
     teamSize: new Set(payrolls.map((p: Payroll) => p.userId)).size,
     pendingCount: payrolls.filter((p: Payroll) => p.status === 'PENDING').length,
     paidCount: payrolls.filter((p: Payroll) => p.status === 'PAID').length,

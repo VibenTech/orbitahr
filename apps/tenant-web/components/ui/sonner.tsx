@@ -10,6 +10,10 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
+      // Give messages time to be read and always allow manual dismissal;
+      // sonner also pauses the timer on hover/focus.
+      duration={5000}
+      closeButton
       style={
         {
           "--normal-bg": "var(--popover)",

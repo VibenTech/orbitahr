@@ -57,20 +57,43 @@ export class PayrollController {
         status,
         departmentId,
         managerId,
-        page = 1,
-        limit = 10
+        page,
+        limit
       } = req.query;
+
+      // Safe integer parsers
+      const parseSafeInt = (val: any): number | undefined => {
+        if (val === undefined || val === null || String(val).trim() === '') return undefined;
+        const parsed = parseInt(String(val));
+        return isNaN(parsed) ? undefined : parsed;
+      };
+
+      // Filter sanitization to handle 'all', 'undefined', 'null', or empty strings as no-filter (undefined)
+      const sanitizeFilterString = (val: any): string | undefined => {
+        if (val === undefined || val === null) return undefined;
+        const s = String(val).trim();
+        if (s === '' || s === 'all' || s === 'undefined' || s === 'null') {
+          return undefined;
+        }
+        return s;
+      };
+
+      // Safe pagination fallback
+      const parsedPage = parseSafeInt(page);
+      const parsedLimit = parseSafeInt(limit);
+      const safePage = parsedPage !== undefined && parsedPage > 0 ? parsedPage : 1;
+      const safeLimit = parsedLimit !== undefined && parsedLimit > 0 ? parsedLimit : 10;
 
       // Role-based access control
       const userRole = req.user?.role;
       const currentUserId = req.user?.userId;
 
       let filters: any = {
-        month: month ? parseInt(month as string) : undefined,
-        year: year ? parseInt(year as string) : undefined,
-        status: status as string,
-        departmentId: departmentId as string,
-        managerId: managerId as string
+        month: parseSafeInt(month),
+        year: parseSafeInt(year),
+        status: sanitizeFilterString(status),
+        departmentId: sanitizeFilterString(departmentId),
+        managerId: sanitizeFilterString(managerId)
       };
 
       // Managers can only see their team's payroll
@@ -84,16 +107,16 @@ export class PayrollController {
       }
       // HR and Admin can see all payrolls
       else if (userRole === 'HR' || userRole === 'ADMIN') {
-        // If userId is specified, use it; otherwise show all
-        if (userId) {
-          filters.userId = userId as string;
+        const sanitizedUserId = sanitizeFilterString(userId);
+        if (sanitizedUserId) {
+          filters.userId = sanitizedUserId;
         }
       }
 
       const result = await payrollService.getPayrolls(
         filters,
-        parseInt(page as string),
-        parseInt(limit as string),
+        safePage,
+        safeLimit,
         getDb(req)
       );
 

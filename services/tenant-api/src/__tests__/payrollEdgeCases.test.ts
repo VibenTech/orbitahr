@@ -197,3 +197,23 @@ describe('PayrollService.bulkPayPayrolls — count 0', () => {
     expect(result.message).toMatch(/no payrolls/i);
   });
 });
+
+// ── UUID validation edge cases ────────────────────────────────────────────────
+
+describe('PayrollService — UUID validation edge cases', () => {
+  it('getPayrolls returns empty list when filters contain invalid UUIDs', async () => {
+    const db = makeDb();
+    const result = await service.getPayrolls({ userId: 'invalid-uuid-format' }, 1, 10, db);
+    expect(result.success).toBe(true);
+    expect(result.data).toEqual([]);
+    expect(result.pagination?.total).toBe(0);
+  });
+
+  it('getPayrollById returns not found when payrollId is invalid UUID', async () => {
+    const db = makeDb();
+    const result = await service.getPayrollById('invalid-uuid-format', db);
+    expect(result.success).toBe(false);
+    expect(result.message).toMatch(/not found/i);
+  });
+});
+
