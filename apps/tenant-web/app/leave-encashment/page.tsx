@@ -266,18 +266,20 @@ function RequestEncashmentSheet({ open, onOpenChange, leaveTypes, balances, onSu
 
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
-      <SheetContent className="sm:max-w-md overflow-y-auto">
-        <SheetHeader>
-          <SheetTitle>Request Leave Encashment</SheetTitle>
-          <SheetDescription>Convert unused leave days to cash compensation.</SheetDescription>
+      <SheetContent className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
+        <SheetHeader className="shrink-0 border-b px-6 py-5">
+          <SheetTitle className="text-xl sm:text-2xl">Request Leave Encashment</SheetTitle>
+          <SheetDescription>
+            Convert unused leave days to cash compensation.
+          </SheetDescription>
         </SheetHeader>
 
-        <div className="space-y-5 py-6">
+        <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* Leave type */}
           <div className="space-y-1.5">
-            <Label>Leave Type</Label>
+            <Label className="text-sm font-medium">Leave Type</Label>
             <Select value={leaveTypeId} onValueChange={(v) => { setLeaveTypeId(v); setDays("") }}>
-              <SelectTrigger>
+              <SelectTrigger className="h-11">
                 <SelectValue placeholder="Select a leave type…" />
               </SelectTrigger>
               <SelectContent>
@@ -286,59 +288,69 @@ function RequestEncashmentSheet({ open, onOpenChange, leaveTypes, balances, onSu
                   const remaining = bal?.remainingDays ?? 0
                   return (
                     <SelectItem key={lt.id} value={lt.id} disabled={remaining < 1}>
-                      <span>{lt.name}</span>
-                      <span className="ml-2 text-xs text-muted-foreground">
-                        ({remaining} day{remaining !== 1 ? "s" : ""} remaining)
-                      </span>
+                      <div className="flex flex-col py-0.5">
+                        <span className="font-medium">{lt.name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {remaining} day{remaining !== 1 ? "s" : ""} available
+                        </span>
+                      </div>
                     </SelectItem>
                   )
                 })}
               </SelectContent>
             </Select>
             {selectedBalance && (
-              <p className="text-xs text-muted-foreground">
-                Remaining balance: <span className="font-medium text-foreground">{selectedBalance.remainingDays} day(s)</span>
+              <p className="text-[13px] text-muted-foreground flex items-center gap-1.5 mt-1.5">
+                <div className="h-1 w-1 rounded-full bg-primary" />
+                Remaining balance: <span className="font-semibold text-foreground">{selectedBalance.remainingDays} day(s)</span>
               </p>
             )}
           </div>
 
-          {/* Days to encash */}
-          <div className="space-y-1.5">
-            <Label htmlFor="enc-days">Days to Encash</Label>
-            <Input
-              id="enc-days"
-              type="number"
-              min={1}
-              max={maxDays}
-              placeholder={`1 – ${maxDays}`}
-              value={days}
-              onChange={(e) => setDays(e.target.value)}
-              disabled={!leaveTypeId}
-            />
-            {days !== "" && parsedDays > maxDays && (
-              <p className="text-xs text-red-600">Cannot exceed remaining balance ({maxDays} day(s)).</p>
-            )}
-          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            {/* Days to encash */}
+            <div className="space-y-1.5">
+              <Label htmlFor="enc-days" className="text-sm font-medium">Days to Encash</Label>
+              <Input
+                id="enc-days"
+                type="number"
+                min={1}
+                max={maxDays}
+                placeholder={`1 – ${maxDays}`}
+                value={days}
+                onChange={(e) => setDays(e.target.value)}
+                disabled={!leaveTypeId}
+                className="h-11"
+              />
+              {days !== "" && parsedDays > maxDays && (
+                <p className="text-xs text-red-600 font-medium mt-1">Cannot exceed remaining balance ({maxDays} day(s)).</p>
+              )}
+            </div>
 
-          {/* Amount per day */}
-          <div className="space-y-1.5">
-            <Label htmlFor="enc-amount">Amount per Day ($)</Label>
-            <Input
-              id="enc-amount"
-              type="number"
-              min={0}
-              step={0.01}
-              placeholder="e.g. 150.00"
-              value={amountPerDay}
-              onChange={(e) => setAmountPerDay(e.target.value)}
-            />
+            {/* Amount per day */}
+            <div className="space-y-1.5">
+              <Label htmlFor="enc-amount" className="text-sm font-medium">Amount per Day ($)</Label>
+              <Input
+                id="enc-amount"
+                type="number"
+                min={0}
+                step={0.01}
+                placeholder="e.g. 150.00"
+                value={amountPerDay}
+                onChange={(e) => setAmountPerDay(e.target.value)}
+                className="h-11"
+              />
+            </div>
           </div>
 
           {/* Computed total */}
           {parsedDays > 0 && parsedAmt > 0 && (
-            <div className="rounded-lg border border-border bg-muted/40 px-4 py-3 flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">Estimated Total</span>
-              <span className="text-lg font-bold">
+            <div className="rounded-xl border border-primary/10 bg-primary/5 px-5 py-4 flex items-center justify-between shadow-sm">
+              <div className="space-y-0.5">
+                <span className="text-xs font-semibold uppercase tracking-wider text-primary/70">Estimated Total</span>
+                <p className="text-xs text-muted-foreground">Calculated based on {parsedDays} days at ${parsedAmt.toFixed(2)}/day</p>
+              </div>
+              <span className="text-2xl font-bold text-primary">
                 ${total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             </div>
@@ -346,22 +358,27 @@ function RequestEncashmentSheet({ open, onOpenChange, leaveTypes, balances, onSu
 
           {/* Notes */}
           <div className="space-y-1.5">
-            <Label htmlFor="enc-notes">Notes <span className="text-muted-foreground font-normal">(optional)</span></Label>
+            <Label htmlFor="enc-notes" className="text-sm font-medium">Notes <span className="text-muted-foreground font-normal ml-1">(optional)</span></Label>
             <Textarea
               id="enc-notes"
-              placeholder="Additional context…"
+              placeholder="Provide any additional context for your request…"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              rows={3}
+              rows={4}
+              className="resize-none"
             />
           </div>
         </div>
 
-        <SheetFooter className="flex gap-2">
-          <Button variant="outline" onClick={() => handleOpenChange(false)}>Cancel</Button>
-          <Button onClick={handleSubmit} disabled={isPending}>
-            {isPending ? "Submitting…" : "Submit Request"}
-          </Button>
+        <SheetFooter className="mt-auto border-t p-6">
+          <div className="flex w-full items-center justify-between gap-4">
+            <Button variant="ghost" onClick={() => handleOpenChange(false)} type="button">
+              Cancel
+            </Button>
+            <Button onClick={handleSubmit} disabled={isPending} className="px-8 h-11">
+              {isPending ? "Submitting…" : "Submit Request"}
+            </Button>
+          </div>
         </SheetFooter>
       </SheetContent>
     </Sheet>
