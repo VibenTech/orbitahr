@@ -2,6 +2,8 @@
 
 import { useState, useRef, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
+import { StatCardsSkeleton } from "@/components/ui/skeletons"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
@@ -334,11 +336,13 @@ export default function CheckInPage() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center space-y-4">
-          <RefreshCw className="h-8 w-8 animate-spin mx-auto" />
-          <p className="text-muted-foreground">Loading attendance status...</p>
+      <div className="space-y-6 py-2">
+        <div className="rounded-xl border border-border p-6 space-y-4">
+          <Skeleton className="h-6 w-48" />
+          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-10 w-full" />
         </div>
+        <StatCardsSkeleton count={3} />
       </div>
     )
   }
@@ -823,9 +827,10 @@ export default function CheckInPage() {
             </CardHeader>
             <CardContent className="space-y-2 text-sm text-muted-foreground">
               {rulesLoading ? (
-                <div className="text-center py-4">
-                  <RefreshCw className="h-4 w-4 animate-spin mx-auto mb-2" />
-                  <p>Loading rules...</p>
+                <div className="space-y-2 py-1">
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-5/6" />
+                  <Skeleton className="h-4 w-2/3" />
                 </div>
               ) : rulesError ? (
                 <div className="text-center py-4">

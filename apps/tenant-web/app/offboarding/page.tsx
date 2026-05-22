@@ -32,7 +32,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { ListPageSkeleton } from "@/components/ui/skeletons"
 import {
   UserX,
   Plus,
@@ -287,7 +287,7 @@ function ProcessDetail({
 
       {/* Exit interview sheet */}
       <Sheet open={exitOpen} onOpenChange={setExitOpen}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-lg">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-lg">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>Exit Interview</SheetTitle>
             <SheetDescription>Record responses and an overall rating for this exit interview.</SheetDescription>
@@ -446,11 +446,7 @@ function OffboardingContent() {
   const selected = processes.find((p) => p.id === selectedId)
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <BrandSpinner />
-      </div>
-    )
+    return <ListPageSkeleton stats={false} rows={6} cols={4} />
   }
 
   return (
@@ -572,7 +568,7 @@ function OffboardingContent() {
           if (!open) setForm({ userId: "", reason: "", lastWorkingDate: "", notes: "" })
         }}
       >
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>Initiate Offboarding</SheetTitle>
             <SheetDescription>

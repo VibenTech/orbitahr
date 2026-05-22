@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { ListPageSkeleton } from "@/components/ui/skeletons"
 import {
   DollarSign,
   Users,
@@ -128,14 +128,7 @@ export function ManagerPayrollPanel() {
   }
 
   if (payrollsLoading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-center">
-          <BrandSpinner />
-          <p className="mt-2 text-muted-foreground">Loading team payroll data...</p>
-        </div>
-      </div>
-    )
+    return <ListPageSkeleton statCount={4} rows={6} cols={5} />
   }
 
   return (

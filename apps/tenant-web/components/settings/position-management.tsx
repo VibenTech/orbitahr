@@ -469,7 +469,7 @@ export function PositionManagement({ positions, departments, loading }: Position
 
       {/* Add position sheet */}
       <Sheet open={showCreate} onOpenChange={setShowCreate}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-2xl">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>Add New Position</SheetTitle>
             <SheetDescription>Define the job title, role family, and exact permissions.</SheetDescription>
@@ -503,7 +503,7 @@ export function PositionManagement({ positions, departments, loading }: Position
 
       {/* Edit position sheet */}
       <Sheet open={!!editingPosition} onOpenChange={(open) => { if (!open) setEditingPosition(null) }}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-2xl">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>Edit Position</SheetTitle>
             <SheetDescription>Update role, department, and permissions for this position.</SheetDescription>

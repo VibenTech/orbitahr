@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
-import { BrandSpinner } from '@/components/ui/brand-spinner'
+import { DetailPageSkeleton } from '@/components/ui/skeletons'
 import { 
   CheckCircle, 
   XCircle, 
@@ -128,12 +128,7 @@ export default function TestAttemptPage() {
   if (loading) {
     return (
       <div className="container mx-auto p-6">
-        <div className="flex items-center justify-center h-64">
-          <div className="text-center">
-            <BrandSpinner />
-            <p className="text-muted-foreground">Loading test results...</p>
-          </div>
-        </div>
+        <DetailPageSkeleton />
       </div>
     )
   }

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import { use } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { PageHeaderSkeleton, StatCardsSkeleton, CardGridSkeleton } from "@/components/ui/skeletons"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -257,8 +258,10 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64 text-muted-foreground">
-        Loading...
+      <div className="space-y-6">
+        <PageHeaderSkeleton />
+        <StatCardsSkeleton count={3} />
+        <CardGridSkeleton count={6} />
       </div>
     )
   }
@@ -476,7 +479,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
       )}
 
       <Sheet open={showCreateProject} onOpenChange={(open) => { if (!isCreating) { setShowCreateProject(open); if (!open) setCreateError("") } }}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>Create New Project</SheetTitle>
             <SheetDescription>
@@ -530,7 +533,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
       </Sheet>
 
       <Sheet open={showEditProject} onOpenChange={(open) => { if (!isSaving) { setShowEditProject(open); if (!open) setEditingProject(null) } }}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>Edit Project</SheetTitle>
             <SheetDescription>Update the details for {editingProject?.name}.</SheetDescription>

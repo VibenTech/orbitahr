@@ -6,22 +6,14 @@ import { HRAttendanceView } from "@/components/attendance/hr-attendance-view"
 import { ManagerAttendanceView } from "@/components/attendance/manager-attendance-view"
 import { AdminAttendanceView } from "@/components/attendance/admin-attendance-view"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { RefreshCw } from "lucide-react"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { ListPageSkeleton } from "@/components/ui/skeletons"
 
 export default function AttendancePage() {
   const user = useUser()
 
-  // Show loading state while user data is being fetched
+  // Show skeleton while user data is being fetched
   if (!user) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center space-y-4">
-          <BrandSpinner />
-          <p className="text-muted-foreground">Loading user information...</p>
-        </div>
-      </div>
-    )
+    return <ListPageSkeleton statCount={4} rows={6} cols={5} />
   }
 
   // Render role-specific attendance view

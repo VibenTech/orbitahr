@@ -16,7 +16,7 @@ import { RealtimeClock } from "@/components/ui/realtime-clock"
 import { getCurrentLocation, validateRadius, formatDistance, type LocationCoordinates } from "@/lib/location"
 import { toast } from "sonner"
 import { toastErrorWithCause } from "@/lib/toast-errors"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { ListPageSkeleton } from "@/components/ui/skeletons"
 import { formatLocalYMD } from "@/lib/attendance-ui"
 import { AttendanceQuickLinks } from "@/components/attendance/attendance-quick-links"
 
@@ -548,14 +548,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
 
   // Show loading state only if we don't have any data yet and component is not initialized
   if ((todayLoading && !todayAttendance) || !isInitialized) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center space-y-4">
-          <BrandSpinner />
-          <p className="text-muted-foreground">Loading attendance status...</p>
-        </div>
-      </div>
-    )
+    return <ListPageSkeleton statCount={4} rows={6} cols={5} />
   }
 
   if (todayError && !todayAttendance) {

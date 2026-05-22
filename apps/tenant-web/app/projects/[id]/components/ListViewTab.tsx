@@ -2,6 +2,7 @@
 
 import { type ReactElement, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
+import { TableSkeleton } from "@/components/ui/skeletons"
 import {
   CheckCircle2,
   Circle,
@@ -186,8 +187,8 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
 
   if (tasksLoading) {
     return (
-      <div className="flex h-48 items-center justify-center gap-2 text-muted-foreground">
-        <Clock className="h-5 w-5 animate-spin" /> Loading tasks...
+      <div className="rounded-xl border border-border">
+        <TableSkeleton rows={6} cols={5} />
       </div>
     )
   }

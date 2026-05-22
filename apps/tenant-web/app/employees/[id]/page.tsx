@@ -60,7 +60,7 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 import { useUser } from "@/lib/stores/auth-store"
 import { useEmployeesRollup, deriveEmployeeOrgStats, useEmployee, useDeleteEmployee, useUpdateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeeManagers } from "@/lib/hooks/use-employees"
 import { toast } from "sonner"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { DetailPageSkeleton, TableSkeleton } from "@/components/ui/skeletons"
 import { apiClient } from "@/lib/api"
 import { z } from "zod"
 import {
@@ -542,11 +542,8 @@ export default function EmployeeProfilePage() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center space-y-4">
-          <BrandSpinner />
-          <p className="text-muted-foreground">Loading employee details...</p>
-        </div>
+      <div className="py-2">
+        <DetailPageSkeleton />
       </div>
     )
   }
@@ -1350,9 +1347,7 @@ export default function EmployeeProfilePage() {
             </CardHeader>
             <CardContent className="p-0">
               {salaryHistoryLoading ? (
-                <div className="flex items-center justify-center py-8">
-                  <BrandSpinner />
-                </div>
+                <TableSkeleton rows={4} cols={4} />
               ) : salaryRevisions.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-8 text-muted-foreground gap-1">
                   <DollarSign className="h-8 w-8" />
@@ -1426,9 +1421,7 @@ export default function EmployeeProfilePage() {
               </CardHeader>
               <CardContent className="p-0">
                 {disciplinaryLoading ? (
-                  <div className="flex items-center justify-center py-8">
-                    <BrandSpinner />
-                  </div>
+                  <TableSkeleton rows={4} cols={5} />
                 ) : disciplinaryActions.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-8 text-muted-foreground gap-1">
                     <ShieldAlert className="h-8 w-8" />
@@ -1512,7 +1505,7 @@ export default function EmployeeProfilePage() {
       </div>
 
       <Sheet open={showSalaryDialog} onOpenChange={(open) => { if (!open) setShowSalaryDialog(false) }}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>Record Salary Change</SheetTitle>
             <SheetDescription>Log a salary revision with effective date and optional reason.</SheetDescription>
@@ -1571,7 +1564,7 @@ export default function EmployeeProfilePage() {
       </Sheet>
 
       <Sheet open={showDisciplinaryDialog} onOpenChange={(open) => { if (!open) setShowDisciplinaryDialog(false) }}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>Log Disciplinary Action</SheetTitle>
             <SheetDescription>Record a disciplinary event for this employee.</SheetDescription>
@@ -1669,7 +1662,7 @@ export default function EmployeeProfilePage() {
       </Sheet>
 
       <Sheet open={showOffboardingDialog} onOpenChange={(v) => { if (!v) setShowOffboardingDialog(false) }}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>Initiate Offboarding</SheetTitle>
             <SheetDescription>Start the offboarding workflow for this employee.</SheetDescription>

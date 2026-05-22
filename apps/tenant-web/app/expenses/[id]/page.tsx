@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { DetailPageSkeleton } from "@/components/ui/skeletons"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
@@ -436,12 +437,7 @@ function ExpenseDetailContent() {
   // ── Render ─────────────────────────────────────────────────────────────────
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-20 text-muted-foreground text-sm">
-        <Loader2 className="h-5 w-5 animate-spin mr-2" />
-        Loading…
-      </div>
-    )
+    return <DetailPageSkeleton />
   }
 
   if (error || !claim) {

@@ -14,6 +14,7 @@ import { ArrowLeft, Save, Eye } from "lucide-react"
 import { useJob, useUpdateJob } from "@/lib/hooks/use-jobs"
 import { useUser } from "@/lib/stores/auth-store"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { PageHeaderSkeleton, FormSkeleton } from "@/components/ui/skeletons"
 import { toast } from "sonner"
 import Link from "next/link"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
@@ -145,8 +146,11 @@ export default function EditJobPage() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <BrandSpinner showText={true} />
+      <div className="space-y-6 py-2">
+        <PageHeaderSkeleton withAction={false} />
+        <div className="rounded-xl border border-border p-6">
+          <FormSkeleton fields={6} />
+        </div>
       </div>
     )
   }

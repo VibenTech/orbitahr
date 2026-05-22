@@ -520,7 +520,7 @@ export function LeaveSettings() {
 
       {/* Create leave type sheet */}
       <Sheet open={showCreateSheet} onOpenChange={setShowCreateSheet}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           {showCreateSheet && (
             <LeaveTypeForm
               key="create-leave-type"
@@ -534,7 +534,7 @@ export function LeaveSettings() {
 
       {/* Edit leave type sheet */}
       <Sheet open={!!editingLeaveType} onOpenChange={(open) => { if (!open) setEditingLeaveType(null) }}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           {editingLeaveType && (
             <LeaveTypeForm
               leaveType={editingLeaveType}

@@ -76,7 +76,7 @@ import {
   type Offer,
 } from "@/lib/hooks/use-jobs"
 import { useUser } from "@/lib/stores/auth-store"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { DetailPageSkeleton } from "@/components/ui/skeletons"
 import { RichTextHtml } from "@/components/ui/rich-text-html"
 import { toast } from "sonner"
 import { formatDate } from "@/lib/format-date"
@@ -706,11 +706,8 @@ export default function JobDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center space-y-4">
-          <BrandSpinner />
-          <p className="text-muted-foreground">Loading job details...</p>
-        </div>
+      <div className="py-2">
+        <DetailPageSkeleton />
       </div>
     )
   }
@@ -1589,7 +1586,7 @@ export default function JobDetailPage() {
           if (!open && !interviewSaveBusy) setActiveInterviewUi(null)
         }}
       >
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-lg">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-lg">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>
               {activeInterviewUi?.editing ? "Update interview slot" : "Interview details"}
@@ -1962,7 +1959,7 @@ export default function JobDetailPage() {
           if (!open && !scheduleSubmitting) setScheduleTarget(null)
         }}
       >
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-lg">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-lg">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>Schedule interview</SheetTitle>
             <SheetDescription>

@@ -237,7 +237,7 @@ export function ContractTemplates() {
 
       {/* Create / Edit sheet */}
       <Sheet open={dialogOpen} onOpenChange={setDialogOpen}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-2xl">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>{editingTemplate ? "Edit Template" : "New Contract Template"}</SheetTitle>
             <SheetDescription>

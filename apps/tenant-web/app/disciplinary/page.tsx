@@ -25,10 +25,17 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+  SheetFooter,
+} from "@/components/ui/sheet"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { TableSkeleton } from "@/components/ui/skeletons"
 import { ShieldAlert, Plus, Trash2, Eye, CheckCircle } from "lucide-react"
 
 const DISCIPLINARY_TYPES = [
@@ -328,9 +335,7 @@ export default function DisciplinaryPage() {
       <Card>
         <CardContent className="p-0">
           {loading ? (
-            <div className="flex items-center justify-center py-16">
-              <BrandSpinner />
-            </div>
+            <TableSkeleton rows={6} cols={6} />
           ) : filteredActions.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-2">
               <ShieldAlert className="h-10 w-10" />
@@ -410,12 +415,13 @@ export default function DisciplinaryPage() {
         </CardContent>
       </Card>
 
-      <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Log Disciplinary Action</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
+      <Sheet open={showCreateDialog} onOpenChange={setShowCreateDialog}>
+        <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Log Disciplinary Action</SheetTitle>
+            <SheetDescription>Record a disciplinary action against an employee.</SheetDescription>
+          </SheetHeader>
+          <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
             <div className="space-y-2">
               <Label>Employee *</Label>
               <Select value={createForm.userId} onValueChange={(v) => setCreateForm((p) => ({ ...p, userId: v }))}>
@@ -471,24 +477,25 @@ export default function DisciplinaryPage() {
               />
             </div>
           </div>
-          <DialogFooter>
+          <SheetFooter className="shrink-0 flex-row justify-end gap-2 border-t px-6 py-4">
             <Button variant="outline" onClick={() => setShowCreateDialog(false)} disabled={createLoading}>
               Cancel
             </Button>
             <Button onClick={handleCreate} disabled={createLoading}>
               {createLoading ? "Logging..." : "Log Action"}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
 
-      <Dialog open={!!detailAction} onOpenChange={(open) => { if (!open) setDetailAction(null) }}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Disciplinary Action Detail</DialogTitle>
-          </DialogHeader>
+      <Sheet open={!!detailAction} onOpenChange={(open) => { if (!open) setDetailAction(null) }}>
+        <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Disciplinary Action Detail</SheetTitle>
+            <SheetDescription>Review and update this disciplinary record.</SheetDescription>
+          </SheetHeader>
           {detailAction && (
-            <div className="space-y-4 py-2">
+            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div>
                   <span className="text-muted-foreground block text-xs">Employee</span>
@@ -556,7 +563,7 @@ export default function DisciplinaryPage() {
               )}
             </div>
           )}
-          <DialogFooter>
+          <SheetFooter className="shrink-0 flex-row justify-end gap-2 border-t px-6 py-4">
             <Button variant="outline" onClick={() => setDetailAction(null)} disabled={detailLoading}>
               Close
             </Button>
@@ -565,9 +572,9 @@ export default function DisciplinaryPage() {
                 {detailLoading ? "Saving..." : "Save"}
               </Button>
             )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }

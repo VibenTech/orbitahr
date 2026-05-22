@@ -294,7 +294,7 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
 
       {/* Add department sheet */}
       <Sheet open={showDepartmentModal} onOpenChange={setShowDepartmentModal}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>Add New Department</SheetTitle>
             <SheetDescription>Create a new department for your organization</SheetDescription>
@@ -362,7 +362,7 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
 
       {/* Edit department sheet */}
       <Sheet open={!!editingDepartment} onOpenChange={(open) => { if (!open) setEditingDepartment(null) }}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>Edit Department</SheetTitle>
             <SheetDescription>Update department information</SheetDescription>

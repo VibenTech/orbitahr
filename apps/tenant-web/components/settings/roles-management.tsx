@@ -140,7 +140,7 @@ function CreateRoleDialog({ open, onClose, allPermissions }: CreateRoleDialogPro
 
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
-      <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
+      <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-2xl">
         <SheetHeader className="shrink-0 border-b px-6 py-5">
           <SheetTitle>Create New Role</SheetTitle>
           <SheetDescription>Define the role and select which permissions it grants.</SheetDescription>
@@ -279,7 +279,7 @@ function EditPermissionsDialog({ role, onClose, allPermissions }: EditPermission
 
   return (
     <Sheet open={!!role} onOpenChange={(v) => !v && onClose()}>
-      <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
+      <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-2xl">
         {role && (
           <>
             <SheetHeader className="shrink-0 border-b px-6 py-5">

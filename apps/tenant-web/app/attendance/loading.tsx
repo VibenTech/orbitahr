@@ -1,12 +1,5 @@
-import { RefreshCw } from "lucide-react"
+import { ListPageSkeleton } from "@/components/ui/skeletons"
 
 export default function Loading() {
-  return (
-    <div className="flex min-h-[40vh] items-center justify-center">
-      <div className="flex flex-col items-center gap-2 text-muted-foreground">
-        <RefreshCw className="h-8 w-8 animate-spin" />
-        <p className="text-sm">Loading attendance…</p>
-      </div>
-    </div>
-  )
+  return <ListPageSkeleton statCount={4} rows={6} cols={5} />
 }

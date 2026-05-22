@@ -8,7 +8,7 @@ import { apiClient } from "@/lib/api"
 import Link from "next/link"
 import { ArrowLeft, Send, MessageCircle, MoreHorizontal, CheckCheck } from "lucide-react"
 import { useEmployees } from "@/lib/hooks/use-employees"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { ChatMessagesSkeleton } from "@/components/ui/skeletons"
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -226,7 +226,7 @@ export default function DirectChatPage() {
         className="flex-1 min-h-0 overflow-y-auto px-5 py-4 bg-background"
       >
         {initialLoading ? (
-          <div className="flex items-center justify-center h-full"><BrandSpinner /></div>
+          <ChatMessagesSkeleton rows={6} />
         ) : messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full gap-4 text-center">
             <div className="h-16 w-16 rounded-2xl bg-muted flex items-center justify-center border border-border">

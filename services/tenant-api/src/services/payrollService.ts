@@ -157,10 +157,7 @@ export class PayrollService {
     db: PrismaClient
   ): Promise<PaginatedResponse<Payroll>> {
     try {
-      const where: Prisma.PayrollWhereInput = {
-        user: {
-        }
-      };
+      const where: Prisma.PayrollWhereInput = {};
 
       // Apply filters
       if (filters.userId) {
@@ -175,17 +172,15 @@ export class PayrollService {
       if (filters.status) {
         where.status = filters.status as any;
       }
-      if (filters.departmentId) {
-        where.user = {
-          ...where.user,
-          departmentId: filters.departmentId
-        } as any;
-      }
-      if (filters.managerId) {
-        where.user = {
-          ...where.user,
-          managerId: filters.managerId
-        } as any;
+      if (filters.departmentId || filters.managerId) {
+        const userFilter: any = {};
+        if (filters.departmentId) {
+          userFilter.departmentId = filters.departmentId;
+        }
+        if (filters.managerId) {
+          userFilter.managerId = filters.managerId;
+        }
+        where.user = userFilter;
       }
 
       const skip = (page - 1) * limit;

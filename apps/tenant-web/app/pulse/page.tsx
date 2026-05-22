@@ -14,7 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { PageHeaderSkeleton, StatCardsSkeleton, TableSkeleton } from "@/components/ui/skeletons"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 
@@ -110,8 +110,14 @@ function PulseContent() {
 
   if (loadingCurrent) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <BrandSpinner />
+      <div className="space-y-6">
+        <PageHeaderSkeleton />
+        <StatCardsSkeleton count={3} />
+        <Card>
+          <CardContent className="p-0">
+            <TableSkeleton rows={5} cols={3} />
+          </CardContent>
+        </Card>
       </div>
     )
   }
@@ -215,7 +221,7 @@ function PulseContent() {
             </CardHeader>
             <CardContent className="space-y-4">
               {loadingStats ? (
-                <BrandSpinner />
+                <TableSkeleton rows={4} cols={3} className="p-0" />
               ) : !stats?.survey ? (
                 <p className="text-sm text-muted-foreground">No surveys yet.</p>
               ) : stats.total === 0 ? (

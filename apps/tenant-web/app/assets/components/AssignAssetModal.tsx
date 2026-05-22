@@ -61,7 +61,7 @@ export function AssignAssetModal({ open, onClose, asset }: Props) {
 
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
-      <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+      <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
         <SheetHeader className="shrink-0 border-b px-6 py-5">
           <SheetTitle>Assign Asset</SheetTitle>
           <SheetDescription>

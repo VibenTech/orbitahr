@@ -1,9 +1,5 @@
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { ListPageSkeleton } from "@/components/ui/skeletons"
 
 export default function AssetsLoading() {
-  return (
-    <div className="flex items-center justify-center h-64">
-      <BrandSpinner />
-    </div>
-  )
+  return <ListPageSkeleton statCount={4} rows={6} cols={6} />
 }

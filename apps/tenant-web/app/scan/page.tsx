@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { apiClient } from "@/lib/api"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   Package,
   User,
@@ -89,9 +90,14 @@ export default function ScanPage() {
 
       <div className="w-full max-w-sm">
         {loading && (
-          <div className="flex flex-col items-center gap-3 py-16 text-gray-500">
-            <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
-            <p className="text-sm">Loading asset details…</p>
+          <div className="space-y-4 py-8">
+            <Skeleton className="h-6 w-2/3" />
+            <Skeleton className="h-4 w-1/2" />
+            <div className="space-y-2 pt-2">
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-5/6" />
+              <Skeleton className="h-4 w-3/4" />
+            </div>
           </div>
         )}
 

@@ -1,6 +1,7 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Input } from "@/components/ui/input"
 import {
   Dialog,
@@ -557,8 +558,15 @@ export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees =
 
   if (tasksLoading) {
     return (
-      <div className="flex h-64 items-center justify-center gap-2 text-muted-foreground">
-        <Loader2 className="h-5 w-5 animate-spin" /> Loading tasks...
+      <div className="flex gap-4 overflow-hidden">
+        {Array.from({ length: 4 }).map((_, col) => (
+          <div key={col} className="w-72 shrink-0 space-y-3 rounded-lg border border-border bg-muted/30 p-3">
+            <Skeleton className="h-5 w-24" />
+            {Array.from({ length: 3 }).map((_, c) => (
+              <Skeleton key={c} className="h-20 w-full rounded-md" />
+            ))}
+          </div>
+        ))}
       </div>
     )
   }

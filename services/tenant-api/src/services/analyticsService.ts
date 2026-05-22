@@ -63,7 +63,7 @@ export class AnalyticsService {
     type HireMonthRow = { month: Date; count: bigint };
     const hireRows = await db.$queryRaw<HireMonthRow[]>`
       SELECT DATE_TRUNC('month', "hireDate") AS month, COUNT(*)::bigint AS count
-      FROM "User"
+      FROM "users"
       WHERE "isActive" = true AND "hireDate" IS NOT NULL
       GROUP BY DATE_TRUNC('month', "hireDate")
       ORDER BY month ASC

@@ -244,7 +244,7 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
+      <SheetContent className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
         <SheetHeader className="shrink-0 border-b px-6 py-5">
           <div className="space-y-3 pr-8">
             <SheetTitle className="text-xl sm:text-2xl">Apply for Leave</SheetTitle>

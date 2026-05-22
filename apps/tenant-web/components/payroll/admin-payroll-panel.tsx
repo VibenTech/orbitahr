@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { ListPageSkeleton } from "@/components/ui/skeletons"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Sheet,
@@ -388,14 +388,7 @@ export function AdminPayrollPanel() {
   }
 
   if (payrollsLoading || statsLoading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-center">
-          <BrandSpinner />
-          <p className="mt-2 text-muted-foreground">Loading payroll data...</p>
-        </div>
-      </div>
-    )
+    return <ListPageSkeleton statCount={4} rows={6} cols={6} />
   }
 
   return (
@@ -513,7 +506,7 @@ export function AdminPayrollPanel() {
                     Create Payroll
                   </Button>
                   <Sheet open={showCreateModal} onOpenChange={(open) => { setShowCreateModal(open); if (!open) setFormErrors({}) }}>
-                    <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
+                    <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-2xl">
                       <SheetHeader className="shrink-0 border-b px-6 py-5">
                         <SheetTitle>Create New Payroll</SheetTitle>
                         <SheetDescription>Add a new payroll record for an employee</SheetDescription>
@@ -835,7 +828,7 @@ export function AdminPayrollPanel() {
       </Tabs>
 
       <Sheet open={showEditModal} onOpenChange={setShowEditModal}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-2xl">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>Edit Payroll</SheetTitle>
             <SheetDescription>Update payroll details</SheetDescription>

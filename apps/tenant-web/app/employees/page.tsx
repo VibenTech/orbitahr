@@ -26,7 +26,7 @@ import Link from "next/link"
 import { useUser } from "@/lib/stores/auth-store"
 import { useEmployeeList, useEmployeeDepartments, useEmployeesRollup, deriveEmployeeOrgStats, useDeleteEmployee } from "@/lib/hooks/use-employees"
 import { getRoleBadgeColor } from "@/lib/role-utils"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { TableSkeleton } from "@/components/ui/skeletons"
 
 export default function EmployeesPage() {
   const user = useUser()
@@ -377,12 +377,7 @@ export default function EmployeesPage() {
         </CardHeader>
         <CardContent>
           {employeesLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="text-center space-y-2">
-                <BrandSpinner />
-                <p className="text-sm text-muted-foreground">Loading employees...</p>
-              </div>
-            </div>
+            <TableSkeleton rows={8} cols={6} />
           ) : employees.length === 0 ? (
             <div className="text-center py-8">
               <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4" />

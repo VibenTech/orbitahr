@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/sheet"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { PageHeaderSkeleton, StatCardsSkeleton, CardGridSkeleton } from "@/components/ui/skeletons"
 import { Award, Plus, Trash2, Trophy, Users } from "lucide-react"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 
@@ -209,8 +209,10 @@ function RecognitionContent() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <BrandSpinner />
+      <div className="space-y-6">
+        <PageHeaderSkeleton />
+        <StatCardsSkeleton count={3} />
+        <CardGridSkeleton count={6} />
       </div>
     )
   }
@@ -354,7 +356,7 @@ function RecognitionContent() {
       </Tabs>
 
       <Sheet open={dialogOpen} onOpenChange={setDialogOpen}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>Recognise a Colleague</SheetTitle>
             <SheetDescription>Send a badge and message to celebrate a teammate.</SheetDescription>

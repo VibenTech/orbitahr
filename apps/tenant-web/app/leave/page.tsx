@@ -8,7 +8,7 @@ import { ManagerLeavePanel } from "@/components/leave/manager-leave-panel"
 import { HRLeavePanel } from "@/components/leave/hr-leave-panel"
 import { EmployeeLeavePanel } from "@/components/leave/employee-leave-panel"
 import { LeaveTeamCalendar } from "@/components/leave/leave-team-calendar"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { ListPageSkeleton } from "@/components/ui/skeletons"
 
 function LeaveContent() {
   const user = useUser()
@@ -50,13 +50,7 @@ function LeaveContent() {
 export default function LeavePage() {
   return (
     <ProtectedRoute>
-      <ClientOnly
-        fallback={
-          <div className="flex min-h-[40vh] items-center justify-center">
-            <BrandSpinner />
-          </div>
-        }
-      >
+      <ClientOnly fallback={<ListPageSkeleton statCount={4} rows={6} cols={5} />}>
         <LeaveContent />
       </ClientOnly>
     </ProtectedRoute>

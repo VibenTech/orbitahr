@@ -20,7 +20,7 @@ import {
   CheckCircle2,
 } from "lucide-react"
 import Link from "next/link"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { DashboardSkeleton } from "@/components/ui/skeletons"
 import {
   Area,
   AreaChart,
@@ -89,14 +89,7 @@ export function AdminDashboard() {
   if (!user) return null
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center space-y-4">
-          <BrandSpinner />
-          <p className="text-muted-foreground">Loading dashboard…</p>
-        </div>
-      </div>
-    )
+    return <DashboardSkeleton />
   }
 
   if (error) {

@@ -293,7 +293,7 @@ export function HolidayManagement({ holidays, loading }: HolidayManagementProps)
 
       {/* Add holiday sheet */}
       <Sheet open={showModal} onOpenChange={setShowModal}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>Add New Holiday</SheetTitle>
             <SheetDescription>
@@ -379,7 +379,7 @@ export function HolidayManagement({ holidays, loading }: HolidayManagementProps)
 
       {/* Edit holiday sheet */}
       <Sheet open={!!editingHoliday} onOpenChange={(open) => { if (!open) setEditingHoliday(null) }}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>Edit Holiday</SheetTitle>
             <SheetDescription>Update holiday information</SheetDescription>

@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { BrandSpinner } from '@/components/ui/brand-spinner'
+import { DetailPageSkeleton } from '@/components/ui/skeletons'
 import { 
   ArrowLeft, 
   Edit, 
@@ -206,12 +206,7 @@ export default function TestDetailsPage() {
   if (loading) {
     return (
       <div className="container mx-auto p-6">
-        <div className="flex items-center justify-center h-64">
-          <div className="text-center">
-            <BrandSpinner />
-            <p className="text-muted-foreground">Loading test details...</p>
-          </div>
-        </div>
+        <DetailPageSkeleton />
       </div>
     )
   }

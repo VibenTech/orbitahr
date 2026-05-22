@@ -17,7 +17,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { PageHeaderSkeleton, CardGridSkeleton } from "@/components/ui/skeletons"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { toast } from "sonner"
 import {
@@ -665,8 +665,9 @@ function MyInterviewsContent() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <BrandSpinner />
+      <div className="space-y-6">
+        <PageHeaderSkeleton withAction={false} />
+        <CardGridSkeleton count={4} className="grid gap-4 sm:grid-cols-2" />
       </div>
     )
   }

@@ -1,12 +1,5 @@
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { ListPageSkeleton } from "@/components/ui/skeletons"
 
 export default function Loading() {
-  return (
-    <div className="flex items-center justify-center min-h-[400px]">
-      <div className="text-center space-y-4">
-        <BrandSpinner showText={true} />
-        <p className="text-sm text-muted-foreground">Loading jobs...</p>
-      </div>
-    </div>
-  )
+  return <ListPageSkeleton statCount={4} rows={6} cols={5} />
 }

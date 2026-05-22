@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { ListSkeleton } from "@/components/ui/skeletons"
 import { Badge } from "@/components/ui/badge"
 import { useEmployees } from "@/lib/hooks/use-employees"
 import { useEffect, useState } from "react"
@@ -184,7 +184,7 @@ function SuccessionContent() {
         </CardHeader>
         <CardContent>
           {isLoading ? (
-            <BrandSpinner />
+            <ListSkeleton rows={4} />
           ) : !data?.length ? (
             <p className="text-sm text-muted-foreground">No succession candidates yet.</p>
           ) : (

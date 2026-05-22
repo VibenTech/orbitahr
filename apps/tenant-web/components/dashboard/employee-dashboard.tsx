@@ -1,7 +1,7 @@
 "use client"
 
 import { Badge } from "@/components/ui/badge"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { DashboardSkeleton, ListSkeleton } from "@/components/ui/skeletons"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useEmployeeDashboard, useMyTasks, useUpcomingHolidays } from "@/lib/hooks/use-dashboard"
@@ -23,16 +23,7 @@ export function EmployeeDashboard() {
   if (!user) return null
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center space-y-4">
-          <div className="flex items-center justify-center gap-3">
-            <BrandSpinner />
-          </div>
-          <p className="text-muted-foreground">Loading dashboard...</p>
-        </div>
-      </div>
-    )
+    return <DashboardSkeleton />
   }
 
   if (error) {
@@ -258,9 +249,7 @@ export function EmployeeDashboard() {
           </CardHeader>
           <CardContent>
             {tasksLoading ? (
-              <div className="flex items-center justify-center py-8">
-                <BrandSpinner />
-              </div>
+              <ListSkeleton rows={4} />
             ) : myTasks.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-8">No tasks assigned to you</p>
             ) : (
@@ -292,9 +281,7 @@ export function EmployeeDashboard() {
           </CardHeader>
           <CardContent>
             {holidaysLoading ? (
-              <div className="flex items-center justify-center py-8">
-                <BrandSpinner />
-              </div>
+              <ListSkeleton rows={4} />
             ) : upcomingHolidays.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-8">No upcoming holidays</p>
             ) : (

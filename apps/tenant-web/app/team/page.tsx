@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Search, Users, Mail, Phone, RefreshCw, AlertTriangle } from "lucide-react"
 import { useUser } from "@/lib/stores/auth-store"
 import { useTeamMembers, useEmployees, useEmployeeManagers } from "@/lib/hooks/use-employees"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { ListPageSkeleton } from "@/components/ui/skeletons"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 
@@ -70,14 +70,7 @@ function TeamContent() {
   if (!user) return null
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center space-y-4">
-          <BrandSpinner />
-          <p className="text-muted-foreground">Loading your team...</p>
-        </div>
-      </div>
-    )
+    return <ListPageSkeleton statCount={4} rows={6} cols={5} />
   }
 
   if (error) {

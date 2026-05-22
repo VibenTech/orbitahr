@@ -34,7 +34,7 @@ import { useTeamLeaveRequests, useApproveLeaveRequest, useRejectLeaveRequest } f
 import { useUser } from "@/lib/stores/auth-store"
 import { LeaveRequestModal } from "./leave-request-modal"
 import { LeaveDelegationCard } from "./leave-delegation-card"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { TableSkeleton } from "@/components/ui/skeletons"
 
 interface LeaveRequest {
   id: string
@@ -575,12 +575,7 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
             </CardHeader>
             <CardContent>
               {isLoading ? (
-                <div className="flex items-center justify-center py-8">
-                  <div className="text-center space-y-2">
-                    <BrandSpinner />
-                    <p className="text-sm text-muted-foreground">Loading team requests...</p>
-                  </div>
-                </div>
+                <TableSkeleton rows={6} cols={5} />
               ) : filteredRequests.length === 0 ? (
                 <div className="text-center py-8">
                   <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />

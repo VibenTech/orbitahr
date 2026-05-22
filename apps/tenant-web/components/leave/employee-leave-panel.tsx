@@ -24,7 +24,7 @@ import { toast } from "sonner"
 import { useUserLeaveRequests, useLeaveBalances, useCancelLeaveRequest } from "@/lib/hooks/use-leave"
 import { useUser } from "@/lib/stores/auth-store"
 import { LeaveApplicationModal } from "./leave-application-modal"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { TableSkeleton, StatCardsSkeleton } from "@/components/ui/skeletons"
 import { apiClient } from "@/lib/api"
 import { useQuery } from "@tanstack/react-query"
 
@@ -287,12 +287,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
           </CardHeader>
           <CardContent>
             {balancesLoading ? (
-              <div className="flex items-center justify-center py-8">
-                <div className="text-center space-y-2">
-                  <BrandSpinner />
-                  <p className="text-sm text-muted-foreground">Loading leave balances...</p>
-                </div>
-              </div>
+              <StatCardsSkeleton count={4} />
             ) : (
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {leaveBalances.map((balance: any) => (
@@ -386,12 +381,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
             </CardHeader>
             <CardContent>
               {isLoading ? (
-                <div className="flex items-center justify-center py-8">
-                  <div className="text-center space-y-2">
-                    <BrandSpinner />
-                    <p className="text-sm text-muted-foreground">Loading your leave requests...</p>
-                  </div>
-                </div>
+                <TableSkeleton rows={5} cols={5} />
               ) : userLeaveRequests.length === 0 ? (
                 <div className="text-center py-8">
                   <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />

@@ -19,7 +19,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { TableSkeleton, CardGridSkeleton } from "@/components/ui/skeletons"
 import { Gift, Plus, Edit, Trash2, CheckCircle2, XCircle, Clock } from "lucide-react"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { BenefitPlanSheet, BENEFIT_TYPES } from "@/components/benefits/benefit-plan-sheet"
@@ -272,7 +272,7 @@ function BenefitsContent() {
           {/* All plans */}
           <TabsContent value="plans" className="mt-4">
             {allPlansLoading ? (
-              <div className="flex items-center justify-center py-16"><BrandSpinner /></div>
+              <TableSkeleton rows={6} cols={4} />
             ) : allPlans.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 border border-dashed border-border rounded-xl text-center gap-3">
                 <Gift className="h-10 w-10 text-muted-foreground/30" />
@@ -331,7 +331,7 @@ function BenefitsContent() {
           {/* All enrollments */}
           <TabsContent value="enrollments" className="mt-4">
             {enrollmentsLoading ? (
-              <div className="flex items-center justify-center py-16"><BrandSpinner /></div>
+              <TableSkeleton rows={6} cols={5} />
             ) : enrollments.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 border border-dashed border-border rounded-xl text-center">
                 <p className="text-sm text-muted-foreground">No enrollments yet</p>
@@ -384,7 +384,7 @@ function BenefitsContent() {
           {/* HR's own enrollment */}
           <TabsContent value="my-enrollment" className="mt-4">
             {myPlansLoading ? (
-              <div className="flex items-center justify-center py-16"><BrandSpinner /></div>
+              <CardGridSkeleton count={3} />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {myPlans.length === 0 ? (
@@ -400,7 +400,7 @@ function BenefitsContent() {
         /* Employee view */
         <div>
           {myPlansLoading ? (
-            <div className="flex items-center justify-center py-16"><BrandSpinner /></div>
+            <CardGridSkeleton count={6} />
           ) : myPlans.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border rounded-xl text-center">
               <Gift className="h-10 w-10 text-muted-foreground/30 mb-3" />

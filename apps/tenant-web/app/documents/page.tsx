@@ -24,6 +24,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import { ListSkeleton } from "@/components/ui/skeletons"
 import {
   Sheet,
   SheetContent,
@@ -211,9 +212,7 @@ function PolicyDocumentsSection({ canManage, uploaderId }: { canManage: boolean;
       {error && <p className="text-sm text-destructive mb-2">{error}</p>}
 
       {loading ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground py-4">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading policies…
-        </div>
+        <ListSkeleton rows={4} />
       ) : docs.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border bg-muted/20 py-8 text-center">
           <FileText className="h-8 w-8 mx-auto text-muted-foreground/30 mb-2" />
@@ -246,7 +245,7 @@ function PolicyDocumentsSection({ canManage, uploaderId }: { canManage: boolean;
       )}
 
       <Sheet open={dialogOpen} onOpenChange={(v) => { if (!v) { resetForm(); setDialogOpen(false) } }}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle className="flex items-center gap-2">
               <Upload className="h-4 w-4" />
@@ -394,7 +393,7 @@ function AddDocumentDialog({
 
   return (
     <Sheet open={open} onOpenChange={(v) => { if (!v) handleClose() }}>
-      <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+      <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
         <SheetHeader className="shrink-0 border-b px-6 py-5">
           <SheetTitle className="flex items-center gap-2">
             <Upload className="h-4 w-4" />
@@ -708,9 +707,7 @@ function DocumentsContent() {
       {loadError && <p className="text-sm text-destructive mb-3">{loadError}</p>}
 
       {loading ? (
-        <div className="flex items-center justify-center py-20 text-muted-foreground text-sm">
-          <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading…
-        </div>
+        <ListSkeleton rows={6} />
       ) : filtered.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center py-20 text-center border border-dashed border-border rounded-xl bg-muted/20">
           <Vault className="h-10 w-10 text-muted-foreground/30 mb-3" />

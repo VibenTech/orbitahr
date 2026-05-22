@@ -3,7 +3,7 @@
 import { useUser, useIsInitialized } from "@/lib/stores/auth-store"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { DashboardSkeleton } from "@/components/ui/skeletons"
 import { AdminDashboard } from "@/components/dashboard/admin-dashboard"
 import { EmployeeDashboard } from "@/components/dashboard/employee-dashboard"
 import { HRDashboard } from "@/components/dashboard/hr-dashboard"
@@ -14,11 +14,7 @@ function DashboardContent() {
   const isInitialized = useIsInitialized()
 
   if (!isInitialized || !user) {
-    return (
-      <div className="flex items-center justify-center h-screen">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-      </div>
-    )
+    return <DashboardSkeleton />
   }
 
   // Render role-specific dashboard component
@@ -39,13 +35,7 @@ function DashboardContent() {
 export default function DashboardPage() {
   return (
     <ProtectedRoute>
-      <ClientOnly
-        fallback={
-          <div className="flex min-h-[40vh] items-center justify-center">
-            <BrandSpinner />
-          </div>
-        }
-      >
+      <ClientOnly fallback={<DashboardSkeleton />}>
         <DashboardContent />
       </ClientOnly>
     </ProtectedRoute>

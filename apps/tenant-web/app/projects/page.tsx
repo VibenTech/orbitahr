@@ -41,7 +41,7 @@ import {
   Archive,
   Trash2,
 } from "lucide-react"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { PageHeaderSkeleton, CardGridSkeleton } from "@/components/ui/skeletons"
 import Link from "next/link"
 import { useUser } from "@/lib/stores/auth-store"
 import { useRouter } from "next/navigation"
@@ -217,8 +217,9 @@ export default function ProjectsPage() {
   return (
     <div className="space-y-4 md:space-y-6">
       {initialLoad ? (
-        <div className="flex justify-center py-24">
-          <BrandSpinner />
+        <div className="space-y-6">
+          <PageHeaderSkeleton />
+          <CardGridSkeleton count={6} />
         </div>
       ) : (
         <>
@@ -380,7 +381,7 @@ export default function ProjectsPage() {
       </AlertDialog>
 
       <Sheet open={showEditDept} onOpenChange={(open) => { if (!isDeptSubmitting) setShowEditDept(open) }}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>Edit Department</SheetTitle>
             <SheetDescription>Update the department name and description.</SheetDescription>
@@ -426,7 +427,7 @@ export default function ProjectsPage() {
           if (!open) setError("")
         }
       }}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>Create New Project</SheetTitle>
             <SheetDescription>

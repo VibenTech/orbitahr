@@ -2,6 +2,7 @@
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { DetailPageSkeleton } from "@/components/ui/skeletons"
 import {
   Sheet,
   SheetContent,
@@ -215,8 +216,8 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   // ── Loading / error states ─────────────────────────────────────────────────
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-64 text-muted-foreground gap-2">
-        <Loader2 className="h-5 w-5 animate-spin" /> Loading project...
+      <div className="py-2">
+        <DetailPageSkeleton />
       </div>
     )
   }
@@ -404,7 +405,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
           }
         }}
       >
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>Edit Project</SheetTitle>
             <SheetDescription>Update the details for this project.</SheetDescription>
@@ -483,7 +484,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
           }
         }}
       >
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-xl">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-xl">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>Manage Project Members</SheetTitle>
             <SheetDescription>

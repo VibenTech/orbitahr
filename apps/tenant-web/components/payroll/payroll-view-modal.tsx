@@ -143,7 +143,7 @@ export function PayrollViewModal({ payroll, children }: PayrollViewModalProps) {
         )}
       </span>
       <Sheet open={isOpen} onOpenChange={setIsOpen}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-2xl">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle className="flex items-center gap-2">
               <Eye className="h-5 w-5" />

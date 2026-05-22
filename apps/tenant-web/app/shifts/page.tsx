@@ -20,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useEmployees } from "@/lib/hooks/use-employees"
 
 function weekRangeIsoMonday(reference: Date): string {
@@ -152,7 +152,11 @@ function ShiftsContent() {
         </CardHeader>
         <CardContent>
           {isLoading ? (
-            <BrandSpinner />
+            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">
+              {Array.from({ length: 7 }).map((_, i) => (
+                <Skeleton key={i} className="min-h-[88px] w-full" />
+              ))}
+            </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">
               {weekDates.map((date, i) => {

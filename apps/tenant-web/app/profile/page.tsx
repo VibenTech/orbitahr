@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { DetailPageSkeleton } from "@/components/ui/skeletons"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -311,7 +311,7 @@ export default function EmployeeProfilePage() {
   const initials = (p: any) => `${p?.firstName?.[0] ?? ""}${p?.lastName?.[0] ?? ""}`.toUpperCase()
 
   if (isLoading) return (
-    <div className="flex min-h-[50vh] items-center justify-center"><BrandSpinner /></div>
+    <div className="w-full py-6"><DetailPageSkeleton /></div>
   )
   if (error || !profile) return (
     <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4">
@@ -322,7 +322,7 @@ export default function EmployeeProfilePage() {
   )
 
   return (
-    <div className="container max-w-5xl py-6 space-y-6">
+    <div className="w-full py-6 space-y-6">
       {/* Header card */}
       <Card>
         <CardContent className="p-6">

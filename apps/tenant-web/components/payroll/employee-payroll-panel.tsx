@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { ListPageSkeleton } from "@/components/ui/skeletons"
 import {
   Sheet,
   SheetContent,
@@ -148,14 +148,7 @@ export function EmployeePayrollPanel() {
   }
 
   if (payrollsLoading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-center">
-          <BrandSpinner />
-          <p className="mt-2 text-muted-foreground">Loading your payroll data...</p>
-        </div>
-      </div>
-    )
+    return <ListPageSkeleton statCount={3} rows={6} cols={5} />
   }
 
   if (payrollsError) {
@@ -394,7 +387,7 @@ export function EmployeePayrollPanel() {
       </Tabs>
 
       <Sheet open={!!payslipPayroll} onOpenChange={(open) => !open && setPayslipPayroll(null)}>
-        <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-2xl">
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-2xl">
           {payslipPayroll && (
             <>
               <SheetHeader className="shrink-0 border-b px-6 py-5">

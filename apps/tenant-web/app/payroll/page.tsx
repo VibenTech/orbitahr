@@ -8,13 +8,13 @@ import { EmployeePayrollPanel } from "@/components/payroll/employee-payroll-pane
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { AlertTriangle } from "lucide-react"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { ListPageSkeleton } from "@/components/ui/skeletons"
 
 export default function PayrollPage() {
   const user = useUser()
   const isInitialized = useIsInitialized()
 
-  if (!isInitialized) return <div className="flex min-h-[40vh] items-center justify-center"><BrandSpinner /></div>
+  if (!isInitialized) return <ListPageSkeleton statCount={4} rows={6} cols={5} />
 
   if (!user) {
     return (

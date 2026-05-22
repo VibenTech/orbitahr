@@ -186,7 +186,7 @@ export function CreateTaskModal({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[520px]">
+      <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[520px]">
         <SheetHeader className="shrink-0 border-b px-6 py-5">
           <SheetTitle>Create Task</SheetTitle>
           <SheetDescription>Add a new task to your board</SheetDescription>

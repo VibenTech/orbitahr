@@ -25,7 +25,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useUser } from "@/lib/stores/auth-store"
 import { useTenantFeatures } from "@/hooks/use-feature-flag"
 import { cn } from "@/lib/utils"
@@ -579,8 +579,10 @@ export function PublicJobsApiDocsView() {
 
   if (!isLoaded) {
     return (
-      <div className="flex min-h-[320px] items-center justify-center">
-        <BrandSpinner />
+      <div className="space-y-4 py-2">
+        <Skeleton className="h-7 w-64" />
+        <Skeleton className="h-4 w-full max-w-md" />
+        <Skeleton className="h-48 w-full" />
       </div>
     )
   }
@@ -611,9 +613,10 @@ export function PublicJobsApiDocsView() {
 
   if (loadState === "loading" && !doc) {
     return (
-      <div className="flex min-h-[320px] flex-col items-center justify-center gap-3">
-        <BrandSpinner />
-        <p className="text-sm text-muted-foreground">Loading live API reference…</p>
+      <div className="space-y-4 py-2">
+        <Skeleton className="h-7 w-64" />
+        <Skeleton className="h-4 w-full max-w-md" />
+        <Skeleton className="h-48 w-full" />
       </div>
     )
   }

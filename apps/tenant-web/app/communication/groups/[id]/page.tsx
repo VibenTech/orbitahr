@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { apiClient } from "@/lib/api"
 import Link from "next/link"
 import { ArrowLeft, Send, Users, MoreHorizontal, CheckCheck } from "lucide-react"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { ChatMessagesSkeleton } from "@/components/ui/skeletons"
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -274,7 +274,7 @@ export default function GroupChatPage() {
           className="flex-1 min-h-0 overflow-y-auto px-5 py-4 bg-background"
         >
           {initialLoading ? (
-            <div className="flex items-center justify-center h-full"><BrandSpinner /></div>
+            <ChatMessagesSkeleton rows={6} />
           ) : messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full gap-4 text-center">
               <div className="h-16 w-16 rounded-2xl bg-muted border border-border flex items-center justify-center text-3xl">

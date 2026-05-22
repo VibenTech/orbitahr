@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { getRoleDisplayName, getRoleBadgeColor, hasPermission } from "@/lib/role-utils"
 import { useManagerDashboard } from "@/lib/hooks/use-dashboard"
 import { useTeamMembers } from "@/lib/hooks/use-employees"
-import { BrandSpinner } from "@/components/ui/brand-spinner"
+import { DashboardSkeleton } from "@/components/ui/skeletons"
 import {
   Users,
   Clock,
@@ -28,14 +28,7 @@ export function ManagerDashboard() {
   if (!user) return null
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center space-y-4">
-          <BrandSpinner />
-          <p className="text-muted-foreground">Loading dashboard...</p>
-        </div>
-      </div>
-    )
+    return <DashboardSkeleton />
   }
 
   if (error) {

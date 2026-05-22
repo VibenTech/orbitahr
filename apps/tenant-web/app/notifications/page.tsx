@@ -15,6 +15,7 @@ import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { ListSkeleton } from "@/components/ui/skeletons"
 import { cn } from "@/lib/utils"
 import {
   useNotifications,
@@ -125,9 +126,8 @@ function NotificationsContent() {
       {/* List */}
       <div className="rounded-2xl border border-border/60 bg-card">
         {isLoading || (isFetching && !rawList) ? (
-          <div className="flex min-h-60 flex-col items-center justify-center gap-3 text-muted-foreground">
-            <Loader2 className="h-7 w-7 animate-spin text-primary" />
-            <span className="text-sm font-medium">Loading notifications…</span>
+          <div className="p-3">
+            <ListSkeleton rows={6} />
           </div>
         ) : isError ? (
           <div className="flex min-h-60 flex-col items-center justify-center gap-3 px-6 text-center text-muted-foreground">

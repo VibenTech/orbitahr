@@ -26,6 +26,7 @@ import { apiClient, type OvertimeRecord } from "@/lib/api"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { TableSkeleton } from "@/components/ui/skeletons"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -179,7 +180,7 @@ function RequestOvertimeSheet({
 
   return (
     <Sheet open={open} onOpenChange={(v) => { if (!v) { reset(); onClose() } }}>
-      <SheetContent className="flex h-full flex-col gap-0 p-0 sm:max-w-[480px]">
+      <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
         <SheetHeader className="shrink-0 border-b px-6 py-5">
           <SheetTitle className="flex items-center gap-2">
             <Clock className="h-4 w-4" />
@@ -641,9 +642,8 @@ function OvertimeApprovalContent() {
           {error instanceof Error ? error.message : "Failed to load overtime records"}
         </p>
       ) : isLoading ? (
-        <div className="flex items-center justify-center py-20 text-muted-foreground text-sm">
-          <Loader2 className="h-5 w-5 animate-spin mr-2" />
-          Loading…
+        <div className="rounded-xl border border-border">
+          <TableSkeleton rows={8} cols={6} />
         </div>
       ) : records.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 border border-dashed border-border rounded-xl bg-muted/20 text-center">
