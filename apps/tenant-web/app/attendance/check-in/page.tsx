@@ -222,7 +222,11 @@ export default function CheckInPage() {
     }
     
     try {
-      await checkOutMutation.mutateAsync()
+      await checkOutMutation.mutateAsync({
+        location,
+        latitude: userLocation?.lat,
+        longitude: userLocation?.lng,
+      })
     } catch (err) {}
   }
 

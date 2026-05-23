@@ -130,6 +130,8 @@ export class SettingsController {
         requireManagerLeaveApproval: req.body.requireManagerLeaveApproval,
         requireHrLeaveApproval: req.body.requireHrLeaveApproval,
         requireAdminLeaveApproval: req.body.requireAdminLeaveApproval,
+        autoCheckOutEnabled: req.body.autoCheckOutEnabled,
+        autoCheckOutTime: req.body.autoCheckOutTime,
       };
       const rules = await attendanceRulesService.updateAttendanceRules(rulesData, getDb(req));
       res.json(successResponse(rules, 'Attendance rules updated successfully'));
@@ -166,6 +168,8 @@ export class SettingsController {
         requireManagerLeaveApproval: req.body.requireManagerLeaveApproval,
         requireHrLeaveApproval: req.body.requireHrLeaveApproval,
         requireAdminLeaveApproval: req.body.requireAdminLeaveApproval,
+        autoCheckOutEnabled: req.body.autoCheckOutEnabled,
+        autoCheckOutTime: req.body.autoCheckOutTime,
       };
       const rules = await attendanceRulesService.updateAttendanceRules(policyData, getDb(req));
       res.json(successResponse({

@@ -757,6 +757,10 @@ model AttendanceRules {
   allowedCheckInRadius      Float?
   officeLatitude            Float?
   officeLongitude           Float?
+  lateThresholdMinutes      Int      @default(15)
+  halfDayThresholdMinutes   Int      @default(240)
+  autoCheckOutEnabled       Boolean  @default(false)
+  autoCheckOutTime          String?
   sendLateNotifications     Boolean  @default(true)
   sendOvertimeNotifications Boolean  @default(true)
   notificationEmail         String?

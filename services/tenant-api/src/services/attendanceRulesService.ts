@@ -60,6 +60,8 @@ export class AttendanceRulesService {
       requireManagerLeaveApproval: true,
       requireHrLeaveApproval: true,
       requireAdminLeaveApproval: false,
+      autoCheckOutEnabled: false,
+      autoCheckOutTime: '19:00',
     };
   }
 

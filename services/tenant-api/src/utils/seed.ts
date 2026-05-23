@@ -102,6 +102,25 @@ async function main() {
 
   console.log('✅ Departments created:', departments.length);
 
+  const systemRoles = await prisma.role.findMany({
+    where: { name: { in: ['ADMIN', 'HR', 'MANAGER', 'EMPLOYEE'] } },
+    select: { id: true, name: true },
+  });
+  const roleIdByName = Object.fromEntries(systemRoles.map((r) => [r.name, r.id])) as Record<
+    string,
+    string
+  >;
+
+  const adminRoleId = roleIdByName['ADMIN'];
+  if (adminRoleId) {
+    const allPermissions = await prisma.permission.findMany({ select: { id: true } });
+    await prisma.rolePermission.createMany({
+      data: allPermissions.map((p) => ({ roleId: adminRoleId, permissionId: p.id })),
+      skipDuplicates: true,
+    });
+    console.log('✅ ADMIN role granted all permissions');
+  }
+
   // Hash password
   const hashedPassword = await bcrypt.hash('password', 12);
 
@@ -110,13 +129,14 @@ async function main() {
     // Admin user
     prisma.user.upsert({
       where: { email: 'admin@worksyncpro.com' },
-      update: {},
+      update: { roleId: roleIdByName['ADMIN'] },
       create: {
         email: 'admin@worksyncpro.com',
         password: hashedPassword,
         firstName: 'John',
         lastName: 'Admin',
         role: UserRole.ADMIN,
+        roleId: roleIdByName['ADMIN'],
         departmentId: departments[0].id, // IT
         positionId: positions[0].id, // System Administrator
         basicSalary: 120000,
@@ -127,13 +147,14 @@ async function main() {
     // Manager user
     prisma.user.upsert({
       where: { email: 'manager@worksyncpro.com' },
-      update: {},
+      update: { roleId: roleIdByName['MANAGER'] },
       create: {
         email: 'manager@worksyncpro.com',
         password: hashedPassword,
         firstName: 'Sarah',
         lastName: 'Manager',
         role: UserRole.MANAGER,
+        roleId: roleIdByName['MANAGER'],
         departmentId: departments[2].id, // Sales
         positionId: positions[1].id, // Sales Manager
         basicSalary: 95000,
@@ -144,13 +165,14 @@ async function main() {
     // HR user
     prisma.user.upsert({
       where: { email: 'hr@worksyncpro.com' },
-      update: {},
+      update: { roleId: roleIdByName['HR'] },
       create: {
         email: 'hr@worksyncpro.com',
         password: hashedPassword,
         firstName: 'Emily',
         lastName: 'HR',
         role: UserRole.HR,
+        roleId: roleIdByName['HR'],
         departmentId: departments[1].id, // HR
         positionId: positions[2].id, // HR Specialist
         basicSalary: 75000,
@@ -161,13 +183,14 @@ async function main() {
     // Employee user
     prisma.user.upsert({
       where: { email: 'employee@worksyncpro.com' },
-      update: {},
+      update: { roleId: roleIdByName['EMPLOYEE'] },
       create: {
         email: 'employee@worksyncpro.com',
         password: hashedPassword,
         firstName: 'Mike',
         lastName: 'Employee',
         role: UserRole.EMPLOYEE,
+        roleId: roleIdByName['EMPLOYEE'],
         departmentId: departments[0].id, // IT
         positionId: positions[3].id, // Software Developer
         basicSalary: 80000,

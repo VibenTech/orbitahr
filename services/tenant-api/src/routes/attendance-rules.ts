@@ -26,6 +26,12 @@ const validateAttendanceRules = [
   body('overtimeMultiplier').optional().isFloat({ min: 1, max: 3 }).withMessage('Overtime multiplier must be between 1 and 3'),
   body('workingDays').optional().isArray().withMessage('Working days must be an array'),
   body('workingDays.*').optional().isInt({ min: 0, max: 6 }).withMessage('Each working day must be a number between 0-6 (0=Sunday, 6=Saturday)'),
+  body('requireLocationCheckIn').optional().isBoolean().withMessage('Require location check-in must be a boolean'),
+  body('allowedCheckInRadius').optional().isInt({ min: 1, max: 5000 }).withMessage('Allowed check-in radius must be between 1 and 5000 meters'),
+  body('officeLatitude').optional().isFloat().withMessage('Office latitude must be a valid coordinate'),
+  body('officeLongitude').optional().isFloat().withMessage('Office longitude must be a valid coordinate'),
+  body('autoCheckOutEnabled').optional().isBoolean().withMessage('Auto check-out enabled must be a boolean'),
+  body('autoCheckOutTime').optional().matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/).withMessage('Auto check-out time must be in HH:MM format'),
   validateRequest
 ];
 
