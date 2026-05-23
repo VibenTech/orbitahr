@@ -420,6 +420,8 @@ model User {
   country                 String?
   dateOfBirth             DateTime?
   hireDate                DateTime               @default(now())
+  probationEndDate        DateTime?
+  contractEndDate         DateTime?
   isActive                Boolean                @default(true)
   isOnboarded             Boolean                @default(true)
   avatarUrl               String?

@@ -7,21 +7,24 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Search, Mail, Phone, RefreshCw, AlertTriangle, Network, Users as UsersIcon } from "lucide-react"
+import { Search, Mail, Phone, RefreshCw, AlertTriangle, Network, Users as UsersIcon, Calendar as CalendarIcon, TrendingUp } from "lucide-react"
 import { useUser } from "@/lib/stores/auth-store"
 import { useTeamMembers, useEmployees, useEmployeeManagers } from "@/lib/hooks/use-employees"
-import { ListPageSkeleton } from "@/components/ui/skeletons"
+import { useTeamLeaveRequests } from "@/lib/hooks/use-leave"
+import { ListPageSkeleton, TableSkeleton } from "@/components/ui/skeletons"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { OrgChart } from "@/components/team/org-chart"
+import { format, addDays, startOfWeek, endOfWeek, isWithinInterval } from "date-fns"
 
 function TeamContent() {
   const user = useUser()
   const [searchTerm, setSearchTerm] = useState("")
   const [selectedAssigneeId, setSelectedAssigneeId] = useState("me")
   const isManager = user?.role === "MANAGER"
-  const canSelectAssignee = user?.role === "ADMIN" || user?.role === "HR"
+  const isAdminOrHR = user?.role === "ADMIN" || user?.role === "HR"
+  const canSelectAssignee = isAdminOrHR
   const assigneeId = selectedAssigneeId === "me" ? user?.id : selectedAssigneeId
 
   const { data: assignableLeads = [] } = useEmployeeManagers()
@@ -48,6 +51,23 @@ function TeamContent() {
   const isLoading = isManager ? managerLoading : selectedAssigneeLoading
   const error = isManager ? managerError : selectedAssigneeError
   const refetch = isManager ? refetchManager : refetchSelectedAssignee
+
+  // Team Leave for Capacity View
+  const nextWeekStart = startOfWeek(addDays(new Date(), 7), { weekStartsOn: 1 })
+  const nextWeekEnd = endOfWeek(nextWeekStart, { weekStartsOn: 1 })
+  
+  const { data: leaveRequestsRes, isLoading: leaveLoading } = useTeamLeaveRequests(assigneeId || "", {
+    status: 'APPROVED',
+  })
+  const teamLeaves = leaveRequestsRes || []
+
+  const nextWeekLeaves = teamLeaves.filter((l: any) => {
+    const start = new Date(l.startDate)
+    const end = new Date(l.endDate)
+    return isWithinInterval(start, { start: nextWeekStart, end: nextWeekEnd }) ||
+           isWithinInterval(end, { start: nextWeekStart, end: nextWeekEnd }) ||
+           (start < nextWeekStart && end > nextWeekEnd)
+  })
 
   const filtered = teamMembers.filter((m: any) => {
     const name = `${m.firstName} ${m.lastName}`.toLowerCase()
@@ -96,18 +116,28 @@ function TeamContent() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Team & Hierarchy</h1>
           <p className="text-muted-foreground mt-1">
-            Manage your direct reports and view the organization structure.
+            Manage your team members and track availability.
           </p>
         </div>
       </div>
 
       <Tabs defaultValue="list" className="space-y-6">
-        <TabsList className="grid w-full sm:w-[400px] grid-cols-2">
-          <TabsTrigger value="list" className="flex items-center gap-2">
+        <TabsList className="flex h-auto p-1 bg-muted/50 rounded-xl w-fit">
+          <TabsTrigger value="list" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
              <UsersIcon className="h-4 w-4" />
              My Team
           </TabsTrigger>
-          <TabsTrigger value="org-chart" className="flex items-center gap-2">
+          <TabsTrigger value="capacity" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
+             <CalendarIcon className="h-4 w-4" />
+             Capacity
+          </TabsTrigger>
+          {(isAdminOrHR || isManager) && (
+            <TabsTrigger value="performance" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
+               <TrendingUp className="h-4 w-4" />
+               Performance
+            </TabsTrigger>
+          )}
+          <TabsTrigger value="org-chart" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
              <Network className="h-4 w-4" />
              Org Chart
           </TabsTrigger>
@@ -193,9 +223,9 @@ function TeamContent() {
                                   </a>
                                 </Button>
                               )}
-                              {m.phoneNumber && (
+                              {(m.phone || m.phoneNumber) && (
                                 <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
-                                  <a href={`tel:${m.phoneNumber}`} title={m.phoneNumber}>
+                                  <a href={`tel:${m.phone || m.phoneNumber}`} title={m.phone || m.phoneNumber}>
                                     <Phone className="h-4 w-4" />
                                   </a>
                                 </Button>
@@ -210,6 +240,78 @@ function TeamContent() {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="capacity" className="space-y-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-bold">Upcoming Availability (Next Week)</h2>
+            <div className="text-sm text-muted-foreground text-right">
+              {format(nextWeekStart, "MMM d")} - {format(nextWeekEnd, "MMM d, yyyy")}
+            </div>
+          </div>
+
+          <Card>
+            <CardHeader className="pb-3 border-b">
+              <CardTitle className="text-base">Leaves & Time Off</CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              {leaveLoading ? (
+                <div className="p-6"><TableSkeleton rows={3} /></div>
+              ) : nextWeekLeaves.length === 0 ? (
+                <div className="p-12 text-center text-muted-foreground">
+                  No overlapping leaves scheduled for next week. Team is at full capacity!
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Employee</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead>Period</TableHead>
+                        <TableHead className="text-right">Duration</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {nextWeekLeaves.map((l: any) => (
+                        <TableRow key={l.id}>
+                          <TableCell className="font-medium">
+                            <div className="flex items-center gap-2">
+                              <div className="h-7 w-7 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-bold">
+                                {l.user?.firstName?.[0]}{l.user?.lastName?.[0]}
+                              </div>
+                              {l.user?.firstName} {l.user?.lastName}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">{l.leaveType?.name}</Badge>
+                          </TableCell>
+                          <TableCell className="text-sm">
+                            {format(new Date(l.startDate), "MMM d")} - {format(new Date(l.endDate), "MMM d")}
+                          </TableCell>
+                          <TableCell className="text-right font-bold text-sm">
+                            {l.daysRequested} days
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="performance" className="space-y-6">
+           <Card>
+             <CardHeader>
+               <CardTitle>Team Performance Summary</CardTitle>
+             </CardHeader>
+             <CardContent className="py-12 text-center text-muted-foreground">
+               <TrendingUp className="h-12 w-12 mx-auto mb-4 opacity-20" />
+               <p>Performance aggregation for direct reports is coming soon.</p>
+             </CardContent>
+           </Card>
         </TabsContent>
 
         <TabsContent value="org-chart">

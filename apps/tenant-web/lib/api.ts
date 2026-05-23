@@ -353,6 +353,20 @@ export interface LeaveTypeOption {
   isPaid: boolean
 }
 
+export interface PublicJob {
+  id: string;
+  title: string;
+  description: string;
+  department: string;
+  location: string;
+  type: string;
+  isRemote: boolean;
+  salaryRange?: string;
+  postedAt: string;
+  requirements?: string;
+  benefits?: string;
+}
+
 class ApiClient {
   // Singleton refresh promise so concurrent 401s don't trigger multiple refresh calls
   private refreshPromise: Promise<boolean> | null = null;
@@ -377,13 +391,19 @@ class ApiClient {
     options: RequestInit = {},
     _isRetry = false,
   ): Promise<ApiResponse<T>> {
+    const headers: Record<string, string> = {
+      ...(options.headers as Record<string, string>),
+    };
+
+    // Only set Content-Type to application/json if not already set and body is not FormData
+    if (!(options.body instanceof FormData) && !headers['Content-Type']) {
+      headers['Content-Type'] = 'application/json';
+    }
+
     const config: RequestInit = {
       ...options,
       credentials: 'same-origin',
-      headers: {
-        'Content-Type': 'application/json',
-        ...options.headers,
-      },
+      headers,
     };
 
     try {
@@ -2116,6 +2136,23 @@ class ApiClient {
       throw new Error(errorMessage);
     }
     return response.json();
+  }
+
+  // ── Public Jobs ───────────────────────────────────────────────────────────
+
+  async getPublicJobs(): Promise<ApiResponse<PublicJob[]>> {
+    return this.request('/api/public/jobs/v1/listings');
+  }
+
+  async getPublicJob(id: string): Promise<ApiResponse<PublicJob>> {
+    return this.request(`/api/public/jobs/v1/listings/${encodeURIComponent(id)}`);
+  }
+
+  async applyForJob(data: FormData): Promise<ApiResponse<any>> {
+    return this.request('/api/public/jobs/v1/applications', {
+      method: 'POST',
+      body: data,
+    });
   }
 
   async getTenantSettings(): Promise<ApiResponse<{ name: string; logoUrl: string | null }>> {

@@ -31,6 +31,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Combobox } from "@/components/ui/combobox"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Progress } from "@/components/ui/progress"
 import {
   ArrowLeft,
   Mail,
@@ -51,17 +53,23 @@ import {
   TrendingUp,
   RefreshCw,
   Plus,
-  History,
+  History as HistoryIcon,
   ShieldAlert,
   UserX,
+  FileText,
+  Save,
+  CheckCircle2,
+  Upload,
+  Download,
+  ExternalLink,
 } from "lucide-react"
 import Link from "next/link"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
-import { useUser } from "@/lib/stores/auth-store"
+import { useUser, useInitialize } from "@/lib/stores/auth-store"
 import { useEmployeesRollup, deriveEmployeeOrgStats, useEmployee, useDeleteEmployee, useUpdateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeeManagers } from "@/lib/hooks/use-employees"
 import { toast } from "sonner"
 import { DetailPageSkeleton, TableSkeleton } from "@/components/ui/skeletons"
-import { apiClient } from "@/lib/api"
+import { apiClient, ApiResponse } from "@/lib/api"
 import { z } from "zod"
 import {
   LIMITS,
@@ -72,6 +80,7 @@ import {
   emailField,
   validateForm,
 } from "@/lib/validation/limits"
+import { cn } from "@/lib/utils"
 
 const employeeEditSchema = z.object({
   firstName: requiredText("First name", LIMITS.NAME),
@@ -89,6 +98,8 @@ const employeeEditSchema = z.object({
   positionId: optionalText("Position", LIMITS.SHORT),
   managerId: optionalText("Manager", LIMITS.SHORT),
   hireDate: requiredText("Hire date", LIMITS.TINY),
+  probationEndDate: optionalText("Probation end date", LIMITS.TINY),
+  contractEndDate: optionalText("Contract end date", LIMITS.TINY),
   jobType: requiredText("Job type", LIMITS.TINY),
   employmentType: requiredText("Employment type", LIMITS.TINY),
   workingHours: z.coerce
@@ -117,6 +128,9 @@ const employeeEditSchema = z.object({
     .optional(),
   notes: optionalLongText("Notes", LIMITS.LONG),
   isActive: z.boolean().optional(),
+  emergencyContactName: optionalText("Emergency contact name", LIMITS.NAME),
+  emergencyContactPhone: optionalText("Emergency contact phone", LIMITS.PHONE),
+  emergencyContactRelation: optionalText("Emergency contact relation", LIMITS.TINY),
 })
 
 const salaryRevisionSchema = z.object({
@@ -145,12 +159,18 @@ export default function EmployeeProfilePage() {
   const params = useParams()
   const router = useRouter()
   const currentUser = useUser()
+  const initializeAuth = useInitialize()
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [formData, setFormData] = useState<any>({})
   const [errors, setErrors] = useState<Record<string, string | undefined>>({})
+  const [activeTab, setActiveTab] = useState("personal")
 
+  const employeeId = params.id as string
+  const isSelf = currentUser?.id === employeeId
   const isAdminOrHR = currentUser?.role === "ADMIN" || currentUser?.role === "HR"
+  const canEditSensitive = isAdminOrHR
+
   const [salaryRevisions, setSalaryRevisions] = useState<any[]>([])
   const [salaryHistoryLoading, setSalaryHistoryLoading] = useState(false)
   const [showSalaryDialog, setShowSalaryDialog] = useState(false)
@@ -177,7 +197,12 @@ export default function EmployeeProfilePage() {
   const [offboardingForm, setOffboardingForm] = useState({ reason: "", lastWorkingDate: "", notes: "" })
   const [offboardingSubmitting, setOffboardingSubmitting] = useState(false)
 
-  const employeeId = params.id as string
+  const [onboardingProcess, setOnboardingProcess] = useState<any>(null)
+  const [onboardingLoading, setOnboardingLoading] = useState(false)
+  
+  const [documents, setDocuments] = useState<any[]>([])
+  const [documentsLoading, setDocumentsLoading] = useState(false)
+  const [isUploading, setIsUploading] = useState(false)
 
   // React Query hooks
   const { data: employee, isLoading, error } = useEmployee(employeeId)
@@ -188,18 +213,39 @@ export default function EmployeeProfilePage() {
     () => (rollupQuery.data ? deriveEmployeeOrgStats(rollupQuery.data) : null),
     [rollupQuery.data],
   )
-  const adminRollupUnresolved =
-    employee?.role === 'ADMIN' &&
-    (rollupQuery.isLoading || rollupQuery.isError)
+  
   const isLastAdmin =
     employee?.role === 'ADMIN' &&
     rollupStats !== null &&
     rollupStats.activeAdminCount <= 1
+
   const { data: departments = [] } = useEmployeeDepartments()
   const { data: positions = [], isLoading: positionsLoading } = useEmployeePositionsByDepartment(formData.departmentId)
   const { data: managers = [] } = useEmployeeManagers()
 
+  const timelineItems = useMemo(() => {
+    if (!employee) return []
+    const items = [
+      { date: employee.hireDate, title: "Joined the company", description: `Joined as ${employee.role} in ${employee.department?.name || 'organization'}`, type: "hire" }
+    ]
+    salaryRevisions.forEach(r => items.push({ 
+      date: r.effectiveDate, 
+      title: "Salary Revision", 
+      description: `Salary updated to $${Number(r.newSalary).toLocaleString()}. Reason: ${r.reason || 'N/A'}`, 
+      type: "salary" 
+    }))
+    disciplinaryActions.forEach(d => items.push({ 
+      date: d.actionDate, 
+      title: `Employee Record: ${d.type}`, 
+      description: d.description, 
+      type: "incident" 
+    }))
+    
+    return items.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+  }, [employee, salaryRevisions, disciplinaryActions])
+
   const loadSalaryRevisions = async (id: string) => {
+    if (!isAdminOrHR && !isSelf) return
     setSalaryHistoryLoading(true)
     try {
       const res = await apiClient.getSalaryRevisions(id)
@@ -212,6 +258,7 @@ export default function EmployeeProfilePage() {
   }
 
   const loadDisciplinaryActions = async (id: string) => {
+    if (!isAdminOrHR) return
     setDisciplinaryLoading(true)
     try {
       const res = await apiClient.getDisciplinaryActions({ userId: id })
@@ -223,63 +270,85 @@ export default function EmployeeProfilePage() {
     }
   }
 
+  const loadOnboardingStatus = async (id: string) => {
+    setOnboardingLoading(true)
+    try {
+      const res = await apiClient.getOnboardingProcess(id)
+      if (res.success) setOnboardingProcess(res.data)
+    } catch {
+    } finally {
+      setOnboardingLoading(false)
+    }
+  }
+
+  const loadDocuments = async (id: string) => {
+    setDocumentsLoading(true)
+    try {
+      const res = await apiClient.listDocuments(id)
+      if (res.success) setDocuments(res.data ?? [])
+    } catch {
+    } finally {
+      setDocumentsLoading(false)
+    }
+  }
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file || !employee) return
+
+    setIsUploading(true)
+    try {
+      const uploadRes = await apiClient.uploadFile(file, { category: 'documents' })
+      if (uploadRes.success && uploadRes.data) {
+        const docRes = await apiClient.createDocument({
+          userId: employee.id,
+          title: file.name,
+          category: 'other',
+          fileUrl: uploadRes.data.url,
+          objectKey: (uploadRes.data as any).key || uploadRes.data.objectKey,
+          mimeType: file.type,
+          sizeBytes: file.size,
+        })
+        if (docRes.success) {
+          toast.success("Document uploaded successfully")
+          loadDocuments(employee.id)
+        }
+      }
+    } catch (err) {
+      toast.error("Upload failed")
+    } finally {
+      setIsUploading(false)
+    }
+  }
+
   useEffect(() => {
-    if (employeeId) loadSalaryRevisions(employeeId)
+    if (employeeId) {
+      loadSalaryRevisions(employeeId)
+      loadOnboardingStatus(employeeId)
+      loadDocuments(employeeId)
+    }
   }, [employeeId])
 
   useEffect(() => {
     if (employeeId && isAdminOrHR) loadDisciplinaryActions(employeeId)
   }, [employeeId, isAdminOrHR])
 
-  const handleSalaryRevisionSubmit = async () => {
-    const check = validateForm(salaryRevisionSchema, salaryForm)
-    if (!check.success) {
-      toast.error(check.firstError ?? "Please fix the salary revision fields")
-      return
-    }
-    setSalarySubmitting(true)
-    try {
-      const res = await apiClient.createSalaryRevision({
-        userId: employeeId,
-        previousSalary: Number(salaryForm.previousSalary) || 0,
-        newSalary: Number(salaryForm.newSalary),
-        effectiveDate: salaryForm.effectiveDate,
-        reason: salaryForm.reason || undefined,
-      })
-      if (res.success) {
-        toast.success("Salary revision recorded")
-        setShowSalaryDialog(false)
-        setSalaryForm({ previousSalary: "", newSalary: "", effectiveDate: "", reason: "" })
-        loadSalaryRevisions(employeeId)
-      } else {
-        toast.error(res.message ?? "Failed to record revision")
-      }
-    } catch (e: any) {
-      toast.error(e.message ?? "Failed to record revision")
-    } finally {
-      setSalarySubmitting(false)
-    }
-  }
-
-  // Calculate total salary based on basic salary and allowances
   const calculateTotalSalary = (basicSalary: number, allowances: Array<{ name: string; amount: number }>) => {
     const basic = Number(basicSalary) || 0
     const allowancesTotal = allowances?.reduce((sum, allowance) => sum + (Number(allowance.amount) || 0), 0) || 0
     return basic + allowancesTotal
   }
 
-  // Initialize form data when employee loads
+  // Initialize form data
   useEffect(() => {
     if (employee) {
-      
-      // Format date for HTML date input (YYYY-MM-DD)
       const formatDateForInput = (dateString: string | null | undefined) => {
         if (!dateString) return ''
         const date = new Date(dateString)
         return date.toISOString().split('T')[0]
       }
 
-      const allowances = (employee.salaryAllowances || employee.allowances || []).map((allowance: any) => ({
+      const allowances = (employee.salaryAllowances || (employee as any).allowances || []).map((allowance: any) => ({
         ...allowance,
         amount: Number(allowance.amount) || 0
       }))
@@ -294,9 +363,11 @@ export default function EmployeeProfilePage() {
         dateOfBirth: formatDateForInput(employee.dateOfBirth),
         role: employee.role || 'EMPLOYEE',
         departmentId: employee.departmentId || '',
-        positionId: employee.position?.id || employee.positionId || '', // Use position relationship ID or fallback to positionId
+        positionId: employee.position?.id || (employee as any).positionId || '',
         managerId: employee.manager?.id || 'none',
         hireDate: formatDateForInput(employee.hireDate),
+        probationEndDate: formatDateForInput((employee as any).probationEndDate),
+        contractEndDate: formatDateForInput((employee as any).contractEndDate),
         jobType: employee.jobType || 'ONSITE',
         employmentType: (employee as any).employmentType || 'FULL_TIME',
         workingHours: employee.workingHours || 40,
@@ -307,31 +378,27 @@ export default function EmployeeProfilePage() {
         salary: calculatedSalary,
         allowances: allowances,
         notes: employee.notes || '',
-        isActive: employee.isActive !== undefined ? employee.isActive : true
+        isActive: employee.isActive !== undefined ? employee.isActive : true,
+        emergencyContactName: (employee as any).emergencyContactName || '',
+        emergencyContactPhone: (employee as any).emergencyContactPhone || '',
+        emergencyContactRelation: (employee as any).emergencyContactRelation || '',
       })
     }
   }, [employee])
 
-  // Handle form input changes
   const handleInputChange = (field: string, value: any) => {
     setFormData((prev: any) => {
       const newData = { ...prev, [field]: value }
-      
-      // Auto-calculate total salary when basic salary changes
       if (field === 'basicSalary') {
         newData.salary = calculateTotalSalary(Number(value) || 0, newData.allowances || [])
       }
-      
       return newData
     })
-    
-    // Clear error when user starts typing
     if (errors[field]) {
-      setErrors((prev: Record<string, string | undefined>) => ({ ...prev, [field]: undefined }))
+      setErrors((prev) => ({ ...prev, [field]: undefined }))
     }
   }
 
-  // Handle allowance changes
   const handleAllowanceChange = (index: number, field: 'name' | 'amount', value: string | number) => {
     const newAllowances = [...formData.allowances]
     newAllowances[index] = { ...newAllowances[index], [field]: value }
@@ -342,25 +409,6 @@ export default function EmployeeProfilePage() {
     }))
   }
 
-  // Add new allowance
-  const addAllowance = () => {
-    setFormData((prev: any) => ({
-      ...prev,
-      allowances: [...prev.allowances, { name: "", amount: 0 }]
-    }))
-  }
-
-  // Remove allowance
-  const removeAllowance = (index: number) => {
-    const newAllowances = formData.allowances.filter((_: any, i: number) => i !== index)
-    setFormData((prev: any) => ({
-      ...prev,
-      allowances: newAllowances,
-      salary: calculateTotalSalary(Number(prev.basicSalary) || 0, newAllowances)
-    }))
-  }
-
-  // Handle form submission
   const handleSubmit = async () => {
     if (!employee) return
 
@@ -370,220 +418,74 @@ export default function EmployeeProfilePage() {
       toast.error(firstError ?? "Please fix the highlighted fields")
       return
     }
-    setErrors({})
 
     try {
-      // Filter out undefined values to avoid validation issues
-      const updateData: any = {}
-      
-      if (formData.firstName !== undefined) updateData.firstName = formData.firstName
-      if (formData.lastName !== undefined) updateData.lastName = formData.lastName
-      if (formData.email !== undefined) updateData.email = formData.email
-      if (formData.phone !== undefined) updateData.phone = formData.phone
-      if (formData.dateOfBirth !== undefined) updateData.dateOfBirth = formData.dateOfBirth
-      if (formData.role !== undefined) updateData.role = formData.role
-      if (formData.departmentId !== undefined && formData.departmentId !== '') updateData.departmentId = formData.departmentId
-      if (formData.positionId !== undefined && formData.positionId !== '') updateData.positionId = formData.positionId
-      if (formData.managerId !== undefined && formData.managerId !== 'none' && formData.managerId !== '') updateData.managerId = formData.managerId
-      if (formData.hireDate !== undefined) updateData.hireDate = formData.hireDate
-      if (formData.jobType !== undefined) updateData.jobType = formData.jobType
-      if (formData.employmentType !== undefined) updateData.employmentType = formData.employmentType
-      if (formData.workingHours !== undefined) updateData.workingHours = formData.workingHours
-      if (formData.address !== undefined) updateData.address = formData.address
-      if (formData.city !== undefined) updateData.city = formData.city
-      if (formData.country !== undefined) updateData.country = formData.country
-      if (formData.basicSalary !== undefined) updateData.basicSalary = formData.basicSalary
-      if (formData.salary !== undefined) updateData.salary = formData.salary
-      if (formData.allowances !== undefined) updateData.allowances = formData.allowances
-      if (formData.notes !== undefined) updateData.notes = formData.notes
-      if (formData.isActive !== undefined) updateData.isActive = formData.isActive
-
-      await updateEmployeeMutation.mutateAsync({ id: employee.id, updates: updateData })
-      setIsEditing(false)
-    } catch (error) {
-      // Error is handled by the mutation
-    }
-  }
-
-  // Handle cancel edit
-  const handleCancelEdit = () => {
-    if (employee) {
-      // Format date for HTML date input (YYYY-MM-DD)
-      const formatDateForInput = (dateString: string | null | undefined) => {
-        if (!dateString) return ''
-        const date = new Date(dateString)
-        return date.toISOString().split('T')[0]
+      if (isSelf) {
+        // Limited update by employee
+        const res: any = await apiClient.updateProfile({
+          phone: formData.phone,
+          address: formData.address,
+          city: formData.city,
+          country: formData.country,
+          emergencyContactName: formData.emergencyContactName,
+          emergencyContactPhone: formData.emergencyContactPhone,
+          emergencyContactRelation: (formData as any).emergencyContactRelation,
+        } as any)
+        if (res.success) {
+          toast.success("Profile updated successfully")
+          setIsEditing(false)
+          // Invalidate user query to refresh local storage store
+          apiClient.getProfile().then((r: ApiResponse<any>) => { if(r.success) initializeAuth() })
+        } else {
+          toast.error(res.message || "Update failed")
+        }
+      } else {
+        // Full update by HR/Admin
+        const res: any = await updateEmployeeMutation.mutateAsync({ id: employee.id, updates: formData })
+        if (res.success) {
+          setIsEditing(false)
+        } else {
+          toast.error(res.message || "Update failed")
+          // Re-fetch to sync state if there was a partial failure or DB mismatch
+          rollupQuery.refetch()
+        }
       }
-
-      const allowances = (employee.salaryAllowances || employee.allowances || []).map((allowance: any) => ({
-        ...allowance,
-        amount: Number(allowance.amount) || 0
-      }))
-      const basicSalary = Number(employee.basicSalary) || 0
-      const calculatedSalary = calculateTotalSalary(basicSalary, allowances)
-
-      setFormData({
-        firstName: employee.firstName || '',
-        lastName: employee.lastName || '',
-        email: employee.email || '',
-        phone: employee.phone || '',
-        dateOfBirth: formatDateForInput(employee.dateOfBirth),
-        role: employee.role || 'EMPLOYEE',
-        departmentId: employee.departmentId || '',
-        positionId: employee.position?.id || employee.positionId || '', // Use position relationship ID or fallback to positionId
-        managerId: employee.manager?.id || 'none',
-        hireDate: formatDateForInput(employee.hireDate),
-        jobType: employee.jobType || 'ONSITE',
-        employmentType: (employee as any).employmentType || 'FULL_TIME',
-        workingHours: employee.workingHours || 40,
-        address: employee.address || '',
-        city: employee.city || '',
-        country: employee.country || '',
-        basicSalary: basicSalary,
-        salary: calculatedSalary,
-        allowances: allowances,
-        notes: employee.notes || '',
-        isActive: employee.isActive !== undefined ? employee.isActive : true
-      })
+    } catch (error) {
+       toast.error("An unexpected error occurred")
     }
-    setErrors({})
-    setIsEditing(false)
   }
 
-  // Handle employee deletion
+  const handleCancelEdit = () => {
+    setIsEditing(false)
+    setErrors({})
+    // Data will re-init from useEffect[employee]
+  }
+
   const handleDeleteEmployee = async () => {
     if (!employee) return
-    
     try {
       await deleteEmployeeMutation.mutateAsync(employee.id)
-      toast.success('Employee deleted successfully!')
+      toast.success('Employee record archived successfully!')
       router.push('/employees')
-    } catch (error) {
-      // Error is handled by the mutation
-    }
+    } catch (error) {}
   }
 
-  // Get role badge color
   const getRoleBadgeColor = (role: string) => {
     switch (role) {
       case 'ADMIN': return 'bg-red-100 text-red-800'
       case 'MANAGER': return 'bg-blue-100 text-blue-800'
       case 'HR': return 'bg-green-100 text-green-800'
-      case 'EMPLOYEE': return 'bg-gray-100 text-gray-800'
       default: return 'bg-gray-100 text-gray-800'
     }
   }
 
-  // Get status badge color
-  const getStatusBadgeColor = (isActive: boolean) => {
-    return isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-  }
+  if (isLoading) return <DetailPageSkeleton />
+  if (error || !employee) return <div className="p-8 text-center text-destructive">Error loading employee data.</div>
 
-  const employmentLabels: Record<string, string> = {
-    FULL_TIME: 'Full-time',
-    PART_TIME: 'Part-time',
-    CONTRACTOR: 'Contractor',
-    INTERN: 'Intern',
-  }
-
-  function EmploymentTypeBadge({ type }: { type?: string | null }) {
-    const t = type ?? 'FULL_TIME'
-    const label = employmentLabels[t] ?? t.replace(/_/g, ' ')
-    const cls =
-      t === 'CONTRACTOR'
-        ? 'border-amber-600/60 bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-100 dark:border-amber-500/50'
-        : t === 'INTERN'
-          ? 'border-violet-500/40 bg-violet-50 text-violet-900 dark:bg-violet-950/40 dark:text-violet-100'
-          : 'border-border text-muted-foreground'
-    return (
-      <Badge variant="outline" className={`text-xs font-medium ${cls}`}>
-        {label}
-      </Badge>
-    )
-  }
-
-  // Format date
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    })
-  }
-
-  // Format date with time for system information
-  const formatDateTime = (dateString: string) => {
-    return new Date(dateString).toLocaleString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    })
-  }
-
-  // Calculate tenure
-  const calculateTenure = (hireDate: string) => {
-    const hire = new Date(hireDate)
-    const now = new Date()
-    const diffTime = Math.abs(now.getTime() - hire.getTime())
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
-    const years = Math.floor(diffDays / 365)
-    const months = Math.floor((diffDays % 365) / 30)
-    
-    if (years > 0) {
-      return `${years} year${years > 1 ? 's' : ''} ${months > 0 ? `and ${months} month${months > 1 ? 's' : ''}` : ''}`
-    } else if (months > 0) {
-      return `${months} month${months > 1 ? 's' : ''}`
-    } else {
-      return `${diffDays} day${diffDays > 1 ? 's' : ''}`
-    }
-  }
-
-  if (isLoading) {
-    return (
-      <div className="py-2">
-        <DetailPageSkeleton />
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center space-y-4">
-          <div className="text-red-500 text-lg">Failed to load employee</div>
-          <p className="text-muted-foreground">{error.message}</p>
-          <div className="flex gap-2 justify-center">
-            <Button variant="outline" onClick={() => router.push('/employees')}>
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Back to Employees
-            </Button>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  if (!employee) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center space-y-4">
-          <User className="h-12 w-12 text-muted-foreground mx-auto" />
-          <div className="text-lg font-semibold">Employee not found</div>
-          <p className="text-muted-foreground">The employee you're looking for doesn't exist.</p>
-          <Button variant="outline" onClick={() => router.push('/employees')}>
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Employees
-          </Button>
-        </div>
-      </div>
-    )
-  }
+  const tenure = employee.hireDate ? calculateTenure(employee.hireDate) : 'N/A'
 
   return (
     <div className="space-y-6">
-      {/* Breadcrumb */}
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
@@ -597,1180 +499,552 @@ export default function EmployeeProfilePage() {
       </Breadcrumb>
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-center space-x-4">
-          <Button variant="outline" size="sm" onClick={() => router.push('/employees')}>
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back
-          </Button>
-          <div className="flex-1 min-w-0">
-            <h1 className="text-2xl sm:text-3xl font-bold break-words">{employee.firstName} {employee.lastName}</h1>
-            <p className="text-muted-foreground break-words">{employee.position?.title || employee.role || 'No position specified'}</p>
-          </div>
-        </div>
-        <div className="flex items-center space-x-2">
-          {!isEditing ? (
-            <Button variant="outline" onClick={() => setIsEditing(true)}>
-              <Edit className="mr-2 h-4 w-4" />
-              Edit
-            </Button>
-          ) : (
-            <div className="flex space-x-2">
-              <Button onClick={handleSubmit} disabled={updateEmployeeMutation.isPending}>
-                {updateEmployeeMutation.isPending ? (
-                  <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Edit className="mr-2 h-4 w-4" />
-                )}
-                Save
-              </Button>
-              <Button variant="outline" onClick={handleCancelEdit}>
-                Cancel
-              </Button>
+      <Card className="overflow-hidden border-0 shadow-lg bg-gradient-to-r from-blue-600 to-indigo-700 text-white">
+        <CardContent className="p-6">
+          <div className="flex flex-col md:flex-row items-center gap-6">
+            <Avatar className="h-28 w-24 rounded-2xl border-4 border-white/20 shadow-xl">
+              <AvatarImage src={employee.avatar} />
+              <AvatarFallback className="text-2xl bg-white/10 text-white font-bold">
+                {employee.firstName[0]}{employee.lastName[0]}
+              </AvatarFallback>
+            </Avatar>
+            <div className="flex-1 text-center md:text-left min-w-0">
+               <h1 className="text-3xl font-extrabold truncate">{employee.firstName} {employee.lastName}</h1>
+               <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 mt-2">
+                 <Badge className="bg-white/20 hover:bg-white/30 text-white border-0">{employee.position?.title || employee.role}</Badge>
+                 <Badge className="bg-white/20 hover:bg-white/30 text-white border-0">{employee.department?.name || 'No Dept'}</Badge>
+                 <div className="flex items-center gap-1.5 text-blue-100 text-sm font-medium ml-2">
+                    <Clock className="h-4 w-4" /> {tenure}
+                 </div>
+               </div>
             </div>
-          )}
-          <Button
-            variant="destructive"
-            onClick={() => setShowDeleteModal(true)}
-            disabled={deleteEmployeeMutation.isPending || adminRollupUnresolved || isLastAdmin}
-            title={
-              rollupQuery.isLoading && employee?.role === 'ADMIN'
-                ? 'Checking admin count…'
-                : rollupQuery.isError && employee?.role === 'ADMIN'
-                  ? 'Could not verify admin count'
-                  : isLastAdmin
-                    ? 'Cannot delete the last admin'
-                    : undefined
-            }
-          >
-            {deleteEmployeeMutation.isPending ? (
-              <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Trash2 className="mr-2 h-4 w-4" />
-            )}
-            Delete
-          </Button>
-        </div>
-      </div>
+            <div className="flex gap-2">
+              {!isEditing ? (
+                <Button variant="secondary" className="font-bold shadow-md" onClick={() => setIsEditing(true)}>
+                  <Edit className="h-4 w-4 mr-2" /> Edit Profile
+                </Button>
+              ) : (
+                <>
+                  <Button variant="outline" className="bg-white/10 hover:bg-white/20 border-white/20 text-white font-bold" onClick={handleCancelEdit}>Cancel</Button>
+                  <Button variant="secondary" className="font-bold" onClick={handleSubmit} disabled={updateEmployeeMutation.isPending}>
+                    <Save className="h-4 w-4 mr-2" /> Save
+                  </Button>
+                </>
+              )}
+              {isAdminOrHR && !isSelf && (
+                 <Button variant="destructive" className="shadow-md" onClick={() => setShowDeleteModal(true)} disabled={isLastAdmin}>
+                   <Trash2 className="h-4 w-4" />
+                 </Button>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Employee Info */}
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         <div className="lg:col-span-1 space-y-6">
-          {/* Profile Card */}
-          <Card>
-            <CardContent className="pt-6">
-              <div className="flex flex-col items-center space-y-4">
-                <Avatar className="h-24 w-24">
-                  <AvatarImage src={employee.avatar} alt={`${employee.firstName} ${employee.lastName} avatar`} />
-                  <AvatarFallback className="text-lg">
-                    {employee.firstName[0]}{employee.lastName[0]}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="text-center w-full px-2">
-                  <h3 className="text-xl font-semibold break-words leading-tight">{employee.firstName} {employee.lastName}</h3>
-                  <p className="text-muted-foreground break-words leading-tight">{employee.position?.title || employee.role || 'No position'}</p>
-                  <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
-                    <Badge className={getRoleBadgeColor(employee.role)}>
-                      {employee.role}
-                    </Badge>
-                    <EmploymentTypeBadge type={(employee as { employmentType?: string }).employmentType} />
-                    <Badge className={getStatusBadgeColor(employee.isActive)}>
-                      {employee.isActive ? 'Active' : 'Inactive'}
-                    </Badge>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+           <Tabs value={activeTab} onValueChange={setActiveTab} orientation="vertical" className="w-full">
+              <TabsList className="flex flex-col h-auto w-full p-1 bg-muted/50 rounded-xl space-y-1">
+                 <TabsTrigger value="personal" className="w-full justify-start gap-2 h-11 px-4 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
+                    <User className="h-4 w-4" /> Personal
+                 </TabsTrigger>
+                 <TabsTrigger value="job" className="w-full justify-start gap-2 h-11 px-4 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
+                    <Briefcase className="h-4 w-4" /> Job Details
+                 </TabsTrigger>
+                 <TabsTrigger value="onboarding" className="w-full justify-start gap-2 h-11 px-4 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
+                    <CheckCircle2 className="h-4 w-4" /> Onboarding
+                 </TabsTrigger>
+                 <TabsTrigger value="timeline" className="w-full justify-start gap-2 h-11 px-4 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
+                    <TrendingUp className="h-4 w-4" /> Timeline
+                 </TabsTrigger>
+                 {(isAdminOrHR || isSelf) && (
+                   <TabsTrigger value="financial" className="w-full justify-start gap-2 h-11 px-4 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
+                      <DollarSign className="h-4 w-4" /> Financials
+                   </TabsTrigger>
+                 )}
+                 <TabsTrigger value="documents" className="w-full justify-start gap-2 h-11 px-4 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
+                    <FileText className="h-4 w-4" /> Documents
+                 </TabsTrigger>
+                 {isAdminOrHR && (
+                   <TabsTrigger value="history" className="w-full justify-start gap-2 h-11 px-4 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
+                      <HistoryIcon className="h-4 w-4" /> History
+                   </TabsTrigger>
+                 )}
+              </TabsList>
+           </Tabs>
 
-          {/* Contact Information */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Mail className="h-5 w-5" />
-                Contact Information
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center space-x-3">
-                <Mail className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm">{employee.email}</span>
-              </div>
-              {employee.phone && (
-                <div className="flex items-center space-x-3">
-                  <Phone className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm">{employee.phone}</span>
-                </div>
-              )}
-              {employee.address && (
-                <div className="flex items-center space-x-3">
-                  <MapPin className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm">{employee.address}</span>
-                </div>
-              )}
-              {employee.city && employee.country && (
-                <div className="flex items-center space-x-3">
-                  <Globe className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm">{employee.city}, {employee.country}</span>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Work Information */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Briefcase className="h-5 w-5" />
-                Work Information
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center space-x-3">
-                <Building className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm">{employee.department?.name || 'No department'}</span>
-              </div>
-              {employee.manager && (
-                <div className="flex items-center space-x-3">
-                  <Users className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm">
-                    {employee.manager.firstName} {employee.manager.lastName}
-                  </span>
-                </div>
-              )}
-              <div className="flex items-center space-x-3">
-                <Calendar className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm">Hired {formatDate(employee.hireDate)}</span>
-              </div>
-              <div className="flex items-center space-x-3">
-                <Clock className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm">Tenure: {calculateTenure(employee.hireDate)}</span>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Main Content */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Personal Information */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <User className="h-5 w-5" />
-                Personal Information
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {!isEditing ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-sm font-medium text-muted-foreground">First Name</label>
-                    <p className="text-sm">{employee.firstName}</p>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-muted-foreground">Last Name</label>
-                    <p className="text-sm">{employee.lastName}</p>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-muted-foreground">Email</label>
-                    <p className="text-sm">{employee.email}</p>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-muted-foreground">Phone</label>
-                    <p className="text-sm">{employee.phone || 'Not provided'}</p>
-                  </div>
-                  {employee.dateOfBirth && (
-                    <div>
-                      <label className="text-sm font-medium text-muted-foreground">Date of Birth</label>
-                      <p className="text-sm">{formatDate(employee.dateOfBirth)}</p>
+           <Card className="border-0 shadow-md">
+             <CardHeader className="pb-2">
+               <CardTitle className="text-sm font-bold text-muted-foreground uppercase tracking-widest">Reporting To</CardTitle>
+             </CardHeader>
+             <CardContent>
+                {employee.manager ? (
+                  <div className="flex items-center gap-3">
+                    <Avatar className="h-10 w-10">
+                      <AvatarFallback className="bg-primary/10 text-primary font-bold">{employee.manager.firstName[0]}{employee.manager.lastName[0]}</AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold truncate">{employee.manager.firstName} {employee.manager.lastName}</p>
+                      <p className="text-xs text-muted-foreground truncate">{employee.manager.email}</p>
                     </div>
-                  )}
-                  <div>
-                    <label className="text-sm font-medium text-muted-foreground">Role</label>
-                    <p className="text-sm">
-                      <Badge className={getRoleBadgeColor(employee.role)}>
-                        {employee.role}
-                      </Badge>
-                    </p>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-muted-foreground">Employment</label>
-                    <p className="text-sm">
-                      <EmploymentTypeBadge type={(employee as { employmentType?: string }).employmentType} />
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="firstName">First Name *</Label>
-                      <Input
-                        id="firstName"
-                        value={formData.firstName}
-                        onChange={(e) => handleInputChange('firstName', e.target.value)}
-                        className={errors.firstName ? 'border-red-500' : ''}
-                      />
-                      {errors.firstName && <p className="text-sm text-red-500">{errors.firstName}</p>}
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="lastName">Last Name *</Label>
-                      <Input
-                        id="lastName"
-                        value={formData.lastName}
-                        onChange={(e) => handleInputChange('lastName', e.target.value)}
-                        className={errors.lastName ? 'border-red-500' : ''}
-                      />
-                      {errors.lastName && <p className="text-sm text-red-500">{errors.lastName}</p>}
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="email">Email *</Label>
-                      <Input
-                        id="email"
-                        type="email"
-                        value={formData.email}
-                        onChange={(e) => handleInputChange('email', e.target.value)}
-                        className={errors.email ? 'border-red-500' : ''}
-                      />
-                      {errors.email && <p className="text-sm text-red-500">{errors.email}</p>}
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="phone">Phone</Label>
-                      <Input
-                        id="phone"
-                        value={formData.phone}
-                        onChange={(e) => handleInputChange('phone', e.target.value)}
-                        className={errors.phone ? 'border-red-500' : ''}
-                      />
-                      {errors.phone && <p className="text-sm text-red-500">{errors.phone}</p>}
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="dateOfBirth">Date of Birth</Label>
-                      <Input
-                        id="dateOfBirth"
-                        type="date"
-                        value={formData.dateOfBirth}
-                        onChange={(e) => handleInputChange('dateOfBirth', e.target.value)}
-                        className={errors.dateOfBirth ? 'border-red-500' : ''}
-                      />
-                      {errors.dateOfBirth && <p className="text-sm text-red-500">{errors.dateOfBirth}</p>}
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="role">Role *</Label>
-                      <Select value={formData.role} onValueChange={(value) => handleInputChange('role', value)}>
-                        <SelectTrigger className={errors.role ? 'border-red-500' : ''}>
-                          <SelectValue placeholder="Select role" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="EMPLOYEE">Employee</SelectItem>
-                          <SelectItem value="MANAGER">Manager</SelectItem>
-                          <SelectItem value="HR">HR</SelectItem>
-                          <SelectItem value="ADMIN">Admin</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      {errors.role && <p className="text-sm text-red-500">{errors.role}</p>}
-                    </div>
-                  </div>
-
-                  {/* Address Section */}
-                  <div className="space-y-4 pt-4 border-t">
-                    <h3 className="text-lg font-semibold flex items-center">
-                      <MapPin className="mr-2 h-5 w-5" />
-                      Address Information
-                    </h3>
-                    <div className="space-y-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="address">Address</Label>
-                        <Textarea
-                          id="address"
-                          value={formData.address}
-                          onChange={(e) => handleInputChange('address', e.target.value)}
-                          className={errors.address ? 'border-red-500' : ''}
-                          placeholder="Enter full address"
-                        />
-                        {errors.address && <p className="text-sm text-red-500">{errors.address}</p>}
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="city">City</Label>
-                          <Input
-                            id="city"
-                            value={formData.city}
-                            onChange={(e) => handleInputChange('city', e.target.value)}
-                            className={errors.city ? 'border-red-500' : ''}
-                            placeholder="Enter city"
-                          />
-                          {errors.city && <p className="text-sm text-red-500">{errors.city}</p>}
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="country">Country</Label>
-                          <Input
-                            id="country"
-                            value={formData.country}
-                            onChange={(e) => handleInputChange('country', e.target.value)}
-                            className={errors.country ? 'border-red-500' : ''}
-                            placeholder="Enter country"
-                          />
-                          {errors.country && <p className="text-sm text-red-500">{errors.country}</p>}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Employment Details */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Building className="h-5 w-5" />
-                Employment Details
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {!isEditing ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-sm font-medium text-muted-foreground">Position</label>
-                    <p className="text-sm">{employee.position?.title || employee.role || 'Not specified'}</p>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-muted-foreground">Department</label>
-                    <p className="text-sm">{employee.department?.name || 'Not assigned'}</p>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-muted-foreground">Manager</label>
-                    <p className="text-sm">
-                      {employee.manager ? `${employee.manager.firstName} ${employee.manager.lastName}` : 'Not assigned'}
-                    </p>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-muted-foreground">Hire Date</label>
-                    <p className="text-sm">{formatDate(employee.hireDate)}</p>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-muted-foreground">Status</label>
-                    <p className="text-sm">
-                      <Badge className={getStatusBadgeColor(employee.isActive)}>
-                        {employee.isActive ? 'Active' : 'Inactive'}
-                      </Badge>
-                    </p>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-muted-foreground">Tenure</label>
-                    <p className="text-sm">{calculateTenure(employee.hireDate)}</p>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="departmentId">Department *</Label>
-                      <Select value={formData.departmentId} onValueChange={(value) => handleInputChange('departmentId', value)}>
-                        <SelectTrigger className={errors.departmentId ? 'border-red-500' : ''}>
-                          <SelectValue placeholder="Select department" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {departments.map((dept) => (
-                            <SelectItem key={dept.id} value={dept.id}>
-                              {dept.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {errors.departmentId && <p className="text-sm text-red-500">{errors.departmentId}</p>}
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="positionId">Position</Label>
-                      <Combobox
-                        options={positions.map((position) => ({
-                          value: position.id,
-                          label: position.title,
-                          description: position.description || undefined,
-                        }))}
-                        value={formData.positionId}
-                        onValueChange={(value) => handleInputChange('positionId', value)}
-                        placeholder={positionsLoading ? "Loading positions..." : "Select a position..."}
-                        searchPlaceholder="Search positions..."
-                        emptyText="No positions found for this department."
-                        disabled={!formData.departmentId || positionsLoading}
-                      />
-                      {!formData.departmentId && (
-                        <p className="text-sm text-muted-foreground">
-                          Please select a department first to see available positions.
-                        </p>
-                      )}
-                      {positionsLoading && (
-                        <p className="text-sm text-blue-600 flex items-center gap-1">
-                          <RefreshCw className="h-3 w-3 animate-spin" />
-                          Loading positions...
-                        </p>
-                      )}
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="managerId">Manager</Label>
-                      <Select value={formData.managerId} onValueChange={(value) => handleInputChange('managerId', value)}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select manager" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">No manager</SelectItem>
-                          {managers.map((manager) => (
-                            <SelectItem key={manager.id} value={manager.id}>
-                              {manager.firstName} {manager.lastName}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="hireDate">Hire Date *</Label>
-                      <Input
-                        id="hireDate"
-                        type="date"
-                        value={formData.hireDate}
-                        onChange={(e) => handleInputChange('hireDate', e.target.value)}
-                        className={errors.hireDate ? 'border-red-500' : ''}
-                      />
-                      {errors.hireDate && <p className="text-sm text-red-500">{errors.hireDate}</p>}
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="employmentType">Employment type *</Label>
-                      <Select value={formData.employmentType || 'FULL_TIME'} onValueChange={(value) => handleInputChange('employmentType', value)}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select type" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="FULL_TIME">Full-time employee</SelectItem>
-                          <SelectItem value="PART_TIME">Part-time employee</SelectItem>
-                          <SelectItem value="CONTRACTOR">Contractor (excluded from standard payroll)</SelectItem>
-                          <SelectItem value="INTERN">Intern</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="jobType">Job Type *</Label>
-                      <Select value={formData.jobType} onValueChange={(value) => handleInputChange('jobType', value)}>
-                        <SelectTrigger className={errors.jobType ? 'border-red-500' : ''}>
-                          <SelectValue placeholder="Select job type" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="ONSITE">Onsite</SelectItem>
-                          <SelectItem value="REMOTE">Remote</SelectItem>
-                          <SelectItem value="HYBRID">Hybrid</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      {errors.jobType && <p className="text-sm text-red-500">{errors.jobType}</p>}
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="workingHours">Working Hours *</Label>
-                      <Input
-                        id="workingHours"
-                        type="number"
-                        min="1"
-                        max="80"
-                        value={formData.workingHours || ''}
-                        onChange={(e) => handleInputChange('workingHours', parseInt(e.target.value) || 0)}
-                        className={errors.workingHours ? 'border-red-500' : ''}
-                        placeholder="Enter working hours per week"
-                      />
-                      {errors.workingHours && <p className="text-sm text-red-500">{errors.workingHours}</p>}
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="isActive">Employee Status</Label>
-                      <div className="flex items-center space-x-2">
-                        <Switch
-                          id="isActive"
-                          checked={formData.isActive}
-                          onCheckedChange={(checked) => handleInputChange('isActive', checked)}
-                        />
-                        <Label htmlFor="isActive" className="text-sm">
-                          {formData.isActive ? 'Active' : 'Inactive'}
-                        </Label>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        Toggle to activate or deactivate the employee account
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Salary Information */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <DollarSign className="h-5 w-5" />
-                Salary Information
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {!isEditing ? (
-                <div className="space-y-4">
-                  {/* Basic Salary and Total Salary */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="p-4 bg-muted/50 rounded-lg">
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm font-medium text-muted-foreground">Basic Salary</span>
-                        <span className="text-lg font-semibold">
-                          ${employee.basicSalary ? Number(employee.basicSalary).toLocaleString('en-US', { 
-                            minimumFractionDigits: 2, 
-                            maximumFractionDigits: 2 
-                          }) : '0.00'}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm font-medium text-muted-foreground">Total Salary</span>
-                        <span className="text-lg font-semibold text-green-600">
-                          ${employee.salary ? Number(employee.salary).toLocaleString('en-US', { 
-                            minimumFractionDigits: 2, 
-                            maximumFractionDigits: 2 
-                          }) : '0.00'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Working Hours and Job Type */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div>
-                      <label className="text-sm font-medium text-muted-foreground">Employment</label>
-                      <p className="text-sm capitalize">{((employee as any).employmentType || 'FULL_TIME').toLowerCase().replace(/_/g, ' ')}</p>
-                    </div>
-                    <div>
-                      <label className="text-sm font-medium text-muted-foreground">Working Hours</label>
-                      <p className="text-sm">{employee.workingHours || 0} hours/week</p>
-                    </div>
-                    <div>
-                      <label className="text-sm font-medium text-muted-foreground">Job Type</label>
-                      <p className="text-sm capitalize">{employee.jobType?.toLowerCase() || 'Not specified'}</p>
-                    </div>
-                  </div>
-
-                  {/* Allowances */}
-                  {((employee as any).salaryAllowances || (employee as any).allowances) && ((employee as any).salaryAllowances || (employee as any).allowances).length > 0 && (
-                    <div>
-                      <label className="text-sm font-medium text-muted-foreground mb-3 block">Allowances</label>
-                      <div className="space-y-2">
-                        {((employee as any).salaryAllowances || (employee as any).allowances).map((allowance: any, index: number) => (
-                          <div key={index} className="flex justify-between items-center py-2 px-3 bg-muted/30 rounded-lg">
-                            <span className="text-sm">{allowance.name}</span>
-                            <span className="text-sm font-medium">
-                              ${Number(allowance.amount).toLocaleString('en-US', { 
-                                minimumFractionDigits: 2, 
-                                maximumFractionDigits: 2 
-                              })}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Salary Breakdown */}
-                  {((employee as any).salaryAllowances || (employee as any).allowances) && ((employee as any).salaryAllowances || (employee as any).allowances).length > 0 && (
-                    <div className="pt-4 border-t">
-                      <div className="text-xs text-muted-foreground">
-                        <div className="flex justify-between">
-                          <span>Basic: ${employee.basicSalary ? Number(employee.basicSalary).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'}</span>
-                          <span>+ Allowances: ${((employee as any).salaryAllowances || (employee as any).allowances).reduce((sum: number, allowance: any) => sum + Number(allowance.amount), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="basicSalary">Basic Salary *</Label>
-                      <Input
-                        id="basicSalary"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={formData.basicSalary || ''}
-                        onChange={(e) => handleInputChange('basicSalary', parseFloat(e.target.value) || 0)}
-                        className={errors.basicSalary ? 'border-red-500' : ''}
-                        placeholder="Enter basic salary amount"
-                      />
-                      {errors.basicSalary && <p className="text-sm text-red-500">{errors.basicSalary}</p>}
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Total Salary (Auto-calculated)</Label>
-                      <div className="p-3 bg-green-50 border border-green-200 rounded-lg">
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-medium text-muted-foreground">Total Salary</span>
-                          <span className="text-lg font-semibold text-green-600">
-                            ${(formData.salary || 0).toLocaleString('en-US', { 
-                              minimumFractionDigits: 2, 
-                              maximumFractionDigits: 2 
-                            })}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Allowances Section */}
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-base font-medium">Allowances</Label>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={addAllowance}
-                      >
-                        <Plus className="mr-2 h-4 w-4" />
-                        Add Allowance
-                      </Button>
-                    </div>
-
-                    {formData.allowances.length === 0 ? (
-                      <div className="text-center py-8 border-2 border-dashed border-muted-foreground/25 rounded-lg">
-                        <DollarSign className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
-                        <p className="text-sm text-muted-foreground">No allowances added yet</p>
-                        <p className="text-xs text-muted-foreground">Click "Add Allowance" to add salary components</p>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        {formData.allowances.map((allowance: any, index: number) => (
-                          <div key={index} className="flex items-center space-x-2 p-3 border rounded-lg">
-                            <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-2">
-                              <div>
-                                <Input
-                                  placeholder="Allowance name (e.g., Housing, Transport)"
-                                  value={allowance.name}
-                                  onChange={(e) => handleAllowanceChange(index, 'name', e.target.value)}
-                                />
-                              </div>
-                              <div className="flex items-center space-x-2">
-                                <Input
-                                  type="number"
-                                  min="0"
-                                  step="0.01"
-                                  placeholder="Amount"
-                                  value={allowance.amount || ''}
-                                  onChange={(e) => handleAllowanceChange(index, 'amount', parseFloat(e.target.value) || 0)}
-                                />
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => removeAllowance(index)}
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="notes">Notes</Label>
-                    <Textarea
-                      id="notes"
-                      value={formData.notes}
-                      onChange={(e) => handleInputChange('notes', e.target.value)}
-                      placeholder="Additional notes about the employee"
-                      rows={3}
-                    />
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* System Information */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Clock className="h-5 w-5" />
-                System Information
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Created</label>
-                  <p className="text-sm">
-                    {employee.createdAt ? formatDateTime(employee.createdAt) : 'N/A'}
-                  </p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Last Updated</label>
-                  <p className="text-sm">
-                    {employee.updatedAt ? formatDateTime(employee.updatedAt) : 'N/A'}
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Salary History */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="flex items-center gap-2">
-                  <History className="h-5 w-5" />
-                  Salary History
-                </CardTitle>
-                {isAdminOrHR && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setSalaryForm({
-                        previousSalary: employee.basicSalary ? String(employee.basicSalary) : "",
-                        newSalary: "",
-                        effectiveDate: "",
-                        reason: "",
-                      })
-                      setShowSalaryDialog(true)
-                    }}
-                  >
-                    <Plus className="mr-2 h-4 w-4" />
-                    Record Salary Change
-                  </Button>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              {salaryHistoryLoading ? (
-                <TableSkeleton rows={4} cols={4} />
-              ) : salaryRevisions.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-8 text-muted-foreground gap-1">
-                  <DollarSign className="h-8 w-8" />
-                  <p className="text-sm">No salary revisions recorded</p>
-                </div>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Effective Date</TableHead>
-                      <TableHead>Previous</TableHead>
-                      <TableHead>New</TableHead>
-                      <TableHead>Change</TableHead>
-                      <TableHead>Reason</TableHead>
-                      <TableHead>Revised By</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {salaryRevisions.map((rev) => {
-                      const diff = Number(rev.newSalary) - Number(rev.previousSalary)
-                      const isPositive = diff >= 0
-                      return (
-                        <TableRow key={rev.id}>
-                          <TableCell className="text-sm">{formatDate(rev.effectiveDate)}</TableCell>
-                          <TableCell className="text-sm">
-                            ${Number(rev.previousSalary).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </TableCell>
-                          <TableCell className="text-sm font-medium">
-                            ${Number(rev.newSalary).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </TableCell>
-                          <TableCell>
-                            <span className={`text-sm font-medium ${isPositive ? "text-green-600" : "text-destructive"}`}>
-                              {isPositive ? "+" : ""}{diff.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </span>
-                          </TableCell>
-                          <TableCell className="text-sm text-muted-foreground max-w-[160px] truncate">
-                            {rev.reason || "—"}
-                          </TableCell>
-                          <TableCell className="text-sm text-muted-foreground">
-                            {rev.revisedBy?.firstName} {rev.revisedBy?.lastName}
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
-          {/* Disciplinary Actions */}
-          {isAdminOrHR && (
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center gap-2">
-                    <ShieldAlert className="h-5 w-5 text-destructive" />
-                    Disciplinary Actions
-                  </CardTitle>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setDisciplinaryForm({ type: "", description: "", actionDate: "", notes: "" })
-                      setShowDisciplinaryDialog(true)
-                    }}
-                  >
-                    <Plus className="mr-2 h-4 w-4" />
-                    Log Action
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent className="p-0">
-                {disciplinaryLoading ? (
-                  <TableSkeleton rows={4} cols={5} />
-                ) : disciplinaryActions.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-8 text-muted-foreground gap-1">
-                    <ShieldAlert className="h-8 w-8" />
-                    <p className="text-sm">No disciplinary actions on record</p>
                   </div>
                 ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Type</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Issued By</TableHead>
-                        <TableHead>Description</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {disciplinaryActions.map((action: any) => (
-                        <TableRow key={action.id}>
-                          <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
-                            {new Date(action.actionDate).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className="text-xs">
-                              {action.type.replace(/_/g, " ")}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <Badge
-                              variant="outline"
-                              className={`text-xs ${action.status === "ACTIVE" ? "border-destructive/30 bg-destructive/10 text-destructive" : action.status === "RESOLVED" ? "border-green-300 bg-green-50 text-green-800" : "text-muted-foreground"}`}
-                            >
-                              {action.status}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-sm text-muted-foreground">
-                            {action.issuedBy?.firstName} {action.issuedBy?.lastName}
-                          </TableCell>
-                          <TableCell className="text-sm text-muted-foreground max-w-[200px] truncate">
-                            {action.description}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                  <p className="text-xs text-muted-foreground italic">No manager assigned</p>
                 )}
-              </CardContent>
-            </Card>
-          )}
+             </CardContent>
+           </Card>
+        </div>
 
-          {/* Offboarding */}
-          {isAdminOrHR && (
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center gap-2">
-                    <UserX className="h-5 w-5 text-muted-foreground" />
-                    Offboarding
-                  </CardTitle>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setOffboardingForm({ reason: "", lastWorkingDate: "", notes: "" })
-                      setShowOffboardingDialog(true)
-                    }}
-                  >
-                    <UserX className="mr-2 h-4 w-4" />
-                    Initiate Offboarding
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground">
-                  Start the offboarding process for this employee. This will create a checklist and exit interview workflow.
-                </p>
-              </CardContent>
-            </Card>
-          )}
+        <div className="lg:col-span-3">
+          <Tabs value={activeTab} className="w-full m-0">
+            <TabsContent value="personal" className="mt-0 space-y-6">
+               <Card className="border-0 shadow-md">
+                 <CardHeader className="border-b bg-muted/20">
+                    <CardTitle>Personal Information</CardTitle>
+                    <CardDescription>Basic contact details and personal records.</CardDescription>
+                 </CardHeader>
+                 <CardContent className="p-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                       <div className="space-y-6">
+                          <DataField label="First Name" value={formData.firstName} editing={isEditing} field="firstName" onChange={handleInputChange} error={errors.firstName} />
+                          <DataField label="Last Name" value={formData.lastName} editing={isEditing} field="lastName" onChange={handleInputChange} error={errors.lastName} />
+                          <DataField label="Email Address" value={formData.email} editing={isEditing && isAdminOrHR} field="email" onChange={handleInputChange} type="email" error={errors.email} />
+                          <DataField label="Phone Number" value={formData.phone} editing={isEditing} field="phone" onChange={handleInputChange} type="tel" error={errors.phone} />
+                       </div>
+                       <div className="space-y-6">
+                          <DataField label="Date of Birth" value={formData.dateOfBirth} editing={isEditing} field="dateOfBirth" onChange={handleInputChange} type="date" />
+                          <DataField label="Address" value={formData.address} editing={isEditing} field="address" onChange={handleInputChange} />
+                          <div className="grid grid-cols-2 gap-4">
+                             <DataField label="City" value={formData.city} editing={isEditing} field="city" onChange={handleInputChange} />
+                             <DataField label="Country" value={formData.country} editing={isEditing} field="country" onChange={handleInputChange} />
+                          </div>
+                       </div>
+                    </div>
+                 </CardContent>
+               </Card>
+
+               <Card className="border-0 shadow-md">
+                 <CardHeader className="border-b bg-muted/20">
+                    <CardTitle>Emergency Contacts</CardTitle>
+                 </CardHeader>
+                 <CardContent className="p-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                       <DataField label="Contact Name" value={formData.emergencyContactName} editing={isEditing} field="emergencyContactName" onChange={handleInputChange} />
+                       <div className="grid grid-cols-2 gap-4">
+                          <DataField label="Phone" value={formData.emergencyContactPhone} editing={isEditing} field="emergencyContactPhone" onChange={handleInputChange} />
+                          <DataField label="Relation" value={formData.emergencyContactRelation} editing={isEditing} field="emergencyContactRelation" onChange={handleInputChange} />
+                       </div>
+                    </div>
+                 </CardContent>
+               </Card>
+            </TabsContent>
+
+            <TabsContent value="job" className="mt-0 space-y-6">
+               <Card className="border-0 shadow-md">
+                 <CardHeader className="border-b bg-muted/20">
+                    <CardTitle>Job Details</CardTitle>
+                    <CardDescription>Organizational unit, position, and employment terms.</CardDescription>
+                 </CardHeader>
+                 <CardContent className="p-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                       <div className="space-y-6">
+                          <div className="space-y-2">
+                             <Label className="text-xs font-bold uppercase text-muted-foreground">Department</Label>
+                             {isEditing && canEditSensitive ? (
+                               <Select value={formData.departmentId} onValueChange={(v) => handleInputChange('departmentId', v)}>
+                                  <SelectTrigger><SelectValue /></SelectTrigger>
+                                  <SelectContent>
+                                     {departments.map((d: any) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
+                                  </SelectContent>
+                               </Select>
+                             ) : (
+                               <p className="text-sm font-bold flex items-center gap-2"><Building className="h-4 w-4 text-blue-500" /> {employee.department?.name || '—'}</p>
+                             )}
+                          </div>
+                          <div className="space-y-2">
+                             <Label className="text-xs font-bold uppercase text-muted-foreground">Position / Title</Label>
+                             {isEditing && canEditSensitive ? (
+                                <Combobox 
+                                   options={positions.map(p => ({ value: p.id, label: p.title }))}
+                                   value={formData.positionId}
+                                   onValueChange={(v) => handleInputChange('positionId', v)}
+                                   disabled={!formData.departmentId}
+                                />
+                             ) : (
+                               <p className="text-sm font-bold flex items-center gap-2"><Briefcase className="h-4 w-4 text-indigo-500" /> {employee.position?.title || '—'}</p>
+                             )}
+                          </div>
+                          <div className="space-y-2">
+                             <Label className="text-xs font-bold uppercase text-muted-foreground">Primary Role</Label>
+                             {isEditing && canEditSensitive && currentUser?.role === 'ADMIN' ? (
+                                <Select value={formData.role} onValueChange={(v) => handleInputChange('role', v)}>
+                                   <SelectTrigger><SelectValue /></SelectTrigger>
+                                   <SelectContent>
+                                      {['ADMIN', 'MANAGER', 'HR', 'EMPLOYEE'].map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+                                   </SelectContent>
+                                </Select>
+                             ) : (
+                               <Badge className={getRoleBadgeColor(employee.role)}>{employee.role}</Badge>
+                             )}
+                          </div>
+                       </div>
+                       <div className="space-y-6">
+                          <DataField label="Hire Date" value={formData.hireDate} editing={isEditing && canEditSensitive} field="hireDate" onChange={handleInputChange} type="date" />
+                          <DataField label="Probation End" value={formData.probationEndDate} editing={isEditing && canEditSensitive} field="probationEndDate" onChange={handleInputChange} type="date" />
+                          <DataField label="Contract End" value={formData.contractEndDate} editing={isEditing && canEditSensitive} field="contractEndDate" onChange={handleInputChange} type="date" />
+                          <div className="space-y-2">
+                             <Label className="text-xs font-bold uppercase text-muted-foreground">Employment Type</Label>
+                             {isEditing && canEditSensitive ? (
+                                <Select value={formData.employmentType} onValueChange={(v) => handleInputChange('employmentType', v)}>
+                                   <SelectTrigger><SelectValue /></SelectTrigger>
+                                   <SelectContent>
+                                      {['FULL_TIME', 'PART_TIME', 'CONTRACTOR', 'INTERN'].map(t => <SelectItem key={t} value={t}>{t.replace('_', ' ')}</SelectItem>)}
+                                   </SelectContent>
+                                </Select>
+                             ) : (
+                               <p className="text-sm font-medium">{formData.employmentType.replace('_', ' ')}</p>
+                             )}
+                          </div>
+                          <div className="space-y-2">
+                             <Label className="text-xs font-bold uppercase text-muted-foreground">Account Status</Label>
+                             {isEditing && canEditSensitive ? (
+                                <div className="flex items-center gap-3 h-10 px-3 rounded-lg border border-input bg-surface-sunken">
+                                   <Switch checked={formData.isActive} onCheckedChange={(v) => handleInputChange('isActive', v)} />
+                                   <span className="text-xs font-bold">{formData.isActive ? 'ACTIVE' : 'INACTIVE'}</span>
+                                </div>
+                             ) : (
+                               <Badge className={employee.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}>{employee.isActive ? 'ACTIVE' : 'DEACTIVATED'}</Badge>
+                             )}
+                          </div>
+                       </div>
+                    </div>
+                 </CardContent>
+               </Card>
+            </TabsContent>
+
+            <TabsContent value="onboarding" className="mt-0">
+               <Card className="border-0 shadow-md">
+                  <CardHeader className="bg-muted/20 border-b">
+                     <CardTitle>Onboarding Progress</CardTitle>
+                     <CardDescription>Track onboarding tasks and completion status.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-6">
+                    {onboardingLoading ? (
+                       <TableSkeleton rows={3} />
+                    ) : onboardingProcess ? (
+                       <div className="space-y-8">
+                          <div className="space-y-2">
+                             <div className="flex justify-between text-sm font-bold">
+                                <span>Overall Completion</span>
+                                <span>{Math.round((onboardingProcess.tasks.filter((t:any) => t.completedAt).length / onboardingProcess.tasks.length) * 100)}%</span>
+                             </div>
+                             <Progress value={(onboardingProcess.tasks.filter((t:any) => t.completedAt).length / onboardingProcess.tasks.length) * 100} className="h-3" />
+                          </div>
+                          <div className="rounded-md border">
+                             <Table>
+                                <TableHeader>
+                                   <TableRow>
+                                      <TableHead>Task</TableHead>
+                                      <TableHead>Category</TableHead>
+                                      <TableHead>Status</TableHead>
+                                   </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                   {onboardingProcess.tasks.map((task: any) => (
+                                      <TableRow key={task.id}>
+                                         <TableCell className="font-medium">{task.title}</TableCell>
+                                         <TableCell><Badge variant="outline">{task.category}</Badge></TableCell>
+                                         <TableCell>
+                                            {task.completedAt ? (
+                                               <Badge className="bg-green-100 text-green-700 border-green-200">Completed</Badge>
+                                            ) : (
+                                               <Badge variant="secondary">Pending</Badge>
+                                            )}
+                                         </TableCell>
+                                      </TableRow>
+                                   ))}
+                                </TableBody>
+                             </Table>
+                          </div>
+                       </div>
+                    ) : (
+                       <div className="py-12 text-center">
+                          <CheckCircle2 className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-20" />
+                          <p className="text-muted-foreground font-medium">No active onboarding process found.</p>
+                       </div>
+                    )}
+                  </CardContent>
+               </Card>
+            </TabsContent>
+
+            <TabsContent value="timeline" className="mt-0">
+               <Card className="border-0 shadow-md">
+                  <CardHeader className="bg-muted/20 border-b">
+                     <CardTitle>Career Timeline</CardTitle>
+                     <CardDescription>Visual history of major milestones and changes.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-8">
+                     <div className="relative space-y-8 before:absolute before:inset-0 before:ml-5 before:-translate-x-px before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-slate-300 before:to-transparent">
+                        {timelineItems.map((item, i) => (
+                           <div key={i} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
+                              <div className="flex items-center justify-center w-10 h-10 rounded-full border border-white bg-slate-300 group-[.is-active]:bg-primary text-slate-500 group-[.is-active]:text-primary-foreground shadow shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2">
+                                 {item.type === 'hire' ? <User className="h-4 w-4" /> : item.type === 'salary' ? <DollarSign className="h-4 w-4" /> : <ShieldAlert className="h-4 w-4" />}
+                              </div>
+                              <div className="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-4 rounded-xl border border-slate-200 bg-white shadow">
+                                 <div className="flex items-center justify-between space-x-2 mb-1">
+                                    <div className="font-bold text-slate-900">{item.title}</div>
+                                    <time className="font-mono text-xs font-medium text-primary bg-primary/10 px-2 py-0.5 rounded-full">{new Date(item.date).toLocaleDateString()}</time>
+                                 </div>
+                                 <div className="text-slate-500 text-sm">{item.description}</div>
+                              </div>
+                           </div>
+                        ))}
+                     </div>
+                  </CardContent>
+               </Card>
+            </TabsContent>
+
+            <TabsContent value="financial" className="mt-0 space-y-6">
+               <Card className="border-0 shadow-md">
+                 <CardHeader className="border-b bg-muted/20">
+                    <CardTitle>Financial Summary</CardTitle>
+                    <CardDescription>Salary, compensation, and payment components.</CardDescription>
+                 </CardHeader>
+                 <CardContent className="p-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+                       <Card className="bg-primary/5 border-primary/10 shadow-none">
+                          <CardContent className="p-4 flex items-center justify-between">
+                             <div>
+                                <p className="text-[10px] font-black uppercase text-primary/60 tracking-widest">Annual Gross (Est.)</p>
+                                <p className="text-2xl font-black text-primary">${(Number(formData.salary) * 12).toLocaleString()}</p>
+                             </div>
+                             <TrendingUp className="h-8 w-8 text-primary/20" />
+                          </CardContent>
+                       </Card>
+                       <Card className="bg-green-50 border-green-100 shadow-none">
+                          <CardContent className="p-4 flex items-center justify-between">
+                             <div>
+                                <p className="text-[10px] font-black uppercase text-green-600/60 tracking-widest">Monthly Net</p>
+                                <p className="text-2xl font-black text-green-600">${Number(formData.salary).toLocaleString()}</p>
+                             </div>
+                             <DollarSign className="h-8 w-8 text-green-200" />
+                          </CardContent>
+                       </Card>
+                    </div>
+
+                    <div className="space-y-6">
+                       <DataField label="Basic Monthly Salary" value={formData.basicSalary} editing={isEditing && canEditSensitive} field="basicSalary" onChange={handleInputChange} type="number" />
+                       
+                       <div className="space-y-4">
+                          <div className="flex items-center justify-between">
+                             <Label className="text-xs font-bold uppercase text-muted-foreground tracking-widest">Active Allowances</Label>
+                             {isEditing && canEditSensitive && (
+                               <Button variant="ghost" size="sm" className="h-7 text-xs text-primary" onClick={() => handleAllowanceChange(formData.allowances.length, 'name', '')}>
+                                  <Plus className="h-3 w-3 mr-1" /> Add Component
+                               </Button>
+                             )}
+                          </div>
+                          <div className="space-y-2">
+                             {formData.allowances.map((a: any, i: number) => (
+                               <div key={i} className="flex items-center gap-3 p-3 rounded-lg border bg-surface-sunken">
+                                  {isEditing && canEditSensitive ? (
+                                    <>
+                                       <Input value={a.name} onChange={(e) => handleAllowanceChange(i, 'name', e.target.value)} placeholder="Name" className="flex-1 h-8 text-xs" />
+                                       <Input type="number" value={a.amount} onChange={(e) => handleAllowanceChange(i, 'amount', e.target.value)} placeholder="0.00" className="w-24 h-8 text-xs" />
+                                       <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setFormData((p:any) => ({ ...p, allowances: p.allowances.filter((_:any,idx:number) => idx !== i)}))}><Trash2 className="h-3.5 w-3.5" /></Button>
+                                    </>
+                                  ) : (
+                                    <>
+                                       <span className="flex-1 text-sm font-medium">{a.name}</span>
+                                       <span className="text-sm font-bold">${Number(a.amount).toLocaleString()}</span>
+                                    </>
+                                  )}
+                               </div>
+                             ))}
+                          </div>
+                       </div>
+                    </div>
+                 </CardContent>
+               </Card>
+
+               <Card className="border-0 shadow-md">
+                 <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2"><HistoryIcon className="h-4 w-4" /> Salary Revision History</CardTitle>
+                 </CardHeader>
+                 <CardContent className="p-0 border-t">
+                    <Table>
+                       <TableHeader>
+                          <TableRow className="bg-muted/30">
+                             <TableHead className="text-[10px] uppercase font-black">Date</TableHead>
+                             <TableHead className="text-[10px] uppercase font-black">Previous</TableHead>
+                             <TableHead className="text-[10px] uppercase font-black">New Salary</TableHead>
+                             <TableHead className="text-[10px] uppercase font-black text-right">Reason</TableHead>
+                          </TableRow>
+                       </TableHeader>
+                       <TableBody>
+                          {salaryRevisions.map(r => (
+                            <TableRow key={r.id}>
+                               <TableCell className="text-sm font-medium">{new Date(r.effectiveDate).toLocaleDateString()}</TableCell>
+                               <TableCell className="text-sm">${Number(r.previousSalary).toLocaleString()}</TableCell>
+                               <TableCell className="text-sm font-bold text-primary">${Number(r.newSalary).toLocaleString()}</TableCell>
+                               <TableCell className="text-sm text-right text-muted-foreground italic truncate max-w-[200px]">{r.reason || '—'}</TableCell>
+                            </TableRow>
+                          ))}
+                       </TableBody>
+                    </Table>
+                 </CardContent>
+               </Card>
+            </TabsContent>
+
+            <TabsContent value="documents" className="mt-0">
+               <Card className="border-0 shadow-md">
+                  <CardHeader className="bg-muted/20 border-b flex flex-row items-center justify-between">
+                     <div>
+                        <CardTitle>Personnel File</CardTitle>
+                        <CardDescription>Official documents, IDs, and signed contracts.</CardDescription>
+                     </div>
+                     <div className="relative">
+                        <Input type="file" className="hidden" id="doc-upload" onChange={handleFileUpload} disabled={isUploading} />
+                        <Button variant="outline" size="sm" asChild disabled={isUploading}>
+                           <label htmlFor="doc-upload" className="cursor-pointer flex items-center">
+                              {isUploading ? <RefreshCw className="h-3.5 w-3.5 mr-2 animate-spin" /> : <Plus className="h-3.5 w-3.5 mr-2" />}
+                              Upload
+                           </label>
+                        </Button>
+                     </div>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    {documentsLoading ? (
+                       <div className="p-6"><TableSkeleton rows={3} /></div>
+                    ) : documents.length > 0 ? (
+                       <Table>
+                          <TableHeader>
+                             <TableRow>
+                                <TableHead>Document Name</TableHead>
+                                <TableHead>Category</TableHead>
+                                <TableHead>Uploaded</TableHead>
+                                <TableHead className="text-right">Actions</TableHead>
+                             </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                             {documents.map((doc: any) => (
+                                <TableRow key={doc.id}>
+                                   <TableCell className="font-bold flex items-center gap-2">
+                                      <FileText className="h-4 w-4 text-blue-500" /> {doc.title}
+                                   </TableCell>
+                                   <TableCell><Badge variant="secondary" className="text-[10px] uppercase font-bold tracking-widest">{doc.category}</Badge></TableCell>
+                                   <TableCell className="text-xs text-muted-foreground">{new Date(doc.createdAt).toLocaleDateString()}</TableCell>
+                                   <TableCell className="text-right">
+                                      <div className="flex justify-end gap-1">
+                                         <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
+                                            <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" /></a>
+                                         </Button>
+                                         <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive">
+                                            <Trash2 className="h-4 w-4" />
+                                         </Button>
+                                      </div>
+                                   </TableCell>
+                                </TableRow>
+                             ))}
+                          </TableBody>
+                       </Table>
+                    ) : (
+                       <div className="py-20 text-center">
+                          <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground mx-auto mb-4"><FileText className="h-6 w-6" /></div>
+                          <p className="text-muted-foreground font-medium">Digital document vault is empty.</p>
+                       </div>
+                    )}
+                  </CardContent>
+               </Card>
+            </TabsContent>
+
+            <TabsContent value="history" className="mt-0">
+               <Card className="border-0 shadow-md">
+                  <CardHeader className="bg-muted/20 border-b">
+                     <CardTitle>Disciplinary & Incidents</CardTitle>
+                     <CardDescription>Formal records of warnings or performance issues.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                     <Table>
+                        <TableHeader>
+                           <TableRow className="bg-muted/30">
+                              <TableHead className="text-[10px] uppercase font-black">Date</TableHead>
+                              <TableHead className="text-[10px] uppercase font-black">Type</TableHead>
+                              <TableHead className="text-[10px] uppercase font-black">Description</TableHead>
+                              <TableHead className="text-[10px] uppercase font-black text-right">Action</TableHead>
+                           </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                           {disciplinaryActions.map((d: any) => (
+                             <TableRow key={d.id}>
+                                <TableCell className="text-sm font-medium">{new Date(d.actionDate).toLocaleDateString()}</TableCell>
+                                <TableCell><Badge variant="outline" className="text-[10px] font-bold">{d.type}</Badge></TableCell>
+                                <TableCell className="text-sm text-muted-foreground truncate max-w-[300px]">{d.description}</TableCell>
+                                <TableCell className="text-right">
+                                   <Button variant="ghost" size="sm" className="h-8 text-xs">View Details</Button>
+                                </TableCell>
+                             </TableRow>
+                           ))}
+                           {disciplinaryActions.length === 0 && (
+                             <TableRow>
+                                <TableCell colSpan={4} className="py-12 text-center text-muted-foreground italic">No disciplinary records found.</TableCell>
+                             </TableRow>
+                           )}
+                        </TableBody>
+                     </Table>
+                  </CardContent>
+               </Card>
+            </TabsContent>
+          </Tabs>
         </div>
       </div>
 
-      <Sheet open={showSalaryDialog} onOpenChange={(open) => { if (!open) setShowSalaryDialog(false) }}>
-        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
-          <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>Record Salary Change</SheetTitle>
-            <SheetDescription>Log a salary revision with effective date and optional reason.</SheetDescription>
-          </SheetHeader>
-          <div className="flex flex-1 flex-col overflow-hidden">
-            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-              <div className="space-y-2">
-                <Label>Previous Salary</Label>
-                <Input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  placeholder="0.00"
-                  value={salaryForm.previousSalary}
-                  onChange={(e) => setSalaryForm((p) => ({ ...p, previousSalary: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>New Salary *</Label>
-                <Input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  placeholder="0.00"
-                  value={salaryForm.newSalary}
-                  onChange={(e) => setSalaryForm((p) => ({ ...p, newSalary: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Effective Date *</Label>
-                <Input
-                  type="date"
-                  value={salaryForm.effectiveDate}
-                  onChange={(e) => setSalaryForm((p) => ({ ...p, effectiveDate: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Reason</Label>
-                <Input
-                  placeholder="e.g. Annual review, promotion..."
-                  value={salaryForm.reason}
-                  onChange={(e) => setSalaryForm((p) => ({ ...p, reason: e.target.value }))}
-                />
-              </div>
-            </div>
-            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
-              <Button variant="outline" className="flex-1" onClick={() => setShowSalaryDialog(false)} disabled={salarySubmitting}>
-                Cancel
-              </Button>
-              <Button className="flex-1" onClick={handleSalaryRevisionSubmit} disabled={salarySubmitting}>
-                {salarySubmitting ? "Saving…" : "Save"}
-              </Button>
-            </div>
-          </div>
-        </SheetContent>
-      </Sheet>
-
-      <Sheet open={showDisciplinaryDialog} onOpenChange={(open) => { if (!open) setShowDisciplinaryDialog(false) }}>
-        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
-          <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>Log Disciplinary Action</SheetTitle>
-            <SheetDescription>Record a disciplinary event for this employee.</SheetDescription>
-          </SheetHeader>
-          <div className="flex flex-1 flex-col overflow-hidden">
-            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-              <div className="space-y-2">
-                <Label>Type *</Label>
-                <Select value={disciplinaryForm.type} onValueChange={(v) => setDisciplinaryForm((p) => ({ ...p, type: v }))}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[
-                      { value: "VERBAL_WARNING", label: "Verbal Warning" },
-                      { value: "WRITTEN_WARNING", label: "Written Warning" },
-                      { value: "FINAL_WARNING", label: "Final Warning" },
-                      { value: "SUSPENSION", label: "Suspension" },
-                      { value: "PIP", label: "PIP" },
-                      { value: "TERMINATION", label: "Termination" },
-                    ].map((t) => (
-                      <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Action Date *</Label>
-                <Input
-                  type="date"
-                  value={disciplinaryForm.actionDate}
-                  onChange={(e) => setDisciplinaryForm((p) => ({ ...p, actionDate: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Description *</Label>
-                <Textarea
-                  rows={3}
-                  placeholder="Describe the incident..."
-                  value={disciplinaryForm.description}
-                  onChange={(e) => setDisciplinaryForm((p) => ({ ...p, description: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Notes (optional)</Label>
-                <Textarea
-                  rows={2}
-                  placeholder="Any additional notes..."
-                  value={disciplinaryForm.notes}
-                  onChange={(e) => setDisciplinaryForm((p) => ({ ...p, notes: e.target.value }))}
-                />
-              </div>
-            </div>
-            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
-              <Button variant="outline" className="flex-1" onClick={() => setShowDisciplinaryDialog(false)} disabled={disciplinarySubmitting}>
-                Cancel
-              </Button>
-              <Button
-                className="flex-1"
-                disabled={disciplinarySubmitting || !disciplinaryForm.type || !disciplinaryForm.description || !disciplinaryForm.actionDate}
-                onClick={async () => {
-                  const check = validateForm(disciplinarySchema, disciplinaryForm)
-                  if (!check.success) {
-                    toast.error(check.firstError ?? "Please fix the disciplinary fields")
-                    return
-                  }
-                  setDisciplinarySubmitting(true)
-                  try {
-                    const res = await apiClient.createDisciplinaryAction({
-                      userId: employeeId,
-                      type: disciplinaryForm.type,
-                      description: disciplinaryForm.description,
-                      actionDate: disciplinaryForm.actionDate,
-                      notes: disciplinaryForm.notes || undefined,
-                    })
-                    if (res.success) {
-                      toast.success("Disciplinary action logged")
-                      setShowDisciplinaryDialog(false)
-                      loadDisciplinaryActions(employeeId)
-                    } else {
-                      toast.error(res.message ?? "Failed to log action")
-                    }
-                  } catch (e: any) {
-                    toast.error(e.message ?? "Failed to log action")
-                  } finally {
-                    setDisciplinarySubmitting(false)
-                  }
-                }}
-              >
-                {disciplinarySubmitting ? "Logging…" : "Log action"}
-              </Button>
-            </div>
-          </div>
-        </SheetContent>
-      </Sheet>
-
-      <Sheet open={showOffboardingDialog} onOpenChange={(v) => { if (!v) setShowOffboardingDialog(false) }}>
-        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
-          <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>Initiate Offboarding</SheetTitle>
-            <SheetDescription>Start the offboarding workflow for this employee.</SheetDescription>
-          </SheetHeader>
-          <div className="flex flex-1 flex-col overflow-hidden">
-            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-              <div className="space-y-2">
-                <Label>Reason *</Label>
-                <Select value={offboardingForm.reason} onValueChange={(v) => setOffboardingForm((p) => ({ ...p, reason: v }))}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select reason" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[
-                      { value: "RESIGNATION", label: "Resignation" },
-                      { value: "TERMINATION", label: "Termination" },
-                      { value: "RETIREMENT", label: "Retirement" },
-                      { value: "END_OF_CONTRACT", label: "End of Contract" },
-                      { value: "OTHER", label: "Other" },
-                    ].map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Last Working Date *</Label>
-                <Input
-                  type="date"
-                  value={offboardingForm.lastWorkingDate}
-                  onChange={(e) => setOffboardingForm((p) => ({ ...p, lastWorkingDate: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Notes</Label>
-                <Textarea
-                  rows={3}
-                  value={offboardingForm.notes}
-                  onChange={(e) => setOffboardingForm((p) => ({ ...p, notes: e.target.value }))}
-                  placeholder="Any additional context…"
-                />
-              </div>
-            </div>
-            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
-              <Button variant="outline" className="flex-1" onClick={() => setShowOffboardingDialog(false)} disabled={offboardingSubmitting}>
-                Cancel
-              </Button>
-              <Button
-                className="flex-1"
-                disabled={offboardingSubmitting || !offboardingForm.reason || !offboardingForm.lastWorkingDate}
-                onClick={async () => {
-                  const check = validateForm(offboardingSchema, offboardingForm)
-                  if (!check.success) {
-                    toast.error(check.firstError ?? "Please fix the offboarding fields")
-                    return
-                  }
-                  setOffboardingSubmitting(true)
-                  try {
-                    const r = await apiClient.initiateOffboarding({
-                      userId: employeeId,
-                      reason: offboardingForm.reason,
-                      lastWorkingDate: offboardingForm.lastWorkingDate,
-                      notes: offboardingForm.notes || undefined,
-                    })
-                    if (r.success) {
-                      toast.success("Offboarding initiated")
-                      setShowOffboardingDialog(false)
-                      router.push("/offboarding")
-                    } else {
-                      toast.error(r.message || "Failed to initiate offboarding")
-                    }
-                  } catch {
-                    toast.error("Failed to initiate offboarding")
-                  } finally {
-                    setOffboardingSubmitting(false)
-                  }
-                }}
-              >
-                {offboardingSubmitting ? "Initiating…" : "Initiate offboarding"}
-              </Button>
-            </div>
-          </div>
-        </SheetContent>
-      </Sheet>
-
-      {/* Delete Confirmation */}
-      <AlertDialog open={showDeleteModal} onOpenChange={(v) => !v && setShowDeleteModal(false)}>
+      <AlertDialog open={showDeleteModal} onOpenChange={setShowDeleteModal}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Employee?</AlertDialogTitle>
+            <AlertDialogTitle>Archive Employee Record?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete {employee.firstName} {employee.lastName}. This action cannot be undone.
+              This will deactivate the account and anonymize their email for privacy while preserving payroll and attendance history. This action cannot be reversed.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteEmployeeMutation.isPending}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={(e) => { e.preventDefault(); handleDeleteEmployee() }}
-              disabled={deleteEmployeeMutation.isPending}
-            >
-              {deleteEmployeeMutation.isPending ? (
-                <><RefreshCw className="mr-2 h-4 w-4 animate-spin" />Deleting...</>
-              ) : (
-                <><Trash2 className="mr-2 h-4 w-4" />Delete</>
-              )}
-            </AlertDialogAction>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <Button variant="destructive" onClick={handleDeleteEmployee}>Archive Record</Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>
   )
+}
+
+function DataField({ label, value, editing, field, onChange, type = "text", error }: any) {
+  return (
+    <div className="space-y-1.5">
+      <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">{label}</Label>
+      {editing ? (
+        <div className="space-y-1">
+          <Input 
+            type={type} 
+            value={value || ''} 
+            onChange={(e) => onChange(field, e.target.value)} 
+            className={cn("h-10 border-input bg-surface-raised", error && "border-destructive focus-visible:ring-destructive")}
+          />
+          {error && <p className="text-[10px] font-bold text-destructive">{error}</p>}
+        </div>
+      ) : (
+        <p className="text-sm font-bold text-foreground truncate">{value || '—'}</p>
+      )}
+    </div>
+  )
+}
+
+function calculateTenure(hireDate: string) {
+  const hire = new Date(hireDate)
+  const now = new Date()
+  const diffTime = Math.abs(now.getTime() - hire.getTime())
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+  const years = Math.floor(diffDays / 365)
+  const months = Math.floor((diffDays % 365) / 30)
+  if (years > 0) return `${years} yr${years > 1 ? 's' : ''} ${months} mo${months > 1 ? 's' : ''}`
+  return `${months} mo${months > 1 ? 's' : ''}`
 }

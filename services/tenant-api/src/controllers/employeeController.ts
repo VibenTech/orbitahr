@@ -5,6 +5,8 @@ import { auditService } from '../services/auditService';
 import { successResponse, errorResponse } from '../utils/response';
 import { getDb } from '../utils/getDb';
 import { UserRole } from '../types';
+import { jsonToCsv } from '../utils/csv';
+import { publicServerErrorMessage } from '../utils/publicError';
 
 const employeeService = new EmployeeService();
 
@@ -12,23 +14,15 @@ export class EmployeeController {
   createEmployee = async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
-      const { email, password, firstName, lastName, role, departmentId, positionId,
-        phone, address, city, country, dateOfBirth, hireDate,
-        managerId, jobType, employmentType, workingHours, basicSalary, salary, allowances } = req.body;
+      const data = req.body as CreateEmployeeData;
 
-      const result = await employeeService.createEmployee(
-        { email, password, firstName, lastName, role, departmentId, positionId,
-          phone, address, city, country, dateOfBirth, hireDate,
-          managerId, jobType, employmentType, workingHours, basicSalary, salary, allowances } as CreateEmployeeData,
-        db,
-        req.tenant?.slug,
-      );
+      const result = await employeeService.createEmployee(data, db, req.tenant?.slug);
 
       if (result.success) {
         auditService.log(db, auditService.fromReq(req), 'CREATE', 'Employee', (result.data as any)?.id, null, req.body).catch((err) => console.warn('[audit] log failed:', err));
       }
       res.status(result.success ? 201 : 400).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message, result.error),
+        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
       );
     } catch (err) {
       res.status(500).json(errorResponse('Internal server error'));
@@ -112,14 +106,64 @@ export class EmployeeController {
       const db = getDb(req);
       const employeeId = req.params['id'] as string;
       const result = await employeeService.updateEmployee(employeeId, req.body as UpdateEmployeeData, db);
-      if (result.success) {
-        auditService.log(db, auditService.fromReq(req), 'UPDATE', 'Employee', employeeId, null, req.body).catch((err) => console.warn('[audit] log failed:', err));
-      }
       res.status(result.success ? 200 : 400).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message, result.error),
+        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
       );
     } catch (err) {
       res.status(500).json(errorResponse('Internal server error'));
+    }
+  };
+
+  updateMyProfile = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const userId = req.user!.userId;
+      
+      const { phone, address, city, country, emergencyContactName, emergencyContactPhone, emergencyContactRelation } = req.body;
+      const data: UpdateEmployeeData = { 
+        phone, address, city, country, 
+        ...(emergencyContactName && { emergencyContactName } as any),
+        ...(emergencyContactPhone && { emergencyContactPhone } as any),
+        ...(emergencyContactRelation && { emergencyContactRelation } as any)
+      };
+
+      const result = await employeeService.updateEmployee(userId, data, db);
+      res.status(result.success ? 200 : 400).json(
+        result.success ? successResponse(result.data, 'Profile updated') : errorResponse(result.message),
+      );
+    } catch (err) {
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  };
+
+  exportEmployees = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      const result = await employeeService.getEmployees(1, 10000, { isActive: true }, db);
+      if (!result.success) {
+         res.status(400).json(errorResponse(result.message));
+         return;
+      }
+
+      const csv = jsonToCsv(result.data as any[], [
+        { key: 'id', label: 'Employee ID' },
+        { key: 'firstName', label: 'First Name' },
+        { key: 'lastName', label: 'Last Name' },
+        { key: 'email', label: 'Email' },
+        { key: 'role', label: 'Role' },
+        { key: 'department.name', label: 'Department' },
+        { key: 'hireDate', label: 'Hire Date' },
+        { key: 'employmentType', label: 'Employment Type' },
+        { key: 'jobType', label: 'Job Type' },
+        { key: 'phone', label: 'Phone' },
+        { key: 'isActive', label: 'Active' },
+      ]);
+
+      res.header('Content-Type', 'text/csv');
+      res.attachment(`employees_export_${new Date().toISOString().split('T')[0]}.csv`);
+      res.send(csv);
+    } catch (err) {
+      res.status(500).json(errorResponse('Export failed'));
     }
   };
 
@@ -134,7 +178,7 @@ export class EmployeeController {
       const employeeId = req.params['id'] as string;
       const result = await employeeService.deleteEmployee(
         employeeId,
-        { userId: req.user.userId, role: req.user.role },
+        { userId: req.user.userId, role: req.user.role as any },
         db,
       );
       if (result.success) {
@@ -145,6 +189,21 @@ export class EmployeeController {
       );
     } catch (err) {
       res.status(500).json(errorResponse('Internal server error'));
+    }
+  };
+
+  importEmployees = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const db = getDb(req);
+      if (!req.file) {
+        res.status(400).json(errorResponse('No CSV file uploaded'));
+        return;
+      }
+      const csvData = req.file.buffer.toString('utf-8');
+      const result = await employeeService.importEmployees(csvData, db);
+      res.status(result.success ? 200 : 400).json(result);
+    } catch (err) {
+      res.status(500).json(errorResponse(publicServerErrorMessage(err, 'Import failed')));
     }
   };
 

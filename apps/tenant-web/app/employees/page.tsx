@@ -1,7 +1,6 @@
 "use client"
 
-import { useState, useRef, useMemo } from "react"
-import { useVirtualizer } from "@tanstack/react-virtual"
+import { useState, useMemo } from "react"
 import { useDebounce } from "@/lib/hooks/use-debounce"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -10,7 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,12 +20,40 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Search, Plus, Filter, Users, Building, Mail, Phone, RefreshCw, TrendingUp, Calendar, Trash2 } from "lucide-react"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { 
+  Search, 
+  Plus, 
+  Filter, 
+  Users, 
+  Building, 
+  Mail, 
+  Phone, 
+  RefreshCw, 
+  TrendingUp, 
+  Calendar, 
+  Trash2, 
+  Download, 
+  Upload,
+  FileText, 
+  FileJson,
+  ChevronDown,
+  AlertCircle,
+  CheckCircle2
+} from "lucide-react"
 import Link from "next/link"
 import { useUser } from "@/lib/stores/auth-store"
 import { useEmployeeList, useEmployeeDepartments, useEmployeesRollup, deriveEmployeeOrgStats, useDeleteEmployee } from "@/lib/hooks/use-employees"
 import { getRoleBadgeColor } from "@/lib/role-utils"
 import { TableSkeleton } from "@/components/ui/skeletons"
+import { toast } from "sonner"
 
 export default function EmployeesPage() {
   const user = useUser()
@@ -37,6 +64,8 @@ export default function EmployeesPage() {
   const [selectedStatus, setSelectedStatus] = useState("all")
   const [currentPage, setCurrentPage] = useState(1)
   const [employeeToDelete, setEmployeeToDelete] = useState<{ id: string; name: string } | null>(null)
+  const [importResults, setImportResults] = useState<{ count: number; errors: string[] } | null>(null)
+  const [isImporting, setIsImporting] = useState(false)
 
   const pageSize = 10
 
@@ -96,14 +125,6 @@ export default function EmployeesPage() {
 
   const activeAdminCount = stats?.activeAdminCount ?? 0
 
-  const tableScrollRef = useRef<HTMLDivElement>(null)
-  const rowVirtualizer = useVirtualizer({
-    count: employees.length,
-    getScrollElement: () => tableScrollRef.current,
-    estimateSize: () => 64,
-    overscan: 8,
-  })
-
   // Handle employee deletion
   const handleDeleteEmployee = (employeeId: string, employeeName: string) => {
     setEmployeeToDelete({ id: employeeId, name: employeeName })
@@ -145,6 +166,53 @@ export default function EmployeesPage() {
     setSelectedRole("all")
     setSelectedStatus("all")
     setCurrentPage(1)
+  }
+
+  // Handle export
+  const handleExport = (format: 'csv' | 'pdf') => {
+    toast.promise(
+      new Promise((resolve) => {
+        const url = `/api/exports/employees?format=${format}`
+        window.location.href = url
+        setTimeout(resolve, 2000)
+      }),
+      {
+        loading: `Preparing your ${format.toUpperCase()} export...`,
+        success: `${format.toUpperCase()} export started`,
+        error: 'Export failed',
+      }
+    )
+  }
+
+  // Handle import
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    setIsImporting(true)
+    const formData = new FormData()
+    formData.append('file', file)
+
+    try {
+      const response = await fetch('/api/employees/import', {
+        method: 'POST',
+        body: formData,
+      })
+      const result = await response.json()
+      if (result.success) {
+        setImportResults(result.data)
+        toast.success(result.message)
+        void refetchEmployees()
+      } else {
+        toast.error(result.message || "Import failed")
+      }
+    } catch (error) {
+      toast.error("An error occurred during import")
+    } finally {
+      setIsImporting(false)
+      // Reset input
+      e.target.value = ''
+    }
   }
 
   // Role badge colors: shared `getRoleBadgeColor` from role-utils (canonical UserRole)
@@ -202,6 +270,45 @@ export default function EmployeesPage() {
           <p className="text-muted-foreground">Manage your team members and their information</p>
         </div>
         <div className="flex items-center gap-2">
+          <div className="relative">
+            <Input
+              type="file"
+              accept=".csv"
+              className="hidden"
+              id="csv-import"
+              onChange={handleImport}
+              disabled={isImporting}
+            />
+            <Button variant="outline" asChild disabled={isImporting}>
+              <label htmlFor="csv-import" className="cursor-pointer flex items-center">
+                {isImporting ? <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                Import
+              </label>
+            </Button>
+          </div>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline">
+                <Download className="mr-2 h-4 w-4" />
+                Export
+                <ChevronDown className="ml-2 h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>Choose Format</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => handleExport('csv')}>
+                <FileText className="mr-2 h-4 w-4" />
+                Export as CSV
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleExport('pdf')}>
+                <FileJson className="mr-2 h-4 w-4" />
+                Export as PDF
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
           <Link href="/employees/new">
             <Button>
               <Plus className="mr-2 h-4 w-4" />
@@ -397,137 +504,111 @@ export default function EmployeesPage() {
               )}
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <div
-                ref={tableScrollRef}
-                className="relative max-h-[min(70vh,560px)] overflow-auto rounded-md border"
-              >
-                <table className="w-full min-w-[1000px] caption-bottom text-sm">
-                  <TableHeader className="sticky top-0 z-10 bg-background shadow-sm [&_tr]:border-b">
-                    <TableRow className="flex w-full">
-                      <TableHead className="flex-[2] min-w-[200px]">Employee</TableHead>
-                      <TableHead className="flex w-[100px] shrink-0">Role</TableHead>
-                      <TableHead className="flex w-[120px] shrink-0">Employment</TableHead>
-                      <TableHead className="flex min-w-[120px] flex-1">Department</TableHead>
-                      <TableHead className="flex min-w-[180px] flex-1">Contact</TableHead>
-                      <TableHead className="flex w-[88px] shrink-0">Status</TableHead>
-                      <TableHead className="flex w-[100px] shrink-0">Hire Date</TableHead>
-                      <TableHead className="flex w-[160px] shrink-0 justify-end text-right">Actions</TableHead>
+            <div className="overflow-x-auto rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Employee</TableHead>
+                    <TableHead>Role</TableHead>
+                    <TableHead>Employment</TableHead>
+                    <TableHead>Department</TableHead>
+                    <TableHead>Contact</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Hire Date</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {employees.map((employee) => (
+                    <TableRow key={employee.id}>
+                      <TableCell>
+                        <div className="flex items-center space-x-3">
+                          <Avatar className="h-8 w-8">
+                            <AvatarImage src={employee.avatar} alt={`${employee.firstName} ${employee.lastName}`} />
+                            <AvatarFallback>
+                              {employee.firstName[0]}{employee.lastName[0]}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0">
+                            <div className="font-medium">
+                              {employee.firstName} {employee.lastName}
+                            </div>
+                            <div className="text-sm text-muted-foreground truncate">
+                              {employee.position?.title || 'No position'}
+                            </div>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={getRoleBadgeColor(employee.role)}>
+                          {employee.role}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <EmploymentTypeBadge type={employee.employmentType} />
+                      </TableCell>
+                      <TableCell>
+                        {employee.department?.name || 'No department'}
+                      </TableCell>
+                      <TableCell>
+                        <div className="space-y-1">
+                          <div className="flex items-center text-xs">
+                            <Mail className="mr-1 h-3 w-3 text-muted-foreground" />
+                            {employee.email}
+                          </div>
+                          {employee.phone && (
+                            <div className="flex items-center text-xs text-muted-foreground">
+                              <Phone className="mr-1 h-3 w-3" />
+                              {employee.phone}
+                            </div>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge className={getStatusBadgeColor(employee.isActive)}>
+                          {employee.isActive ? 'Active' : 'Inactive'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {new Date(employee.hireDate).toLocaleDateString()}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end space-x-2">
+                          <Link href={`/employees/${employee.id}`}>
+                            <Button variant="outline" size="sm">
+                              View
+                            </Button>
+                          </Link>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => handleDeleteEmployee(employee.id, `${employee.firstName} ${employee.lastName}`)}
+                            disabled={
+                              deleteEmployeeMutation.isPending ||
+                              employee.id === user?.id ||
+                              (employee.role === 'ADMIN' && activeAdminCount <= 1)
+                            }
+                            title={
+                              employee.id === user?.id
+                                ? 'You cannot delete your own account'
+                                : employee.role === 'ADMIN' && activeAdminCount <= 1
+                                  ? 'Cannot delete the last admin'
+                                  : undefined
+                                }
+                          >
+                            {deleteEmployeeMutation.isPending && employeeToDelete?.id === employee.id ? (
+                              <RefreshCw className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-4 w-4" />
+                            )}
+                          </Button>
+                        </div>
+                      </TableCell>
                     </TableRow>
-                  </TableHeader>
-                  <TableBody
-                    className="relative [&_tr]:border-b"
-                    style={{ height: rowVirtualizer.getTotalSize(), display: 'block' }}
-                  >
-                    {rowVirtualizer.getVirtualItems().map((virtualRow) => {
-                      const employee = employees[virtualRow.index]
-                      return (
-                        <TableRow
-                          key={employee.id}
-                          data-index={virtualRow.index}
-                          className="absolute left-0 flex w-full border-b"
-                          style={{
-                            transform: `translateY(${virtualRow.start}px)`,
-                            height: virtualRow.size,
-                          }}
-                        >
-                          <TableCell className="flex-[2] min-w-[200px]">
-                            <div className="flex items-center space-x-3">
-                              <Avatar className="h-8 w-8 shrink-0">
-                                <AvatarImage src={employee.avatar} alt={`${employee.firstName} ${employee.lastName} avatar`} />
-                                <AvatarFallback>
-                                  {employee.firstName[0]}{employee.lastName[0]}
-                                </AvatarFallback>
-                              </Avatar>
-                              <div className="min-w-0">
-                                <div className="font-medium">
-                                  {employee.firstName} {employee.lastName}
-                                </div>
-                                <div className="text-sm text-muted-foreground">
-                                  {employee.position?.title || 'No position'}
-                                </div>
-                              </div>
-                            </div>
-                          </TableCell>
-                          <TableCell className="flex w-[100px] shrink-0 items-center">
-                            <Badge className={getRoleBadgeColor(employee.role)}>
-                              {employee.role}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="flex w-[120px] shrink-0 items-center">
-                            <EmploymentTypeBadge type={(employee as { employmentType?: string }).employmentType} />
-                          </TableCell>
-                          <TableCell className="flex min-w-[120px] flex-1 items-center">
-                            {employee.department?.name || 'No department'}
-                          </TableCell>
-                          <TableCell className="flex min-w-[180px] flex-1 items-center">
-                            <div className="space-y-1">
-                              <div className="flex items-center text-sm">
-                                <Mail className="mr-1 h-3 w-3 shrink-0" />
-                                <span className="truncate">{employee.email}</span>
-                              </div>
-                              {employee.phone && (
-                                <div className="flex items-center text-sm text-muted-foreground">
-                                  <Phone className="mr-1 h-3 w-3 shrink-0" />
-                                  <span className="truncate">{employee.phone}</span>
-                                </div>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell className="flex w-[88px] shrink-0 items-center">
-                            <Badge className={getStatusBadgeColor(employee.isActive)}>
-                              {employee.isActive ? 'Active' : 'Inactive'}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="flex w-[100px] shrink-0 items-center whitespace-nowrap">
-                            {new Date(employee.hireDate).toLocaleDateString()}
-                          </TableCell>
-                          <TableCell className="ml-auto flex w-[160px] shrink-0 justify-end border-0 py-3">
-                            <div className="flex items-center justify-end space-x-2">
-                              <Link href={`/employees/${employee.id}`}>
-                                <Button variant="outline" size="sm">
-                                  View
-                                </Button>
-                              </Link>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="text-destructive hover:text-destructive"
-                                onClick={() => handleDeleteEmployee(employee.id, `${employee.firstName} ${employee.lastName}`)}
-                                disabled={
-                                  deleteEmployeeMutation.isPending ||
-                                  employee.id === user?.id ||
-                                  (employee.role === 'ADMIN' && activeAdminCount <= 1)
-                                }
-                                title={
-                                  employee.id === user?.id
-                                    ? 'You cannot delete your own account'
-                                    : employee.role === 'ADMIN' && activeAdminCount <= 1
-                                      ? 'Cannot delete the last admin'
-                                      : undefined
-                                }
-                                aria-label={
-                                  employee.id === user?.id
-                                    ? 'You cannot delete your own account'
-                                    : employee.role === 'ADMIN' && activeAdminCount <= 1
-                                      ? 'Cannot delete the last admin'
-                                      : `Delete employee ${employee.firstName} ${employee.lastName}`
-                                }
-                              >
-                                {deleteEmployeeMutation.isPending && employeeToDelete?.id === employee.id ? (
-                                  <RefreshCw className="h-4 w-4 animate-spin" />
-                                ) : (
-                                  <Trash2 className="h-4 w-4" />
-                                )}
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })}
-                  </TableBody>
-                </table>
-              </div>
+                  ))}
+                </TableBody>
+              </Table>
             </div>
           )}
         </CardContent>
@@ -553,9 +634,9 @@ export default function EmployeesPage() {
       <AlertDialog open={!!employeeToDelete} onOpenChange={(open) => !open && setEmployeeToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete employee?</AlertDialogTitle>
+            <AlertDialogTitle>Archive employee?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete {employeeToDelete?.name}. This action cannot be undone.
+              This will deactivate the account for {employeeToDelete?.name}. They will no longer be able to log in, but their historical data will be preserved.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -568,8 +649,40 @@ export default function EmployeesPage() {
               disabled={deleteEmployeeMutation.isPending}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {deleteEmployeeMutation.isPending ? "Deleting..." : "Delete"}
+              {deleteEmployeeMutation.isPending ? "Archiving..." : "Archive"}
             </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!importResults} onOpenChange={(open) => !open && setImportResults(null)}>
+        <AlertDialogContent className="max-w-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5 text-green-500" />
+              Import Results
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Successfully imported {importResults?.count} employees.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          
+          {importResults?.errors && importResults.errors.length > 0 && (
+            <div className="mt-4 space-y-2">
+              <h4 className="text-sm font-medium flex items-center gap-2 text-amber-600">
+                <AlertCircle className="h-4 w-4" />
+                Errors ({importResults.errors.length})
+              </h4>
+              <div className="max-h-60 overflow-y-auto rounded-md border bg-muted/30 p-2 text-xs font-mono space-y-1">
+                {importResults.errors.map((err, i) => (
+                  <div key={i} className="text-destructive">{err}</div>
+                ))}
+              </div>
+            </div>
+          )}
+          
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => setImportResults(null)}>Close</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

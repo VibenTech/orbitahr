@@ -25,13 +25,15 @@ export interface CreateEmployeeData {
   country?: string;
   dateOfBirth?: string;
   hireDate: string;
-  managerId?: string;
+  probationEndDate?: string;
+  contractEndDate?: string;
   jobType?: 'ONSITE' | 'REMOTE' | 'HYBRID';
   employmentType?: 'FULL_TIME' | 'PART_TIME' | 'CONTRACTOR' | 'INTERN';
   workingHours?: number;
   basicSalary?: number;
   salary?: number;
   allowances?: Array<{ name: string; amount: number }>;
+  managerId?: string;
 }
 
 export interface UpdateEmployeeData {
@@ -47,6 +49,8 @@ export interface UpdateEmployeeData {
   city?: string;
   country?: string;
   dateOfBirth?: string;
+  probationEndDate?: string;
+  contractEndDate?: string;
   managerId?: string;
   isActive?: boolean;
   jobType?: 'ONSITE' | 'REMOTE' | 'HYBRID';
@@ -82,13 +86,46 @@ interface DeleteEmployeeActor {
 const USER_SELECT = {
   id: true, email: true, firstName: true, lastName: true,
   role: true, avatar: true, phone: true, address: true, city: true, country: true,
-  dateOfBirth: true, hireDate: true, isActive: true, positionId: true,
+  dateOfBirth: true, hireDate: true,
+  probationEndDate: true, contractEndDate: true,
+  isActive: true, positionId: true,
   employmentType: true, jobType: true, workingHours: true, basicSalary: true, salary: true,
   createdAt: true, updatedAt: true,
   department: { select: { id: true, name: true } },
   manager: { select: { id: true, firstName: true, lastName: true, email: true } },
   salaryAllowances: { where: { isActive: true } },
 };
+
+function calculateDiff(oldObj: any, newObj: any): { oldValues: any; newValues: any } {
+  const oldValues: any = {};
+  const newValues: any = {};
+  
+  for (const key in newObj) {
+    if (Object.prototype.hasOwnProperty.call(newObj, key)) {
+      const oldVal = oldObj[key];
+      const newVal = newObj[key];
+
+      // Deep compare for simple values or dates/decimals
+      const isDate = oldVal instanceof Date || newVal instanceof Date;
+      const isDecimal = (oldVal && oldVal.toNumber) || (newVal && newVal.toNumber);
+
+      let changed = false;
+      if (isDate) {
+        changed = new Date(oldVal).getTime() !== new Date(newVal).getTime();
+      } else if (isDecimal) {
+        changed = String(oldVal) !== String(newVal);
+      } else {
+        changed = JSON.stringify(oldVal) !== JSON.stringify(newVal);
+      }
+
+      if (changed) {
+        oldValues[key] = oldVal;
+        newValues[key] = newVal;
+      }
+    }
+  }
+  return { oldValues, newValues };
+}
 
 export class EmployeeService {
   async createEmployee(
@@ -104,8 +141,23 @@ export class EmployeeService {
       if (!dept) return { success: false, message: 'Department not found' };
     }
 
+    // ── Date Validation ──────────────────────────────────────────────────────
+    const dob = data.dateOfBirth ? new Date(data.dateOfBirth) : null;
+    const hire = new Date(data.hireDate);
+    const today = new Date();
+
+    if (dob && dob > today) return { success: false, message: 'Date of birth cannot be in the future' };
+    if (hire < (dob || new Date(0))) return { success: false, message: 'Hire date cannot be before date of birth' };
+    
+    // Minimum age check (e.g. 16 years)
+    if (dob) {
+      const age = today.getFullYear() - dob.getFullYear();
+      if (age < 16) return { success: false, message: 'Employee must be at least 16 years old' };
+    }
+
     const plainPassword = data.password?.trim() || generateTempPassword();
     const hashedPassword = await bcrypt.hash(plainPassword, 12);
+    // ... rest same
 
     let roleEnum = data.role;
     let roleId = data.roleId;
@@ -140,6 +192,8 @@ export class EmployeeService {
         country: data.country,
         dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
         hireDate: new Date(data.hireDate),
+        probationEndDate: data.probationEndDate ? new Date(data.probationEndDate) : null,
+        contractEndDate: data.contractEndDate ? new Date(data.contractEndDate) : null,
         managerId: data.managerId,
         jobType: data.jobType ?? 'ONSITE',
         employmentType: data.employmentType ?? 'FULL_TIME',
@@ -297,6 +351,8 @@ export class EmployeeService {
       ...(data.city !== undefined && { city: data.city }),
       ...(data.country !== undefined && { country: data.country }),
       ...(data.dateOfBirth && { dateOfBirth: new Date(data.dateOfBirth) }),
+      ...(data.probationEndDate !== undefined && { probationEndDate: data.probationEndDate ? new Date(data.probationEndDate) : null }),
+      ...(data.contractEndDate !== undefined && { contractEndDate: data.contractEndDate ? new Date(data.contractEndDate) : null }),
       ...(data.managerId && { managerId: data.managerId }),
       ...(data.jobType && { jobType: data.jobType }),
       ...(data.employmentType && { employmentType: data.employmentType }),
@@ -308,20 +364,16 @@ export class EmployeeService {
 
     const updated = await db.user.update({ where: { id: employeeId }, data: updateData, select: USER_SELECT });
 
-    if (data.role && data.role !== existing.role) {
-      try {
-        await (db as any).auditLog.create({
-          data: {
-            action: 'ROLE_CHANGE',
-            entity: 'User',
-            entityId: employeeId,
-            oldValues: { role: existing.role },
-            newValues: { role: data.role },
-          },
+    // ── Audit Diffing ────────────────────────────────────────────────────────
+    try {
+      const { oldValues, newValues } = calculateDiff(existing, updateData);
+      if (Object.keys(newValues).length > 0) {
+        import('./auditService').then(({ auditService }) => {
+          auditService.log(db, { userId: employeeId }, 'UPDATE', 'Employee', employeeId, oldValues, newValues).catch(() => null);
         });
-      } catch {
-        // audit failures must never break the main flow
       }
+    } catch (err) {
+      console.warn('[employeeService] Audit diff failed:', err);
     }
 
     if (data.allowances) {
@@ -359,8 +411,107 @@ export class EmployeeService {
         return { success: false, message: 'Cannot delete the last admin. At least one admin must remain.' };
       }
     }
-    await db.user.update({ where: { id: employeeId }, data: { isActive: false } });
+
+    const timestamp = Math.floor(Date.now() / 1000);
+    const deletedEmail = `deleted_${timestamp}_${existing.email}`;
+
+    await db.user.update({ 
+      where: { id: employeeId }, 
+      data: { 
+        isActive: false,
+        email: deletedEmail
+      } 
+    });
     return { success: true, message: 'Employee deleted successfully' };
+  }
+
+  async importEmployees(csvData: string, db: PrismaClient): Promise<ApiResponse<{ count: number; errors: string[] }>> {
+    const { parseCsv } = await import('../utils/csv');
+    const rows = parseCsv(csvData);
+    if (rows.length === 0) return { success: false, message: 'No valid data found in CSV' };
+
+    let count = 0;
+    const errors: string[] = [];
+
+    for (const [index, row] of rows.entries()) {
+      try {
+        const email = row.email || row.Email;
+        if (!email) {
+          errors.push(`Row ${index + 1}: Missing email`);
+          continue;
+        }
+
+        const existing = await db.user.findUnique({ where: { email } });
+        if (existing) {
+          errors.push(`Row ${index + 1}: Email ${email} already exists`);
+          continue;
+        }
+
+        const firstName = row.firstName || row.FirstName || row['First Name'] || '';
+        const lastName = row.lastName || row.LastName || row['Last Name'] || '';
+        const role = (row.role || row.Role || 'EMPLOYEE').toUpperCase() as any;
+        const departmentName = row.department || row.Department || '';
+        const positionTitle = row.position || row.Position || '';
+        const hireDateVal = (row.hireDate || row.HireDate || row['Hire Date']) as string;
+        const hireDate = hireDateVal ? new Date(hireDateVal) : new Date();
+        const probationEndDateVal = (row.probationEndDate || row.ProbationEndDate || row['Probation End Date']) as string;
+        const probationEndDate = probationEndDateVal ? new Date(probationEndDateVal) : null;
+        const contractEndDateVal = (row.contractEndDate || row.ContractEndDate || row['Contract End Date']) as string;
+        const contractEndDate = contractEndDateVal ? new Date(contractEndDateVal) : null;
+
+        // Find or create department
+        let departmentId: string | undefined;
+        if (departmentName) {
+          let dept = await db.department.findFirst({ where: { name: departmentName } });
+          if (!dept) {
+            dept = await db.department.create({ data: { name: departmentName, isActive: true } });
+          }
+          departmentId = dept.id;
+        }
+
+        // Find or create position
+        let positionId: string | undefined;
+        if (positionTitle) {
+          let pos = await db.position.findFirst({ where: { title: positionTitle, departmentId } });
+          if (!pos) {
+            pos = await db.position.create({ data: { title: positionTitle, departmentId, isActive: true } });
+          }
+          positionId = pos.id;
+        }
+
+        const tempPassword = randomBytes(8).toString('hex');
+        const hashedPassword = await bcrypt.hash(tempPassword, 10);
+
+        await db.user.create({
+          data: {
+            email,
+            password: hashedPassword,
+            firstName,
+            lastName,
+            role: ['ADMIN', 'MANAGER', 'HR', 'EMPLOYEE'].includes(role) ? role : 'EMPLOYEE',
+            departmentId,
+            positionId,
+            hireDate,
+            probationEndDate,
+            contractEndDate,
+            isActive: true,
+          },
+        });
+
+        count++;
+        
+        // Log temp password for now (in production we'd send an email)
+        console.log(`Imported ${email} with temp password: ${tempPassword}`);
+      } catch (err: any) {
+        errors.push(`Row ${index + 1}: ${err.message}`);
+      }
+    }
+
+    return {
+      success: true,
+      message: `Successfully imported ${count} employees`,
+      data: { count, errors },
+    };
   }
 
   async getDepartments(db: PrismaClient): Promise<ApiResponse<unknown[]>> {

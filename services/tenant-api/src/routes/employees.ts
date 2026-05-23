@@ -1,4 +1,5 @@
 import { Router, type RequestHandler } from 'express';
+import multer from 'multer';
 import { checkUserLimit } from '@worksyncpro/shared-middleware';
 import { EmployeeController } from '../controllers/employeeController';
 import { authenticateToken, requireAdmin, requireHR, requireRole, requireSelfOrManagerAccess } from '../middleware/auth';
@@ -11,12 +12,25 @@ const router = Router();
 const employeeController = new EmployeeController();
 const enforceSeatLimit = checkUserLimit as unknown as RequestHandler;
 
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
+});
+
 /**
  * @swagger
  * tags:
  *   name: Employees
  *   description: Employee management endpoints
  */
+
+router.post(
+  '/import',
+  authenticateToken,
+  requireHR as any,
+  upload.single('file'),
+  employeeController.importEmployees,
+);
 
 // Validation middleware
 const validateCreateEmployee = [
@@ -356,6 +370,27 @@ router.get('/departments', authenticateToken, employeeController.getDepartments)
  *               $ref: '#/components/schemas/Error'
  */
 router.get('/managers', authenticateToken, employeeController.getManagers);
+router.get('/export', authenticateToken, requireHR, employeeController.exportEmployees);
+
+/**
+ * @swagger
+ * /api/employees/me/profile:
+ *   put:
+ *     summary: Update own profile (Self-Service)
+ *     tags: [Employees]
+ *     security:
+ *       - bearerAuth: []
+ */
+router.put('/me/profile', authenticateToken, [
+  body('phone').optional({ nullable: true, checkFalsy: true }).isString(),
+  body('address').optional({ nullable: true, checkFalsy: true }).isString(),
+  body('city').optional({ nullable: true, checkFalsy: true }).isString(),
+  body('country').optional({ nullable: true, checkFalsy: true }).isString(),
+  body('emergencyContactName').optional({ nullable: true, checkFalsy: true }).isString(),
+  body('emergencyContactPhone').optional({ nullable: true, checkFalsy: true }).isString(),
+  body('emergencyContactRelation').optional({ nullable: true, checkFalsy: true }).isString(),
+  validateRequest
+], employeeController.updateMyProfile);
 
 /**
  * @swagger
