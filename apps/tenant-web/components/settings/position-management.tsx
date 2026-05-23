@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useMemo, useEffect } from "react"
+import { useTranslation } from "react-i18next"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -68,6 +69,7 @@ interface PermissionMatrixProps {
 }
 
 function PermissionMatrix({ allPermissions, selectedIds, onChange, disabled }: PermissionMatrixProps) {
+  const { t } = useTranslation()
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
   const [search, setSearch] = useState("")
 
@@ -102,7 +104,7 @@ function PermissionMatrix({ allPermissions, selectedIds, onChange, disabled }: P
   return (
     <div className="space-y-4">
       <Input 
-        placeholder="Search permissions..." 
+        placeholder={t('settings.positions.matrix.search')} 
         value={search} 
         onChange={(e) => setSearch(e.target.value)}
         className="h-9 text-sm"
@@ -131,7 +133,7 @@ function PermissionMatrix({ allPermissions, selectedIds, onChange, disabled }: P
                   onClick={(e) => { e.stopPropagation(); toggleAllInGroup(group, perms) }}
                   disabled={disabled}
                 >
-                  {isAllSelected ? "Deselect All" : "Select All"}
+                  {isAllSelected ? t('settings.positions.matrix.deselect_all') : t('settings.positions.matrix.select_all')}
                 </Button>
               </div>
               
@@ -172,6 +174,7 @@ interface PositionFormState {
 }
 
 export function PositionManagement({ positions, departments, loading }: { positions: Position[], departments: any[], loading: boolean }) {
+  const { t } = useTranslation()
   const [searchTerm, setSearchTerm] = useState("")
   const [isSheetOpen, setIsSheetOpen] = useState(false)
   const [editingPosition, setEditingPosition] = useState<Position | null>(null)
@@ -222,7 +225,7 @@ export function PositionManagement({ positions, departments, loading }: { positi
 
   const handleSubmit = async () => {
     if (!formData.title.trim()) {
-      toast.error("Title is required")
+      toast.error(t('settings.positions.toast.title_required'))
       return
     }
 
@@ -235,14 +238,14 @@ export function PositionManagement({ positions, departments, loading }: { positi
     try {
       if (editingPosition) {
         await updatePosition.mutateAsync({ id: editingPosition.id, updates: payload })
-        toast.success("Position updated")
+        toast.success(t('settings.positions.toast.updated'))
       } else {
         await createPosition.mutateAsync(payload)
-        toast.success("Position created")
+        toast.success(t('settings.positions.toast.created'))
       }
       setIsSheetOpen(false)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Action failed")
+      toast.error(err instanceof Error ? err.message : t('common.unexpected_error'))
     }
   }
 
@@ -252,14 +255,14 @@ export function PositionManagement({ positions, departments, loading }: { positi
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input 
-            placeholder="Search positions..." 
+            placeholder={t('settings.positions.search_placeholder')} 
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="pl-9"
           />
         </div>
         <Button onClick={handleOpenCreate}>
-          <Plus className="h-4 w-4 mr-2" /> Add Position
+          <Plus className="h-4 w-4 mr-2" /> {t('settings.positions.add_button')}
         </Button>
       </div>
 
@@ -275,23 +278,23 @@ export function PositionManagement({ positions, departments, loading }: { positi
                   <div>
                     <CardTitle className="text-base">{pos.title}</CardTitle>
                     <CardDescription className="text-xs uppercase tracking-wider font-semibold">
-                      {departments.find(d => d.id === pos.departmentId)?.name || "No Department"}
+                      {departments.find(d => d.id === pos.departmentId)?.name || t('settings.positions.no_department')}
                     </CardDescription>
                   </div>
                 </div>
                 <Badge variant={pos.isActive ? "secondary" : "outline"}>
-                  {pos.isActive ? "Active" : "Inactive"}
+                  {pos.isActive ? t('common.active') : t('common.inactive')}
                 </Badge>
               </div>
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground line-clamp-2 mb-4 h-10">
-                {pos.description || "No description provided."}
+                {pos.description || t('settings.positions.no_description')}
               </p>
               <div className="flex items-center justify-between mt-auto pt-2">
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <ShieldCheck className="h-3.5 w-3.5" />
-                  {pos.permissions.length} permissions
+                  {t('settings.positions.permissions_count', { count: pos.permissions.length })}
                 </div>
                 <div className="flex items-center gap-1">
                   <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleOpenEdit(pos)}>
@@ -302,7 +305,7 @@ export function PositionManagement({ positions, departments, loading }: { positi
                     size="icon" 
                     className="h-8 w-8 text-destructive" 
                     onClick={() => {
-                      if (confirm(`Delete position "${pos.title}"?`)) {
+                      if (confirm(t('settings.positions.delete_confirm', { title: pos.title }))) {
                         deletePosition.mutate(pos.id)
                       }
                     }}
@@ -319,49 +322,49 @@ export function PositionManagement({ positions, departments, loading }: { positi
       <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
         <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-2xl">
           <SheetHeader className="px-6 py-5 border-b">
-            <SheetTitle>{editingPosition ? "Edit Position" : "Create Position"}</SheetTitle>
-            <SheetDescription>Define the role, department, and custom permissions for this title.</SheetDescription>
+            <SheetTitle>{editingPosition ? t('settings.positions.edit_title') : t('settings.positions.add_title')}</SheetTitle>
+            <SheetDescription>{t('settings.positions.add_description')}</SheetDescription>
           </SheetHeader>
 
           <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="pos-title">Job Title *</Label>
+                <Label htmlFor="pos-title">{t('settings.positions.label.title')}</Label>
                 <Input 
                   id="pos-title" 
                   value={formData.title} 
                   onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
-                  placeholder="e.g. Senior Software Engineer"
+                  placeholder={t('settings.positions.placeholder.title')}
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Department</Label>
+                  <Label>{t('settings.positions.label.department')}</Label>
                   <Select 
                     value={formData.departmentId} 
                     onValueChange={(v) => setFormData(prev => ({ ...prev, departmentId: v }))}
                   >
-                    <SelectTrigger><SelectValue placeholder="Select dept..." /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder={t('settings.positions.placeholder.department')} /></SelectTrigger>
                     <SelectContent>
                       {departments.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
-                   <Label>Status</Label>
+                   <Label>{t('settings.positions.label.status')}</Label>
                    <div className="flex items-center gap-2 h-10 px-3 rounded-md border border-input bg-surface-sunken">
                       <Switch 
                         checked={formData.isActive}
                         onCheckedChange={(v) => setFormData(prev => ({ ...prev, isActive: v }))}
                       />
-                      <span className="text-xs font-medium">{formData.isActive ? "Active" : "Inactive"}</span>
+                      <span className="text-xs font-medium">{formData.isActive ? t('common.active') : t('common.inactive')}</span>
                    </div>
                 </div>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="pos-desc">Description</Label>
+                <Label htmlFor="pos-desc">{t('settings.positions.label.description')}</Label>
                 <Textarea 
                   id="pos-desc" 
                   value={formData.description} 
@@ -373,9 +376,9 @@ export function PositionManagement({ positions, departments, loading }: { positi
             </div>
 
             <div className="space-y-4">
-              <Label>Custom Permissions</Label>
+              <Label>{t('settings.positions.label.custom_permissions')}</Label>
               <p className="text-[11px] text-muted-foreground bg-muted/50 p-2 rounded border border-border/50">
-                Position permissions are merged with the base role permissions. Any permission selected here will be granted to all employees in this position.
+                {t('settings.positions.permissions_help')}
               </p>
               <PermissionMatrix 
                 allPermissions={allPermissions}
@@ -392,10 +395,10 @@ export function PositionManagement({ positions, departments, loading }: { positi
           </div>
 
           <SheetFooter className="px-6 py-4 border-t bg-muted/20">
-            <Button variant="outline" onClick={() => setIsSheetOpen(false)} disabled={createPosition.isPending || updatePosition.isPending}>Cancel</Button>
+            <Button variant="outline" onClick={() => setIsSheetOpen(false)} disabled={createPosition.isPending || updatePosition.isPending}>{t('common.cancel')}</Button>
             <Button onClick={handleSubmit} disabled={createPosition.isPending || updatePosition.isPending}>
               {(createPosition.isPending || updatePosition.isPending) && <RefreshCw className="h-4 w-4 mr-2 animate-spin" />}
-              {editingPosition ? "Update Position" : "Create Position"}
+              {editingPosition ? t('settings.positions.edit_title') : t('settings.positions.add_title')}
             </Button>
           </SheetFooter>
         </SheetContent>

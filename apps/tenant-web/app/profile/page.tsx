@@ -47,26 +47,8 @@ import { toast } from "sonner"
 import { apiClient } from "@/lib/api"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { z } from "zod"
+import { useTranslation } from "react-i18next"
 import { requiredText, optionalText, optionalLongText, optionalPhoneField, validateForm, LIMITS } from "@/lib/validation/limits"
-
-const selfServiceSchema = z.object({
-  phone: optionalPhoneField("Phone"),
-  address: optionalLongText("Address", LIMITS.MEDIUM),
-  city: optionalText("City", LIMITS.SHORT),
-  country: optionalText("Country", LIMITS.SHORT),
-  dateOfBirth: optionalText("Date of birth", LIMITS.TINY),
-  emergencyContactName: optionalText("Emergency contact name", LIMITS.NAME),
-  emergencyContactPhone: optionalPhoneField("Emergency contact phone"),
-  emergencyContactRelation: optionalText("Emergency contact relation", LIMITS.TINY),
-  bankAccountNumber: optionalText("Bank account number", LIMITS.SHORT),
-  bankName: optionalText("Bank name", LIMITS.SHORT),
-  bankBranchCode: optionalText("Bank branch code", LIMITS.TINY),
-})
-
-const companySettingsSchema = z.object({
-  name: requiredText("Company name", LIMITS.NAME),
-  logoUrl: optionalText("Logo URL", LIMITS.URL),
-})
 
 interface SelfServiceForm {
   phone: string
@@ -82,9 +64,9 @@ interface SelfServiceForm {
   bankBranchCode: string
 }
 
-function Field({ label, value, editing, id, type = "text", onChange, placeholder }: {
+function Field({ label, value, editing, id, type = "text", onChange, placeholder, t }: {
   label: string; value: string; editing: boolean; id: string; type?: string
-  onChange: (v: string) => void; placeholder?: string
+  onChange: (v: string) => void; placeholder?: string; t: any
 }) {
   return (
     <div className="space-y-1.5">
@@ -92,13 +74,14 @@ function Field({ label, value, editing, id, type = "text", onChange, placeholder
       {editing ? (
         <Input id={id} type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
       ) : (
-        <p className="text-sm py-2 text-foreground">{value || <span className="text-muted-foreground italic">Not provided</span>}</p>
+        <p className="text-sm py-2 text-foreground">{value || <span className="text-muted-foreground italic">{t('profile.not_provided')}</span>}</p>
       )}
     </div>
   )
 }
 
 export default function EmployeeProfilePage() {
+  const { t } = useTranslation()
   const user = useUser()
   const queryClient = useQueryClient()
   const [activeTab, setActiveTab] = useState("personal")
@@ -113,11 +96,31 @@ export default function EmployeeProfilePage() {
   const [isEditingCompany, setIsEditingCompany] = useState(false)
   const [logoUploading, setLogoUploading] = useState(false)
 
+  // Zod schemas with translations
+  const selfServiceSchema = z.object({
+    phone: optionalPhoneField(t('profile.phone')),
+    address: optionalLongText(t('profile.address'), LIMITS.MEDIUM),
+    city: optionalText(t('profile.city'), LIMITS.SHORT),
+    country: optionalText(t('profile.country'), LIMITS.SHORT),
+    dateOfBirth: optionalText(t('profile.dob'), LIMITS.TINY),
+    emergencyContactName: optionalText(t('profile.contact_name'), LIMITS.NAME),
+    emergencyContactPhone: optionalPhoneField(t('profile.phone')),
+    emergencyContactRelation: optionalText(t('profile.relation'), LIMITS.TINY),
+    bankAccountNumber: optionalText(t('profile.account_number'), LIMITS.SHORT),
+    bankName: optionalText(t('profile.bank_name'), LIMITS.SHORT),
+    bankBranchCode: optionalText(t('profile.branch_code'), LIMITS.TINY),
+  })
+
+  const companySettingsSchema = z.object({
+    name: requiredText(t('profile.company_name'), LIMITS.NAME),
+    logoUrl: optionalText(t('profile.logo_url') || "Logo URL", LIMITS.URL),
+  })
+
   const { data: profile, isLoading, error, refetch } = useQuery({
     queryKey: ["profile"],
     queryFn: async () => {
       const res = await apiClient.getProfile()
-      if (!res.success) throw new Error(res.message || "Failed to load profile")
+      if (!res.success) throw new Error(res.message || t('profile.load_error'))
       return res.data
     },
   })
@@ -126,7 +129,7 @@ export default function EmployeeProfilePage() {
     queryKey: ["tenantSettings"],
     queryFn: async () => {
       const res = await apiClient.getTenantSettings()
-      if (!res.success) throw new Error(res.message || "Failed to load tenant settings")
+      if (!res.success) throw new Error(res.message || t('profile.load_error'))
       return res.data
     },
     enabled: profile?.role === "ADMIN",
@@ -145,7 +148,7 @@ export default function EmployeeProfilePage() {
     const file = e.target.files?.[0]
     if (!file) return
 
-    const loadingToast = toast.loading("Uploading photo...")
+    const loadingToast = toast.loading(t('common.loading'))
     try {
       const res = await apiClient.uploadFile(file, {
         category: 'avatars',
@@ -154,18 +157,18 @@ export default function EmployeeProfilePage() {
       })
       
       if (!res.success) {
-        throw new Error(res.message || "Upload failed")
+        throw new Error(res.message || t('profile.upload_failed'))
       }
 
       toast.dismiss(loadingToast)
-      toast.success("Profile picture updated!")
+      toast.success(t('profile.profile_picture_updated'))
       queryClient.invalidateQueries({ queryKey: ["profile"] })
       
       const { refreshPermissions } = useAuthStore.getState()
       await refreshPermissions()
     } catch (err) {
       toast.dismiss(loadingToast)
-      toast.error(err instanceof Error ? err.message : "Failed to upload photo")
+      toast.error(err instanceof Error ? err.message : t('profile.upload_failed'))
     }
   }
 
@@ -174,19 +177,19 @@ export default function EmployeeProfilePage() {
     if (!file) return
 
     setLogoUploading(true)
-    const loadingToast = toast.loading("Uploading logo...")
+    const loadingToast = toast.loading(t('common.loading'))
     try {
       const res = await apiClient.uploadFile(file, {
         category: 'logos'
       })
-      if (!res.success || !res.data) throw new Error(res.message || "Upload failed")
+      if (!res.success || !res.data) throw new Error(res.message || t('profile.upload_failed'))
 
       toast.dismiss(loadingToast)
-      toast.success("Logo uploaded!")
+      toast.success(t('profile.logo_uploaded'))
       setCompanyForm(f => ({ ...f, logoUrl: res.data?.url || "" }))
     } catch (err) {
       toast.dismiss(loadingToast)
-      toast.error(err instanceof Error ? err.message : "Failed to upload logo")
+      toast.error(err instanceof Error ? err.message : t('profile.upload_failed'))
     } finally {
       setLogoUploading(false)
     }
@@ -202,16 +205,16 @@ export default function EmployeeProfilePage() {
       return
     }
 
-    const loadingToast = toast.loading("Saving company settings...")
+    const loadingToast = toast.loading(t('profile.saving_company'))
     try {
       const res = await apiClient.updateTenantSettings({
         name: companyForm.name.trim(),
         logoUrl: companyForm.logoUrl || null,
       })
-      if (!res.success) throw new Error(res.message || "Save failed")
+      if (!res.success) throw new Error(res.message || t('profile.save_failed'))
 
       toast.dismiss(loadingToast)
-      toast.success("Company settings saved successfully!")
+      toast.success(t('profile.company_saved'))
       setIsEditingCompany(false)
       refetchTenantSettings()
       
@@ -220,22 +223,20 @@ export default function EmployeeProfilePage() {
       }
     } catch (err) {
       toast.dismiss(loadingToast)
-      toast.error(err instanceof Error ? err.message : "Failed to save settings")
+      toast.error(err instanceof Error ? err.message : t('profile.save_failed'))
     }
   }
-
-  // profile query moved above tenantSettings query to fix block-scoped variable declaration reference
 
   const updateMutation = useMutation({
     mutationFn: async (data: Partial<SelfServiceForm>) => {
       const res = await apiClient.updateProfile(data as any)
-      if (!res.success) throw new Error(res.message || "Failed to update")
+      if (!res.success) throw new Error(res.message || t('profile.update_failed'))
       return res.data
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["profile"] })
       setEditing(null)
-      toast.success("Saved successfully")
+      toast.success(t('profile.update_success'))
     },
     onError: (e: Error) => toast.error(e.message),
   })
@@ -243,7 +244,7 @@ export default function EmployeeProfilePage() {
   const exportMutation = useMutation({
     mutationFn: async () => {
       const res = await apiClient.getMyData()
-      if (!res.success) throw new Error(res.message || "Export failed")
+      if (!res.success) throw new Error(res.message || t('profile.update_failed'))
       return res.data
     },
     onSuccess: (data) => {
@@ -251,7 +252,7 @@ export default function EmployeeProfilePage() {
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a"); a.href = url; a.download = "my-data.json"; a.click()
       URL.revokeObjectURL(url)
-      toast.success("Data exported successfully")
+      toast.success(t('profile.export_success'))
     },
     onError: (e: Error) => toast.error(e.message),
   })
@@ -259,10 +260,10 @@ export default function EmployeeProfilePage() {
   const eraseMutation = useMutation({
     mutationFn: async () => {
       const res = await apiClient.eraseMyData()
-      if (!res.success) throw new Error(res.message || "Erasure failed")
+      if (!res.success) throw new Error(res.message || t('profile.update_failed'))
       return res.data
     },
-    onSuccess: () => toast.success("Personal data erased"),
+    onSuccess: () => toast.success(t('profile.erase_data_success') || "Personal data erased"),
     onError: (e: Error) => toast.error(e.message),
   })
 
@@ -306,7 +307,7 @@ export default function EmployeeProfilePage() {
   }
 
   const fmt = (d: string | Date | null | undefined) =>
-    d ? new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : "Not provided"
+    d ? new Date(d).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : t('profile.not_provided')
 
   const initials = (p: any) => `${p?.firstName?.[0] ?? ""}${p?.lastName?.[0] ?? ""}`.toUpperCase()
 
@@ -316,8 +317,8 @@ export default function EmployeeProfilePage() {
   if (error || !profile) return (
     <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4">
       <AlertCircle className="h-8 w-8 text-destructive" />
-      <p className="text-destructive">{(error as Error)?.message || "Profile not found"}</p>
-      <Button onClick={() => refetch()}><RefreshCw className="h-4 w-4 mr-2" />Retry</Button>
+      <p className="text-destructive">{(error as Error)?.message || t('profile.load_error')}</p>
+      <Button onClick={() => refetch()}><RefreshCw className="h-4 w-4 mr-2" />{t('common.retry')}</Button>
     </div>
   )
 
@@ -334,7 +335,7 @@ export default function EmployeeProfilePage() {
               </Avatar>
               <label htmlFor="avatar-upload" className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-full cursor-pointer text-white">
                 <Edit className="h-5 w-5" />
-                <span className="text-[10px] font-semibold mt-1">Upload</span>
+                <span className="text-[10px] font-semibold mt-1">{t('profile.upload')}</span>
               </label>
               <input
                 id="avatar-upload"
@@ -350,12 +351,12 @@ export default function EmployeeProfilePage() {
               <div className="flex flex-wrap gap-2 mt-2">
                 <Badge variant="secondary">{profile.role}</Badge>
                 {profile.department?.name && <Badge variant="outline">{profile.department.name}</Badge>}
-                {!profile.isActive && <Badge variant="destructive">Inactive</Badge>}
+                {!profile.isActive && <Badge variant="destructive">{t('dashboard.inactive')}</Badge>}
               </div>
             </div>
             <div className="text-sm text-muted-foreground sm:text-right space-y-1">
-              <p>Joined {fmt(profile.hireDate)}</p>
-              {profile.manager && <p>Reports to {profile.manager.firstName} {profile.manager.lastName}</p>}
+              <p>{t('profile.joined', { date: fmt(profile.hireDate) })}</p>
+              {profile.manager && <p>{t('profile.reports_to', { name: `${profile.manager.firstName} ${profile.manager.lastName}` })}</p>}
             </div>
           </div>
         </CardContent>
@@ -364,13 +365,13 @@ export default function EmployeeProfilePage() {
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <div className="overflow-x-auto pb-1">
           <TabsList className={`grid w-full min-w-0 ${profile?.role === "ADMIN" ? "grid-cols-5" : "grid-cols-4"}`}>
-            <TabsTrigger value="personal"><User className="h-4 w-4 mr-1.5 hidden sm:inline" />Personal</TabsTrigger>
-            <TabsTrigger value="emergency"><HeartHandshake className="h-4 w-4 mr-1.5 hidden sm:inline" />Emergency</TabsTrigger>
-            <TabsTrigger value="bank"><Landmark className="h-4 w-4 mr-1.5 hidden sm:inline" />Bank</TabsTrigger>
+            <TabsTrigger value="personal"><User className="h-4 w-4 mr-1.5 hidden sm:inline" />{t('profile.personal')}</TabsTrigger>
+            <TabsTrigger value="emergency"><HeartHandshake className="h-4 w-4 mr-1.5 hidden sm:inline" />{t('profile.emergency')}</TabsTrigger>
+            <TabsTrigger value="bank"><Landmark className="h-4 w-4 mr-1.5 hidden sm:inline" />{t('profile.bank')}</TabsTrigger>
             {profile?.role === "ADMIN" && (
-              <TabsTrigger value="company"><Building className="h-4 w-4 mr-1.5 hidden sm:inline" />Company</TabsTrigger>
+              <TabsTrigger value="company"><Building className="h-4 w-4 mr-1.5 hidden sm:inline" />{t('profile.company')}</TabsTrigger>
             )}
-            <TabsTrigger value="privacy"><Shield className="h-4 w-4 mr-1.5 hidden sm:inline" />Privacy</TabsTrigger>
+            <TabsTrigger value="privacy"><Shield className="h-4 w-4 mr-1.5 hidden sm:inline" />{t('profile.privacy')}</TabsTrigger>
           </TabsList>
         </div>
 
@@ -379,50 +380,50 @@ export default function EmployeeProfilePage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <div>
-                <CardTitle className="text-base">Personal Information</CardTitle>
-                <CardDescription>Your contact and personal details</CardDescription>
+                <CardTitle className="text-base">{t('profile.personal_info')}</CardTitle>
+                <CardDescription>{t('profile.personal_info_desc')}</CardDescription>
               </div>
               {editing === "personal" ? (
                 <div className="flex gap-2">
-                  <Button size="sm" variant="outline" onClick={() => setEditing(null)}><X className="h-4 w-4 mr-1" />Cancel</Button>
-                  <Button size="sm" onClick={() => saveSection("personal")} disabled={updateMutation.isPending}><Save className="h-4 w-4 mr-1" />{updateMutation.isPending ? "Saving…" : "Save"}</Button>
+                  <Button size="sm" variant="outline" onClick={() => setEditing(null)}><X className="h-4 w-4 mr-1" />{t('common.cancel')}</Button>
+                  <Button size="sm" onClick={() => saveSection("personal")} disabled={updateMutation.isPending}><Save className="h-4 w-4 mr-1" />{updateMutation.isPending ? t('common.loading') : t('common.save')}</Button>
                 </div>
               ) : (
-                <Button size="sm" variant="outline" onClick={() => startEdit("personal")}><Edit className="h-4 w-4 mr-1" />Edit</Button>
+                <Button size="sm" variant="outline" onClick={() => startEdit("personal")}><Edit className="h-4 w-4 mr-1" />{t('common.edit')}</Button>
               )}
             </CardHeader>
             <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-2">
               <div className="space-y-1.5">
-                <Label>Email Address</Label>
+                <Label>{t('profile.email')}</Label>
                 <div className="flex items-center gap-2 py-2">
                   <Mail className="h-4 w-4 text-muted-foreground" />
                   <span className="text-sm">{profile.email}</span>
                 </div>
               </div>
-              <Field label="Phone Number" id="phone" value={form.phone} editing={editing === "personal"}
+              <Field label={t('profile.phone')} id="phone" value={form.phone} editing={editing === "personal"} t={t}
                 onChange={(v) => setForm((f) => ({ ...f, phone: v }))} placeholder="+1 (555) 000-0000" />
-              <Field label="Date of Birth" id="dob" type="date" value={form.dateOfBirth} editing={editing === "personal"}
+              <Field label={t('profile.dob')} id="dob" type="date" value={form.dateOfBirth} editing={editing === "personal"} t={t}
                 onChange={(v) => setForm((f) => ({ ...f, dateOfBirth: v }))} />
               <div />
-              <Field label="Street Address" id="address" value={form.address} editing={editing === "personal"}
+              <Field label={t('profile.street_address')} id="address" value={form.address} editing={editing === "personal"} t={t}
                 onChange={(v) => setForm((f) => ({ ...f, address: v }))} placeholder="123 Main St" />
-              <Field label="City" id="city" value={form.city} editing={editing === "personal"}
+              <Field label={t('profile.city')} id="city" value={form.city} editing={editing === "personal"} t={t}
                 onChange={(v) => setForm((f) => ({ ...f, city: v }))} placeholder="New York" />
-              <Field label="Country" id="country" value={form.country} editing={editing === "personal"}
+              <Field label={t('profile.country')} id="country" value={form.country} editing={editing === "personal"} t={t}
                 onChange={(v) => setForm((f) => ({ ...f, country: v }))} placeholder="United States" />
 
               {editing !== "personal" && (
                 <>
                   <div className="sm:col-span-2"><Separator /></div>
                   <div className="space-y-1.5">
-                    <Label>Address</Label>
+                    <Label>{t('profile.address')}</Label>
                     <div className="flex items-start gap-2 py-2">
                       <MapPin className="h-4 w-4 text-muted-foreground mt-0.5" />
-                      <span className="text-sm">{[profile.address, profile.city, profile.country].filter(Boolean).join(", ") || "Not provided"}</span>
+                      <span className="text-sm">{[profile.address, profile.city, profile.country].filter(Boolean).join(", ") || t('profile.not_provided')}</span>
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Date of Birth</Label>
+                    <Label>{t('profile.dob')}</Label>
                     <div className="flex items-center gap-2 py-2">
                       <Calendar className="h-4 w-4 text-muted-foreground" />
                       <span className="text-sm">{fmt(profile.dateOfBirth)}</span>
@@ -439,31 +440,31 @@ export default function EmployeeProfilePage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <div>
-                <CardTitle className="text-base">Emergency Contact</CardTitle>
-                <CardDescription>Who to contact in case of emergency</CardDescription>
+                <CardTitle className="text-base">{t('profile.emergency_contacts')}</CardTitle>
+                <CardDescription>{t('profile.emergency_contacts_desc') || "Who to contact in case of emergency"}</CardDescription>
               </div>
               {editing === "emergency" ? (
                 <div className="flex gap-2">
-                  <Button size="sm" variant="outline" onClick={() => setEditing(null)}><X className="h-4 w-4 mr-1" />Cancel</Button>
-                  <Button size="sm" onClick={() => saveSection("emergency")} disabled={updateMutation.isPending}><Save className="h-4 w-4 mr-1" />{updateMutation.isPending ? "Saving…" : "Save"}</Button>
+                  <Button size="sm" variant="outline" onClick={() => setEditing(null)}><X className="h-4 w-4 mr-1" />{t('common.cancel')}</Button>
+                  <Button size="sm" onClick={() => saveSection("emergency")} disabled={updateMutation.isPending}><Save className="h-4 w-4 mr-1" />{updateMutation.isPending ? t('common.loading') : t('common.save')}</Button>
                 </div>
               ) : (
-                <Button size="sm" variant="outline" onClick={() => startEdit("emergency")}><Edit className="h-4 w-4 mr-1" />Edit</Button>
+                <Button size="sm" variant="outline" onClick={() => startEdit("emergency")}><Edit className="h-4 w-4 mr-1" />{t('common.edit')}</Button>
               )}
             </CardHeader>
             <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-2">
-              <Field label="Contact Name" id="ec-name" value={form.emergencyContactName} editing={editing === "emergency"}
+              <Field label={t('profile.contact_name')} id="ec-name" value={form.emergencyContactName} editing={editing === "emergency"} t={t}
                 onChange={(v) => setForm((f) => ({ ...f, emergencyContactName: v }))} placeholder="Jane Doe" />
-              <Field label="Phone Number" id="ec-phone" value={form.emergencyContactPhone} editing={editing === "emergency"}
+              <Field label={t('profile.phone')} id="ec-phone" value={form.emergencyContactPhone} editing={editing === "emergency"} t={t}
                 onChange={(v) => setForm((f) => ({ ...f, emergencyContactPhone: v }))} placeholder="+1 (555) 000-0000" />
-              <Field label="Relationship" id="ec-rel" value={form.emergencyContactRelation} editing={editing === "emergency"}
+              <Field label={t('profile.relationship')} id="ec-rel" value={form.emergencyContactRelation} editing={editing === "emergency"} t={t}
                 onChange={(v) => setForm((f) => ({ ...f, emergencyContactRelation: v }))} placeholder="Spouse, Parent, Sibling…" />
 
               {editing !== "emergency" && (
                 <div className="sm:col-span-2 bg-muted/40 rounded-lg p-4 space-y-2 text-sm">
                   <div className="flex items-center gap-2">
                     <HeartHandshake className="h-4 w-4 text-muted-foreground" />
-                    <span className="font-medium">{profile.emergencyContactName || "Not provided"}</span>
+                    <span className="font-medium">{profile.emergencyContactName || t('profile.not_provided')}</span>
                     {profile.emergencyContactRelation && <Badge variant="outline" className="text-xs">{profile.emergencyContactRelation}</Badge>}
                   </div>
                   {profile.emergencyContactPhone && (
@@ -482,31 +483,31 @@ export default function EmployeeProfilePage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <div>
-                <CardTitle className="text-base">Bank Details</CardTitle>
-                <CardDescription>Used for payroll disbursement — stored securely</CardDescription>
+                <CardTitle className="text-base">{t('profile.bank_details')}</CardTitle>
+                <CardDescription>{t('profile.bank_details_desc')}</CardDescription>
               </div>
               {editing === "bank" ? (
                 <div className="flex gap-2">
-                  <Button size="sm" variant="outline" onClick={() => setEditing(null)}><X className="h-4 w-4 mr-1" />Cancel</Button>
-                  <Button size="sm" onClick={() => saveSection("bank")} disabled={updateMutation.isPending}><Save className="h-4 w-4 mr-1" />{updateMutation.isPending ? "Saving…" : "Save"}</Button>
+                  <Button size="sm" variant="outline" onClick={() => setEditing(null)}><X className="h-4 w-4 mr-1" />{t('common.cancel')}</Button>
+                  <Button size="sm" onClick={() => saveSection("bank")} disabled={updateMutation.isPending}><Save className="h-4 w-4 mr-1" />{updateMutation.isPending ? t('common.loading') : t('common.save')}</Button>
                 </div>
               ) : (
-                <Button size="sm" variant="outline" onClick={() => startEdit("bank")}><Edit className="h-4 w-4 mr-1" />Edit</Button>
+                <Button size="sm" variant="outline" onClick={() => startEdit("bank")}><Edit className="h-4 w-4 mr-1" />{t('common.edit')}</Button>
               )}
             </CardHeader>
             <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-2">
-              <Field label="Bank Name" id="bank-name" value={form.bankName} editing={editing === "bank"}
+              <Field label={t('profile.bank_name')} id="bank-name" value={form.bankName} editing={editing === "bank"} t={t}
                 onChange={(v) => setForm((f) => ({ ...f, bankName: v }))} placeholder="Chase Bank" />
-              <Field label="Account Number" id="bank-acc" value={form.bankAccountNumber} editing={editing === "bank"}
+              <Field label={t('profile.account_number')} id="bank-acc" value={form.bankAccountNumber} editing={editing === "bank"} t={t}
                 onChange={(v) => setForm((f) => ({ ...f, bankAccountNumber: v }))} placeholder="**** **** 1234" />
-              <Field label="Routing / Branch Code" id="bank-branch" value={form.bankBranchCode} editing={editing === "bank"}
+              <Field label={t('profile.branch_code')} id="bank-branch" value={form.bankBranchCode} editing={editing === "bank"} t={t}
                 onChange={(v) => setForm((f) => ({ ...f, bankBranchCode: v }))} placeholder="021000021" />
 
               {editing !== "bank" && (
                 <div className="sm:col-span-2 bg-muted/40 rounded-lg p-4 space-y-2 text-sm">
                   <div className="flex items-center gap-2">
                     <Landmark className="h-4 w-4 text-muted-foreground" />
-                    <span className="font-medium">{profile.bankName || "Not provided"}</span>
+                    <span className="font-medium">{profile.bankName || t('profile.not_provided')}</span>
                   </div>
                   {profile.bankAccountNumber && (
                     <div className="flex items-center gap-2 text-muted-foreground">
@@ -516,7 +517,7 @@ export default function EmployeeProfilePage() {
                   )}
                   {profile.bankBranchCode && (
                     <div className="flex items-center gap-2 text-muted-foreground">
-                      <Globe className="h-4 w-4" />Branch code: {profile.bankBranchCode}
+                      <Globe className="h-4 w-4" />{t('profile.branch_code')}: {profile.bankBranchCode}
                     </div>
                   )}
                 </div>
@@ -533,9 +534,9 @@ export default function EmployeeProfilePage() {
                 <div>
                   <CardTitle className="text-base flex items-center gap-2">
                     <Building className="h-4 w-4 text-primary" />
-                    Company Settings
+                    {t('profile.company_settings')}
                   </CardTitle>
-                  <CardDescription>Configure your workspace name and branding</CardDescription>
+                  <CardDescription>{t('profile.company_settings_desc')}</CardDescription>
                 </div>
                 {isEditingCompany ? (
                   <div className="flex gap-2">
@@ -553,17 +554,17 @@ export default function EmployeeProfilePage() {
                       }}
                     >
                       <X className="h-4 w-4 mr-1" />
-                      Cancel
+                      {t('common.cancel')}
                     </Button>
                     <Button size="sm" onClick={handleSaveCompany}>
                       <Save className="h-4 w-4 mr-1" />
-                      Save
+                      {t('common.save')}
                     </Button>
                   </div>
                 ) : (
                   <Button size="sm" variant="outline" onClick={() => setIsEditingCompany(true)}>
                     <Edit className="h-4 w-4 mr-1" />
-                    Edit
+                    {t('common.edit')}
                   </Button>
                 )}
               </CardHeader>
@@ -571,7 +572,7 @@ export default function EmployeeProfilePage() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                   {/* Left Column: Logo Upload */}
                   <div className="flex flex-col items-center justify-center space-y-4 p-4 border border-dashed border-border rounded-xl bg-muted/20 relative group">
-                    <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Company Logo</Label>
+                    <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t('profile.company_logo')}</Label>
                     
                     <div className="relative h-32 w-32 rounded-xl border border-border bg-background flex items-center justify-center overflow-hidden shadow-inner">
                       {companyForm.logoUrl ? (
@@ -583,7 +584,7 @@ export default function EmployeeProfilePage() {
                       ) : (
                         <div className="flex flex-col items-center justify-center text-muted-foreground p-4">
                           <Building className="h-10 w-10 stroke-1 mb-1" />
-                          <span className="text-[10px] text-center">No Logo Uploaded</span>
+                          <span className="text-[10px] text-center">{t('profile.no_logo')}</span>
                         </div>
                       )}
                       
@@ -597,7 +598,7 @@ export default function EmployeeProfilePage() {
                           ) : (
                             <>
                               <Edit className="h-6 w-6 mb-1" />
-                              <span className="text-xs font-medium">Upload Logo</span>
+                              <span className="text-xs font-medium">{t('profile.upload_logo')}</span>
                             </>
                           )}
                         </label>
@@ -615,7 +616,7 @@ export default function EmployeeProfilePage() {
                           disabled={logoUploading}
                         />
                         <p className="text-[10px] text-muted-foreground text-center max-w-xs">
-                          Allowed: PNG, JPEG, GIF, WebP. Max size: 10MB.
+                          {t('profile.allowed_files')}
                         </p>
                       </>
                     )}
@@ -624,7 +625,7 @@ export default function EmployeeProfilePage() {
                   {/* Right Column: Name & Details */}
                   <div className="md:col-span-2 space-y-4">
                     <div className="space-y-1.5">
-                      <Label htmlFor="company-name">Company Name</Label>
+                      <Label htmlFor="company-name">{t('profile.company_name')}</Label>
                       {isEditingCompany ? (
                         <Input
                           id="company-name"
@@ -636,18 +637,18 @@ export default function EmployeeProfilePage() {
                         />
                       ) : (
                         <p className="text-lg font-semibold text-foreground py-1">
-                          {tenantSettings?.name || <span className="text-muted-foreground italic">Not provided</span>}
+                          {tenantSettings?.name || <span className="text-muted-foreground italic">{t('profile.not_provided')}</span>}
                         </p>
                       )}
                     </div>
 
                     <div className="pt-4 border-t border-border/60 grid grid-cols-2 gap-4 text-sm">
                       <div>
-                        <span className="text-xs text-muted-foreground font-medium block">Account Role</span>
+                        <span className="text-xs text-muted-foreground font-medium block">{t('profile.account_role')}</span>
                         <span className="font-medium text-foreground">{profile.role}</span>
                       </div>
                       <div>
-                        <span className="text-xs text-muted-foreground font-medium block">Account Plan</span>
+                        <span className="text-xs text-muted-foreground font-medium block">{t('profile.account_plan')}</span>
                         <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                           Professional
                         </span>
@@ -665,50 +666,47 @@ export default function EmployeeProfilePage() {
           <div className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2"><Download className="h-4 w-4" />Export My Data</CardTitle>
-                <CardDescription>Download a copy of all personal data we hold about you (GDPR Article 20)</CardDescription>
+                <CardTitle className="text-base flex items-center gap-2"><Download className="h-4 w-4" />{t('profile.export_data')}</CardTitle>
+                <CardDescription>{t('profile.export_data_desc')}</CardDescription>
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-muted-foreground mb-4">
-                  Your export will include: profile information, attendance records, leave requests, and payroll summaries.
-                  Bank account numbers are not included in exports.
+                  {t('profile.export_includes')}
                 </p>
                 <Button onClick={() => exportMutation.mutate()} disabled={exportMutation.isPending}>
                   <Download className="h-4 w-4 mr-2" />
-                  {exportMutation.isPending ? "Preparing export…" : "Download My Data"}
+                  {exportMutation.isPending ? t('profile.preparing_export') : t('profile.download_data')}
                 </Button>
               </CardContent>
             </Card>
 
             <Card className="border-destructive/40">
               <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2 text-destructive"><Trash2 className="h-4 w-4" />Right to Erasure</CardTitle>
-                <CardDescription>Request deletion of your personal data (GDPR Article 17)</CardDescription>
+                <CardTitle className="text-base flex items-center gap-2 text-destructive"><Trash2 className="h-4 w-4" />{t('profile.right_to_erasure')}</CardTitle>
+                <CardDescription>{t('profile.erasure_desc')}</CardDescription>
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-muted-foreground mb-4">
-                  This will permanently erase your personal details, attendance history, and leave records.
-                  Your account will remain active but stripped of personal information. This action cannot be undone.
+                  {t('profile.erasure_warning')}
                 </p>
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
                     <Button variant="destructive" disabled={eraseMutation.isPending}>
                       <Trash2 className="h-4 w-4 mr-2" />
-                      {eraseMutation.isPending ? "Erasing…" : "Erase My Personal Data"}
+                      {eraseMutation.isPending ? t('profile.erasing') : t('profile.erase_data')}
                     </Button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>
                     <AlertDialogHeader>
-                      <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                      <AlertDialogTitle>{t('profile.confirm_erase_title')}</AlertDialogTitle>
                       <AlertDialogDescription>
-                        This will permanently delete your phone number, address, date of birth, emergency contact,
-                        bank details, attendance records, and leave history. This cannot be undone.
+                        {t('profile.confirm_erase_desc')}
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
                       <AlertDialogAction className="bg-destructive hover:bg-destructive/90" onClick={() => eraseMutation.mutate()}>
-                        Yes, erase my data
+                        {t('profile.confirm_erase_button')}
                       </AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>

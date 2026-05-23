@@ -9,8 +9,10 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { AlertTriangle } from "lucide-react"
 import { ListPageSkeleton } from "@/components/ui/skeletons"
+import { useTranslation } from "react-i18next"
 
 export default function PayrollPage() {
+  const { t } = useTranslation()
   const user = useUser()
   const isInitialized = useIsInitialized()
 
@@ -22,7 +24,7 @@ export default function PayrollPage() {
         <Alert>
           <AlertTriangle className="h-4 w-4" />
           <AlertDescription>
-            Please log in to access the payroll system.
+            {t('payroll.login_required') || "Please log in to access the payroll system."}
           </AlertDescription>
         </Alert>
       </div>
@@ -43,13 +45,13 @@ export default function PayrollPage() {
         return (
           <Card>
             <CardHeader>
-              <CardTitle>Access Denied</CardTitle>
+              <CardTitle>{t('common.access_denied') || "Access Denied"}</CardTitle>
             </CardHeader>
             <CardContent>
               <Alert>
                 <AlertTriangle className="h-4 w-4" />
                 <AlertDescription>
-                  You don't have permission to access the payroll system.
+                  {t('payroll.no_permission') || "You don't have permission to access the payroll system."}
                 </AlertDescription>
               </Alert>
             </CardContent>
@@ -62,13 +64,13 @@ export default function PayrollPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Payroll Management</h1>
+          <h1 className="text-3xl font-bold tracking-tight">{t('payroll.management')}</h1>
           <p className="text-muted-foreground">
-            Manage employee payrolls and salary processing
+            {t('payroll.subtitle')}
           </p>
           {(user.role === "ADMIN" || user.role === "HR") && (
             <p className="mt-2 text-sm text-muted-foreground max-w-xl">
-              Removing payroll records asks for confirmation in a dialog before anything is deleted.
+              {t('payroll.delete_warning') || "Removing payroll records asks for confirmation in a dialog before anything is deleted."}
             </p>
           )}
         </div>

@@ -7,8 +7,10 @@ import { ManagerAttendanceView } from "@/components/attendance/manager-attendanc
 import { AdminAttendanceView } from "@/components/attendance/admin-attendance-view"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ListPageSkeleton } from "@/components/ui/skeletons"
+import { useTranslation } from "react-i18next"
 
 export default function AttendancePage() {
+  const { t } = useTranslation()
   const user = useUser()
 
   // Show skeleton while user data is being fetched
@@ -31,14 +33,14 @@ export default function AttendancePage() {
         return (
           <Card>
             <CardHeader>
-              <CardTitle>Access Denied</CardTitle>
+              <CardTitle>{t('common.access_denied')}</CardTitle>
               <CardDescription>
-                You don't have permission to view attendance records.
+                {t('attendance.no_permission_desc') || "You don't have permission to view attendance records."}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <p className="text-muted-foreground">
-                Please contact your administrator if you believe this is an error.
+                {t('attendance.contact_admin_error') || "Please contact your administrator if you believe this is an error."}
               </p>
             </CardContent>
           </Card>

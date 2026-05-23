@@ -66,11 +66,12 @@ import {
 import Link from "next/link"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
 import { useUser, useInitialize } from "@/lib/stores/auth-store"
-import { useEmployeesRollup, deriveEmployeeOrgStats, useEmployee, useDeleteEmployee, useUpdateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeeManagers } from "@/lib/hooks/use-employees"
+import { useEmployeesRollup, deriveEmployeeOrgStats, useEmployee, useDeleteEmployee, useUpdateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeePositions, useEmployeeManagers } from "@/lib/hooks/use-employees"
 import { toast } from "sonner"
 import { DetailPageSkeleton, TableSkeleton } from "@/components/ui/skeletons"
 import { apiClient, ApiResponse } from "@/lib/api"
 import { z } from "zod"
+import { useTranslation } from "react-i18next"
 import {
   LIMITS,
   requiredText,
@@ -82,80 +83,8 @@ import {
 } from "@/lib/validation/limits"
 import { cn } from "@/lib/utils"
 
-const employeeEditSchema = z.object({
-  firstName: requiredText("First name", LIMITS.NAME),
-  lastName: requiredText("Last name", LIMITS.NAME),
-  email: emailField(),
-  phone: z
-    .string()
-    .trim()
-    .max(LIMITS.PHONE, `Phone must be at most ${LIMITS.PHONE} characters`)
-    .optional()
-    .or(z.literal("")),
-  dateOfBirth: optionalText("Date of birth", LIMITS.TINY),
-  role: requiredText("Role", LIMITS.TINY),
-  departmentId: requiredText("Department", LIMITS.SHORT),
-  positionId: optionalText("Position", LIMITS.SHORT),
-  managerId: optionalText("Manager", LIMITS.SHORT),
-  hireDate: requiredText("Hire date", LIMITS.TINY),
-  probationEndDate: optionalText("Probation end date", LIMITS.TINY),
-  contractEndDate: optionalText("Contract end date", LIMITS.TINY),
-  jobType: requiredText("Job type", LIMITS.TINY),
-  employmentType: requiredText("Employment type", LIMITS.TINY),
-  workingHours: z.coerce
-    .number({ invalid_type_error: "Working hours must be a number" })
-    .min(1, "Working hours must be greater than 0")
-    .max(168, "Working hours must be at most 168"),
-  address: optionalLongText("Address", LIMITS.MEDIUM),
-  city: optionalText("City", LIMITS.SHORT),
-  country: optionalText("Country", LIMITS.SHORT),
-  basicSalary: z.coerce
-    .number({ invalid_type_error: "Basic salary must be a number" })
-    .min(0, "Basic salary cannot be negative")
-    .max(LIMITS.MONEY_MAX, "Basic salary is too large"),
-  allowances: z
-    .array(
-      z.object({
-        id: z.string().optional(),
-        name: requiredText("Allowance name", LIMITS.NAME),
-        amount: z.coerce
-          .number({ invalid_type_error: "Allowance amount must be a number" })
-          .min(0, "Allowance amount cannot be negative")
-          .max(LIMITS.MONEY_MAX, "Allowance amount is too large"),
-      }).passthrough(),
-    )
-    .max(50, "At most 50 allowances are allowed")
-    .optional(),
-  notes: optionalLongText("Notes", LIMITS.LONG),
-  isActive: z.boolean().optional(),
-  emergencyContactName: optionalText("Emergency contact name", LIMITS.NAME),
-  emergencyContactPhone: optionalText("Emergency contact phone", LIMITS.PHONE),
-  emergencyContactRelation: optionalText("Emergency contact relation", LIMITS.TINY),
-})
-
-const salaryRevisionSchema = z.object({
-  newSalary: z.coerce
-    .number({ invalid_type_error: "New salary must be a number" })
-    .gt(0, "New salary is required and must be greater than 0")
-    .max(LIMITS.MONEY_MAX, "New salary is too large"),
-  effectiveDate: requiredText("Effective date", LIMITS.TINY),
-  reason: optionalLongText("Reason", LIMITS.LONG),
-})
-
-const disciplinarySchema = z.object({
-  type: requiredText("Type", LIMITS.TINY),
-  description: requiredLongText("Description", LIMITS.LONG),
-  actionDate: requiredText("Action date", LIMITS.TINY),
-  notes: optionalLongText("Notes", LIMITS.LONG),
-})
-
-const offboardingSchema = z.object({
-  reason: requiredText("Reason", LIMITS.SHORT),
-  lastWorkingDate: requiredText("Last working date", LIMITS.TINY),
-  notes: optionalLongText("Notes", LIMITS.LONG),
-})
-
 export default function EmployeeProfilePage() {
+  const { t } = useTranslation()
   const params = useParams()
   const router = useRouter()
   const currentUser = useUser()
@@ -174,29 +103,10 @@ export default function EmployeeProfilePage() {
   const [salaryRevisions, setSalaryRevisions] = useState<any[]>([])
   const [salaryHistoryLoading, setSalaryHistoryLoading] = useState(false)
   const [showSalaryDialog, setShowSalaryDialog] = useState(false)
-  const [salaryForm, setSalaryForm] = useState({
-    previousSalary: "",
-    newSalary: "",
-    effectiveDate: "",
-    reason: "",
-  })
-  const [salarySubmitting, setSalarySubmitting] = useState(false)
-
+  
   const [disciplinaryActions, setDisciplinaryActions] = useState<any[]>([])
   const [disciplinaryLoading, setDisciplinaryLoading] = useState(false)
-  const [showDisciplinaryDialog, setShowDisciplinaryDialog] = useState(false)
-  const [disciplinaryForm, setDisciplinaryForm] = useState({
-    type: "",
-    description: "",
-    actionDate: "",
-    notes: "",
-  })
-  const [disciplinarySubmitting, setDisciplinarySubmitting] = useState(false)
-
-  const [showOffboardingDialog, setShowOffboardingDialog] = useState(false)
-  const [offboardingForm, setOffboardingForm] = useState({ reason: "", lastWorkingDate: "", notes: "" })
-  const [offboardingSubmitting, setOffboardingSubmitting] = useState(false)
-
+  
   const [onboardingProcess, setOnboardingProcess] = useState<any>(null)
   const [onboardingLoading, setOnboardingLoading] = useState(false)
   
@@ -226,23 +136,28 @@ export default function EmployeeProfilePage() {
   const timelineItems = useMemo(() => {
     if (!employee) return []
     const items = [
-      { date: employee.hireDate, title: "Joined the company", description: `Joined as ${employee.role} in ${employee.department?.name || 'organization'}`, type: "hire" }
+      { 
+        date: employee.hireDate, 
+        title: t('profile.joined_company'), 
+        description: t('profile.joined_as', { role: employee.role, department: employee.department?.name || t('profile.organization') }), 
+        type: "hire" 
+      }
     ]
     salaryRevisions.forEach(r => items.push({ 
       date: r.effectiveDate, 
-      title: "Salary Revision", 
-      description: `Salary updated to $${Number(r.newSalary).toLocaleString()}. Reason: ${r.reason || 'N/A'}`, 
+      title: t('profile.salary_revision'), 
+      description: t('profile.salary_updated_to', { amount: Number(r.newSalary).toLocaleString(), reason: r.reason || 'N/A' }), 
       type: "salary" 
     }))
     disciplinaryActions.forEach(d => items.push({ 
       date: d.actionDate, 
-      title: `Employee Record: ${d.type}`, 
+      title: t('profile.employee_record_type', { type: d.type }), 
       description: d.description, 
       type: "incident" 
     }))
     
     return items.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-  }, [employee, salaryRevisions, disciplinaryActions])
+  }, [employee, salaryRevisions, disciplinaryActions, t])
 
   const loadSalaryRevisions = async (id: string) => {
     if (!isAdminOrHR && !isSelf) return
@@ -310,12 +225,12 @@ export default function EmployeeProfilePage() {
           sizeBytes: file.size,
         })
         if (docRes.success) {
-          toast.success("Document uploaded successfully")
+          toast.success(t('profile.upload_success'))
           loadDocuments(employee.id)
         }
       }
     } catch (err) {
-      toast.error("Upload failed")
+      toast.error(t('profile.upload_failed'))
     } finally {
       setIsUploading(false)
     }
@@ -409,13 +324,65 @@ export default function EmployeeProfilePage() {
     }))
   }
 
+  // Zod schemas with translations
+  const employeeEditSchema = z.object({
+    firstName: requiredText(t('profile.first_name'), LIMITS.NAME),
+    lastName: requiredText(t('profile.last_name'), LIMITS.NAME),
+    email: emailField(),
+    phone: z
+      .string()
+      .trim()
+      .max(LIMITS.PHONE, t('validation.phone_max', { max: LIMITS.PHONE }))
+      .optional()
+      .or(z.literal("")),
+    dateOfBirth: optionalText(t('profile.dob'), LIMITS.TINY),
+    role: requiredText(t('employees.role'), LIMITS.TINY),
+    departmentId: requiredText(t('employees.department'), LIMITS.SHORT),
+    positionId: optionalText(t('employees.position'), LIMITS.SHORT),
+    managerId: optionalText(t('profile.manager'), LIMITS.SHORT),
+    hireDate: requiredText(t('employees.hire_date'), LIMITS.TINY),
+    probationEndDate: optionalText(t('profile.probation_end'), LIMITS.TINY),
+    contractEndDate: optionalText(t('profile.contract_end'), LIMITS.TINY),
+    jobType: requiredText(t('profile.job_type'), LIMITS.TINY),
+    employmentType: requiredText(t('profile.employment_type'), LIMITS.TINY),
+    workingHours: z.coerce
+      .number({ invalid_type_error: t('validation.number_required') })
+      .min(1, t('validation.min_value', { min: 1 }))
+      .max(168, t('validation.max_value', { max: 168 })),
+    address: optionalLongText(t('profile.address'), LIMITS.MEDIUM),
+    city: optionalText(t('profile.city'), LIMITS.SHORT),
+    country: optionalText(t('profile.country'), LIMITS.SHORT),
+    basicSalary: z.coerce
+      .number({ invalid_type_error: t('validation.number_required') })
+      .min(0, t('validation.min_value', { min: 0 }))
+      .max(LIMITS.MONEY_MAX, t('validation.max_value', { max: LIMITS.MONEY_MAX })),
+    allowances: z
+      .array(
+        z.object({
+          id: z.string().optional(),
+          name: requiredText(t('profile.allowance_name'), LIMITS.NAME),
+          amount: z.coerce
+            .number({ invalid_type_error: t('validation.number_required') })
+            .min(0, t('validation.min_value', { min: 0 }))
+            .max(LIMITS.MONEY_MAX, t('validation.max_value', { max: LIMITS.MONEY_MAX })),
+        }).passthrough(),
+      )
+      .max(50, t('validation.max_items', { max: 50 }))
+      .optional(),
+    notes: optionalLongText(t('common.notes'), LIMITS.LONG),
+    isActive: z.boolean().optional(),
+    emergencyContactName: optionalText(t('profile.contact_name'), LIMITS.NAME),
+    emergencyContactPhone: optionalText(t('profile.phone'), LIMITS.PHONE),
+    emergencyContactRelation: optionalText(t('profile.relation'), LIMITS.TINY),
+  })
+
   const handleSubmit = async () => {
     if (!employee) return
 
     const { success, errors: fieldErrors, firstError } = validateForm(employeeEditSchema, formData)
     if (!success) {
       setErrors(fieldErrors)
-      toast.error(firstError ?? "Please fix the highlighted fields")
+      toast.error(firstError ?? t('validation.fix_errors'))
       return
     }
 
@@ -432,12 +399,12 @@ export default function EmployeeProfilePage() {
           emergencyContactRelation: (formData as any).emergencyContactRelation,
         } as any)
         if (res.success) {
-          toast.success("Profile updated successfully")
+          toast.success(t('profile.update_success'))
           setIsEditing(false)
           // Invalidate user query to refresh local storage store
           apiClient.getProfile().then((r: ApiResponse<any>) => { if(r.success) initializeAuth() })
         } else {
-          toast.error(res.message || "Update failed")
+          toast.error(res.message || t('profile.update_failed'))
         }
       } else {
         // Full update by HR/Admin
@@ -445,27 +412,26 @@ export default function EmployeeProfilePage() {
         if (res.success) {
           setIsEditing(false)
         } else {
-          toast.error(res.message || "Update failed")
+          toast.error(res.message || t('profile.update_failed'))
           // Re-fetch to sync state if there was a partial failure or DB mismatch
           rollupQuery.refetch()
         }
       }
     } catch (error) {
-       toast.error("An unexpected error occurred")
+       toast.error(t('common.unexpected_error'))
     }
   }
 
   const handleCancelEdit = () => {
     setIsEditing(false)
     setErrors({})
-    // Data will re-init from useEffect[employee]
   }
 
   const handleDeleteEmployee = async () => {
     if (!employee) return
     try {
       await deleteEmployeeMutation.mutateAsync(employee.id)
-      toast.success('Employee record archived successfully!')
+      toast.success(t('profile.archive_success'))
       router.push('/employees')
     } catch (error) {}
   }
@@ -480,16 +446,16 @@ export default function EmployeeProfilePage() {
   }
 
   if (isLoading) return <DetailPageSkeleton />
-  if (error || !employee) return <div className="p-8 text-center text-destructive">Error loading employee data.</div>
+  if (error || !employee) return <div className="p-8 text-center text-destructive">{t('profile.load_error')}</div>
 
-  const tenure = employee.hireDate ? calculateTenure(employee.hireDate) : 'N/A'
+  const tenure = employee.hireDate ? calculateTenure(employee.hireDate, t) : 'N/A'
 
   return (
     <div className="space-y-6">
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
-            <BreadcrumbLink asChild><Link href="/employees">Employees</Link></BreadcrumbLink>
+            <BreadcrumbLink asChild><Link href="/employees">{t('employees.title')}</Link></BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>
@@ -512,7 +478,7 @@ export default function EmployeeProfilePage() {
                <h1 className="text-3xl font-extrabold truncate">{employee.firstName} {employee.lastName}</h1>
                <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 mt-2">
                  <Badge className="bg-white/20 hover:bg-white/30 text-white border-0">{employee.position?.title || employee.role}</Badge>
-                 <Badge className="bg-white/20 hover:bg-white/30 text-white border-0">{employee.department?.name || 'No Dept'}</Badge>
+                 <Badge className="bg-white/20 hover:bg-white/30 text-white border-0">{employee.department?.name || t('employees.no_department')}</Badge>
                  <div className="flex items-center gap-1.5 text-blue-100 text-sm font-medium ml-2">
                     <Clock className="h-4 w-4" /> {tenure}
                  </div>
@@ -521,13 +487,13 @@ export default function EmployeeProfilePage() {
             <div className="flex gap-2">
               {!isEditing ? (
                 <Button variant="secondary" className="font-bold shadow-md" onClick={() => setIsEditing(true)}>
-                  <Edit className="h-4 w-4 mr-2" /> Edit Profile
+                  <Edit className="h-4 w-4 mr-2" /> {t('profile.edit_profile')}
                 </Button>
               ) : (
                 <>
-                  <Button variant="outline" className="bg-white/10 hover:bg-white/20 border-white/20 text-white font-bold" onClick={handleCancelEdit}>Cancel</Button>
+                  <Button variant="outline" className="bg-white/10 hover:bg-white/20 border-white/20 text-white font-bold" onClick={handleCancelEdit}>{t('common.cancel')}</Button>
                   <Button variant="secondary" className="font-bold" onClick={handleSubmit} disabled={updateEmployeeMutation.isPending}>
-                    <Save className="h-4 w-4 mr-2" /> Save
+                    <Save className="h-4 w-4 mr-2" /> {t('common.save')}
                   </Button>
                 </>
               )}
@@ -546,28 +512,28 @@ export default function EmployeeProfilePage() {
            <Tabs value={activeTab} onValueChange={setActiveTab} orientation="vertical" className="w-full">
               <TabsList className="flex flex-col h-auto w-full p-1 bg-muted/50 rounded-xl space-y-1">
                  <TabsTrigger value="personal" className="w-full justify-start gap-2 h-11 px-4 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-                    <User className="h-4 w-4" /> Personal
+                    <User className="h-4 w-4" /> {t('profile.personal_info')}
                  </TabsTrigger>
                  <TabsTrigger value="job" className="w-full justify-start gap-2 h-11 px-4 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-                    <Briefcase className="h-4 w-4" /> Job Details
+                    <Briefcase className="h-4 w-4" /> {t('profile.job_details')}
                  </TabsTrigger>
                  <TabsTrigger value="onboarding" className="w-full justify-start gap-2 h-11 px-4 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-                    <CheckCircle2 className="h-4 w-4" /> Onboarding
+                    <CheckCircle2 className="h-4 w-4" /> {t('profile.onboarding')}
                  </TabsTrigger>
                  <TabsTrigger value="timeline" className="w-full justify-start gap-2 h-11 px-4 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-                    <TrendingUp className="h-4 w-4" /> Timeline
+                    <TrendingUp className="h-4 w-4" /> {t('profile.timeline')}
                  </TabsTrigger>
                  {(isAdminOrHR || isSelf) && (
                    <TabsTrigger value="financial" className="w-full justify-start gap-2 h-11 px-4 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-                      <DollarSign className="h-4 w-4" /> Financials
+                      <DollarSign className="h-4 w-4" /> {t('profile.financials')}
                    </TabsTrigger>
                  )}
                  <TabsTrigger value="documents" className="w-full justify-start gap-2 h-11 px-4 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-                    <FileText className="h-4 w-4" /> Documents
+                    <FileText className="h-4 w-4" /> {t('profile.documents')}
                  </TabsTrigger>
                  {isAdminOrHR && (
                    <TabsTrigger value="history" className="w-full justify-start gap-2 h-11 px-4 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-                      <HistoryIcon className="h-4 w-4" /> History
+                      <HistoryIcon className="h-4 w-4" /> {t('profile.history')}
                    </TabsTrigger>
                  )}
               </TabsList>
@@ -575,7 +541,7 @@ export default function EmployeeProfilePage() {
 
            <Card className="border-0 shadow-md">
              <CardHeader className="pb-2">
-               <CardTitle className="text-sm font-bold text-muted-foreground uppercase tracking-widest">Reporting To</CardTitle>
+               <CardTitle className="text-sm font-bold text-muted-foreground uppercase tracking-widest">{t('profile.reporting_to')}</CardTitle>
              </CardHeader>
              <CardContent>
                 {employee.manager ? (
@@ -589,7 +555,7 @@ export default function EmployeeProfilePage() {
                     </div>
                   </div>
                 ) : (
-                  <p className="text-xs text-muted-foreground italic">No manager assigned</p>
+                  <p className="text-xs text-muted-foreground italic">{t('profile.no_manager')}</p>
                 )}
              </CardContent>
            </Card>
@@ -600,23 +566,23 @@ export default function EmployeeProfilePage() {
             <TabsContent value="personal" className="mt-0 space-y-6">
                <Card className="border-0 shadow-md">
                  <CardHeader className="border-b bg-muted/20">
-                    <CardTitle>Personal Information</CardTitle>
-                    <CardDescription>Basic contact details and personal records.</CardDescription>
+                    <CardTitle>{t('profile.personal_info')}</CardTitle>
+                    <CardDescription>{t('profile.personal_info_desc')}</CardDescription>
                  </CardHeader>
                  <CardContent className="p-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                        <div className="space-y-6">
-                          <DataField label="First Name" value={formData.firstName} editing={isEditing} field="firstName" onChange={handleInputChange} error={errors.firstName} />
-                          <DataField label="Last Name" value={formData.lastName} editing={isEditing} field="lastName" onChange={handleInputChange} error={errors.lastName} />
-                          <DataField label="Email Address" value={formData.email} editing={isEditing && isAdminOrHR} field="email" onChange={handleInputChange} type="email" error={errors.email} />
-                          <DataField label="Phone Number" value={formData.phone} editing={isEditing} field="phone" onChange={handleInputChange} type="tel" error={errors.phone} />
+                          <DataField label={t('profile.first_name')} value={formData.firstName} editing={isEditing} field="firstName" onChange={handleInputChange} error={errors.firstName} />
+                          <DataField label={t('profile.last_name')} value={formData.lastName} editing={isEditing} field="lastName" onChange={handleInputChange} error={errors.lastName} />
+                          <DataField label={t('profile.email')} value={formData.email} editing={isEditing && isAdminOrHR} field="email" onChange={handleInputChange} type="email" error={errors.email} />
+                          <DataField label={t('profile.phone')} value={formData.phone} editing={isEditing} field="phone" onChange={handleInputChange} type="tel" error={errors.phone} />
                        </div>
                        <div className="space-y-6">
-                          <DataField label="Date of Birth" value={formData.dateOfBirth} editing={isEditing} field="dateOfBirth" onChange={handleInputChange} type="date" />
-                          <DataField label="Address" value={formData.address} editing={isEditing} field="address" onChange={handleInputChange} />
+                          <DataField label={t('profile.dob')} value={formData.dateOfBirth} editing={isEditing} field="dateOfBirth" onChange={handleInputChange} type="date" />
+                          <DataField label={t('profile.address')} value={formData.address} editing={isEditing} field="address" onChange={handleInputChange} />
                           <div className="grid grid-cols-2 gap-4">
-                             <DataField label="City" value={formData.city} editing={isEditing} field="city" onChange={handleInputChange} />
-                             <DataField label="Country" value={formData.country} editing={isEditing} field="country" onChange={handleInputChange} />
+                             <DataField label={t('profile.city')} value={formData.city} editing={isEditing} field="city" onChange={handleInputChange} />
+                             <DataField label={t('profile.country')} value={formData.country} editing={isEditing} field="country" onChange={handleInputChange} />
                           </div>
                        </div>
                     </div>
@@ -625,14 +591,14 @@ export default function EmployeeProfilePage() {
 
                <Card className="border-0 shadow-md">
                  <CardHeader className="border-b bg-muted/20">
-                    <CardTitle>Emergency Contacts</CardTitle>
+                    <CardTitle>{t('profile.emergency_contacts')}</CardTitle>
                  </CardHeader>
                  <CardContent className="p-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                       <DataField label="Contact Name" value={formData.emergencyContactName} editing={isEditing} field="emergencyContactName" onChange={handleInputChange} />
+                       <DataField label={t('profile.contact_name')} value={formData.emergencyContactName} editing={isEditing} field="emergencyContactName" onChange={handleInputChange} />
                        <div className="grid grid-cols-2 gap-4">
-                          <DataField label="Phone" value={formData.emergencyContactPhone} editing={isEditing} field="emergencyContactPhone" onChange={handleInputChange} />
-                          <DataField label="Relation" value={formData.emergencyContactRelation} editing={isEditing} field="emergencyContactRelation" onChange={handleInputChange} />
+                          <DataField label={t('profile.phone')} value={formData.emergencyContactPhone} editing={isEditing} field="emergencyContactPhone" onChange={handleInputChange} />
+                          <DataField label={t('profile.relation')} value={formData.emergencyContactRelation} editing={isEditing} field="emergencyContactRelation" onChange={handleInputChange} />
                        </div>
                     </div>
                  </CardContent>
@@ -642,14 +608,14 @@ export default function EmployeeProfilePage() {
             <TabsContent value="job" className="mt-0 space-y-6">
                <Card className="border-0 shadow-md">
                  <CardHeader className="border-b bg-muted/20">
-                    <CardTitle>Job Details</CardTitle>
-                    <CardDescription>Organizational unit, position, and employment terms.</CardDescription>
+                    <CardTitle>{t('profile.job_details')}</CardTitle>
+                    <CardDescription>{t('profile.personal_info_desc')}</CardDescription>
                  </CardHeader>
                  <CardContent className="p-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                        <div className="space-y-6">
                           <div className="space-y-2">
-                             <Label className="text-xs font-bold uppercase text-muted-foreground">Department</Label>
+                             <Label className="text-xs font-bold uppercase text-muted-foreground">{t('employees.department')}</Label>
                              {isEditing && canEditSensitive ? (
                                <Select value={formData.departmentId} onValueChange={(v) => handleInputChange('departmentId', v)}>
                                   <SelectTrigger><SelectValue /></SelectTrigger>
@@ -662,7 +628,7 @@ export default function EmployeeProfilePage() {
                              )}
                           </div>
                           <div className="space-y-2">
-                             <Label className="text-xs font-bold uppercase text-muted-foreground">Position / Title</Label>
+                             <Label className="text-xs font-bold uppercase text-muted-foreground">{t('employees.position')}</Label>
                              {isEditing && canEditSensitive ? (
                                 <Combobox 
                                    options={positions.map(p => ({ value: p.id, label: p.title }))}
@@ -675,7 +641,7 @@ export default function EmployeeProfilePage() {
                              )}
                           </div>
                           <div className="space-y-2">
-                             <Label className="text-xs font-bold uppercase text-muted-foreground">Primary Role</Label>
+                             <Label className="text-xs font-bold uppercase text-muted-foreground">{t('employees.role')}</Label>
                              {isEditing && canEditSensitive && currentUser?.role === 'ADMIN' ? (
                                 <Select value={formData.role} onValueChange={(v) => handleInputChange('role', v)}>
                                    <SelectTrigger><SelectValue /></SelectTrigger>
@@ -689,11 +655,11 @@ export default function EmployeeProfilePage() {
                           </div>
                        </div>
                        <div className="space-y-6">
-                          <DataField label="Hire Date" value={formData.hireDate} editing={isEditing && canEditSensitive} field="hireDate" onChange={handleInputChange} type="date" />
-                          <DataField label="Probation End" value={formData.probationEndDate} editing={isEditing && canEditSensitive} field="probationEndDate" onChange={handleInputChange} type="date" />
-                          <DataField label="Contract End" value={formData.contractEndDate} editing={isEditing && canEditSensitive} field="contractEndDate" onChange={handleInputChange} type="date" />
+                          <DataField label={t('employees.hire_date')} value={formData.hireDate} editing={isEditing && canEditSensitive} field="hireDate" onChange={handleInputChange} type="date" />
+                          <DataField label={t('profile.probation_end')} value={formData.probationEndDate} editing={isEditing && canEditSensitive} field="probationEndDate" onChange={handleInputChange} type="date" />
+                          <DataField label={t('profile.contract_end')} value={formData.contractEndDate} editing={isEditing && canEditSensitive} field="contractEndDate" onChange={handleInputChange} type="date" />
                           <div className="space-y-2">
-                             <Label className="text-xs font-bold uppercase text-muted-foreground">Employment Type</Label>
+                             <Label className="text-xs font-bold uppercase text-muted-foreground">{t('profile.employment_type')}</Label>
                              {isEditing && canEditSensitive ? (
                                 <Select value={formData.employmentType} onValueChange={(v) => handleInputChange('employmentType', v)}>
                                    <SelectTrigger><SelectValue /></SelectTrigger>
@@ -706,14 +672,14 @@ export default function EmployeeProfilePage() {
                              )}
                           </div>
                           <div className="space-y-2">
-                             <Label className="text-xs font-bold uppercase text-muted-foreground">Account Status</Label>
+                             <Label className="text-xs font-bold uppercase text-muted-foreground">{t('profile.account_status')}</Label>
                              {isEditing && canEditSensitive ? (
                                 <div className="flex items-center gap-3 h-10 px-3 rounded-lg border border-input bg-surface-sunken">
                                    <Switch checked={formData.isActive} onCheckedChange={(v) => handleInputChange('isActive', v)} />
-                                   <span className="text-xs font-bold">{formData.isActive ? 'ACTIVE' : 'INACTIVE'}</span>
+                                   <span className="text-xs font-bold">{formData.isActive ? t('employees.active') : t('employees.inactive')}</span>
                                 </div>
                              ) : (
-                               <Badge className={employee.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}>{employee.isActive ? 'ACTIVE' : 'DEACTIVATED'}</Badge>
+                               <Badge className={employee.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}>{employee.isActive ? t('employees.active') : t('employees.inactive')}</Badge>
                              )}
                           </div>
                        </div>
@@ -725,8 +691,8 @@ export default function EmployeeProfilePage() {
             <TabsContent value="onboarding" className="mt-0">
                <Card className="border-0 shadow-md">
                   <CardHeader className="bg-muted/20 border-b">
-                     <CardTitle>Onboarding Progress</CardTitle>
-                     <CardDescription>Track onboarding tasks and completion status.</CardDescription>
+                     <CardTitle>{t('profile.onboarding_progress')}</CardTitle>
+                     <CardDescription>{t('profile.onboarding_desc')}</CardDescription>
                   </CardHeader>
                   <CardContent className="p-6">
                     {onboardingLoading ? (
@@ -735,7 +701,7 @@ export default function EmployeeProfilePage() {
                        <div className="space-y-8">
                           <div className="space-y-2">
                              <div className="flex justify-between text-sm font-bold">
-                                <span>Overall Completion</span>
+                                <span>{t('profile.overall_completion')}</span>
                                 <span>{Math.round((onboardingProcess.tasks.filter((t:any) => t.completedAt).length / onboardingProcess.tasks.length) * 100)}%</span>
                              </div>
                              <Progress value={(onboardingProcess.tasks.filter((t:any) => t.completedAt).length / onboardingProcess.tasks.length) * 100} className="h-3" />
@@ -744,9 +710,9 @@ export default function EmployeeProfilePage() {
                              <Table>
                                 <TableHeader>
                                    <TableRow>
-                                      <TableHead>Task</TableHead>
-                                      <TableHead>Category</TableHead>
-                                      <TableHead>Status</TableHead>
+                                      <TableHead>{t('profile.task')}</TableHead>
+                                      <TableHead>{t('profile.category')}</TableHead>
+                                      <TableHead>{t('employees.status')}</TableHead>
                                    </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -756,9 +722,9 @@ export default function EmployeeProfilePage() {
                                          <TableCell><Badge variant="outline">{task.category}</Badge></TableCell>
                                          <TableCell>
                                             {task.completedAt ? (
-                                               <Badge className="bg-green-100 text-green-700 border-green-200">Completed</Badge>
+                                               <Badge className="bg-green-100 text-green-700 border-green-200">{t('profile.completed')}</Badge>
                                             ) : (
-                                               <Badge variant="secondary">Pending</Badge>
+                                               <Badge variant="secondary">{t('profile.pending')}</Badge>
                                             )}
                                          </TableCell>
                                       </TableRow>
@@ -770,7 +736,7 @@ export default function EmployeeProfilePage() {
                     ) : (
                        <div className="py-12 text-center">
                           <CheckCircle2 className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-20" />
-                          <p className="text-muted-foreground font-medium">No active onboarding process found.</p>
+                          <p className="text-muted-foreground font-medium">{t('profile.no_onboarding')}</p>
                        </div>
                     )}
                   </CardContent>
@@ -780,8 +746,8 @@ export default function EmployeeProfilePage() {
             <TabsContent value="timeline" className="mt-0">
                <Card className="border-0 shadow-md">
                   <CardHeader className="bg-muted/20 border-b">
-                     <CardTitle>Career Timeline</CardTitle>
-                     <CardDescription>Visual history of major milestones and changes.</CardDescription>
+                     <CardTitle>{t('profile.career_timeline')}</CardTitle>
+                     <CardDescription>{t('profile.timeline_desc')}</CardDescription>
                   </CardHeader>
                   <CardContent className="p-8">
                      <div className="relative space-y-8 before:absolute before:inset-0 before:ml-5 before:-translate-x-px before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-slate-300 before:to-transparent">
@@ -807,15 +773,15 @@ export default function EmployeeProfilePage() {
             <TabsContent value="financial" className="mt-0 space-y-6">
                <Card className="border-0 shadow-md">
                  <CardHeader className="border-b bg-muted/20">
-                    <CardTitle>Financial Summary</CardTitle>
-                    <CardDescription>Salary, compensation, and payment components.</CardDescription>
+                    <CardTitle>{t('profile.financial_summary')}</CardTitle>
+                    <CardDescription>{t('profile.financial_desc')}</CardDescription>
                  </CardHeader>
                  <CardContent className="p-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
                        <Card className="bg-primary/5 border-primary/10 shadow-none">
                           <CardContent className="p-4 flex items-center justify-between">
                              <div>
-                                <p className="text-[10px] font-black uppercase text-primary/60 tracking-widest">Annual Gross (Est.)</p>
+                                <p className="text-[10px] font-black uppercase text-primary/60 tracking-widest">{t('profile.annual_gross')}</p>
                                 <p className="text-2xl font-black text-primary">${(Number(formData.salary) * 12).toLocaleString()}</p>
                              </div>
                              <TrendingUp className="h-8 w-8 text-primary/20" />
@@ -824,7 +790,7 @@ export default function EmployeeProfilePage() {
                        <Card className="bg-green-50 border-green-100 shadow-none">
                           <CardContent className="p-4 flex items-center justify-between">
                              <div>
-                                <p className="text-[10px] font-black uppercase text-green-600/60 tracking-widest">Monthly Net</p>
+                                <p className="text-[10px] font-black uppercase text-green-600/60 tracking-widest">{t('profile.monthly_net')}</p>
                                 <p className="text-2xl font-black text-green-600">${Number(formData.salary).toLocaleString()}</p>
                              </div>
                              <DollarSign className="h-8 w-8 text-green-200" />
@@ -833,14 +799,14 @@ export default function EmployeeProfilePage() {
                     </div>
 
                     <div className="space-y-6">
-                       <DataField label="Basic Monthly Salary" value={formData.basicSalary} editing={isEditing && canEditSensitive} field="basicSalary" onChange={handleInputChange} type="number" />
+                       <DataField label={t('profile.basic_salary')} value={formData.basicSalary} editing={isEditing && canEditSensitive} field="basicSalary" onChange={handleInputChange} type="number" />
                        
                        <div className="space-y-4">
                           <div className="flex items-center justify-between">
-                             <Label className="text-xs font-bold uppercase text-muted-foreground tracking-widest">Active Allowances</Label>
+                             <Label className="text-xs font-bold uppercase text-muted-foreground tracking-widest">{t('profile.allowances')}</Label>
                              {isEditing && canEditSensitive && (
                                <Button variant="ghost" size="sm" className="h-7 text-xs text-primary" onClick={() => handleAllowanceChange(formData.allowances.length, 'name', '')}>
-                                  <Plus className="h-3 w-3 mr-1" /> Add Component
+                                  <Plus className="h-3 w-3 mr-1" /> {t('profile.add_component')}
                                </Button>
                              )}
                           </div>
@@ -869,16 +835,16 @@ export default function EmployeeProfilePage() {
 
                <Card className="border-0 shadow-md">
                  <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2"><HistoryIcon className="h-4 w-4" /> Salary Revision History</CardTitle>
+                    <CardTitle className="text-base flex items-center gap-2"><HistoryIcon className="h-4 w-4" /> {t('profile.salary_revision_history')}</CardTitle>
                  </CardHeader>
                  <CardContent className="p-0 border-t">
                     <Table>
                        <TableHeader>
                           <TableRow className="bg-muted/30">
-                             <TableHead className="text-[10px] uppercase font-black">Date</TableHead>
-                             <TableHead className="text-[10px] uppercase font-black">Previous</TableHead>
-                             <TableHead className="text-[10px] uppercase font-black">New Salary</TableHead>
-                             <TableHead className="text-[10px] uppercase font-black text-right">Reason</TableHead>
+                             <TableHead className="text-[10px] uppercase font-black">{t('common.date') || 'Date'}</TableHead>
+                             <TableHead className="text-[10px] uppercase font-black">{t('profile.previous')}</TableHead>
+                             <TableHead className="text-[10px] uppercase font-black">{t('profile.new_salary')}</TableHead>
+                             <TableHead className="text-[10px] uppercase font-black text-right">{t('profile.reason')}</TableHead>
                           </TableRow>
                        </TableHeader>
                        <TableBody>
@@ -900,15 +866,15 @@ export default function EmployeeProfilePage() {
                <Card className="border-0 shadow-md">
                   <CardHeader className="bg-muted/20 border-b flex flex-row items-center justify-between">
                      <div>
-                        <CardTitle>Personnel File</CardTitle>
-                        <CardDescription>Official documents, IDs, and signed contracts.</CardDescription>
+                        <CardTitle>{t('profile.personnel_file')}</CardTitle>
+                        <CardDescription>{t('profile.personnel_file_desc')}</CardDescription>
                      </div>
                      <div className="relative">
                         <Input type="file" className="hidden" id="doc-upload" onChange={handleFileUpload} disabled={isUploading} />
                         <Button variant="outline" size="sm" asChild disabled={isUploading}>
                            <label htmlFor="doc-upload" className="cursor-pointer flex items-center">
                               {isUploading ? <RefreshCw className="h-3.5 w-3.5 mr-2 animate-spin" /> : <Plus className="h-3.5 w-3.5 mr-2" />}
-                              Upload
+                              {t('profile.upload')}
                            </label>
                         </Button>
                      </div>
@@ -920,10 +886,10 @@ export default function EmployeeProfilePage() {
                        <Table>
                           <TableHeader>
                              <TableRow>
-                                <TableHead>Document Name</TableHead>
-                                <TableHead>Category</TableHead>
-                                <TableHead>Uploaded</TableHead>
-                                <TableHead className="text-right">Actions</TableHead>
+                                <TableHead>{t('profile.doc_name')}</TableHead>
+                                <TableHead>{t('profile.category')}</TableHead>
+                                <TableHead>{t('profile.uploaded')}</TableHead>
+                                <TableHead className="text-right">{t('employees.actions')}</TableHead>
                              </TableRow>
                           </TableHeader>
                           <TableBody>
@@ -951,7 +917,7 @@ export default function EmployeeProfilePage() {
                     ) : (
                        <div className="py-20 text-center">
                           <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground mx-auto mb-4"><FileText className="h-6 w-6" /></div>
-                          <p className="text-muted-foreground font-medium">Digital document vault is empty.</p>
+                          <p className="text-muted-foreground font-medium">{t('profile.empty_vault')}</p>
                        </div>
                     )}
                   </CardContent>
@@ -961,17 +927,17 @@ export default function EmployeeProfilePage() {
             <TabsContent value="history" className="mt-0">
                <Card className="border-0 shadow-md">
                   <CardHeader className="bg-muted/20 border-b">
-                     <CardTitle>Disciplinary & Incidents</CardTitle>
-                     <CardDescription>Formal records of warnings or performance issues.</CardDescription>
+                     <CardTitle>{t('profile.disciplinary_incidents')}</CardTitle>
+                     <CardDescription>{t('profile.disciplinary_desc')}</CardDescription>
                   </CardHeader>
                   <CardContent className="p-0">
                      <Table>
                         <TableHeader>
                            <TableRow className="bg-muted/30">
-                              <TableHead className="text-[10px] uppercase font-black">Date</TableHead>
-                              <TableHead className="text-[10px] uppercase font-black">Type</TableHead>
-                              <TableHead className="text-[10px] uppercase font-black">Description</TableHead>
-                              <TableHead className="text-[10px] uppercase font-black text-right">Action</TableHead>
+                              <TableHead className="text-[10px] uppercase font-black">{t('common.date') || 'Date'}</TableHead>
+                              <TableHead className="text-[10px] uppercase font-black">{t('profile.type') || 'Type'}</TableHead>
+                              <TableHead className="text-[10px] uppercase font-black">{t('common.description') || 'Description'}</TableHead>
+                              <TableHead className="text-[10px] uppercase font-black text-right">{t('profile.action')}</TableHead>
                            </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -981,13 +947,13 @@ export default function EmployeeProfilePage() {
                                 <TableCell><Badge variant="outline" className="text-[10px] font-bold">{d.type}</Badge></TableCell>
                                 <TableCell className="text-sm text-muted-foreground truncate max-w-[300px]">{d.description}</TableCell>
                                 <TableCell className="text-right">
-                                   <Button variant="ghost" size="sm" className="h-8 text-xs">View Details</Button>
+                                   <Button variant="ghost" size="sm" className="h-8 text-xs">{t('profile.view_details')}</Button>
                                 </TableCell>
                              </TableRow>
                            ))}
                            {disciplinaryActions.length === 0 && (
                              <TableRow>
-                                <TableCell colSpan={4} className="py-12 text-center text-muted-foreground italic">No disciplinary records found.</TableCell>
+                                <TableCell colSpan={4} className="py-12 text-center text-muted-foreground italic">{t('profile.no_disciplinary')}</TableCell>
                              </TableRow>
                            )}
                         </TableBody>
@@ -1002,14 +968,14 @@ export default function EmployeeProfilePage() {
       <AlertDialog open={showDeleteModal} onOpenChange={setShowDeleteModal}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Archive Employee Record?</AlertDialogTitle>
+            <AlertDialogTitle>{t('profile.archive_record_title')}</AlertDialogTitle>
             <AlertDialogDescription>
-              This will deactivate the account and anonymize their email for privacy while preserving payroll and attendance history. This action cannot be reversed.
+              {t('profile.archive_record_desc')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <Button variant="destructive" onClick={handleDeleteEmployee}>Archive Record</Button>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <Button variant="destructive" onClick={handleDeleteEmployee}>{t('profile.archive_record_button')}</Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -1038,13 +1004,13 @@ function DataField({ label, value, editing, field, onChange, type = "text", erro
   )
 }
 
-function calculateTenure(hireDate: string) {
+function calculateTenure(hireDate: string, t: any) {
   const hire = new Date(hireDate)
   const now = new Date()
   const diffTime = Math.abs(now.getTime() - hire.getTime())
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
   const years = Math.floor(diffDays / 365)
   const months = Math.floor((diffDays % 365) / 30)
-  if (years > 0) return `${years} yr${years > 1 ? 's' : ''} ${months} mo${months > 1 ? 's' : ''}`
-  return `${months} mo${months > 1 ? 's' : ''}`
+  if (years > 0) return t('profile.tenure_years_months', { years, months }) || `${years} yr${years > 1 ? 's' : ''} ${months} mo${months > 1 ? 's' : ''}`
+  return t('profile.tenure_months', { months }) || `${months} mo${months > 1 ? 's' : ''}`
 }

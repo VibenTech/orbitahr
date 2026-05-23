@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -49,6 +50,7 @@ interface DepartmentManagementProps {
 }
 
 export function DepartmentManagement({ departments, managers, loading }: DepartmentManagementProps) {
+  const { t } = useTranslation()
   const [showDepartmentModal, setShowDepartmentModal] = useState(false)
   const [editingDepartment, setEditingDepartment] = useState<Department | null>(null)
   const [newDepartment, setNewDepartment] = useState({
@@ -70,7 +72,7 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
     
     const validation = validateForm(departmentSchema, newDepartment)
     if (!validation.success) {
-      toast.error(validation.firstError || "Validation error")
+      toast.error(validation.firstError || t('common.unexpected_error'))
       return
     }
 
@@ -93,7 +95,7 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
 
     const validation = validateForm(departmentSchema, editingDepartment)
     if (!validation.success) {
-      toast.error(validation.firstError || "Validation error")
+      toast.error(validation.firstError || t('common.unexpected_error'))
       return
     }
 
@@ -138,13 +140,13 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
             <div>
               <CardTitle className="flex items-center gap-2">
                 <Building className="h-5 w-5" />
-                Department Management
+                {t('settings.departments.title')}
               </CardTitle>
-              <CardDescription>Manage your organization's departments and teams</CardDescription>
+              <CardDescription>{t('settings.departments.subtitle')}</CardDescription>
             </div>
             <Button className="w-full sm:w-auto" onClick={() => setShowDepartmentModal(true)}>
               <Plus className="mr-2 h-4 w-4" />
-              Add Department
+              {t('settings.departments.add_button')}
             </Button>
           </div>
         </CardHeader>
@@ -154,11 +156,11 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Department Name</TableHead>
-                  <TableHead>Manager</TableHead>
-                  <TableHead>Employees</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Actions</TableHead>
+                  <TableHead>{t('settings.departments.table.name')}</TableHead>
+                  <TableHead>{t('settings.departments.table.manager')}</TableHead>
+                  <TableHead>{t('settings.departments.table.employees')}</TableHead>
+                  <TableHead>{t('settings.departments.table.status')}</TableHead>
+                  <TableHead>{t('settings.departments.table.actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -181,17 +183,17 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
                           <p className="text-sm text-muted-foreground">{dept.manager.email}</p>
                         </div>
                       ) : (
-                        <span className="text-muted-foreground">No manager assigned</span>
+                        <span className="text-muted-foreground">{t('settings.departments.table.no_manager')}</span>
                       )}
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline">
-                        {dept._count?.users || 0} employees
+                        {t('settings.departments.table.employees_count', { count: dept._count?.users || 0 })}
                       </Badge>
                     </TableCell>
                     <TableCell>
                       <Badge variant={dept.isActive ? "default" : "secondary"}>
-                        {dept.isActive ? "Active" : "Inactive"}
+                        {dept.isActive ? t('common.active') : t('common.inactive')}
                       </Badge>
                     </TableCell>
                     <TableCell>
@@ -236,28 +238,28 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
                         )}
                       </div>
                       <Badge variant={dept.isActive ? "default" : "secondary"}>
-                        {dept.isActive ? "Active" : "Inactive"}
+                        {dept.isActive ? t('common.active') : t('common.inactive')}
                       </Badge>
                     </div>
 
                     {/* Manager Info */}
                     <div className="space-y-1">
-                      <p className="text-sm font-medium text-muted-foreground">Manager</p>
+                      <p className="text-sm font-medium text-muted-foreground">{t('common.manager')}</p>
                       {dept.manager ? (
                         <div>
                           <p className="text-sm">{dept.manager.firstName} {dept.manager.lastName}</p>
                           <p className="text-xs text-muted-foreground">{dept.manager.email}</p>
                         </div>
                       ) : (
-                        <p className="text-sm text-muted-foreground">No manager assigned</p>
+                        <p className="text-sm text-muted-foreground">{t('settings.departments.table.no_manager')}</p>
                       )}
                     </div>
 
                     {/* Employees Count */}
                     <div className="space-y-1">
-                      <p className="text-sm font-medium text-muted-foreground">Employees</p>
+                      <p className="text-sm font-medium text-muted-foreground">{t('common.employees')}</p>
                       <Badge variant="outline">
-                        {dept._count?.users || 0} employees
+                        {t('settings.departments.table.employees_count', { count: dept._count?.users || 0 })}
                       </Badge>
                     </div>
 
@@ -271,7 +273,7 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
                         className="flex-1"
                       >
                         <Edit className="h-4 w-4 mr-2" />
-                        Edit
+                        {t('common.edit')}
                       </Button>
                       <Button
                         variant="outline"
@@ -281,7 +283,7 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
                         className="flex-1"
                       >
                         <Trash2 className="h-4 w-4 mr-2" />
-                        Delete
+                        {t('common.delete')}
                       </Button>
                     </div>
                   </div>
@@ -296,13 +298,13 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
       <Sheet open={showDepartmentModal} onOpenChange={setShowDepartmentModal}>
         <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>Add New Department</SheetTitle>
-            <SheetDescription>Create a new department for your organization</SheetDescription>
+            <SheetTitle>{t('settings.departments.add_title')}</SheetTitle>
+            <SheetDescription>{t('settings.departments.add_description')}</SheetDescription>
           </SheetHeader>
           <form onSubmit={handleCreateDepartment} className="flex flex-1 flex-col overflow-hidden">
             <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
               <div className="space-y-2">
-                <Label htmlFor="departmentName">Department Name *</Label>
+                <Label htmlFor="departmentName">{t('settings.departments.label.name')}</Label>
                 <Input
                   id="departmentName"
                   value={newDepartment.name}
@@ -311,7 +313,7 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="departmentDescription">Description</Label>
+                <Label htmlFor="departmentDescription">{t('common.description')}</Label>
                 <Textarea
                   id="departmentDescription"
                   value={newDepartment.description}
@@ -319,16 +321,16 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="departmentManager">Manager</Label>
+                <Label htmlFor="departmentManager">{t('common.manager')}</Label>
                 <Select
                   value={newDepartment.managerId}
                   onValueChange={(value) => setNewDepartment((prev) => ({ ...prev, managerId: value }))}
                 >
                   <SelectTrigger id="departmentManager">
-                    <SelectValue placeholder="Select manager" />
+                    <SelectValue placeholder={t('settings.departments.placeholder.manager')} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">No Manager</SelectItem>
+                    <SelectItem value="none">{t('common.none')}</SelectItem>
                     {managers.map((manager) => (
                       <SelectItem key={manager.id} value={manager.id}>
                         {manager.firstName} {manager.lastName} ({manager.role})
@@ -339,8 +341,8 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
               </div>
               <div className="flex items-center justify-between rounded-lg border p-4">
                 <div className="space-y-0.5">
-                  <Label className="text-base font-medium">Status</Label>
-                  <p className="text-sm text-muted-foreground">Enable or disable this department</p>
+                  <Label className="text-base font-medium">{t('common.status')}</Label>
+                  <p className="text-sm text-muted-foreground">{t('settings.departments.label.status_description')}</p>
                 </div>
                 <Switch
                   checked={newDepartment.isActive}
@@ -350,10 +352,10 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
             </div>
             <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
               <Button type="button" variant="outline" className="flex-1" onClick={() => setShowDepartmentModal(false)}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button type="submit" className="flex-1" disabled={createDepartmentMutation.isPending}>
-                {createDepartmentMutation.isPending ? "Creating…" : "Create department"}
+                {createDepartmentMutation.isPending ? t('common.creating') : t('settings.departments.add_button')}
               </Button>
             </div>
           </form>
@@ -364,14 +366,14 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
       <Sheet open={!!editingDepartment} onOpenChange={(open) => { if (!open) setEditingDepartment(null) }}>
         <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>Edit Department</SheetTitle>
-            <SheetDescription>Update department information</SheetDescription>
+            <SheetTitle>{t('settings.departments.edit_title')}</SheetTitle>
+            <SheetDescription>{t('settings.departments.edit_description')}</SheetDescription>
           </SheetHeader>
           {editingDepartment && (
             <form onSubmit={handleUpdateDepartment} className="flex flex-1 flex-col overflow-hidden">
               <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
                 <div className="space-y-2">
-                  <Label htmlFor="editDepartmentName">Department Name *</Label>
+                  <Label htmlFor="editDepartmentName">{t('settings.departments.label.name')}</Label>
                   <Input
                     id="editDepartmentName"
                     value={editingDepartment.name}
@@ -384,7 +386,7 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="editDepartmentDescription">Description</Label>
+                  <Label htmlFor="editDepartmentDescription">{t('common.description')}</Label>
                   <Textarea
                     id="editDepartmentDescription"
                     value={editingDepartment.description || ""}
@@ -396,7 +398,7 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="editDepartmentManager">Manager</Label>
+                  <Label htmlFor="editDepartmentManager">{t('common.manager')}</Label>
                   <Select
                     value={editingDepartment.managerId || "none"}
                     onValueChange={(value) =>
@@ -406,10 +408,10 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
                     }
                   >
                     <SelectTrigger id="editDepartmentManager">
-                      <SelectValue placeholder="Select manager" />
+                      <SelectValue placeholder={t('settings.departments.placeholder.manager')} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">No Manager</SelectItem>
+                      <SelectItem value="none">{t('common.none')}</SelectItem>
                       {managers.map((manager) => (
                         <SelectItem key={manager.id} value={manager.id}>
                           {manager.firstName} {manager.lastName} ({manager.role})
@@ -420,8 +422,8 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
                 </div>
                 <div className="flex items-center justify-between rounded-lg border p-4">
                   <div className="space-y-0.5">
-                    <Label className="text-base font-medium">Status</Label>
-                    <p className="text-sm text-muted-foreground">Enable or disable this department</p>
+                    <Label className="text-base font-medium">{t('common.status')}</Label>
+                    <p className="text-sm text-muted-foreground">{t('settings.departments.label.status_description')}</p>
                   </div>
                   <Switch
                     checked={editingDepartment.isActive ?? true}
@@ -435,10 +437,10 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
               </div>
               <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
                 <Button type="button" variant="outline" className="flex-1" onClick={() => setEditingDepartment(null)}>
-                  Cancel
+                  {t('common.cancel')}
                 </Button>
                 <Button type="submit" className="flex-1" disabled={updateDepartmentMutation.isPending}>
-                  {updateDepartmentMutation.isPending ? "Updating…" : "Save changes"}
+                  {updateDepartmentMutation.isPending ? t('common.updating') : t('common.save_changes')}
                 </Button>
               </div>
             </form>
@@ -452,11 +454,10 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Trash2 className="h-5 w-5 text-destructive" />
-              Delete Department
+              {t('settings.departments.delete_title')}
             </DialogTitle>
             <DialogDescription>
-              This action cannot be undone. This will permanently delete the department
-              {departmentToDelete && ` "${departmentToDelete.name}"`} and remove all associated data.
+              {t('settings.departments.delete_description', { name: departmentToDelete?.name || "" })}
             </DialogDescription>
           </DialogHeader>
           {departmentToDelete && (
@@ -470,10 +471,10 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
                 )}
                 <div className="flex items-center gap-4 mt-2">
                   <Badge variant="outline">
-                    {departmentToDelete._count?.users || 0} employees
+                    {t('settings.departments.table.employees_count', { count: departmentToDelete._count?.users || 0 })}
                   </Badge>
                   <Badge variant={departmentToDelete.isActive ? "default" : "secondary"}>
-                    {departmentToDelete.isActive ? "Active" : "Inactive"}
+                    {departmentToDelete.isActive ? t('common.active') : t('common.inactive')}
                   </Badge>
                 </div>
               </div>
@@ -486,7 +487,7 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
                   }}
                   className="w-full sm:w-auto"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </Button>
                 <Button
                   variant="destructive"
@@ -497,12 +498,12 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
                   {deleteDepartmentMutation.isPending ? (
                     <>
                       <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                      Deleting...
+                      {t('common.deleting')}
                     </>
                   ) : (
                     <>
                       <Trash2 className="mr-2 h-4 w-4" />
-                      Delete Department
+                      {t('settings.departments.delete_title')}
                     </>
                   )}
                 </Button>

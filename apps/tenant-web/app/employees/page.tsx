@@ -54,8 +54,10 @@ import { useEmployeeList, useEmployeeDepartments, useEmployeesRollup, deriveEmpl
 import { getRoleBadgeColor } from "@/lib/role-utils"
 import { TableSkeleton } from "@/components/ui/skeletons"
 import { toast } from "sonner"
+import { useTranslation } from "react-i18next"
 
 export default function EmployeesPage() {
+  const { t } = useTranslation()
   const user = useUser()
   const [searchTerm, setSearchTerm] = useState("")
   const debouncedSearch = useDebounce(searchTerm, 300)
@@ -249,12 +251,12 @@ export default function EmployeesPage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center space-y-4">
-          <div className="text-red-500 text-lg">Failed to load employees</div>
+          <div className="text-red-500 text-lg">{t('employees.failed_to_load', 'Failed to load employees')}</div>
           <p className="text-muted-foreground">{employeesError.message}</p>
-          <p className="text-sm text-muted-foreground">Please try refreshing the page or contact support if the issue persists.</p>
+          <p className="text-sm text-muted-foreground">{t('employees.retry_instruction', 'Please try refreshing the page or contact support if the issue persists.')}</p>
           <Button onClick={() => void refetchEmployees()}>
             <RefreshCw className="mr-2 h-4 w-4" />
-            Retry
+            {t('common.retry', 'Retry')}
           </Button>
         </div>
       </div>
@@ -266,8 +268,8 @@ export default function EmployeesPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Employees</h1>
-          <p className="text-muted-foreground">Manage your team members and their information</p>
+          <h1 className="text-3xl font-bold">{t('employees.title', 'Employees')}</h1>
+          <p className="text-muted-foreground">{t('employees.subtitle', 'Manage your team members and their information')}</p>
         </div>
         <div className="flex items-center gap-2">
           <div className="relative">
@@ -282,7 +284,7 @@ export default function EmployeesPage() {
             <Button variant="outline" asChild disabled={isImporting}>
               <label htmlFor="csv-import" className="cursor-pointer flex items-center">
                 {isImporting ? <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-                Import
+                {t('employees.import', 'Import')}
               </label>
             </Button>
           </div>
@@ -291,20 +293,20 @@ export default function EmployeesPage() {
             <DropdownMenuTrigger asChild>
               <Button variant="outline">
                 <Download className="mr-2 h-4 w-4" />
-                Export
+                {t('employees.export', 'Export')}
                 <ChevronDown className="ml-2 h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel>Choose Format</DropdownMenuLabel>
+              <DropdownMenuLabel>{t('employees.choose_format', 'Choose Format')}</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => handleExport('csv')}>
                 <FileText className="mr-2 h-4 w-4" />
-                Export as CSV
+                {t('employees.export_csv', 'Export as CSV')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => handleExport('pdf')}>
                 <FileJson className="mr-2 h-4 w-4" />
-                Export as PDF
+                {t('employees.export_pdf', 'Export as PDF')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -312,7 +314,7 @@ export default function EmployeesPage() {
           <Link href="/employees/new">
             <Button>
               <Plus className="mr-2 h-4 w-4" />
-              Add Employee
+              {t('employees.add_employee', 'Add Employee')}
             </Button>
           </Link>
         </div>
@@ -323,33 +325,33 @@ export default function EmployeesPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Employees</CardTitle>
+              <CardTitle className="text-sm font-medium">{t('dashboard.total_employees', 'Total Employees')}</CardTitle>
               <Users className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{stats.total}</div>
               <p className="text-xs text-muted-foreground">
-                {stats.active} active
+                {t('dashboard.active_count', '{{count}} active', { count: stats.active })}
               </p>
             </CardContent>
           </Card>
           
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Departments</CardTitle>
+              <CardTitle className="text-sm font-medium">{t('employees.department', 'Departments')}</CardTitle>
               <Building className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{Object.keys(stats.byDepartment).length}</div>
               <p className="text-xs text-muted-foreground">
-                Across organization
+                {t('employees.across_org', 'Across organization')}
               </p>
             </CardContent>
           </Card>
           
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Active Rate</CardTitle>
+              <CardTitle className="text-sm font-medium">{t('dashboard.attendance_rate', 'Active Rate')}</CardTitle>
               <TrendingUp className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -357,20 +359,20 @@ export default function EmployeesPage() {
                 {stats.total > 0 ? Math.round((stats.active / stats.total) * 100) : 0}%
               </div>
               <p className="text-xs text-muted-foreground">
-                Employee engagement
+                {t('employees.engagement', 'Employee engagement')}
               </p>
             </CardContent>
           </Card>
           
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">New This Month</CardTitle>
+              <CardTitle className="text-sm font-medium">{t('dashboard.new_this_month_title', 'New This Month')}</CardTitle>
               <Calendar className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{stats.newThisMonth ?? 0}</div>
               <p className="text-xs text-muted-foreground">
-                Recent hires
+                {t('dashboard.recent_hires', 'Recent hires')}
               </p>
             </CardContent>
           </Card>
@@ -382,7 +384,7 @@ export default function EmployeesPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Filter className="h-5 w-5" />
-            Filters
+            {t('dashboard.filters', 'Filters')}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -390,13 +392,13 @@ export default function EmployeesPage() {
             {/* Search */}
             <div className="space-y-2">
               <Label htmlFor="employee-filter-search" className="text-sm font-medium">
-                Search
+                {t('common.search', 'Search')}
               </Label>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
                 <Input
                   id="employee-filter-search"
-                  placeholder="Search employees..."
+                  placeholder={t('employees.search_placeholder', 'Search employees...')}
                   value={searchTerm}
                   onChange={(e) => handleSearch(e.target.value)}
                   className="pl-10"
@@ -407,14 +409,14 @@ export default function EmployeesPage() {
             {/* Department Filter */}
             <div className="space-y-2">
               <Label htmlFor="employee-filter-department" className="text-sm font-medium">
-                Department
+                {t('employees.department', 'Department')}
               </Label>
               <Select value={selectedDepartment} onValueChange={(value) => handleFilterChange('department', value)}>
                 <SelectTrigger id="employee-filter-department">
-                  <SelectValue placeholder="All Departments" />
+                  <SelectValue placeholder={t('employees.all_departments', 'All Departments')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Departments</SelectItem>
+                  <SelectItem value="all">{t('employees.all_departments', 'All Departments')}</SelectItem>
                   {departments.map((dept) => (
                     <SelectItem key={dept.id} value={dept.id}>
                       {dept.name}
@@ -427,14 +429,14 @@ export default function EmployeesPage() {
             {/* Role Filter */}
             <div className="space-y-2">
               <Label htmlFor="employee-filter-role" className="text-sm font-medium">
-                Role
+                {t('employees.role', 'Role')}
               </Label>
               <Select value={selectedRole} onValueChange={(value) => handleFilterChange('role', value)}>
                 <SelectTrigger id="employee-filter-role">
-                  <SelectValue placeholder="All Roles" />
+                  <SelectValue placeholder={t('employees.all_roles', 'All Roles')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Roles</SelectItem>
+                  <SelectItem value="all">{t('employees.all_roles', 'All Roles')}</SelectItem>
                   <SelectItem value="ADMIN">Admin</SelectItem>
                   <SelectItem value="MANAGER">Manager</SelectItem>
                   <SelectItem value="HR">HR</SelectItem>
@@ -446,16 +448,16 @@ export default function EmployeesPage() {
             {/* Status Filter */}
             <div className="space-y-2">
               <Label htmlFor="employee-filter-status" className="text-sm font-medium">
-                Status
+                {t('employees.status', 'Status')}
               </Label>
               <Select value={selectedStatus} onValueChange={(value) => handleFilterChange('status', value)}>
                 <SelectTrigger id="employee-filter-status">
-                  <SelectValue placeholder="All Status" />
+                  <SelectValue placeholder={t('employees.all_status', 'All Status')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="inactive">Inactive</SelectItem>
+                  <SelectItem value="all">{t('employees.all_status', 'All Status')}</SelectItem>
+                  <SelectItem value="active">{t('employees.active', 'Active')}</SelectItem>
+                  <SelectItem value="inactive">{t('employees.inactive', 'Inactive')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -464,7 +466,7 @@ export default function EmployeesPage() {
           {/* Clear Filters */}
           <div className="flex justify-end mt-4">
             <Button variant="outline" onClick={clearFilters}>
-              Clear Filters
+              {t('common.clear_filters', 'Clear Filters')}
             </Button>
           </div>
         </CardContent>
@@ -473,13 +475,13 @@ export default function EmployeesPage() {
       {/* Employees Table */}
       <Card>
         <CardHeader>
-          <CardTitle>Employee List</CardTitle>
+          <CardTitle>{t('employees.list', 'Employee List')}</CardTitle>
           <CardDescription>
             {employeesLoading
-            ? 'Loading employees...'
+            ? t('common.loading', 'Loading...')
             : pagination
-              ? `${pagination.total} employee${pagination.total !== 1 ? 's' : ''} found`
-              : `${employees.length} employees found`}
+              ? t('employees.found_count', '{{count}} employees found', { count: pagination.total })
+              : t('employees.found_count', '{{count}} employees found', { count: employees.length })}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -488,17 +490,17 @@ export default function EmployeesPage() {
           ) : employees.length === 0 ? (
             <div className="text-center py-8">
               <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-              <h3 className="text-lg font-semibold mb-2">No employees found</h3>
+              <h3 className="text-lg font-semibold mb-2">{t('employees.no_employees', 'No employees found')}</h3>
               <p className="text-muted-foreground mb-4">
                 {searchTerm || selectedDepartment !== "all" || selectedRole !== "all" || selectedStatus !== "all"
-                  ? "Try adjusting your filters to see more results."
-                  : "Get started by adding your first employee."}
+                  ? t('employees.try_adjusting_filters', "Try adjusting your filters to see more results.")
+                  : t('employees.get_started_add', "Get started by adding your first employee.")}
               </p>
               {!searchTerm && selectedDepartment === "all" && selectedRole === "all" && selectedStatus === "all" && (
                 <Link href="/employees/new">
                   <Button>
                     <Plus className="mr-2 h-4 w-4" />
-                    Add Employee
+                    {t('employees.add_employee', 'Add Employee')}
                   </Button>
                 </Link>
               )}
@@ -508,14 +510,14 @@ export default function EmployeesPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Employee</TableHead>
-                    <TableHead>Role</TableHead>
-                    <TableHead>Employment</TableHead>
-                    <TableHead>Department</TableHead>
-                    <TableHead>Contact</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Hire Date</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead>{t('employees.employee', 'Employee')}</TableHead>
+                    <TableHead>{t('employees.role', 'Role')}</TableHead>
+                    <TableHead>{t('employees.employment', 'Employment')}</TableHead>
+                    <TableHead>{t('employees.department', 'Department')}</TableHead>
+                    <TableHead>{t('employees.contact', 'Contact')}</TableHead>
+                    <TableHead>{t('employees.status', 'Status')}</TableHead>
+                    <TableHead>{t('employees.hire_date', 'Hire Date')}</TableHead>
+                    <TableHead className="text-right">{t('employees.actions', 'Actions')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -534,7 +536,7 @@ export default function EmployeesPage() {
                               {employee.firstName} {employee.lastName}
                             </div>
                             <div className="text-sm text-muted-foreground truncate">
-                              {employee.position?.title || 'No position'}
+                              {employee.position?.title || t('employees.no_position', 'No position')}
                             </div>
                           </div>
                         </div>
@@ -548,7 +550,7 @@ export default function EmployeesPage() {
                         <EmploymentTypeBadge type={employee.employmentType} />
                       </TableCell>
                       <TableCell>
-                        {employee.department?.name || 'No department'}
+                        {employee.department?.name || t('employees.no_department', 'No department')}
                       </TableCell>
                       <TableCell>
                         <div className="space-y-1">
@@ -566,7 +568,7 @@ export default function EmployeesPage() {
                       </TableCell>
                       <TableCell>
                         <Badge className={getStatusBadgeColor(employee.isActive)}>
-                          {employee.isActive ? 'Active' : 'Inactive'}
+                          {employee.isActive ? t('employees.active', 'Active') : t('employees.inactive', 'Inactive')}
                         </Badge>
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
@@ -576,7 +578,7 @@ export default function EmployeesPage() {
                         <div className="flex items-center justify-end space-x-2">
                           <Link href={`/employees/${employee.id}`}>
                             <Button variant="outline" size="sm">
-                              View
+                              {t('common.view', 'View')}
                             </Button>
                           </Link>
                           <Button
@@ -591,9 +593,9 @@ export default function EmployeesPage() {
                             }
                             title={
                               employee.id === user?.id
-                                ? 'You cannot delete your own account'
+                                ? t('employees.cannot_delete_self', 'You cannot delete your own account')
                                 : employee.role === 'ADMIN' && activeAdminCount <= 1
-                                  ? 'Cannot delete the last admin'
+                                  ? t('employees.cannot_delete_last_admin', 'Cannot delete the last admin')
                                   : undefined
                                 }
                           >
@@ -618,14 +620,18 @@ export default function EmployeesPage() {
       {pagination && pagination.totalPages > 1 && (
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <span>
-            Showing {((currentPage - 1) * pageSize) + 1}–{Math.min(currentPage * pageSize, pagination.total)} of {pagination.total}
+            {t('common.showing_range', 'Showing {{start}}–{{end}} of {{total}}', {
+              start: ((currentPage - 1) * pageSize) + 1,
+              end: Math.min(currentPage * pageSize, pagination.total),
+              total: pagination.total
+            })}
           </span>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" disabled={currentPage === 1} onClick={() => setCurrentPage(p => p - 1)}>
-              Previous
+              {t('common.previous', 'Previous')}
             </Button>
             <Button variant="outline" size="sm" disabled={currentPage >= pagination.totalPages} onClick={() => setCurrentPage(p => p + 1)}>
-              Next
+              {t('common.next', 'Next')}
             </Button>
           </div>
         </div>
@@ -634,13 +640,13 @@ export default function EmployeesPage() {
       <AlertDialog open={!!employeeToDelete} onOpenChange={(open) => !open && setEmployeeToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Archive employee?</AlertDialogTitle>
+            <AlertDialogTitle>{t('employees.archive_confirm_title', 'Archive employee?')}</AlertDialogTitle>
             <AlertDialogDescription>
-              This will deactivate the account for {employeeToDelete?.name}. They will no longer be able to log in, but their historical data will be preserved.
+              {t('employees.archive_confirm_desc', 'This will deactivate the account for {{name}}. They will no longer be able to log in, but their historical data will be preserved.', { name: employeeToDelete?.name })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteEmployeeMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleteEmployeeMutation.isPending}>{t('common.cancel', 'Cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault()
@@ -649,7 +655,7 @@ export default function EmployeesPage() {
               disabled={deleteEmployeeMutation.isPending}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {deleteEmployeeMutation.isPending ? "Archiving..." : "Archive"}
+              {deleteEmployeeMutation.isPending ? t('employees.archiving', "Archiving...") : t('employees.archive', "Archive")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -660,10 +666,10 @@ export default function EmployeesPage() {
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
               <CheckCircle2 className="h-5 w-5 text-green-500" />
-              Import Results
+              {t('employees.import_results', 'Import Results')}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Successfully imported {importResults?.count} employees.
+              {t('employees.import_success', 'Successfully imported {{count}} employees.', { count: importResults?.count })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           
@@ -671,7 +677,7 @@ export default function EmployeesPage() {
             <div className="mt-4 space-y-2">
               <h4 className="text-sm font-medium flex items-center gap-2 text-amber-600">
                 <AlertCircle className="h-4 w-4" />
-                Errors ({importResults.errors.length})
+                {t('employees.errors', 'Errors ({{count}})', { count: importResults.errors.length })}
               </h4>
               <div className="max-h-60 overflow-y-auto rounded-md border bg-muted/30 p-2 text-xs font-mono space-y-1">
                 {importResults.errors.map((err, i) => (
@@ -682,7 +688,7 @@ export default function EmployeesPage() {
           )}
           
           <AlertDialogFooter>
-            <AlertDialogAction onClick={() => setImportResults(null)}>Close</AlertDialogAction>
+            <AlertDialogAction onClick={() => setImportResults(null)}>{t('common.close', 'Close')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
