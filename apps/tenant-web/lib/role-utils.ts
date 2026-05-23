@@ -100,6 +100,7 @@ export function getNavigationItemsForRole(
 ): Array<{ name: string; href: string }> {
   const items = ROLE_NAVIGATION_ITEMS[role] ?? []
   if (features === null) return items
+  if (role === "ADMIN") return items
   return items.filter((item) => {
     const required = NAV_FEATURE_REQUIREMENTS[item.name]
     return !required || features.includes(required)

@@ -1,12 +1,12 @@
 "use client"
 
-import { useState, useMemo, useEffect } from "react"
-import { useTranslation } from "react-i18next"
+import { useState, useMemo } from "react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Switch } from "@/components/ui/switch"
+import { Badge } from "@/components/ui/badge"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   Sheet,
   SheetContent,
@@ -14,288 +14,179 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
-import {
-  Plus,
-  Search,
-  Edit,
-  Trash2,
-  ShieldCheck,
-  ChevronDown,
-  ChevronRight,
-  Shield,
-  RefreshCw,
-} from "lucide-react"
-import { useRoles, useUpdateRole, usePermissions } from "@/lib/hooks/use-settings"
+import { Separator } from "@/components/ui/separator"
+import { ShieldCheck, Search, Edit, Users, RefreshCw, AlertCircle, CheckCircle2 } from "lucide-react"
+import { useRoles, useUpdateRole } from "@/lib/hooks/use-settings"
 import { toast } from "sonner"
-import { Badge } from "@/components/ui/badge"
-import { Checkbox } from "@/components/ui/checkbox"
-
-interface Permission {
-  id: string
-  key: string
-  label: string
-  group: string
-}
-
-interface Role {
-  id: string
-  name: string
-  label: string
-  isSystem: boolean
-  version: number
-  userCount: number
-  permissions: Permission[]
-}
-
-// ── Permission Matrix ──────────────────────────────────────────────────────────
-
-interface PermissionMatrixProps {
-  allPermissions: Permission[]
-  selectedIds: Set<string>
-  onChange: (id: string, checked: boolean) => void
-  disabled?: boolean
-}
-
-function PermissionMatrix({ allPermissions, selectedIds, onChange, disabled }: PermissionMatrixProps) {
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
-  const [search, setSearch] = useState("")
-
-  const groups = useMemo(() => {
-    const map = new Map<string, Permission[]>()
-    for (const p of allPermissions) {
-      if (search && !p.label.toLowerCase().includes(search.toLowerCase()) && !p.group.toLowerCase().includes(search.toLowerCase())) {
-        continue
-      }
-      const list = map.get(p.group) ?? []
-      list.push(p)
-      map.set(p.group, list)
-    }
-    return map
-  }, [allPermissions, search])
-
-  const toggleGroup = (group: string) => {
-    setExpandedGroups(prev => {
-      const next = new Set(prev)
-      next.has(group) ? next.delete(group) : next.add(group)
-      return next
-    })
-  }
-
-  const toggleAllInGroup = (group: string, perms: Permission[]) => {
-    const allSelected = perms.every(p => selectedIds.has(p.id))
-    for (const p of perms) {
-      onChange(p.id, !allSelected)
-    }
-  }
-
-  useEffect(() => {
-    if (search && groups.size > 0) {
-      setExpandedGroups(new Set(groups.keys()))
-    }
-  }, [search, groups])
-
-  return (
-    <div className="space-y-4">
-      <div className="sticky top-0 bg-background pt-1 pb-3 z-10">
-        <Input 
-          placeholder="Search permissions..." 
-          value={search} 
-          onChange={(e) => setSearch(e.target.value)}
-          className="h-9 text-sm"
-        />
-      </div>
-
-      <div className="space-y-3 pr-1">
-        {Array.from(groups.entries()).map(([group, perms]) => {
-          const isExpanded = expandedGroups.has(group)
-          const selectedInGroup = perms.filter(p => selectedIds.has(p.id)).length
-          const isAllSelected = selectedInGroup === perms.length && perms.length > 0
-
-          return (
-            <div key={group} className="rounded-lg border border-border bg-surface-sunken overflow-hidden">
-              <div 
-                className="flex items-center justify-between px-3 py-2 cursor-pointer hover:bg-accent/50 transition-colors"
-                onClick={() => toggleGroup(group)}
-              >
-                <div className="flex items-center gap-2">
-                  {isExpanded ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
-                  <span className="text-xs font-bold uppercase tracking-wider text-foreground">{group}</span>
-                  <Badge variant="secondary" className="text-[10px] h-4 px-1">{selectedInGroup}/{perms.length}</Badge>
-                </div>
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  className="h-6 px-2 text-[10px]"
-                  onClick={(e) => { e.stopPropagation(); toggleAllInGroup(group, perms) }}
-                  disabled={disabled}
-                >
-                  {isAllSelected ? "Deselect All" : "Select All"}
-                </Button>
-              </div>
-              
-              {isExpanded && (
-                <div className="px-4 py-3 bg-background grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 border-t border-border">
-                  {perms.map((p) => (
-                    <label
-                      key={p.id}
-                      className="flex items-center gap-2 text-sm cursor-pointer select-none group"
-                    >
-                      <Checkbox
-                        checked={selectedIds.has(p.id)}
-                        onCheckedChange={(v) => onChange(p.id, Boolean(v))}
-                        disabled={disabled}
-                      />
-                      <span className="group-hover:text-primary transition-colors">{p.label}</span>
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
-          )
-        })}
-        {groups.size === 0 && (
-          <p className="text-center py-8 text-sm text-muted-foreground">No matching permissions found.</p>
-        )}
-      </div>
-    </div>
-  )
-}
-
-// ── Main Component ────────────────────────────────────────────────────────────
+import { useTranslation } from "react-i18next"
 
 export function RolesManagement() {
-  const { data: roles = [], isLoading } = useRoles()
-  const { data: allPermissions = [] } = usePermissions()
-  const updateRole = useUpdateRole()
-  
-  const [searchTerm, setSearchTerm] = useState("")
-  const [editingRole, setEditingPosition] = useState<Role | null>(null)
+  const { t } = useTranslation()
+  const [search, setSearch] = useState("")
+  const [editingRole, setEditingRole] = useState<any>(null)
   const [isSheetOpen, setIsSheetOpen] = useState(false)
-  const [editLabel, setEditLabel] = useState("")
+  const [formData, setFormData] = useState({ label: "" })
 
-  const filteredRoles = roles.filter(r => 
-    r.label.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    r.name.toLowerCase().includes(searchTerm.toLowerCase())
-  )
+  const { data: roles = [], isLoading } = useRoles()
+  const updateMutation = useUpdateRole()
 
-  const handleOpenEdit = (role: Role) => {
-    setEditingPosition(role)
-    setEditLabel(role.label)
+  const filteredRoles = useMemo(() => {
+    return roles.filter((r: any) => 
+      r.name.toLowerCase().includes(search.toLowerCase()) ||
+      r.label.toLowerCase().includes(search.toLowerCase())
+    )
+  }, [roles, search])
+
+  const handleEdit = (role: any) => {
+    setEditingRole(role)
+    setFormData({ label: role.label })
     setIsSheetOpen(true)
   }
 
-  const handleSave = async () => {
-    if (!editingRole) return
-    if (!editLabel.trim()) {
-      toast.error("Label is required")
-      return
-    }
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!formData.label.trim()) return
 
     try {
-      await updateRole.mutateAsync({ 
-        id: editingRole.id, 
-        label: editLabel.trim(), 
-        version: editingRole.version 
-      })
-      toast.success("Role updated")
+      await updateMutation.mutateAsync({ id: editingRole.id, label: formData.label })
+      toast.success(t('settings.roles.toast.updated') || "Role updated")
       setIsSheetOpen(false)
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Update failed")
-    }
+    } catch (err) {}
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input 
-            placeholder="Search roles..." 
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-9"
-          />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold">{t('settings.roles_permissions')}</h2>
+          <div className="relative mt-2">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder={t('settings.roles.search_placeholder') || "Search roles..."}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 h-9 sm:w-64"
+            />
+          </div>
         </div>
-        <p className="text-xs text-muted-foreground bg-muted px-3 py-1.5 rounded-full border border-border">
-          <Shield className="h-3 w-3 inline mr-1" /> System roles cannot be deleted
+      </div>
+
+      <div className="bg-blue-50 border border-blue-100 rounded-lg p-4 flex items-start gap-3">
+        <AlertCircle className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
+        <p className="text-sm text-blue-800 leading-relaxed">
+          {t('settings.roles.system_roles_note')}
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredRoles.map((role) => (
-          <Card key={role.id} className="hover:shadow-md transition-shadow group">
-            <CardHeader className="pb-3">
-              <div className="flex justify-between items-start">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
-                    <ShieldCheck className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <CardTitle className="text-base">{role.label}</CardTitle>
-                    <CardDescription className="text-xs font-mono uppercase">{role.name}</CardDescription>
-                  </div>
-                </div>
-                {role.isSystem && (
-                  <Badge variant="outline" className="text-[9px] uppercase tracking-tighter">System</Badge>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                 <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">Permissions Granted</span>
-                    <span className="font-bold">{role.permissions.length}</span>
-                 </div>
-                 <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">Assigned Users</span>
-                    <span className="font-bold">{role.userCount}</span>
-                 </div>
-                 <div className="pt-2">
-                    <Button variant="outline" size="sm" className="w-full gap-2" onClick={() => handleOpenEdit(role)}>
-                       <Edit className="h-3.5 w-3.5" /> Manage Role
-                    </Button>
-                 </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <Card>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('employees.role')}</TableHead>
+                <TableHead>{t('settings.roles.table.permissions')}</TableHead>
+                <TableHead>{t('settings.roles.table.assigned_users')}</TableHead>
+                <TableHead className="text-right">{t('common.actions')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableRow><TableCell colSpan={4} className="h-24 text-center"><RefreshCw className="h-6 w-6 animate-spin mx-auto text-muted-foreground" /></TableCell></TableRow>
+              ) : filteredRoles.length === 0 ? (
+                <TableRow><TableCell colSpan={4} className="h-24 text-center text-muted-foreground italic">{t('common.none')}</TableCell></TableRow>
+              ) : (
+                filteredRoles.map((role: any) => (
+                  <TableRow key={role.id}>
+                    <TableCell>
+                      <div className="space-y-1">
+                        <p className="font-bold">{role.label}</p>
+                        <Badge variant="outline" className="text-[10px] font-mono uppercase tracking-tighter h-4 px-1">{role.name}</Badge>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1.5 text-xs font-medium text-primary">
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        {role.permissions?.length || 0} {t('settings.positions.label.custom_permissions')}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                        <Users className="h-3.5 w-3.5" />
+                        {role._count?.users || 0} {t('common.employees')}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="sm" className="h-8 gap-2" onClick={() => handleEdit(role)}>
+                        <Edit className="h-3.5 w-3.5" />
+                        {t('settings.roles.manage_role')}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
 
       <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
-        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-2xl">
-          <SheetHeader className="px-6 py-5 border-b">
-            <SheetTitle>Edit Role: {editingRole?.name}</SheetTitle>
-            <SheetDescription>Update the display label and review active permissions for this role.</SheetDescription>
+        <SheetContent className="sm:max-w-md">
+          <SheetHeader>
+            <SheetTitle>{t('settings.roles.edit_title', { name: editingRole?.name })}</SheetTitle>
+            <SheetDescription>{t('settings.roles.edit_description')}</SheetDescription>
           </SheetHeader>
 
-          <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
-            <div className="space-y-2">
-              <Label htmlFor="role-label">Display Label *</Label>
-              <Input id="role-label" value={editLabel} onChange={(e) => setEditLabel(e.target.value)} />
-              <p className="text-[10px] text-muted-foreground">This name is shown across the HRMS interface.</p>
-            </div>
-
+          <form onSubmit={handleSubmit} className="space-y-6 pt-6">
             <div className="space-y-4">
-              <Label>Granted Permissions</Label>
-              <p className="text-[11px] text-muted-foreground bg-muted/50 p-2 rounded border border-border/50">
-                System role permissions are managed at the infrastructure level and cannot be modified here. These are the effective grants for all users with this role.
-              </p>
-              <PermissionMatrix 
-                allPermissions={allPermissions}
-                selectedIds={new Set(editingRole?.permissions.map(p => p.id) || [])}
-                onChange={() => {}}
-                disabled
-              />
-            </div>
-          </div>
+              <div className="space-y-2">
+                <Label htmlFor="role-label">{t('settings.roles.label.display_label')}</Label>
+                <Input
+                  id="role-label"
+                  value={formData.label}
+                  onChange={(e) => setFormData({ label: e.target.value })}
+                  required
+                />
+                <p className="text-[10px] text-muted-foreground italic">
+                  {t('settings.roles.label.display_label_help')}
+                </p>
+              </div>
 
-          <div className="px-6 py-4 border-t bg-muted/20 flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setIsSheetOpen(false)}>Cancel</Button>
-            <Button onClick={handleSave} disabled={updateRole.isPending}>
-              {updateRole.isPending && <RefreshCw className="h-4 w-4 mr-2 animate-spin" />}
-              Save Changes
-            </Button>
-          </div>
+              <Separator />
+
+              <div className="space-y-3">
+                <Label className="text-sm font-bold flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-primary" />
+                  {t('settings.roles.label.granted_permissions')}
+                </Label>
+                <div className="p-3 bg-muted/40 rounded-lg border border-dashed text-xs text-muted-foreground leading-relaxed">
+                  {t('settings.roles.granted_permissions_help')}
+                </div>
+
+                <div className="max-h-[300px] overflow-y-auto border rounded-md p-2 space-y-1">
+                  {editingRole?.permissions?.map((p: any) => (
+                    <div key={p.id} className="flex items-center gap-2 p-1.5 hover:bg-muted/50 rounded transition-colors">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold truncate leading-none">{p.label}</p>
+                        <p className="text-[9px] text-muted-foreground font-mono mt-0.5">{p.key}</p>
+                      </div>
+                    </div>
+                  ))}
+                  {(!editingRole?.permissions || editingRole.permissions.length === 0) && (
+                    <p className="text-[11px] text-muted-foreground italic py-4 text-center">{t('settings.roles.matrix.no_results')}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-6 border-t">
+              <Button type="button" variant="outline" onClick={() => setIsSheetOpen(false)}>{t('common.cancel')}</Button>
+              <Button type="submit" disabled={updateMutation.isPending}>
+                {updateMutation.isPending && <RefreshCw className="h-4 w-4 mr-2 animate-spin" />}
+                {t('common.save_changes')}
+              </Button>
+            </div>
+          </form>
         </SheetContent>
       </Sheet>
     </div>

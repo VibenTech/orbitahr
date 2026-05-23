@@ -1,7 +1,16 @@
 "use client"
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
-import { apiClient, Department, Manager, PublicHoliday, Position, AttendanceRules, Role } from "@/lib/api"
+import {
+  apiClient,
+  Department,
+  Manager,
+  PublicHoliday,
+  Position,
+  AttendanceRules,
+  Role,
+  LeaveApprovalPolicy,
+} from "@/lib/api"
 import { toast } from "sonner"
 import { useAuthStore } from "@/lib/stores/auth-store"
 
@@ -15,6 +24,66 @@ export const settingsKeys = {
   attendanceRules: () => [...settingsKeys.all, 'attendanceRules'] as const,
   roles: () => [...settingsKeys.all, 'roles'] as const,
   permissions: () => [...settingsKeys.all, 'permissions'] as const,
+  contractTemplates: () => [...settingsKeys.all, 'contractTemplates'] as const,
+  leaveTypes: () => [...settingsKeys.all, 'leaveTypes'] as const,
+  leaveApprovalPolicy: () => [...settingsKeys.all, 'leaveApprovalPolicy'] as const,
+}
+
+/** Leave type row for settings UI (allowance = maxDaysPerYear). */
+export type LeaveTypeSettings = {
+  id: string
+  name: string
+  description?: string | null
+  maxDaysPerYear: number
+  allowance: number
+  isPaid?: boolean
+  requiresApproval?: boolean
+  isActive: boolean
+}
+
+export type LeaveTypeSettingsInput = {
+  name: string
+  allowance: number
+  isActive?: boolean
+}
+
+function mapLeaveTypeFromApi(row: Record<string, unknown>): LeaveTypeSettings {
+  const maxDays = Number(row.maxDaysPerYear ?? row.allowance ?? 0)
+  return {
+    id: String(row.id),
+    name: String(row.name ?? ''),
+    description: row.description != null ? String(row.description) : null,
+    maxDaysPerYear: maxDays,
+    allowance: maxDays,
+    isPaid: row.isPaid as boolean | undefined,
+    requiresApproval: row.requiresApproval as boolean | undefined,
+    isActive: row.isActive !== false,
+  }
+}
+
+function mapLeaveTypeToApi(data: LeaveTypeSettingsInput) {
+  return {
+    name: data.name,
+    maxDaysPerYear: data.allowance,
+    isActive: data.isActive ?? true,
+  }
+}
+
+export type ContractTemplate = {
+  id: string
+  name: string
+  type: string
+  body: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export type ContractTemplateInput = {
+  name: string
+  type: string
+  body: string
+  isActive?: boolean
 }
 
 // Utility function to invalidate all position-related queries
@@ -465,6 +534,191 @@ export function useDeleteRole() {
     },
     onError: (error: Error) => {
       toast.error(error.message || 'Failed to delete role')
+    },
+  })
+}
+
+// ── Contract template hooks ───────────────────────────────────────────────────
+
+export function useContractTemplates() {
+  return useQuery({
+    queryKey: settingsKeys.contractTemplates(),
+    queryFn: async () => {
+      const response = await apiClient.getContractTemplates()
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch contract templates')
+      }
+      return (response.data as ContractTemplate[]) || []
+    },
+    staleTime: 5 * 60 * 1000,
+  })
+}
+
+export function useCreateContractTemplate() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (data: ContractTemplateInput) => {
+      const response = await apiClient.createContractTemplate(data)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to create contract template')
+      }
+      return response.data as ContractTemplate
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: settingsKeys.contractTemplates() })
+      toast.success('Contract template created successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to create contract template')
+    },
+  })
+}
+
+export function useUpdateContractTemplate() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({ id, updates }: { id: string; updates: Partial<ContractTemplateInput> }) => {
+      const response = await apiClient.updateContractTemplate(id, updates)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to update contract template')
+      }
+      return response.data as ContractTemplate
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: settingsKeys.contractTemplates() })
+      toast.success('Contract template updated successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to update contract template')
+    },
+  })
+}
+
+export function useDeleteContractTemplate() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const response = await apiClient.deleteContractTemplate(id)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to delete contract template')
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: settingsKeys.contractTemplates() })
+      toast.success('Contract template deleted successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to delete contract template')
+    },
+  })
+}
+
+// ── Leave types & approval policy hooks ─────────────────────────────────────
+
+export function useLeaveTypes() {
+  return useQuery({
+    queryKey: settingsKeys.leaveTypes(),
+    queryFn: async () => {
+      const response = await apiClient.getLeaveTypesList()
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch leave types')
+      }
+      const rows = (response.data as Record<string, unknown>[]) || []
+      return rows.map(mapLeaveTypeFromApi)
+    },
+    staleTime: 5 * 60 * 1000,
+  })
+}
+
+export function useCreateLeaveType() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (data: LeaveTypeSettingsInput) => {
+      const response = await apiClient.createLeaveType(mapLeaveTypeToApi(data))
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to create leave type')
+      }
+      return mapLeaveTypeFromApi((response.data ?? {}) as Record<string, unknown>)
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: settingsKeys.leaveTypes() })
+      toast.success('Leave type created successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to create leave type')
+    },
+  })
+}
+
+export function useUpdateLeaveType() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({ id, updates }: { id: string; updates: Partial<LeaveTypeSettingsInput> }) => {
+      const payload: Parameters<typeof apiClient.updateLeaveType>[1] = {}
+      if (updates.name !== undefined) payload.name = updates.name
+      if (updates.allowance !== undefined) payload.maxDaysPerYear = updates.allowance
+      if (updates.isActive !== undefined) payload.isActive = updates.isActive
+
+      const response = await apiClient.updateLeaveType(id, payload)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to update leave type')
+      }
+      return mapLeaveTypeFromApi((response.data ?? {}) as Record<string, unknown>)
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: settingsKeys.leaveTypes() })
+      toast.success('Leave type updated successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to update leave type')
+    },
+  })
+}
+
+export function useDeleteLeaveType() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const response = await apiClient.deleteLeaveType(id)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to delete leave type')
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: settingsKeys.leaveTypes() })
+      toast.success('Leave type deleted successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to delete leave type')
+    },
+  })
+}
+
+export function useUpdateLeaveApprovalPolicy() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (policy: LeaveApprovalPolicy) => {
+      const response = await apiClient.updateLeaveApprovalPolicy(policy)
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to update leave approval policy')
+      }
+      return response.data as LeaveApprovalPolicy
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: settingsKeys.leaveApprovalPolicy() })
+      toast.success('Leave approval policy updated successfully!')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to update leave approval policy')
     },
   })
 }

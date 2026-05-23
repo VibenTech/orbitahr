@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { useTranslation } from "react-i18next"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -17,31 +16,27 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
-import { CalendarDays, Plus, Edit, Trash2 } from "lucide-react"
+import { CalendarDays, Plus, Edit, Trash2, RefreshCw } from "lucide-react"
 import { PublicHoliday } from "@/lib/api"
 import { useCreateHoliday, useUpdateHoliday, useDeleteHoliday } from "@/lib/hooks/use-settings"
 import { z } from "zod"
 import { toast } from "sonner"
 import { requiredText, optionalLongText, validateForm, LIMITS } from "@/lib/validation/limits"
-
-const holidaySchema = z.object({
-  name: requiredText("Holiday name", LIMITS.NAME),
-  description: optionalLongText("Description", LIMITS.LONG),
-})
+import { useTranslation } from "react-i18next"
 
 interface HolidayManagementProps {
   holidays: PublicHoliday[]
   loading: boolean
 }
 
-function formatDateRange(startDate: string, endDate: string) {
+function formatDateRange(startDate: string, endDate: string, t: any) {
   const start = new Date(startDate)
   const end = new Date(endDate)
   const opts: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'long', day: 'numeric' }
   if (start.toDateString() === end.toDateString()) {
-    return start.toLocaleDateString('en-US', { weekday: 'long', ...opts })
+    return start.toLocaleDateString(undefined, { weekday: 'long', ...opts })
   }
-  return `${start.toLocaleDateString('en-US', opts)} – ${end.toLocaleDateString('en-US', opts)}`
+  return `${start.toLocaleDateString(undefined, opts)} – ${end.toLocaleDateString(undefined, opts)}`
 }
 
 function durationDays(startDate: string, endDate: string) {
@@ -50,149 +45,99 @@ function durationDays(startDate: string, endDate: string) {
   return Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1
 }
 
-type HolidayForm = {
-  name: string
-  startDate: string
-  endDate: string
-  description: string
-  isRecurring: boolean
-}
-
-const emptyForm: HolidayForm = { name: "", startDate: "", endDate: "", description: "", isRecurring: false }
-
 export function HolidayManagement({ holidays, loading }: HolidayManagementProps) {
-  const { t, i18n } = useTranslation()
-  const locale = i18n.language === 'fr' ? 'fr-FR' : i18n.language === 'es' ? 'es-ES' : 'en-US'
-  
-  const [showModal, setShowModal] = useState(false)
+  const { t } = useTranslation()
+  const [isSheetOpen, setIsSheetOpen] = useState(false)
   const [editingHoliday, setEditingHoliday] = useState<PublicHoliday | null>(null)
-  const [form, setForm] = useState<HolidayForm>(emptyForm)
-  const [editForm, setEditForm] = useState<HolidayForm>(emptyForm)
-  const [formError, setFormError] = useState<string | null>(null)
-  const [editError, setEditError] = useState<string | null>(null)
+
+  const holidaySchema = z.object({
+    name: requiredText(t('settings.holidays.label.name'), LIMITS.NAME),
+    description: optionalLongText(t('settings.holidays.label.description') || "Description", LIMITS.LONG),
+  })
+
+  const [formData, setFormData] = useState({
+    name: "",
+    description: "",
+    startDate: "",
+    endDate: "",
+    isRecurring: false,
+  })
 
   const createMutation = useCreateHoliday()
   const updateMutation = useUpdateHoliday()
   const deleteMutation = useDeleteHoliday()
 
-  function formatDateRange(startDate: string, endDate: string) {
-    const start = new Date(startDate)
-    const end = new Date(endDate)
-    const opts: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'long', day: 'numeric' }
-    if (start.toDateString() === end.toDateString()) {
-      return start.toLocaleDateString(locale, { weekday: 'long', ...opts })
-    }
-    return `${start.toLocaleDateString(locale, opts)} – ${end.toLocaleDateString(locale, opts)}`
-  }
-
-  function openEdit(holiday: PublicHoliday) {
-    setEditingHoliday(holiday)
-    setEditError(null)
-    setEditForm({
-      name: holiday.name,
-      startDate: holiday.startDate.slice(0, 10),
-      endDate: holiday.endDate.slice(0, 10),
-      description: holiday.description ?? "",
-      isRecurring: holiday.isRecurring,
-    })
-  }
-
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setFormError(null)
-
-    const validation = validateForm(holidaySchema, form)
-    if (!validation.success) {
-      const errorMsg = validation.firstError || t('common.unexpected_error')
-      setFormError(errorMsg)
-      toast.error(errorMsg)
-      return
-    }
-
-    if (form.endDate && form.endDate < form.startDate) {
-      setFormError(t('settings.holidays.error.date_range'))
-      toast.error(t('settings.holidays.error.date_range'))
-      return
-    }
-    try {
-      await createMutation.mutateAsync({
-        name: form.name,
-        startDate: form.startDate,
-        endDate: form.endDate || form.startDate,
-        description: form.description || undefined,
-        isRecurring: form.isRecurring,
-      } as any)
-      setShowModal(false)
-      setForm(emptyForm)
-    } catch {}
-  }
-
-  const handleUpdate = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!editingHoliday) return
-    setEditError(null)
-
-    const validation = validateForm(holidaySchema, editForm)
-    if (!validation.success) {
-      const errorMsg = validation.firstError || t('common.unexpected_error')
-      setEditError(errorMsg)
-      toast.error(errorMsg)
-      return
-    }
-
-    if (editForm.endDate && editForm.endDate < editForm.startDate) {
-      setEditError(t('settings.holidays.error.date_range'))
-      toast.error(t('settings.holidays.error.date_range'))
-      return
-    }
-    try {
-      await updateMutation.mutateAsync({
-        id: editingHoliday.id,
-        updates: {
-          name: editForm.name,
-          startDate: editForm.startDate,
-          endDate: editForm.endDate || editForm.startDate,
-          description: editForm.description || undefined,
-          isRecurring: editForm.isRecurring,
-        } as any,
+  const handleOpenSheet = (holiday?: PublicHoliday) => {
+    if (holiday) {
+      setEditingHoliday(holiday)
+      setFormData({
+        name: holiday.name,
+        description: holiday.description || "",
+        startDate: new Date(holiday.startDate).toISOString().split('T')[0],
+        endDate: new Date(holiday.endDate).toISOString().split('T')[0],
+        isRecurring: holiday.isRecurring,
       })
+    } else {
       setEditingHoliday(null)
-    } catch {}
+      const today = new Date().toISOString().split('T')[0]
+      setFormData({
+        name: "",
+        description: "",
+        startDate: today,
+        endDate: today,
+        isRecurring: false,
+      })
+    }
+    setIsSheetOpen(true)
   }
 
-  const handleDelete = async (id: string) => {
-    try { await deleteMutation.mutateAsync(id) } catch {}
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+
+    if (!formData.startDate || !formData.endDate) {
+      toast.error(t('validation.fix_errors'))
+      return
+    }
+
+    if (new Date(formData.endDate) < new Date(formData.startDate)) {
+      toast.error(t('settings.holidays.error.date_range'))
+      return
+    }
+
+    const result = validateForm(holidaySchema, formData)
+    if (!result.success) {
+      toast.error(result.firstError)
+      return
+    }
+
+    try {
+      if (editingHoliday) {
+        await updateMutation.mutateAsync({ id: editingHoliday.id, updates: formData })
+        toast.success(t('profile.update_success'))
+      } else {
+        await createMutation.mutateAsync(formData)
+        toast.success(t('profile.company_saved'))
+      }
+      setIsSheetOpen(false)
+    } catch (err) {}
   }
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <CalendarDays className="h-5 w-5" />
-                {t('settings.holidays.title')}
-              </CardTitle>
-              <CardDescription>{t('settings.holidays.subtitle')}</CardDescription>
-            </div>
-            <Button
-              className="w-full sm:w-auto"
-              onClick={() => {
-                setForm(emptyForm)
-                setFormError(null)
-                setShowModal(true)
-              }}
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              {t('settings.holidays.add_button')}
-            </Button>
-          </div>
-        </CardHeader>
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-bold">{t('settings.holidays.title')}</h2>
+          <p className="text-sm text-muted-foreground">{t('settings.holidays.subtitle')}</p>
+        </div>
+        <Button onClick={() => handleOpenSheet()}>
+          <Plus className="h-4 w-4 mr-2" />
+          {t('settings.holidays.add_button')}
+        </Button>
+      </div>
 
-        <CardContent>
-          {/* Desktop Table */}
-          <div className="hidden lg:block">
+      <div className="hidden md:block">
+        <Card>
+          <CardContent className="p-0">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -201,273 +146,184 @@ export function HolidayManagement({ holidays, loading }: HolidayManagementProps)
                   <TableHead>{t('settings.holidays.table.to')}</TableHead>
                   <TableHead>{t('settings.holidays.table.duration')}</TableHead>
                   <TableHead>{t('settings.holidays.table.type')}</TableHead>
-                  <TableHead>{t('common.actions')}</TableHead>
+                  <TableHead className="text-right">{t('settings.departments.table.actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {holidays.length === 0 && (
+                {loading ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={6} className="h-24 text-center">
+                      <div className="flex justify-center"><CalendarDays className="h-6 w-6 animate-pulse text-muted-foreground" /></div>
+                    </TableCell>
+                  </TableRow>
+                ) : holidays.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="h-24 text-center text-muted-foreground italic">
                       {t('settings.holidays.table.no_holidays')}
                     </TableCell>
                   </TableRow>
-                )}
-                {holidays.map((holiday) => {
-                  const days = durationDays(holiday.startDate, holiday.endDate)
-                  return (
+                ) : (
+                  holidays.map((holiday) => (
                     <TableRow key={holiday.id}>
+                      <TableCell className="font-bold">{holiday.name}</TableCell>
+                      <TableCell className="text-sm">{new Date(holiday.startDate).toLocaleDateString()}</TableCell>
+                      <TableCell className="text-sm">{new Date(holiday.endDate).toLocaleDateString()}</TableCell>
                       <TableCell>
-                        <p className="font-medium">{holiday.name}</p>
-                        {holiday.description && (
-                          <p className="text-xs text-muted-foreground mt-0.5 truncate max-w-[200px]">{holiday.description}</p>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-sm">
-                        {new Date(holiday.startDate).toLocaleDateString(locale, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
-                      </TableCell>
-                      <TableCell className="text-sm">
-                        {new Date(holiday.endDate).toLocaleDateString(locale, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline">{t('settings.holidays.table.days_count', { count: days })}</Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={holiday.isRecurring ? "default" : "secondary"}>
-                          {holiday.isRecurring ? t('settings.holidays.type.recurring') : t('settings.holidays.type.one_time')}
+                        <Badge variant="secondary">
+                          {durationDays(holiday.startDate, holiday.endDate) === 1 
+                            ? t('settings.holidays.table.days_count', { count: 1 })
+                            : t('settings.holidays.table.days_count_plural', { count: durationDays(holiday.startDate, holiday.endDate) })
+                          }
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        <div className="flex space-x-2">
-                          <Button variant="outline" size="sm" onClick={() => openEdit(holiday)}>
+                        <Badge variant={holiday.isRecurring ? "default" : "outline"}>
+                          {holiday.isRecurring ? t('settings.holidays.type.recurring') : t('settings.holidays.type.one_time')}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-2">
+                          <Button variant="ghost" size="icon" onClick={() => handleOpenSheet(holiday)}>
                             <Edit className="h-4 w-4" />
                           </Button>
-                          <Button variant="outline" size="sm" onClick={() => handleDelete(holiday.id)} disabled={deleteMutation.isPending}>
+                          <Button variant="ghost" size="icon" className="text-destructive" onClick={() => {
+                            if (confirm(t('settings.departments.delete_title'))) {
+                              deleteMutation.mutate(holiday.id)
+                            }
+                          }}>
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
                       </TableCell>
                     </TableRow>
-                  )
-                })}
+                  ))
+                )}
               </TableBody>
             </Table>
-          </div>
+          </CardContent>
+        </Card>
+      </div>
 
-          {/* Mobile Cards */}
-          <div className="block lg:hidden space-y-4">
-            {holidays.length === 0 ? (
-              <div className="text-center py-8">
-                <CalendarDays className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <h3 className="text-lg font-medium text-muted-foreground">{t('settings.holidays.no_holidays_mobile')}</h3>
-                <p className="text-sm text-muted-foreground">{t('settings.holidays.no_holidays_mobile_desc')}</p>
+      <div className="md:hidden space-y-4">
+        {holidays.map((holiday) => (
+          <Card key={holiday.id} className="relative overflow-hidden border-primary/10">
+            <CardHeader className="pb-3 border-b bg-muted/20">
+              <div className="flex items-center justify-between pr-8">
+                <CardTitle className="text-sm font-bold flex items-center gap-2">
+                  <CalendarDays className="h-4 w-4 text-primary" />
+                  {holiday.name}
+                </CardTitle>
+                <Badge variant={holiday.isRecurring ? "default" : "outline"} className="text-[10px] font-bold">
+                  {holiday.isRecurring ? t('settings.holidays.label.recurring_short') : t('settings.holidays.type.one_time')}
+                </Badge>
               </div>
-            ) : (
-              holidays.map((holiday) => {
-                const days = durationDays(holiday.startDate, holiday.endDate)
-                return (
-                  <Card key={holiday.id} className="overflow-hidden">
-                    <CardContent className="p-4">
-                      <div className="space-y-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex-1 min-w-0">
-                            <h3 className="font-semibold truncate">{holiday.name}</h3>
-                            <p className="text-sm text-muted-foreground mt-0.5">
-                              {formatDateRange(holiday.startDate, holiday.endDate)}
-                            </p>
-                          </div>
-                          <div className="flex flex-col items-end gap-1 shrink-0">
-                            <Badge variant={holiday.isRecurring ? "default" : "secondary"}>
-                              {holiday.isRecurring ? t('settings.holidays.type.recurring') : t('settings.holidays.type.one_time')}
-                            </Badge>
-                            <Badge variant="outline" className="text-xs">{t('settings.holidays.table.days_count', { count: days })}</Badge>
-                          </div>
-                        </div>
-
-                        {holiday.description && (
-                          <p className="text-sm text-muted-foreground line-clamp-2">{holiday.description}</p>
-                        )}
-
-                        <div className="flex gap-2 pt-2 border-t">
-                          <Button variant="outline" size="sm" onClick={() => openEdit(holiday)} className="flex-1">
-                            <Edit className="h-4 w-4 mr-1" /> {t('common.edit')}
-                          </Button>
-                          <Button variant="outline" size="sm" onClick={() => handleDelete(holiday.id)} disabled={deleteMutation.isPending} className="flex-1">
-                            <Trash2 className="h-4 w-4 mr-1" /> {t('common.delete')}
-                          </Button>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                )
-              })
-            )}
+            </CardHeader>
+            <CardContent className="pt-4 space-y-2">
+              <p className="text-xs font-medium text-muted-foreground">
+                {formatDateRange(holiday.startDate, holiday.endDate, t)}
+              </p>
+              <div className="flex items-center justify-between pt-2">
+                <Badge variant="secondary" className="text-[10px]">
+                  {durationDays(holiday.startDate, holiday.endDate) === 1 
+                    ? t('settings.holidays.table.days_count', { count: 1 })
+                    : t('settings.holidays.table.days_count_plural', { count: durationDays(holiday.startDate, holiday.endDate) })
+                  }
+                </Badge>
+                <div className="flex gap-1">
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleOpenSheet(holiday)}>
+                    <Edit className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => deleteMutation.mutate(holiday.id)}>
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+        {holidays.length === 0 && !loading && (
+          <div className="text-center py-12 rounded-xl border border-dashed bg-muted/20">
+            <h3 className="text-sm font-medium">{t('settings.holidays.no_holidays_mobile')}</h3>
+            <p className="text-xs text-muted-foreground mt-1">{t('settings.holidays.no_holidays_mobile_desc')}</p>
           </div>
-        </CardContent>
-      </Card>
+        )}
+      </div>
 
-      {/* Add holiday sheet */}
-      <Sheet open={showModal} onOpenChange={setShowModal}>
-        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
-          <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>{t('settings.holidays.add_title')}</SheetTitle>
+      <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
+        <SheetContent className="sm:max-w-md">
+          <SheetHeader>
+            <SheetTitle>{editingHoliday ? t('settings.holidays.edit_title') : t('settings.holidays.add_title')}</SheetTitle>
             <SheetDescription>
-              {t('settings.holidays.add_description')}
+              {editingHoliday ? t('settings.holidays.edit_description') : t('settings.holidays.add_description')}
             </SheetDescription>
           </SheetHeader>
-          <form onSubmit={handleCreate} className="flex flex-1 flex-col overflow-hidden">
-            <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+
+          <form onSubmit={handleSubmit} className="space-y-6 pt-6">
+            <div className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="holidayName">
-                  {t('settings.holidays.label.name')} <span className="text-destructive">*</span>
-                </Label>
+                <Label htmlFor="holiday-name">{t('settings.holidays.label.name')}</Label>
                 <Input
-                  id="holidayName"
+                  id="holiday-name"
+                  value={formData.name}
+                  onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
                   placeholder={t('settings.holidays.placeholder.name')}
-                  value={form.name}
-                  onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-                  required
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+
+              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="holidayStart">
-                    {t('settings.holidays.table.from')} <span className="text-destructive">*</span>
-                  </Label>
+                  <Label htmlFor="holiday-start">{t('settings.holidays.label.from')}</Label>
                   <Input
-                    id="holidayStart"
+                    id="holiday-start"
                     type="date"
-                    value={form.startDate}
-                    onChange={(e) =>
-                      setForm((p) => ({ ...p, startDate: e.target.value, endDate: p.endDate || e.target.value }))
-                    }
-                    required
+                    value={formData.startDate}
+                    onChange={(e) => setFormData(prev => ({ ...prev, startDate: e.target.value }))}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="holidayEnd">{t('settings.holidays.table.to')}</Label>
+                  <Label htmlFor="holiday-end">{t('settings.holidays.label.to')}</Label>
                   <Input
-                    id="holidayEnd"
+                    id="holiday-end"
                     type="date"
-                    value={form.endDate}
-                    min={form.startDate}
-                    onChange={(e) => setForm((p) => ({ ...p, endDate: e.target.value }))}
+                    value={formData.endDate}
+                    onChange={(e) => setFormData(prev => ({ ...prev, endDate: e.target.value }))}
                   />
                 </div>
               </div>
-              {form.startDate && form.endDate && form.startDate !== form.endDate && (
-                <p className="text-xs text-muted-foreground">
-                  {t('settings.holidays.table.duration')}: {t('settings.holidays.table.days_count', { count: durationDays(form.startDate, form.endDate) })}
-                </p>
-              )}
+
               <div className="space-y-2">
-                <Label htmlFor="holidayDescription">{t('common.description')}</Label>
+                <Label htmlFor="holiday-desc">{t('settings.holidays.label.description')}</Label>
                 <Textarea
-                  id="holidayDescription"
+                  id="holiday-desc"
+                  value={formData.description}
+                  onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
                   placeholder={t('settings.holidays.placeholder.description')}
-                  value={form.description}
-                  onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                  rows={2}
+                  rows={3}
                 />
               </div>
-              <div className="flex items-center space-x-2">
+
+              <div className="flex items-center space-x-2 pt-2">
                 <Switch
-                  checked={form.isRecurring}
-                  onCheckedChange={(checked) => setForm((p) => ({ ...p, isRecurring: checked }))}
+                  id="holiday-recurring"
+                  checked={formData.isRecurring}
+                  onCheckedChange={(val) => setFormData(prev => ({ ...prev, isRecurring: val }))}
                 />
-                <Label>{t('settings.holidays.label.recurring')}</Label>
+                <Label htmlFor="holiday-recurring" className="text-sm font-medium leading-none cursor-pointer">
+                  {t('settings.holidays.label.recurring')}
+                </Label>
               </div>
-              {formError && <p className="text-sm text-destructive">{formError}</p>}
             </div>
-            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
-              <Button type="button" variant="outline" className="flex-1" onClick={() => setShowModal(false)}>
+
+            <div className="flex justify-end gap-3 pt-6 border-t">
+              <Button type="button" variant="outline" onClick={() => setIsSheetOpen(false)}>
                 {t('common.cancel')}
               </Button>
-              <Button type="submit" className="flex-1" disabled={createMutation.isPending}>
-                {createMutation.isPending ? t('common.creating') : t('settings.holidays.add_button')}
+              <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
+                {(createMutation.isPending || updateMutation.isPending) && <RefreshCw className="h-4 w-4 mr-2 animate-spin" />}
+                {editingHoliday ? t('common.save') : t('common.add')}
               </Button>
             </div>
           </form>
-        </SheetContent>
-      </Sheet>
-
-      {/* Edit holiday sheet */}
-      <Sheet open={!!editingHoliday} onOpenChange={(open) => { if (!open) setEditingHoliday(null) }}>
-        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
-          <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>{t('settings.holidays.edit_title')}</SheetTitle>
-            <SheetDescription>{t('settings.holidays.edit_description')}</SheetDescription>
-          </SheetHeader>
-          {editingHoliday && (
-            <form onSubmit={handleUpdate} className="flex flex-1 flex-col overflow-hidden">
-              <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
-                <div className="space-y-2">
-                  <Label htmlFor="editName">
-                    {t('settings.holidays.label.name')} <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    id="editName"
-                    value={editForm.name}
-                    onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))}
-                    required
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2">
-                    <Label htmlFor="editStart">
-                      {t('settings.holidays.table.from')} <span className="text-destructive">*</span>
-                    </Label>
-                    <Input
-                      id="editStart"
-                      type="date"
-                      value={editForm.startDate}
-                      onChange={(e) => setEditForm((p) => ({ ...p, startDate: e.target.value }))}
-                      required
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="editEnd">{t('settings.holidays.table.to')}</Label>
-                    <Input
-                      id="editEnd"
-                      type="date"
-                      value={editForm.endDate}
-                      min={editForm.startDate}
-                      onChange={(e) => setEditForm((p) => ({ ...p, endDate: e.target.value }))}
-                    />
-                  </div>
-                </div>
-                {editForm.startDate && editForm.endDate && editForm.startDate !== editForm.endDate && (
-                  <p className="text-xs text-muted-foreground">
-                    {t('settings.holidays.table.duration')}: {t('settings.holidays.table.days_count', { count: durationDays(editForm.startDate, editForm.endDate) })}
-                  </p>
-                )}
-                <div className="space-y-2">
-                  <Label htmlFor="editDescription">{t('common.description')}</Label>
-                  <Textarea
-                    id="editDescription"
-                    value={editForm.description}
-                    onChange={(e) => setEditForm((p) => ({ ...p, description: e.target.value }))}
-                    rows={2}
-                  />
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Switch
-                    checked={editForm.isRecurring}
-                    onCheckedChange={(checked) => setEditForm((p) => ({ ...p, isRecurring: checked }))}
-                  />
-                  <Label>{t('settings.holidays.label.recurring_short')}</Label>
-                </div>
-                {editError && <p className="text-sm text-destructive">{editError}</p>}
-              </div>
-              <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
-                <Button type="button" variant="outline" className="flex-1" onClick={() => setEditingHoliday(null)}>
-                  {t('common.cancel')}
-                </Button>
-                <Button type="submit" className="flex-1" disabled={updateMutation.isPending}>
-                  {updateMutation.isPending ? t('common.updating') : t('common.save_changes')}
-                </Button>
-              </div>
-            </form>
-          )}
         </SheetContent>
       </Sheet>
     </div>

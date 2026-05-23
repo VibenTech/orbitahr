@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { useUser } from "@/lib/stores/auth-store"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -50,6 +51,7 @@ interface LeaveApplicationModalProps {
 }
 
 export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveApplicationModalProps) {
+  const { t } = useTranslation()
   const user = useUser()
   const { isOnline, queueLeave } = useOfflineQueue()
 
@@ -90,7 +92,7 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
     value: type.id || type.name,
     label: type.name
   })) : [
-    { value: "SICK_LEAVE", label: "Sick Leave" },
+    { value: "SICK_LEAVE", label: t('attendance.status.sick_leave') },
     { value: "CASUAL_LEAVE", label: "Casual Leave" },
     { value: "ANNUAL_LEAVE", label: "Annual Leave" },
     { value: "EMERGENCY_LEAVE", label: "Emergency Leave" },
@@ -100,8 +102,8 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
   ]
 
   const halfDayTypes = [
-    { value: "first_half", label: "First Half (Morning)" },
-    { value: "second_half", label: "Second Half (Afternoon)" }
+    { value: "first_half", label: t('leave.apply.timing.first_half') },
+    { value: "second_half", label: t('leave.apply.timing.second_half') }
   ]
 
   // Returns chargeable days; hourly is shown separately as hours.
@@ -118,37 +120,37 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
     const newErrors: Record<string, string> = {}
 
     if (!formData.startDate) {
-      newErrors.startDate = "Start date is required"
+      newErrors.startDate = t('leave.apply.error.start_date_required')
     }
 
     if (formData.durationType === "FULL") {
       if (!formData.endDate) {
-        newErrors.endDate = "End date is required"
+        newErrors.endDate = t('leave.apply.error.end_date_required')
       }
       if (formData.startDate && formData.endDate && formData.startDate > formData.endDate) {
-        newErrors.endDate = "End date must be after start date"
+        newErrors.endDate = t('leave.apply.error.date_order')
       }
     }
 
     if (formData.durationType === "HOURLY") {
       const h = Number(formData.hours)
       if (!formData.hours || Number.isNaN(h) || h <= 0) {
-        newErrors.hours = "Enter the number of hours"
+        newErrors.hours = t('leave.apply.error.hours_required')
       } else if (h > 24) {
-        newErrors.hours = "Hours cannot exceed 24"
+        newErrors.hours = t('leave.apply.error.hours_max')
       }
     }
 
     if (!formData.type) {
-      newErrors.type = "Leave type is required"
+      newErrors.type = t('leave.apply.error.type_required')
     }
 
     if (!formData.reason.trim()) {
-      newErrors.reason = "Reason is required"
+      newErrors.reason = t('leave.apply.error.reason_required')
     }
 
     if (formData.reason.length > 500) {
-      newErrors.reason = "Reason must be less than 500 characters"
+      newErrors.reason = t('leave.apply.error.reason_length')
     }
 
     setErrors(newErrors)
@@ -171,12 +173,12 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
       const res = await apiClient.uploadFile(file, { category: "documents" })
       if (res.success && res.data?.url) {
         setFormData(prev => ({ ...prev, attachmentUrl: res.data!.url, attachmentName: file.name }))
-        toast.success("Attachment uploaded")
+        toast.success(t('leave.apply.toast.upload_success'))
       } else {
-        toast.error(res.message || "Upload failed")
+        toast.error(res.message || t('profile.upload_failed'))
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Upload failed")
+      toast.error(err instanceof Error ? err.message : t('profile.upload_failed'))
     } finally {
       setUploading(false)
     }
@@ -186,7 +188,7 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
     e.preventDefault()
 
     if (!validateForm()) {
-      toast.error("Please fix the errors in the form")
+      toast.error(t('leave.apply.toast.fix_errors'))
       return
     }
 
@@ -214,7 +216,7 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
     // Queue for later if offline — BFF cookies will handle auth on sync
     if (!isOnline) {
       await queueLeave(payload)
-      toast.success("You're offline — leave request saved and will sync automatically when reconnected.")
+      toast.success(t('leave.apply.toast.offline_saved'))
       resetForm()
       onOpenChange(false)
       onSuccess?.()
@@ -247,12 +249,12 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
       <SheetContent className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
         <SheetHeader className="shrink-0 border-b px-6 py-5">
           <div className="space-y-3 pr-8">
-            <SheetTitle className="text-xl sm:text-2xl">Apply for Leave</SheetTitle>
+            <SheetTitle className="text-xl sm:text-2xl">{t('leave.apply.title')}</SheetTitle>
             <Badge variant="outline" className="capitalize w-fit">
               {user.role}
             </Badge>
             <SheetDescription className="text-sm sm:text-base leading-relaxed keep-words-intact">
-              Submit a new leave request. You can select today&apos;s date or any future date.
+              {t('leave.apply.description')}
             </SheetDescription>
           </div>
         </SheetHeader>
@@ -261,7 +263,7 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
           {/* Date Selection */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="startDate">Start Date *</Label>
+              <Label htmlFor="startDate">{t('leave.apply.label.start_date')}</Label>
               <Input
                 id="startDate"
                 type="date"
@@ -284,7 +286,7 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
 
             {formData.durationType === "FULL" && (
               <div className="space-y-2">
-                <Label htmlFor="endDate">End Date *</Label>
+                <Label htmlFor="endDate">{t('leave.apply.label.end_date')}</Label>
                 <Input
                   id="endDate"
                   type="date"
@@ -309,7 +311,7 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
 
           {/* Duration type */}
           <div className="space-y-2">
-            <Label htmlFor="durationType">Duration</Label>
+            <Label htmlFor="durationType">{t('leave.apply.label.duration')}</Label>
             <Select
               value={formData.durationType}
               onValueChange={(value) => setFormData(prev => ({ ...prev, durationType: value as DurationType }))}
@@ -318,13 +320,13 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="FULL">Full day(s)</SelectItem>
-                <SelectItem value="PARTIAL">Partial day</SelectItem>
-                <SelectItem value="HOURLY">Hourly</SelectItem>
+                <SelectItem value="FULL">{t('leave.apply.duration.full')}</SelectItem>
+                <SelectItem value="PARTIAL">{t('leave.apply.duration.partial')}</SelectItem>
+                <SelectItem value="HOURLY">{t('leave.apply.duration.hourly')}</SelectItem>
               </SelectContent>
             </Select>
             {isSingleDayMode && (
-              <p className="text-xs text-muted-foreground">Partial and hourly leave apply to the start date only.</p>
+              <p className="text-xs text-muted-foreground">{t('leave.apply.duration.partial_help')}</p>
             )}
           </div>
 
@@ -332,7 +334,7 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
           {formData.durationType === "PARTIAL" && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="dayPortion">Portion of day</Label>
+                <Label htmlFor="dayPortion">{t('leave.apply.label.portion')}</Label>
                 <Select
                   value={formData.dayPortion}
                   onValueChange={(value) => setFormData(prev => ({ ...prev, dayPortion: value }))}
@@ -341,21 +343,21 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="0.25">Quarter day (0.25)</SelectItem>
-                    <SelectItem value="0.5">Half day (0.5)</SelectItem>
-                    <SelectItem value="0.75">Three-quarter day (0.75)</SelectItem>
+                    <SelectItem value="0.25">{t('leave.apply.portion.quarter')}</SelectItem>
+                    <SelectItem value="0.5">{t('leave.apply.portion.half')}</SelectItem>
+                    <SelectItem value="0.75">{t('leave.apply.portion.three_quarter')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               {formData.dayPortion === "0.5" && (
                 <div className="space-y-2">
-                  <Label htmlFor="halfDayType">Half day timing</Label>
+                  <Label htmlFor="halfDayType">{t('leave.apply.label.half_day_timing')}</Label>
                   <Select
                     value={formData.halfDayType}
                     onValueChange={(value) => setFormData(prev => ({ ...prev, halfDayType: value }))}
                   >
                     <SelectTrigger id="halfDayType">
-                      <SelectValue placeholder="Select half day type" />
+                      <SelectValue placeholder={t('leave.apply.placeholder.half_day_type') || "Select timing"} />
                     </SelectTrigger>
                     <SelectContent>
                       {halfDayTypes.map((type) => (
@@ -371,14 +373,14 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
           {/* Hourly */}
           {formData.durationType === "HOURLY" && (
             <div className="space-y-2">
-              <Label htmlFor="hours">Hours *</Label>
+              <Label htmlFor="hours">{t('leave.apply.label.hours')}</Label>
               <Input
                 id="hours"
                 type="number"
                 min="0.25"
                 step="0.25"
                 max="24"
-                placeholder="e.g. 2"
+                placeholder={t('leave.apply.placeholder.hours')}
                 value={formData.hours}
                 onChange={(e) => setFormData(prev => ({ ...prev, hours: e.target.value }))}
                 aria-invalid={Boolean(errors.hours) || undefined}
@@ -394,7 +396,7 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
 
           {/* Leave Type */}
           <div className="space-y-2">
-            <Label htmlFor="type">Leave Type *</Label>
+            <Label htmlFor="type">{t('leave.apply.label.type')}</Label>
             <Select
               value={formData.type}
               onValueChange={(value) => {
@@ -413,7 +415,7 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
                 aria-invalid={Boolean(errors.type) || undefined}
                 aria-describedby={errors.type ? "type-error" : undefined}
               >
-                <SelectValue placeholder="Select leave type" />
+                <SelectValue placeholder={t('leave.apply.placeholder.type')} />
               </SelectTrigger>
               <SelectContent>
                 {availableLeaveTypes.map((type) => (
@@ -439,8 +441,8 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
               const insufficient = requested > 0 && Number(bal.remaining) < requested
               return (
                 <p className={cn("text-xs", insufficient ? "text-red-500" : "text-muted-foreground")}>
-                  Balance: <span className="font-medium">{bal.remaining}</span> of {bal.allowance} days remaining
-                  {insufficient && " — not enough for this request"}
+                  {t('leave.apply.balance_info', { remaining: bal.remaining, allowance: bal.allowance })}
+                  {insufficient && t('leave.apply.insufficient_balance')}
                 </p>
               )
             })()}
@@ -448,10 +450,10 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
 
           {/* Reason */}
           <div className="space-y-2">
-            <Label htmlFor="reason">Reason *</Label>
+            <Label htmlFor="reason">{t('leave.apply.label.reason')}</Label>
             <Textarea
               id="reason"
-              placeholder="Please provide a detailed reason for your leave request..."
+              placeholder={t('leave.apply.placeholder.reason')}
               value={formData.reason}
               onChange={(e) => {
                 setFormData(prev => ({ ...prev, reason: e.target.value }))
@@ -477,14 +479,14 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
                 </p>
               )}
               <p className="text-sm text-muted-foreground sm:ml-auto">
-                {formData.reason.length}/500 characters
+                {t('leave.apply.char_count', { count: formData.reason.length })}
               </p>
             </div>
           </div>
 
           {/* Attachment */}
           <div className="space-y-2">
-            <Label htmlFor="attachment">Attachment (optional)</Label>
+            <Label htmlFor="attachment">{t('leave.apply.label.attachment')}</Label>
             {formData.attachmentUrl ? (
               <div className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
                 <span className="truncate">{formData.attachmentName}</span>
@@ -494,7 +496,7 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
                   size="sm"
                   onClick={() => setFormData(prev => ({ ...prev, attachmentUrl: "", attachmentName: "" }))}
                 >
-                  Remove
+                  {t('common.delete')}
                 </Button>
               </div>
             ) : (
@@ -507,26 +509,26 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
               />
             )}
             <p className="text-xs text-muted-foreground">
-              {uploading ? "Uploading…" : "Attach a supporting document (e.g. medical certificate). PDF, Word, or image up to 10 MB."}
+              {uploading ? t('common.loading') : t('leave.apply.attachment_help')}
             </p>
           </div>
 
           {/* Summary */}
           <div className="bg-muted/50 p-3 sm:p-4 rounded-lg space-y-2">
-            <h4 className="font-medium text-sm sm:text-base">Leave Summary</h4>
+            <h4 className="font-medium text-sm sm:text-base">{t('leave.apply.summary.title')}</h4>
             <div className="flex justify-between items-start">
-              <span className="text-sm font-medium">Duration:</span>
+              <span className="text-sm font-medium">{t('leave.apply.summary.duration')}:</span>
               <span className="text-sm text-right break-words">
                 {formData.durationType === "HOURLY"
-                  ? `${formData.hours || 0} hour${Number(formData.hours) === 1 ? '' : 's'}`
-                  : `${calculateDays()} day${calculateDays() !== 1 ? 's' : ''}`}
+                  ? t('leave.apply.summary.hours', { count: Number(formData.hours) || 0 })
+                  : t('leave.apply.summary.days', { count: calculateDays() })}
                 {formData.durationType === "PARTIAL" && formData.dayPortion === "0.5" &&
-                  ` (${formData.halfDayType === 'first_half' ? 'First Half' : 'Second Half'})`}
+                  ` (${formData.halfDayType === 'first_half' ? t('leave.apply.timing.first_half') : t('leave.apply.timing.second_half')})`}
               </span>
             </div>
             {formData.startDate && formData.endDate && (
               <div className="flex justify-between items-start">
-                <span className="text-sm font-medium">Period:</span>
+                <span className="text-sm font-medium">{t('leave.apply.summary.period')}:</span>
                 <span className="text-sm text-right break-words">
                   {formData.startDate && formData.endDate ? `${format(formData.startDate, "MMM dd")} - ${format(formData.endDate, "MMM dd, yyyy")}` : ''}
                 </span>
@@ -534,7 +536,7 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
             )}
             {formData.type && (
               <div className="flex justify-between items-start">
-                <span className="text-sm font-medium">Type:</span>
+                <span className="text-sm font-medium">{t('leave.apply.summary.type')}:</span>
                 <span className="text-sm text-right break-words">
                   {availableLeaveTypes.find((t) => t.value === formData.type)?.label ?? formData.type ?? "—"}
                 </span>
@@ -547,17 +549,17 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
             <div className="flex items-start gap-3">
               <Clock className="h-4 w-4 sm:h-5 sm:w-5 text-blue-600 mt-0.5 flex-shrink-0" />
               <div className="min-w-0 flex-1">
-                <h4 className="font-medium text-blue-900 text-sm sm:text-base">Approval Process</h4>
+                <h4 className="font-medium text-blue-900 text-sm sm:text-base">{t('leave.apply.approval.title')}</h4>
                 <p className="text-xs sm:text-sm text-blue-700 mt-1 break-words">
-                  Your leave request will go through the following approval hierarchy:
+                  {t('leave.apply.approval.description')}
                 </p>
                 <ul className="text-xs sm:text-sm text-blue-700 mt-2 space-y-1">
                   {(() => {
                     const steps: string[] = []
-                    if (approvalPolicy?.requireManagerLeaveApproval ?? true) steps.push("Manager Approval")
-                    if (approvalPolicy?.requireHrLeaveApproval ?? true) steps.push("HR Approval")
-                    if (approvalPolicy?.requireAdminLeaveApproval ?? false) steps.push("Admin Final Approval")
-                    if (steps.length === 0) steps.push("Automatic approval (no approval steps configured)")
+                    if (approvalPolicy?.requireManagerLeaveApproval ?? true) steps.push(t('leave.apply.approval.manager'))
+                    if (approvalPolicy?.requireHrLeaveApproval ?? true) steps.push(t('leave.apply.approval.hr'))
+                    if (approvalPolicy?.requireAdminLeaveApproval ?? false) steps.push(t('leave.apply.approval.admin'))
+                    if (steps.length === 0) steps.push(t('leave.apply.approval.automatic'))
                     return steps.map((s, i) => <li key={s}>{i + 1}. {s}</li>)
                   })()}
                 </ul>
@@ -573,7 +575,7 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
               onClick={resetForm}
               className="w-full sm:flex-1 order-2 sm:order-1"
             >
-              Reset form
+              {t('leave.apply.reset_button')}
             </Button>
             <Button
               type="submit"
@@ -583,12 +585,12 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
               {createLeaveRequestMutation.isPending ? (
                 <>
                   <Clock className="mr-2 h-4 w-4 animate-spin" />
-                  Submitting…
+                  {t('common.loading')}
                 </>
               ) : (
                 <>
                   <CheckCircle className="mr-2 h-4 w-4" />
-                  Submit leave request
+                  {t('leave.apply.submit_button')}
                 </>
               )}
             </Button>

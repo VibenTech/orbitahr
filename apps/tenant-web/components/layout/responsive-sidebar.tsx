@@ -74,12 +74,14 @@ import { useTenantFeatures } from "@/hooks/use-feature-flag"
 import { NotificationsPopover } from "@/components/layout/notifications-popover"
 import { getTenantDisplayName } from "@/lib/tenant-display-name"
 import { groupNavItemsForSidebar } from "@/lib/nav-sidebar-groups"
+import { sidebarCategoryI18nKey, sidebarItemI18nKey } from "@/lib/nav-i18n"
 import { OfflineBanner } from "@/components/pwa/offline-banner"
 import { PendingLeaveSyncBanner } from "@/components/pwa/pending-leave-sync-banner"
 import { PageTransition } from "@/components/motion/page-transition"
 import { apiClient } from "@/lib/api"
 import { LanguageSwitcher } from "@/components/layout/language-switcher"
 import { useTranslation } from "react-i18next"
+import { ClientOnly } from "@/components/client-only"
 
 interface DashboardLayoutProps {
   children: React.ReactNode
@@ -145,7 +147,7 @@ function DashboardSidebarNav({
 
     if (group.items.length === 1) {
       const sole = group.items[0]
-      const translatedLabel = t(`sidebar.${sole.name.toLowerCase().replace(/ /g, "_")}`, sole.label)
+      const translatedLabel = t(sidebarItemI18nKey(sole.name), sole.label)
       return (
         <SidebarMenuItem key={group.categoryId}>
           <SidebarMenuButton
@@ -163,11 +165,11 @@ function DashboardSidebarNav({
       )
     }
 
-    const translatedGroupLabel = t(`sidebar.${group.label.toLowerCase().replace(/ /g, "_")}`, group.label)
+    const translatedGroupLabel = t(sidebarCategoryI18nKey(group.categoryId), group.label)
 
     return (
       <SidebarMenuItem key={group.categoryId}>
-        <DropdownMenu>
+        <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               tooltip={translatedGroupLabel}
@@ -184,7 +186,7 @@ function DashboardSidebarNav({
             <DropdownMenuSeparator />
             {group.items.map((item) => {
               const ItemIcon = item.icon
-              const translatedItemLabel = t(`sidebar.${item.name.toLowerCase().replace(/ /g, "_")}`, item.label)
+              const translatedItemLabel = t(sidebarItemI18nKey(item.name), item.label)
               return (
                 <DropdownMenuItem key={item.href} asChild>
                   <Link
@@ -218,11 +220,11 @@ function DashboardSidebarNav({
     <SidebarContent className="gap-0 overflow-x-hidden py-2">
       {grouped.map((group, index) => {
         const CategoryIcon = group.icon
-        const translatedGroupLabel = t(`sidebar.${group.label.toLowerCase().replace(/ /g, "_")}`, group.label)
+        const translatedGroupLabel = t(sidebarCategoryI18nKey(group.categoryId), group.label)
 
         if (group.items.length === 1) {
           const sole = group.items[0]
-          const translatedSoleLabel = t(`sidebar.${sole.name.toLowerCase().replace(/ /g, "_")}`, sole.label)
+          const translatedSoleLabel = t(sidebarItemI18nKey(sole.name), sole.label)
           return (
             <div key={group.categoryId}>
               {index > 0 && (
@@ -283,7 +285,7 @@ function DashboardSidebarNav({
                     <SidebarMenuSub className="mx-0 gap-1.5 border-none px-0 py-1">
                       {group.items.map((item) => {
                         const ItemIcon = item.icon
-                        const translatedItemLabel = t(`sidebar.${item.name.toLowerCase().replace(/ /g, "_")}`, item.label)
+                        const translatedItemLabel = t(sidebarItemI18nKey(item.name), item.label)
                         return (
                           <SidebarMenuSubItem key={item.href}>
                             <SidebarMenuSubButton
@@ -507,158 +509,160 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   }
 
   return (
-    <div className="h-screen w-screen max-w-full overflow-x-hidden bg-background flex flex-col">
-      <SidebarProvider
-        open={!sidebarCollapsed}
-        onOpenChange={(open) => {
-          const wantCollapsed = !open
-          if (wantCollapsed !== sidebarCollapsed) toggleCollapsed()
-        }}
-        className="flex flex-1 flex-col min-h-0 w-full gap-0"
-      >
-        {/* Top bar */}
-        <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 flex-shrink-0">
-          <div className="flex h-16 items-center justify-between px-4 lg:px-6">
-            <div className="flex items-center gap-2">
-              <DashboardHeaderSidebarToggle className="shrink-0" />
+    <ClientOnly>
+      <div className="h-screen w-screen max-w-full overflow-x-hidden bg-background flex flex-col">
+        <SidebarProvider
+          open={!sidebarCollapsed}
+          onOpenChange={(open) => {
+            const wantCollapsed = !open
+            if (wantCollapsed !== sidebarCollapsed) toggleCollapsed()
+          }}
+          className="flex flex-1 flex-col min-h-0 w-full gap-0"
+        >
+          {/* Top bar */}
+          <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 flex-shrink-0">
+            <div className="flex h-16 items-center justify-between px-4 lg:px-6">
+              <div className="flex items-center gap-2">
+                <DashboardHeaderSidebarToggle className="shrink-0" />
 
-              <Link
-                href="/dashboard"
-                aria-label="WorkSyncPro — dashboard home"
-                className="flex min-w-0 max-w-[min(100%,18rem)] sm:max-w-md items-center gap-2 sm:gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              >
-                {tenantSettings?.logoUrl ? (
-                  <img
-                    src={tenantSettings.logoUrl}
-                    alt="Logo"
-                    className="h-6 w-auto max-w-[2.5rem] shrink-0 object-contain"
-                  />
-                ) : (
-                  <img src="/logo.png" alt="Logo" className="h-6 w-auto shrink-0" />
-                )}
-                <div className="flex min-w-0 flex-col gap-0 leading-tight sm:flex-row sm:items-baseline sm:gap-2">
-                  <span className="shrink-0 text-sm font-semibold tracking-tight text-foreground sm:text-base">
-                    WorkSyncPro
-                  </span>
-                  {brandReady && tenantLabel !== "WorkSyncPro" ? (
-                    <span
-                      className="truncate text-xs font-medium text-muted-foreground sm:border-l sm:border-border sm:pl-2 sm:text-sm"
-                      title={tenantLabel}
-                    >
-                      {tenantLabel}
+                <Link
+                  href="/dashboard"
+                  aria-label="WorkSyncPro — dashboard home"
+                  className="flex min-w-0 max-w-[min(100%,18rem)] sm:max-w-md items-center gap-2 sm:gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                >
+                  {tenantSettings?.logoUrl ? (
+                    <img
+                      src={tenantSettings.logoUrl}
+                      alt="Logo"
+                      className="h-6 w-auto max-w-[2.5rem] shrink-0 object-contain"
+                    />
+                  ) : (
+                    <img src="/logo.png" alt="Logo" className="h-6 w-auto shrink-0" />
+                  )}
+                  <div className="flex min-w-0 flex-col gap-0 leading-tight sm:flex-row sm:items-baseline sm:gap-2">
+                    <span className="shrink-0 text-sm font-semibold tracking-tight text-foreground sm:text-base">
+                      WorkSyncPro
                     </span>
-                  ) : null}
-                </div>
-              </Link>
-            </div>
- 
-            <div className="flex items-center gap-3">
-              <LanguageSwitcher />
-              <NotificationsPopover />
- 
-              <DropdownMenu modal={false}>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    className="group hidden lg:flex h-auto items-center gap-3 rounded-lg p-2 transition-colors hover:bg-muted data-[state=open]:bg-muted"
-                  >
-                    <div className="text-right">
-                      <p className="text-sm font-medium text-foreground transition-colors group-hover:text-primary group-data-[state=open]:text-primary">
-                        {user?.firstName} {user?.lastName}
-                      </p>
-                      <p className="text-xs font-medium capitalize text-muted-foreground transition-colors group-hover:text-primary group-data-[state=open]:text-primary">
-                        {user?.role}
-                      </p>
-                    </div>
-                    <Avatar className="h-8 w-8 ring-offset-background transition-[box-shadow] group-hover:ring-2 group-hover:ring-primary/30 group-data-[state=open]:ring-2 group-data-[state=open]:ring-primary/30">
-                      <AvatarImage
-                        src={user?.avatarUrl || user?.avatar || "/placeholder.svg"}
-                        alt={user ? `${user.firstName} ${user.lastName} avatar` : "User avatar"}
-                      />
-                      <AvatarFallback>
-                        {user?.firstName?.[0]}
-                        {user?.lastName?.[0]}
-                      </AvatarFallback>
-                    </Avatar>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel>{t("common.my_account")}</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild>
-                    <Link href="/profile" className="flex items-center">
-                      <User className="mr-2 h-4 w-4" />
-                      {t("common.profile_settings")}
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link href="/settings" className="flex items-center">
-                      <Settings className="mr-2 h-4 w-4" />
-                      {t("common.preferences")}
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem variant="destructive" onClick={handleLogout}>
-                    <LogOut className="mr-2 h-4 w-4" />
-                    {t("common.sign_out")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-        </header>
-
-        <PendingLeaveSyncBanner />
-
-        <div className="flex flex-1 min-h-0 w-full overflow-x-hidden">
-          <Sidebar
-            collapsible="icon"
-            className="z-40 overflow-x-hidden md:top-16 md:h-[calc(100vh-4rem)] md:!bottom-auto"
-          >
-            <SidebarHeader
-              className="mb-1 border-b border-sidebar-border px-2 py-4 group-data-[collapsible=icon]:p-2"
-              title={tenantLabel}
-            >
-              <div className="flex items-center gap-2 min-w-0 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-                {tenantSettings?.logoUrl ? (
-                  <img
-                    src={tenantSettings.logoUrl}
-                    alt="Company Logo"
-                    className="h-9 w-9 shrink-0 rounded-lg object-contain bg-sidebar-accent"
-                  />
-                ) : (
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-accent-foreground text-sm font-bold leading-none">
-                    {tenantLabel.charAt(0).toUpperCase()}
+                    {brandReady && tenantLabel !== "WorkSyncPro" ? (
+                      <span
+                        className="truncate text-xs font-medium text-muted-foreground sm:border-l sm:border-border sm:pl-2 sm:text-sm"
+                        title={tenantLabel}
+                      >
+                        {tenantLabel}
+                      </span>
+                    ) : null}
                   </div>
-                )}
-                <p className="text-sm font-semibold text-sidebar-foreground truncate group-data-[collapsible=icon]:hidden">
-                  {tenantLabel}
-                </p>
+                </Link>
               </div>
-            </SidebarHeader>
+  
+              <div className="flex items-center gap-3">
+                <LanguageSwitcher />
+                <NotificationsPopover />
+  
+                <DropdownMenu modal={false}>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      className="group hidden lg:flex h-auto items-center gap-3 rounded-lg p-2 transition-colors hover:bg-muted data-[state=open]:bg-muted"
+                    >
+                      <div className="text-right">
+                        <p className="text-sm font-medium text-foreground transition-colors group-hover:text-primary group-data-[state=open]:text-primary">
+                          {user?.firstName} {user?.lastName}
+                        </p>
+                        <p className="text-xs font-medium capitalize text-muted-foreground transition-colors group-hover:text-primary group-data-[state=open]:text-primary">
+                          {user?.role}
+                        </p>
+                      </div>
+                      <Avatar className="h-8 w-8 ring-offset-background transition-[box-shadow] group-hover:ring-2 group-hover:ring-primary/30 group-data-[state=open]:ring-2 group-data-[state=open]:ring-primary/30">
+                        <AvatarImage
+                          src={user?.avatarUrl || user?.avatar || "/placeholder.svg"}
+                          alt={user ? `${user.firstName} ${user.lastName} avatar` : "User avatar"}
+                        />
+                        <AvatarFallback>
+                          {user?.firstName?.[0]}
+                          {user?.lastName?.[0]}
+                        </AvatarFallback>
+                      </Avatar>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-56">
+                    <DropdownMenuLabel>{t("common.my_account")}</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <Link href="/profile" className="flex items-center">
+                        <User className="mr-2 h-4 w-4" />
+                        {t("common.profile_settings")}
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href="/settings" className="flex items-center">
+                        <Settings className="mr-2 h-4 w-4" />
+                        {t("common.preferences")}
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem variant="destructive" onClick={handleLogout}>
+                      <LogOut className="mr-2 h-4 w-4" />
+                      {t("common.sign_out")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </div>
+          </header>
 
-            <DashboardSidebarNav grouped={groupedNav} isNavActive={isNavActive} />
+          <PendingLeaveSyncBanner />
 
-            <SidebarMobileAccount />
-          </Sidebar>
-
-          <SidebarInset className="min-h-0 min-w-0 w-0 overflow-hidden flex flex-col">
-            <main
-              id="main-content"
-              tabIndex={-1}
-              className={`flex-1 min-h-0 outline-none ${
-                pathname.startsWith("/communication")
-                  ? "overflow-hidden"
-                  : "overflow-y-auto p-4 sm:p-6 lg:p-8"
-              }`}
+          <div className="flex flex-1 min-h-0 w-full overflow-x-hidden">
+            <Sidebar
+              collapsible="icon"
+              className="z-40 overflow-x-hidden md:top-16 md:h-[calc(100vh-4rem)] md:!bottom-auto"
             >
-              <PageTransition>{children}</PageTransition>
-            </main>
-          </SidebarInset>
-        </div>
-      </SidebarProvider>
+              <SidebarHeader
+                className="mb-1 border-b border-sidebar-border px-2 py-4 group-data-[collapsible=icon]:p-2"
+                title={tenantLabel}
+              >
+                <div className="flex items-center gap-2 min-w-0 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+                  {tenantSettings?.logoUrl ? (
+                    <img
+                      src={tenantSettings.logoUrl}
+                      alt="Company Logo"
+                      className="h-9 w-9 shrink-0 rounded-lg object-contain bg-sidebar-accent"
+                    />
+                  ) : (
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-accent-foreground text-sm font-bold leading-none">
+                      {tenantLabel.charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                  <p className="text-sm font-semibold text-sidebar-foreground truncate group-data-[collapsible=icon]:hidden">
+                    {tenantLabel}
+                  </p>
+                </div>
+              </SidebarHeader>
 
-      <OfflineBanner />
-    </div>
+              <DashboardSidebarNav grouped={groupedNav} isNavActive={isNavActive} />
+
+              <SidebarMobileAccount />
+            </Sidebar>
+
+            <SidebarInset className="min-h-0 min-w-0 w-0 overflow-hidden flex flex-col">
+              <main
+                id="main-content"
+                tabIndex={-1}
+                className={`flex-1 min-h-0 outline-none ${
+                  pathname.startsWith("/communication")
+                    ? "overflow-hidden"
+                    : "overflow-y-auto p-4 sm:p-6 lg:p-8"
+                }`}
+              >
+                <PageTransition>{children}</PageTransition>
+              </main>
+            </SidebarInset>
+          </div>
+        </SidebarProvider>
+
+        <OfflineBanner />
+      </div>
+    </ClientOnly>
   )
 }

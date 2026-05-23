@@ -42,10 +42,10 @@ import {
 
 import { apiClient } from "@/lib/api"
 import { useTheme } from "@/components/theme/theme-provider"
-import { themes, type ThemeId } from "@/lib/themes"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { useTranslation } from "react-i18next"
+import { ClientOnly } from "@/components/client-only"
 
 // ── Components ──────────────────────────────────────────────────────────────
 
@@ -103,7 +103,7 @@ export default function SettingsPage() {
     setPasswordError("")
     
     if (newPassword !== confirmPassword) {
-      setPasswordError("New passwords do not match")
+      setPasswordError(t('validation.passwords_mismatch') || "New passwords do not match")
       return
     }
 
@@ -137,237 +137,254 @@ export default function SettingsPage() {
   const isHR = user.role === "HR"
   const canManageSystem = isAdmin || isHR
 
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">{t('settings.title')}</h1>
-          <p className="text-muted-foreground mt-1">
-            {t('settings.subtitle')}
-          </p>
-        </div>
-      </div>
+  /** Vertical tab trigger styling */
+  const settingsTabTriggerClass = cn(
+    "flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 justify-start w-full text-left",
+    "data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-sm data-[state=active]:font-bold",
+    "hover:bg-white/50 data-[state=inactive]:text-muted-foreground",
+  )
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <div className="overflow-x-auto pb-1">
-          <TabsList className="h-auto p-1 bg-muted/50 rounded-xl inline-flex w-auto min-w-full sm:min-w-0">
-            <TabsTrigger value="profile" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-              <User className="h-4 w-4" />
-              {t('common.profile')}
-            </TabsTrigger>
-            <TabsTrigger value="security" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-              <Shield className="h-4 w-4" />
-              {t('settings.security')}
-            </TabsTrigger>
-            <TabsTrigger value="notifications" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-              <Bell className="h-4 w-4" />
-              {t('settings.notifications')}
-            </TabsTrigger>
-            <TabsTrigger value="appearance" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-              <Palette className="h-4 w-4" />
-              {t('settings.appearance')}
-            </TabsTrigger>
+  return (
+    <ClientOnly>
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">{t('settings.title')}</h1>
+            <p className="text-muted-foreground mt-1">
+              {t('settings.subtitle')}
+            </p>
+          </div>
+        </div>
+
+        <Tabs value={activeTab} onValueChange={setActiveTab} orientation="vertical" className="flex flex-col lg:flex-row gap-8">
+          {/* Left Sidebar - Tabs List */}
+          <aside className="w-full lg:w-72 shrink-0">
+            <TabsList className="flex flex-col h-auto p-1.5 bg-muted/50 rounded-2xl w-full space-y-1">
+              <TabsTrigger value="profile" className={settingsTabTriggerClass}>
+                <User className="h-4 w-4" />
+                {t('settings.tabs.profile')}
+              </TabsTrigger>
+              <TabsTrigger value="security" className={settingsTabTriggerClass}>
+                <Shield className="h-4 w-4" />
+                {t('settings.tabs.security')}
+              </TabsTrigger>
+              <TabsTrigger value="notifications" className={settingsTabTriggerClass}>
+                <Bell className="h-4 w-4" />
+                {t('settings.tabs.notifications')}
+              </TabsTrigger>
+              <TabsTrigger value="appearance" className={settingsTabTriggerClass}>
+                <Palette className="h-4 w-4" />
+                {t('settings.tabs.appearance')}
+              </TabsTrigger>
+              
+              {canManageSystem && (
+                <>
+                  <div className="pt-4 pb-2 px-4">
+                    <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">
+                      {t('dashboard.admin') || "Organization"}
+                    </p>
+                  </div>
+                  <TabsTrigger value="departments" className={settingsTabTriggerClass}>
+                    <Building className="h-4 w-4" />
+                    {t('settings.tabs.departments')}
+                  </TabsTrigger>
+                  <TabsTrigger value="positions" className={settingsTabTriggerClass}>
+                    <Briefcase className="h-4 w-4" />
+                    {t('settings.tabs.positions')}
+                  </TabsTrigger>
+                  <TabsTrigger value="holidays" className={settingsTabTriggerClass}>
+                    <CalendarDays className="h-4 w-4" />
+                    {t('settings.tabs.holidays')}
+                  </TabsTrigger>
+                  <TabsTrigger value="attendance" className={settingsTabTriggerClass}>
+                    <Clock className="h-4 w-4" />
+                    {t('settings.tabs.attendance_rules')}
+                  </TabsTrigger>
+                  <TabsTrigger value="leaves" className={settingsTabTriggerClass}>
+                    <Calendar className="h-4 w-4" />
+                    {t('settings.tabs.leave_types')}
+                  </TabsTrigger>
+                  <TabsTrigger value="roles" className={settingsTabTriggerClass}>
+                    <ShieldCheck className="h-4 w-4" />
+                    {t('settings.tabs.roles_permissions')}
+                  </TabsTrigger>
+                  <TabsTrigger value="contracts" className={settingsTabTriggerClass}>
+                    <FileText className="h-4 w-4" />
+                    {t('settings.tabs.contract_templates')}
+                  </TabsTrigger>
+                </>
+              )}
+            </TabsList>
+          </aside>
+
+          {/* Right Content Area */}
+          <main className="flex-1 min-w-0">
+            {/* Profile Tab */}
+            <TabsContent value="profile" className="m-0 focus-visible:outline-none">
+              <Card className="border-0 shadow-md">
+                <CardHeader className="border-b bg-muted/10">
+                  <CardTitle>{t('common.profile_settings')}</CardTitle>
+                  <CardDescription>
+                    {t('profile.personal_info_desc')}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4 pt-6">
+                   <p className="text-sm text-muted-foreground leading-relaxed">
+                     {t('settings.profile_redirect_desc')}
+                   </p>
+                   <Button asChild variant="outline">
+                     <Link href="/profile">{t('common.view_all')}</Link>
+                   </Button>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            {/* Security Tab */}
+            <TabsContent value="security" className="m-0 focus-visible:outline-none">
+              <Card className="border-0 shadow-md">
+                <CardHeader className="border-b bg-muted/10">
+                  <CardTitle>{t('settings.change_password')}</CardTitle>
+                  <CardDescription>
+                    {t('settings.password_desc')}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="pt-6">
+                  <form onSubmit={handlePasswordChange} className="space-y-4 max-w-md">
+                    {passwordError && (
+                      <div className="flex items-center gap-2 text-sm font-bold text-destructive bg-destructive/10 p-3 rounded-lg border border-destructive/20">
+                        <AlertTriangle className="h-4 w-4" />
+                        {passwordError}
+                      </div>
+                    )}
+                    <div className="space-y-2">
+                      <Label htmlFor="curr-pwd">{t('settings.current_password')}</Label>
+                      <Input id="curr-pwd" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="new-pwd">{t('settings.new_password')}</Label>
+                      <Input id="new-pwd" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="conf-pwd">{t('settings.confirm_password')}</Label>
+                      <Input id="conf-pwd" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
+                    </div>
+                    <Button type="submit" disabled={passwordLoading}>
+                      {passwordLoading ? <RefreshCw className="h-4 w-4 mr-2 animate-spin" /> : <Shield className="h-4 w-4 mr-2" />}
+                      {t('settings.update_password')}
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            {/* Notifications Tab */}
+            <TabsContent value="notifications" className="m-0 focus-visible:outline-none">
+              <Card className="border-0 shadow-md">
+                <CardHeader className="border-b bg-muted/10">
+                  <CardTitle>{t('settings.notifications')}</CardTitle>
+                  <CardDescription>
+                    {t('settings.notifications_desc')}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6 pt-6">
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label>{t('settings.email_notifications')}</Label>
+                      <p className="text-xs text-muted-foreground">{t('settings.email_notifications_desc')}</p>
+                    </div>
+                    <Switch checked={notifEmail} onCheckedChange={(v) => toggleNotif("notif_email", v, setNotifEmail)} />
+                  </div>
+                  <Separator />
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label>{t('settings.push_notifications')}</Label>
+                      <p className="text-xs text-muted-foreground">{t('settings.push_notifications_desc')}</p>
+                    </div>
+                    <Switch checked={notifPush} onCheckedChange={(v) => toggleNotif("notif_push", v, setNotifPush)} />
+                  </div>
+                  <Separator />
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label>{t('settings.attendance_alerts')}</Label>
+                      <p className="text-xs text-muted-foreground">{t('settings.attendance_alerts_desc')}</p>
+                    </div>
+                    <Switch checked={notifAttendance} onCheckedChange={(v) => toggleNotif("notif_attendance", v, setNotifAttendance)} />
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            {/* Appearance Tab */}
+            <TabsContent value="appearance" className="m-0 focus-visible:outline-none">
+              <Card className="border-0 shadow-md">
+                <CardHeader className="border-b bg-muted/10">
+                  <CardTitle>{t('settings.system_theme')}</CardTitle>
+                  <CardDescription>{t('settings.theme_desc')}</CardDescription>
+                </CardHeader>
+                <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-6">
+                  <Button 
+                    variant={currentMode === 'light' ? 'default' : 'outline'} 
+                    className="h-24 flex-col gap-2 rounded-2xl border-2 transition-all hover:border-primary/50"
+                    onClick={() => setMode('light')}
+                  >
+                    <div className="h-8 w-16 rounded-md border shadow-sm bg-white" />
+                    <span className="font-bold">{t('settings.light')}</span>
+                  </Button>
+                  <Button 
+                    variant={currentMode === 'dark' ? 'default' : 'outline'} 
+                    className="h-24 flex-col gap-2 rounded-2xl border-2 transition-all hover:border-primary/50"
+                    onClick={() => setMode('dark')}
+                  >
+                    <div className="h-8 w-16 rounded-md border shadow-sm bg-slate-900" />
+                    <span className="font-bold">{t('settings.dark')}</span>
+                  </Button>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            {/* Management Tabs (Admin/HR Only) */}
             {canManageSystem && (
               <>
-                <TabsTrigger value="departments" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-                  <Building className="h-4 w-4" />
-                  {t('settings.departments')}
-                </TabsTrigger>
-                <TabsTrigger value="positions" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-                  <Briefcase className="h-4 w-4" />
-                  {t('settings.positions')}
-                </TabsTrigger>
-                <TabsTrigger value="holidays" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-                  <CalendarDays className="h-4 w-4" />
-                  {t('settings.holidays')}
-                </TabsTrigger>
-                <TabsTrigger value="attendance" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-                  <Clock className="h-4 w-4" />
-                  {t('settings.attendance_rules')}
-                </TabsTrigger>
-                <TabsTrigger value="leaves" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-                  <Calendar className="h-4 w-4" />
-                  {t('settings.leave_types')}
-                </TabsTrigger>
-                <TabsTrigger value="roles" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-                  <ShieldCheck className="h-4 w-4" />
-                  {t('settings.roles_permissions')}
-                </TabsTrigger>
-                <TabsTrigger value="contracts" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-                  <FileText className="h-4 w-4" />
-                  {t('settings.contract_templates')}
-                </TabsTrigger>
+                <TabsContent value="departments" className="m-0 focus-visible:outline-none">
+                  <DepartmentManagement 
+                    departments={departments} 
+                    managers={managers} 
+                    loading={deptsLoading || managersLoading} 
+                  />
+                </TabsContent>
+                <TabsContent value="positions" className="m-0 focus-visible:outline-none">
+                  <PositionManagement 
+                    positions={positions} 
+                    departments={departments} 
+                    loading={positionsLoading} 
+                  />
+                </TabsContent>
+                <TabsContent value="holidays" className="m-0 focus-visible:outline-none">
+                  <HolidayManagement 
+                    holidays={holidays} 
+                    loading={holidaysLoading} 
+                  />
+                </TabsContent>
+                <TabsContent value="attendance" className="m-0 focus-visible:outline-none">
+                  <AttendanceRulesManagement 
+                    attendanceRules={attendanceRules || null} 
+                    loading={rulesLoading} 
+                  />
+                </TabsContent>
+                <TabsContent value="leaves" className="m-0 focus-visible:outline-none">
+                  <LeaveSettings />
+                </TabsContent>
+                <TabsContent value="roles" className="m-0 focus-visible:outline-none">
+                  <RolesManagement />
+                </TabsContent>
+                <TabsContent value="contracts" className="m-0 focus-visible:outline-none">
+                  <ContractTemplates />
+                </TabsContent>
               </>
             )}
-          </TabsList>
-        </div>
-
-        {/* Profile Tab */}
-        <TabsContent value="profile" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('common.profile_settings')}</CardTitle>
-              <CardDescription>
-                {t('profile.personal_info_desc')}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-               <p className="text-sm text-muted-foreground">
-                 {t('settings.profile_redirect_desc') || "To view and edit your detailed professional profile, visit your profile page."}
-               </p>
-               <Button asChild variant="outline">
-                 <Link href="/profile">{t('common.view_all')}</Link>
-               </Button>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* Security Tab */}
-        <TabsContent value="security" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('settings.change_password')}</CardTitle>
-              <CardDescription>
-                {t('settings.password_desc') || "Update your password to keep your account secure."}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handlePasswordChange} className="space-y-4 max-w-md">
-                {passwordError && (
-                  <div className="flex items-center gap-2 text-sm font-bold text-destructive bg-destructive/10 p-3 rounded-lg border border-destructive/20">
-                    <AlertTriangle className="h-4 w-4" />
-                    {passwordError}
-                  </div>
-                )}
-                <div className="space-y-2">
-                  <Label htmlFor="curr-pwd">{t('settings.current_password')}</Label>
-                  <Input id="curr-pwd" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="new-pwd">{t('settings.new_password')}</Label>
-                  <Input id="new-pwd" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="conf-pwd">{t('settings.confirm_password')}</Label>
-                  <Input id="conf-pwd" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
-                </div>
-                <Button type="submit" disabled={passwordLoading}>
-                  {passwordLoading ? <RefreshCw className="h-4 w-4 mr-2 animate-spin" /> : <Shield className="h-4 w-4 mr-2" />}
-                  {t('settings.update_password')}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* Notifications Tab */}
-        <TabsContent value="notifications" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('settings.notifications')}</CardTitle>
-              <CardDescription>
-                {t('settings.notifications_desc') || "Configure how and when you receive alerts."}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="flex items-center justify-between">
-                <div className="space-y-0.5">
-                  <Label>{t('settings.email_notifications')}</Label>
-                  <p className="text-xs text-muted-foreground">{t('settings.email_notifications_desc') || "Receive daily summaries and announcements via email."}</p>
-                </div>
-                <Switch checked={notifEmail} onCheckedChange={(v) => toggleNotif("notif_email", v, setNotifEmail)} />
-              </div>
-              <Separator />
-              <div className="flex items-center justify-between">
-                <div className="space-y-0.5">
-                  <Label>{t('settings.push_notifications')}</Label>
-                  <p className="text-xs text-muted-foreground">{t('settings.push_notifications_desc') || "Receive real-time alerts in your browser/mobile."}</p>
-                </div>
-                <Switch checked={notifPush} onCheckedChange={(v) => toggleNotif("notif_push", v, setNotifPush)} />
-              </div>
-              <Separator />
-              <div className="flex items-center justify-between">
-                <div className="space-y-0.5">
-                  <Label>{t('settings.attendance_alerts')}</Label>
-                  <p className="text-xs text-muted-foreground">{t('settings.attendance_alerts_desc') || "Reminders to clock-in and alerts for late attendance."}</p>
-                </div>
-                <Switch checked={notifAttendance} onCheckedChange={(v) => toggleNotif("notif_attendance", v, setNotifAttendance)} />
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* Appearance Tab */}
-        <TabsContent value="appearance" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('settings.system_theme')}</CardTitle>
-              <CardDescription>{t('settings.theme_desc')}</CardDescription>
-            </CardHeader>
-            <CardContent className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <Button 
-                variant={currentMode === 'light' ? 'default' : 'outline'} 
-                className="h-20 flex-col gap-2 rounded-xl"
-                onClick={() => setMode('light')}
-              >
-                <div className="h-6 w-12 rounded border bg-white" />
-                {t('settings.light')}
-              </Button>
-              <Button 
-                variant={currentMode === 'dark' ? 'default' : 'outline'} 
-                className="h-20 flex-col gap-2 rounded-xl"
-                onClick={() => setMode('dark')}
-              >
-                <div className="h-6 w-12 rounded border bg-slate-950" />
-                {t('settings.dark')}
-              </Button>
-              {/* Note: 'system' isn't explicitly supported by the custom setMode but usually maps to a default or based on OS. 
-                  For now we'll stick to explicit light/dark or assume 'system' is 'light' default. */}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* Management Tabs (Admin/HR Only) */}
-        {canManageSystem && (
-          <>
-            <TabsContent value="departments">
-              <DepartmentManagement 
-                departments={departments} 
-                managers={managers} 
-                loading={deptsLoading || managersLoading} 
-              />
-            </TabsContent>
-            <TabsContent value="positions">
-              <PositionManagement 
-                positions={positions} 
-                departments={departments} 
-                loading={positionsLoading} 
-              />
-            </TabsContent>
-            <TabsContent value="holidays">
-              <HolidayManagement 
-                holidays={holidays} 
-                loading={holidaysLoading} 
-              />
-            </TabsContent>
-            <TabsContent value="attendance">
-              <AttendanceRulesManagement 
-                attendanceRules={attendanceRules || null} 
-                loading={rulesLoading} 
-              />
-            </TabsContent>
-            <TabsContent value="leaves">
-              <LeaveSettings />
-            </TabsContent>
-            <TabsContent value="roles">
-              <RolesManagement />
-            </TabsContent>
-            <TabsContent value="contracts">
-              <ContractTemplates />
-            </TabsContent>
-          </>
-        )}
-      </Tabs>
-    </div>
+          </main>
+        </Tabs>
+      </div>
+    </ClientOnly>
   )
 }

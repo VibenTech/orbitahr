@@ -209,6 +209,10 @@ export interface AttendanceRules {
   allowedCheckInRadius?: number | null;
   officeLatitude?: number | null;
   officeLongitude?: number | null;
+  lateThresholdMinutes?: number;
+  halfDayThresholdMinutes?: number;
+  autoCheckOutEnabled?: boolean;
+  autoCheckOutTime?: string | null;
   sendLateNotifications: boolean;
   sendOvertimeNotifications: boolean;
   notificationEmail?: string | null;
