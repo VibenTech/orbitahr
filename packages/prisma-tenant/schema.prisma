@@ -61,6 +61,7 @@ enum ProjectStatus {
   ON_HOLD
   COMPLETED
   CANCELLED
+  ARCHIVED
 }
 
 enum ExpenseStatus {
@@ -1179,8 +1180,13 @@ model Task {
   status      String        @default("TODO")
   // Free-text priority — matches a taskPriority.id on the parent project
   priority    String        @default("MEDIUM")
+  tags        String[]      @default([])
+  subtasks    Json          @default("[]")
   storyPoints Int?          @map("story_points")
   dueDate     DateTime?
+  version     Int           @default(1)
+  lockedForBilling Boolean   @default(false) @map("locked_for_billing")
+  requiresManagerApproval Boolean @default(false) @map("requires_manager_approval")
   projectId   String
   createdById String
   createdAt   DateTime      @default(now())

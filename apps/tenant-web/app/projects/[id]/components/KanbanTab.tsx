@@ -129,32 +129,15 @@ function formatDueDate(d?: string | null) {
   }
 }
 
-function parseTaskMeta(description?: string | null) {
-  const raw = description ?? ""
-  const marker = "---task-meta---"
-  const idx = raw.indexOf(marker)
-  if (idx === -1) return { tags: [] as string[], subtasks: [] as any[] }
-  try {
-    const parsed = JSON.parse(raw.slice(idx + marker.length).trim())
-    return {
-      tags: Array.isArray(parsed.tags) ? parsed.tags.map((t: unknown) => String(t).trim()).filter(Boolean) : [],
-      subtasks: Array.isArray(parsed.subtasks) ? parsed.subtasks : [],
-    }
-  } catch {
-    return { tags: [] as string[], subtasks: [] as any[] }
-  }
-}
-
 function normalizeTask(t: any, columns: KanbanColumn[]) {
-  const parsed = parseTaskMeta(t.description)
   const matchedColumn = columns.find((c) => c.id === t.status)
   const columnId = matchedColumn?.id ?? columns[0]?.id ?? "TODO"
   return {
     ...t,
     columnId,
     priorityUi: mapPriority(t.priority),
-    tagsUi: t.tags?.length ? t.tags : parsed.tags,
-    subtasksUi: parsed.subtasks,
+    tagsUi: t.tags || [],
+    subtasksUi: Array.isArray(t.subtasks) ? t.subtasks : [],
     dueDateUi: formatDueDate(t.dueDate),
     commentsUi: t.comments ?? [],
     assigneesUi: (t.users ?? []).map((u: any) => ({
@@ -572,10 +555,10 @@ export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees =
   }
 
   return (
-    <div className="space-y-4">
+    <div className=\"space-y-4\">
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
         <SortableContext items={columns.map((c) => c.id)} strategy={horizontalListSortingStrategy}>
-          <div className="flex gap-4 overflow-x-auto pb-4">
+          <div className=\"flex flex-col gap-6 overflow-x-auto pb-4 md:flex-row md:gap-4\">
             {columns.map((col) => (
               <SortableColumnWrapper
                 key={col.id}
@@ -596,16 +579,16 @@ export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees =
 
             {/* Add Column button */}
             {canManageColumns && (
-              <div className="flex w-[240px] flex-shrink-0 flex-col">
-                <div className="mb-3 h-5" />
-                <div className="h-[3px] w-full rounded-t-xl bg-transparent" />
+              <div className=\"flex w-full flex-col md:w-[240px] md:flex-shrink-0\">
+                <div className=\"hidden mb-3 h-5 md:block\" />
+                <div className=\"hidden h-[3px] w-full rounded-t-xl bg-transparent md:block\" />
                 <button
-                  type="button"
+                  type=\"button\"
                   onClick={() => setAddColumnOpen(true)}
-                  className="flex flex-1 min-h-[120px] flex-col items-center justify-center gap-2 rounded-b-xl border border-dashed border-muted-foreground/25 bg-surface-sunken text-muted-foreground transition-colors hover:border-primary/40 hover:bg-accent/20 hover:text-primary"
+                  className=\"flex flex-1 min-h-[120px] flex-col items-center justify-center gap-2 rounded-b-xl border border-dashed border-muted-foreground/25 bg-surface-sunken text-muted-foreground transition-colors hover:border-primary/40 hover:bg-accent/20 hover:text-primary p-6 md:p-0\"
                 >
-                  <Columns3 className="h-5 w-5" />
-                  <span className="text-xs font-medium">Add Column</span>
+                  <Columns3 className=\"h-5 w-5\" />
+                  <span className=\"text-xs font-medium\">Add Column</span>
                 </button>
               </div>
             )}

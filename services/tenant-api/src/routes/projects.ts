@@ -10,7 +10,7 @@ const projectController = new ProjectController();
 const validateCreate = [
   body('name').notEmpty().trim().isLength({ min: 1, max: 200 }).withMessage('Project name is required'),
   body('description').optional().trim().isLength({ max: 1000 }),
-  body('status').optional().isIn(['PLANNING', 'ACTIVE', 'ON_HOLD', 'COMPLETED', 'CANCELLED']),
+  body('status').optional().isIn(['PLANNING', 'ACTIVE', 'ON_HOLD', 'COMPLETED', 'CANCELLED', 'ARCHIVED']),
   body('departmentId').optional().isString(),
   body('startDate').optional().isISO8601().withMessage('Start date must be a valid date'),
   body('endDate').optional().isISO8601().withMessage('Due date must be a valid date'),
@@ -21,7 +21,7 @@ const validateCreate = [
 const validateUpdate = [
   body('name').optional().trim().isLength({ min: 1, max: 200 }),
   body('description').optional().trim().isLength({ max: 1000 }),
-  body('status').optional().isIn(['PLANNING', 'ACTIVE', 'ON_HOLD', 'COMPLETED', 'CANCELLED']),
+  body('status').optional().isIn(['PLANNING', 'ACTIVE', 'ON_HOLD', 'COMPLETED', 'CANCELLED', 'ARCHIVED']),
   body('departmentId').optional(),
   body('startDate').optional().isISO8601(),
   body('endDate').optional().isISO8601(),

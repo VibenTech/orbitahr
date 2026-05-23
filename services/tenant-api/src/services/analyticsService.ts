@@ -161,4 +161,53 @@ export class AnalyticsService {
       },
     };
   }
+
+  async getWorkforceUtilization(db: PrismaClient): Promise<ApiResponse<any>> {
+    const users = await db.user.findMany({
+      where: { isActive: true },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        avatarUrl: true,
+        department: { select: { name: true } },
+        assignedTasks: {
+          where: {
+            task: {
+              status: { notIn: ['COMPLETED', 'CANCELLED'] }
+            }
+          },
+          select: {
+            task: {
+              select: {
+                id: true,
+                title: true,
+                priority: true,
+                dueDate: true,
+                projectId: true,
+                project: { select: { name: true } }
+              }
+            }
+          }
+        }
+      },
+      orderBy: { firstName: 'asc' }
+    });
+
+    const utilization = users.map(u => ({
+      userId: u.id,
+      name: `${u.firstName} ${u.lastName}`.trim(),
+      avatarUrl: u.avatarUrl,
+      department: u.department?.name ?? 'Unassigned',
+      activeTaskCount: u.assignedTasks.length,
+      tasks: u.assignedTasks.map(at => at.task),
+      status: u.assignedTasks.length > 5 ? 'OVERLOADED' : u.assignedTasks.length > 3 ? 'BUSY' : 'AVAILABLE'
+    }));
+
+    return {
+      success: true,
+      message: 'Workforce utilization retrieved',
+      data: utilization
+    };
+  }
 }

@@ -14,11 +14,21 @@ import {
   Plus,
   Trash2,
 } from "lucide-react"
-import { KanbanColumn, TaskPriorityConfig, useCreateTask, useDeleteTask, useProjectTasks, taskKeys } from "@/lib/hooks/use-tasks"
-import { useQueryClient } from "@tanstack/react-query"
-import { apiClient } from "@/lib/api"
-import { TaskDetailModal } from "./TaskDetailModal"
-import { CreateTaskModal } from "./CreateTaskModal"
+import { KanbanColumn, TaskPriorityConfig, useCreateTask, useDeleteTask, useProjectTasks, taskKeys, useBulkMoveTasks } from \"@/lib/hooks/use-tasks\"
+import { useQuery, useQueryClient } from \"@tanstack/react-query\"
+import { apiClient } from \"@/lib/api\"
+import { TaskDetailModal } from \"./TaskDetailModal\"
+import { CreateTaskModal } from \"./CreateTaskModal\"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from \"@/components/ui/dropdown-menu\"
+import { FolderInput } from \"lucide-react\"
+import { Separator } from \"@/components/ui/separator\"
+import { toast } from \"sonner\"
+
 
 interface ApiTask {
   id: string
@@ -131,15 +141,31 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
   const sourceTasks = liveTasks.length > 0 ? liveTasks : tasks
   const deleteTask = useDeleteTask(projectId)
   const createTask = useCreateTask(projectId)
+  const bulkMove = useBulkMoveTasks(projectId)
   const queryClient = useQueryClient()
+  
   const [selectedTask, setSelectedTask] = useState<any | null>(null)
   const [createTaskOpen, setCreateTaskOpen] = useState(false)
   const [selectedTasks, setSelectedTasks] = useState<string[]>([])
 
+  const { data: allProjectsRes } = useQuery({
+    queryKey: [\"projects-for-move\"],
+    queryFn: () => apiClient.getProjects({ limit: 100 }),
+  })
+  const otherProjects = (allProjectsRes?.data as any[] ?? []).filter(p => p.id !== projectId)
+
   const handleBulkDelete = async () => {
+    if (!confirm(`Are you sure you want to delete ${selectedTasks.length} tasks?`)) return
     await Promise.all(selectedTasks.map(id => apiClient.deleteTask(id)))
     queryClient.invalidateQueries({ queryKey: taskKeys.byProject(projectId) })
     setSelectedTasks([])
+    toast.success(\"Tasks deleted successfully\")
+  }
+
+  const handleBulkMove = (targetProjectId: string) => {
+    bulkMove.mutate({ ids: selectedTasks, targetProjectId }, {
+      onSuccess: () => setSelectedTasks([])
+    })
   }
 
   const toggleTaskSelection = (taskId: string) => {
@@ -151,13 +177,12 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
   const normalizedTasks = useMemo(
     () =>
       sourceTasks.map((task: any) => {
-        const subtasks = parseTaskMeta(task.description).subtasks
         return {
           ...task,
           statusUi: mapStatus(task.status),
           priorityUi: mapPriority(task.priority),
           commentsUi: task.comments ?? [],
-          subtasksUi: subtasks,
+          subtasksUi: Array.isArray(task.subtasks) ? task.subtasks : [],
           dueDateUi: formatDueDate(task.dueDate),
           assigneesUi: (task.users ?? []).map((u: any) => ({
             id: u.user.id,
@@ -194,14 +219,38 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
   }
 
   return (
-    <div className="space-y-4">
+    <div className=\"space-y-4\">
       {selectedTasks.length > 0 && (
-        <div className="flex items-center gap-2 p-2 bg-muted rounded-md">
-          <span className="text-sm">{selectedTasks.length} selected</span>
-          <Button size="sm" variant="destructive" onClick={handleBulkDelete}>
-            <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete
+        <div className=\"flex items-center gap-2 p-2 bg-muted rounded-md sticky top-0 z-10 shadow-sm border border-border\">
+          <span className=\"text-xs font-bold px-2\">{selectedTasks.length} selected</span>
+          <Separator orientation=\"vertical\" className=\"h-6\" />
+          
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size=\"sm\" variant=\"ghost\" className=\"h-8 gap-1.5\">
+                <FolderInput className=\"h-3.5 w-3.5\" /> Move to Project
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align=\"start\" className=\"w-56\">
+              {otherProjects.length === 0 ? (
+                <p className=\"p-2 text-xs text-muted-foreground\">No other projects found</p>
+              ) : (
+                otherProjects.map(p => (
+                  <DropdownMenuItem key={p.id} onClick={() => handleBulkMove(p.id)}>
+                    {p.name}
+                  </DropdownMenuItem>
+                ))
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <Button size=\"sm\" variant=\"ghost\" className=\"h-8 gap-1.5 text-destructive hover:text-destructive\" onClick={handleBulkDelete}>
+            <Trash2 className=\"h-3.5 w-3.5\" /> Delete
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setSelectedTasks([])}>Clear</Button>
+          
+          <div className=\"ml-auto\">
+            <Button size=\"sm\" variant=\"outline\" className=\"h-8\" onClick={() => setSelectedTasks([])}>Clear</Button>
+          </div>
         </div>
       )}
       <div className="overflow-hidden rounded-xl border border-border bg-surface-raised">

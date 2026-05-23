@@ -176,11 +176,42 @@ export function OverviewTab({
               )}
             </div>
             {project.budget && (
-              <div className="pt-3 border-t border-gray-100">
-                <p className="text-xs font-medium text-gray-500 mb-1">Budget</p>
-                <div className="flex items-center gap-1">
-                  <DollarSign className="w-4 h-4 text-green-600" />
-                  <p className="text-lg font-bold text-green-700">${Number(project.budget).toLocaleString()}</p>
+              <div className=\"pt-3 border-t border-gray-100 space-y-3\">
+                <div className=\"flex items-center justify-between\">
+                  <div className=\"space-y-1\">
+                    <p className=\"text-xs font-medium text-gray-500\">Budget</p>
+                    <div className=\"flex items-center gap-1\">
+                      <DollarSign className=\"w-4 h-4 text-green-600\" />
+                      <p className=\"text-lg font-bold text-green-700\">${Number(project.budget).toLocaleString()}</p>
+                    </div>
+                  </div>
+                  <div className=\"text-right space-y-1\">
+                    <p className=\"text-xs font-medium text-gray-500\">Actual Cost (Est.)</p>
+                    <p className=\"text-lg font-bold text-blue-700\">${Number(project.actualCost || 0).toLocaleString()}</p>
+                  </div>
+                </div>
+                
+                <div className=\"space-y-1.5\">
+                  <div className=\"flex items-center justify-between text-[10px] font-bold uppercase tracking-wider\">
+                    <span className=\"text-muted-foreground\">Budget Utilization</span>
+                    <span className={cn(
+                      (project.actualCost / project.budget) > 0.9 ? \"text-red-600\" : \"text-blue-600\"
+                    )}>
+                      {((project.actualCost / project.budget) * 100).toFixed(1)}%
+                    </span>
+                  </div>
+                  <Progress 
+                    value={Math.min((project.actualCost / project.budget) * 100, 100)} 
+                    className=\"h-2 bg-gray-100\"
+                    // Indicator color handled via global css or inline if needed, but standard Progress is fine
+                  />
+                </div>
+
+                <div className=\"flex items-center gap-2 pt-1\">
+                   <Clock className=\"w-3.5 h-3.5 text-gray-400\" />
+                   <p className=\"text-xs text-gray-500\">
+                     <span className=\"font-semibold text-gray-700\">{project.totalLoggedHours || 0}h</span> logged total
+                   </p>
                 </div>
               </div>
             )}

@@ -73,19 +73,21 @@ interface Project {
 }
 
 const STATUS_MAP: Record<string, string> = {
-  PLANNING: "Planning",
-  ACTIVE: "Active",
-  ON_HOLD: "On Hold",
-  COMPLETED: "Completed",
-  CANCELLED: "Cancelled",
+  PLANNING: \"Planning\",
+  ACTIVE: \"Active\",
+  ON_HOLD: \"On Hold\",
+  COMPLETED: \"Completed\",
+  CANCELLED: \"Cancelled\",
+  ARCHIVED: \"Archived\",
 }
 
 const STATUS_COLOR: Record<string, string> = {
-  Planning: "bg-yellow-100 text-yellow-800",
-  Active: "bg-blue-100 text-blue-800",
-  "On Hold": "bg-orange-100 text-orange-800",
-  Completed: "bg-green-100 text-green-800",
-  Cancelled: "bg-gray-100 text-gray-800",
+  Planning: \"bg-yellow-100 text-yellow-800\",
+  Active: \"bg-blue-100 text-blue-800\",
+  \"On Hold\": \"bg-orange-100 text-orange-800\",
+  Completed: \"bg-green-100 text-green-800\",
+  Cancelled: \"bg-gray-100 text-gray-800\",
+  Archived: \"bg-zinc-100 text-zinc-800\",
 }
 
 export default function SpaceDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -119,30 +121,46 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
   const [deletingProject, setDeletingProject] = useState<Project | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
-  const loadProjects = async () => {
-    const res = await apiClient.getProjects({ departmentId: id, limit: 100 })
+  const loadProjects = async (status?: string) => {
+    const res = await apiClient.getProjects({ 
+      departmentId: id, 
+      limit: 100,
+      status: status === \"all\" ? undefined : status 
+    })
     if (res.success && res.data) setProjects(res.data as Project[])
   }
 
   useEffect(() => {
     Promise.all([
       apiClient.getDepartment(id),
-      apiClient.getProjects({ departmentId: id, limit: 100 }),
+      apiClient.getProjects({ departmentId: id, limit: 100, status: filterStatus === \"all\" ? undefined : filterStatus }),
     ]).then(([deptRes, projRes]) => {
       if (deptRes.success && deptRes.data) setDepartment(deptRes.data)
       if (projRes.success && projRes.data) setProjects(projRes.data as Project[])
     }).catch(() => {
-      toast.error("Could not load this space. Try again later.")
+      toast.error(\"Could not load this space. Try again later.\")
     }).finally(() => {
       setLoading(false)
     })
-  }, [id])
+  }, [id, filterStatus])
+
+  const handleArchiveProject = async (proj: Project) => {
+    try {
+      const res = await apiClient.updateProject(proj.id, { status: \"ARCHIVED\" })
+      if (res.success) {
+        toast.success(`Project \"${proj.name}\" archived`)
+        loadProjects(filterStatus)
+      }
+    } catch {
+      toast.error(\"Failed to archive project\")
+    }
+  }
 
   useEffect(() => {
-    const handleFocus = () => loadProjects()
-    document.addEventListener("visibilitychange", handleFocus)
-    return () => document.removeEventListener("visibilitychange", handleFocus)
-  }, [id])
+    const handleFocus = () => loadProjects(filterStatus)
+    document.addEventListener(\"visibilitychange\", handleFocus)
+    return () => document.removeEventListener(\"visibilitychange\", handleFocus)
+  }, [id, filterStatus])
 
   const filteredProjects = projects.filter((p) => {
     const displayStatus = STATUS_MAP[p.status] ?? p.status
@@ -377,12 +395,13 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
             <SelectValue placeholder="Status" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Status</SelectItem>
-            <SelectItem value="planning">Planning</SelectItem>
-            <SelectItem value="active">Active</SelectItem>
-            <SelectItem value="on hold">On Hold</SelectItem>
-            <SelectItem value="completed">Completed</SelectItem>
-            <SelectItem value="cancelled">Cancelled</SelectItem>
+            <SelectItem value=\"all\">All Status</SelectItem>
+            <SelectItem value=\"PLANNING\">Planning</SelectItem>
+            <SelectItem value=\"ACTIVE\">Active</SelectItem>
+            <SelectItem value=\"ON_HOLD\">On Hold</SelectItem>
+            <SelectItem value=\"COMPLETED\">Completed</SelectItem>
+            <SelectItem value=\"CANCELLED\">Cancelled</SelectItem>
+            <SelectItem value=\"ARCHIVED\">Archived</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -410,21 +429,23 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                           <MoreHorizontal className="w-4 h-4" />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
+                      <DropdownMenuContent align=\"end\">
                         <DropdownMenuItem onClick={() => openEditDialog(project)}>
-                          <Edit className="w-4 h-4 mr-2" />
+                          <Edit className=\"w-4 h-4 mr-2\" />
                           Edit
                         </DropdownMenuItem>
-                        <DropdownMenuItem>
-                          <Archive className="w-4 h-4 mr-2" />
-                          Archive
-                        </DropdownMenuItem>
+                        {project.status !== \"ARCHIVED\" && (
+                          <DropdownMenuItem onClick={() => handleArchiveProject(project)}>
+                            <Archive className=\"w-4 h-4 mr-2\" />
+                            Archive
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                          className="text-red-600"
+                          className=\"text-red-600\"
                           onClick={() => setDeletingProject(project)}
                         >
-                          <Trash2 className="w-4 h-4 mr-2" />
+                          <Trash2 className=\"w-4 h-4 mr-2\" />
                           Delete
                         </DropdownMenuItem>
                       </DropdownMenuContent>

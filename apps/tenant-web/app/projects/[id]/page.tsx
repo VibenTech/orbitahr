@@ -52,18 +52,16 @@ const STATUS_COLOR: Record<string, string> = {
   Cancelled: "bg-red-100 text-red-800 border-red-200",
 }
 
+import { format, parseISO, isValid } from \"date-fns\"
+
 /** Safe YYYY-MM-DD for `<input type="date">` and display — avoids slicing invalid/non-ISO strings. */
 function toIsoDateOnlyInput(isoLike: unknown): string {
-  if (isoLike == null) return ""
-  if (typeof isoLike !== "string") return ""
-  const s = isoLike.trim()
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10)
+  if (!isoLike || typeof isoLike !== \"string\") return \"\"
   try {
-    const d = new Date(s)
-    if (Number.isNaN(d.getTime())) return ""
-    return d.toISOString().slice(0, 10)
+    const d = parseISO(isoLike)
+    return isValid(d) ? format(d, \"yyyy-MM-dd\") : \"\"
   } catch {
-    return ""
+    return \"\"
   }
 }
 

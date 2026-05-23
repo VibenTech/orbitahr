@@ -89,7 +89,11 @@ export class ProjectController {
 
   updateProject = async (req: Request, res: Response): Promise<void> => {
     try {
-      const result = await projectService.updateProject(req.params['id'] as string, req.body, getDb(req));
+      const projectId = req.params['id'] as string;
+      const result = await projectService.updateProject(projectId, req.body, getDb(req));
+      if (result.success) {
+        _broadcastTaskUpdate?.(projectId, 'project_updated', result.data);
+      }
       res.status(result.success ? 200 : 404).json(result);
     } catch (err) {
       res.status(500).json({ success: false, message: publicServerErrorMessage(err, 'Internal server error') });

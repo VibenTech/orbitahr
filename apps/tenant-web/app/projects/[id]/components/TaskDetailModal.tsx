@@ -56,6 +56,8 @@ import { toast } from "sonner"
 import { TaskPriorityConfig, useAddComment, useUpdateTask } from "@/lib/hooks/use-tasks"
 import { cn } from "@/lib/utils"
 import { LIMITS } from "@/lib/validation/limits"
+import { useUser } from "@/lib/stores/auth-store"
+import { Switch } from "@/components/ui/switch"
 
 interface RawTask {
   id: string
@@ -80,8 +82,12 @@ interface RawTask {
   estimatedHours?: number | null
   actualHours?: number | null
   tags?: string[]
+  subtasks?: any[]
   relationships?: any[]
   createdAt?: string
+  version: number
+  lockedForBilling: boolean
+  requiresManagerApproval: boolean
 }
 
 interface TaskDetailModalProps {
@@ -90,7 +96,7 @@ interface TaskDetailModalProps {
   onClose: () => void
   onDelete: (taskId: string) => void
   availableStatuses?: { id: string; label: string }[]
-  availableAssignees?: { id: string; name: string }[]
+  availableAssignees?: { id: string; name: string; activeTaskCount?: number }[]
   projectId: string
   taskPriorities?: TaskPriorityConfig[]
 }
@@ -102,17 +108,8 @@ interface Subtask {
   assignee?: string
 }
 
-interface TaskMeta {
-  tags: string[]
-  estimatedHours: number | null
-  actualHours: number | null
-  subtasks: Subtask[]
-}
-
 type TaskStatusUi = "todo" | "in-progress" | "review" | "done" | "closed"
 type TaskPriorityUi = "urgent" | "high" | "normal" | "low"
-
-const TASK_META_MARKER = "\n\n---task-meta---\n"
 
 const statusConfig: Record<TaskStatusUi, { label: string; icon: typeof Circle; color: string; textColor: string }> = {
   todo:          { label: "TO DO",       icon: Circle,       color: "#8B8FC7", textColor: "#fff" },
@@ -127,51 +124,6 @@ const priorityConfig: Record<TaskPriorityUi, { label: string; color: string; tex
   high:   { label: "High",   color: "#f97316", textColor: "#fff" },
   normal: { label: "Normal", color: "#3b82f6", textColor: "#fff" },
   low:    { label: "Low",    color: "#6b7280", textColor: "#fff" },
-}
-
-function parseTaskMeta(description?: string | null): { description: string; meta: TaskMeta } {
-  const raw = description ?? ""
-  const marker = "---task-meta---"
-  const markerIndex = raw.indexOf(marker)
-  if (markerIndex === -1) {
-    return {
-      description: raw,
-      meta: { tags: [], estimatedHours: null, actualHours: null, subtasks: [] },
-    }
-  }
-
-  const visibleDescription = raw.slice(0, markerIndex).trimEnd()
-  const metaRaw = raw.slice(markerIndex + marker.length).trim()
-  try {
-    const parsed = JSON.parse(metaRaw)
-    return {
-      description: visibleDescription,
-      meta: {
-        tags: Array.isArray(parsed.tags) ? parsed.tags.map((t: unknown) => String(t).trim()).filter(Boolean) : [],
-        estimatedHours: typeof parsed.estimatedHours === "number" ? parsed.estimatedHours : null,
-        actualHours: typeof parsed.actualHours === "number" ? parsed.actualHours : null,
-        subtasks: Array.isArray(parsed.subtasks)
-          ? parsed.subtasks
-              .map((s: any) => ({
-                id: String(s?.id ?? crypto.randomUUID()),
-                title: String(s?.title ?? "").trim(),
-                completed: Boolean(s?.completed),
-                assignee: s?.assignee ? String(s.assignee) : undefined,
-              }))
-              .filter((s: Subtask) => s.title.length > 0)
-          : [],
-      },
-    }
-  } catch {
-    return {
-      description: raw,
-      meta: { tags: [], estimatedHours: null, actualHours: null, subtasks: [] },
-    }
-  }
-}
-
-function buildDescriptionWithMeta(description: string, meta: TaskMeta) {
-  return `${description.trimEnd()}${TASK_META_MARKER}${JSON.stringify(meta)}`
 }
 
 function toDateInputValue(d?: string | null) {
@@ -252,16 +204,18 @@ function StatusBadge({
   currentValue,
   availableStatuses,
   onChange,
+  disabled,
 }: {
   currentValue: string
   availableStatuses: { id: string; label: string }[]
   onChange: (status: string) => void
+  disabled?: boolean
 }) {
   const statusUi = mapStatusToUi(currentValue)
   const cfg = statusConfig[statusUi]
 
   return (
-    <Select value={currentValue} onValueChange={onChange}>
+    <Select value={currentValue} onValueChange={onChange} disabled={disabled}>
       <SelectTrigger
         className="h-7 w-auto border border-transparent px-2.5 py-1 text-[11px] font-bold tracking-wide shadow-none"
         style={{ backgroundColor: cfg.color, color: cfg.textColor }}
@@ -311,8 +265,6 @@ function PriorityFlag({
   const cfg = dynamic
     ? (resolvePriorityFromDynamic(value, taskPriorities) ?? priorityConfig[ui])
     : priorityConfig[ui]
-  // For static options the SelectItem values are ui keys ("urgent"/"high"/"normal"/"low");
-  // for dynamic options the SelectItem values are the raw priority ids.
   const selectValue = dynamic ? value : ui
 
   return (
@@ -357,7 +309,7 @@ function AssigneePicker({
   onToggle,
 }: {
   assignees: { id: string; name: string }[]
-  availableAssignees: { id: string; name: string }[]
+  availableAssignees: { id: string; name: string; activeTaskCount?: number }[]
   onToggle: (userId: string) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -428,7 +380,17 @@ function AssigneePicker({
                     <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground">
                       {initials}
                     </div>
-                    <span className="flex-1 text-left">{a.name}</span>
+                    <div className="flex flex-1 flex-col items-start min-w-0">
+                      <span className="truncate text-left">{a.name}</span>
+                      {a.activeTaskCount !== undefined && (
+                        <span className={cn(
+                          "text-[9px] font-medium",
+                          a.activeTaskCount > 5 ? "text-red-500" : "text-blue-500"
+                        )}>
+                          {a.activeTaskCount} active
+                        </span>
+                      )}
+                    </div>
                     {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-primary" />}
                   </button>
                 )
@@ -565,8 +527,12 @@ export function TaskDetailModal({
   projectId,
   taskPriorities = [],
 }: TaskDetailModalProps) {
+  const { user } = useUser()
   const updateTask = useUpdateTask(projectId)
   const addComment = useAddComment(projectId)
+
+  const isManagerPlus = user?.role === "ADMIN" || user?.role === "HR" || user?.role === "MANAGER"
+
   const [activeTab, setActiveTab] = useState<"subtasks" | "activity">("subtasks")
   const [newComment, setNewComment] = useState("")
   const [saving, setSaving] = useState(false)
@@ -584,19 +550,21 @@ export function TaskDetailModal({
 
   const hydrateTask = useCallback((incoming: RawTask | null) => {
     if (!incoming) return null
-    const parsed = parseTaskMeta(incoming.description)
     return {
       ...incoming,
-      description: parsed.description,
-      tags: incoming.tags?.length ? incoming.tags : parsed.meta.tags,
-      estimatedHours: incoming.estimatedHours ?? parsed.meta.estimatedHours,
-      actualHours: incoming.actualHours ?? parsed.meta.actualHours,
-      metaSubtasks: parsed.meta.subtasks,
+      tags: incoming.tags || [],
+      subtasks: Array.isArray(incoming.subtasks) ? incoming.subtasks : [],
+      version: incoming.version ?? 1,
+      lockedForBilling: !!incoming.lockedForBilling,
+      requiresManagerApproval: !!incoming.requiresManagerApproval,
     }
   }, [])
 
-  const [localTask, setLocalTask] = useState<(RawTask & { metaSubtasks: Subtask[] }) | null>(() => hydrateTask(task))
-  const [taskMeta, setTaskMeta] = useState<TaskMeta>({ tags: [], estimatedHours: null, actualHours: null, subtasks: [] })
+  const [localTask, setLocalTask] = useState<RawTask | null>(() => hydrateTask(task))
+
+  useEffect(() => {
+    setLocalTask(hydrateTask(task))
+  }, [task, hydrateTask])
 
   const copyTaskLink = useCallback(() => {
     if (!localTask?.id) return
@@ -611,16 +579,32 @@ export function TaskDetailModal({
     )
   }, [projectId, localTask?.id])
 
-  useEffect(() => {
-    const hydrated = hydrateTask(task)
-    setLocalTask(hydrated)
-    setTaskMeta({
-      tags: hydrated?.tags ?? [],
-      estimatedHours: hydrated?.estimatedHours ?? null,
-      actualHours: hydrated?.actualHours ?? null,
-      subtasks: hydrated?.metaSubtasks ?? [],
-    })
-  }, [task, hydrateTask])
+  const save = useCallback(
+    (patch: Partial<RawTask>) => {
+      if (!localTask) return
+      setSaving(true)
+      setLocalTask((prev) => (prev ? { ...prev, ...patch } : prev))
+
+      const apiPatch: any = { ...patch, version: localTask.version }
+      if (patch.priority) apiPatch.priority = patch.priority.toUpperCase()
+      if ("dueDate" in patch) apiPatch.dueDate = patch.dueDate || null
+
+      updateTask.mutate(
+        { taskId: localTask.id, data: apiPatch },
+        {
+          onSuccess: (res: any) => {
+            setSaving(false)
+            if (res.data) setLocalTask(hydrateTask(res.data))
+          },
+          onError: () => {
+            setSaving(false)
+            setLocalTask(hydrateTask(task))
+          },
+        },
+      )
+    },
+    [hydrateTask, localTask, task, updateTask],
+  )
 
   const effectiveStatuses = useMemo(
     () =>
@@ -636,48 +620,6 @@ export function TaskDetailModal({
     [availableStatuses],
   )
 
-  const save = useCallback(
-    (patch: {
-      title?: string
-      description?: string
-      status?: string
-      priority?: string
-      dueDate?: string | null
-      assignedUserIds?: string[]
-      taskMeta?: TaskMeta
-    }) => {
-      if (!localTask) return
-      setSaving(true)
-      setLocalTask((prev) => (prev ? { ...prev, ...patch } : prev))
-
-      const nextDescriptionBase = patch.description !== undefined ? patch.description : localTask.description ?? ""
-      const nextMeta = patch.taskMeta ?? taskMeta
-      const apiPatch: Record<string, any> = {}
-
-      if (patch.title !== undefined) apiPatch.title = patch.title
-      if (patch.description !== undefined || patch.taskMeta !== undefined) {
-        apiPatch.description = buildDescriptionWithMeta(nextDescriptionBase, nextMeta)
-      }
-      if (patch.status !== undefined) apiPatch.status = patch.status
-      if (patch.priority !== undefined) apiPatch.priority = patch.priority.toUpperCase()
-      if ("dueDate" in patch) apiPatch.dueDate = patch.dueDate || null
-      if (patch.assignedUserIds !== undefined) apiPatch.assignedUserIds = patch.assignedUserIds
-      if (patch.taskMeta !== undefined) setTaskMeta(patch.taskMeta)
-
-      updateTask.mutate(
-        { taskId: localTask.id, data: apiPatch },
-        {
-          onSuccess: () => setSaving(false),
-          onError: () => {
-            setSaving(false)
-            setLocalTask(hydrateTask(task))
-          },
-        },
-      )
-    },
-    [hydrateTask, localTask, task, taskMeta, updateTask],
-  )
-
   if (!localTask) return null
 
   const currentAssignees = (localTask.users ?? []).map((u) => ({
@@ -685,6 +627,7 @@ export function TaskDetailModal({
     name: `${u.user.firstName} ${u.user.lastName}`.trim(),
   }))
   const currentAssigneeIds = currentAssignees.map((u) => u.id)
+  
   const comments = (localTask.comments ?? []).map((c) => ({
     id: c.id,
     author: getCommentAuthorName(c.user),
@@ -693,8 +636,6 @@ export function TaskDetailModal({
     parentCommentId: c.parentCommentId,
   }))
   const topLevelComments = comments.filter((c) => !c.parentCommentId)
-  const estimateValue = localTask.estimatedHours != null ? `${localTask.estimatedHours}` : ""
-  const trackedValue = localTask.actualHours != null ? `${localTask.actualHours}` : ""
 
   const submitComment = () => {
     const trimmed = newComment.trim()
@@ -725,486 +666,212 @@ export function TaskDetailModal({
       toast.error("At most 20 tags are allowed")
       return
     }
-
-    setLocalTask((prev) => (prev ? { ...prev, tags: nextTags } : prev))
-    save({ taskMeta: { ...taskMeta, tags: nextTags } })
+    save({ tags: nextTags })
   }
 
   const toggleAssignee = (userId: string) => {
     const nextIds = currentAssigneeIds.includes(userId)
       ? currentAssigneeIds.filter((id) => id !== userId)
       : [...currentAssigneeIds, userId]
-    const nextUsers = nextIds
-      .map((id) => {
-        const option = availableAssignees.find((a) => a.id === id)
-        if (!option) return null
-        const [firstName, ...rest] = option.name.split(" ")
-        return { user: { id, firstName: firstName || option.name, lastName: rest.join(" ") } }
-      })
-      .filter(Boolean) as { user: { firstName: string; lastName: string; id: string } }[]
-
-    setLocalTask((prev) =>
-      prev
-        ? {
-            ...prev,
-            users: nextUsers,
-            assignees: nextUsers.map((u) => `${u.user.firstName} ${u.user.lastName}`.trim()),
-          }
-        : prev,
-    )
     save({ assignedUserIds: nextIds })
   }
 
   const toggleSubtask = (subtaskId: string) => {
-    const nextSubtasks = taskMeta.subtasks.map((s) => (s.id === subtaskId ? { ...s, completed: !s.completed } : s))
-    setTaskMeta((prev) => ({ ...prev, subtasks: nextSubtasks }))
-    save({ taskMeta: { ...taskMeta, subtasks: nextSubtasks } })
-  }
-
-  const addSubtask = () => {
-    setSubtaskTitleInput("")
-    setShowSubtaskDialog(true)
+    const nextSubtasks = localTask.subtasks?.map((s) => (s.id === subtaskId ? { ...s, completed: !s.completed } : s))
+    save({ subtasks: nextSubtasks })
   }
 
   const confirmAddSubtask = () => {
     if (!subtaskTitleInput.trim()) return
     const nextSubtasks = [
-      ...taskMeta.subtasks,
+      ...(localTask.subtasks || []),
       { id: crypto.randomUUID(), title: subtaskTitleInput.trim(), completed: false },
     ]
-    setTaskMeta((prev) => ({ ...prev, subtasks: nextSubtasks }))
-    save({ taskMeta: { ...taskMeta, subtasks: nextSubtasks } })
+    save({ subtasks: nextSubtasks })
     setShowSubtaskDialog(false)
   }
 
   const confirmTitleEdit = () => {
     const next = titleEditDraft.trim()
-    if (!next || !localTask || next === localTask.title) {
+    if (!next || next === localTask.title) {
       setShowTitleDialog(false)
       return
     }
-    setLocalTask((prev) => (prev ? { ...prev, title: next } : prev))
     save({ title: next })
     setShowTitleDialog(false)
   }
 
   const confirmTimeTracking = () => {
-    const spentNumber =
-      timeSpentDraft.trim() === "" ? taskMeta.actualHours : Number(timeSpentDraft)
-    const estimateNumber =
-      timeEstimateDraft.trim() === "" ? taskMeta.estimatedHours : Number(timeEstimateDraft)
-    if (
-      (timeSpentDraft.trim() !== "" && Number.isNaN(spentNumber)) ||
-      (timeEstimateDraft.trim() !== "" && Number.isNaN(estimateNumber))
-    ) {
-      return
-    }
-    save({
-      taskMeta: {
-        ...taskMeta,
-        actualHours: spentNumber == null || timeSpentDraft.trim() === "" ? taskMeta.actualHours : Number(spentNumber),
-        estimatedHours:
-          estimateNumber == null || timeEstimateDraft.trim() === ""
-            ? taskMeta.estimatedHours
-            : Number(estimateNumber),
-      },
-    })
+    const spentNumber = timeSpentDraft.trim() === "" ? localTask.actualHours : Number(timeSpentDraft)
+    const estimateNumber = timeEstimateDraft.trim() === "" ? localTask.estimatedHours : Number(timeEstimateDraft)
+    if (Number.isNaN(spentNumber) || Number.isNaN(estimateNumber)) return
+    save({ actualHours: spentNumber, estimatedHours: estimateNumber })
     setShowTimeDialog(false)
-  }
-
-  const openDescriptionEditor = () => {
-    setDescriptionDraft(localTask.description ?? "")
-    setShowDescriptionEditor(true)
-  }
-
-  const openTagsEditor = () => {
-    setTagsDraft((localTask.tags ?? []).join(", "))
-    setShowTagsEditor(true)
   }
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => (!open ? onClose() : undefined)}>
       <DialogContent
         showCloseButton={false}
-        data-task-detail-modal="true"
         className="flex h-[82vh] max-h-[90vh] w-full max-w-[900px] flex-col gap-0 overflow-hidden rounded-xl border border-border bg-card p-0 shadow-2xl sm:flex-row"
       >
         <DialogTitle className="sr-only">{localTask.title}</DialogTitle>
 
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <div className="flex items-center gap-2 border-b border-border px-5 py-2.5">
-            <StatusBadge currentValue={localTask.status} availableStatuses={effectiveStatuses} onChange={(status) => save({ status })} />
+            <StatusBadge
+              currentValue={localTask.status}
+              availableStatuses={effectiveStatuses}
+              onChange={(status) => save({ status })}
+              disabled={localTask.requiresManagerApproval && !isManagerPlus}
+            />
+            {saving && <span className="text-[10px] text-muted-foreground animate-pulse">Saving...</span>}
             <div className="ml-auto flex items-center gap-1">
-              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" aria-label="Share task" onClick={copyTaskLink}><Share2 className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={copyTaskLink}><Share2 className="h-4 w-4" /></Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" aria-label="More options"><MoreHorizontal className="h-4 w-4" /></Button>
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground"><MoreHorizontal className="h-4 w-4" /></Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={copyTaskLink}>
-                    <Link2 className="mr-2 h-4 w-4" /> Copy link
-                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={copyTaskLink}><Link2 className="mr-2 h-4 w-4" /> Copy link</DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    className="text-destructive focus:text-destructive"
-                    onClick={() => { if (localTask?.id) onDelete(localTask.id) }}
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" /> Delete task
-                  </DropdownMenuItem>
+                  <DropdownMenuItem className="text-destructive" onClick={() => onDelete(localTask.id)}><Trash2 className="mr-2 h-4 w-4" /> Delete task</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 px-5 pt-3 text-xs text-muted-foreground">
-            <span>Project</span>
-            <ChevronRight className="h-3 w-3" />
-            <span>Task</span>
-            <ChevronRight className="h-3 w-3" />
-            <span className="font-medium text-foreground">{localTask.id.slice(0, 8)}</span>
-          </div>
-
-          <div className="px-5 pt-3 pb-2">
-            <h1
-              className="cursor-text text-xl font-bold leading-tight text-foreground"
-              onDoubleClick={() => {
-                setTitleEditDraft(localTask.title)
-                setShowTitleDialog(true)
-              }}
-            >
+          <div className="px-5 pt-6 pb-2">
+            <h1 className="cursor-pointer text-xl font-bold leading-tight" onDoubleClick={() => { setTitleEditDraft(localTask.title); setShowTitleDialog(true) }}>
               {localTask.title}
             </h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 px-5 pb-4">
             {(localTask.tags ?? []).map((tag) => (
-              <Badge key={tag} variant="secondary" className="rounded-md px-2 py-0.5 text-[11px] font-medium">
-                <Tag className="mr-1 h-3 w-3" />
-                {tag}
+              <Badge key={tag} variant="secondary" className="rounded-md px-2 py-0.5 text-[11px]">
+                <Tag className="mr-1 h-3 w-3" />{tag}
               </Badge>
             ))}
-            <button
-              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-              onClick={openTagsEditor}
-              type="button"
-            >
-              <Plus className="h-3 w-3" /> Add tag
+            <button className="text-[11px] text-muted-foreground hover:text-foreground" onClick={() => { setTagsDraft((localTask.tags ?? []).join(", ")); setShowTagsEditor(true) }}>
+              <Plus className="h-3 w-3 inline mr-1" />Add tag
             </button>
           </div>
 
-          <div className="border-t border-border px-5 py-3.5">
-            <p
-              className="cursor-text text-sm leading-relaxed text-foreground/80"
-              onDoubleClick={openDescriptionEditor}
-            >
-              {localTask.description || "No description"}
+          <div className="border-t border-border px-5 py-4 min-h-[100px]">
+            <p className="cursor-pointer text-sm leading-relaxed text-foreground/80" onDoubleClick={() => { setDescriptionDraft(localTask.description ?? ""); setShowDescriptionEditor(true) }}>
+              {localTask.description || "No description provided."}
             </p>
           </div>
 
           <div className="border-t border-border">
-            <div className="flex gap-0 px-5">
-              <button
-                onClick={() => setActiveTab("subtasks")}
-                className={cn("relative px-4 py-2.5 text-xs font-semibold transition-colors", activeTab === "subtasks" ? "text-primary" : "text-muted-foreground hover:text-foreground")}
-                type="button"
-              >
-                <span className="flex items-center gap-1.5">
-                  <ListTodo className="h-3.5 w-3.5" /> Subtasks
-                  <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px]">{taskMeta.subtasks.length}</span>
-                </span>
-                {activeTab === "subtasks" && <div className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-primary" />}
+            <div className="flex gap-4 px-5 border-b border-border/50">
+              <button onClick={() => setActiveTab("subtasks")} className={cn("px-2 py-3 text-xs font-semibold border-b-2 transition-all", activeTab === "subtasks" ? "border-primary text-primary" : "border-transparent text-muted-foreground")}>
+                Subtasks ({localTask.subtasks?.length || 0})
               </button>
-              <button
-                onClick={() => setActiveTab("activity")}
-                className={cn("relative px-4 py-2.5 text-xs font-semibold transition-colors", activeTab === "activity" ? "text-primary" : "text-muted-foreground hover:text-foreground")}
-                type="button"
-              >
-                <span className="flex items-center gap-1.5">
-                  <Activity className="h-3.5 w-3.5" /> Activity
-                  <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px]">{topLevelComments.length}</span>
-                </span>
-                {activeTab === "activity" && <div className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-primary" />}
+              <button onClick={() => setActiveTab("activity")} className={cn("px-2 py-3 text-xs font-semibold border-b-2 transition-all", activeTab === "activity" ? "border-primary text-primary" : "border-transparent text-muted-foreground")}>
+                Activity ({comments.length})
               </button>
             </div>
-          </div>
-
-          <div className="flex-1 overflow-y-auto px-5 py-4">
-            {activeTab === "subtasks" ? (
-              <SubtaskList subtasks={taskMeta.subtasks} onToggle={toggleSubtask} onAdd={addSubtask} />
-            ) : (
-              <CommentSection
-                comments={topLevelComments}
-                newComment={newComment}
-                setNewComment={setNewComment}
-                onSubmitComment={submitComment}
-                isSubmitting={addComment.isPending}
-              />
-            )}
+            
+            <div className="p-5">
+              {activeTab === "subtasks" ? (
+                <SubtaskList subtasks={localTask.subtasks || []} onToggle={toggleSubtask} onAdd={() => { setSubtaskTitleInput(""); setShowSubtaskDialog(true) }} />
+              ) : (
+                <CommentSection comments={topLevelComments} newComment={newComment} setNewComment={setNewComment} onSubmitComment={submitComment} isSubmitting={addComment.isPending} />
+              )}
+            </div>
           </div>
         </div>
 
-        <div className="relative w-full border-t border-border bg-surface-sunken sm:w-[260px] sm:border-l sm:border-t-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="absolute right-3 top-3 text-muted-foreground hover:text-foreground"
-            aria-label="Close"
-          >
-            ✕
-          </button>
-          <div className="space-y-4 p-4 pt-3">
-            <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Details</h3>
-
+        <div className="w-full border-t border-border bg-surface-sunken sm:w-[280px] sm:border-l sm:border-t-0 p-4 space-y-6">
+          <div className="space-y-4">
             <div className="space-y-1.5">
-              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <User className="h-3.5 w-3.5" /> Assignees
-              </label>
+              <Label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Assignees</Label>
               <AssigneePicker assignees={currentAssignees} availableAssignees={availableAssignees} onToggle={toggleAssignee} />
             </div>
 
             <div className="space-y-1.5">
-              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Flag className="h-3.5 w-3.5" /> Priority
-              </label>
+              <Label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Priority</Label>
               <PriorityFlag value={localTask.priority} onChange={(priority) => save({ priority })} taskPriorities={taskPriorities} />
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="task-due-date" className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Calendar className="h-3.5 w-3.5" /> Due date
-              </label>
-              <Input
-                id="task-due-date"
-                type="date"
-                value={toDateInputValue(localTask.dueDate)}
-                onChange={(e) => save({ dueDate: toApiDueDate(e.target.value) })}
-                className="bg-surface-raised border-border text-xs"
-              />
+              <Label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Due Date</Label>
+              <Input type="date" value={toDateInputValue(localTask.dueDate)} onChange={(e) => save({ dueDate: toApiDueDate(e.target.value) })} className="h-8 text-xs" />
             </div>
+          </div>
 
-            <div className="space-y-1.5">
-              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Clock className="h-3.5 w-3.5" /> Time tracking
-              </label>
-              <button
-                type="button"
-                className="w-full rounded-md border border-border bg-surface-raised px-2.5 py-2 text-left"
-                onClick={() => {
-                  setTimeSpentDraft(trackedValue)
-                  setTimeEstimateDraft(estimateValue)
-                  setShowTimeDialog(true)
-                }}
-              >
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">Spent</span>
-                  <span className="font-mono font-semibold text-foreground">
-                    {taskMeta.actualHours != null ? `${taskMeta.actualHours}h` : "0h"}
-                  </span>
+          <div className="pt-4 border-t border-border space-y-4">
+            {isManagerPlus && (
+              <div className="space-y-3 rounded-lg border border-primary/20 bg-primary/5 p-3">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <Label className="text-[11px] font-bold text-primary/80">Manager Approval</Label>
+                    <p className="text-[9px] text-muted-foreground">Required to complete</p>
+                  </div>
+                  <Switch checked={localTask.requiresManagerApproval} onCheckedChange={(v) => save({ requiresManagerApproval: v })} />
                 </div>
-                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-                  <div
-                    className="h-full rounded-full bg-status-in-progress"
-                    style={{ width:
-                        taskMeta.estimatedHours && taskMeta.estimatedHours > 0 && taskMeta.actualHours != null
-                          ? `${Math.min(100, (taskMeta.actualHours / taskMeta.estimatedHours) * 100)}%`
-                          : "0%",
-                    }}
-                  />
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <Label className="text-[11px] font-bold text-primary/80">Billing Lock</Label>
+                    <p className="text-[9px] text-muted-foreground">Stop time logging</p>
+                  </div>
+                  <Switch checked={localTask.lockedForBilling} onCheckedChange={(v) => save({ lockedForBilling: v })} />
                 </div>
-                <div className="mt-1 flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">Estimate</span>
-                  <span className="font-mono text-muted-foreground">
-                    {taskMeta.estimatedHours != null ? `${taskMeta.estimatedHours}h` : "0h"}
-                  </span>
-                </div>
-              </button>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Eye className="h-3.5 w-3.5" /> Watchers
-              </label>
-              <span className="text-xs font-medium text-foreground">{Math.max(1, currentAssignees.length)} people</span>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Paperclip className="h-3.5 w-3.5" /> Attachments
-              </label>
-              <button className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-muted-foreground/30 bg-surface-raised px-3 py-2 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-primary" type="button">
-                <Plus className="h-3.5 w-3.5" /> Add attachment
-              </button>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Link2 className="h-3.5 w-3.5" /> Dependencies
-              </label>
-              <button className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-muted-foreground/30 bg-surface-raised px-3 py-2 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-primary" type="button">
-                <Plus className="h-3.5 w-3.5" /> Add dependency
-              </button>
-            </div>
-
-            <div className="border-t border-border pt-3">
-              <p className="text-[10px] text-muted-foreground">Created {fmtDate(localTask.createdAt) ?? "N/A"}</p>
+              </div>
+            )}
+            
+            <div className="text-[10px] text-muted-foreground flex flex-col gap-1">
+              <span>Created: {fmtDate(localTask.createdAt)}</span>
+              <span>Version: {localTask.version}</span>
+              {localTask.lockedForBilling && <Badge variant="outline" className="w-fit text-[9px] text-red-500 border-red-200 bg-red-50">LOCKED FOR BILLING</Badge>}
             </div>
           </div>
         </div>
       </DialogContent>
 
+      {/* Draft Modals */}
       <Dialog open={showDescriptionEditor} onOpenChange={setShowDescriptionEditor}>
-        <DialogContent className="max-w-lg bg-card">
+        <DialogContent className="max-w-lg">
           <DialogTitle>Edit Description</DialogTitle>
-          <div className="space-y-3">
-            <Textarea
-              value={descriptionDraft}
-              onChange={(e) => setDescriptionDraft(e.target.value)}
-              className="min-h-[180px] resize-y"
-              placeholder="Write task description..."
-            />
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setShowDescriptionEditor(false)}>
-                Cancel
-              </Button>
-              <Button
-                onClick={() => {
-                  if (descriptionDraft.length > LIMITS.BODY) {
-                    toast.error(`Description must be at most ${LIMITS.BODY} characters`)
-                    return
-                  }
-                  setLocalTask((prev) => (prev ? { ...prev, description: descriptionDraft } : prev))
-                  save({ description: descriptionDraft })
-                  setShowDescriptionEditor(false)
-                }}
-              >
-                Save
-              </Button>
-            </div>
+          <Textarea value={descriptionDraft} onChange={(e) => setDescriptionDraft(e.target.value)} className="min-h-[200px]" />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setShowDescriptionEditor(false)}>Cancel</Button>
+            <Button onClick={() => { save({ description: descriptionDraft }); setShowDescriptionEditor(false) }}>Save</Button>
           </div>
         </DialogContent>
       </Dialog>
 
       <Dialog open={showTagsEditor} onOpenChange={setShowTagsEditor}>
-        <DialogContent className="max-w-md bg-card">
+        <DialogContent className="max-w-md">
           <DialogTitle>Edit Tags</DialogTitle>
-          <div className="space-y-3">
-            <Input
-              value={tagsDraft}
-              onChange={(e) => setTagsDraft(e.target.value)}
-              placeholder="tag1, tag2, tag3"
-            />
-            <p className="text-xs text-muted-foreground">Separate tags with commas.</p>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setShowTagsEditor(false)}>
-                Cancel
-              </Button>
-              <Button
-                onClick={() => {
-                  updateTags(tagsDraft)
-                  setShowTagsEditor(false)
-                }}
-              >
-                Save
-              </Button>
-            </div>
+          <Input value={tagsDraft} onChange={(e) => setTagsDraft(e.target.value)} placeholder="tag1, tag2" />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setShowTagsEditor(false)}>Cancel</Button>
+            <Button onClick={() => { updateTags(tagsDraft); setShowTagsEditor(false) }}>Save</Button>
           </div>
         </DialogContent>
       </Dialog>
 
       <Dialog open={showSubtaskDialog} onOpenChange={setShowSubtaskDialog}>
-        <DialogContent className="max-w-md bg-card">
-          <DialogTitle>Add subtask</DialogTitle>
-          <div className="space-y-3">
-            <div className="space-y-2">
-              <Label htmlFor="subtask-title">Title</Label>
-              <Input
-                id="subtask-title"
-                value={subtaskTitleInput}
-                onChange={(e) => setSubtaskTitleInput(e.target.value)}
-                placeholder="Subtask title"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault()
-                    confirmAddSubtask()
-                  }
-                }}
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setShowSubtaskDialog(false)}>
-                Cancel
-              </Button>
-              <Button onClick={confirmAddSubtask} disabled={!subtaskTitleInput.trim()}>
-                Add
-              </Button>
-            </div>
+        <DialogContent className="max-w-md">
+          <DialogTitle>Add Subtask</DialogTitle>
+          <Input value={subtaskTitleInput} onChange={(e) => setSubtaskTitleInput(e.target.value)} placeholder="Task..." autoFocus />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setShowSubtaskDialog(false)}>Cancel</Button>
+            <Button onClick={confirmAddSubtask}>Add</Button>
           </div>
         </DialogContent>
       </Dialog>
 
       <Dialog open={showTitleDialog} onOpenChange={setShowTitleDialog}>
-        <DialogContent className="max-w-md bg-card">
-          <DialogTitle>Edit task title</DialogTitle>
-          <div className="space-y-3">
-            <div className="space-y-2">
-              <Label htmlFor="task-title-edit">Title</Label>
-              <Input
-                id="task-title-edit"
-                value={titleEditDraft}
-                onChange={(e) => setTitleEditDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault()
-                    confirmTitleEdit()
-                  }
-                }}
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setShowTitleDialog(false)}>
-                Cancel
-              </Button>
-              <Button onClick={confirmTitleEdit} disabled={!titleEditDraft.trim()}>
-                Save
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={showTimeDialog} onOpenChange={setShowTimeDialog}>
-        <DialogContent className="max-w-md bg-card">
-          <DialogTitle>Time tracking</DialogTitle>
-          <div className="space-y-3">
-            <div className="space-y-2">
-              <Label htmlFor="time-spent">Spent hours</Label>
-              <Input
-                id="time-spent"
-                type="number"
-                min={0}
-                step="0.25"
-                value={timeSpentDraft}
-                onChange={(e) => setTimeSpentDraft(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="time-estimate">Estimate hours</Label>
-              <Input
-                id="time-estimate"
-                type="number"
-                min={0}
-                step="0.25"
-                value={timeEstimateDraft}
-                onChange={(e) => setTimeEstimateDraft(e.target.value)}
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">Leave a field empty to keep the current value.</p>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setShowTimeDialog(false)}>
-                Cancel
-              </Button>
-              <Button onClick={confirmTimeTracking}>Save</Button>
-            </div>
+        <DialogContent className="max-w-md">
+          <DialogTitle>Edit Title</DialogTitle>
+          <Input value={titleEditDraft} onChange={(e) => setTitleEditDraft(e.target.value)} />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setShowTitleDialog(false)}>Cancel</Button>
+            <Button onClick={confirmTitleEdit}>Save</Button>
           </div>
         </DialogContent>
       </Dialog>

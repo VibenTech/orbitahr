@@ -82,7 +82,8 @@ export class TaskController {
       if (!(await this.requireProjectAccess(projectId, req, res))) return;
 
       const createdById = req.user!.userId;
-      const result = await taskService.createTask(req.body, createdById, getDb(req));
+      const role = req.user!.role as string;
+      const result = await taskService.createTask(req.body, createdById, role, getDb(req));
       if (result.success) {
         broadcastTaskUpdate(projectId, 'task_created', result.data);
       }
@@ -100,17 +101,28 @@ export class TaskController {
       if (!projectId) return;
       if (!(await this.requireProjectAccess(projectId, req, res))) return;
 
+      const userId = req.user!.userId;
+      const role = req.user!.role as string;
       const result = await taskService.updateTask(
         taskId,
         req.body,
+        userId,
+        role,
         getDb(req),
       );
       if (result.success && result.data) {
         const task = result.data as any;
         broadcastTaskUpdate(task.projectId, 'task_updated', result.data);
       }
-      res.status(result.success ? 200 : 404).json(result);
+      
+      if (!result.success && (result as any).code === 'CONFLICT') {
+        res.status(409).json(result);
+        return;
+      }
+
+      res.status(result.success ? 200 : 400).json(result);
     } catch (err) {
+      console.error('Update task error:', err);
       res.status(500).json({ success: false, message: 'Internal server error' });
     }
   };
@@ -170,6 +182,32 @@ export class TaskController {
       }
 
       const result = await taskService.bulkDelete(ids, db);
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ success: false, message: 'Internal server error' });
+    }
+  };
+
+  bulkMoveTasks = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { ids, targetProjectId } = req.body as { ids: string[]; targetProjectId: string };
+      if (!Array.isArray(ids) || ids.length === 0 || !targetProjectId) {
+        res.status(400).json({ success: false, message: 'ids (non-empty array) and targetProjectId are required' });
+        return;
+      }
+
+      const db = getDb(req);
+      
+      // Check access to source projects
+      const sourceProjects = await db.task.findMany({ where: { id: { in: ids } }, select: { projectId: true }, distinct: ['projectId'] });
+      for (const p of sourceProjects) {
+        if (!(await this.requireProjectAccess(p.projectId, req, res))) return;
+      }
+
+      // Check access to target project
+      if (!(await this.requireProjectAccess(targetProjectId, req, res))) return;
+
+      const result = await taskService.bulkMoveTasks(ids, targetProjectId, db);
       res.json(result);
     } catch (err) {
       res.status(500).json({ success: false, message: 'Internal server error' });

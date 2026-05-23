@@ -41,6 +41,7 @@ export interface CreateProjectData {
   endDate?: string;
   budget?: number;
   departmentId?: string;
+  sourceProjectId?: string; // For cloning
 }
 
 export interface UpdateProjectData {
@@ -98,6 +99,24 @@ function enrichProject(p: any) {
 
 export class ProjectService {
   async createProject(data: CreateProjectData, createdById: string, db: PrismaClient): Promise<ApiResponse<unknown>> {
+    let kanbanColumns = DEFAULT_COLUMNS;
+    let taskPriorities = DEFAULT_PRIORITIES;
+
+    if (data.sourceProjectId) {
+      const source = await db.project.findUnique({
+        where: { id: data.sourceProjectId },
+        select: { kanbanColumns: true, taskPriorities: true },
+      });
+      if (source) {
+        if (Array.isArray(source.kanbanColumns) && source.kanbanColumns.length > 0) {
+          kanbanColumns = source.kanbanColumns as any;
+        }
+        if (Array.isArray(source.taskPriorities) && source.taskPriorities.length > 0) {
+          taskPriorities = source.taskPriorities as any;
+        }
+      }
+    }
+
     const project = await (db.project as any).create({
       data: {
         name: data.name,
@@ -108,8 +127,8 @@ export class ProjectService {
         budget: data.budget ?? null,
         departmentId: data.departmentId ?? null,
         createdById,
-        kanbanColumns: DEFAULT_COLUMNS as any,
-        taskPriorities: DEFAULT_PRIORITIES as any,
+        kanbanColumns: kanbanColumns as any,
+        taskPriorities: taskPriorities as any,
       },
       include: PROJECT_INCLUDE as any,
     });
@@ -130,7 +149,7 @@ export class ProjectService {
       ];
     }
     if (filters.status) where.status = filters.status;
-    else where.status = { not: 'CANCELLED' };
+    else where.status = { notIn: ['CANCELLED', 'ARCHIVED'] };
     if (filters.departmentId) where.departmentId = filters.departmentId;
     if (filters.userId) where.users = { some: { userId: filters.userId } };
 
@@ -170,16 +189,55 @@ export class ProjectService {
         tasks: { orderBy: { createdAt: 'asc' } },
         users: {
           include: {
-            user: { select: { id: true, firstName: true, lastName: true, email: true, role: true } },
+            user: { 
+              select: { 
+                id: true, 
+                firstName: true, 
+                lastName: true, 
+                email: true, 
+                role: true,
+                assignedTasks: {
+                  where: {
+                    task: {
+                      projectId,
+                      status: { notIn: ['COMPLETED', 'CANCELLED'] }
+                    }
+                  },
+                  select: { id: true }
+                }
+              } 
+            },
           },
         },
       } as any,
     });
     if (!project) return { success: false, message: 'Project not found' };
+
+    // Calculate total hours logged on this project
+    const timeEntries = await db.timeEntry.findMany({
+      where: { task: { projectId } },
+      select: { hours: true },
+    });
+    const totalLoggedHours = timeEntries.reduce((acc, curr) => acc + (curr.hours || 0), 0);
+
+    const enriched = enrichProject(project);
+    // Add workload info (active tasks in this project)
+    if (enriched.users) {
+      enriched.users = enriched.users.map((pu: any) => ({
+        ...pu,
+        activeTaskCount: pu.user?.assignedTasks?.length || 0,
+      }));
+    }
+
     return {
       success: true,
       message: 'Project retrieved successfully',
-      data: enrichProject(project),
+      data: {
+        ...enriched,
+        totalLoggedHours,
+        // Assume an average cost of $50/hr for "Actual Cost" tracking if no rates are set
+        actualCost: totalLoggedHours * 50,
+      },
     };
   }
 

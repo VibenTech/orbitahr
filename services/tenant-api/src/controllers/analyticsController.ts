@@ -30,6 +30,19 @@ export class AnalyticsController {
     }
   };
 
+  workforceUtilization = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const result = await analyticsService.getWorkforceUtilization(getDb(req));
+      if (!result.success) {
+        res.status(400).json(errorResponse(result.message));
+        return;
+      }
+      res.json(successResponse(result.data, result.message));
+    } catch (e) {
+      res.status(500).json(errorResponse('Internal server error'));
+    }
+  };
+
   exportReport = async (req: Request, res: Response): Promise<void> => {
     try {
       const format = req.query['format'] === 'pdf' ? 'pdf' : 'csv';

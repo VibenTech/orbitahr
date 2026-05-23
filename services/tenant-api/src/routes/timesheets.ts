@@ -84,6 +84,14 @@ router.get('/task/:taskId', async (req: Request, res: Response): Promise<void> =
 router.post('/', validateEntry, async (req: Request, res: Response): Promise<void> => {
   try {
     const { taskId, date, hours, description } = req.body;
+    
+    // Check if task is locked for billing
+    const task = await db(req).task.findUnique({ where: { id: taskId }, select: { lockedForBilling: true } });
+    if (task?.lockedForBilling) {
+      res.status(403).json({ success: false, message: 'Task is locked for billing' });
+      return;
+    }
+
     const entry = await (db(req) as any).timeEntry.upsert({
       where: { taskId_userId_date: { taskId, userId: uid(req), date: new Date(date) } },
       update: { hours, description },
@@ -99,8 +107,24 @@ router.post('/', validateEntry, async (req: Request, res: Response): Promise<voi
 // PUT /api/timesheets/:id
 router.put('/:id', [body('hours').isFloat({ min: 0.25, max: 24 }), body('description').optional().isString(), validateRequest], async (req: Request, res: Response): Promise<void> => {
   try {
+    const entryId = req.params.id;
+    const existing = await db(req).timeEntry.findUnique({
+      where: { id: entryId },
+      include: { task: { select: { lockedForBilling: true } } }
+    });
+
+    if (!existing) {
+      res.status(404).json({ success: false, message: 'Entry not found' });
+      return;
+    }
+
+    if (existing.task?.lockedForBilling) {
+      res.status(403).json({ success: false, message: 'Task is locked for billing' });
+      return;
+    }
+
     const entry = await (db(req) as any).timeEntry.update({
-      where: { id: req.params.id, userId: uid(req) },
+      where: { id: entryId, userId: uid(req) },
       data: { hours: req.body.hours, description: req.body.description },
     });
     res.json({ success: true, data: entry });

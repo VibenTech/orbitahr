@@ -67,12 +67,13 @@ export interface TimeEntry {
   date: string // ISO date
   hours: number
   description: string | null
-  task: { id: string; title: string; project: { id: string; name: string } }
+  task: { id: string; title: string; lockedForBilling: boolean; project: { id: string; name: string } }
 }
 
 interface AssignedTask {
   id: string
   title: string
+  lockedForBilling: boolean
   project: { id: string; name: string }
 }
 
@@ -276,12 +277,12 @@ function LogTimeDialog({
                 <SelectValue placeholder="Select a task…" />
               </SelectTrigger>
               <SelectContent>
-                {tasks.length === 0 && (
-                  <SelectItem value="__none__" disabled>
-                    No tasks assigned to you
+                {tasks.filter(t => !t.lockedForBilling).length === 0 && (
+                  <SelectItem value=\"__none__\" disabled>
+                    No active tasks assigned to you
                   </SelectItem>
                 )}
-                {tasks.map((t) => (
+                {tasks.filter(t => !t.lockedForBilling).map((t) => (
                   <SelectItem key={t.id} value={t.id}>
                     {t.project.name} — {t.title}
                   </SelectItem>
@@ -711,29 +712,44 @@ function TimesheetContent() {
                             </p>
                           )}
                         </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <span className="text-sm font-semibold tabular-nums">
+                        <div className=\"flex items-center gap-1 shrink-0\">
+                          <span className=\"text-sm font-semibold tabular-nums\">
                             {entry.hours}h
                           </span>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7"
-                            onClick={() => openEditDialog(entry)}
-                            title="Edit"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-destructive hover:text-destructive"
-                            onClick={() => handleDelete(entry.id)}
-                            disabled={deleteMutation.isPending}
-                            title="Delete"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
+                          {entry.task.lockedForBilling ? (
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <div className=\"flex h-7 w-7 items-center justify-center text-muted-foreground/50\">
+                                    <Lock className=\"h-3.5 w-3.5\" />
+                                  </div>
+                                </TooltipTrigger>
+                                <TooltipContent>Locked for billing</TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                          ) : (
+                            <>
+                              <Button
+                                variant=\"ghost\"
+                                size=\"icon\"
+                                className=\"h-7 w-7\"
+                                onClick={() => openEditDialog(entry)}
+                                title=\"Edit\"
+                              >
+                                <Pencil className=\"w-3.5 h-3.5\" />
+                              </Button>
+                              <Button
+                                variant=\"ghost\"
+                                size=\"icon\"
+                                className=\"h-7 w-7 text-destructive hover:text-destructive\"
+                                onClick={() => handleDelete(entry.id)}
+                                disabled={deleteMutation.isPending}
+                                title=\"Delete\"
+                              >
+                                <Trash2 className=\"w-3.5 h-3.5\" />
+                              </Button>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>

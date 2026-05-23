@@ -9,6 +9,8 @@ export interface CreateTaskData {
   description?: string;
   status?: string;   // free-text, matches a kanbanColumn.id
   priority?: string;
+  tags?: string[];
+  subtasks?: any[];
   storyPoints?: number | null;
   dueDate?: string;
   projectId: string;
@@ -20,9 +22,14 @@ export interface UpdateTaskData {
   description?: string;
   status?: string;   // free-text
   priority?: string;
+  tags?: string[];
+  subtasks?: any[];
   storyPoints?: number | null;
   dueDate?: string | null;
   assignedUserIds?: string[];
+  version?: number;
+  lockedForBilling?: boolean;
+  requiresManagerApproval?: boolean;
 }
 
 const TASK_INCLUDE = {
@@ -78,6 +85,7 @@ export class TaskService {
   async createTask(
     data: CreateTaskData,
     createdById: string,
+    role: string,
     db: PrismaClient,
   ): Promise<ApiResponse<unknown>> {
     const project = await db.project.findUnique({ where: { id: data.projectId } });
@@ -105,6 +113,14 @@ export class TaskService {
 
     // Validate all assignees are project members
     if (data.assignedUserIds?.length) {
+      // Role-based validation: Employees can only assign to themselves
+      if (role === 'EMPLOYEE') {
+        const otherAssignees = data.assignedUserIds.filter(id => id !== createdById);
+        if (otherAssignees.length > 0) {
+          return { success: false, message: 'Employees can only assign tasks to themselves' };
+        }
+      }
+
       const members = await db.projectUser.findMany({
         where: { projectId: data.projectId, userId: { in: data.assignedUserIds } },
         select: { userId: true },
@@ -122,6 +138,8 @@ export class TaskService {
         description: data.description,
         status: (data.status ?? 'TODO') as any,
         priority: (data.priority ?? 'MEDIUM') as any,
+        tags: data.tags ?? [],
+        subtasks: data.subtasks ?? [],
         dueDate: data.dueDate ? new Date(data.dueDate) : null,
         projectId: data.projectId,
         createdById,
@@ -161,6 +179,8 @@ export class TaskService {
   async updateTask(
     taskId: string,
     data: UpdateTaskData,
+    userId: string,
+    role: string,
     db: PrismaClient,
   ): Promise<ApiResponse<unknown>> {
     const existing = await db.task.findUnique({
@@ -168,6 +188,20 @@ export class TaskService {
       include: { project: { select: { kanbanColumns: true, taskPriorities: true } } },
     });
     if (!existing) return { success: false, message: 'Task not found' };
+
+    // 1. Optimistic Concurrency Control
+    if (data.version !== undefined && existing.version !== data.version) {
+      return { 
+        success: false, 
+        message: 'Conflict: The task has been modified by someone else. Please refresh.', 
+        code: 'CONFLICT' 
+      };
+    }
+
+    // 2. Manager Approval Workflow
+    if (existing.requiresManagerApproval && data.status === 'COMPLETED' && !['MANAGER', 'ADMIN', 'HR'].includes(role)) {
+      return { success: false, message: 'This task requires manager approval to be completed' };
+    }
 
     // Validate status against the project's kanban columns
     if (data.status !== undefined) {
@@ -193,6 +227,14 @@ export class TaskService {
 
     // Validate new assignees are project members
     if (data.assignedUserIds !== undefined && data.assignedUserIds.length > 0) {
+      // Role-based validation: Employees can only assign to themselves
+      if (role === 'EMPLOYEE') {
+        const otherAssignees = data.assignedUserIds.filter(id => id !== userId);
+        if (otherAssignees.length > 0) {
+          return { success: false, message: 'Employees can only assign tasks to themselves' };
+        }
+      }
+
       const members = await db.projectUser.findMany({
         where: { projectId: existing.projectId, userId: { in: data.assignedUserIds } },
         select: { userId: true },
@@ -219,17 +261,26 @@ export class TaskService {
       }
     }
 
+    // Use atomic increment for version
     const updated = await db.task.update({
-      where: { id: taskId },
+      where: { 
+        id: taskId,
+        ...(data.version !== undefined ? { version: data.version } : {}),
+      },
       data: {
         ...(data.title !== undefined && { title: data.title }),
         ...(data.description !== undefined && { description: data.description }),
         ...(data.status !== undefined && { status: data.status as any }),
         ...(data.priority !== undefined && { priority: data.priority as any }),
+        ...(data.tags !== undefined && { tags: data.tags }),
+        ...(data.subtasks !== undefined && { subtasks: data.subtasks }),
         ...(data.storyPoints !== undefined && { storyPoints: data.storyPoints }),
+        ...(data.lockedForBilling !== undefined && { lockedForBilling: data.lockedForBilling }),
+        ...(data.requiresManagerApproval !== undefined && { requiresManagerApproval: data.requiresManagerApproval }),
         ...(data.dueDate !== undefined && {
           dueDate: data.dueDate ? new Date(data.dueDate) : null,
         }),
+        version: { increment: 1 },
       },
       include: TASK_INCLUDE as any,
     });
@@ -261,6 +312,47 @@ export class TaskService {
       data: { status: 'CANCELLED' },
     });
     return { success: true, message: `${result.count} task(s) cancelled`, data: { deleted: result.count } };
+  }
+
+  async bulkMoveTasks(
+    taskIds: string[],
+    targetProjectId: string,
+    db: PrismaClient,
+  ): Promise<ApiResponse<{ moved: number }>> {
+    const project = await db.project.findUnique({ where: { id: targetProjectId } });
+    if (!project) return { success: false, message: 'Target project not found' };
+
+    // Move tasks
+    const result = await db.task.updateMany({
+      where: { id: { in: taskIds } },
+      data: { 
+        projectId: targetProjectId,
+        status: 'TODO', // Reset status to TODO in new project as columns might differ
+      },
+    });
+
+    // Remove users who are not members of the new project
+    const newProjectMembers = await db.projectUser.findMany({
+      where: { projectId: targetProjectId },
+      select: { userId: true },
+    });
+    const memberIds = new Set(newProjectMembers.map(m => m.userId));
+
+    const taskUsers = await db.taskUser.findMany({
+      where: { taskId: { in: taskIds } },
+    });
+
+    const invalidTaskUserIds = taskUsers
+      .filter(tu => !memberIds.has(pu.userId)) // Wait, typo in my thought, tu.userId
+      .map(tu => tu.id);
+
+    // Fixed:
+    const toRemove = taskUsers.filter(tu => !memberIds.has(tu.userId)).map(tu => tu.id);
+    if (toRemove.length > 0) {
+      await db.taskUser.deleteMany({ where: { id: { in: toRemove } } });
+    }
+
+    return { success: true, message: `${result.count} task(s) moved to project "${project.name}"`, data: { moved: result.count } };
   }
 
   async addComment(

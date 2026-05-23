@@ -17,6 +17,8 @@ const validateCreate = [
   body('description').optional().trim().isLength({ max: 2000 }),
   body('status').optional().isString().trim().isLength({ max: 50 }),
   body('priority').optional().isString().trim().isLength({ max: 50 }),
+  body('tags').optional().isArray(),
+  body('subtasks').optional().isArray(),
   body('dueDate').optional().isISO8601(),
   body('projectId').isUUID().withMessage('Valid project ID is required'),
   body('assignedUserIds').optional().isArray(),
@@ -28,6 +30,8 @@ const validateUpdate = [
   body('description').optional().trim().isLength({ max: 2000 }),
   body('status').optional().isString().trim().isLength({ max: 50 }),
   body('priority').optional().isString().trim().isLength({ max: 50 }),
+  body('tags').optional().isArray(),
+  body('subtasks').optional().isArray(),
   body('dueDate').optional(),
   body('assignedUserIds').optional().isArray(),
   validateRequest,
@@ -53,6 +57,17 @@ router.delete(
     validateRequest,
   ],
   taskController.bulkDelete,
+);
+
+router.post(
+  '/bulk/move',
+  authenticateToken,
+  [
+    body('ids').isArray({ min: 1 }).withMessage('ids must be a non-empty array'),
+    body('targetProjectId').isUUID().withMessage('targetProjectId is required'),
+    validateRequest,
+  ],
+  taskController.bulkMoveTasks,
 );
 
 const validateProjectId = [param('projectId').isUUID().withMessage('projectId must be a valid UUID'), validateRequest];
