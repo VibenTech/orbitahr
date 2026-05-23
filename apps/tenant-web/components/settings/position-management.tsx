@@ -1,51 +1,62 @@
 "use client"
 
-import { useState, useMemo } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { useState, useMemo, useEffect } from "react"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { Badge } from "@/components/ui/badge"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Switch } from "@/components/ui/switch"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
+  SheetFooter,
 } from "@/components/ui/sheet"
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Briefcase, Plus, Edit, Trash2, RefreshCw, Users, ShieldCheck } from "lucide-react"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import type { Position, Department, Role, Permission } from "@/lib/api"
-import {
-  useCreatePosition,
-  useUpdatePosition,
-  useDeletePosition,
-  useRoles,
-  usePermissions,
-} from "@/lib/hooks/use-settings"
-import { z } from "zod"
+  Plus,
+  Search,
+  Edit,
+  Trash2,
+  Briefcase,
+  ChevronDown,
+  ChevronRight,
+  ShieldCheck,
+  RefreshCw,
+  MoreHorizontal,
+} from "lucide-react"
+import { useCreatePosition, useUpdatePosition, useDeletePosition, usePermissions } from "@/lib/hooks/use-settings"
 import { toast } from "sonner"
-import { requiredText, optionalLongText, validateForm, LIMITS } from "@/lib/validation/limits"
+import { Badge } from "@/components/ui/badge"
+import { Checkbox } from "@/components/ui/checkbox"
+import { cn } from "@/lib/utils"
 
-const positionSchema = z.object({
-  title: requiredText("Position title", LIMITS.NAME),
-  description: optionalLongText("Description", LIMITS.LONG),
-})
+interface Permission {
+  id: string
+  key: string
+  label: string
+  group: string
+}
+
+interface Position {
+  id: string
+  title: string
+  description?: string
+  departmentId?: string | null
+  roleId?: string | null
+  isActive: boolean
+  version: number
+  permissions: Permission[]
+}
 
 // ── Permission Matrix ──────────────────────────────────────────────────────────
 
@@ -53,37 +64,98 @@ interface PermissionMatrixProps {
   allPermissions: Permission[]
   selectedIds: Set<string>
   onChange: (id: string, checked: boolean) => void
+  disabled?: boolean
 }
 
-function PermissionMatrix({ allPermissions, selectedIds, onChange }: PermissionMatrixProps) {
+function PermissionMatrix({ allPermissions, selectedIds, onChange, disabled }: PermissionMatrixProps) {
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
+  const [search, setSearch] = useState("")
+
   const groups = useMemo(() => {
     const map = new Map<string, Permission[]>()
     for (const p of allPermissions) {
+      if (search && !p.label.toLowerCase().includes(search.toLowerCase()) && !p.group.toLowerCase().includes(search.toLowerCase())) {
+        continue
+      }
       const list = map.get(p.group) ?? []
       list.push(p)
       map.set(p.group, list)
     }
     return map
-  }, [allPermissions])
+  }, [allPermissions, search])
+
+  const toggleGroup = (group: string) => {
+    setExpandedGroups(prev => {
+      const next = new Set(prev)
+      next.has(group) ? next.delete(group) : next.add(group)
+      return next
+    })
+  }
+
+  const toggleAllInGroup = (group: string, perms: Permission[]) => {
+    const allSelected = perms.every(p => selectedIds.has(p.id))
+    for (const p of perms) {
+      onChange(p.id, !allSelected)
+    }
+  }
 
   return (
-    <div className="space-y-3 pr-1">
-      {Array.from(groups.entries()).map(([group, perms]) => (
-        <div key={group}>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">{group}</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-            {perms.map((p) => (
-              <label key={p.id} className="flex items-center gap-2 text-sm cursor-pointer select-none">
-                <Checkbox
-                  checked={selectedIds.has(p.id)}
-                  onCheckedChange={(v) => onChange(p.id, Boolean(v))}
-                />
-                {p.label}
-              </label>
-            ))}
-          </div>
-        </div>
-      ))}
+    <div className="space-y-4">
+      <Input 
+        placeholder="Search permissions..." 
+        value={search} 
+        onChange={(e) => setSearch(e.target.value)}
+        className="h-9 text-sm"
+      />
+
+      <div className="space-y-3 pr-1">
+        {Array.from(groups.entries()).map(([group, perms]) => {
+          const isExpanded = expandedGroups.has(group) || !!search
+          const selectedInGroup = perms.filter(p => selectedIds.has(p.id)).length
+          const isAllSelected = selectedInGroup === perms.length && perms.length > 0
+
+          return (
+            <div key={group} className="rounded-lg border border-border bg-surface-sunken overflow-hidden">
+              <div 
+                className="flex items-center justify-between px-3 py-2 cursor-pointer hover:bg-accent/50 transition-colors"
+                onClick={() => toggleGroup(group)}
+              >
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-foreground">{group}</span>
+                  <Badge variant="secondary" className="text-[10px] h-4 px-1">{selectedInGroup}/{perms.length}</Badge>
+                </div>
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  className="h-6 px-2 text-[10px]"
+                  onClick={(e) => { e.stopPropagation(); toggleAllInGroup(group, perms) }}
+                  disabled={disabled}
+                >
+                  {isAllSelected ? "Deselect All" : "Select All"}
+                </Button>
+              </div>
+              
+              {isExpanded && (
+                <div className="px-4 py-3 bg-background grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 border-t border-border">
+                  {perms.map((p) => (
+                    <label
+                      key={p.id}
+                      className="flex items-center gap-2 text-sm cursor-pointer select-none"
+                    >
+                      <Checkbox
+                        checked={selectedIds.has(p.id)}
+                        onCheckedChange={(v) => onChange(p.id, Boolean(v))}
+                        disabled={disabled}
+                      />
+                      {p.label}
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -99,468 +171,235 @@ interface PositionFormState {
   isActive: boolean
 }
 
-interface PositionFormProps {
-  form: PositionFormState
-  departments: Department[]
-  roles: Role[]
-  allPermissions: Permission[]
-  onChange: (updates: Partial<PositionFormState>) => void
-  onPermissionChange: (id: string, checked: boolean) => void
-  isEdit?: boolean
-}
-
-function PositionForm({ form, departments, roles, allPermissions, onChange, onPermissionChange, isEdit }: PositionFormProps) {
-  return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="space-y-1">
-          <Label htmlFor="pos-title">Position Title *</Label>
-          <Input
-            id="pos-title"
-            value={form.title}
-            onChange={(e) => onChange({ title: e.target.value })}
-            required
-          />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="pos-role">Role (access family)</Label>
-          <Select value={form.roleId} onValueChange={(v) => onChange({ roleId: v })}>
-            <SelectTrigger id="pos-role">
-              <SelectValue placeholder="Select role" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">No Role</SelectItem>
-              {roles.map((r) => (
-                <SelectItem key={r.id} value={r.id}>{r.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
-      <div className="space-y-1">
-        <Label htmlFor="pos-description">Description</Label>
-        <Textarea
-          id="pos-description"
-          value={form.description}
-          onChange={(e) => onChange({ description: e.target.value })}
-          rows={2}
-        />
-      </div>
-
-      <div className="space-y-1">
-        <Label htmlFor="pos-dept">Department (org chart)</Label>
-        <Select value={form.departmentId} onValueChange={(v) => onChange({ departmentId: v })}>
-          <SelectTrigger id="pos-dept">
-            <SelectValue placeholder="Select department" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">No Department</SelectItem>
-            {departments.map((d) => (
-              <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="space-y-2">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="h-4 w-4 text-muted-foreground" />
-          <Label>Permissions for this position</Label>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          These override the role's default permissions. If none are selected, the role's permissions apply as a fallback.
-        </p>
-        <ScrollArea className="h-[300px] rounded-md border">
-          <div className="p-3">
-            <PermissionMatrix
-              allPermissions={allPermissions}
-              selectedIds={form.selectedPermissionIds}
-              onChange={onPermissionChange}
-            />
-          </div>
-        </ScrollArea>
-      </div>
-
-      {isEdit && (
-        <div className="flex items-center gap-2">
-          <Switch
-            checked={form.isActive}
-            onCheckedChange={(v) => onChange({ isActive: v })}
-          />
-          <Label>Active Position</Label>
-        </div>
-      )}
-    </div>
-  )
-}
-
-// ── Main Component ─────────────────────────────────────────────────────────────
-
-interface PositionManagementProps {
-  positions: Position[]
-  departments: Department[]
-  loading: boolean
-}
-
-export function PositionManagement({ positions, departments, loading }: PositionManagementProps) {
-  const { data: roles = [] } = useRoles()
-  const { data: allPermissions = [] } = usePermissions()
-
-  const createMutation = useCreatePosition()
-  const updateMutation = useUpdatePosition()
-  const deleteMutation = useDeletePosition()
-
-  const emptyForm = (): PositionFormState => ({
+export function PositionManagement({ positions, departments, loading }: { positions: Position[], departments: any[], loading: boolean }) {
+  const [searchTerm, setSearchTerm] = useState("")
+  const [isSheetOpen, setIsSheetOpen] = useState(false)
+  const [editingPosition, setEditingPosition] = useState<Position | null>(null)
+  
+  const [formData, setFormData] = useState<PositionFormState>({
     title: "",
     description: "",
-    departmentId: "none",
-    roleId: "none",
+    departmentId: "",
+    roleId: "",
     selectedPermissionIds: new Set(),
     isActive: true,
   })
 
-  const [showCreate, setShowCreate] = useState(false)
-  const [createForm, setCreateForm] = useState<PositionFormState>(emptyForm)
+  const { data: allPermissions = [] } = usePermissions()
+  const createPosition = useCreatePosition()
+  const updatePosition = useUpdatePosition()
+  const deletePosition = useDeletePosition()
 
-  const [editingPosition, setEditingPosition] = useState<Position | null>(null)
-  const [editForm, setEditForm] = useState<PositionFormState>(emptyForm)
+  const filteredPositions = positions.filter(p => 
+    p.title.toLowerCase().includes(searchTerm.toLowerCase())
+  )
 
-  const [deletingPosition, setDeletingPosition] = useState<Position | null>(null)
-
-  const openEdit = (position: Position) => {
-    setEditingPosition(position)
-    setEditForm({
-      title: position.title,
-      description: position.description ?? "",
-      departmentId: position.departmentId ?? "none",
-      roleId: position.roleId ?? "none",
-      selectedPermissionIds: new Set(position.permissions?.map((p) => p.id) ?? []),
-      isActive: position.isActive,
-    })
-  }
-
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault()
-    
-    const validation = validateForm(positionSchema, createForm)
-    if (!validation.success) {
-      toast.error(validation.firstError || "Validation error")
-      return
-    }
-
-    await createMutation.mutateAsync({
-      title: createForm.title,
-      description: createForm.description || undefined,
-      departmentId: createForm.departmentId === "none" ? null : createForm.departmentId,
-      roleId: createForm.roleId === "none" ? null : createForm.roleId,
-      permissionIds: Array.from(createForm.selectedPermissionIds),
+  const handleOpenCreate = () => {
+    setEditingPosition(null)
+    setFormData({
+      title: "",
+      description: "",
+      departmentId: "",
+      roleId: "",
+      selectedPermissionIds: new Set(),
       isActive: true,
     })
-    setShowCreate(false)
-    setCreateForm(emptyForm())
+    setIsSheetOpen(true)
   }
 
-  const handleUpdate = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!editingPosition) return
+  const handleOpenEdit = (pos: Position) => {
+    setEditingPosition(pos)
+    setFormData({
+      title: pos.title,
+      description: pos.description || "",
+      departmentId: pos.departmentId || "",
+      roleId: pos.roleId || "",
+      selectedPermissionIds: new Set(pos.permissions.map(p => p.id)),
+      isActive: pos.isActive,
+    })
+    setIsSheetOpen(true)
+  }
 
-    const validation = validateForm(positionSchema, editForm)
-    if (!validation.success) {
-      toast.error(validation.firstError || "Validation error")
+  const handleSubmit = async () => {
+    if (!formData.title.trim()) {
+      toast.error("Title is required")
       return
     }
 
-    await updateMutation.mutateAsync({
-      id: editingPosition.id,
-      updates: {
-        title: editForm.title,
-        description: editForm.description || undefined,
-        departmentId: editForm.departmentId === "none" ? null : editForm.departmentId,
-        roleId: editForm.roleId === "none" ? null : editForm.roleId,
-        permissionIds: Array.from(editForm.selectedPermissionIds),
-        isActive: editForm.isActive,
-      },
-    })
-    setEditingPosition(null)
+    const payload = {
+      ...formData,
+      permissionIds: Array.from(formData.selectedPermissionIds),
+      version: editingPosition?.version,
+    }
+
+    try {
+      if (editingPosition) {
+        await updatePosition.mutateAsync({ id: editingPosition.id, updates: payload })
+        toast.success("Position updated")
+      } else {
+        await createPosition.mutateAsync(payload)
+        toast.success("Position created")
+      }
+      setIsSheetOpen(false)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Action failed")
+    }
   }
-
-  const handleDelete = async () => {
-    if (!deletingPosition) return
-    await deleteMutation.mutateAsync(deletingPosition.id)
-    setDeletingPosition(null)
-  }
-
-  const patchCreateForm = (updates: Partial<PositionFormState>) =>
-    setCreateForm((prev) => ({ ...prev, ...updates }))
-
-  const patchEditForm = (updates: Partial<PositionFormState>) =>
-    setEditForm((prev) => ({ ...prev, ...updates }))
-
-  const toggleCreatePerm = (id: string, checked: boolean) =>
-    setCreateForm((prev) => {
-      const next = new Set(prev.selectedPermissionIds)
-      checked ? next.add(id) : next.delete(id)
-      return { ...prev, selectedPermissionIds: next }
-    })
-
-  const toggleEditPerm = (id: string, checked: boolean) =>
-    setEditForm((prev) => {
-      const next = new Set(prev.selectedPermissionIds)
-      checked ? next.add(id) : next.delete(id)
-      return { ...prev, selectedPermissionIds: next }
-    })
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <Briefcase className="h-5 w-5" />
-                Position Management
-              </CardTitle>
-              <CardDescription>
-                Each position belongs to a role (access family) and carries its own permission set.
-              </CardDescription>
-            </div>
-            <Button className="w-full sm:w-auto" onClick={() => setShowCreate(true)}>
-              <Plus className="mr-2 h-4 w-4" />
-              Add Position
-            </Button>
-          </div>
-        </CardHeader>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input 
+            placeholder="Search positions..." 
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+        <Button onClick={handleOpenCreate}>
+          <Plus className="h-4 w-4 mr-2" /> Add Position
+        </Button>
+      </div>
 
-        <CardContent>
-          {/* Desktop Table */}
-          <div className="hidden lg:block max-h-[55vh] overflow-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Title</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Department</TableHead>
-                  <TableHead>Permissions</TableHead>
-                  <TableHead>Users</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {positions.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                      No positions yet. Create one to get started.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  positions.map((position) => (
-                    <TableRow key={position.id}>
-                      <TableCell className="font-medium">{position.title}</TableCell>
-                      <TableCell>
-                        {position.role ? (
-                          <Badge variant="secondary">{position.role.label}</Badge>
-                        ) : (
-                          <span className="text-muted-foreground text-sm">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {position.department ? (
-                          <Badge variant="outline">{position.department.name}</Badge>
-                        ) : (
-                          <span className="text-muted-foreground text-sm">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <span className="text-sm text-muted-foreground">
-                          {position.permissions?.length ?? 0} permissions
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline">
-                          <Users className="h-3 w-3 mr-1" />
-                          {position._count?.users ?? 0}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={position.isActive ? "default" : "secondary"}>
-                          {position.isActive ? "Active" : "Inactive"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex gap-2">
-                          <Button variant="outline" size="sm" onClick={() => openEdit(position)}>
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="text-destructive hover:text-destructive"
-                            onClick={() => setDeletingPosition(position)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-
-          {/* Mobile Cards */}
-          <div className="block lg:hidden space-y-4 max-h-[55vh] overflow-y-auto">
-            {positions.length === 0 ? (
-              <div className="text-center py-8">
-                <Briefcase className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <p className="text-muted-foreground">No positions yet. Create one to get started.</p>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {filteredPositions.map((pos) => (
+          <Card key={pos.id} className="hover:shadow-md transition-shadow group relative">
+            <CardHeader className="pb-3">
+              <div className="flex justify-between items-start">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+                    <Briefcase className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <CardTitle className="text-base">{pos.title}</CardTitle>
+                    <CardDescription className="text-xs uppercase tracking-wider font-semibold">
+                      {departments.find(d => d.id === pos.departmentId)?.name || "No Department"}
+                    </CardDescription>
+                  </div>
+                </div>
+                <Badge variant={pos.isActive ? "secondary" : "outline"}>
+                  {pos.isActive ? "Active" : "Inactive"}
+                </Badge>
               </div>
-            ) : (
-              positions.map((position) => (
-                <Card key={position.id}>
-                  <CardContent className="p-4 space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="font-semibold">{position.title}</p>
-                        <div className="flex flex-wrap gap-1 mt-1">
-                          {position.role && <Badge variant="secondary">{position.role.label}</Badge>}
-                          {position.department && <Badge variant="outline">{position.department.name}</Badge>}
-                          <Badge variant={position.isActive ? "default" : "secondary"}>
-                            {position.isActive ? "Active" : "Inactive"}
-                          </Badge>
-                        </div>
-                      </div>
-                    </div>
-                    {position.description && (
-                      <p className="text-sm text-muted-foreground line-clamp-2">{position.description}</p>
-                    )}
-                    <div className="flex items-center justify-between pt-2 border-t">
-                      <div className="flex gap-3 text-sm text-muted-foreground">
-                        <span className="flex items-center gap-1">
-                          <Users className="h-3 w-3" /> {position._count?.users ?? 0} users
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <ShieldCheck className="h-3 w-3" /> {position.permissions?.length ?? 0} perms
-                        </span>
-                      </div>
-                      <div className="flex gap-2">
-                        <Button variant="outline" size="sm" onClick={() => openEdit(position)}>
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="text-destructive hover:text-destructive"
-                          onClick={() => setDeletingPosition(position)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))
-            )}
-          </div>
-        </CardContent>
-      </Card>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground line-clamp-2 mb-4 h-10">
+                {pos.description || "No description provided."}
+              </p>
+              <div className="flex items-center justify-between mt-auto pt-2">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  {pos.permissions.length} permissions
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleOpenEdit(pos)}>
+                    <Edit className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-8 w-8 text-destructive" 
+                    onClick={() => {
+                      if (confirm(`Delete position "${pos.title}"?`)) {
+                        deletePosition.mutate(pos.id)
+                      }
+                    }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
 
-      {/* Add position sheet */}
-      <Sheet open={showCreate} onOpenChange={setShowCreate}>
+      <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
         <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-2xl">
-          <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>Add New Position</SheetTitle>
-            <SheetDescription>Define the job title, role family, and exact permissions.</SheetDescription>
+          <SheetHeader className="px-6 py-5 border-b">
+            <SheetTitle>{editingPosition ? "Edit Position" : "Create Position"}</SheetTitle>
+            <SheetDescription>Define the role, department, and custom permissions for this title.</SheetDescription>
           </SheetHeader>
-          <form onSubmit={handleCreate} className="flex flex-1 flex-col overflow-hidden">
-            <div className="flex-1 overflow-y-auto px-6 py-5">
-              <PositionForm
-                form={createForm}
-                departments={departments}
-                roles={roles}
-                allPermissions={allPermissions}
-                onChange={patchCreateForm}
-                onPermissionChange={toggleCreatePerm}
-              />
-            </div>
-            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
-              <Button type="button" variant="outline" className="flex-1" onClick={() => setShowCreate(false)}>
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                className="flex-1"
-                disabled={createMutation.isPending || !createForm.title}
-              >
-                {createMutation.isPending ? "Creating…" : "Create position"}
-              </Button>
-            </div>
-          </form>
-        </SheetContent>
-      </Sheet>
 
-      {/* Edit position sheet */}
-      <Sheet open={!!editingPosition} onOpenChange={(open) => { if (!open) setEditingPosition(null) }}>
-        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-2xl">
-          <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>Edit Position</SheetTitle>
-            <SheetDescription>Update role, department, and permissions for this position.</SheetDescription>
-          </SheetHeader>
-          {editingPosition && (
-            <form onSubmit={handleUpdate} className="flex flex-1 flex-col overflow-hidden">
-              <div className="flex-1 overflow-y-auto px-6 py-5">
-                <PositionForm
-                  form={editForm}
-                  departments={departments}
-                  roles={roles}
-                  allPermissions={allPermissions}
-                  onChange={patchEditForm}
-                  onPermissionChange={toggleEditPerm}
-                  isEdit
+          <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="pos-title">Job Title *</Label>
+                <Input 
+                  id="pos-title" 
+                  value={formData.title} 
+                  onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
+                  placeholder="e.g. Senior Software Engineer"
                 />
               </div>
-              <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
-                <Button type="button" variant="outline" className="flex-1" onClick={() => setEditingPosition(null)}>
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  className="flex-1"
-                  disabled={updateMutation.isPending || !editForm.title}
-                >
-                  {updateMutation.isPending ? "Saving…" : "Save changes"}
-                </Button>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Department</Label>
+                  <Select 
+                    value={formData.departmentId} 
+                    onValueChange={(v) => setFormData(prev => ({ ...prev, departmentId: v }))}
+                  >
+                    <SelectTrigger><SelectValue placeholder="Select dept..." /></SelectTrigger>
+                    <SelectContent>
+                      {departments.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                   <Label>Status</Label>
+                   <div className="flex items-center gap-2 h-10 px-3 rounded-md border border-input bg-surface-sunken">
+                      <Switch 
+                        checked={formData.isActive}
+                        onCheckedChange={(v) => setFormData(prev => ({ ...prev, isActive: v }))}
+                      />
+                      <span className="text-xs font-medium">{formData.isActive ? "Active" : "Inactive"}</span>
+                   </div>
+                </div>
               </div>
-            </form>
-          )}
+
+              <div className="space-y-2">
+                <Label htmlFor="pos-desc">Description</Label>
+                <Textarea 
+                  id="pos-desc" 
+                  value={formData.description} 
+                  onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
+                  rows={3}
+                  className="resize-none"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <Label>Custom Permissions</Label>
+              <p className="text-[11px] text-muted-foreground bg-muted/50 p-2 rounded border border-border/50">
+                Position permissions are merged with the base role permissions. Any permission selected here will be granted to all employees in this position.
+              </p>
+              <PermissionMatrix 
+                allPermissions={allPermissions}
+                selectedIds={formData.selectedPermissionIds}
+                onChange={(id, checked) => {
+                  setFormData(prev => {
+                    const next = new Set(prev.selectedPermissionIds)
+                    checked ? next.add(id) : next.delete(id)
+                    return { ...prev, selectedPermissionIds: next }
+                  })
+                }}
+              />
+            </div>
+          </div>
+
+          <SheetFooter className="px-6 py-4 border-t bg-muted/20">
+            <Button variant="outline" onClick={() => setIsSheetOpen(false)} disabled={createPosition.isPending || updatePosition.isPending}>Cancel</Button>
+            <Button onClick={handleSubmit} disabled={createPosition.isPending || updatePosition.isPending}>
+              {(createPosition.isPending || updatePosition.isPending) && <RefreshCw className="h-4 w-4 mr-2 animate-spin" />}
+              {editingPosition ? "Update Position" : "Create Position"}
+            </Button>
+          </SheetFooter>
         </SheetContent>
       </Sheet>
-
-      {/* Delete Confirmation */}
-      <AlertDialog open={!!deletingPosition} onOpenChange={(v) => !v && setDeletingPosition(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete "{deletingPosition?.title}"?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This cannot be undone. Users assigned this position will lose their position-level permissions
-              and fall back to their role's permissions.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={handleDelete}
-            >
-              {deleteMutation.isPending ? (
-                <><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Deleting…</>
-              ) : "Delete Position"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   )
 }

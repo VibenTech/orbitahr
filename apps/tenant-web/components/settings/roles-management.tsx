@@ -1,13 +1,11 @@
 "use client"
 
 import { useState, useMemo, useEffect } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Switch } from "@/components/ui/switch"
 import {
   Sheet,
   SheetContent,
@@ -16,39 +14,37 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { ShieldCheck, Plus, Pencil, Trash2, Users, Lock, Briefcase, AlertTriangle } from "lucide-react"
+  Plus,
+  Search,
+  Edit,
+  Trash2,
+  ShieldCheck,
+  ChevronDown,
+  ChevronRight,
+  Shield,
+  RefreshCw,
+} from "lucide-react"
+import { useRoles, useUpdateRole, usePermissions } from "@/lib/hooks/use-settings"
 import { toast } from "sonner"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import type { Role, Permission } from "@/lib/api"
-import {
-  useRoles,
-  usePermissions,
-  usePositions,
-  useCreateRole,
-  useUpdateRole,
-  useUpdateRolePermissions,
-  useDeleteRole,
-} from "@/lib/hooks/use-settings"
-import { z } from "zod"
-import { requiredText, validateForm, LIMITS } from "@/lib/validation/limits"
+import { Badge } from "@/components/ui/badge"
+import { Checkbox } from "@/components/ui/checkbox"
 
-const roleCreateSchema = z.object({
-  name: requiredText("Internal name", LIMITS.TINY).regex(/^[A-Z0-9_]+$/, "Internal name must be uppercase alphanumeric with underscores"),
-  label: requiredText("Display name", LIMITS.NAME),
-})
+interface Permission {
+  id: string
+  key: string
+  label: string
+  group: string
+}
 
-const roleEditSchema = z.object({
-  label: requiredText("Display name", LIMITS.NAME),
-})
+interface Role {
+  id: string
+  name: string
+  label: string
+  isSystem: boolean
+  version: number
+  userCount: number
+  permissions: Permission[]
+}
 
 // ── Permission Matrix ──────────────────────────────────────────────────────────
 
@@ -60,452 +56,247 @@ interface PermissionMatrixProps {
 }
 
 function PermissionMatrix({ allPermissions, selectedIds, onChange, disabled }: PermissionMatrixProps) {
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
+  const [search, setSearch] = useState("")
+
   const groups = useMemo(() => {
     const map = new Map<string, Permission[]>()
     for (const p of allPermissions) {
+      if (search && !p.label.toLowerCase().includes(search.toLowerCase()) && !p.group.toLowerCase().includes(search.toLowerCase())) {
+        continue
+      }
       const list = map.get(p.group) ?? []
       list.push(p)
       map.set(p.group, list)
     }
     return map
-  }, [allPermissions])
+  }, [allPermissions, search])
+
+  const toggleGroup = (group: string) => {
+    setExpandedGroups(prev => {
+      const next = new Set(prev)
+      next.has(group) ? next.delete(group) : next.add(group)
+      return next
+    })
+  }
+
+  const toggleAllInGroup = (group: string, perms: Permission[]) => {
+    const allSelected = perms.every(p => selectedIds.has(p.id))
+    for (const p of perms) {
+      onChange(p.id, !allSelected)
+    }
+  }
+
+  useEffect(() => {
+    if (search && groups.size > 0) {
+      setExpandedGroups(new Set(groups.keys()))
+    }
+  }, [search, groups])
 
   return (
-    <div className="space-y-4 pr-1">
-      {Array.from(groups.entries()).map(([group, perms]) => (
-        <div key={group}>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">{group}</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {perms.map((p) => (
-              <label
-                key={p.id}
-                className="flex items-center gap-2 text-sm cursor-pointer select-none"
+    <div className="space-y-4">
+      <div className="sticky top-0 bg-background pt-1 pb-3 z-10">
+        <Input 
+          placeholder="Search permissions..." 
+          value={search} 
+          onChange={(e) => setSearch(e.target.value)}
+          className="h-9 text-sm"
+        />
+      </div>
+
+      <div className="space-y-3 pr-1">
+        {Array.from(groups.entries()).map(([group, perms]) => {
+          const isExpanded = expandedGroups.has(group)
+          const selectedInGroup = perms.filter(p => selectedIds.has(p.id)).length
+          const isAllSelected = selectedInGroup === perms.length && perms.length > 0
+
+          return (
+            <div key={group} className="rounded-lg border border-border bg-surface-sunken overflow-hidden">
+              <div 
+                className="flex items-center justify-between px-3 py-2 cursor-pointer hover:bg-accent/50 transition-colors"
+                onClick={() => toggleGroup(group)}
               >
-                <Checkbox
-                  checked={selectedIds.has(p.id)}
-                  onCheckedChange={(v) => onChange(p.id, Boolean(v))}
+                <div className="flex items-center gap-2">
+                  {isExpanded ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+                  <span className="text-xs font-bold uppercase tracking-wider text-foreground">{group}</span>
+                  <Badge variant="secondary" className="text-[10px] h-4 px-1">{selectedInGroup}/{perms.length}</Badge>
+                </div>
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  className="h-6 px-2 text-[10px]"
+                  onClick={(e) => { e.stopPropagation(); toggleAllInGroup(group, perms) }}
                   disabled={disabled}
-                />
-                {p.label}
-              </label>
-            ))}
-          </div>
-        </div>
-      ))}
+                >
+                  {isAllSelected ? "Deselect All" : "Select All"}
+                </Button>
+              </div>
+              
+              {isExpanded && (
+                <div className="px-4 py-3 bg-background grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 border-t border-border">
+                  {perms.map((p) => (
+                    <label
+                      key={p.id}
+                      className="flex items-center gap-2 text-sm cursor-pointer select-none group"
+                    >
+                      <Checkbox
+                        checked={selectedIds.has(p.id)}
+                        onCheckedChange={(v) => onChange(p.id, Boolean(v))}
+                        disabled={disabled}
+                      />
+                      <span className="group-hover:text-primary transition-colors">{p.label}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        })}
+        {groups.size === 0 && (
+          <p className="text-center py-8 text-sm text-muted-foreground">No matching permissions found.</p>
+        )}
+      </div>
     </div>
   )
 }
 
-// ── Create Role Sheet ──────────────────────────────────────────────────────────
-
-interface CreateRoleDialogProps {
-  open: boolean
-  onClose: () => void
-  allPermissions: Permission[]
-}
-
-function CreateRoleDialog({ open, onClose, allPermissions }: CreateRoleDialogProps) {
-  const [name, setName] = useState("")
-  const [label, setLabel] = useState("")
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
-  const { mutate: createRole, isPending } = useCreateRole()
-
-  const handlePermissionChange = (id: string, checked: boolean) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev)
-      checked ? next.add(id) : next.delete(id)
-      return next
-    })
-  }
-
-  const handleSubmit = () => {
-    const validation = validateForm(roleCreateSchema, { name, label })
-    if (!validation.success) {
-      toast.error(validation.firstError || "Validation error")
-      return
-    }
-    
-    createRole(
-      { name: name.trim(), label: label.trim(), permissionIds: Array.from(selectedIds) },
-      {
-        onSuccess: () => {
-          setName("")
-          setLabel("")
-          setSelectedIds(new Set())
-          onClose()
-        },
-      },
-    )
-  }
-
-  return (
-    <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
-      <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-2xl">
-        <SheetHeader className="shrink-0 border-b px-6 py-5">
-          <SheetTitle>Create New Role</SheetTitle>
-          <SheetDescription>Define the role and select which permissions it grants.</SheetDescription>
-        </SheetHeader>
-        <div className="flex flex-1 flex-col overflow-hidden">
-          <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label htmlFor="role-name">Internal name</Label>
-                <Input
-                  id="role-name"
-                  placeholder="SALES_REP"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">Uppercase, no spaces (auto-formatted)</p>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="role-label">Display name</Label>
-                <Input
-                  id="role-label"
-                  placeholder="Sales Rep"
-                  value={label}
-                  onChange={(e) => setLabel(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label>Permissions</Label>
-              <ScrollArea className="h-[min(360px,50vh)] rounded-md border">
-                <div className="p-3">
-                  <PermissionMatrix
-                    allPermissions={allPermissions}
-                    selectedIds={selectedIds}
-                    onChange={handlePermissionChange}
-                  />
-                </div>
-              </ScrollArea>
-            </div>
-          </div>
-          <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
-            <Button variant="outline" className="flex-1" onClick={onClose} disabled={isPending}>
-              Cancel
-            </Button>
-            <Button className="flex-1" onClick={handleSubmit} disabled={isPending || !name.trim() || !label.trim()}>
-              {isPending ? "Creating…" : "Create role"}
-            </Button>
-          </div>
-        </div>
-      </SheetContent>
-    </Sheet>
-  )
-}
-
-// ── Edit Permissions Sheet ─────────────────────────────────────────────────────
-
-interface EditPermissionsDialogProps {
-  role: Role | null
-  onClose: () => void
-  allPermissions: Permission[]
-}
-
-function EditPermissionsDialog({ role, onClose, allPermissions }: EditPermissionsDialogProps) {
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
-  const [label, setLabel] = useState("")
-
-  // Sync state whenever a different role is opened for editing.
-  // useState initializer only runs once on mount (when role is null), so we
-  // need an effect to repopulate when the prop changes.
-  useEffect(() => {
-    if (role) {
-      setSelectedIds(new Set(role.permissions.map((p) => p.id)))
-      setLabel(role.label)
-    }
-  }, [role])
-
-  const { mutate: updatePerms, isPending: savingPerms } = useUpdateRolePermissions()
-  const { mutate: updateLabel, isPending: savingLabel } = useUpdateRole()
-  const isPending = savingPerms || savingLabel
-
-  // Reset when role changes
-  const handlePermissionChange = (id: string, checked: boolean) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev)
-      checked ? next.add(id) : next.delete(id)
-      return next
-    })
-  }
-
-  const handleSave = () => {
-    if (!role) return
-
-    const validation = validateForm(roleEditSchema, { label })
-    if (!validation.success) {
-      toast.error(validation.firstError || "Validation error")
-      return
-    }
-
-    const permsChanged = !(
-      selectedIds.size === role.permissions.length &&
-      role.permissions.every((p) => selectedIds.has(p.id))
-    )
-    const labelChanged = label.trim() !== role.label
-
-    if (!permsChanged && !labelChanged) {
-      onClose()
-      return
-    }
-
-    let pending = (permsChanged ? 1 : 0) + (labelChanged ? 1 : 0)
-    let hasError = false
-
-    const onDone = (error?: boolean) => {
-      if (error) hasError = true
-      if (--pending === 0) {
-        if (!hasError) {
-          toast.success('Role saved successfully!')
-          onClose()
-        }
-      }
-    }
-
-    if (permsChanged) {
-      updatePerms(
-        { id: role.id, permissionIds: Array.from(selectedIds) },
-        { onSuccess: () => onDone(), onError: () => onDone(true) },
-      )
-    }
-    if (labelChanged) {
-      updateLabel(
-        { id: role.id, label: label.trim() },
-        { onSuccess: () => onDone(), onError: () => onDone(true) },
-      )
-    }
-  }
-
-  return (
-    <Sheet open={!!role} onOpenChange={(v) => !v && onClose()}>
-      <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-2xl">
-        {role && (
-          <>
-            <SheetHeader className="shrink-0 border-b px-6 py-5">
-              <SheetTitle className="flex flex-wrap items-center gap-2">
-                <ShieldCheck className="h-4 w-4" />
-                Edit &quot;{role.label}&quot;
-                {role.isSystem && <Badge variant="secondary" className="text-xs">System</Badge>}
-              </SheetTitle>
-              <SheetDescription>
-                Change display name or adjust which permissions this role grants.
-              </SheetDescription>
-            </SheetHeader>
-            <div className="flex flex-1 flex-col overflow-hidden">
-              <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
-                <div className="space-y-1">
-                  <Label htmlFor="edit-label">Display name</Label>
-                  <Input id="edit-label" value={label} onChange={(e) => setLabel(e.target.value)} />
-                </div>
-                <div className="space-y-2">
-                  <Label>Permissions</Label>
-                  <ScrollArea className="h-[min(360px,50vh)] rounded-md border">
-                    <div className="p-3">
-                      <PermissionMatrix
-                        allPermissions={allPermissions}
-                        selectedIds={selectedIds}
-                        onChange={handlePermissionChange}
-                      />
-                    </div>
-                  </ScrollArea>
-                </div>
-              </div>
-              <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
-                <Button variant="outline" className="flex-1" onClick={onClose} disabled={isPending}>
-                  Cancel
-                </Button>
-                <Button className="flex-1" onClick={handleSave} disabled={isPending || !label.trim()}>
-                  {isPending ? "Saving…" : "Save changes"}
-                </Button>
-              </div>
-            </div>
-          </>
-        )}
-      </SheetContent>
-    </Sheet>
-  )
-}
-
-// ── Main Component ─────────────────────────────────────────────────────────────
+// ── Main Component ────────────────────────────────────────────────────────────
 
 export function RolesManagement() {
-  const { data: roles = [], isLoading: rolesLoading } = useRoles()
-  const { data: allPermissions = [], isLoading: permsLoading } = usePermissions()
-  const { data: positions = [] } = usePositions()
-  const { mutate: deleteRole, isPending: deleting } = useDeleteRole()
+  const { data: roles = [], isLoading } = useRoles()
+  const { data: allPermissions = [] } = usePermissions()
+  const updateRole = useUpdateRole()
+  
+  const [searchTerm, setSearchTerm] = useState("")
+  const [editingRole, setEditingPosition] = useState<Role | null>(null)
+  const [isSheetOpen, setIsSheetOpen] = useState(false)
+  const [editLabel, setEditLabel] = useState("")
 
-  const positionsByRole = useMemo(() => {
-    const map = new Map<string, typeof positions>()
-    for (const p of positions) {
-      if (p.roleId) {
-        const list = map.get(p.roleId) ?? []
-        list.push(p)
-        map.set(p.roleId, list)
-      }
+  const filteredRoles = roles.filter(r => 
+    r.label.toLowerCase().includes(searchTerm.toLowerCase()) || 
+    r.name.toLowerCase().includes(searchTerm.toLowerCase())
+  )
+
+  const handleOpenEdit = (role: Role) => {
+    setEditingPosition(role)
+    setEditLabel(role.label)
+    setIsSheetOpen(true)
+  }
+
+  const handleSave = async () => {
+    if (!editingRole) return
+    if (!editLabel.trim()) {
+      toast.error("Label is required")
+      return
     }
-    return map
-  }, [positions])
 
-  const [createOpen, setCreateOpen] = useState(false)
-  const [editingRole, setEditingRole] = useState<Role | null>(null)
-  const [deletingRole, setDeletingRole] = useState<Role | null>(null)
-
-  const loading = rolesLoading || permsLoading
-
-  if (loading) {
-    return (
-      <Card>
-        <CardHeader>
-          <Skeleton className="h-6 w-40" />
-          <Skeleton className="h-4 w-64" />
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-20 w-full" />)}
-        </CardContent>
-      </Card>
-    )
+    try {
+      await updateRole.mutateAsync({ 
+        id: editingRole.id, 
+        label: editLabel.trim(), 
+        version: editingRole.version 
+      })
+      toast.success("Role updated")
+      setIsSheetOpen(false)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Update failed")
+    }
   }
 
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardHeader className="flex flex-row items-start justify-between">
-          <div>
-            <CardTitle>Roles & Permissions</CardTitle>
-            <CardDescription>
-              Manage what each role can do. System roles cannot be deleted — only their permissions can change.
-            </CardDescription>
-          </div>
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4 mr-1" />
-            New Role
-          </Button>
-        </CardHeader>
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input 
+            placeholder="Search roles..." 
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+        <p className="text-xs text-muted-foreground bg-muted px-3 py-1.5 rounded-full border border-border">
+          <Shield className="h-3 w-3 inline mr-1" /> System roles cannot be deleted
+        </p>
+      </div>
 
-        <CardContent className="space-y-3 max-h-[60vh] overflow-y-auto">
-          {roles.map((role) => (
-            <div
-              key={role.id}
-              className="flex items-start justify-between gap-4 p-4 rounded-lg border bg-card"
-            >
-              <div className="flex-1 min-w-0 space-y-2">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-medium">{role.label}</span>
-                  <Badge variant="outline" className="font-mono text-xs">{role.name}</Badge>
-                  {role.isSystem && (
-                    <Badge variant="secondary" className="text-xs gap-1">
-                      <Lock className="h-3 w-3" />
-                      System
-                    </Badge>
-                  )}
-                  <span className="text-xs text-muted-foreground flex items-center gap-1">
-                    <Users className="h-3 w-3" />
-                    {role.userCount} {role.userCount === 1 ? "user" : "users"}
-                  </span>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {filteredRoles.map((role) => (
+          <Card key={role.id} className="hover:shadow-md transition-shadow group">
+            <CardHeader className="pb-3">
+              <div className="flex justify-between items-start">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+                    <ShieldCheck className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <CardTitle className="text-base">{role.label}</CardTitle>
+                    <CardDescription className="text-xs font-mono uppercase">{role.name}</CardDescription>
+                  </div>
                 </div>
-
-                {/* Positions under this role */}
-                {(() => {
-                  const rolePositions = positionsByRole.get(role.id) ?? []
-                  return rolePositions.length > 0 ? (
-                    <div className="flex flex-wrap gap-1">
-                      <span className="text-xs text-muted-foreground flex items-center gap-1 mr-1">
-                        <Briefcase className="h-3 w-3" /> Positions:
-                      </span>
-                      {rolePositions.map((p) => (
-                        <Badge key={p.id} variant="outline" className="text-xs">
-                          {p.title}
-                          <span className="ml-1 text-muted-foreground">({p.permissions?.length ?? 0})</span>
-                        </Badge>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-muted-foreground italic">No positions assigned to this role yet</p>
-                  )
-                })()}
-
-                {/* Fallback permissions */}
-                <div className="flex flex-wrap gap-1">
-                  <span className="text-xs text-muted-foreground mr-1">Fallback permissions:</span>
-                  {role.permissions.length === 0 ? (
-                    <span className="text-xs text-muted-foreground italic">none</span>
-                  ) : (
-                    role.permissions.slice(0, 4).map((p) => (
-                      <Badge key={p.id} variant="secondary" className="text-xs font-mono">{p.key}</Badge>
-                    ))
-                  )}
-                  {role.permissions.length > 4 && (
-                    <Badge variant="secondary" className="text-xs">+{role.permissions.length - 4} more</Badge>
-                  )}
-                </div>
+                {role.isSystem && (
+                  <Badge variant="outline" className="text-[9px] uppercase tracking-tighter">System</Badge>
+                )}
               </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setEditingRole(role)}
-                >
-                  <Pencil className="h-3 w-3 mr-1" />
-                  Edit
-                </Button>
-                {!role.isSystem && (() => {
-                  const hasPositions = (positionsByRole.get(role.id)?.length ?? 0) > 0
-                  return (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="text-destructive hover:text-destructive"
-                      onClick={() => setDeletingRole(role)}
-                      disabled={deleting || hasPositions}
-                      title={hasPositions ? "Unlink all positions from this role before deleting" : undefined}
-                    >
-                      {hasPositions ? <AlertTriangle className="h-3 w-3" /> : <Trash2 className="h-3 w-3" />}
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                 <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">Permissions Granted</span>
+                    <span className="font-bold">{role.permissions.length}</span>
+                 </div>
+                 <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">Assigned Users</span>
+                    <span className="font-bold">{role.userCount}</span>
+                 </div>
+                 <div className="pt-2">
+                    <Button variant="outline" size="sm" className="w-full gap-2" onClick={() => handleOpenEdit(role)}>
+                       <Edit className="h-3.5 w-3.5" /> Manage Role
                     </Button>
-                  )
-                })()}
+                 </div>
               </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-2xl">
+          <SheetHeader className="px-6 py-5 border-b">
+            <SheetTitle>Edit Role: {editingRole?.name}</SheetTitle>
+            <SheetDescription>Update the display label and review active permissions for this role.</SheetDescription>
+          </SheetHeader>
+
+          <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+            <div className="space-y-2">
+              <Label htmlFor="role-label">Display Label *</Label>
+              <Input id="role-label" value={editLabel} onChange={(e) => setEditLabel(e.target.value)} />
+              <p className="text-[10px] text-muted-foreground">This name is shown across the HRMS interface.</p>
             </div>
-          ))}
-        </CardContent>
-      </Card>
 
-      <CreateRoleDialog
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        allPermissions={allPermissions}
-      />
+            <div className="space-y-4">
+              <Label>Granted Permissions</Label>
+              <p className="text-[11px] text-muted-foreground bg-muted/50 p-2 rounded border border-border/50">
+                System role permissions are managed at the infrastructure level and cannot be modified here. These are the effective grants for all users with this role.
+              </p>
+              <PermissionMatrix 
+                allPermissions={allPermissions}
+                selectedIds={new Set(editingRole?.permissions.map(p => p.id) || [])}
+                onChange={() => {}}
+                disabled
+              />
+            </div>
+          </div>
 
-      <EditPermissionsDialog
-        role={editingRole}
-        onClose={() => setEditingRole(null)}
-        allPermissions={allPermissions}
-      />
-
-      <AlertDialog open={!!deletingRole} onOpenChange={(v) => !v && setDeletingRole(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete "{deletingRole?.label}"?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This action cannot be undone. Users assigned this role will lose their access.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => {
-                if (deletingRole) {
-                  deleteRole(deletingRole.id, { onSuccess: () => setDeletingRole(null) })
-                }
-              }}
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+          <div className="px-6 py-4 border-t bg-muted/20 flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setIsSheetOpen(false)}>Cancel</Button>
+            <Button onClick={handleSave} disabled={updateRole.isPending}>
+              {updateRole.isPending && <RefreshCw className="h-4 w-4 mr-2 animate-spin" />}
+              Save Changes
+            </Button>
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }

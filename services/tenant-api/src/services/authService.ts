@@ -36,8 +36,9 @@ function addMinutes(date: Date, minutes: number): Date {
 
 // Position permissions are the specific grant for a job title.
 // Role permissions are the fallback baseline when the user has no position assigned.
+// Now merged to ensure full coverage (Union).
 function resolvePermissions(positionPerms: string[], rolePerms: string[]): string[] {
-  return positionPerms.length > 0 ? positionPerms : rolePerms;
+  return Array.from(new Set([...positionPerms, ...rolePerms]));
 }
 
 export class AuthService {

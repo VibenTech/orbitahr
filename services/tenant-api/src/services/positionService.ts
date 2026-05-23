@@ -17,6 +17,7 @@ export interface UpdatePositionData {
   roleId?: string | null;
   isActive?: boolean;
   permissionIds?: string[];
+  version?: number;
 }
 
 export interface PositionFilters {
@@ -104,6 +105,10 @@ export class PositionService {
     const existing = await db.position.findUnique({ where: { id: positionId } });
     if (!existing) return { success: false, message: 'Position not found' };
 
+    if (data.version !== undefined && existing.version !== data.version) {
+      return { success: false, message: 'Conflict: Position was modified by another user' } as any;
+    }
+
     if (data.title && data.title !== existing.title) {
       const conflict = await db.position.findFirst({ where: { title: { equals: data.title, mode: 'insensitive' }, id: { not: positionId } } });
       if (conflict) return { success: false, message: 'Position with this title already exists' };
@@ -115,6 +120,7 @@ export class PositionService {
       ...(data.departmentId !== undefined && { departmentId: data.departmentId }),
       ...(data.roleId !== undefined && { roleId: data.roleId }),
       ...(data.isActive !== undefined && { isActive: data.isActive }),
+      version: { increment: 1 },
     };
 
     if (data.permissionIds !== undefined) {

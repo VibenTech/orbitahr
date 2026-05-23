@@ -16,6 +16,7 @@ export interface CreateEmployeeData {
   firstName: string;
   lastName: string;
   role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
+  roleId?: string;
   departmentId?: string;
   positionId?: string;
   phone?: string;
@@ -38,6 +39,7 @@ export interface UpdateEmployeeData {
   lastName?: string;
   email?: string;
   role?: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
+  roleId?: string;
   departmentId?: string;
   positionId?: string;
   phone?: string;
@@ -105,15 +107,33 @@ export class EmployeeService {
     const plainPassword = data.password?.trim() || generateTempPassword();
     const hashedPassword = await bcrypt.hash(plainPassword, 12);
 
+    let roleEnum = data.role;
+    let roleId = data.roleId;
+
+    // Synchronize role enum and roleId model reference
+    if (roleId) {
+      const roleModel = await db.role.findUnique({ where: { id: roleId } });
+      if (roleModel) {
+        roleEnum = roleModel.name as any;
+      }
+    } else if (roleEnum) {
+      const roleModel = await db.role.findUnique({ where: { name: roleEnum } });
+      if (roleModel) {
+        roleId = roleModel.id;
+      }
+    }
+
     const user = await db.user.create({
       data: {
         email: data.email,
         password: hashedPassword,
         firstName: data.firstName,
         lastName: data.lastName,
-        role: data.role,
+        role: roleEnum,
+        roleId: roleId,
         departmentId: data.departmentId,
         positionId: data.positionId,
+// ... rest of data object
         phone: data.phone,
         address: data.address,
         city: data.city,
@@ -249,11 +269,27 @@ export class EmployeeService {
       }
     }
 
+    let roleEnum = data.role;
+    let roleId = data.roleId;
+
+    if (roleId) {
+      const roleModel = await db.role.findUnique({ where: { id: roleId } });
+      if (roleModel) {
+        roleEnum = roleModel.name as any;
+      }
+    } else if (roleEnum) {
+      const roleModel = await db.role.findUnique({ where: { name: roleEnum } });
+      if (roleModel) {
+        roleId = roleModel.id;
+      }
+    }
+
     const updateData: Prisma.UserUpdateInput = {
       ...(data.firstName !== undefined && { firstName: data.firstName }),
       ...(data.lastName !== undefined && { lastName: data.lastName }),
       ...(data.email !== undefined && { email: data.email }),
-      ...(data.role && { role: data.role }),
+      ...(roleEnum && { role: roleEnum }),
+      ...(roleId && { roleId: roleId }),
       ...(data.departmentId && { departmentId: data.departmentId }),
       ...(data.positionId && { positionId: data.positionId }),
       ...(data.phone !== undefined && { phone: data.phone }),

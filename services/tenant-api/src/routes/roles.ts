@@ -212,17 +212,32 @@ router.post('/', authenticateToken, requireAdmin, async (req: Request, res: Resp
 router.put('/:id', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
   try {
     const id = req.params['id'] as string;
-    const { label } = req.body as { label: string };
+    const { label, version } = req.body as { label: string; version?: number };
 
     if (!label) {
       res.status(400).json({ success: false, message: 'label is required' });
       return;
     }
 
+    const db = getDb(req);
+    const existing = await db.role.findUnique({ where: { id }, select: { version: true } });
+    if (!existing) {
+      res.status(404).json({ success: false, message: 'Role not found' });
+      return;
+    }
+
+    if (version !== undefined && existing.version !== version) {
+      res.status(409).json({ success: false, message: 'Conflict: Role was modified by another user' });
+      return;
+    }
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const role = await getDb(req).role.update({
+    const role = await db.role.update({
       where: { id },
-      data: { label: label.trim() },
+      data: { 
+        label: label.trim(),
+        version: { increment: 1 }
+      },
       include: {
         permissions: {
           include: { permission: { select: { id: true, key: true, label: true, group: true } } },
@@ -239,6 +254,7 @@ router.put('/:id', authenticateToken, requireAdmin, async (req: Request, res: Re
         name: role.name,
         label: role.label,
         isSystem: role.isSystem,
+        version: role.version,
         userCount: role._count.users,
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         permissions: role.permissions.map((rp: any) => rp.permission),

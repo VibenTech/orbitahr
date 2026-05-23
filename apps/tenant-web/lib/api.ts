@@ -232,6 +232,7 @@ export interface Position {
   departmentId?: string | null
   roleId?: string | null
   isActive: boolean
+  version: number
   createdAt: Date
   updatedAt: Date
   department?: {
@@ -288,6 +289,7 @@ export interface Role {
   name: string
   label: string
   isSystem: boolean
+  version: number
   userCount: number
   permissions: Permission[]
 }

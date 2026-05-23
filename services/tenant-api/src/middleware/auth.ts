@@ -92,8 +92,9 @@ export const authenticateToken = async (
 
     const positionPerms = user.position?.permissions.map((pp) => pp.permission.key) ?? [];
     const rolePerms = user.roleRef?.permissions.map((rp) => rp.permission.key) ?? [];
-    // Position permissions are the primary source; role is the fallback for users without a position
-    const allPermissions = positionPerms.length > 0 ? positionPerms : rolePerms;
+    
+    // Merge permissions from both Position and Role (Union)
+    const allPermissions = Array.from(new Set([...positionPerms, ...rolePerms]));
 
     req.user = {
       userId: user.id,

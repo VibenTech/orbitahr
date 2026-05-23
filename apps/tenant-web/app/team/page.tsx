@@ -7,12 +7,14 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Search, Users, Mail, Phone, RefreshCw, AlertTriangle } from "lucide-react"
+import { Search, Mail, Phone, RefreshCw, AlertTriangle, Network, Users as UsersIcon } from "lucide-react"
 import { useUser } from "@/lib/stores/auth-store"
 import { useTeamMembers, useEmployees, useEmployeeManagers } from "@/lib/hooks/use-employees"
 import { ListPageSkeleton } from "@/components/ui/skeletons"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { OrgChart } from "@/components/team/org-chart"
 
 function TeamContent() {
   const user = useUser()
@@ -92,180 +94,128 @@ function TeamContent() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">My Team</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Team & Hierarchy</h1>
           <p className="text-muted-foreground mt-1">
-            {teamMembers.length} assigned employee{teamMembers.length !== 1 ? "s" : ""}
+            Manage your direct reports and view the organization structure.
           </p>
         </div>
       </div>
 
-      {canSelectAssignee && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">View Assigned Employees By Lead</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="max-w-md space-y-2">
-              <p className="text-sm text-muted-foreground">
-                Select a manager, HR, or admin to view the employees assigned to them.
-              </p>
+      <Tabs defaultValue="list" className="space-y-6">
+        <TabsList className="grid w-full sm:w-[400px] grid-cols-2">
+          <TabsTrigger value="list" className="flex items-center gap-2">
+             <UsersIcon className="h-4 w-4" />
+             My Team
+          </TabsTrigger>
+          <TabsTrigger value="org-chart" className="flex items-center gap-2">
+             <Network className="h-4 w-4" />
+             Org Chart
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="list" className="space-y-6">
+          <div className="flex flex-col md:flex-row gap-4">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search team members..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+            {canSelectAssignee && (
               <Select value={selectedAssigneeId} onValueChange={setSelectedAssigneeId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select lead" />
+                <SelectTrigger className="w-full md:w-[280px]">
+                  <SelectValue placeholder="View team of..." />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="me">My Assignments</SelectItem>
-                  {assignableLeads.map((lead) => (
+                  <SelectItem value="me">My Team</SelectItem>
+                  {assignableLeads.map((lead: any) => (
                     <SelectItem key={lead.id} value={lead.id}>
-                      {lead.firstName} {lead.lastName} ({lead.role})
+                      Team: {lead.firstName} {lead.lastName}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+            )}
+          </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Members</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{teamMembers.length}</div>
-            <p className="text-xs text-muted-foreground">Assigned employees</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active</CardTitle>
-            <Users className="h-4 w-4 text-green-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-green-600">
-              {teamMembers.filter((m: any) => m.isActive).length}
-            </div>
-            <p className="text-xs text-muted-foreground">Currently active</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Departments</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {new Set(teamMembers.map((m: any) => m.department?.id).filter(Boolean)).size}
-            </div>
-            <p className="text-xs text-muted-foreground">Across departments</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Search */}
-      <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          placeholder="Search team members..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="pl-10"
-        />
-      </div>
-
-      {/* Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5 text-primary" />
-            Team Members
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {filtered.length === 0 ? (
-            <div className="text-center py-12">
-              <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-              <h3 className="text-lg font-semibold mb-2">
-                {teamMembers.length === 0 ? "No team members assigned" : "No results found"}
-              </h3>
-              <p className="text-muted-foreground">
-                {teamMembers.length === 0
-                  ? "Employees will appear here once they are assigned to you."
-                  : "Try a different search term."}
-              </p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Role</TableHead>
-                    <TableHead>Department</TableHead>
-                    <TableHead>Position</TableHead>
-                    <TableHead>Contact</TableHead>
-                    <TableHead>Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filtered.map((member: any) => (
-                    <TableRow key={member.id}>
-                      <TableCell>
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                            <span className="text-xs font-semibold text-primary">
-                              {member.firstName?.[0]}{member.lastName?.[0]}
-                            </span>
-                          </div>
-                          <div>
-                            <div className="font-medium">{member.firstName} {member.lastName}</div>
-                            <div className="text-sm text-muted-foreground">{member.email}</div>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>{getRoleBadge(member.role)}</TableCell>
-                      <TableCell>
-                        <span className="text-sm">{member.department?.name || "—"}</span>
-                      </TableCell>
-                      <TableCell>
-                        <span className="text-sm">{member.position?.title || "—"}</span>
-                      </TableCell>
-                      <TableCell>
-                        <div className="space-y-1">
-                          {member.email && (
-                            <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                              <Mail className="h-3 w-3" />
-                              {member.email}
+          <Card>
+            <CardHeader className="pb-3 border-b">
+              <CardTitle className="text-base">Team Roster</CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              {filtered.length === 0 ? (
+                <div className="p-12 text-center text-muted-foreground">
+                  No team members found.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead className="w-[300px]">Employee</TableHead>
+                        <TableHead>Department & Position</TableHead>
+                        <TableHead>Role</TableHead>
+                        <TableHead className="text-right">Contact</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filtered.map((m: any) => (
+                        <TableRow key={m.id}>
+                          <TableCell>
+                            <div className="flex items-center gap-3">
+                              <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">
+                                {m.firstName[0]}{m.lastName[0]}
+                              </div>
+                              <div className="flex flex-col">
+                                <span className="font-medium">{m.firstName} {m.lastName}</span>
+                                <span className="text-xs text-muted-foreground">ID: {m.id.slice(0, 8)}</span>
+                              </div>
                             </div>
-                          )}
-                          {member.phone && (
-                            <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                              <Phone className="h-3 w-3" />
-                              {member.phone}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex flex-col">
+                              <span className="text-sm">{m.department?.name || "—"}</span>
+                              <span className="text-xs text-muted-foreground">{m.position?.title || "—"}</span>
                             </div>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          className={member.isActive
-                            ? "bg-green-100 text-green-800"
-                            : "bg-gray-100 text-gray-600"}
-                        >
-                          {member.isActive ? "Active" : "Inactive"}
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                          </TableCell>
+                          <TableCell>
+                            {getRoleBadge(m.role)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-2">
+                              {m.email && (
+                                <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
+                                  <a href={`mailto:${m.email}`} title={m.email}>
+                                    <Mail className="h-4 w-4" />
+                                  </a>
+                                </Button>
+                              )}
+                              {m.phoneNumber && (
+                                <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
+                                  <a href={`tel:${m.phoneNumber}`} title={m.phoneNumber}>
+                                    <Phone className="h-4 w-4" />
+                                  </a>
+                                </Button>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="org-chart">
+           <OrgChart />
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

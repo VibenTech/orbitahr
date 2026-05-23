@@ -269,6 +269,7 @@ export function useUpdatePosition() {
         roleId?: string | null
         permissionIds?: string[]
         isActive?: boolean
+        version?: number
       }
     }) => {
       const response = await apiClient.updatePosition(id, updates)
@@ -417,8 +418,8 @@ export function useCreateRole() {
 export function useUpdateRole() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, label }: { id: string; label: string }) => {
-      const response = await apiClient.updateRole(id, { label })
+    mutationFn: async ({ id, label, version }: { id: string; label: string; version?: number }) => {
+      const response = await apiClient.updateRole(id, { label, version } as any)
       if (!response.success) throw new Error(response.message || 'Failed to update role')
       return response.data
     },

@@ -22,6 +22,7 @@ export const employeeKeys = {
   positions: () => [...employeeKeys.all, 'positions'] as const,
   managers: () => [...employeeKeys.all, 'managers'] as const,
   team: (managerId: string) => [...employeeKeys.all, 'team', managerId] as const,
+  orgChart: () => [...employeeKeys.all, 'orgChart'] as const,
   /** `/employees` list: one observer for parallel rollup + departments fetches (PERF-008). */
   listPageBootstrap: () => [...employeeKeys.all, 'listPageBootstrap'] as const,
 }
@@ -493,9 +494,16 @@ export function useSearchEmployees(searchTerm: string) {
   })
 }
 
-// Employee Statistics (shared rollup query — callers should prefer `deriveEmployeeOrgStats` + `useEmployeesRollup`)
-export function useEmployeeStats() {
-  const rollup = useEmployeesRollup()
-  const data = rollup.data === undefined ? undefined : deriveEmployeeOrgStats(rollup.data)
-  return { ...rollup, data }
+export function useOrgChart() {
+  return useQuery({
+    queryKey: employeeKeys.orgChart(),
+    queryFn: async () => {
+      const response = await apiClient.request<any>('/api/employees/org-chart')
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to fetch org chart')
+      }
+      return response.data
+    },
+    staleTime: 5 * 60 * 1000,
+  })
 }
