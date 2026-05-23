@@ -87,6 +87,7 @@ const USE_CASE_COLS = [
 const NAV_LINKS = [
   { href: "/pricing", label: "Pricing" },
   { href: "/about",   label: "About" },
+  { href: "/careers", label: "Careers" },
   { href: "/contact", label: "Contact" },
 ]
 

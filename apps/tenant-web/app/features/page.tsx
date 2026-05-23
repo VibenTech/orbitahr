@@ -31,9 +31,6 @@ export default function FeaturesPage() {
             <Link href="/about" className="text-muted-foreground hover:text-primary transition-colors">
               About
             </Link>
-            <Link href="/careers" className="text-muted-foreground hover:text-primary transition-colors">
-              Careers
-            </Link>
             <Link href="/contact" className="text-muted-foreground hover:text-primary transition-colors">
               Contact
             </Link>

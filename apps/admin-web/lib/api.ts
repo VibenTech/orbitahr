@@ -51,6 +51,26 @@ async function request<T>(
   return parsed as T;
 }
 
+export interface PlatformAdmin {
+  id: string;
+  email: string;
+  name: string;
+}
+
+export interface PublicJob {
+  id: string;
+  title: string;
+  description: string;
+  department: string;
+  location: string;
+  type: string;
+  isRemote: boolean;
+  salaryRange?: string;
+  postedAt: string;
+  requirements?: string;
+  benefits?: string;
+}
+
 export const api = {
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, body?: unknown) =>
@@ -59,6 +79,18 @@ export const api = {
     request<T>(path, { method: 'PUT', body: JSON.stringify(body) }),
   delete: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'DELETE', ...(body !== undefined && { body: JSON.stringify(body) }) }),
+
+  // ── Public Jobs ───────────────────────────────────────────────────────────
+  getPublicJobs: () => request<PublicJob[]>('/api/public/jobs/v1/listings?tenant=worksyncpro'),
+  getPublicJob: (id: string) => request<PublicJob>(`/api/public/jobs/v1/listings/${encodeURIComponent(id)}?tenant=worksyncpro`),
+  applyForJob: (data: FormData) => fetch('/api/public/jobs/v1/applications?tenant=worksyncpro', {
+    method: 'POST',
+    body: data,
+  }).then(async res => {
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.message || 'Failed to apply');
+    return json;
+  }),
 };
 
 export interface Tenant {
@@ -115,10 +147,4 @@ export interface TenantUsage {
   activeUsers: number;
   featureUsage: Record<string, number>;
   history: { month: string; apiCalls: number }[];
-}
-
-export interface PlatformAdmin {
-  id: string;
-  email: string;
-  name: string;
 }
