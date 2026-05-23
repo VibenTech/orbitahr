@@ -20,8 +20,11 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 
+import { useTranslation } from "react-i18next"
+
 export function ManagerDashboard() {
   const user = useUser()
+  const { t } = useTranslation()
   const { data: dashboardData, isLoading: loading, error, refetch } = useManagerDashboard()
   const { data: teamMembers = [] } = useTeamMembers(user?.id || "")
 
@@ -36,10 +39,10 @@ export function ManagerDashboard() {
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center space-y-4">
           <AlertTriangle className="h-8 w-8 text-destructive mx-auto" />
-          <p className="text-destructive">{error.message || 'Failed to load dashboard data'}</p>
+          <p className="text-destructive">{error.message || t("dashboard.failed_to_load")}</p>
           <Button onClick={() => refetch()}>
             <RefreshCw className="mr-2 h-4 w-4" />
-            Retry
+            {t("common.retry")}
           </Button>
         </div>
       </div>
@@ -54,10 +57,10 @@ export function ManagerDashboard() {
       <div className="flex flex-col space-y-4 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-            Manager Dashboard
+            {t("dashboard.manager_title")}
           </h1>
           <p className="text-muted-foreground mt-1">
-            Welcome back, {user.firstName}! Here's your team overview.
+            {t("dashboard.welcome_back", { name: user.firstName })} {t("dashboard.manager_overview")}
           </p>
         </div>
         <Badge variant="secondary" className={getRoleBadgeColor(user.role)}>
@@ -69,52 +72,52 @@ export function ManagerDashboard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Team Size</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("dashboard.team_size")}</CardTitle>
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-xl sm:text-2xl font-bold">{stats.teamSize}</div>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              Direct reports
+              {t("dashboard.direct_reports")}
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Team Attendance</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("dashboard.team_attendance")}</CardTitle>
             <Clock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-xl sm:text-2xl font-bold">{stats.teamAttendance}/{stats.teamSize}</div>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              {Math.round((stats.teamAttendance / stats.teamSize) * 100)}% present today
+              {t("dashboard.present_today", { percentage: Math.round((stats.teamAttendance / stats.teamSize) * 100) })}
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active Projects</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("dashboard.active_projects")}</CardTitle>
             <FolderKanban className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-xl sm:text-2xl font-bold">{stats.teamProjects}</div>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              {stats.upcomingDeadlines} deadlines this week
+              {t("dashboard.deadlines_this_week", { count: stats.upcomingDeadlines })}
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Pending Approvals</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("dashboard.pending_approvals")}</CardTitle>
             <AlertTriangle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-xl sm:text-2xl font-bold">{stats.pendingApprovals}</div>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              Requires your review
+              {t("dashboard.requires_your_review")}
             </p>
           </CardContent>
         </Card>
@@ -126,15 +129,15 @@ export function ManagerDashboard() {
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="flex items-center gap-2">
             <UserCheck className="h-5 w-5 text-primary" />
-            Team Members
+            {t("dashboard.team_members")}
           </CardTitle>
           <Link href="/team">
-            <Badge variant="outline" className="cursor-pointer hover:bg-muted">View All</Badge>
+            <Badge variant="outline" className="cursor-pointer hover:bg-muted">{t("common.view_all")}</Badge>
           </Link>
         </CardHeader>
         <CardContent>
           {teamMembers.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-4">No team members assigned yet.</p>
+            <p className="text-sm text-muted-foreground text-center py-4">{t("dashboard.no_team_members")}</p>
           ) : (
             <div className="space-y-3">
               {(teamMembers as any[]).slice(0, 6).map((member: any) => (
@@ -153,13 +156,13 @@ export function ManagerDashboard() {
                     </div>
                   </div>
                   <Badge className={member.isActive ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"}>
-                    {member.isActive ? "Active" : "Inactive"}
+                    {member.isActive ? t("dashboard.active") : t("dashboard.inactive")}
                   </Badge>
                 </div>
               ))}
               {teamMembers.length > 6 && (
                 <p className="text-xs text-muted-foreground text-center pt-1">
-                  +{teamMembers.length - 6} more — <Link href="/team" className="underline">view all</Link>
+                  {t("dashboard.more_members", { count: teamMembers.length - 6 })} — <Link href="/team" className="underline">{t("common.view_all")}</Link>
                 </p>
               )}
             </div>
@@ -172,14 +175,14 @@ export function ManagerDashboard() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <TrendingUp className="h-5 w-5 text-primary" />
-            Team Performance
+            {t("dashboard.team_performance")}
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div className="text-center">
               <div className="text-2xl font-bold text-primary">{stats.teamProductivity ?? 0}%</div>
-              <p className="text-sm text-muted-foreground">Task Completion Rate</p>
+              <p className="text-sm text-muted-foreground">{t("dashboard.task_completion_rate")}</p>
               <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
                 <div
                   className="bg-primary h-2 rounded-full"
@@ -190,7 +193,7 @@ export function ManagerDashboard() {
 
             <div className="text-center">
               <div className="text-2xl font-bold text-red-600">{stats.overdueTasks ?? 0}</div>
-              <p className="text-sm text-muted-foreground">Overdue Tasks</p>
+              <p className="text-sm text-muted-foreground">{t("dashboard.overdue_tasks")}</p>
               <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
                 <div
                   className="bg-red-600 h-2 rounded-full"

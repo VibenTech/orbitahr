@@ -24,8 +24,11 @@ import {
 import Link from "next/link"
 import { CelebrationsWidget } from "@/components/dashboard/celebrations-widget"
 
+import { useTranslation } from "react-i18next"
+
 export function HRDashboard() {
   const user = useUser()
+  const { t } = useTranslation()
   const { data: dashboardData, isLoading: loading, error, refetch } = useHRDashboard()
 
   if (!user) return null
@@ -39,10 +42,10 @@ export function HRDashboard() {
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center space-y-4">
           <AlertCircle className="h-8 w-8 text-destructive mx-auto" />
-          <p className="text-destructive">{error.message || 'Failed to load dashboard data'}</p>
+          <p className="text-destructive">{error.message || t("dashboard.failed_to_load")}</p>
           <Button onClick={() => refetch()}>
             <RefreshCw className="mr-2 h-4 w-4" />
-            Retry
+            {t("common.retry")}
           </Button>
         </div>
       </div>
@@ -69,10 +72,10 @@ export function HRDashboard() {
       <div className="flex flex-col space-y-4 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-            HR Dashboard
+            {t("dashboard.hr_title")}
           </h1>
           <p className="text-muted-foreground mt-1">
-            Welcome back, {user.firstName}! Here's your HR overview.
+            {t("dashboard.welcome_back", { name: user.firstName })} {t("dashboard.hr_overview")}
           </p>
         </div>
         <Badge variant="secondary" className={getRoleBadgeColor(user.role)}>
@@ -84,52 +87,52 @@ export function HRDashboard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Employees</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("dashboard.total_employees")}</CardTitle>
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-xl sm:text-2xl font-bold">{stats.totalEmployees}</div>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              +{stats.newHires} new hires this month
+              {t("dashboard.new_this_month", { count: stats.newHires })}
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Attendance Rate</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("dashboard.attendance_rate")}</CardTitle>
             <Clock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-xl sm:text-2xl font-bold">{stats.attendanceRate}%</div>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              Company-wide average
+              {t("dashboard.company_wide_average")}
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Pending Leaves</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("dashboard.pending_leaves")}</CardTitle>
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-xl sm:text-2xl font-bold">{stats.pendingLeaves}</div>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              Require approval
+              {t("dashboard.require_approval")}
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active Job Postings</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("dashboard.active_job_postings")}</CardTitle>
             <Briefcase className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-xl sm:text-2xl font-bold">{stats.activeJobPostings}</div>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              Currently recruiting
+              {t("dashboard.currently_recruiting")}
             </p>
           </CardContent>
         </Card>
@@ -142,7 +145,7 @@ export function HRDashboard() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <BarChart3 className="h-5 w-5 text-primary" />
-              Recent HR Activities
+              {t("dashboard.recent_hr_activities")}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -166,13 +169,13 @@ export function HRDashboard() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <TrendingUp className="h-5 w-5 text-primary" />
-              Department Overview
+              {t("dashboard.department_overview")}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
               {departmentStats.length === 0 ? (
-                <div className="text-sm text-muted-foreground">No department data available</div>
+                <div className="text-sm text-muted-foreground">{t("dashboard.no_department_data")}</div>
               ) : departmentStats.slice(0, 6).map((dept: any, index: number) => (
                 <div
                   key={dept.id ?? dept.name ?? `dept-${index}`}
@@ -180,11 +183,11 @@ export function HRDashboard() {
                 >
                   <div>
                     <p className="text-sm font-medium">{dept.name}</p>
-                    <p className="text-xs text-muted-foreground">{dept.employees} employees</p>
+                    <p className="text-xs text-muted-foreground">{t("dashboard.employees_count", { count: dept.employees })}</p>
                   </div>
                   <div className="text-right">
                     <p className="text-sm font-medium">{dept.attendance}%</p>
-                    <p className="text-xs text-muted-foreground">attendance</p>
+                    <p className="text-xs text-muted-foreground">{t("dashboard.attendance_label")}</p>
                   </div>
                 </div>
               ))}
@@ -199,13 +202,13 @@ export function HRDashboard() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <CheckCircle className="h-5 w-5 text-green-600" />
-              Payroll Status
+              {t("dashboard.payroll_status")}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-center">
               <div className="text-2xl font-bold text-green-600">{stats.payrollProcessed}%</div>
-              <p className="text-sm text-muted-foreground">Processed this month</p>
+              <p className="text-sm text-muted-foreground">{t("dashboard.processed_this_month")}</p>
               <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
                 <div 
                   className="bg-green-600 h-2 rounded-full" 
@@ -220,14 +223,14 @@ export function HRDashboard() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Calendar className="h-5 w-5 text-blue-600" />
-              Upcoming Reviews
+              {t("dashboard.upcoming_reviews")}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-center">
               <div className="text-2xl font-bold text-blue-600">{stats.upcomingReviews}</div>
-              <p className="text-sm text-muted-foreground">Performance reviews</p>
-              <p className="text-xs text-muted-foreground mt-1">Scheduled this month</p>
+              <p className="text-sm text-muted-foreground">{t("dashboard.upcoming_reviews")}</p>
+              <p className="text-xs text-muted-foreground mt-1">{t("dashboard.scheduled_this_month")}</p>
             </div>
           </CardContent>
         </Card>
@@ -236,14 +239,14 @@ export function HRDashboard() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <AlertCircle className="h-5 w-5 text-orange-600" />
-              Pending Actions
+              {t("dashboard.pending_actions")}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-center">
               <div className="text-2xl font-bold text-orange-600">{stats.pendingLeaves}</div>
-              <p className="text-sm text-muted-foreground">Leave requests</p>
-              <p className="text-xs text-muted-foreground mt-1">Awaiting approval</p>
+              <p className="text-sm text-muted-foreground">{t("dashboard.leave_requests")}</p>
+              <p className="text-xs text-muted-foreground mt-1">{t("dashboard.awaiting_approval")}</p>
             </div>
           </CardContent>
         </Card>

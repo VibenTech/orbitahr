@@ -78,6 +78,8 @@ import { OfflineBanner } from "@/components/pwa/offline-banner"
 import { PendingLeaveSyncBanner } from "@/components/pwa/pending-leave-sync-banner"
 import { PageTransition } from "@/components/motion/page-transition"
 import { apiClient } from "@/lib/api"
+import { LanguageSwitcher } from "@/components/layout/language-switcher"
+import { useTranslation } from "react-i18next"
 
 interface DashboardLayoutProps {
   children: React.ReactNode
@@ -126,6 +128,7 @@ function DashboardSidebarNav({
   isNavActive: (href: string) => boolean
 }) {
   const { isMobile, state, setOpenMobile } = useSidebar()
+  const { t } = useTranslation()
 
   const closeMobile = () => {
     if (isMobile) setOpenMobile(false)
@@ -142,16 +145,17 @@ function DashboardSidebarNav({
 
     if (group.items.length === 1) {
       const sole = group.items[0]
+      const translatedLabel = t(`sidebar.${sole.name.toLowerCase().replace(/ /g, "_")}`, sole.label)
       return (
         <SidebarMenuItem key={group.categoryId}>
           <SidebarMenuButton
             asChild
             isActive={isNavActive(sole.href)}
-            tooltip={sole.label}
+            tooltip={translatedLabel}
             className="justify-center [&>svg]:size-4"
             style={collapsedIconStyle}
           >
-            <Link href={sole.href} onClick={closeMobile} aria-label={sole.label}>
+            <Link href={sole.href} onClick={closeMobile} aria-label={translatedLabel}>
               <CategoryIcon />
             </Link>
           </SidebarMenuButton>
@@ -159,25 +163,28 @@ function DashboardSidebarNav({
       )
     }
 
+    const translatedGroupLabel = t(`sidebar.${group.label.toLowerCase().replace(/ /g, "_")}`, group.label)
+
     return (
       <SidebarMenuItem key={group.categoryId}>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
-              tooltip={group.label}
+              tooltip={translatedGroupLabel}
               isActive={groupActive}
               className="justify-center [&>svg]:size-4"
               style={collapsedIconStyle}
-              aria-label={group.label}
+              aria-label={translatedGroupLabel}
             >
               <CategoryIcon />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent side="right" align="start" className="min-w-48">
-            <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
+            <DropdownMenuLabel>{translatedGroupLabel}</DropdownMenuLabel>
             <DropdownMenuSeparator />
             {group.items.map((item) => {
               const ItemIcon = item.icon
+              const translatedItemLabel = t(`sidebar.${item.name.toLowerCase().replace(/ /g, "_")}`, item.label)
               return (
                 <DropdownMenuItem key={item.href} asChild>
                   <Link
@@ -186,7 +193,7 @@ function DashboardSidebarNav({
                     className="flex items-center gap-3"
                   >
                     <ItemIcon className="h-4 w-4 shrink-0" />
-                    <span>{item.label}</span>
+                    <span>{translatedItemLabel}</span>
                   </Link>
                 </DropdownMenuItem>
               )
@@ -211,9 +218,11 @@ function DashboardSidebarNav({
     <SidebarContent className="gap-0 overflow-x-hidden py-2">
       {grouped.map((group, index) => {
         const CategoryIcon = group.icon
+        const translatedGroupLabel = t(`sidebar.${group.label.toLowerCase().replace(/ /g, "_")}`, group.label)
 
         if (group.items.length === 1) {
           const sole = group.items[0]
+          const translatedSoleLabel = t(`sidebar.${sole.name.toLowerCase().replace(/ /g, "_")}`, sole.label)
           return (
             <div key={group.categoryId}>
               {index > 0 && (
@@ -224,7 +233,7 @@ function DashboardSidebarNav({
                   <SidebarMenuButton
                     asChild
                     isActive={isNavActive(sole.href)}
-                    tooltip={sole.label}
+                    tooltip={translatedSoleLabel}
                   >
                     <Link
                       href={sole.href}
@@ -236,7 +245,7 @@ function DashboardSidebarNav({
                         color={group.color}
                         colorMix={group.colorMix}
                       />
-                      <span className="min-w-0 flex-1 truncate">{sole.label}</span>
+                      <span className="min-w-0 flex-1 truncate">{translatedSoleLabel}</span>
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -265,7 +274,7 @@ function DashboardSidebarNav({
                         colorMix={group.colorMix}
                       />
                       <span className="min-w-0 flex-1 truncate text-left font-medium group-data-[collapsible=icon]:hidden">
-                        {group.label}
+                        {translatedGroupLabel}
                       </span>
                       <ChevronRight className="ml-auto size-4 shrink-0 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90 group-data-[collapsible=icon]:hidden" />
                     </SidebarMenuButton>
@@ -274,6 +283,7 @@ function DashboardSidebarNav({
                     <SidebarMenuSub className="mx-0 gap-1.5 border-none px-0 py-1">
                       {group.items.map((item) => {
                         const ItemIcon = item.icon
+                        const translatedItemLabel = t(`sidebar.${item.name.toLowerCase().replace(/ /g, "_")}`, item.label)
                         return (
                           <SidebarMenuSubItem key={item.href}>
                             <SidebarMenuSubButton
@@ -289,7 +299,7 @@ function DashboardSidebarNav({
                                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg">
                                   <ItemIcon className="h-4 w-4" />
                                 </span>
-                                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                                <span className="min-w-0 flex-1 truncate">{translatedItemLabel}</span>
                               </Link>
                             </SidebarMenuSubButton>
                           </SidebarMenuSubItem>
@@ -311,6 +321,7 @@ function SidebarMobileAccount() {
   const router = useRouter()
   const { user, logout } = useAuthStore()
   const { isMobile, setOpenMobile } = useSidebar()
+  const { t } = useTranslation()
 
   if (!isMobile) return null
 
@@ -346,14 +357,14 @@ function SidebarMobileAccount() {
           onClick={() => setOpenMobile(false)}
           className="text-sm px-3 py-2 rounded-md bg-sidebar-accent/60 hover:bg-sidebar-accent text-sidebar-accent-foreground text-center transition-colors font-medium"
         >
-          Profile
+          {t("common.profile")}
         </Link>
         <Link
           href="/settings"
           onClick={() => setOpenMobile(false)}
           className="text-sm px-3 py-2 rounded-md bg-sidebar-accent/60 hover:bg-sidebar-accent text-sidebar-accent-foreground text-center transition-colors font-medium"
         >
-          Settings
+          {t("common.settings")}
         </Link>
       </div>
       <Button
@@ -363,7 +374,7 @@ function SidebarMobileAccount() {
         onClick={handleLogout}
       >
         <LogOut className="h-4 w-4 mr-2" />
-        Logout
+        {t("common.logout")}
       </Button>
     </SidebarFooter>
   )
@@ -379,6 +390,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const [clientHostname, setClientHostname] = useState("")
   const [brandReady, setBrandReady] = useState(false)
   const [tenantSettings, setTenantSettings] = useState<{ name: string; logoUrl: string | null } | null>(null)
+  const { t } = useTranslation()
 
   useLayoutEffect(() => {
     setClientHostname(window.location.hostname)
@@ -541,6 +553,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             </div>
  
             <div className="flex items-center gap-3">
+              <LanguageSwitcher />
               <NotificationsPopover />
  
               <DropdownMenu modal={false}>
@@ -570,24 +583,24 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel>My Account</DropdownMenuLabel>
+                  <DropdownMenuLabel>{t("common.my_account")}</DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
                     <Link href="/profile" className="flex items-center">
                       <User className="mr-2 h-4 w-4" />
-                      Profile Settings
+                      {t("common.profile_settings")}
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link href="/settings" className="flex items-center">
                       <Settings className="mr-2 h-4 w-4" />
-                      Preferences
+                      {t("common.preferences")}
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem variant="destructive" onClick={handleLogout}>
                     <LogOut className="mr-2 h-4 w-4" />
-                    Sign Out
+                    {t("common.sign_out")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

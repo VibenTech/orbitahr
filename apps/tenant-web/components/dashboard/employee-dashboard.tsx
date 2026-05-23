@@ -7,11 +7,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useEmployeeDashboard, useMyTasks, useUpcomingHolidays } from "@/lib/hooks/use-dashboard"
 import { useCheckIn, useCheckOut, useTodayAttendance } from "@/lib/hooks/use-attendance"
 import { getRoleBadgeColor, getRoleDisplayName } from "@/lib/role-utils"
-import { useUser } from "@/lib/stores/auth-store"
+import { useUser, useAuthStore } from "@/lib/stores/auth-store"
 import { AlertCircle, Calendar, CheckCircle, Clock, FolderKanban, LogIn, LogOut, PartyPopper, RefreshCw, Target, TrendingUp } from "lucide-react"
 import Link from "next/link"
+import { useTranslation } from "react-i18next"
 
 export function EmployeeDashboard() {
+  const { t } = useTranslation()
   const user = useUser()
   const { data: dashboardData, isLoading: loading, error, refetch } = useEmployeeDashboard()
   const { data: myTasks = [], isLoading: tasksLoading } = useMyTasks()
@@ -31,10 +33,10 @@ export function EmployeeDashboard() {
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center space-y-4">
           <AlertCircle className="h-8 w-8 text-destructive mx-auto" />
-          <p className="text-destructive">{error.message || 'Failed to load dashboard data'}</p>
+          <p className="text-destructive">{error.message || t('dashboard.errors.load_failed')}</p>
           <Button onClick={() => refetch()}>
             <RefreshCw className="mr-2 h-4 w-4" />
-            Retry
+            {t('common.retry')}
           </Button>
         </div>
       </div>
@@ -45,11 +47,11 @@ export function EmployeeDashboard() {
 
   const getTaskStatusBadge = (status: string) => {
     switch (status) {
-      case 'COMPLETED': return <Badge className="bg-green-100 text-green-800">Completed</Badge>
-      case 'IN_PROGRESS': return <Badge className="bg-blue-100 text-blue-800">In Progress</Badge>
-      case 'TODO': return <Badge className="bg-yellow-100 text-yellow-800">To Do</Badge>
-      case 'REVIEW': return <Badge className="bg-purple-100 text-purple-800">In Review</Badge>
-      case 'CANCELLED': return <Badge variant="secondary">Cancelled</Badge>
+      case 'COMPLETED': return <Badge className="bg-green-100 text-green-800">{t('tasks.status.completed')}</Badge>
+      case 'IN_PROGRESS': return <Badge className="bg-blue-100 text-blue-800">{t('tasks.status.in_progress')}</Badge>
+      case 'TODO': return <Badge className="bg-yellow-100 text-yellow-800">{t('tasks.status.todo')}</Badge>
+      case 'REVIEW': return <Badge className="bg-purple-100 text-purple-800">{t('tasks.status.review')}</Badge>
+      case 'CANCELLED': return <Badge variant="secondary">{t('tasks.status.cancelled')}</Badge>
       default: return <Badge variant="secondary">{status}</Badge>
     }
   }
@@ -57,9 +59,9 @@ export function EmployeeDashboard() {
   const getTaskPriorityBadge = (priority: string) => {
     switch (priority) {
       case 'HIGH':
-      case 'URGENT': return <Badge variant="destructive">{priority.charAt(0) + priority.slice(1).toLowerCase()}</Badge>
-      case 'MEDIUM': return <Badge className="bg-yellow-100 text-yellow-800">Medium</Badge>
-      case 'LOW': return <Badge variant="secondary">Low</Badge>
+      case 'URGENT': return <Badge variant="destructive">{t(`tasks.priority.${priority.toLowerCase()}`)}</Badge>
+      case 'MEDIUM': return <Badge className="bg-yellow-100 text-yellow-800">{t('tasks.priority.medium')}</Badge>
+      case 'LOW': return <Badge variant="secondary">{t('tasks.priority.low')}</Badge>
       default: return <Badge variant="outline">{priority}</Badge>
     }
   }
@@ -70,37 +72,37 @@ export function EmployeeDashboard() {
     today.setHours(0, 0, 0, 0)
     start.setHours(0, 0, 0, 0)
     const diff = Math.round((start.getTime() - today.getTime()) / 86_400_000)
-    if (diff === 0) return 'Today'
-    if (diff === 1) return 'Tomorrow'
-    if (diff > 1) return `In ${diff} days`
+    if (diff === 0) return t('common.today')
+    if (diff === 1) return t('common.tomorrow')
+    if (diff > 1) return t('common.in_days', { count: diff })
     return null
   }
 
   const formatHolidayMeta = (startDate: string, endDate?: string) => {
     const start = new Date(startDate)
-    const dateStr = start.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+    const dateStr = start.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
     if (endDate) {
       const end = new Date(endDate)
       end.setHours(0, 0, 0, 0)
       start.setHours(0, 0, 0, 0)
       const days = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1
       if (days > 1) {
-        const endStr = end.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-        return `${dateStr} – ${endStr} · ${days} days`
+        const endStr = end.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+        return `${dateStr} – ${endStr} · ${t('common.n_days', { count: days })}`
       }
     }
     return dateStr
   }
 
   const formatTime = (iso: string) =>
-    new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+    new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 
   const getAttendanceStatusBadge = (status: string) => {
     switch (status) {
-      case 'checked_in':  return <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">Checked In</Badge>
-      case 'on_break':    return <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400">On Break</Badge>
-      case 'checked_out': return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">Checked Out</Badge>
-      default:            return <Badge variant="secondary">Not Checked In</Badge>
+      case 'checked_in':  return <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">{t('attendance.status.checked_in')}</Badge>
+      case 'on_break':    return <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400">{t('attendance.status.on_break')}</Badge>
+      case 'checked_out': return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">{t('attendance.status.checked_out')}</Badge>
+      default:            return <Badge variant="secondary">{t('attendance.status.not_checked_in')}</Badge>
     }
   }
 
@@ -112,9 +114,9 @@ export function EmployeeDashboard() {
       {/* Header */}
       <div className="flex flex-col space-y-4 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">My Dashboard</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{t('dashboard.my_dashboard')}</h1>
           <p className="text-muted-foreground mt-1">
-            Welcome back, {user.firstName}! Here's your personal overview.
+            {t('dashboard.welcome_back', { name: user.firstName })}
           </p>
         </div>
         <Badge variant="secondary" className={getRoleBadgeColor(user.role)}>
@@ -131,22 +133,22 @@ export function EmployeeDashboard() {
                 <Clock className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <p className="text-sm font-medium text-muted-foreground mb-1">Today's Attendance</p>
+                <p className="text-sm font-medium text-muted-foreground mb-1">{t('dashboard.today_attendance')}</p>
                 <div className="flex flex-wrap items-center gap-2">
                   {getAttendanceStatusBadge(currentStatus)}
                   {attendance?.checkIn && (
                     <span className="text-sm text-muted-foreground">
-                      In: <span className="font-medium text-foreground">{formatTime(attendance.checkIn)}</span>
+                      {t('attendance.in')}: <span className="font-medium text-foreground">{formatTime(attendance.checkIn)}</span>
                     </span>
                   )}
                   {attendance?.checkOut && (
                     <span className="text-sm text-muted-foreground">
-                      Out: <span className="font-medium text-foreground">{formatTime(attendance.checkOut)}</span>
+                      {t('attendance.out')}: <span className="font-medium text-foreground">{formatTime(attendance.checkOut)}</span>
                     </span>
                   )}
                   {attendance?.totalHours && currentStatus === 'checked_out' && (
                     <span className="text-sm text-muted-foreground">
-                      Total: <span className="font-medium text-foreground">{attendance.totalHours}</span>
+                      {t('attendance.total')}: <span className="font-medium text-foreground">{attendance.totalHours}</span>
                     </span>
                   )}
                 </div>
@@ -161,7 +163,7 @@ export function EmployeeDashboard() {
                   className="gap-2"
                 >
                   <LogIn className="h-4 w-4" />
-                  {checkInMutation.isPending ? 'Checking in…' : 'Check In'}
+                  {checkInMutation.isPending ? t('attendance.checking_in') : t('attendance.check_in')}
                 </Button>
               )}
               {(currentStatus === 'checked_in' || currentStatus === 'on_break') && (
@@ -172,12 +174,12 @@ export function EmployeeDashboard() {
                   className="gap-2"
                 >
                   <LogOut className="h-4 w-4" />
-                  {checkOutMutation.isPending ? 'Checking out…' : 'Check Out'}
+                  {checkOutMutation.isPending ? t('attendance.checking_out') : t('attendance.check_out')}
                 </Button>
               )}
               <Button variant="ghost" size="sm" asChild>
                 <Link href="/attendance/check-in">
-                  {currentStatus === 'checked_out' ? 'View Details' : 'Full View'}
+                  {currentStatus === 'checked_out' ? t('common.view_details') : t('common.full_view')}
                 </Link>
               </Button>
             </div>
@@ -189,47 +191,47 @@ export function EmployeeDashboard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Hours This Week</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('dashboard.hours_this_week')}</CardTitle>
             <Clock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-xl sm:text-2xl font-bold">{stats.hoursThisWeek ?? 0}</div>
-            <p className="text-xs sm:text-sm text-muted-foreground">Tracked this week</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">{t('dashboard.tracked_this_week')}</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Attendance Rate</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('dashboard.attendance_rate')}</CardTitle>
             <CheckCircle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-xl sm:text-2xl font-bold">{stats.attendanceRate ?? 0}%</div>
-            <p className="text-xs sm:text-sm text-muted-foreground">This month</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">{t('dashboard.this_month')}</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active Projects</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('dashboard.active_projects')}</CardTitle>
             <FolderKanban className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-xl sm:text-2xl font-bold">{stats.activeProjects ?? 0}</div>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              <span className="text-blue-600">{stats.upcomingDeadlines ?? 0}</span> due this week
+              <span className="text-blue-600">{stats.upcomingDeadlines ?? 0}</span> {t('dashboard.due_this_week')}
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Leave Balance</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('dashboard.leave_balance')}</CardTitle>
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-xl sm:text-2xl font-bold">{stats.leaveBalance ?? 0}</div>
-            <p className="text-xs sm:text-sm text-muted-foreground">days remaining</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">{t('dashboard.days_remaining')}</p>
           </CardContent>
         </Card>
       </div>
@@ -241,17 +243,17 @@ export function EmployeeDashboard() {
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="flex items-center gap-2">
               <Target className="h-5 w-5 text-primary" />
-              My Tasks
+              {t('dashboard.my_tasks')}
             </CardTitle>
             <Button variant="ghost" size="sm" asChild>
-              <Link href="/projects">View all</Link>
+              <Link href="/projects">{t('common.view_all')}</Link>
             </Button>
           </CardHeader>
           <CardContent>
             {tasksLoading ? (
               <ListSkeleton rows={4} />
             ) : myTasks.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-8">No tasks assigned to you</p>
+              <p className="text-sm text-muted-foreground text-center py-8">{t('dashboard.no_tasks')}</p>
             ) : (
               <div className="space-y-4">
                 {myTasks.slice(0, 5).map((task: any) => (
@@ -276,26 +278,26 @@ export function EmployeeDashboard() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <PartyPopper className="h-5 w-5 text-primary" />
-              Upcoming Holidays
+              {t('dashboard.upcoming_holidays')}
             </CardTitle>
           </CardHeader>
           <CardContent>
             {holidaysLoading ? (
               <ListSkeleton rows={4} />
             ) : upcomingHolidays.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-8">No upcoming holidays</p>
+              <p className="text-sm text-muted-foreground text-center py-8">{t('dashboard.no_holidays')}</p>
             ) : (
               <div className="space-y-3">
                 {upcomingHolidays.map((holiday: any) => {
                   const countdown = getHolidayCountdown(holiday.startDate)
-                  const isToday = countdown === 'Today'
+                  const isToday = countdown === t('common.today')
                   return (
                     <div key={holiday.id} className="flex items-center justify-between gap-3">
                       {/* Date chip */}
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="flex flex-col items-center justify-center w-11 h-11 rounded-lg bg-primary/10 text-primary shrink-0">
                           <span className="text-[10px] font-semibold uppercase leading-none tracking-wide">
-                            {new Date(holiday.startDate).toLocaleString('en-US', { month: 'short' })}
+                            {new Date(holiday.startDate).toLocaleString(undefined, { month: 'short' })}
                           </span>
                           <span className="text-lg font-bold leading-tight">
                             {new Date(holiday.startDate).getDate()}
@@ -334,14 +336,14 @@ export function EmployeeDashboard() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <TrendingUp className="h-5 w-5 text-primary" />
-            Performance Overview
+            {t('dashboard.performance_overview')}
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div className="text-center">
               <div className="text-2xl font-bold text-primary">{stats.completedTasks ?? 0}</div>
-              <p className="text-sm text-muted-foreground">Tasks Completed</p>
+              <p className="text-sm text-muted-foreground">{t('dashboard.tasks_completed')}</p>
               <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
                 <div
                   className="bg-primary h-2 rounded-full transition-all"
@@ -352,7 +354,7 @@ export function EmployeeDashboard() {
 
             <div className="text-center">
               <div className="text-2xl font-bold text-orange-600">{stats.pendingTasks ?? 0}</div>
-              <p className="text-sm text-muted-foreground">Pending Tasks</p>
+              <p className="text-sm text-muted-foreground">{t('dashboard.pending_tasks')}</p>
               <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
                 <div
                   className="bg-orange-600 h-2 rounded-full transition-all"
