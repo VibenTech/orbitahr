@@ -80,6 +80,7 @@ import { PendingLeaveSyncBanner } from "@/components/pwa/pending-leave-sync-bann
 import { PageTransition } from "@/components/motion/page-transition"
 import { apiClient } from "@/lib/api"
 import { LanguageSwitcher } from "@/components/layout/language-switcher"
+import { ModeToggle } from "@/components/layout/mode-toggle"
 import { useTranslation } from "react-i18next"
 import { ClientOnly } from "@/components/client-only"
 
@@ -557,6 +558,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   
               <div className="flex items-center gap-3">
                 <LanguageSwitcher />
+                <ModeToggle />
                 <NotificationsPopover />
   
                 <DropdownMenu modal={false}>

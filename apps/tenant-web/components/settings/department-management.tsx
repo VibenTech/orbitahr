@@ -23,6 +23,7 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
+  SheetFooter,
 } from "@/components/ui/sheet"
 import {
   Building,
@@ -30,6 +31,7 @@ import {
   Edit,
   Trash2,
   RefreshCw,
+  Search,
 } from "lucide-react"
 import { Department, Manager } from "@/lib/api"
 import { useCreateDepartment, useUpdateDepartment, useDeleteDepartment } from "@/lib/hooks/use-settings"
@@ -128,7 +130,7 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold">{t('settings.departments.title')}</h2>
           <p className="text-sm text-muted-foreground">{t('settings.departments.subtitle')}</p>
@@ -171,17 +173,17 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
                     <TableCell>
                       {dept.manager ? (
                         <div className="flex items-center gap-2">
-                          <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-bold">
+                          <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-bold text-primary">
                             {dept.manager.firstName[0]}{dept.manager.lastName[0]}
                           </div>
-                          <span className="text-sm">{dept.manager.firstName} {dept.manager.lastName}</span>
+                          <span className="text-sm font-medium">{dept.manager.firstName} {dept.manager.lastName}</span>
                         </div>
                       ) : (
                         <span className="text-xs text-muted-foreground italic">{t('settings.departments.table.no_manager')}</span>
                       )}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="secondary">
+                      <Badge variant="secondary" className="font-bold text-[10px] uppercase">
                         {dept._count?.users === 1 
                           ? t('settings.departments.table.employees_count_singular', { count: dept._count.users })
                           : t('settings.departments.table.employees_count', { count: dept._count?.users || 0 })
@@ -189,16 +191,16 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={dept.isActive ? "default" : "secondary"}>
+                      <Badge variant={dept.isActive ? "default" : "secondary"} className="font-bold text-[10px] uppercase">
                         {dept.isActive ? t('common.active') : t('common.inactive')}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
-                        <Button variant="ghost" size="icon" onClick={() => handleOpenSheet(dept)}>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleOpenSheet(dept)}>
                           <Edit className="h-4 w-4" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="text-destructive" onClick={() => {
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10" onClick={() => {
                           setDeptToDelete(dept)
                           setShowDeleteDialog(true)
                         }}>
@@ -215,42 +217,57 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
       </Card>
 
       <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
-        <SheetContent className="sm:max-w-md">
-          <SheetHeader>
+        <SheetContent className="sm:max-w-xl flex flex-col gap-0 p-0">
+          <SheetHeader className="px-6 py-5 border-b">
             <SheetTitle>{editingDept ? t('settings.departments.edit_title') : t('settings.departments.add_title')}</SheetTitle>
             <SheetDescription>
               {editingDept ? t('settings.departments.edit_description') : t('settings.departments.add_description')}
             </SheetDescription>
           </SheetHeader>
 
-          <form onSubmit={handleSubmit} className="space-y-6 pt-6">
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="dept-name">{t('settings.departments.label.name')}</Label>
-                <Input
-                  id="dept-name"
-                  value={formData.name}
-                  onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                  placeholder="e.g. Engineering"
-                />
-              </div>
+          <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+            <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="col-span-2 space-y-2">
+                  <Label htmlFor="dept-name">{t('settings.departments.label.name')}</Label>
+                  <Input
+                    id="dept-name"
+                    value={formData.name}
+                    onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
+                    placeholder="e.g. Engineering"
+                  />
+                </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="dept-manager">{t('settings.departments.label.manager')}</Label>
-                <Select
-                  value={formData.managerId}
-                  onValueChange={(val) => setFormData(prev => ({ ...prev, managerId: val }))}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder={t('settings.departments.placeholder.manager')} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">{t('common.none')}</SelectItem>
-                    {managers.map((m) => (
-                      <SelectItem key={m.id} value={m.id}>{m.firstName} {m.lastName}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="space-y-2">
+                  <Label htmlFor="dept-manager">{t('settings.departments.label.manager')}</Label>
+                  <Select
+                    value={formData.managerId}
+                    onValueChange={(val) => setFormData(prev => ({ ...prev, managerId: val }))}
+                  >
+                    <SelectTrigger id="dept-manager">
+                      <SelectValue placeholder={t('settings.departments.placeholder.manager')} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">{t('common.none')}</SelectItem>
+                      {managers.map((m) => (
+                        <SelectItem key={m.id} value={m.id}>{m.firstName} {m.lastName}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>{t('settings.departments.label.status')}</Label>
+                  <div className="flex items-center gap-3 h-10 px-3 rounded-lg border bg-muted/20">
+                    <Switch
+                      checked={formData.isActive}
+                      onCheckedChange={(val) => setFormData(prev => ({ ...prev, isActive: val }))}
+                    />
+                    <span className="text-xs font-bold uppercase">
+                      {formData.isActive ? t('common.active') : t('common.inactive')}
+                    </span>
+                  </div>
+                </div>
               </div>
 
               <div className="space-y-2">
@@ -260,30 +277,20 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
                   value={formData.description}
                   onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
                   rows={4}
-                />
-              </div>
-
-              <div className="flex items-center justify-between p-4 border rounded-lg bg-muted/20">
-                <div className="space-y-0.5">
-                  <Label>{t('settings.departments.label.status')}</Label>
-                  <p className="text-xs text-muted-foreground">{t('settings.departments.label.status_description')}</p>
-                </div>
-                <Switch
-                  checked={formData.isActive}
-                  onCheckedChange={(val) => setFormData(prev => ({ ...prev, isActive: val }))}
+                  placeholder={t('settings.departments.placeholder.description') || "Describe the department's role..."}
                 />
               </div>
             </div>
 
-            <div className="flex justify-end gap-3 pt-6 border-t">
-              <Button type="button" variant="outline" onClick={() => setIsSheetOpen(false)}>
+            <SheetFooter className="px-6 py-4 border-t bg-muted/20">
+              <Button type="button" variant="outline" onClick={() => setIsSheetOpen(false)} disabled={createMutation.isPending || updateMutation.isPending}>
                 {t('common.cancel')}
               </Button>
               <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
                 {(createMutation.isPending || updateMutation.isPending) && <RefreshCw className="h-4 w-4 mr-2 animate-spin" />}
                 {editingDept ? t('common.save') : t('common.add')}
               </Button>
-            </div>
+            </SheetFooter>
           </form>
         </SheetContent>
       </Sheet>

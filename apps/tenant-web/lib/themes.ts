@@ -10,7 +10,7 @@ export type ThemeId =
   | 'sunset-coral'
   | 'arctic-mint'
 
-export type ThemeMode = 'dark' | 'light'
+export type ThemeMode = 'dark' | 'light' | 'system'
 
 export interface ThemeConfig {
   id: ThemeId

@@ -38,10 +38,15 @@ import {
   ChevronDown,
   ChevronRight,
   X,
+  Monitor,
+  Moon,
+  Sun,
+  Check,
 } from "lucide-react"
 
 import { apiClient } from "@/lib/api"
 import { useTheme } from "@/components/theme/theme-provider"
+import { themes } from "@/lib/themes"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { useTranslation } from "react-i18next"
@@ -74,7 +79,7 @@ export default function SettingsPage() {
   const [notifPush, setNotifPush] = useState(true)
   const [notifAttendance, setNotifAttendance] = useState(true)
 
-  const { mode: currentMode, setMode } = useTheme()
+  const { mode: currentMode, setMode, theme: currentTheme, setTheme } = useTheme()
 
   // Fetch data for management tabs
   const { data: departments = [], isLoading: deptsLoading } = useDepartments()
@@ -137,11 +142,22 @@ export default function SettingsPage() {
   const isHR = user.role === "HR"
   const canManageSystem = isAdmin || isHR
 
+  /** Theme mode button styling helper */
+  const themeModeButtonClass = (selected: boolean) =>
+    cn(
+      "h-24 w-full flex flex-col gap-0 rounded-2xl border-2 transition-all overflow-hidden p-0 group outline-none cursor-pointer relative",
+      selected 
+        ? "border-primary bg-primary/10 shadow-[0_0_0_1px_rgba(var(--primary),0.1)]" 
+        : "border-muted hover:border-muted-foreground/20 bg-background hover:bg-muted/50"
+    )
+
   /** Vertical tab trigger styling */
   const settingsTabTriggerClass = cn(
-    "flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 justify-start w-full text-left",
-    "data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-sm data-[state=active]:font-bold",
-    "hover:bg-white/50 data-[state=inactive]:text-muted-foreground",
+    "flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 justify-start w-full text-left outline-none",
+    "data-[state=active]:bg-white dark:data-[state=active]:bg-primary/20",
+    "data-[state=active]:text-primary dark:data-[state=active]:text-primary",
+    "data-[state=active]:shadow-sm dark:data-[state=active]:shadow-none data-[state=active]:font-bold",
+    "hover:bg-white/50 dark:hover:bg-white/5 data-[state=inactive]:text-muted-foreground",
   )
 
   return (
@@ -315,29 +331,125 @@ export default function SettingsPage() {
             </TabsContent>
 
             {/* Appearance Tab */}
-            <TabsContent value="appearance" className="m-0 focus-visible:outline-none">
+            <TabsContent value="appearance" className="m-0 focus-visible:outline-none space-y-6">
+              {/* Theme Mode */}
               <Card className="border-0 shadow-md">
                 <CardHeader className="border-b bg-muted/10">
-                  <CardTitle>{t('settings.system_theme')}</CardTitle>
+                  <CardTitle className="flex items-center gap-2">
+                    <Palette className="h-5 w-5 text-primary" />
+                    {t('settings.system_theme')}
+                  </CardTitle>
                   <CardDescription>{t('settings.theme_desc')}</CardDescription>
                 </CardHeader>
-                <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-6">
-                  <Button 
-                    variant={currentMode === 'light' ? 'default' : 'outline'} 
-                    className="h-24 flex-col gap-2 rounded-2xl border-2 transition-all hover:border-primary/50"
-                    onClick={() => setMode('light')}
-                  >
-                    <div className="h-8 w-16 rounded-md border shadow-sm bg-white" />
-                    <span className="font-bold">{t('settings.light')}</span>
-                  </Button>
-                  <Button 
-                    variant={currentMode === 'dark' ? 'default' : 'outline'} 
-                    className="h-24 flex-col gap-2 rounded-2xl border-2 transition-all hover:border-primary/50"
-                    onClick={() => setMode('dark')}
-                  >
-                    <div className="h-8 w-16 rounded-md border shadow-sm bg-slate-900" />
-                    <span className="font-bold">{t('settings.dark')}</span>
-                  </Button>
+                <CardContent className="pt-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {/* Light Mode */}
+                    <div className="space-y-2">
+                      <button 
+                        className={themeModeButtonClass(currentMode === 'light')}
+                        onClick={() => setMode('light')}
+                      >
+                        <div className="w-full h-12 bg-white flex items-center px-3 gap-2 border-b">
+                          <div className="h-2 w-8 rounded-full bg-slate-100" />
+                          <div className="h-2 w-4 rounded-full bg-slate-200 ml-auto" />
+                        </div>
+                        <div className="px-3 py-3 flex items-center justify-between w-full bg-transparent">
+                          <div className="flex items-center gap-2">
+                            <Sun className="h-4 w-4 text-orange-500" />
+                            <span className="font-bold text-xs">{t('settings.light')}</span>
+                          </div>
+                          {currentMode === 'light' && <CheckCircle2 className="h-4 w-4 text-primary fill-primary/10" />}
+                        </div>
+                      </button>
+                    </div>
+
+                    {/* Dark Mode */}
+                    <div className="space-y-2">
+                      <button 
+                        className={themeModeButtonClass(currentMode === 'dark')}
+                        onClick={() => setMode('dark')}
+                      >
+                        <div className="w-full h-12 bg-slate-950 flex items-center px-3 gap-2 border-b border-white/5">
+                          <div className="h-2 w-8 rounded-full bg-slate-800" />
+                          <div className="h-2 w-4 rounded-full bg-slate-700 ml-auto" />
+                        </div>
+                        <div className="px-3 py-3 flex items-center justify-between w-full bg-transparent">
+                          <div className="flex items-center gap-2">
+                            <Moon className="h-4 w-4 text-blue-400" />
+                            <span className="font-bold text-xs">{t('settings.dark')}</span>
+                          </div>
+                          {currentMode === 'dark' && <CheckCircle2 className="h-4 w-4 text-primary fill-primary/10" />}
+                        </div>
+                      </button>
+                    </div>
+
+                    {/* System Mode */}
+                    <div className="space-y-2">
+                      <button 
+                        className={themeModeButtonClass(currentMode === 'system')}
+                        onClick={() => setMode('system')}
+                      >
+                        <div className="w-full h-12 flex border-b border-muted">
+                          <div className="w-1/2 h-full bg-white" />
+                          <div className="w-1/2 h-full bg-slate-950" />
+                        </div>
+                        <div className="px-3 py-3 flex items-center justify-between w-full bg-transparent">
+                          <div className="flex items-center gap-2">
+                            <Monitor className="h-4 w-4 text-muted-foreground" />
+                            <span className="font-bold text-xs">{t('settings.system')}</span>
+                          </div>
+                          {currentMode === 'system' && <CheckCircle2 className="h-4 w-4 text-primary fill-primary/10" />}
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Theme Colors */}
+              <Card className="border-0 shadow-md">
+                <CardHeader className="border-b bg-muted/10">
+                  <CardTitle className="flex items-center gap-2">
+                    <Palette className="h-5 w-5 text-primary" />
+                    {t('settings.theme_colors') || "Theme Colors"}
+                  </CardTitle>
+                  <CardDescription>
+                    {t('settings.theme_colors_desc') || "Select your organization's primary accent color."}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="pt-6">
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                    {themes.map((theme) => {
+                      const isActive = currentTheme === theme.id
+                      const preview = theme.preview[currentMode === 'dark' ? 'dark' : 'light']
+                      
+                      return (
+                        <button
+                          key={theme.id}
+                          onClick={() => setTheme(theme.id)}
+                          className={cn(
+                            "group relative flex flex-col items-center gap-2 p-3 rounded-2xl border-2 transition-all",
+                            isActive 
+                              ? "border-primary bg-primary/5 ring-2 ring-primary/20" 
+                              : "border-transparent hover:bg-muted/50 hover:border-muted-foreground/20"
+                          )}
+                        >
+                          <div 
+                            className="h-10 w-10 rounded-full shadow-inner flex items-center justify-center transition-transform group-hover:scale-110"
+                            style={{ backgroundColor: preview.primary }}
+                          >
+                            {isActive && <Check className="h-5 w-5 text-white" />}
+                          </div>
+                          <span className={cn(
+                            "text-[10px] font-bold uppercase tracking-tight text-center",
+                            isActive ? "text-primary" : "text-muted-foreground"
+                          )}>
+                            {theme.name}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
                 </CardContent>
               </Card>
             </TabsContent>

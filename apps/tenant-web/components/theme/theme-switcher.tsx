@@ -69,7 +69,12 @@ export function ThemeSwitcher() {
           <div className="grid grid-cols-5 gap-2">
             {themes.map(t => {
               const isActive = t.id === theme
-              const p = t.preview[mode]
+              // Determine preview mode for 'system'
+              let previewMode: 'light' | 'dark' = mode === 'system' 
+                ? (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+                : mode as 'light' | 'dark'
+                
+              const p = t.preview[previewMode]
               return (
                 <button
                   key={t.id}

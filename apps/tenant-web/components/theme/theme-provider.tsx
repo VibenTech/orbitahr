@@ -64,13 +64,41 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const setMode = useCallback((m: ThemeMode) => {
     setModeState(m)
-    if (m === 'dark') {
-      document.documentElement.classList.add('dark')
-    } else {
-      document.documentElement.classList.remove('dark')
+    
+    const applyMode = (actualMode: 'light' | 'dark') => {
+      if (actualMode === 'dark') {
+        document.documentElement.classList.add('dark')
+      } else {
+        document.documentElement.classList.remove('dark')
+      }
     }
+
+    if (m === 'system') {
+      const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+      applyMode(isDark ? 'dark' : 'light')
+    } else {
+      applyMode(m)
+    }
+
     try { localStorage.setItem(MODE_STORAGE_KEY, m) } catch { /* ignore */ }
   }, [])
+
+  /* Handle system preference changes */
+  useEffect(() => {
+    if (mode !== 'system') return
+
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const handler = (e: MediaQueryListEvent) => {
+      if (e.matches) {
+        document.documentElement.classList.add('dark')
+      } else {
+        document.documentElement.classList.remove('dark')
+      }
+    }
+
+    media.addEventListener('change', handler)
+    return () => media.removeEventListener('change', handler)
+  }, [mode])
 
   return (
     <ThemeContext.Provider value={{ theme, mode, setTheme, setMode }}>
