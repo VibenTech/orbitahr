@@ -35,6 +35,7 @@ import { KanbanTab } from "./components/KanbanTab"
 import { ListViewTab } from "./components/ListViewTab"
 import { OverviewTab } from "./components/OverviewTab"
 import { ProjectSettingsTab } from "./components/ProjectSettingsTab"
+import { format, parseISO, isValid } from "date-fns"
 
 const STATUS_MAP: Record<string, string> = {
   PLANNING: "Planning",
@@ -42,6 +43,7 @@ const STATUS_MAP: Record<string, string> = {
   ON_HOLD: "On Hold",
   COMPLETED: "Completed",
   CANCELLED: "Cancelled",
+  ARCHIVED: "Archived",
 }
 
 const STATUS_COLOR: Record<string, string> = {
@@ -50,18 +52,17 @@ const STATUS_COLOR: Record<string, string> = {
   "On Hold": "bg-yellow-100 text-yellow-800 border-yellow-200",
   Completed: "bg-green-100 text-green-800 border-green-200",
   Cancelled: "bg-red-100 text-red-800 border-red-200",
+  Archived: "bg-zinc-100 text-zinc-800 border-zinc-200",
 }
-
-import { format, parseISO, isValid } from \"date-fns\"
 
 /** Safe YYYY-MM-DD for `<input type="date">` and display — avoids slicing invalid/non-ISO strings. */
 function toIsoDateOnlyInput(isoLike: unknown): string {
-  if (!isoLike || typeof isoLike !== \"string\") return \"\"
+  if (!isoLike || typeof isoLike !== "string") return ""
   try {
     const d = parseISO(isoLike)
-    return isValid(d) ? format(d, \"yyyy-MM-dd\") : \"\"
+    return isValid(d) ? format(d, "yyyy-MM-dd") : ""
   } catch {
-    return \"\"
+    return ""
   }
 }
 
@@ -434,6 +435,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                   <SelectItem value="ON_HOLD">On Hold</SelectItem>
                   <SelectItem value="COMPLETED">Completed</SelectItem>
                   <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                  <SelectItem value="ARCHIVED">Archived</SelectItem>
                 </SelectContent>
               </Select>
             </div>

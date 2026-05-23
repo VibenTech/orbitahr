@@ -67,6 +67,7 @@ interface RawTask {
   priority: string
   dueDate?: string | null
   assignees?: string[]
+  assignedUserIds?: string[]
   users?: { user: { firstName: string; lastName: string; id: string } }[]
   comments?: {
     id: string
@@ -527,11 +528,11 @@ export function TaskDetailModal({
   projectId,
   taskPriorities = [],
 }: TaskDetailModalProps) {
-  const { user } = useUser()
+  const user = useUser()
   const updateTask = useUpdateTask(projectId)
   const addComment = useAddComment(projectId)
 
-  const isManagerPlus = user?.role === "ADMIN" || user?.role === "HR" || user?.role === "MANAGER"
+  const isManagerPlus = user?.role === 'ADMIN' || user?.role === 'HR' || user?.role === 'MANAGER'
 
   const [activeTab, setActiveTab] = useState<"subtasks" | "activity">("subtasks")
   const [newComment, setNewComment] = useState("")

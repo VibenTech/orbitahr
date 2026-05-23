@@ -76,13 +76,13 @@ export default function ProjectsPage() {
   const router = useRouter()
   const [searchQuery, setSearchQuery] = useState("")
   const [showCreateProject, setShowCreateProject] = useState(false)
-  const [createName, setCreateName] = useState(\"\")
-  const [createDepartment, setCreateDepartment] = useState(\"\")
-  const [createDescription, setCreateDescription] = useState(\"\")
-  const [createDueDate, setCreateDueDate] = useState(\"\")
-  const [createSourceProjectId, setCreateSourceProjectId] = useState(\"\")
+  const [createName, setCreateName] = useState("")
+  const [createDepartment, setCreateDepartment] = useState("")
+  const [createDescription, setCreateDescription] = useState("")
+  const [createDueDate, setCreateDueDate] = useState("")
+  const [createSourceProjectId, setCreateSourceProjectId] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [error, setError] = useState(\"\")
+  const [error, setError] = useState("")
 
   const [departments, setDepartments] = useState<Department[]>([])
   const [projects, setProjects] = useState<Project[]>([])
@@ -92,11 +92,11 @@ export default function ProjectsPage() {
   const [editDeptDescription, setEditDeptDescription] = useState("")
   const [isDeptSubmitting, setIsDeptSubmitting] = useState(false)
   const [deptConfirm, setDeptConfirm] = useState<{ type: "archive" | "delete"; dept: Department } | null>(null)
-  const [statusFilter, setStatusFilter] = useState(\"ACTIVE\")
+  const [statusFilter, setStatusFilter] = useState("ACTIVE")
   const [initialLoad, setInitialLoad] = useState(true)
 
   const fetchProjects = async (status?: string) => {
-    const res = await apiClient.getProjects({ limit: 100, status: status === \"ALL\" ? undefined : status })
+    const res = await apiClient.getProjects({ limit: 100, status: status === "ALL" ? undefined : status })
     if (res.success && res.data) setProjects(res.data as Project[])
   }
 
@@ -110,13 +110,13 @@ export default function ProjectsPage() {
 
   const handleArchiveProject = async (id: string) => {
     try {
-      const res = await apiClient.updateProject(id, { status: \"ARCHIVED\" })
+      const res = await apiClient.updateProject(id, { status: "ARCHIVED" })
       if (res.success) {
-        toast.success(\"Project archived\")
+        toast.success("Project archived")
         fetchProjects(statusFilter)
       }
     } catch {
-      toast.error(\"Failed to archive project\")
+      toast.error("Failed to archive project")
     }
   }
 
@@ -211,23 +211,23 @@ export default function ProjectsPage() {
         description: createDescription.trim() || undefined,
         departmentId: createDepartment || undefined,
         endDate: createDueDate || undefined,
-        status: \"PLANNING\",
+        status: "PLANNING",
         sourceProjectId: createSourceProjectId || undefined,
       })
       if (!res.success) {
-        setError(res.message || \"Failed to create project\")
+        setError(res.message || "Failed to create project")
         return
       }
       // Refresh projects list
       fetchProjects(statusFilter)
-      setCreateName(\"\")
-      setCreateDepartment(\"\")
-      setCreateDescription(\"\")
-      setCreateDueDate(\"\")
-      setCreateSourceProjectId(\"\")
+      setCreateName("")
+      setCreateDepartment("")
+      setCreateDescription("")
+      setCreateDueDate("")
+      setCreateSourceProjectId("")
       setShowCreateProject(false)
     } catch (err) {
-      setError(err instanceof Error ? err.message : \"Failed to create project\")
+      setError(err instanceof Error ? err.message : "Failed to create project")
     } finally {
       setIsSubmitting(false)
     }
@@ -381,11 +381,13 @@ export default function ProjectsPage() {
             <AlertDialogTitle>
               {deptConfirm?.type === "delete" ? "Delete space?" : "Archive space?"}
             </AlertDialogTitle>
+            <AlertDialogHeader>
             <AlertDialogDescription>
               {deptConfirm?.type === "delete"
                 ? `Delete "${deptConfirm.dept.name}"? This cannot be undone.`
                 : `Archive "${deptConfirm?.dept.name ?? ""}"? It will be hidden from active spaces.`}
             </AlertDialogDescription>
+            </AlertDialogHeader>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -490,21 +492,21 @@ export default function ProjectsPage() {
                 onChange={(e) => setCreateDescription(e.target.value)}
               />
             </div>
-            <div className=\"space-y-2\">
-              <Label htmlFor=\"project-due-date\">Due Date</Label>
+            <div className="space-y-2">
+              <Label htmlFor="project-due-date">Due Date</Label>
               <Input
-                id=\"project-due-date\"
-                type=\"date\"
+                id="project-due-date"
+                type="date"
                 value={createDueDate}
-                min={new Date().toISOString().split(\"T\")[0]}
+                min={new Date().toISOString().split("T")[0]}
                 onChange={(e) => setCreateDueDate(e.target.value)}
               />
             </div>
-            <div className=\"space-y-2\">
-              <Label htmlFor=\"project-template\">Duplicate from existing project (Template)</Label>
+            <div className="space-y-2">
+              <Label htmlFor="project-template">Duplicate from existing project (Template)</Label>
               <Select value={createSourceProjectId} onValueChange={setCreateSourceProjectId}>
-                <SelectTrigger id=\"project-template\">
-                  <SelectValue placeholder=\"Optional: select a project to clone config\" />
+                <SelectTrigger id="project-template">
+                  <SelectValue placeholder="Optional: select a project to clone config" />
                 </SelectTrigger>
                 <SelectContent>
                   {projects.map((p) => (
@@ -512,7 +514,7 @@ export default function ProjectsPage() {
                   ))}
                 </SelectContent>
               </Select>
-              <p className=\"text-[10px] text-muted-foreground\">Clones Kanban columns and task priorities from the selected project.</p>
+              <p className="text-[10px] text-muted-foreground">Clones Kanban columns and task priorities from the selected project.</p>
             </div>
             {error && (
               <p className="text-sm text-red-600">{error}</p>

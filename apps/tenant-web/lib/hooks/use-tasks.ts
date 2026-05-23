@@ -58,9 +58,9 @@ export function useTaskStream(projectId: string) {
     es.addEventListener("task_created", () => { invalidate(); invalidateProjectsList() })
     es.addEventListener("task_updated", () => { invalidate(); invalidateProjectsList() })
     es.addEventListener("task_deleted", () => { invalidate(); invalidateProjectsList() })
-    es.addEventListener(\"comment_added\", invalidate)
-    es.addEventListener(\"project_updated\", invalidateProject)
-    es.addEventListener(\"columns_updated\", () => {
+    es.addEventListener("comment_added", invalidate)
+    es.addEventListener("project_updated", invalidateProject)
+    es.addEventListener("columns_updated", () => {
       invalidate()
       invalidateProject()
     })
@@ -141,11 +141,11 @@ export function useUpdateTask(projectId: string) {
       
       // Handle Conflict (409)
       if (err?.status === 409 || err?.response?.status === 409) {
-        toast.error(\"Conflict: This task was updated by someone else. Please refresh.\", {
+        toast.error("Conflict: This task was updated by someone else. Please refresh.", {
           duration: 5000,
         })
       } else {
-        toast.error(err?.message || \"Failed to update task\")
+        toast.error(err?.message || "Failed to update task")
       }
     },
     onSettled: () => {
@@ -158,14 +158,17 @@ export function useBulkMoveTasks(projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (data: { ids: string[]; targetProjectId: string }) =>
-      apiClient.post(\"/api/tasks/bulk/move\", data),
+      apiClient.request<any>('/api/tasks/bulk/move', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
     onSuccess: (res) => {
       if (!res.success) throw new Error(res.message)
       queryClient.invalidateQueries({ queryKey: taskKeys.byProject(projectId) })
-      queryClient.invalidateQueries({ queryKey: [\"projects\"] })
-      toast.success(res.message || \"Tasks moved successfully\")
+      queryClient.invalidateQueries({ queryKey: ['projects'] })
+      toast.success(res.message || 'Tasks moved successfully')
     },
-    onError: (err: Error) => toast.error(err.message || \"Failed to move tasks\"),
+    onError: (err: Error) => toast.error(err.message || 'Failed to move tasks'),
   })
 }
 

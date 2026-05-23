@@ -194,8 +194,7 @@ export class TaskService {
       return { 
         success: false, 
         message: 'Conflict: The task has been modified by someone else. Please refresh.', 
-        code: 'CONFLICT' 
-      };
+      } as any;
     }
 
     // 2. Manager Approval Workflow
@@ -342,11 +341,6 @@ export class TaskService {
       where: { taskId: { in: taskIds } },
     });
 
-    const invalidTaskUserIds = taskUsers
-      .filter(tu => !memberIds.has(pu.userId)) // Wait, typo in my thought, tu.userId
-      .map(tu => tu.id);
-
-    // Fixed:
     const toRemove = taskUsers.filter(tu => !memberIds.has(tu.userId)).map(tu => tu.id);
     if (toRemove.length > 0) {
       await db.taskUser.deleteMany({ where: { id: { in: toRemove } } });

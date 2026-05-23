@@ -37,6 +37,7 @@ import {
 import { toast } from "sonner";
 import { z } from "zod";
 import { LIMITS, requiredText, optionalLongText } from "@/lib/validation/limits";
+import { cn } from "@/lib/utils";
 
 const taskSchema = z.object({
   title: requiredText("Title", LIMITS.MEDIUM),
@@ -345,27 +346,26 @@ export function CreateTaskModal({
                           return (
                             <button
                               key={a.id}
-                              type=\"button\"
+                              type="button"
                               onClick={() => toggleAssignee(a.id)}
-                              className=\"flex w-full items-center gap-2 px-3 py-1.5 text-xs hover:bg-secondary\"
+                              className="flex w-full items-center gap-2 px-3 py-1.5 text-xs hover:bg-secondary"
                             >
-                              <div className=\"h-5 w-5 shrink-0 rounded-full bg-primary flex items-center justify-center text-[9px] font-bold text-primary-foreground\">
+                              <div className="h-5 w-5 shrink-0 rounded-full bg-primary flex items-center justify-center text-[9px] font-bold text-primary-foreground">
                                 {initials}
                               </div>
-                              <div className=\"flex flex-1 flex-col items-start\">
-                                <span className=\"text-left\">{a.name}</span>
+                              <div className="flex flex-1 flex-col items-start">
+                                <span className="text-left">{a.name}</span>
                                 {a.activeTaskCount !== undefined && (
                                   <span className={cn(
-                                    \"text-[9px] font-medium\",
-                                    a.activeTaskCount > 5 ? \"text-red-500\" : \"text-blue-500\"
+                                    "text-[9px] font-medium",
+                                    a.activeTaskCount > 5 ? "text-red-500" : "text-blue-500"
                                   )}>
                                     {a.activeTaskCount} active
                                   </span>
                                 )}
                               </div>
-                              {selected && <Check className=\"h-3.5 w-3.5 text-primary shrink-0\" />}
+                              {selected && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
                             </button>
-
                           );
                         })
                       )}

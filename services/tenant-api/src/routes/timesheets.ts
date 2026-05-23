@@ -107,8 +107,8 @@ router.post('/', validateEntry, async (req: Request, res: Response): Promise<voi
 // PUT /api/timesheets/:id
 router.put('/:id', [body('hours').isFloat({ min: 0.25, max: 24 }), body('description').optional().isString(), validateRequest], async (req: Request, res: Response): Promise<void> => {
   try {
-    const entryId = req.params.id;
-    const existing = await db(req).timeEntry.findUnique({
+    const entryId = req.params.id as string;
+    const existing = await (db(req) as any).timeEntry.findUnique({
       where: { id: entryId },
       include: { task: { select: { lockedForBilling: true } } }
     });

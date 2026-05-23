@@ -13,22 +13,21 @@ import {
   MessageSquare,
   Plus,
   Trash2,
+  FolderInput,
 } from "lucide-react"
-import { KanbanColumn, TaskPriorityConfig, useCreateTask, useDeleteTask, useProjectTasks, taskKeys, useBulkMoveTasks } from \"@/lib/hooks/use-tasks\"
-import { useQuery, useQueryClient } from \"@tanstack/react-query\"
-import { apiClient } from \"@/lib/api\"
-import { TaskDetailModal } from \"./TaskDetailModal\"
-import { CreateTaskModal } from \"./CreateTaskModal\"
+import { KanbanColumn, TaskPriorityConfig, useCreateTask, useDeleteTask, useProjectTasks, taskKeys, useBulkMoveTasks } from "@/lib/hooks/use-tasks"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { apiClient } from "@/lib/api"
+import { TaskDetailModal } from "./TaskDetailModal"
+import { CreateTaskModal } from "./CreateTaskModal"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from \"@/components/ui/dropdown-menu\"
-import { FolderInput } from \"lucide-react\"
-import { Separator } from \"@/components/ui/separator\"
-import { toast } from \"sonner\"
-
+} from "@/components/ui/dropdown-menu"
+import { Separator } from "@/components/ui/separator"
+import { toast } from "sonner"
 
 interface ApiTask {
   id: string
@@ -39,6 +38,7 @@ interface ApiTask {
   dueDate?: string
   comments?: any[]
   users?: { user: { id: string; firstName: string; lastName: string } }[]
+  subtasks?: any[]
 }
 
 interface ListViewTabProps {
@@ -105,20 +105,6 @@ function mapPriority(priority: string): UiPriority {
   return "normal"
 }
 
-function parseTaskMeta(description?: string | null) {
-  const raw = description ?? ""
-  const marker = "---task-meta---"
-  const markerIndex = raw.indexOf(marker)
-  if (markerIndex === -1) return { subtasks: [] as any[] }
-  try {
-    const metaRaw = raw.slice(markerIndex + marker.length).trim()
-    const parsed = JSON.parse(metaRaw)
-    return { subtasks: Array.isArray(parsed.subtasks) ? parsed.subtasks : [] }
-  } catch {
-    return { subtasks: [] as any[] }
-  }
-}
-
 function formatDueDate(d?: string | null) {
   if (!d) return ""
   try {
@@ -149,7 +135,7 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
   const [selectedTasks, setSelectedTasks] = useState<string[]>([])
 
   const { data: allProjectsRes } = useQuery({
-    queryKey: [\"projects-for-move\"],
+    queryKey: ["projects-for-move"],
     queryFn: () => apiClient.getProjects({ limit: 100 }),
   })
   const otherProjects = (allProjectsRes?.data as any[] ?? []).filter(p => p.id !== projectId)
@@ -159,7 +145,7 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
     await Promise.all(selectedTasks.map(id => apiClient.deleteTask(id)))
     queryClient.invalidateQueries({ queryKey: taskKeys.byProject(projectId) })
     setSelectedTasks([])
-    toast.success(\"Tasks deleted successfully\")
+    toast.success("Tasks deleted successfully")
   }
 
   const handleBulkMove = (targetProjectId: string) => {
@@ -219,21 +205,21 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
   }
 
   return (
-    <div className=\"space-y-4\">
+    <div className="space-y-4">
       {selectedTasks.length > 0 && (
-        <div className=\"flex items-center gap-2 p-2 bg-muted rounded-md sticky top-0 z-10 shadow-sm border border-border\">
-          <span className=\"text-xs font-bold px-2\">{selectedTasks.length} selected</span>
-          <Separator orientation=\"vertical\" className=\"h-6\" />
+        <div className="flex items-center gap-2 p-2 bg-muted rounded-md sticky top-0 z-10 shadow-sm border border-border">
+          <span className="text-xs font-bold px-2">{selectedTasks.length} selected</span>
+          <Separator orientation="vertical" className="h-6" />
           
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size=\"sm\" variant=\"ghost\" className=\"h-8 gap-1.5\">
-                <FolderInput className=\"h-3.5 w-3.5\" /> Move to Project
+              <Button size="sm" variant="ghost" className="h-8 gap-1.5">
+                <FolderInput className="h-3.5 w-3.5" /> Move to Project
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align=\"start\" className=\"w-56\">
+            <DropdownMenuContent align="start" className="w-56">
               {otherProjects.length === 0 ? (
-                <p className=\"p-2 text-xs text-muted-foreground\">No other projects found</p>
+                <p className="p-2 text-xs text-muted-foreground">No other projects found</p>
               ) : (
                 otherProjects.map(p => (
                   <DropdownMenuItem key={p.id} onClick={() => handleBulkMove(p.id)}>
@@ -244,12 +230,12 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <Button size=\"sm\" variant=\"ghost\" className=\"h-8 gap-1.5 text-destructive hover:text-destructive\" onClick={handleBulkDelete}>
-            <Trash2 className=\"h-3.5 w-3.5\" /> Delete
+          <Button size="sm" variant="ghost" className="h-8 gap-1.5 text-destructive hover:text-destructive" onClick={handleBulkDelete}>
+            <Trash2 className="h-3.5 w-3.5" /> Delete
           </Button>
           
-          <div className=\"ml-auto\">
-            <Button size=\"sm\" variant=\"outline\" className=\"h-8\" onClick={() => setSelectedTasks([])}>Clear</Button>
+          <div className="ml-auto">
+            <Button size="sm" variant="outline" className="h-8" onClick={() => setSelectedTasks([])}>Clear</Button>
           </div>
         </div>
       )}

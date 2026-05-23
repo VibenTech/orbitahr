@@ -1746,6 +1746,7 @@ class ApiClient {
     startDate?: string;
     endDate?: string;
     budget?: number;
+    sourceProjectId?: string;
   }): Promise<ApiResponse<any>> {
     return this.request('/api/projects', {
       method: 'POST',

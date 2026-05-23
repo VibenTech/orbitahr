@@ -12,6 +12,7 @@ const logTimeSchema = z.object({
   hours: z.coerce.number().min(0.25, "Hours must be between 0.25 and 24").max(24, "Hours must be between 0.25 and 24"),
   description: optionalLongText("Description", LIMITS.LONG),
 })
+
 import {
   ChevronLeft,
   ChevronRight,
@@ -20,6 +21,7 @@ import {
   Pencil,
   Trash2,
   CalendarDays,
+  Lock,
 } from "lucide-react"
 import {
   BarChart,
@@ -54,6 +56,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import {
+  Tooltip as UiTooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -278,7 +286,7 @@ function LogTimeDialog({
               </SelectTrigger>
               <SelectContent>
                 {tasks.filter(t => !t.lockedForBilling).length === 0 && (
-                  <SelectItem value=\"__none__\" disabled>
+                  <SelectItem value="__none__" disabled>
                     No active tasks assigned to you
                   </SelectItem>
                 )}
@@ -426,7 +434,13 @@ function TimesheetContent() {
     staleTime: 5 * 60 * 1000,
   })
 
-  const entries: TimeEntry[] = timesheetRes?.data?.entries ?? []
+  const entries: TimeEntry[] = (timesheetRes?.data?.entries ?? []).map((e: any) => ({
+    ...e,
+    task: {
+      ...e.task,
+      lockedForBilling: !!e.task?.lockedForBilling
+    }
+  }))
   const totalHours: number   = timesheetRes?.data?.totalHours ?? 0
   const assignedTasks: AssignedTask[] = (tasksRes?.data ?? []) as AssignedTask[]
 
@@ -712,41 +726,41 @@ function TimesheetContent() {
                             </p>
                           )}
                         </div>
-                        <div className=\"flex items-center gap-1 shrink-0\">
-                          <span className=\"text-sm font-semibold tabular-nums\">
+                        <div className="flex items-center gap-1 shrink-0">
+                          <span className="text-sm font-semibold tabular-nums">
                             {entry.hours}h
                           </span>
                           {entry.task.lockedForBilling ? (
                             <TooltipProvider>
-                              <Tooltip>
+                              <UiTooltip>
                                 <TooltipTrigger asChild>
-                                  <div className=\"flex h-7 w-7 items-center justify-center text-muted-foreground/50\">
-                                    <Lock className=\"h-3.5 w-3.5\" />
+                                  <div className="flex h-7 w-7 items-center justify-center text-muted-foreground/50">
+                                    <Lock className="h-3.5 w-3.5" />
                                   </div>
                                 </TooltipTrigger>
                                 <TooltipContent>Locked for billing</TooltipContent>
-                              </Tooltip>
+                              </UiTooltip>
                             </TooltipProvider>
                           ) : (
                             <>
                               <Button
-                                variant=\"ghost\"
-                                size=\"icon\"
-                                className=\"h-7 w-7\"
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7"
                                 onClick={() => openEditDialog(entry)}
-                                title=\"Edit\"
+                                title="Edit"
                               >
-                                <Pencil className=\"w-3.5 h-3.5\" />
+                                <Pencil className="w-3.5 h-3.5" />
                               </Button>
                               <Button
-                                variant=\"ghost\"
-                                size=\"icon\"
-                                className=\"h-7 w-7 text-destructive hover:text-destructive\"
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-destructive hover:text-destructive"
                                 onClick={() => handleDelete(entry.id)}
                                 disabled={deleteMutation.isPending}
-                                title=\"Delete\"
+                                title="Delete"
                               >
-                                <Trash2 className=\"w-3.5 h-3.5\" />
+                                <Trash2 className="w-3.5 h-3.5" />
                               </Button>
                             </>
                           )}
