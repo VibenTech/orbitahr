@@ -154,10 +154,10 @@ export default function SettingsPage() {
   /** Vertical tab trigger styling */
   const settingsTabTriggerClass = cn(
     "flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 justify-start w-full text-left outline-none",
-    "data-[state=active]:bg-white dark:data-[state=active]:bg-primary/20",
-    "data-[state=active]:text-primary dark:data-[state=active]:text-primary",
-    "data-[state=active]:shadow-sm dark:data-[state=active]:shadow-none data-[state=active]:font-bold",
-    "hover:bg-white/50 dark:hover:bg-white/5 data-[state=inactive]:text-muted-foreground",
+    "data-[state=active]:bg-primary",
+    "data-[state=active]:text-primary-foreground",
+    "data-[state=active]:shadow-sm data-[state=active]:font-bold",
+    "hover:bg-primary/5 data-[state=inactive]:text-muted-foreground",
   )
 
   return (

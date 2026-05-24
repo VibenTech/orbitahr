@@ -91,7 +91,10 @@ export default function EmployeeProfilePage() {
   const initializeAuth = useInitialize()
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
-  const [formData, setFormData] = useState<any>({})
+  const [formData, setFormData] = useState<any>({
+    allowances: [],
+    employmentType: 'FULL_TIME'
+  })
   const [errors, setErrors] = useState<Record<string, string | undefined>>({})
   const [activeTab, setActiveTab] = useState("personal")
 
@@ -188,7 +191,7 @@ export default function EmployeeProfilePage() {
   const loadOnboardingStatus = async (id: string) => {
     setOnboardingLoading(true)
     try {
-      const res = await apiClient.getOnboardingProcess(id)
+      const res = await apiClient.getOnboardingProcessByUserId(id)
       if (res.success) setOnboardingProcess(res.data)
     } catch {
     } finally {
@@ -238,11 +241,11 @@ export default function EmployeeProfilePage() {
 
   useEffect(() => {
     if (employeeId) {
-      loadSalaryRevisions(employeeId)
-      loadOnboardingStatus(employeeId)
-      loadDocuments(employeeId)
+      if (activeTab === 'onboarding' && !onboardingProcess) loadOnboardingStatus(employeeId)
+      if (activeTab === 'documents' && documents.length === 0) loadDocuments(employeeId)
+      if (activeTab === 'financial' && salaryRevisions.length === 0) loadSalaryRevisions(employeeId)
     }
-  }, [employeeId])
+  }, [employeeId, activeTab])
 
   useEffect(() => {
     if (employeeId && isAdminOrHR) loadDisciplinaryActions(employeeId)
@@ -315,13 +318,19 @@ export default function EmployeeProfilePage() {
   }
 
   const handleAllowanceChange = (index: number, field: 'name' | 'amount', value: string | number) => {
-    const newAllowances = [...formData.allowances]
-    newAllowances[index] = { ...newAllowances[index], [field]: value }
-    setFormData((prev: any) => ({ 
-      ...prev, 
-      allowances: newAllowances,
-      salary: calculateTotalSalary(Number(prev.basicSalary) || 0, newAllowances)
-    }))
+    setFormData((prev: any) => {
+      const currentAllowances = prev.allowances || []
+      const newAllowances = [...currentAllowances]
+      if (index >= newAllowances.length) {
+        newAllowances.push({ name: '', amount: 0 })
+      }
+      newAllowances[index] = { ...newAllowances[index], [field]: value }
+      return { 
+        ...prev, 
+        allowances: newAllowances,
+        salary: calculateTotalSalary(Number(prev.basicSalary) || 0, newAllowances)
+      }
+    })
   }
 
   // Zod schemas with translations
@@ -408,7 +417,13 @@ export default function EmployeeProfilePage() {
         }
       } else {
         // Full update by HR/Admin
-        const res: any = await updateEmployeeMutation.mutateAsync({ id: employee.id, updates: formData })
+        const sanitizedData = {
+          ...formData,
+          managerId: formData.managerId === 'none' ? null : formData.managerId,
+          departmentId: formData.departmentId === 'dept-hr' ? null : formData.departmentId,
+          positionId: formData.positionId === 'pos-hr' ? null : formData.positionId,
+        }
+        const res: any = await updateEmployeeMutation.mutateAsync({ id: employee.id, updates: sanitizedData })
         if (res.success) {
           setIsEditing(false)
         } else {
@@ -509,30 +524,30 @@ export default function EmployeeProfilePage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         <div className="lg:col-span-1 space-y-6">
-           <Tabs value={activeTab} onValueChange={setActiveTab} orientation="vertical" className="w-full">
+           <Tabs value={activeTab} onValueChange={setActiveTab} orientation="vertical" className="w-full vertical-tabs">
               <TabsList className="flex flex-col h-auto w-full p-1 bg-muted/50 rounded-xl space-y-1">
-                 <TabsTrigger value="personal" className="w-full justify-start gap-2 h-11 px-4 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
+                 <TabsTrigger value="personal" className="w-full justify-start gap-2 h-11 px-4 rounded-lg">
                     <User className="h-4 w-4" /> {t('profile.personal_info')}
                  </TabsTrigger>
-                 <TabsTrigger value="job" className="w-full justify-start gap-2 h-11 px-4 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
+                 <TabsTrigger value="job" className="w-full justify-start gap-2 h-11 px-4 rounded-lg">
                     <Briefcase className="h-4 w-4" /> {t('profile.job_details')}
                  </TabsTrigger>
-                 <TabsTrigger value="onboarding" className="w-full justify-start gap-2 h-11 px-4 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
+                 <TabsTrigger value="onboarding" className="w-full justify-start gap-2 h-11 px-4 rounded-lg">
                     <CheckCircle2 className="h-4 w-4" /> {t('profile.onboarding')}
                  </TabsTrigger>
-                 <TabsTrigger value="timeline" className="w-full justify-start gap-2 h-11 px-4 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
+                 <TabsTrigger value="timeline" className="w-full justify-start gap-2 h-11 px-4 rounded-lg">
                     <TrendingUp className="h-4 w-4" /> {t('profile.timeline')}
                  </TabsTrigger>
                  {(isAdminOrHR || isSelf) && (
-                   <TabsTrigger value="financial" className="w-full justify-start gap-2 h-11 px-4 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
+                   <TabsTrigger value="financial" className="w-full justify-start gap-2 h-11 px-4 rounded-lg">
                       <DollarSign className="h-4 w-4" /> {t('profile.financials')}
                    </TabsTrigger>
                  )}
-                 <TabsTrigger value="documents" className="w-full justify-start gap-2 h-11 px-4 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
+                 <TabsTrigger value="documents" className="w-full justify-start gap-2 h-11 px-4 rounded-lg">
                     <FileText className="h-4 w-4" /> {t('profile.documents')}
                  </TabsTrigger>
                  {isAdminOrHR && (
-                   <TabsTrigger value="history" className="w-full justify-start gap-2 h-11 px-4 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
+                   <TabsTrigger value="history" className="w-full justify-start gap-2 h-11 px-4 rounded-lg">
                       <HistoryIcon className="h-4 w-4" /> {t('profile.history')}
                    </TabsTrigger>
                  )}
@@ -668,7 +683,7 @@ export default function EmployeeProfilePage() {
                                    </SelectContent>
                                 </Select>
                              ) : (
-                               <p className="text-sm font-medium">{formData.employmentType.replace('_', ' ')}</p>
+                               <p className="text-sm font-medium">{(formData.employmentType || employee.employmentType || 'FULL_TIME').replace('_', ' ')}</p>
                              )}
                           </div>
                           <div className="space-y-2">
@@ -805,14 +820,14 @@ export default function EmployeeProfilePage() {
                           <div className="flex items-center justify-between">
                              <Label className="text-xs font-bold uppercase text-muted-foreground tracking-widest">{t('profile.allowances')}</Label>
                              {isEditing && canEditSensitive && (
-                               <Button variant="ghost" size="sm" className="h-7 text-xs text-primary" onClick={() => handleAllowanceChange(formData.allowances.length, 'name', '')}>
+                               <Button variant="ghost" size="sm" className="h-7 text-xs text-primary" onClick={() => handleAllowanceChange(formData.allowances?.length || 0, 'name', '')}>
                                   <Plus className="h-3 w-3 mr-1" /> {t('profile.add_component')}
                                </Button>
                              )}
-                          </div>
-                          <div className="space-y-2">
-                             {formData.allowances.map((a: any, i: number) => (
-                               <div key={i} className="flex items-center gap-3 p-3 rounded-lg border bg-surface-sunken">
+                             </div>
+                             <div className="space-y-2">
+                                {(formData.allowances || []).map((a: any, i: number) => (
+                                   <div key={i} className="flex items-center gap-3 p-3 rounded-lg border bg-surface-sunken">
                                   {isEditing && canEditSensitive ? (
                                     <>
                                        <Input value={a.name} onChange={(e) => handleAllowanceChange(i, 'name', e.target.value)} placeholder="Name" className="flex-1 h-8 text-xs" />

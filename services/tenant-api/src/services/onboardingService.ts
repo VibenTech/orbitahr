@@ -140,6 +140,32 @@ export class OnboardingService {
     return { success: true, message: 'Onboarding process', data: row };
   }
 
+  async getByUserId(userId: string, prisma: PrismaClient): Promise<ApiResponse<any>> {
+    const row = await db(prisma).onboardingProcess.findUnique({
+      where: { userId },
+      include: {
+        employee: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            managerId: true,
+            department: { select: { name: true } },
+            position: { select: { title: true } },
+          },
+        },
+        initiatedBy: { select: { id: true, firstName: true, lastName: true } },
+        tasks: {
+          include: { assignedTo: { select: { id: true, firstName: true, lastName: true } } },
+          orderBy: { createdAt: 'asc' },
+        },
+      },
+    });
+    if (!row) return { success: false, message: 'Onboarding process not found for this user' };
+    return { success: true, message: 'Onboarding process', data: row };
+  }
+
   async updateStatus(id: string, status: string, prisma: PrismaClient): Promise<ApiResponse<any>> {
     const existing = await db(prisma).onboardingProcess.findUnique({ where: { id }, select: { id: true, userId: true } });
     if (!existing) return { success: false, message: 'Not found' };

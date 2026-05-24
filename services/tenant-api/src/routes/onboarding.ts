@@ -63,6 +63,34 @@ router.get(
   },
 );
 
+router.get(
+  '/employee/:userId',
+  param('userId').notEmpty(),
+  validateRequest,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const r = await svc.getByUserId(req.params['userId'] as string, getDb(req));
+      if (!r.success) {
+        res.status(404).json(errorResponse(r.message));
+        return;
+      }
+      const row = r.data as { userId: string; employee: { managerId: string | null } };
+      const isHr = req.user!.role === UserRole.ADMIN || req.user!.role === UserRole.HR;
+      const isSelf = row.userId === req.user!.userId;
+      const isManager =
+        req.user!.role === UserRole.MANAGER && row.employee?.managerId === req.user!.userId;
+      if (!isHr && !isSelf && !isManager) {
+        res.status(403).json(errorResponse('Access denied'));
+        return;
+      }
+      res.json(successResponse(r.data, r.message));
+    } catch (err) {
+      logApiError(req, 'onboarding.GET_by_user_id', err);
+      res.status(500).json(errorResponse('Internal server error', undefined, req));
+    }
+  },
+);
+
 router.post(
   '/',
   requireHR,

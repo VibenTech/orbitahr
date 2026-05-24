@@ -2776,6 +2776,10 @@ class ApiClient {
     return this.request(`/api/onboarding/${encodeURIComponent(id)}`);
   }
 
+  async getOnboardingProcessByUserId(userId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/onboarding/employee/${encodeURIComponent(userId)}`);
+  }
+
   async initiateOnboarding(body: { userId: string; startDate: string; targetDate?: string; notes?: string }): Promise<ApiResponse<any>> {
     return this.request('/api/onboarding', { method: 'POST', body: JSON.stringify(body) });
   }

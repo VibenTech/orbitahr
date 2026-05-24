@@ -125,21 +125,21 @@ function TeamContent() {
 
       <Tabs defaultValue="list" className="space-y-6">
         <TabsList className="flex h-auto p-1 bg-muted/50 rounded-xl w-fit">
-          <TabsTrigger value="list" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
+          <TabsTrigger value="list" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:shadow-sm">
              <UsersIcon className="h-4 w-4" />
              {t('team.my_team')}
           </TabsTrigger>
-          <TabsTrigger value="capacity" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
+          <TabsTrigger value="capacity" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:shadow-sm">
              <CalendarIcon className="h-4 w-4" />
              {t('team.capacity')}
           </TabsTrigger>
           {(isAdminOrHR || isManager) && (
-            <TabsTrigger value="performance" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
+            <TabsTrigger value="performance" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:shadow-sm">
                <TrendingUp className="h-4 w-4" />
                {t('team.performance')}
             </TabsTrigger>
           )}
-          <TabsTrigger value="org-chart" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
+          <TabsTrigger value="org-chart" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:shadow-sm">
              <Network className="h-4 w-4" />
              {t('team.org_chart')}
           </TabsTrigger>
