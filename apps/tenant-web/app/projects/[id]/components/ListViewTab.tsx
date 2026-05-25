@@ -163,6 +163,16 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
   const normalizedTasks = useMemo(
     () =>
       sourceTasks.map((task: any) => {
+        const assigneesUi = (task.users?.length)
+          ? task.users.map((u: any) => ({
+              id: u.user.id,
+              name: `${u.user.firstName} ${u.user.lastName}`.trim(),
+            }))
+          : (task.assignedUserIds ?? []).map((id: string) => {
+              const found = availableAssignees.find(a => a.id === id)
+              return { id, name: found ? found.name : "Unknown User" }
+            })
+
         return {
           ...task,
           statusUi: mapStatus(task.status),
@@ -170,13 +180,10 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
           commentsUi: task.comments ?? [],
           subtasksUi: Array.isArray(task.subtasks) ? task.subtasks : [],
           dueDateUi: formatDueDate(task.dueDate),
-          assigneesUi: (task.users ?? []).map((u: any) => ({
-            id: u.user.id,
-            name: `${u.user.firstName} ${u.user.lastName}`.trim(),
-          })),
+          assigneesUi,
         }
       }),
-    [sourceTasks],
+    [sourceTasks, availableAssignees],
   )
 
   const statusOptions = kanbanColumns.length > 0
@@ -203,6 +210,11 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
       </div>
     )
   }
+
+  const currentSelectedTask = useMemo(() => {
+    if (!selectedTask) return null
+    return sourceTasks.find((t) => t.id === selectedTask.id) ?? selectedTask
+  }, [selectedTask, sourceTasks])
 
   return (
     <div className="space-y-4">
@@ -318,7 +330,7 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
       </div>
 
       <TaskDetailModal
-        task={selectedTask}
+        task={currentSelectedTask}
         isOpen={!!selectedTask}
         onClose={() => setSelectedTask(null)}
         projectId={projectId}

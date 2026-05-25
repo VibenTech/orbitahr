@@ -129,9 +129,21 @@ function formatDueDate(d?: string | null) {
   }
 }
 
-function normalizeTask(t: any, columns: KanbanColumn[]) {
+function normalizeTask(t: any, columns: KanbanColumn[], availableAssignees: { id: string; name: string }[] = []) {
   const matchedColumn = columns.find((c) => c.id === t.status)
   const columnId = matchedColumn?.id ?? columns[0]?.id ?? "TODO"
+
+  // Handle assignees: use the 'users' relation if present, otherwise fallback to 'assignedUserIds' (for optimistic updates)
+  const assigneesUi = (t.users?.length)
+    ? t.users.map((u: any) => ({
+        id: u.user.id,
+        name: `${u.user.firstName} ${u.user.lastName}`.trim(),
+      }))
+    : (t.assignedUserIds ?? []).map((id: string) => {
+        const found = availableAssignees.find(a => a.id === id)
+        return { id, name: found ? found.name : "Unknown User" }
+      })
+
   return {
     ...t,
     columnId,
@@ -140,10 +152,7 @@ function normalizeTask(t: any, columns: KanbanColumn[]) {
     subtasksUi: Array.isArray(t.subtasks) ? t.subtasks : [],
     dueDateUi: formatDueDate(t.dueDate),
     commentsUi: t.comments ?? [],
-    assigneesUi: (t.users ?? []).map((u: any) => ({
-      id: u.user.id,
-      name: `${u.user.firstName} ${u.user.lastName}`.trim(),
-    })),
+    assigneesUi,
   }
 }
 
@@ -554,6 +563,11 @@ export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees =
     )
   }
 
+  const currentSelectedTask = useMemo(() => {
+    if (!selectedTask) return null
+    return sourceTasks.find((t) => t.id === selectedTask.id) ?? selectedTask
+  }, [selectedTask, sourceTasks])
+
   return (
     <div className="space-y-4">
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
@@ -597,7 +611,7 @@ export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees =
       </DndContext>
 
       <TaskDetailModal
-        task={selectedTask}
+        task={currentSelectedTask}
         isOpen={!!selectedTask}
         onClose={() => setSelectedTask(null)}
         projectId={projectId}

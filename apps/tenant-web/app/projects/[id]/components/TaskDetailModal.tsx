@@ -558,6 +558,7 @@ export function TaskDetailModal({
       version: incoming.version ?? 1,
       lockedForBilling: !!incoming.lockedForBilling,
       requiresManagerApproval: !!incoming.requiresManagerApproval,
+      assignedUserIds: incoming.assignedUserIds || (incoming.users ?? []).map(u => u.user.id),
     }
   }, [])
 
@@ -597,9 +598,10 @@ export function TaskDetailModal({
             setSaving(false)
             if (res.data) setLocalTask(hydrateTask(res.data))
           },
-          onError: () => {
+          onError: (err: any) => {
             setSaving(false)
             setLocalTask(hydrateTask(task))
+            toast.error(err.message || "Failed to save changes")
           },
         },
       )
@@ -623,11 +625,27 @@ export function TaskDetailModal({
 
   if (!localTask) return null
 
-  const currentAssignees = (localTask.users ?? []).map((u) => ({
-    id: u.user.id,
-    name: `${u.user.firstName} ${u.user.lastName}`.trim(),
-  }))
-  const currentAssigneeIds = currentAssignees.map((u) => u.id)
+  const currentAssignees = useMemo(() => {
+    // If we have assignedUserIds from a recent local patch, use those to find names in availableAssignees.
+    // This ensures optimistic updates are immediately visible in the modal.
+    if (localTask.assignedUserIds) {
+      return localTask.assignedUserIds.map((id) => {
+        const found = availableAssignees.find((a) => a.id === id)
+        return {
+          id,
+          name: found ? found.name : "Unknown User",
+        }
+      })
+    }
+
+    // Otherwise fallback to the 'users' relation from the backend
+    return (localTask.users ?? []).map((u) => ({
+      id: u.user.id,
+      name: `${u.user.firstName} ${u.user.lastName}`.trim(),
+    }))
+  }, [localTask.users, localTask.assignedUserIds, availableAssignees])
+
+  const currentAssigneeIds = useMemo(() => currentAssignees.map((u) => u.id), [currentAssignees])
   
   const comments = (localTask.comments ?? []).map((c) => ({
     id: c.id,
