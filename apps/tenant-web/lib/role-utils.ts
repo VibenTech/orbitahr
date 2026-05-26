@@ -222,6 +222,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Org chart", href: "/org-chart" },
     { name: "My documents", href: "/documents" },
     { name: "Jobs", href: "/jobs" },
+    { name: "My Interviews", href: "/my-interviews" },
     { name: "Projects", href: "/projects" },
     { name: "Timesheet", href: "/timesheet" },
     { name: "Schedules", href: "/shifts" },
@@ -234,6 +235,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Offboarding", href: "/offboarding" },
     { name: "Onboarding", href: "/onboarding" },
     { name: "Benefits", href: "/benefits" },
+    { name: "Notifications", href: "/notifications" },
     { name: "Audit Log", href: "/audit-logs" },
     { name: "Settings", href: "/settings" }
   ],
@@ -261,7 +263,9 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Benefits", href: "/benefits" },
     { name: "Offboarding", href: "/offboarding" },
     { name: "Onboarding", href: "/onboarding" },
+    { name: "Notifications", href: "/notifications" },
     { name: "Profile", href: "/profile" },
+    { name: "Settings", href: "/settings" },
   ],
   HR: [
     { name: "Dashboard", href: "/dashboard" },
@@ -279,6 +283,8 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Org chart", href: "/org-chart" },
     { name: "My documents", href: "/documents" },
     { name: "Jobs", href: "/jobs" },
+    { name: "My Interviews", href: "/my-interviews" },
+    { name: "Projects", href: "/projects" },
     { name: "Assets", href: "/assets" },
     { name: "Timesheet", href: "/timesheet" },
     { name: "Schedules", href: "/shifts" },
@@ -290,6 +296,7 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Offboarding", href: "/offboarding" },
     { name: "Onboarding", href: "/onboarding" },
     { name: "Benefits", href: "/benefits" },
+    { name: "Notifications", href: "/notifications" },
     { name: "Audit Log", href: "/audit-logs" },
     { name: "Profile", href: "/profile" },
     { name: "Settings", href: "/settings" },
@@ -317,6 +324,8 @@ export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
     { name: "Benefits", href: "/benefits" },
     { name: "Offboarding", href: "/offboarding" },
     { name: "Onboarding", href: "/onboarding" },
-    { name: "Profile", href: "/profile" }
+    { name: "Notifications", href: "/notifications" },
+    { name: "Profile", href: "/profile" },
+    { name: "Settings", href: "/settings" }
   ]
 }

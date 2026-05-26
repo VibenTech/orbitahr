@@ -115,6 +115,7 @@ const NAME_TO_CATEGORY: Record<string, NavSidebarCategoryId> = {
 
   Analytics: "analytics",
   "Audit Log": "analytics",
+  Notifications: "analytics",
   Settings: "analytics",
   Profile: "analytics",
   "Dev Test": "analytics",
