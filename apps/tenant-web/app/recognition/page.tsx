@@ -28,6 +28,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { PageHeaderSkeleton, StatCardsSkeleton, CardGridSkeleton } from "@/components/ui/skeletons"
 import { Award, Plus, Trash2, Trophy, Users } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 
 // ── Badge catalogue ────────────────────────────────────────────────────────────
@@ -76,6 +77,7 @@ function RecognitionCard({
   canDelete: boolean
   onDelete: (id: string) => void
 }) {
+  const { t } = useTranslation()
   const badge = getBadge(item.badge)
 
   return (
@@ -90,7 +92,7 @@ function RecognitionCard({
           <span className="text-sm font-medium">
             {item.fromUser?.firstName} {item.fromUser?.lastName}
           </span>
-          <span className="text-xs text-muted-foreground">recognised</span>
+          <span className="text-xs text-muted-foreground">{t("recognition.recognised")}</span>
           <span className="text-sm font-medium">
             {item.toUser?.firstName} {item.toUser?.lastName}
           </span>
@@ -119,6 +121,7 @@ function RecognitionCard({
 // ── Main component ─────────────────────────────────────────────────────────────
 
 function RecognitionContent() {
+  const { t } = useTranslation()
   const user = useUser()
   const isHrAdmin = user?.role === "ADMIN" || user?.role === "HR"
 
@@ -144,11 +147,11 @@ function RecognitionContent() {
       if (lbRes.success) setLeaderboard(Array.isArray(lbRes.data) ? lbRes.data : [])
       if (myRes.success) setMyRecognitions(Array.isArray(myRes.data) ? myRes.data : [])
     } catch {
-      toast.error("Could not load recognition data")
+      toast.error(t("recognition.toast.failed_load"))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => { void load() }, [load])
 
@@ -180,15 +183,15 @@ function RecognitionContent() {
         isPublic: form.isPublic,
       })
       if (r.success) {
-        toast.success("Recognition sent!")
+        toast.success(t("recognition.toast.sent"))
         setDialogOpen(false)
         setForm({ toUserId: "", badge: "", message: "", isPublic: true })
         void load()
       } else {
-        toast.error(r.message || "Failed to send recognition")
+        toast.error(r.message || t("recognition.toast.failed_send"))
       }
     } catch {
-      toast.error("Failed to send recognition")
+      toast.error(t("recognition.toast.failed_send"))
     } finally {
       setSubmitting(false)
     }
@@ -198,12 +201,14 @@ function RecognitionContent() {
     try {
       const r = await apiClient.deleteRecognition(id)
       if (r.success) {
-        toast.success("Recognition removed")
+        toast.success(t("recognition.toast.removed"))
         setFeed((prev) => prev.filter((item) => item.id !== id))
         setMyRecognitions((prev) => prev.filter((item) => item.id !== id))
+      } else {
+        toast.error(r.message || t("recognition.toast.failed_remove"))
       }
     } catch {
-      toast.error("Failed to remove recognition")
+      toast.error(t("recognition.toast.failed_remove"))
     }
   }
 
@@ -224,25 +229,25 @@ function RecognitionContent() {
         <div>
           <div className="flex items-center gap-2">
             <Award className="h-5 w-5 text-primary" />
-            <h1 className="text-xl font-semibold">Recognition</h1>
+            <h1 className="text-xl font-semibold">{t("recognition.title")}</h1>
           </div>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Celebrate your teammates — peer-to-peer recognition that feeds into performance records.
+            {t("recognition.subtitle")}
           </p>
         </div>
         <Button onClick={() => setDialogOpen(true)}>
           <Plus className="h-4 w-4 mr-2" />
-          Recognise Someone
+          {t("recognition.recognise_someone")}
         </Button>
       </div>
 
       <Tabs defaultValue="feed">
         <TabsList>
           <TabsTrigger value="feed" className="flex items-center gap-1.5">
-            <Users className="h-3.5 w-3.5" /> Feed
+            <Users className="h-3.5 w-3.5" /> {t("recognition.tabs.feed")}
           </TabsTrigger>
           <TabsTrigger value="mine" className="flex items-center gap-1.5">
-            <Award className="h-3.5 w-3.5" /> My Badges
+            <Award className="h-3.5 w-3.5" /> {t("recognition.tabs.my_badges")}
             {myRecognitions.length > 0 && (
               <span className="ml-1 text-[10px] bg-primary text-primary-foreground rounded-full px-1.5 py-0.5 leading-none">
                 {myRecognitions.length}
@@ -250,7 +255,7 @@ function RecognitionContent() {
             )}
           </TabsTrigger>
           <TabsTrigger value="leaderboard" className="flex items-center gap-1.5">
-            <Trophy className="h-3.5 w-3.5" /> Leaderboard
+            <Trophy className="h-3.5 w-3.5" /> {t("recognition.tabs.leaderboard")}
           </TabsTrigger>
         </TabsList>
 
@@ -259,8 +264,8 @@ function RecognitionContent() {
           {feed.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border rounded-xl text-center">
               <Award className="h-10 w-10 text-muted-foreground/30 mb-3" />
-              <p className="text-sm font-medium text-muted-foreground">No recognitions yet</p>
-              <p className="text-xs text-muted-foreground mt-1">Be the first to celebrate a colleague!</p>
+              <p className="text-sm font-medium text-muted-foreground">{t("recognition.no_recognitions")}</p>
+              <p className="text-xs text-muted-foreground mt-1">{t("recognition.be_first")}</p>
             </div>
           ) : (
             feed.map((item) => (
@@ -279,8 +284,8 @@ function RecognitionContent() {
           {myRecognitions.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border rounded-xl text-center">
               <Award className="h-10 w-10 text-muted-foreground/30 mb-3" />
-              <p className="text-sm font-medium text-muted-foreground">No badges yet</p>
-              <p className="text-xs text-muted-foreground mt-1">Keep up the great work — recognition is coming!</p>
+              <p className="text-sm font-medium text-muted-foreground">{t("recognition.no_badges")}</p>
+              <p className="text-xs text-muted-foreground mt-1">{t("recognition.keep_up")}</p>
             </div>
           ) : (
             <div className="space-y-3">
@@ -315,11 +320,11 @@ function RecognitionContent() {
 
         {/* Leaderboard tab */}
         <TabsContent value="leaderboard" className="mt-4">
-          <p className="text-xs text-muted-foreground mb-4">Top recognised employees in the last 30 days</p>
+          <p className="text-xs text-muted-foreground mb-4">{t("recognition.leaderboard_desc")}</p>
           {leaderboard.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border rounded-xl text-center">
               <Trophy className="h-10 w-10 text-muted-foreground/30 mb-3" />
-              <p className="text-sm font-medium text-muted-foreground">No data yet</p>
+              <p className="text-sm font-medium text-muted-foreground">{t("recognition.no_data")}</p>
             </div>
           ) : (
             <div className="space-y-2">
@@ -346,7 +351,7 @@ function RecognitionContent() {
                     )}
                   </div>
                   <Badge variant="secondary" className="text-xs flex-shrink-0">
-                    {entry.count} {entry.count === 1 ? "badge" : "badges"}
+                    {t(entry.count === 1 ? "recognition.badge_count" : "recognition.badge_count_plural", { count: entry.count })}
                   </Badge>
                 </div>
               ))}
@@ -358,16 +363,16 @@ function RecognitionContent() {
       <Sheet open={dialogOpen} onOpenChange={setDialogOpen}>
         <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>Recognise a Colleague</SheetTitle>
-            <SheetDescription>Send a badge and message to celebrate a teammate.</SheetDescription>
+            <SheetTitle>{t("recognition.dialog.title")}</SheetTitle>
+            <SheetDescription>{t("recognition.dialog.desc")}</SheetDescription>
           </SheetHeader>
           <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
             <div className="space-y-2">
-              <Label>Colleague</Label>
+              <Label>{t("recognition.dialog.colleague")}</Label>
               <Select value={form.toUserId} onValueChange={(v) => setForm((f) => ({ ...f, toUserId: v }))}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select someone to recognise" />
+                  <SelectValue placeholder={t("recognition.dialog.select_colleague")} />
                 </SelectTrigger>
                 <SelectContent>
                   {employees.map((e) => (
@@ -380,7 +385,7 @@ function RecognitionContent() {
             </div>
 
             <div className="space-y-2">
-              <Label>Badge</Label>
+              <Label>{t("recognition.dialog.badge")}</Label>
               <div className="grid grid-cols-2 gap-1.5">
                 {BADGES.map((b) => (
                   <button
@@ -401,12 +406,12 @@ function RecognitionContent() {
             </div>
 
             <div className="space-y-2">
-              <Label>Message</Label>
+              <Label>{t("recognition.dialog.message")}</Label>
               <Textarea
                 rows={3}
                 value={form.message}
                 onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}
-                placeholder="Tell them why they deserve this recognition…"
+                placeholder={t("recognition.dialog.message_placeholder")}
                 maxLength={500}
               />
               <p className="text-[11px] text-muted-foreground text-right">
@@ -423,21 +428,21 @@ function RecognitionContent() {
                 className="rounded border-border"
               />
               <Label htmlFor="isPublic" className="text-sm font-normal cursor-pointer">
-                Post publicly on the recognition feed
+                {t("recognition.dialog.post_publicly")}
               </Label>
             </div>
 
             </div>
             <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
               <Button type="button" variant="outline" className="flex-1" onClick={() => setDialogOpen(false)}>
-                Cancel
+                {t("common.cancel")}
               </Button>
               <Button
                 type="submit"
                 className="flex-1"
                 disabled={submitting || !form.toUserId || !form.badge || form.message.trim().length < 5}
               >
-                {submitting ? "Sending…" : "Send recognition"}
+                {submitting ? t("recognition.dialog.sending") : t("recognition.dialog.send")}
               </Button>
             </div>
           </form>

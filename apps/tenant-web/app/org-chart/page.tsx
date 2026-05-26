@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
+import { useTranslation } from "react-i18next"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 import { apiClient } from "@/lib/api"
@@ -190,6 +191,7 @@ function OrgTreeNode({
 // ── Main content ──────────────────────────────────────────────────────────────
 
 function OrgChartContent() {
+  const { t } = useTranslation()
   const [roots, setRoots] = useState<Node[]>([])
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -202,9 +204,9 @@ function OrgChartContent() {
     void apiClient.getOrgChart().then((r) => {
       setLoading(false)
       if (r.success && r.data?.roots) setRoots(r.data.roots)
-      else setError(r.message || "Unable to load org chart")
+      else setError(r.message || t("org_chart.unable_to_load"))
     })
-  }, [])
+  }, [t])
 
   const depts = useMemo(() => collectDepts(roots), [roots])
   const totalCount = useMemo(() => countAll(roots), [roots])
@@ -236,7 +238,7 @@ function OrgChartContent() {
         {/* Sidebar header */}
         <div className="flex items-center gap-2 px-4 py-4 border-b border-border">
           <Building2 className="h-4 w-4 text-primary flex-shrink-0" />
-          <span className="text-sm font-semibold">Departments</span>
+          <span className="text-sm font-semibold">{t("org_chart.departments")}</span>
           <button
             onClick={() => setSidebarOpen(false)}
             className="ml-auto lg:hidden text-muted-foreground hover:text-foreground"
@@ -249,9 +251,9 @@ function OrgChartContent() {
         <div className="px-4 py-3 border-b border-border bg-muted/30">
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Users className="h-3.5 w-3.5" />
-            <span>{totalCount} total employees</span>
+            <span>{t("org_chart.total_employees", { count: totalCount })}</span>
           </div>
-          <div className="text-xs text-muted-foreground mt-0.5">{deptList.length} departments</div>
+          <div className="text-xs text-muted-foreground mt-0.5">{t("org_chart.departments_count", { count: deptList.length })}</div>
         </div>
 
         {/* Department list */}
@@ -264,7 +266,7 @@ function OrgChartContent() {
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
             }`}
           >
-            <span>All employees</span>
+            <span>{t("org_chart.all_employees")}</span>
             <span
               className={`text-xs rounded-full px-1.5 py-px font-medium ${
                 !deptFilter ? "bg-primary-foreground/20" : "bg-muted text-muted-foreground"
@@ -313,19 +315,19 @@ function OrgChartContent() {
             className="lg:hidden flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"
           >
             <Building2 className="h-4 w-4" />
-            {deptFilter ?? "All"}
+            {deptFilter ?? t("common.all")}
             <ChevronDown className="h-3 w-3" />
           </button>
           <div className="hidden lg:block">
             <h1 className="text-lg font-semibold">
-              {deptFilter ? deptFilter : "Organization chart"}
+              {deptFilter ? deptFilter : t("org_chart.title")}
             </h1>
           </div>
           <div className="flex-1 flex justify-end">
             <div className="relative w-full max-w-xs">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
               <Input
-                placeholder="Search people…"
+                placeholder={t("org_chart.search_placeholder")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-8 h-8 text-sm"
@@ -337,7 +339,7 @@ function OrgChartContent() {
               onClick={() => setDeptFilter(null)}
               className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
             >
-              Clear
+              {t("org_chart.clear")}
             </button>
           )}
           <Button
@@ -347,7 +349,7 @@ function OrgChartContent() {
             onClick={() => window.print()}
           >
             <Printer className="h-3.5 w-3.5" />
-            Export
+            {t("org_chart.export")}
           </Button>
         </div>
 
@@ -355,7 +357,7 @@ function OrgChartContent() {
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">
           {loading && (
             <div className="flex items-center justify-center py-24 text-muted-foreground text-sm">
-              Loading chart…
+              {t("org_chart.loading")}
             </div>
           )}
           {error && <p className="text-destructive text-sm">{error}</p>}
@@ -363,7 +365,7 @@ function OrgChartContent() {
             <div className="flex flex-col items-center justify-center py-24 text-center text-muted-foreground">
               <Users className="h-10 w-10 mb-3 opacity-30" />
               <p className="text-sm">
-                {roots.length === 0 ? "No employees found." : "No results for your search."}
+                {roots.length === 0 ? t("org_chart.no_employees") : t("org_chart.no_results")}
               </p>
             </div>
           )}

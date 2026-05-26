@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import { useTranslation } from "react-i18next"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 import { apiClient } from "@/lib/api"
@@ -96,6 +97,7 @@ function CompleteReviewDialog({
   onClose: () => void
   onDone: () => void
 }) {
+  const { t } = useTranslation()
   const [strengths, setStrengths] = useState("")
   const [improvements, setImprovements] = useState("")
   const [rating, setRating] = useState(3)
@@ -136,11 +138,12 @@ function CompleteReviewDialog({
       })
       .then((r) => {
         if (r.success) {
+          toast.success(t("performance_reviews.toast.review_submitted"))
           reset()
           onDone()
           onClose()
         } else {
-          setError(r.message || "Failed to submit review")
+          setError(r.message || t("performance_reviews.toast.failed_submit"))
         }
       })
       .catch((e: Error) => setError(e.message))
@@ -154,9 +157,9 @@ function CompleteReviewDialog({
       <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-lg">
         <SheetHeader className="shrink-0 border-b px-6 py-5">
           <SheetTitle>
-            Complete review — {assignment.subject?.firstName} {assignment.subject?.lastName}
+            {t("performance_reviews.dialogs.complete_review_title")} — {assignment.subject?.firstName} {assignment.subject?.lastName}
           </SheetTitle>
-          <SheetDescription>Submit strengths, improvements, and an overall rating.</SheetDescription>
+          <SheetDescription>{t("performance_reviews.dialogs.submit_desc")}</SheetDescription>
         </SheetHeader>
         <div className="flex flex-1 flex-col overflow-hidden">
           <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
@@ -168,7 +171,7 @@ function CompleteReviewDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label>Overall rating</Label>
+            <Label>{t("performance_reviews.dialogs.overall_rating")}</Label>
             <div className="flex gap-1.5">
               {[1, 2, 3, 4, 5].map((n) => (
                 <button
@@ -189,10 +192,10 @@ function CompleteReviewDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="strengths">Strengths</Label>
+            <Label htmlFor="strengths">{t("performance_reviews.dialogs.strengths_label")}</Label>
             <Textarea
               id="strengths"
-              placeholder="What does this person do well?"
+              placeholder={t("performance_reviews.dialogs.strengths_placeholder")}
               value={strengths}
               onChange={(e) => setStrengths(e.target.value)}
               rows={3}
@@ -201,10 +204,10 @@ function CompleteReviewDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="improvements">Areas for improvement</Label>
+            <Label htmlFor="improvements">{t("performance_reviews.dialogs.improvements_label")}</Label>
             <Textarea
               id="improvements"
-              placeholder="What could they improve?"
+              placeholder={t("performance_reviews.dialogs.improvements_placeholder")}
               value={improvements}
               onChange={(e) => setImprovements(e.target.value)}
               rows={3}
@@ -216,11 +219,11 @@ function CompleteReviewDialog({
           </div>
           <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
             <Button type="button" variant="outline" className="flex-1" onClick={handleClose} disabled={busy}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button type="button" className="flex-1" onClick={handleSubmit} disabled={busy}>
               {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Submit review
+              {t("performance_reviews.dialogs.submit_review")}
             </Button>
           </div>
         </div>

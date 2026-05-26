@@ -4,6 +4,7 @@ import { useRef, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
+import { useTranslation } from "react-i18next"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -118,34 +119,35 @@ type Status = ExpenseClaim["status"]
 
 const STATUS_META: Record<
   Status,
-  { label: string; badgeCls: string; Icon: React.ElementType }
+  { labelKey: string; badgeCls: string; Icon: React.ElementType }
 > = {
-  DRAFT:     { label: "Draft",     badgeCls: "bg-gray-100 text-gray-700 border-gray-200",        Icon: CircleDashed },
-  SUBMITTED: { label: "Submitted", badgeCls: "bg-blue-100 text-blue-700 border-blue-200",         Icon: Clock        },
-  APPROVED:  { label: "Approved",  badgeCls: "bg-green-100 text-green-700 border-green-200",       Icon: CheckCircle2 },
-  REJECTED:  { label: "Rejected",  badgeCls: "bg-red-100 text-red-700 border-red-200",             Icon: XCircle      },
-  PAID:      { label: "Paid",      badgeCls: "bg-emerald-100 text-emerald-700 border-emerald-200", Icon: DollarSign   },
+  DRAFT:     { labelKey: "expenses.status.draft",     badgeCls: "bg-gray-100 text-gray-700 border-gray-200",        Icon: CircleDashed },
+  SUBMITTED: { labelKey: "expenses.status.submitted", badgeCls: "bg-blue-100 text-blue-700 border-blue-200",         Icon: Clock        },
+  APPROVED:  { labelKey: "expenses.status.approved",  badgeCls: "bg-green-100 text-green-700 border-green-200",       Icon: CheckCircle2 },
+  REJECTED:  { labelKey: "expenses.status.rejected",  badgeCls: "bg-red-100 text-red-700 border-red-200",             Icon: XCircle      },
+  PAID:      { labelKey: "expenses.status.paid",      badgeCls: "bg-emerald-100 text-emerald-700 border-emerald-200", Icon: DollarSign   },
 }
 
 function StatusBadge({ status }: { status: Status }) {
-  const { label, badgeCls, Icon } = STATUS_META[status]
+  const { t } = useTranslation()
+  const { labelKey, badgeCls, Icon } = STATUS_META[status]
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${badgeCls}`}
     >
       <Icon className="h-3 w-3" />
-      {label}
+      {t(labelKey)}
     </span>
   )
 }
 
 const ITEM_CATEGORIES = [
-  { value: "Travel",        label: "Travel"        },
-  { value: "Meals",         label: "Meals"         },
-  { value: "Accommodation", label: "Accommodation" },
-  { value: "Equipment",     label: "Equipment"     },
-  { value: "Software",      label: "Software"      },
-  { value: "Other",         label: "Other"         },
+  { value: "Travel",        labelKey: "expenses.categories.travel"        },
+  { value: "Meals",         labelKey: "expenses.categories.meals"         },
+  { value: "Accommodation", labelKey: "expenses.categories.accommodation" },
+  { value: "Equipment",     labelKey: "expenses.categories.equipment"     },
+  { value: "Software",      labelKey: "expenses.categories.software"      },
+  { value: "Other",         labelKey: "expenses.categories.other"         },
 ] as const
 
 // ── Add Item Dialog ────────────────────────────────────────────────────────────
@@ -161,6 +163,7 @@ function AddItemDialog({
   claimId: string
   onAdded: () => void
 }) {
+  const { t } = useTranslation()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [desc, setDesc] = useState("")
   const [amount, setAmount] = useState("")
@@ -194,12 +197,12 @@ function AddItemDialog({
       if (res.success && payload?.url) {
         setReceiptUrl(payload.url)
         setReceiptName(file.name)
-        toast.success("Receipt uploaded")
+        toast.success(t("expenses.toast.receipt_uploaded"))
       } else {
-        setErr(res.message || "Upload failed")
+        setErr(res.message || t("expenses.toast.upload_failed"))
       }
     } catch (e: unknown) {
-      setErr(e instanceof Error ? e.message : "Upload failed")
+      setErr(e instanceof Error ? e.message : t("expenses.toast.upload_failed"))
     } finally {
       setUploading(false)
       if (fileInputRef.current) fileInputRef.current.value = ""
@@ -225,15 +228,15 @@ function AddItemDialog({
         receiptUrl: receiptUrl ?? undefined,
       })
       if (res.success) {
-        toast.success("Item added")
+        toast.success(t("expenses.toast.item_added"))
         reset()
         onAdded()
         onClose()
       } else {
-        setErr(res.message || "Failed to add item")
+        setErr(res.message || t("expenses.toast.failed_add_item"))
       }
     } catch (e: unknown) {
-      setErr(e instanceof Error ? e.message : "Failed to add item")
+      setErr(e instanceof Error ? e.message : t("expenses.toast.failed_add_item"))
     } finally {
       setSaving(false)
     }
@@ -247,18 +250,18 @@ function AddItemDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Plus className="h-4 w-4" />
-            Add Expense Item
+            {t("expenses.add_item_title")}
           </DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 pt-1">
           {/* Description */}
           <div className="space-y-1.5">
             <Label htmlFor="item-desc">
-              Description <span className="text-destructive">*</span>
+              {t("common.description")} <span className="text-destructive">*</span>
             </Label>
             <Input
               id="item-desc"
-              placeholder="e.g. Flight to Chicago"
+              placeholder={t("expenses.placeholders.item_description")}
               value={desc}
               onChange={(e) => { setDesc(e.target.value); setErr(null) }}
               disabled={busy}
@@ -269,7 +272,7 @@ function AddItemDialog({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="item-amount">
-                Amount (USD) <span className="text-destructive">*</span>
+                {t("expenses.amount_usd")} <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="item-amount"
@@ -283,7 +286,7 @@ function AddItemDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Category</Label>
+              <Label>{t("expenses.category")}</Label>
               <Select value={category} onValueChange={setCategory} disabled={busy}>
                 <SelectTrigger>
                   <SelectValue />
@@ -291,7 +294,7 @@ function AddItemDialog({
                 <SelectContent>
                   {ITEM_CATEGORIES.map((c) => (
                     <SelectItem key={c.value} value={c.value}>
-                      {c.label}
+                      {t(c.labelKey)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -302,7 +305,7 @@ function AddItemDialog({
           {/* Date */}
           <div className="space-y-1.5">
             <Label htmlFor="item-date">
-              Date <span className="text-destructive">*</span>
+              {t("common.date")} <span className="text-destructive">*</span>
             </Label>
             <Input
               id="item-date"
@@ -315,18 +318,18 @@ function AddItemDialog({
 
           {/* Receipt upload */}
           <div className="space-y-1.5">
-            <Label htmlFor="item-receipt">Receipt (optional)</Label>
+            <Label htmlFor="item-receipt">{t("expenses.receipt_optional")}</Label>
             {receiptUrl ? (
               <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
                 <Paperclip className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                <span className="truncate flex-1 text-xs">{receiptName ?? "Receipt"}</span>
+                <span className="truncate flex-1 text-xs">{receiptName ?? t("expenses.receipt")}</span>
                 <a
                   href={receiptUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="text-primary hover:underline text-xs flex items-center gap-1"
                 >
-                  View <ExternalLink className="h-3 w-3" />
+                  {t("common.view")} <ExternalLink className="h-3 w-3" />
                 </a>
                 <Button
                   type="button"
@@ -350,13 +353,13 @@ function AddItemDialog({
                   onChange={handleFile}
                   className="cursor-pointer file:cursor-pointer file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1 file:text-sm file:font-medium file:text-primary hover:file:bg-primary/20"
                 />
-                <p className="text-xs text-muted-foreground">Images or PDF, up to 10 MB.</p>
+                <p className="text-xs text-muted-foreground">{t("expenses.receipt_hint")}</p>
               </div>
             )}
             {uploading && (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Uploading receipt…
+                {t("expenses.uploading_receipt")}
               </div>
             )}
           </div>
@@ -365,11 +368,11 @@ function AddItemDialog({
 
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" onClick={() => { reset(); onClose() }} disabled={busy}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={busy}>
               {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Add Item
+              {t("expenses.add_item_title")}
             </Button>
           </DialogFooter>
         </form>
@@ -381,6 +384,7 @@ function AddItemDialog({
 // ── Main Page ──────────────────────────────────────────────────────────────────
 
 function ExpenseDetailContent() {
+  const { t } = useTranslation()
   const params = useParams<{ id: string }>()
   const router = useRouter()
   const queryClient = useQueryClient()
@@ -395,7 +399,7 @@ function ExpenseDetailContent() {
     queryKey: ["expense", claimId],
     queryFn: async () => {
       const res = await apiClient.getExpenseClaim(claimId)
-      if (!res.success) throw new Error(res.message || "Failed to load claim")
+      if (!res.success) throw new Error(res.message || t("expenses.toast.failed_load"))
       return res.data as ExpenseClaim
     },
     enabled: !!claimId,
@@ -408,8 +412,8 @@ function ExpenseDetailContent() {
 
   const removeItemMutation = useMutation({
     mutationFn: (itemId: string) => apiClient.removeExpenseItem(claimId, itemId),
-    onSuccess: () => { toast.success("Item removed"); setDeleteItemId(null); invalidate() },
-    onError: (e: Error) => toast.error(e.message || "Failed to remove item"),
+    onSuccess: () => { toast.success(t("expenses.toast.item_removed")); setDeleteItemId(null); invalidate() },
+    onError: (e: Error) => toast.error(e.message || t("expenses.toast.failed_remove_item")),
   })
 
   async function handleSubmit() {
@@ -417,14 +421,14 @@ function ExpenseDetailContent() {
     try {
       const res = await apiClient.submitExpenseClaim(claimId)
       if (res.success) {
-        toast.success("Claim submitted for review")
+        toast.success(t("expenses.toast.submitted"))
         void queryClient.invalidateQueries({ queryKey: ["expenses"] })
         router.push("/expenses")
       } else {
-        toast.error(res.message || "Failed to submit claim")
+        toast.error(res.message || t("expenses.toast.failed_submit"))
       }
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Failed to submit claim")
+      toast.error(e instanceof Error ? e.message : t("expenses.toast.failed_submit"))
     } finally {
       setSubmitting(false)
     }
@@ -444,11 +448,11 @@ function ExpenseDetailContent() {
     return (
       <div className="py-20 text-center">
         <p className="text-sm text-destructive mb-3">
-          {error instanceof Error ? error.message : "Claim not found"}
+          {error instanceof Error ? error.message : t("expenses.toast.not_found")}
         </p>
         <Button variant="outline" onClick={() => router.push("/expenses")}>
           <ArrowLeft className="h-4 w-4 mr-1.5" />
-          Back to Expenses
+          {t("expenses.back_to_expenses")}
         </Button>
       </div>
     )
@@ -465,7 +469,7 @@ function ExpenseDetailContent() {
           className="hover:text-foreground transition-colors flex items-center gap-1"
         >
           <Receipt className="h-3.5 w-3.5" />
-          Expenses
+          {t("sidebar.expenses")}
         </button>
         <span>/</span>
         <span className="text-foreground font-medium truncate max-w-xs">{claim.title}</span>
@@ -487,35 +491,35 @@ function ExpenseDetailContent() {
         <CardContent className="pt-0">
           <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
             <div>
-              <span className="text-muted-foreground">Total: </span>
+              <span className="text-muted-foreground">{t("expenses.total")}: </span>
               <span className="font-semibold text-lg">{fmtAmount(total)}</span>
             </div>
             <div>
-              <span className="text-muted-foreground">Items: </span>
+              <span className="text-muted-foreground">{t("expenses.items")}: </span>
               <span className="font-medium">{claim.items.length}</span>
             </div>
             {claim.submittedAt && (
               <div>
-                <span className="text-muted-foreground">Submitted: </span>
+                <span className="text-muted-foreground">{t("expenses.submitted")}: </span>
                 <span className="font-medium">{fmtDate(claim.submittedAt)}</span>
               </div>
             )}
             {claim.reviewedAt && (
               <div>
-                <span className="text-muted-foreground">Reviewed: </span>
+                <span className="text-muted-foreground">{t("expenses.reviewed")}: </span>
                 <span className="font-medium">{fmtDate(claim.reviewedAt)}</span>
               </div>
             )}
             {claim.paidAt && (
               <div>
-                <span className="text-muted-foreground">Paid: </span>
+                <span className="text-muted-foreground">{t("expenses.paid")}: </span>
                 <span className="font-medium">{fmtDate(claim.paidAt)}</span>
               </div>
             )}
           </div>
           {claim.reviewNotes && (
             <p className="mt-3 text-sm text-destructive bg-destructive/10 rounded px-2 py-1.5">
-              <span className="font-medium">Review notes:</span> {claim.reviewNotes}
+              <span className="font-medium">{t("expenses.review_notes")}:</span> {claim.reviewNotes}
             </p>
           )}
         </CardContent>
@@ -524,11 +528,11 @@ function ExpenseDetailContent() {
       {/* Items section */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Expense Items</h2>
+          <h2 className="text-sm font-semibold">{t("expenses.expense_items")}</h2>
           {canEdit && (
             <Button size="sm" variant="outline" onClick={() => setAddOpen(true)}>
               <Plus className="h-3.5 w-3.5 mr-1" />
-              Add Expense Item
+              {t("expenses.add_item_title")}
             </Button>
           )}
         </div>
@@ -536,15 +540,15 @@ function ExpenseDetailContent() {
         {claim.items.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 border border-dashed border-border rounded-xl bg-muted/20 text-center">
             <Receipt className="h-8 w-8 text-muted-foreground/30 mb-2" />
-            <p className="text-sm font-medium text-muted-foreground">No items yet</p>
+            <p className="text-sm font-medium text-muted-foreground">{t("expenses.no_items")}</p>
             {canEdit && (
               <>
                 <p className="text-xs text-muted-foreground mt-1 mb-3">
-                  Add individual expense items to this claim.
+                  {t("expenses.add_items_desc")}
                 </p>
                 <Button size="sm" onClick={() => setAddOpen(true)}>
                   <Plus className="h-3.5 w-3.5 mr-1" />
-                  Add Expense Item
+                  {t("expenses.add_item_title")}
                 </Button>
               </>
             )}
@@ -554,11 +558,11 @@ function ExpenseDetailContent() {
             <Table>
               <TableHeader>
                 <TableRow className="bg-muted/40 hover:bg-muted/40">
-                  <TableHead>Description</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
-                  <TableHead>Receipt</TableHead>
+                  <TableHead>{t("common.description")}</TableHead>
+                  <TableHead>{t("expenses.category")}</TableHead>
+                  <TableHead>{t("common.date")}</TableHead>
+                  <TableHead className="text-right">{t("common.amount")}</TableHead>
+                  <TableHead>{t("expenses.receipt")}</TableHead>
                   {canEdit && <TableHead className="w-10" />}
                 </TableRow>
               </TableHeader>
@@ -586,7 +590,7 @@ function ExpenseDetailContent() {
                           className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
                         >
                           <Paperclip className="h-3 w-3" />
-                          View
+                          {t("common.view")}
                           <ExternalLink className="h-2.5 w-2.5" />
                         </a>
                       ) : (
@@ -616,7 +620,7 @@ function ExpenseDetailContent() {
 
             {/* Total row */}
             <div className="flex items-center justify-between border-t border-border bg-muted/30 px-4 py-2.5">
-              <span className="text-sm font-medium text-muted-foreground">Total</span>
+              <span className="text-sm font-medium text-muted-foreground">{t("expenses.total")}</span>
               <span className="text-base font-bold">{fmtAmount(total)}</span>
             </div>
           </div>
@@ -627,14 +631,14 @@ function ExpenseDetailContent() {
       <div className="flex items-center gap-3 pt-2">
         <Button variant="outline" onClick={() => router.push("/expenses")}>
           <ArrowLeft className="h-4 w-4 mr-1.5" />
-          Back to Expenses
+          {t("expenses.back_to_expenses")}
         </Button>
         {canEdit && claim.items.length > 0 && (
           <Button onClick={handleSubmit} disabled={submitting}>
             {submitting
               ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               : <Send className="mr-2 h-4 w-4" />}
-            Submit for Approval
+            {t("expenses.submit_for_approval")}
           </Button>
         )}
       </div>
@@ -654,14 +658,14 @@ function ExpenseDetailContent() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove expense item?</AlertDialogTitle>
+            <AlertDialogTitle>{t("expenses.remove_item_title")}</AlertDialogTitle>
             <AlertDialogDescription>
-              This item will be removed from the claim.
+              {t("expenses.remove_item_desc")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={removeItemMutation.isPending}>
-              Cancel
+              {t("common.cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
               disabled={removeItemMutation.isPending}
@@ -671,7 +675,7 @@ function ExpenseDetailContent() {
               {removeItemMutation.isPending && (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}
-              Remove
+              {t("expenses.remove")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

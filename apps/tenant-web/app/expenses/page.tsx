@@ -4,6 +4,7 @@ import { useState, useRef } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
+import { useTranslation } from "react-i18next"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -110,25 +111,26 @@ type Status = ExpenseClaim["status"]
 
 const STATUS_META: Record<
   Status,
-  { label: string; badgeCls: string; Icon: React.ElementType }
+  { labelKey: string; badgeCls: string; Icon: React.ElementType }
 > = {
-  DRAFT:     { label: "Draft",     badgeCls: "bg-gray-100 text-gray-700 border-gray-200",         Icon: CircleDashed  },
-  SUBMITTED: { label: "Submitted", badgeCls: "bg-blue-100 text-blue-700 border-blue-200",          Icon: Clock         },
-  APPROVED:  { label: "Approved",  badgeCls: "bg-green-100 text-green-700 border-green-200",        Icon: CheckCircle2  },
-  REJECTED:  { label: "Rejected",  badgeCls: "bg-red-100 text-red-700 border-red-200",              Icon: XCircle       },
-  PAID:      { label: "Paid",      badgeCls: "bg-emerald-100 text-emerald-700 border-emerald-200",  Icon: DollarSign    },
+  DRAFT:     { labelKey: "expenses.status.draft",     badgeCls: "bg-gray-100 text-gray-700 border-gray-200",         Icon: CircleDashed  },
+  SUBMITTED: { labelKey: "expenses.status.submitted", badgeCls: "bg-blue-100 text-blue-700 border-blue-200",          Icon: Clock         },
+  APPROVED:  { labelKey: "expenses.status.approved",  badgeCls: "bg-green-100 text-green-700 border-green-200",        Icon: CheckCircle2  },
+  REJECTED:  { labelKey: "expenses.status.rejected",  badgeCls: "bg-red-100 text-red-700 border-red-200",              Icon: XCircle       },
+  PAID:      { labelKey: "expenses.status.paid",      badgeCls: "bg-emerald-100 text-emerald-700 border-emerald-200",  Icon: DollarSign    },
 }
 
 const ALL_STATUSES: Status[] = ["DRAFT", "SUBMITTED", "APPROVED", "REJECTED", "PAID"]
 
 function StatusBadge({ status }: { status: Status }) {
-  const { label, badgeCls, Icon } = STATUS_META[status]
+  const { t } = useTranslation()
+  const { labelKey, badgeCls, Icon } = STATUS_META[status]
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${badgeCls}`}
     >
       <Icon className="h-3 w-3" />
-      {label}
+      {t(labelKey)}
     </span>
   )
 }
@@ -144,6 +146,7 @@ function NewClaimSheet({
   onClose: () => void
   onCreated: () => void
 }) {
+  const { t } = useTranslation()
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
   const [busy, setBusy] = useState(false)
@@ -167,15 +170,15 @@ function NewClaimSheet({
     try {
       const res = await apiClient.createExpenseClaim({ title: title.trim(), description: description.trim() || undefined })
       if (res.success) {
-        toast.success("Expense claim created")
+        toast.success(t("expenses.toast.created"))
         reset()
         onCreated()
         onClose()
       } else {
-        setErr(res.message || "Failed to create claim")
+        setErr(res.message || t("expenses.toast.failed_create"))
       }
     } catch (e: unknown) {
-      setErr(e instanceof Error ? e.message : "Failed to create claim")
+      setErr(e instanceof Error ? e.message : t("expenses.toast.failed_create"))
     } finally {
       setBusy(false)
     }
@@ -187,19 +190,19 @@ function NewClaimSheet({
         <SheetHeader className="shrink-0 border-b px-6 py-5">
           <SheetTitle className="flex items-center gap-2">
             <Receipt className="h-4 w-4" />
-            New Expense Claim
+            {t("expenses.new_claim_title")}
           </SheetTitle>
           <SheetDescription>
-            Start a draft claim. Add line items and receipts after creation.
+            {t("expenses.new_claim_desc")}
           </SheetDescription>
         </SheetHeader>
         <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
           <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
             <div className="space-y-2">
-              <Label htmlFor="claim-title">Title *</Label>
+              <Label htmlFor="claim-title">{t("expenses.claim_title")} *</Label>
               <Input
                 id="claim-title"
-                placeholder="e.g. Business trip to NYC"
+                placeholder={t("expenses.placeholders.title")}
                 value={title}
                 onChange={(e) => { setTitle(e.target.value); setErr(null) }}
                 disabled={busy}
@@ -207,10 +210,10 @@ function NewClaimSheet({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="claim-desc">Description</Label>
+              <Label htmlFor="claim-desc">{t("expenses.claim_description")}</Label>
               <Textarea
                 id="claim-desc"
-                placeholder="Optional details about this claim…"
+                placeholder={t("expenses.placeholders.description")}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 disabled={busy}
@@ -227,11 +230,11 @@ function NewClaimSheet({
               onClick={() => { reset(); onClose() }}
               disabled={busy}
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={busy} className="flex-1">
               {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Create draft
+              {t("expenses.create_draft")}
             </Button>
           </div>
         </form>
@@ -251,6 +254,7 @@ function RejectDialog({
   onClose: () => void
   onReject: (notes: string) => void
 }) {
+  const { t } = useTranslation()
   const [notes, setNotes] = useState("")
   const [busy, setBusy] = useState(false)
 
@@ -273,13 +277,13 @@ function RejectDialog({
     <Dialog open={open} onOpenChange={(v) => { if (!v) { setNotes(""); onClose() } }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Reject Expense Claim</DialogTitle>
+          <DialogTitle>{t("expenses.reject_claim_title")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3 py-2">
-          <Label htmlFor="reject-notes">Rejection notes (optional)</Label>
+          <Label htmlFor="reject-notes">{t("expenses.rejection_notes_optional")}</Label>
           <Textarea
             id="reject-notes"
-            placeholder="Explain why this claim is being rejected…"
+            placeholder={t("expenses.rejection_placeholder")}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             rows={3}
@@ -288,11 +292,11 @@ function RejectDialog({
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => { setNotes(""); onClose() }} disabled={busy}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button variant="destructive" onClick={handleReject} disabled={busy}>
             {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Reject
+            {t("expenses.reject")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -319,6 +323,7 @@ function ClaimCard({
   onMarkPaid: (claim: ExpenseClaim) => void
   navigating: string | null
 }) {
+  const { t } = useTranslation()
   const router = useRouter()
 
   return (
@@ -345,12 +350,12 @@ function ClaimCard({
           </span>
           <span className="flex items-center gap-1">
             <FileText className="h-3 w-3" />
-            {claim.items.length} item{claim.items.length !== 1 ? "s" : ""}
+            {t(claim.items.length === 1 ? "expenses.items_count" : "expenses.items_count_plural", { count: claim.items.length })}
           </span>
           {claim.submittedAt && (
             <span className="flex items-center gap-1">
               <Clock className="h-3 w-3" />
-              Submitted {fmtDate(claim.submittedAt)}
+              {t("expenses.submitted_at", { date: fmtDate(claim.submittedAt) })}
             </span>
           )}
         </div>
@@ -358,7 +363,7 @@ function ClaimCard({
         {/* Rejected notes */}
         {claim.status === "REJECTED" && claim.reviewNotes && (
           <p className="text-xs text-destructive bg-destructive/10 rounded px-2 py-1.5">
-            <span className="font-medium">Rejection notes:</span> {claim.reviewNotes}
+            <span className="font-medium">{t("expenses.rejection_notes")}:</span> {claim.reviewNotes}
           </p>
         )}
 
@@ -376,7 +381,7 @@ function ClaimCard({
                 {navigating === claim.id
                   ? <Loader2 className="h-3 w-3 animate-spin mr-1" />
                   : <ChevronRight className="h-3 w-3 mr-1" />}
-                Add Items
+                {t("expenses.add_items")}
               </Button>
               <Button
                 size="sm"
@@ -385,7 +390,7 @@ function ClaimCard({
                 onClick={() => onDelete(claim)}
               >
                 <Trash2 className="h-3 w-3 mr-1" />
-                Delete
+                {t("common.delete")}
               </Button>
             </>
           )}
@@ -398,7 +403,7 @@ function ClaimCard({
                 onClick={() => onApprove(claim)}
               >
                 <CheckCircle2 className="h-3 w-3 mr-1" />
-                Approve
+                {t("expenses.approve")}
               </Button>
               <Button
                 size="sm"
@@ -407,7 +412,7 @@ function ClaimCard({
                 onClick={() => onReject(claim)}
               >
                 <XCircle className="h-3 w-3 mr-1" />
-                Reject
+                {t("expenses.reject")}
               </Button>
             </>
           )}
@@ -419,7 +424,7 @@ function ClaimCard({
               onClick={() => onMarkPaid(claim)}
             >
               <DollarSign className="h-3 w-3 mr-1" />
-              Mark Paid
+              {t("expenses.mark_paid")}
             </Button>
           )}
 
@@ -432,7 +437,7 @@ function ClaimCard({
               onClick={() => router.push(`/expenses/${claim.id}`)}
             >
               <ChevronRight className="h-3 w-3 mr-1" />
-              View
+              {t("common.view")}
             </Button>
           )}
         </div>
@@ -444,6 +449,7 @@ function ClaimCard({
 // ── Main Page ──────────────────────────────────────────────────────────────────
 
 function ExpensesContent() {
+  const { t } = useTranslation()
   const user = useUser()
   const queryClient = useQueryClient()
   const isReviewer = user?.role === "ADMIN" || user?.role === "HR" || user?.role === "MANAGER"
@@ -460,7 +466,7 @@ function ExpensesContent() {
       const res = await apiClient.getExpenseClaims({
         status: statusFilter === "ALL" ? undefined : statusFilter,
       })
-      if (!res.success) throw new Error(res.message || "Failed to load claims")
+      if (!res.success) throw new Error(res.message || t("expenses.toast.failed_load"))
       return (res.data ?? []) as ExpenseClaim[]
     },
   })
@@ -473,32 +479,32 @@ function ExpensesContent() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiClient.deleteExpenseClaim(id),
-    onSuccess: () => { toast.success("Claim deleted"); setDeleteTarget(null); invalidate() },
-    onError: (e: Error) => toast.error(e.message || "Failed to delete claim"),
+    onSuccess: () => { toast.success(t("expenses.toast.deleted")); setDeleteTarget(null); invalidate() },
+    onError: (e: Error) => toast.error(e.message || t("expenses.toast.failed_delete")),
   })
 
   const approveMutation = useMutation({
     mutationFn: (id: string) => apiClient.approveExpenseClaim(id),
-    onSuccess: () => { toast.success("Claim approved"); invalidate() },
-    onError: (e: Error) => toast.error(e.message || "Failed to approve claim"),
+    onSuccess: () => { toast.success(t("expenses.toast.approved")); invalidate() },
+    onError: (e: Error) => toast.error(e.message || t("expenses.toast.failed_approve")),
   })
 
   const rejectMutation = useMutation({
     mutationFn: ({ id, notes }: { id: string; notes?: string }) =>
       apiClient.rejectExpenseClaim(id, notes),
-    onSuccess: () => { toast.success("Claim rejected"); setRejectTarget(null); invalidate() },
-    onError: (e: Error) => toast.error(e.message || "Failed to reject claim"),
+    onSuccess: () => { toast.success(t("expenses.toast.rejected")); setRejectTarget(null); invalidate() },
+    onError: (e: Error) => toast.error(e.message || t("expenses.toast.failed_reject")),
   })
 
   const paidMutation = useMutation({
     mutationFn: (id: string) => apiClient.markExpensePaid(id),
-    onSuccess: () => { toast.success("Claim marked as paid"); invalidate() },
-    onError: (e: Error) => toast.error(e.message || "Failed to mark paid"),
+    onSuccess: () => { toast.success(t("expenses.toast.paid")); invalidate() },
+    onError: (e: Error) => toast.error(e.message || t("expenses.toast.failed_paid")),
   })
 
   const tabs = [
-    { key: "ALL" as const, label: "All" },
-    ...ALL_STATUSES.map((s) => ({ key: s, label: STATUS_META[s].label })),
+    { key: "ALL" as const, label: t("expenses.status.all") },
+    ...ALL_STATUSES.map((s) => ({ key: s, label: t(STATUS_META[s].labelKey) })),
   ]
 
   return (
@@ -508,17 +514,17 @@ function ExpensesContent() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
             <Receipt className="h-5 w-5 text-primary" />
-            {isReviewer ? "All Expenses" : "My Expenses"}
+            {isReviewer ? t("expenses.title_all") : t("expenses.title_mine")}
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             {isReviewer
-              ? "Review and manage expense claims from your team."
-              : "Submit and track your expense claims."}
+              ? t("expenses.subtitle_all")
+              : t("expenses.subtitle_mine")}
           </p>
         </div>
         <Button onClick={() => setSheetOpen(true)} className="flex-shrink-0">
           <Plus className="h-4 w-4 mr-1.5" />
-          New Claim
+          {t("expenses.new_claim")}
         </Button>
       </div>
 
@@ -558,7 +564,7 @@ function ExpensesContent() {
       {/* Content */}
       {error ? (
         <p className="text-sm text-destructive">
-          {error instanceof Error ? error.message : "Failed to load claims"}
+          {error instanceof Error ? error.message : t("common.unexpected_error")}
         </p>
       ) : isLoading ? (
         <div className="rounded-xl border border-border">
@@ -567,16 +573,16 @@ function ExpensesContent() {
       ) : claims.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 border border-dashed border-border rounded-xl bg-muted/20 text-center">
           <Receipt className="h-10 w-10 text-muted-foreground/30 mb-3" />
-          <p className="text-sm font-medium text-muted-foreground">No expense claims</p>
+          <p className="text-sm font-medium text-muted-foreground">{t("expenses.no_claims")}</p>
           {statusFilter === "ALL" && (
             <p className="text-xs text-muted-foreground mt-1 mb-4">
-              Create your first claim to get started.
+              {t("expenses.get_started")}
             </p>
           )}
           {statusFilter === "ALL" && (
             <Button size="sm" onClick={() => setSheetOpen(true)}>
               <Plus className="h-3.5 w-3.5 mr-1.5" />
-              New Claim
+              {t("expenses.new_claim")}
             </Button>
           )}
         </div>
@@ -611,13 +617,13 @@ function ExpensesContent() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete expense claim?</AlertDialogTitle>
+            <AlertDialogTitle>{t("expenses.delete_claim_title")}</AlertDialogTitle>
             <AlertDialogDescription>
-              <strong>{deleteTarget?.title}</strong> will be permanently deleted.
+              {t("expenses.delete_claim_desc", { title: deleteTarget?.title })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               disabled={deleteMutation.isPending}
               onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
@@ -626,7 +632,7 @@ function ExpensesContent() {
               {deleteMutation.isPending && (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}
-              Delete
+              {t("common.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

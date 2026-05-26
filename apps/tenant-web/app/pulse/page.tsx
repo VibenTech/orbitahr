@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import { useTranslation } from "react-i18next"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { Activity, BarChart3, Send, Sparkles } from "lucide-react"
@@ -26,6 +27,7 @@ function isHrRole(role: string | undefined) {
 }
 
 function PulseContent() {
+  const { t } = useTranslation()
   const user = useUser()
   const hr = isHrRole(user?.role)
   const qc = useQueryClient()
@@ -40,7 +42,7 @@ function PulseContent() {
     queryKey: ["pulse-current"],
     queryFn: async () => {
       const r = await apiClient.getPulseCurrent()
-      if (!r.success) throw new Error(r.message || "Failed to load pulse")
+      if (!r.success) throw new Error(r.message || t("pulse.toast.failed_load"))
       return r.data
     },
   })
@@ -49,7 +51,7 @@ function PulseContent() {
     queryKey: ["pulse-stats"],
     queryFn: async () => {
       const r = await apiClient.getPulseStats()
-      if (!r.success) throw new Error(r.message || "Failed to load stats")
+      if (!r.success) throw new Error(r.message || t("pulse.toast.failed_stats"))
       return r.data
     },
     enabled: hr,
@@ -61,17 +63,17 @@ function PulseContent() {
 
   const respond = useMutation({
     mutationFn: async () => {
-      if (selectedScore === null) throw new Error("Choose a score from 0–10")
+      if (selectedScore === null) throw new Error(t("pulse.toast.choose_score"))
       const r = await apiClient.submitPulseResponse({
         score: selectedScore,
         comment: comment.trim() || undefined,
         surveyId: survey?.id,
       })
-      if (!r.success) throw new Error(r.message || "Could not submit")
+      if (!r.success) throw new Error(r.message || t("pulse.toast.failed_submit"))
       return r.data
     },
     onSuccess: () => {
-      toast.success("Thanks — your response was recorded.")
+      toast.success(t("pulse.toast.thanks"))
       setSelectedScore(null)
       setComment("")
       void qc.invalidateQueries({ queryKey: ["pulse-current"] })
@@ -87,11 +89,11 @@ function PulseContent() {
         prompt: newPrompt.trim() || undefined,
         closesAt: newCloses ? new Date(newCloses).toISOString() : undefined,
       })
-      if (!r.success) throw new Error(r.message || "Could not create survey")
+      if (!r.success) throw new Error(r.message || t("pulse.toast.failed_create"))
       return r.data
     },
     onSuccess: () => {
-      toast.success("New pulse survey is live.")
+      toast.success(t("pulse.toast.new_live"))
       void qc.invalidateQueries({ queryKey: ["pulse-current"] })
       void qc.invalidateQueries({ queryKey: ["pulse-stats"] })
     },
@@ -127,10 +129,10 @@ function PulseContent() {
       <div>
         <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
           <Activity className="h-5 w-5 text-primary" />
-          Team pulse &amp; eNPS
+          {t("pulse.title")}
         </h1>
         <p className="text-sm text-muted-foreground mt-0.5">
-          Quick org-wide check-in. eNPS aggregates scores; optional comments may be read by HR for context.
+          {t("pulse.subtitle")}
         </p>
       </div>
 
@@ -138,12 +140,10 @@ function PulseContent() {
         <Card className="border-dashed">
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
-              <Sparkles className="h-4 w-4" /> No active survey
+              <Sparkles className="h-4 w-4" /> {t("pulse.no_active_survey")}
             </CardTitle>
             <CardDescription>
-              {hr
-                ? "Create a pulse below to start collecting scores."
-                : "HR or Admin can launch a pulse. Check back later."}
+              {hr ? t("pulse.hr_no_survey") : t("pulse.emp_no_survey")}
             </CardDescription>
           </CardHeader>
         </Card>
@@ -159,7 +159,7 @@ function PulseContent() {
               </div>
               {survey.closesAt && (
                 <Badge variant="secondary">
-                  Closes {new Date(survey.closesAt).toLocaleString()}
+                  {t("pulse.closes", { date: new Date(survey.closesAt).toLocaleString() })}
                 </Badge>
               )}
             </div>
@@ -167,13 +167,13 @@ function PulseContent() {
           <CardContent className="space-y-6">
             {already ? (
               <div className="rounded-lg border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
-                You already responded to this pulse. Thank you!
+                {t("pulse.already_responded")}
               </div>
             ) : (
               <>
                 <div className="space-y-2">
                   <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Your score (0–10)
+                    {t("pulse.score_label")}
                   </Label>
                   <div className="flex flex-wrap gap-1.5">
                     {Array.from({ length: 11 }, (_, i) => (
@@ -191,18 +191,18 @@ function PulseContent() {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="pulse-comment">Optional comment</Label>
+                  <Label htmlFor="pulse-comment">{t("pulse.optional_comment")}</Label>
                   <Textarea
                     id="pulse-comment"
                     rows={3}
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
-                    placeholder="What would make work better for you?"
+                    placeholder={t("pulse.comment_placeholder")}
                   />
                 </div>
                 <Button onClick={() => respond.mutate()} disabled={respond.isPending || selectedScore === null}>
                   <Send className="h-4 w-4 mr-2" />
-                  Submit response
+                  {t("pulse.submit")}
                 </Button>
               </>
             )}
@@ -215,55 +215,55 @@ function PulseContent() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <BarChart3 className="h-4 w-4" /> Results (latest survey)
+                <BarChart3 className="h-4 w-4" /> {t("pulse.results_title")}
               </CardTitle>
-              <CardDescription>Promoters 9–10, passives 7–8, detractors 0–6 · eNPS = % promoters − % detractors</CardDescription>
+              <CardDescription>{t("pulse.results_desc")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {loadingStats ? (
                 <TableSkeleton rows={4} cols={3} className="p-0" />
               ) : !stats?.survey ? (
-                <p className="text-sm text-muted-foreground">No surveys yet.</p>
+                <p className="text-sm text-muted-foreground">{t("pulse.no_surveys_yet")}</p>
               ) : stats.total === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  <span className="font-medium">{stats.survey.title}</span> — no responses yet.
+                  <span className="font-medium">{stats.survey.title}</span> — {t("pulse.no_responses")}
                 </p>
               ) : (
                 <>
                   <div className="flex flex-wrap items-end gap-6">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">eNPS</p>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("pulse.enps")}</p>
                       <p className={`text-4xl font-bold tabular-nums ${(stats.enps ?? 0) >= 0 ? "text-emerald-600" : "text-destructive"}`}>
                         {stats.enps ?? "—"}
                       </p>
                     </div>
                     <div className="text-sm text-muted-foreground">
                       <p>
-                        <span className="font-medium text-foreground">{stats.total}</span> responses
+                        <span className="font-medium text-foreground">{stats.total}</span> {t("pulse.responses")}
                       </p>
                       <p>
-                        Promoters {stats.promoters} · Passives {stats.passives} · Detractors {stats.detractors}
+                        {t("pulse.promoters")} {stats.promoters} · {t("pulse.passives")} {stats.passives} · {t("pulse.detractors")} {stats.detractors}
                       </p>
                     </div>
                   </div>
                   <div className="space-y-3">
                     <div>
                       <div className="flex justify-between text-xs mb-1">
-                        <span className="text-emerald-600 font-medium">Promoters</span>
+                        <span className="text-emerald-600 font-medium">{t("pulse.promoters")}</span>
                         <span>{stats.promoters}</span>
                       </div>
                       <Progress value={pct.pro} className="h-2 bg-muted" />
                     </div>
                     <div>
                       <div className="flex justify-between text-xs mb-1">
-                        <span className="text-amber-600 font-medium">Passives</span>
+                        <span className="text-amber-600 font-medium">{t("pulse.passives")}</span>
                         <span>{stats.passives}</span>
                       </div>
                       <Progress value={pct.pas} className="h-2 bg-muted" />
                     </div>
                     <div>
                       <div className="flex justify-between text-xs mb-1">
-                        <span className="text-destructive font-medium">Detractors</span>
+                        <span className="text-destructive font-medium">{t("pulse.detractors")}</span>
                         <span>{stats.detractors}</span>
                       </div>
                       <Progress value={pct.det} className="h-2 bg-muted" />
@@ -276,18 +276,18 @@ function PulseContent() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Launch a new pulse</CardTitle>
+              <CardTitle className="text-base">{t("pulse.launch_title")}</CardTitle>
               <CardDescription>
-                This closes the previous active survey for new responses (existing responses are kept).
+                {t("pulse.launch_desc")}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="pulse-title">Title</Label>
+                <Label htmlFor="pulse-title">{t("pulse.survey_title")}</Label>
                 <Input id="pulse-title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="pulse-prompt">Custom question (optional)</Label>
+                <Label htmlFor="pulse-prompt">{t("pulse.custom_question")}</Label>
                 <Textarea
                   id="pulse-prompt"
                   rows={2}
@@ -297,7 +297,7 @@ function PulseContent() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="pulse-close">Optional close date</Label>
+                <Label htmlFor="pulse-close">{t("pulse.optional_close")}</Label>
                 <Input
                   id="pulse-close"
                   type="datetime-local"
@@ -306,7 +306,7 @@ function PulseContent() {
                 />
               </div>
               <Button onClick={() => createSurvey.mutate()} disabled={createSurvey.isPending || !newTitle.trim()}>
-                {createSurvey.isPending ? "Creating…" : "Start new pulse"}
+                {createSurvey.isPending ? t("pulse.creating") : t("pulse.start_new")}
               </Button>
             </CardContent>
           </Card>
@@ -314,6 +314,7 @@ function PulseContent() {
       )}
     </div>
   )
+
 }
 
 export default function PulsePage() {

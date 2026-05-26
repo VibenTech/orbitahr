@@ -23,15 +23,10 @@ import { ListSkeleton } from "@/components/ui/skeletons"
 import { Badge } from "@/components/ui/badge"
 import { useEmployees } from "@/lib/hooks/use-employees"
 import { useEffect, useState } from "react"
-
-const READINESS_LABEL: Record<string, string> = {
-  READY_NOW: "Ready now",
-  READY_WITHIN_1_YEAR: "Within 1 year",
-  READY_WITHIN_2_YEARS: "Within 2 years",
-  DEVELOPING: "Developing",
-}
+import { useTranslation } from "react-i18next"
 
 function SuccessionContent() {
+  const { t } = useTranslation()
   const user = useUser()
   const qc = useQueryClient()
   const isHr = user?.role === "HR" || user?.role === "ADMIN"
@@ -41,6 +36,13 @@ function SuccessionContent() {
   const [userId, setUserId] = useState("")
   const [readiness, setReadiness] = useState("DEVELOPING")
   const [notes, setNotes] = useState("")
+
+  const READINESS_LABEL: Record<string, string> = {
+    READY_NOW: t("succession.readiness_levels.READY_NOW"),
+    READY_WITHIN_1_YEAR: t("succession.readiness_levels.READY_WITHIN_1_YEAR"),
+    READY_WITHIN_2_YEARS: t("succession.readiness_levels.READY_WITHIN_2_YEARS"),
+    DEVELOPING: t("succession.readiness_levels.DEVELOPING"),
+  }
 
   useEffect(() => {
     if (!isHr) return
@@ -53,7 +55,7 @@ function SuccessionContent() {
     queryKey: ["succession-candidates"],
     queryFn: async () => {
       const r = await apiClient.listSuccessionCandidates()
-      if (!r.success) throw new Error(r.message || "Failed to load")
+      if (!r.success) throw new Error(r.message || t("succession.toast.failed_load"))
       return (r.data ?? []) as any[]
     },
     enabled: isHr,
@@ -67,11 +69,11 @@ function SuccessionContent() {
         readiness,
         notes: notes.trim() || undefined,
       })
-      if (!r.success) throw new Error(r.message || "Failed to add")
+      if (!r.success) throw new Error(r.message || t("succession.toast.failed_add"))
       return r.data
     },
     onSuccess: () => {
-      toast.success("Successor added")
+      toast.success(t("succession.toast.added"))
       setNotes("")
       void qc.invalidateQueries({ queryKey: ["succession-candidates"] })
     },
@@ -81,10 +83,10 @@ function SuccessionContent() {
   const remove = useMutation({
     mutationFn: async (id: string) => {
       const r = await apiClient.deleteSuccessionCandidate(id)
-      if (!r.success) throw new Error(r.message || "Failed")
+      if (!r.success) throw new Error(r.message || t("succession.toast.failed_remove"))
     },
     onSuccess: () => {
-      toast.success("Removed")
+      toast.success(t("succession.toast.removed"))
       void qc.invalidateQueries({ queryKey: ["succession-candidates"] })
     },
     onError: (e: Error) => toast.error(e.message),
@@ -94,7 +96,7 @@ function SuccessionContent() {
     return (
       <div className="flex min-h-[40vh] items-center justify-center text-center text-muted-foreground">
         <p className="text-sm max-w-md">
-          Succession planning is available to Admin and HR only.
+          {t("succession.hr_only")}
         </p>
       </div>
     )
@@ -105,24 +107,24 @@ function SuccessionContent() {
       <div>
         <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
           <Users className="h-5 w-5 text-primary" />
-          Succession planning
+          {t("succession.title")}
         </h1>
         <p className="text-sm text-muted-foreground mt-0.5">
-          Track potential successors per position for leadership continuity.
+          {t("succession.subtitle")}
         </p>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Add successor candidate</CardTitle>
-          <CardDescription>Links an employee to a role they may grow into.</CardDescription>
+          <CardTitle className="text-base">{t("succession.add_candidate")}</CardTitle>
+          <CardDescription>{t("succession.add_candidate_desc")}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2 sm:col-span-2">
-            <Label>Position</Label>
+            <Label>{t("succession.position")}</Label>
             <Select value={positionId} onValueChange={setPositionId}>
               <SelectTrigger>
-                <SelectValue placeholder="Choose position" />
+                <SelectValue placeholder={t("succession.choose_position")} />
               </SelectTrigger>
               <SelectContent>
                 {positions.map((p) => (
@@ -135,10 +137,10 @@ function SuccessionContent() {
             </Select>
           </div>
           <div className="space-y-2 sm:col-span-2">
-            <Label>Employee</Label>
+            <Label>{t("succession.employee")}</Label>
             <Select value={userId} onValueChange={setUserId}>
               <SelectTrigger>
-                <SelectValue placeholder="Choose employee" />
+                <SelectValue placeholder={t("succession.choose_employee")} />
               </SelectTrigger>
               <SelectContent>
                 {employees.map((e: any) => (
@@ -150,7 +152,7 @@ function SuccessionContent() {
             </Select>
           </div>
           <div className="space-y-2">
-            <Label>Readiness</Label>
+            <Label>{t("succession.readiness")}</Label>
             <Select value={readiness} onValueChange={setReadiness}>
               <SelectTrigger>
                 <SelectValue />
@@ -165,28 +167,28 @@ function SuccessionContent() {
             </Select>
           </div>
           <div className="space-y-2 sm:col-span-2">
-            <Label>Notes</Label>
-            <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional context" />
+            <Label>{t("succession.notes")}</Label>
+            <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("succession.optional_context")} />
           </div>
           <Button
             className="sm:col-span-2"
             disabled={!positionId || !userId || add.isPending}
             onClick={() => add.mutate()}
           >
-            Save candidate
+            {t("succession.save_candidate")}
           </Button>
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Pipeline</CardTitle>
+          <CardTitle className="text-base">{t("succession.pipeline")}</CardTitle>
         </CardHeader>
         <CardContent>
           {isLoading ? (
             <ListSkeleton rows={4} />
           ) : !data?.length ? (
-            <p className="text-sm text-muted-foreground">No succession candidates yet.</p>
+            <p className="text-sm text-muted-foreground">{t("succession.no_candidates")}</p>
           ) : (
             <ul className="space-y-3">
               {data.map((row: any) => (
@@ -208,7 +210,7 @@ function SuccessionContent() {
                     </Badge>
                     {row.notes && <p className="text-xs text-muted-foreground mt-1">{row.notes}</p>}
                   </div>
-                  <Button variant="ghost" size="icon" onClick={() => remove.mutate(row.id)} title="Remove">
+                  <Button variant="ghost" size="icon" onClick={() => remove.mutate(row.id)} title={t("succession.remove")}>
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
                 </li>

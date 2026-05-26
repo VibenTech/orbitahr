@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
+import { useTranslation } from "react-i18next"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
 import { toast } from "sonner"
@@ -59,15 +60,22 @@ const TYPE_COLORS: Record<string, string> = {
   OTHER: "bg-muted text-muted-foreground border-border",
 }
 
-const ENROLLMENT_STATUS_META: Record<string, { label: string; icon: React.ReactNode; cls: string }> = {
-  ACTIVE:    { label: "Enrolled",  icon: <CheckCircle2 className="h-3.5 w-3.5" />, cls: "bg-green-100 text-green-800 border-green-200" },
-  WAIVED:    { label: "Waived",    icon: <XCircle className="h-3.5 w-3.5" />,      cls: "bg-muted text-muted-foreground border-border" },
-  PENDING:   { label: "Pending",   icon: <Clock className="h-3.5 w-3.5" />,         cls: "bg-amber-100 text-amber-800 border-amber-200" },
-  CANCELLED: { label: "Cancelled", icon: <XCircle className="h-3.5 w-3.5" />,      cls: "bg-destructive/10 text-destructive border-destructive/20" },
+function useEnrollmentMeta() {
+  const { t } = useTranslation("benefits")
+  return {
+    ACTIVE:    { label: t("enrolled"),  icon: <CheckCircle2 className="h-3.5 w-3.5" />, cls: "bg-green-100 text-green-800 border-green-200" },
+    WAIVED:    { label: t("waived"),    icon: <XCircle className="h-3.5 w-3.5" />,      cls: "bg-muted text-muted-foreground border-border" },
+    PENDING:   { label: t("pending"),   icon: <Clock className="h-3.5 w-3.5" />,         cls: "bg-amber-100 text-amber-800 border-amber-200" },
+    CANCELLED: { label: t("cancelled"), icon: <XCircle className="h-3.5 w-3.5" />,      cls: "bg-destructive/10 text-destructive border-destructive/20" },
+  } as Record<string, { label: string; icon: React.ReactNode; cls: string }>
 }
 
-function typeMeta(type: string) {
-  return BENEFIT_TYPES.find((t) => t.value === type)?.label ?? type
+function useTypeMeta() {
+  const { t } = useTranslation("benefits")
+  return (type: string) => {
+    const key = `type.${type}`
+    return t(key as any) !== key ? t(key as any) : (BENEFIT_TYPES.find((bt) => bt.value === type)?.label ?? type)
+  }
 }
 
 function fmtDate(iso: string) {
@@ -77,7 +85,11 @@ function fmtDate(iso: string) {
 // ── Plan card (employee view) ──────────────────────────────────────────────────
 
 function PlanCard({ plan, onEnroll }: { plan: BenefitPlan; onEnroll: (planId: string, status: string) => void }) {
-  const statusMeta = plan.enrollment ? ENROLLMENT_STATUS_META[plan.enrollment.status] : null
+  const { t } = useTranslation("benefits")
+  const typeMeta = useTypeMeta()
+  const statusMetaMap = useEnrollmentMeta()
+  const statusMeta = plan.enrollment ? statusMetaMap[plan.enrollment.status] : null
+
   return (
     <Card>
       <CardHeader className="pb-3">
@@ -100,17 +112,17 @@ function PlanCard({ plan, onEnroll }: { plan: BenefitPlan; onEnroll: (planId: st
             </Badge>
             {plan.enrollment?.status === "ACTIVE" ? (
               <Button size="sm" variant="ghost" className="text-muted-foreground h-7 text-xs" onClick={() => onEnroll(plan.id, "WAIVED")}>
-                Waive
+                {t("waive")}
               </Button>
             ) : (
               <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onEnroll(plan.id, "ACTIVE")}>
-                Enroll
+                {t("enroll")}
               </Button>
             )}
           </div>
         ) : (
           <Button size="sm" className="w-full h-8 text-xs" onClick={() => onEnroll(plan.id, "ACTIVE")}>
-            Enroll
+            {t("enroll")}
           </Button>
         )}
       </CardContent>
@@ -121,6 +133,9 @@ function PlanCard({ plan, onEnroll }: { plan: BenefitPlan; onEnroll: (planId: st
 // ── Main component ─────────────────────────────────────────────────────────────
 
 function BenefitsContent() {
+  const { t } = useTranslation("benefits")
+  const typeMeta = useTypeMeta()
+  const statusMetaMap = useEnrollmentMeta()
   const user = useUser()
   const isHrAdmin = user?.role === "ADMIN" || user?.role === "HR"
 
@@ -178,13 +193,13 @@ function BenefitsContent() {
     try {
       const r = await apiClient.enrollBenefit({ planId, status })
       if (r.success) {
-        toast.success(status === "ACTIVE" ? "Enrolled successfully" : "Enrollment waived")
+        toast.success(status === "ACTIVE" ? t("toast.enrolled") : t("toast.waived"))
         await loadMyPlans()
       } else {
-        toast.error(r.message || "Failed to update enrollment")
+        toast.error(r.message || t("toast.failed_enroll"))
       }
     } catch {
-      toast.error("Failed to update enrollment")
+      toast.error(t("toast.failed_enroll"))
     }
   }
 
@@ -247,16 +262,16 @@ function BenefitsContent() {
         <div>
           <div className="flex items-center gap-2">
             <Gift className="h-5 w-5 text-primary" />
-            <h1 className="text-xl font-semibold">Benefits</h1>
+            <h1 className="text-xl font-semibold">{t("title")}</h1>
           </div>
           <p className="text-sm text-muted-foreground mt-0.5">
-            {isHrAdmin ? "Manage benefit plans and employee enrollments." : "View and enroll in available benefit plans."}
+            {isHrAdmin ? t("subtitle_admin") : t("subtitle_employee")}
           </p>
         </div>
         {isHrAdmin && (
           <Button onClick={openNewPlan}>
             <Plus className="h-4 w-4 mr-2" />
-            Create Benefit Plan
+            {t("manage_plans")}
           </Button>
         )}
       </div>
@@ -264,9 +279,9 @@ function BenefitsContent() {
       {isHrAdmin ? (
         <Tabs defaultValue="plans">
           <TabsList>
-            <TabsTrigger value="plans">Plans ({allPlans.length})</TabsTrigger>
-            <TabsTrigger value="enrollments">Enrollments ({enrollments.length})</TabsTrigger>
-            <TabsTrigger value="my-enrollment">My Enrollment</TabsTrigger>
+            <TabsTrigger value="plans">{t("tabs.all_plans")} ({allPlans.length})</TabsTrigger>
+            <TabsTrigger value="enrollments">{t("tabs.enrollments")} ({enrollments.length})</TabsTrigger>
+            <TabsTrigger value="my-enrollment">{t("tabs.my_plans")}</TabsTrigger>
           </TabsList>
 
           {/* All plans */}
@@ -276,10 +291,10 @@ function BenefitsContent() {
             ) : allPlans.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 border border-dashed border-border rounded-xl text-center gap-3">
                 <Gift className="h-10 w-10 text-muted-foreground/30" />
-                <p className="text-sm text-muted-foreground">No benefit plans yet. Create one to get started.</p>
+                <p className="text-sm text-muted-foreground">{t("no_plans")}</p>
                 <Button size="sm" onClick={openNewPlan}>
                   <Plus className="h-4 w-4 mr-2" />
-                  Create Benefit Plan
+                  {t("manage_plans")}
                 </Button>
               </div>
             ) : (
@@ -334,7 +349,7 @@ function BenefitsContent() {
               <TableSkeleton rows={6} cols={5} />
             ) : enrollments.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 border border-dashed border-border rounded-xl text-center">
-                <p className="text-sm text-muted-foreground">No enrollments yet</p>
+                <p className="text-sm text-muted-foreground">{t("no_enrollments")}</p>
               </div>
             ) : (
               <div className="rounded-xl border border-border overflow-hidden">
@@ -350,7 +365,7 @@ function BenefitsContent() {
                   </TableHeader>
                   <TableBody>
                     {enrollments.map((enr) => {
-                      const meta = ENROLLMENT_STATUS_META[enr.status]
+                      const meta = statusMetaMap[enr.status]
                       return (
                         <TableRow key={enr.id}>
                           <TableCell>
@@ -388,7 +403,7 @@ function BenefitsContent() {
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {myPlans.length === 0 ? (
-                  <p className="text-sm text-muted-foreground col-span-full text-center py-8">No active benefit plans available</p>
+                  <p className="text-sm text-muted-foreground col-span-full text-center py-8">{t("no_plans")}</p>
                 ) : (
                   myPlans.map((plan) => <PlanCard key={plan.id} plan={plan} onEnroll={handleEnroll} />)
                 )}
@@ -404,7 +419,7 @@ function BenefitsContent() {
           ) : myPlans.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border rounded-xl text-center">
               <Gift className="h-10 w-10 text-muted-foreground/30 mb-3" />
-              <p className="text-sm font-medium text-muted-foreground">No benefit plans available</p>
+              <p className="text-sm font-medium text-muted-foreground">{t("no_plans")}</p>
               <p className="text-xs text-muted-foreground mt-1">Check back later or contact HR.</p>
             </div>
           ) : (
@@ -430,9 +445,9 @@ function BenefitsContent() {
       <AlertDialog open={!!deletePlan} onOpenChange={(v) => { if (!v) setDeletePlan(null) }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete plan?</AlertDialogTitle>
+            <AlertDialogTitle>{t("dialogs.delete_plan")}</AlertDialogTitle>
             <AlertDialogDescription>
-              <strong>{deletePlan?.name}</strong> and all associated enrollments will be removed.
+              <strong>{deletePlan?.name}</strong> {t("dialogs.delete_desc")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

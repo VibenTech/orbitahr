@@ -37,6 +37,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { TableSkeleton } from "@/components/ui/skeletons"
 import { ShieldAlert, Plus, Trash2, Eye, CheckCircle } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 const DISCIPLINARY_TYPES = [
   { value: "VERBAL_WARNING", label: "Verbal Warning" },
@@ -93,6 +94,7 @@ function formatDate(dateString: string): string {
 }
 
 export default function DisciplinaryPage() {
+  const { t } = useTranslation()
   const currentUser = useUser()
   const isAdminOrHR = currentUser?.role === "ADMIN" || currentUser?.role === "HR"
   const isAdmin = currentUser?.role === "ADMIN"
@@ -136,11 +138,11 @@ export default function DisciplinaryPage() {
       if (actionsRes.success) setActions(actionsRes.data ?? [])
       if (employeesRes.success) setEmployees(employeesRes.data ?? [])
     } catch {
-      toast.error("Failed to load disciplinary actions")
+      toast.error(t("common.unexpected_error"))
     } finally {
       setLoading(false)
     }
-  }, [filterUserId, filterStatus, filterType])
+  }, [filterUserId, filterStatus, filterType, t])
 
   useEffect(() => {
     loadData()
@@ -175,14 +177,14 @@ export default function DisciplinaryPage() {
         notes: createForm.notes || undefined,
       })
       if (res.success) {
-        toast.success("Disciplinary action logged")
+        toast.success(t("disciplinary.toast.logged"))
         setShowCreateDialog(false)
         loadData()
       } else {
-        toast.error(res.message ?? "Failed to create action")
+        toast.error(res.message ?? t("disciplinary.toast.failed_log"))
       }
     } catch (e: any) {
-      toast.error(e.message ?? "Failed to create action")
+      toast.error(e.message ?? t("disciplinary.toast.failed_log"))
     } finally {
       setCreateLoading(false)
     }
@@ -208,14 +210,14 @@ export default function DisciplinaryPage() {
         resolvedAt: detailForm.status === "RESOLVED" ? new Date().toISOString() : undefined,
       })
       if (res.success) {
-        toast.success("Action updated")
+        toast.success(t("disciplinary.toast.updated"))
         setDetailAction(null)
         loadData()
       } else {
-        toast.error(res.message ?? "Failed to update")
+        toast.error(res.message ?? t("disciplinary.toast.failed_update"))
       }
     } catch (e: any) {
-      toast.error(e.message ?? "Failed to update")
+      toast.error(e.message ?? t("disciplinary.toast.failed_update"))
     } finally {
       setDetailLoading(false)
     }
@@ -228,13 +230,13 @@ export default function DisciplinaryPage() {
         resolvedAt: new Date().toISOString(),
       })
       if (res.success) {
-        toast.success("Marked as resolved")
+        toast.success(t("disciplinary.toast.resolved"))
         loadData()
       } else {
-        toast.error(res.message ?? "Failed to resolve")
+        toast.error(res.message ?? t("disciplinary.toast.failed_resolve"))
       }
     } catch (e: any) {
-      toast.error(e.message ?? "Failed to resolve")
+      toast.error(e.message ?? t("disciplinary.toast.failed_resolve"))
     }
   }
 
@@ -242,13 +244,13 @@ export default function DisciplinaryPage() {
     try {
       const res = await apiClient.deleteDisciplinaryAction(id)
       if (res.success) {
-        toast.success("Action deleted")
+        toast.success(t("disciplinary.toast.deleted"))
         loadData()
       } else {
-        toast.error(res.message ?? "Failed to delete")
+        toast.error(res.message ?? t("disciplinary.toast.failed_delete"))
       }
     } catch (e: any) {
-      toast.error(e.message ?? "Failed to delete")
+      toast.error(e.message ?? t("disciplinary.toast.failed_delete"))
     }
   }
 
@@ -258,26 +260,26 @@ export default function DisciplinaryPage() {
         <div className="flex items-center gap-3">
           <ShieldAlert className="h-7 w-7 text-destructive" />
           <div>
-            <h1 className="text-2xl font-bold">Disciplinary Actions</h1>
-            <p className="text-sm text-muted-foreground">Track and manage employee disciplinary records</p>
+            <h1 className="text-2xl font-bold">{t("disciplinary.title")}</h1>
+            <p className="text-sm text-muted-foreground">{t("disciplinary.subtitle")}</p>
           </div>
         </div>
         {isAdminOrHR && (
           <Button onClick={() => setShowCreateDialog(true)}>
             <Plus className="mr-2 h-4 w-4" />
-            Log Action
+            {t("disciplinary.log_action")}
           </Button>
         )}
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Filters</CardTitle>
+          <CardTitle className="text-base">{t("disciplinary.filters")}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="space-y-1">
-              <Label className="text-xs">Search employee</Label>
+              <Label className="text-xs">{t("disciplinary.search_employee")}</Label>
               <Input
                 placeholder="Name..."
                 value={searchName}
@@ -285,13 +287,13 @@ export default function DisciplinaryPage() {
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Employee (by ID)</Label>
+              <Label className="text-xs">{t("disciplinary.employee_id")}</Label>
               <Select value={filterUserId || "all"} onValueChange={(v) => setFilterUserId(v === "all" ? "" : v)}>
                 <SelectTrigger>
-                  <SelectValue placeholder="All employees" />
+                  <SelectValue placeholder={t("disciplinary.all_employees")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All employees</SelectItem>
+                  <SelectItem value="all">{t("disciplinary.all_employees")}</SelectItem>
                   {employees.map((e) => (
                     <SelectItem key={e.id} value={e.id}>
                       {e.firstName} {e.lastName}
@@ -301,13 +303,13 @@ export default function DisciplinaryPage() {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Status</Label>
+              <Label className="text-xs">{t("disciplinary.status")}</Label>
               <Select value={filterStatus} onValueChange={setFilterStatus}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All statuses</SelectItem>
+                  <SelectItem value="all">{t("disciplinary.all_statuses")}</SelectItem>
                   {DISCIPLINARY_STATUSES.map((s) => (
                     <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
                   ))}
@@ -315,13 +317,13 @@ export default function DisciplinaryPage() {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Type</Label>
+              <Label className="text-xs">{t("disciplinary.type")}</Label>
               <Select value={filterType} onValueChange={setFilterType}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All types</SelectItem>
+                  <SelectItem value="all">{t("disciplinary.all_types")}</SelectItem>
                   {DISCIPLINARY_TYPES.map((t) => (
                     <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
                   ))}
@@ -339,18 +341,18 @@ export default function DisciplinaryPage() {
           ) : filteredActions.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-2">
               <ShieldAlert className="h-10 w-10" />
-              <p className="text-sm">No disciplinary actions found</p>
+              <p className="text-sm">{t("disciplinary.no_actions")}</p>
             </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Employee</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Issued By</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead>{t("disciplinary.table.employee")}</TableHead>
+                  <TableHead>{t("disciplinary.table.type")}</TableHead>
+                  <TableHead>{t("disciplinary.table.date")}</TableHead>
+                  <TableHead>{t("disciplinary.table.status")}</TableHead>
+                  <TableHead>{t("disciplinary.table.issued_by")}</TableHead>
+                  <TableHead className="text-right">{t("disciplinary.table.actions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -385,7 +387,7 @@ export default function DisciplinaryPage() {
                             onClick={() => handleResolve(action.id)}
                           >
                             <CheckCircle className="h-3 w-3 mr-1" />
-                            Resolve
+                            {t("disciplinary.resolve")}
                           </Button>
                         )}
                         <Button
@@ -418,15 +420,15 @@ export default function DisciplinaryPage() {
       <Sheet open={showCreateDialog} onOpenChange={setShowCreateDialog}>
         <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>Log Disciplinary Action</SheetTitle>
-            <SheetDescription>Record a disciplinary action against an employee.</SheetDescription>
+            <SheetTitle>{t("disciplinary.dialogs.log_title")}</SheetTitle>
+            <SheetDescription>{t("disciplinary.dialogs.log_desc")}</SheetDescription>
           </SheetHeader>
           <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
             <div className="space-y-2">
-              <Label>Employee *</Label>
+              <Label>{t("disciplinary.dialogs.employee")}</Label>
               <Select value={createForm.userId} onValueChange={(v) => setCreateForm((p) => ({ ...p, userId: v }))}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select employee" />
+                  <SelectValue placeholder={t("disciplinary.dialogs.select_employee")} />
                 </SelectTrigger>
                 <SelectContent>
                   {employees.map((e) => (
@@ -438,10 +440,10 @@ export default function DisciplinaryPage() {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Type *</Label>
+              <Label>{t("disciplinary.dialogs.type")}</Label>
               <Select value={createForm.type} onValueChange={(v) => setCreateForm((p) => ({ ...p, type: v }))}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select type" />
+                  <SelectValue placeholder={t("disciplinary.dialogs.select_type")} />
                 </SelectTrigger>
                 <SelectContent>
                   {DISCIPLINARY_TYPES.map((t) => (
@@ -451,7 +453,7 @@ export default function DisciplinaryPage() {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Action Date *</Label>
+              <Label>{t("disciplinary.dialogs.action_date")}</Label>
               <Input
                 type="date"
                 value={createForm.actionDate}
@@ -459,19 +461,19 @@ export default function DisciplinaryPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Description *</Label>
+              <Label>{t("disciplinary.dialogs.description")}</Label>
               <Textarea
                 rows={3}
-                placeholder="Describe the incident..."
+                placeholder={t("disciplinary.dialogs.desc_placeholder")}
                 value={createForm.description}
                 onChange={(e) => setCreateForm((p) => ({ ...p, description: e.target.value }))}
               />
             </div>
             <div className="space-y-2">
-              <Label>Notes (optional)</Label>
+              <Label>{t("disciplinary.dialogs.notes")}</Label>
               <Textarea
                 rows={2}
-                placeholder="Any additional notes..."
+                placeholder={t("disciplinary.dialogs.notes_placeholder")}
                 value={createForm.notes}
                 onChange={(e) => setCreateForm((p) => ({ ...p, notes: e.target.value }))}
               />
@@ -479,10 +481,10 @@ export default function DisciplinaryPage() {
           </div>
           <SheetFooter className="shrink-0 flex-row justify-end gap-2 border-t px-6 py-4">
             <Button variant="outline" onClick={() => setShowCreateDialog(false)} disabled={createLoading}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button onClick={handleCreate} disabled={createLoading}>
-              {createLoading ? "Logging..." : "Log Action"}
+              {createLoading ? t("disciplinary.dialogs.logging") : t("disciplinary.dialogs.log_button")}
             </Button>
           </SheetFooter>
         </SheetContent>
@@ -491,45 +493,45 @@ export default function DisciplinaryPage() {
       <Sheet open={!!detailAction} onOpenChange={(open) => { if (!open) setDetailAction(null) }}>
         <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>Disciplinary Action Detail</SheetTitle>
-            <SheetDescription>Review and update this disciplinary record.</SheetDescription>
+            <SheetTitle>{t("disciplinary.dialogs.detail_title")}</SheetTitle>
+            <SheetDescription>{t("disciplinary.dialogs.detail_desc")}</SheetDescription>
           </SheetHeader>
           {detailAction && (
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div>
-                  <span className="text-muted-foreground block text-xs">Employee</span>
+                  <span className="text-muted-foreground block text-xs">{t("disciplinary.table.employee")}</span>
                   <span className="font-medium">{detailAction.user?.firstName} {detailAction.user?.lastName}</span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground block text-xs">Issued By</span>
+                  <span className="text-muted-foreground block text-xs">{t("disciplinary.dialogs.issued_by")}</span>
                   <span className="font-medium">{detailAction.issuedBy?.firstName} {detailAction.issuedBy?.lastName}</span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground block text-xs">Type</span>
+                  <span className="text-muted-foreground block text-xs">{t("disciplinary.table.type")}</span>
                   <Badge className={`text-xs border mt-1 ${getTypeBadgeClass(detailAction.type)}`} variant="outline">
                     {getTypeLabel(detailAction.type)}
                   </Badge>
                 </div>
                 <div>
-                  <span className="text-muted-foreground block text-xs">Action Date</span>
+                  <span className="text-muted-foreground block text-xs">{t("disciplinary.table.date")}</span>
                   <span>{formatDate(detailAction.actionDate)}</span>
                 </div>
                 {detailAction.resolvedAt && (
                   <div>
-                    <span className="text-muted-foreground block text-xs">Resolved At</span>
+                    <span className="text-muted-foreground block text-xs">{t("disciplinary.dialogs.resolved_at")}</span>
                     <span>{formatDate(detailAction.resolvedAt)}</span>
                   </div>
                 )}
               </div>
               <div>
-                <span className="text-muted-foreground block text-xs mb-1">Description</span>
+                <span className="text-muted-foreground block text-xs mb-1">{t("common.description")}</span>
                 <p className="text-sm bg-muted/40 rounded p-2">{detailAction.description}</p>
               </div>
               {isAdminOrHR && (
                 <>
                   <div className="space-y-2">
-                    <Label>Status</Label>
+                    <Label>{t("disciplinary.dialogs.status")}</Label>
                     <Select
                       value={detailForm.status}
                       onValueChange={(v) => setDetailForm((p) => ({ ...p, status: v }))}
@@ -545,19 +547,19 @@ export default function DisciplinaryPage() {
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label>Notes</Label>
+                    <Label>{t("common.notes")}</Label>
                     <Textarea
                       rows={3}
                       value={detailForm.notes}
                       onChange={(e) => setDetailForm((p) => ({ ...p, notes: e.target.value }))}
-                      placeholder="Add or update notes..."
+                      placeholder={t("disciplinary.dialogs.add_notes")}
                     />
                   </div>
                 </>
               )}
               {!isAdminOrHR && detailAction.notes && (
                 <div>
-                  <span className="text-muted-foreground block text-xs mb-1">Notes</span>
+                  <span className="text-muted-foreground block text-xs mb-1">{t("common.notes")}</span>
                   <p className="text-sm bg-muted/40 rounded p-2">{detailAction.notes}</p>
                 </div>
               )}
@@ -565,11 +567,11 @@ export default function DisciplinaryPage() {
           )}
           <SheetFooter className="shrink-0 flex-row justify-end gap-2 border-t px-6 py-4">
             <Button variant="outline" onClick={() => setDetailAction(null)} disabled={detailLoading}>
-              Close
+              {t("common.close")}
             </Button>
             {isAdminOrHR && (
               <Button onClick={handleSaveDetail} disabled={detailLoading}>
-                {detailLoading ? "Saving..." : "Save"}
+                {detailLoading ? t("disciplinary.dialogs.saving") : t("disciplinary.dialogs.save")}
               </Button>
             )}
           </SheetFooter>
