@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Shield } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { useTranslation } from "react-i18next"
 
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
@@ -197,6 +198,7 @@ interface FilterBarProps {
 }
 
 function FilterBar({ filters, onChange }: FilterBarProps) {
+  const { t } = useTranslation()
   const set = <K extends keyof Filters>(key: K, value: Filters[K]) =>
     onChange({ ...filters, [key]: value })
 
@@ -206,10 +208,10 @@ function FilterBar({ filters, onChange }: FilterBarProps) {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {/* Entity */}
           <div className="space-y-1.5">
-            <Label htmlFor="f-entity" className="text-xs">Entity</Label>
+            <Label htmlFor="f-entity" className="text-xs">{t("auditLogs.entity")}</Label>
             <Input
               id="f-entity"
-              placeholder="User, Payroll…"
+              placeholder={t("auditLogs.entityPlaceholder")}
               value={filters.entity}
               onChange={(e) => set("entity", e.target.value)}
             />
@@ -217,13 +219,13 @@ function FilterBar({ filters, onChange }: FilterBarProps) {
 
           {/* Action */}
           <div className="space-y-1.5">
-            <Label htmlFor="f-action" className="text-xs">Action</Label>
+            <Label htmlFor="f-action" className="text-xs">{t("auditLogs.action")}</Label>
             <Select value={filters.action} onValueChange={(v) => set("action", v)}>
               <SelectTrigger id="f-action">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">All actions</SelectItem>
+                <SelectItem value="ALL">{t("auditLogs.allActions")}</SelectItem>
                 <SelectItem value="CREATE">CREATE</SelectItem>
                 <SelectItem value="UPDATE">UPDATE</SelectItem>
                 <SelectItem value="DELETE">DELETE</SelectItem>
@@ -234,10 +236,10 @@ function FilterBar({ filters, onChange }: FilterBarProps) {
 
           {/* User ID */}
           <div className="space-y-1.5">
-            <Label htmlFor="f-userid" className="text-xs">User ID</Label>
+            <Label htmlFor="f-userid" className="text-xs">{t("auditLogs.userId")}</Label>
             <Input
               id="f-userid"
-              placeholder="User ID"
+              placeholder={t("auditLogs.userId")}
               value={filters.userId}
               onChange={(e) => set("userId", e.target.value)}
             />
@@ -245,7 +247,7 @@ function FilterBar({ filters, onChange }: FilterBarProps) {
 
           {/* Start date */}
           <div className="space-y-1.5">
-            <Label htmlFor="f-start" className="text-xs">From date</Label>
+            <Label htmlFor="f-start" className="text-xs">{t("auditLogs.fromDate")}</Label>
             <Input
               id="f-start"
               type="date"
@@ -256,7 +258,7 @@ function FilterBar({ filters, onChange }: FilterBarProps) {
 
           {/* End date */}
           <div className="space-y-1.5">
-            <Label htmlFor="f-end" className="text-xs">To date</Label>
+            <Label htmlFor="f-end" className="text-xs">{t("auditLogs.toDate")}</Label>
             <Input
               id="f-end"
               type="date"
@@ -273,6 +275,7 @@ function FilterBar({ filters, onChange }: FilterBarProps) {
 // ── Access denied ─────────────────────────────────────────────────────────────
 
 function AccessDenied() {
+  const { t } = useTranslation()
   const router = useRouter()
   return (
     <div className="flex flex-col items-center justify-center py-32 gap-4 text-center">
@@ -280,13 +283,13 @@ function AccessDenied() {
         <Shield className="h-8 w-8 text-destructive" />
       </div>
       <div>
-        <p className="font-semibold text-lg">Access denied</p>
+        <p className="font-semibold text-lg">{t("common.access_denied")}</p>
         <p className="text-sm text-muted-foreground mt-1">
-          You need Admin or HR role to view the audit log.
+          {t("auditLogs.accessDeniedDescription")}
         </p>
       </div>
       <Button variant="outline" onClick={() => router.push("/dashboard")}>
-        Go to Dashboard
+        {t("auditLogs.goToDashboard")}
       </Button>
     </div>
   )
@@ -295,6 +298,7 @@ function AccessDenied() {
 // ── Main content ──────────────────────────────────────────────────────────────
 
 function AuditLogsContent() {
+  const { t } = useTranslation()
   const user = useUser()
   const canView = user?.role === "ADMIN" || user?.role === "HR"
 
@@ -340,10 +344,10 @@ function AuditLogsContent() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
           <Shield className="h-6 w-6 text-primary" />
-          Audit Log
+          {t("auditLogs.title")}
         </h1>
         <p className="text-sm text-muted-foreground mt-0.5">
-          Full audit trail of all system actions and changes
+          {t("auditLogs.subtitle")}
         </p>
       </div>
 
@@ -355,16 +359,16 @@ function AuditLogsContent() {
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <CardTitle className="text-base">Audit entries</CardTitle>
+              <CardTitle className="text-base">{t("auditLogs.entriesTitle")}</CardTitle>
               {pagination && (
                 <CardDescription>
-                  {pagination.total.toLocaleString()} total entries
+                  {t("auditLogs.totalEntries", { count: pagination.total.toLocaleString() })}
                 </CardDescription>
               )}
             </div>
             {pagination && (
               <Badge variant="secondary" className="shrink-0">
-                Page {pagination.page} of {pagination.totalPages}
+                {t("auditLogs.pageOf", { page: pagination.page, totalPages: pagination.totalPages })}
               </Badge>
             )}
           </div>
@@ -374,12 +378,12 @@ function AuditLogsContent() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="text-xs">Timestamp</TableHead>
-                  <TableHead className="text-xs">Action</TableHead>
-                  <TableHead className="text-xs">Entity</TableHead>
-                  <TableHead className="text-xs">Entity ID</TableHead>
-                  <TableHead className="text-xs">User ID</TableHead>
-                  <TableHead className="text-xs">IP Address</TableHead>
+                  <TableHead className="text-xs">{t("auditLogs.timestamp")}</TableHead>
+                  <TableHead className="text-xs">{t("auditLogs.action")}</TableHead>
+                  <TableHead className="text-xs">{t("auditLogs.entity")}</TableHead>
+                  <TableHead className="text-xs">{t("auditLogs.entityId")}</TableHead>
+                  <TableHead className="text-xs">{t("auditLogs.userId")}</TableHead>
+                  <TableHead className="text-xs">{t("auditLogs.ipAddress")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -393,9 +397,9 @@ function AuditLogsContent() {
                           <Shield className="h-6 w-6 text-muted-foreground" />
                         </div>
                         <div>
-                          <p className="font-semibold">No audit entries found</p>
+                          <p className="font-semibold">{t("auditLogs.emptyTitle")}</p>
                           <p className="text-sm text-muted-foreground mt-0.5">
-                            Try adjusting the filters above.
+                            {t("auditLogs.emptyDescription")}
                           </p>
                         </div>
                       </div>
@@ -412,8 +416,11 @@ function AuditLogsContent() {
           {pagination && pagination.totalPages > 1 && (
             <div className="flex items-center justify-between px-4 py-3 border-t">
               <p className="text-xs text-muted-foreground">
-                Page {pagination.page} of {pagination.totalPages} &mdash;{" "}
-                {pagination.total.toLocaleString()} entries
+                {t("auditLogs.pageSummary", {
+                  page: pagination.page,
+                  totalPages: pagination.totalPages,
+                  count: pagination.total.toLocaleString(),
+                })}
               </p>
               <div className="flex items-center gap-2">
                 <Button
@@ -422,7 +429,7 @@ function AuditLogsContent() {
                   disabled={page <= 1 || isLoading}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                 >
-                  Previous
+                  {t("common.previous")}
                 </Button>
                 <Button
                   variant="outline"
@@ -430,7 +437,7 @@ function AuditLogsContent() {
                   disabled={page >= pagination.totalPages || isLoading}
                   onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
                 >
-                  Next
+                  {t("common.next")}
                 </Button>
               </div>
             </div>

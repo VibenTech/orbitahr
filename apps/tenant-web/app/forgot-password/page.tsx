@@ -20,6 +20,7 @@ import {
 import Link from "next/link"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 import { FadeIn } from "@/components/motion/animate-in"
+import { useTranslation } from "react-i18next"
 
 const forgotPasswordSchema = z.object({
   email: emailField(),
@@ -28,6 +29,7 @@ const forgotPasswordSchema = z.object({
 type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>
 
 export default function ForgotPasswordPage() {
+  const { t } = useTranslation()
   const [submitted, setSubmitted] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
 
@@ -56,19 +58,17 @@ export default function ForgotPasswordPage() {
 
           <Card>
             <CardHeader className="text-center">
-              <CardTitle className="font-serif text-2xl">Forgot password</CardTitle>
-              <CardDescription>
-                Enter your email and we&apos;ll send you a reset link
-              </CardDescription>
+              <CardTitle className="font-serif text-2xl">{t("auth.forgot_password.title")}</CardTitle>
+              <CardDescription>{t("auth.forgot_password.description")}</CardDescription>
             </CardHeader>
             <CardContent>
               {submitted ? (
                 <div className="space-y-4 text-center">
                   <p className="text-sm text-muted-foreground">
-                    If this email is registered, you&apos;ll receive a reset link shortly.
+                    {t("auth.forgot_password.submitted_message")}
                   </p>
                   <Link href="/login" className="text-sm text-primary hover:underline">
-                    Back to login
+                    {t("auth.forgot_password.back_login")}
                   </Link>
                 </div>
               ) : (
@@ -79,11 +79,11 @@ export default function ForgotPasswordPage() {
                       name="email"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Email</FormLabel>
+                          <FormLabel>{t("auth.forgot_password.email_label")}</FormLabel>
                           <FormControl>
                             <Input
                               type="email"
-                              placeholder="Enter your email"
+                              placeholder={t("auth.forgot_password.email_placeholder")}
                               autoComplete="email"
                               {...field}
                             />
@@ -97,16 +97,16 @@ export default function ForgotPasswordPage() {
                       {isLoading ? (
                         <>
                           <BrandSpinner className="mr-2 h-4 w-4 text-white" />
-                          Sending…
+                          {t("auth.forgot_password.sending")}
                         </>
                       ) : (
-                        "Send reset link"
+                        t("auth.forgot_password.send_reset_link")
                       )}
                     </Button>
 
                     <div className="text-center">
                       <Link href="/login" className="text-sm text-primary hover:underline">
-                        Back to login
+                        {t("auth.forgot_password.back_login")}
                       </Link>
                     </div>
                   </form>

@@ -10,6 +10,7 @@ import { Progress } from "@/components/ui/progress"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { AlertTriangle, CheckCircle2, Clock, Users } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useTranslation } from "react-i18next"
 
 interface WorkforceMember {
   userId: string
@@ -22,6 +23,7 @@ interface WorkforceMember {
 }
 
 function WorkforceContent() {
+  const { t } = useTranslation()
   const { data: utilization = [], isLoading } = useQuery({
     queryKey: ["workforce-utilization"],
     queryFn: async () => {
@@ -30,13 +32,13 @@ function WorkforceContent() {
     },
   })
 
-  if (isLoading) return <div className="p-8 text-center text-muted-foreground">Loading utilization data...</div>
+  if (isLoading) return <div className="p-8 text-center text-muted-foreground">{t("workforce.loading")}</div>
 
   return (
     <div className="space-y-6 p-1">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Workforce Utilization</h1>
-        <p className="text-muted-foreground">Monitor employee workload and task distribution across projects.</p>
+        <h1 className="text-2xl font-bold tracking-tight">{t("workforce.title")}</h1>
+        <p className="text-muted-foreground">{t("workforce.subtitle")}</p>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -66,7 +68,7 @@ function WorkforceContent() {
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground font-medium flex items-center gap-1">
-                    <Clock className="h-3 w-3" /> Active Tasks
+                    <Clock className="h-3 w-3" /> {t("workforce.activeTasks")}
                   </span>
                   <span className="font-bold">{member.activeTaskCount}</span>
                 </div>
@@ -82,9 +84,9 @@ function WorkforceContent() {
               </div>
 
               <div className="space-y-2">
-                <p className="text-[10px] font-bold uppercase text-muted-foreground tracking-widest">Recent Assignments</p>
+                <p className="text-[10px] font-bold uppercase text-muted-foreground tracking-widest">{t("workforce.recentAssignments")}</p>
                 {member.tasks.length === 0 ? (
-                   <p className="text-xs text-muted-foreground italic py-1">No active tasks</p>
+                   <p className="text-xs text-muted-foreground italic py-1">{t("workforce.noActiveTasks")}</p>
                 ) : (
                   <div className="space-y-2">
                     {member.tasks.slice(0, 3).map(task => (
@@ -96,7 +98,9 @@ function WorkforceContent() {
                       </div>
                     ))}
                     {member.tasks.length > 3 && (
-                      <p className="text-[10px] text-center text-muted-foreground pt-1">+{member.tasks.length - 3} more active tasks</p>
+                      <p className="text-[10px] text-center text-muted-foreground pt-1">
+                        {t("workforce.moreActiveTasks", { count: member.tasks.length - 3 })}
+                      </p>
                     )}
                   </div>
                 )}
@@ -110,7 +114,7 @@ function WorkforceContent() {
         <Card className="border-dashed">
           <CardContent className="py-12 flex flex-col items-center text-center">
             <Users className="h-12 w-12 text-muted-foreground/30 mb-3" />
-            <p className="text-muted-foreground">No employee utilization data found.</p>
+            <p className="text-muted-foreground">{t("workforce.empty")}</p>
           </CardContent>
         </Card>
       )}

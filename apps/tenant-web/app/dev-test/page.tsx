@@ -22,9 +22,11 @@ import Link from 'next/link'
 import { testApi, invitationApi, resultsApi, testUtils, type Test, type TestAttempt, type TestInvitation } from '@/lib/tests'
 import { toast } from 'sonner'
 import { toastErrorWithCause } from '@/lib/toast-errors'
+import { useTranslation } from 'react-i18next'
 
 
 export default function DevTestPage() {
+  const { t } = useTranslation()
   const user = useUser()
   const [tests, setTests] = useState<Test[]>([])
   const [attempts, setAttempts] = useState<TestAttempt[]>([])
@@ -65,7 +67,7 @@ export default function DevTestPage() {
   const handleAcceptInvitation = async (invitationId: string) => {
     try {
       await invitationApi.acceptInvitation(invitationId)
-      toast.success('Invitation accepted')
+      toast.success(t('dev_test.page.invitation_accepted'))
       fetchData()
     } catch (error) {
       toastErrorWithCause('Could not accept invitation', error)
@@ -75,7 +77,7 @@ export default function DevTestPage() {
   const handleDeclineInvitation = async (invitationId: string) => {
     try {
       await invitationApi.declineInvitation(invitationId)
-      toast.success('Invitation declined')
+      toast.success(t('dev_test.page.invitation_declined'))
       fetchData()
     } catch (error) {
       toastErrorWithCause('Could not decline invitation', error)
@@ -93,13 +95,13 @@ export default function DevTestPage() {
   const getTabDisplayText = (tabValue: string) => {
     switch (tabValue) {
       case "overview":
-        return "Overview"
+        return t("dev_test.page.overview")
       case "tests":
-        return "My Tests"
+        return t("dev_test.page.my_tests")
       case "attempts":
-        return "My Attempts"
+        return t("dev_test.page.my_attempts")
       default:
-        return "Select tab"
+        return t("dev_test.page.select_tab")
     }
   }
 
@@ -117,10 +119,10 @@ export default function DevTestPage() {
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl sm:text-3xl font-bold flex items-center gap-2">
             <ClipboardCheck className="h-6 w-6 sm:h-8 sm:w-8 flex-shrink-0" />
-            <span className="truncate">Dev Test</span>
+            <span className="truncate">{t("sidebar.dev_test")}</span>
           </h1>
           <p className="text-muted-foreground mt-1 text-sm sm:text-base">
-            Create and manage tests, or take assigned tests
+            {t("dev_test.page.subtitle")}
           </p>
         </div>
         {user?.role === 'ADMIN' && (
@@ -128,8 +130,8 @@ export default function DevTestPage() {
             <Button asChild className="w-full sm:w-auto">
               <Link href="/dev-test/create">
                 <Plus className="h-4 w-4 mr-2" />
-                <span className="hidden sm:inline">Create Test</span>
-                <span className="sm:hidden">Create</span>
+                <span className="hidden sm:inline">{t("dev_test.page.create_test")}</span>
+                <span className="sm:hidden">{t("common.add")}</span>
               </Link>
             </Button>
           </div>
@@ -139,9 +141,9 @@ export default function DevTestPage() {
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         {/* Desktop Tabs */}
         <TabsList className="hidden sm:grid w-full grid-cols-3">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          {user?.role === 'ADMIN' && <TabsTrigger value="tests">My Tests</TabsTrigger>}
-          <TabsTrigger value="attempts">My Attempts</TabsTrigger>
+          <TabsTrigger value="overview">{t("dev_test.page.overview")}</TabsTrigger>
+          {user?.role === 'ADMIN' && <TabsTrigger value="tests">{t("dev_test.page.my_tests")}</TabsTrigger>}
+          <TabsTrigger value="attempts">{t("dev_test.page.my_attempts")}</TabsTrigger>
         </TabsList>
 
         {/* Mobile Dropdown */}
@@ -151,9 +153,9 @@ export default function DevTestPage() {
               <SelectValue>{getTabDisplayText(activeTab)}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="overview">Overview</SelectItem>
-              {user?.role === 'ADMIN' && <SelectItem value="tests">My Tests</SelectItem>}
-              <SelectItem value="attempts">My Attempts</SelectItem>
+              <SelectItem value="overview">{t("dev_test.page.overview")}</SelectItem>
+              {user?.role === 'ADMIN' && <SelectItem value="tests">{t("dev_test.page.my_tests")}</SelectItem>}
+              <SelectItem value="attempts">{t("dev_test.page.my_attempts")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -165,10 +167,10 @@ export default function DevTestPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <AlertCircle className="h-5 w-5 text-orange-500" />
-                  Pending Invitations
+                  {t("dev_test.page.pending_invitations")}
                 </CardTitle>
                 <CardDescription>
-                  You have been invited to take these tests
+                  {t("dev_test.page.pending_invitations_description")}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -179,7 +181,7 @@ export default function DevTestPage() {
                       <div className="flex-1 min-w-0">
                         <h3 className="font-semibold truncate">{invitation.test.title}</h3>
                         <p className="text-sm text-muted-foreground">
-                          Invited by {invitation.inviter.firstName} {invitation.inviter.lastName}
+                          {t("dev_test.page.invited_by", { name: `${invitation.inviter.firstName} ${invitation.inviter.lastName}` })}
                         </p>
                         <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 mt-2 text-sm text-muted-foreground">
                           <span className="flex items-center gap-1">
@@ -187,7 +189,7 @@ export default function DevTestPage() {
                             {testUtils.formatTime(invitation.test.totalTime)}
                           </span>
                           {invitation.test.passingScore && (
-                            <span>Passing Score: {invitation.test.passingScore}%</span>
+                            <span>{t("dev_test.page.passing_score", { score: invitation.test.passingScore })}</span>
                           )}
                         </div>
                       </div>
@@ -197,7 +199,7 @@ export default function DevTestPage() {
                           onClick={() => handleAcceptInvitation(invitation.id)}
                           className="flex-1 sm:flex-none"
                         >
-                          Accept
+                          {t("dev_test.page.accept")}
                         </Button>
                         <Button
                           size="sm"
@@ -205,7 +207,7 @@ export default function DevTestPage() {
                           onClick={() => handleDeclineInvitation(invitation.id)}
                           className="flex-1 sm:flex-none"
                         >
-                          Decline
+                          {t("dev_test.page.decline")}
                         </Button>
                       </div>
                     </div>
@@ -219,10 +221,10 @@ export default function DevTestPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <CheckCircle className="h-5 w-5 text-green-500" />
-                Recent Attempts
+                {t("dev_test.page.recent_attempts")}
               </CardTitle>
               <CardDescription>
-                Your recent test attempts and results
+                {t("dev_test.page.recent_attempts_description")}
               </CardDescription>
             </CardHeader>
             <CardContent>

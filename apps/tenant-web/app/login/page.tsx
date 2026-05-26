@@ -24,28 +24,33 @@ import Link from "next/link"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 import { toast } from "sonner"
 import { FadeIn } from "@/components/motion/animate-in"
+import { useTranslation } from "react-i18next"
 
 const isDev = process.env.NODE_ENV === "development"
 
-const loginSchema = z.object({
-  slug: isDev
-    ? z
-        .string()
-        .min(1, "Workspace slug is required")
-        .max(LIMITS.TINY, `Slug must be at most ${LIMITS.TINY} characters`)
-        .regex(/^[a-z0-9-]+$/, "Slug must be lowercase letters, numbers, or hyphens")
-    : z.string().optional(),
-  email: emailField(),
-  password: passwordField(),
-})
-
-type LoginValues = z.infer<typeof loginSchema>
+type LoginValues = {
+  slug?: string
+  email: string
+  password: string
+}
 
 function LoginForm() {
+  const { t } = useTranslation()
   const [showPassword, setShowPassword] = useState(false)
   const login = useLogin()
   const isLoading = useIsLoading()
   const router = useRouter()
+  const loginSchema = z.object({
+    slug: isDev
+      ? z
+          .string()
+          .min(1, t("auth.login.validation.slug_required"))
+          .max(LIMITS.TINY, t("auth.login.validation.slug_max", { count: LIMITS.TINY }))
+          .regex(/^[a-z0-9-]+$/, t("auth.login.validation.slug_format"))
+      : z.string().optional(),
+    email: emailField(),
+    password: passwordField(),
+  })
 
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -56,13 +61,13 @@ function LoginForm() {
     try {
       const success = await login(values.email, values.password, isDev ? values.slug : undefined)
       if (success) {
-        toast.success("Welcome back to WorkSyncPro!")
+        toast.success(t("auth.login.toast.success"))
         router.push("/dashboard")
       } else {
-        toast.error("Invalid email or password. Please try again.")
+        toast.error(t("auth.login.toast.invalid_credentials"))
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "An error occurred during login.")
+      toast.error(error instanceof Error ? error.message : t("auth.login.toast.generic_error"))
     }
   }
 
@@ -75,10 +80,10 @@ function LoginForm() {
             name="slug"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Workspace Slug</FormLabel>
+                <FormLabel>{t("auth.login.form.slug_label")}</FormLabel>
                 <FormControl>
                   <Input
-                    placeholder="e.g. acme"
+                    placeholder={t("auth.login.form.slug_placeholder")}
                     {...field}
                     onChange={(e) =>
                       field.onChange(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))
@@ -86,7 +91,7 @@ function LoginForm() {
                   />
                 </FormControl>
                 <p className="text-xs text-muted-foreground">
-                  Development only — in production this comes from your subdomain.
+                  {t("auth.login.form.slug_help")}
                 </p>
                 <FormMessage />
               </FormItem>
@@ -99,9 +104,14 @@ function LoginForm() {
           name="email"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Email</FormLabel>
+              <FormLabel>{t("auth.login.form.email_label")}</FormLabel>
               <FormControl>
-                <Input type="email" placeholder="Enter your email" autoComplete="email" {...field} />
+                <Input
+                  type="email"
+                  placeholder={t("auth.login.form.email_placeholder")}
+                  autoComplete="email"
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -113,12 +123,12 @@ function LoginForm() {
           name="password"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Password</FormLabel>
+              <FormLabel>{t("auth.login.form.password_label")}</FormLabel>
               <FormControl>
                 <div className="relative">
                   <Input
                     type={showPassword ? "text" : "password"}
-                    placeholder="Enter your password"
+                    placeholder={t("auth.login.form.password_placeholder")}
                     autoComplete="current-password"
                     className="pr-10"
                     {...field}
@@ -136,7 +146,10 @@ function LoginForm() {
                     ) : (
                       <Eye className="h-4 w-4 text-muted-foreground" />
                     )}
-                    <span className="sr-only">{showPassword ? "Hide" : "Show"} password</span>
+                    <span className="sr-only">
+                      {showPassword ? t("auth.login.form.hide") : t("auth.login.form.show")}{" "}
+                      {t("auth.login.form.password_label").toLowerCase()}
+                    </span>
                   </Button>
                 </div>
               </FormControl>
@@ -147,7 +160,7 @@ function LoginForm() {
 
         <div className="flex items-center justify-end">
           <Link href="/forgot-password" className="text-sm text-primary hover:underline">
-            Forgot password?
+            {t("auth.login.form.forgot_password")}
           </Link>
         </div>
 
@@ -155,10 +168,10 @@ function LoginForm() {
           {isLoading ? (
             <>
               <BrandSpinner className="mr-2 h-4 w-4 text-white" />
-              Signing in…
+              {t("auth.login.form.signing_in")}
             </>
           ) : (
-            "Sign In"
+            t("auth.login.form.sign_in")
           )}
         </Button>
       </form>
@@ -167,6 +180,7 @@ function LoginForm() {
 }
 
 export default function LoginPage() {
+  const { t } = useTranslation()
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-md">
@@ -177,8 +191,8 @@ export default function LoginPage() {
 
           <Card>
             <CardHeader className="text-center">
-              <CardTitle className="font-serif text-2xl">Welcome back</CardTitle>
-              <CardDescription>Sign in to your WorkSyncPro account</CardDescription>
+              <CardTitle className="font-serif text-2xl">{t("auth.login.title")}</CardTitle>
+              <CardDescription>{t("auth.login.description")}</CardDescription>
             </CardHeader>
             <CardContent>
               <ClientOnly>
@@ -187,7 +201,7 @@ export default function LoginPage() {
 
               <div className="mt-6 text-center">
                 <p className="text-sm text-muted-foreground">
-                  Access is by invitation only. Contact your administrator.
+                  {t("auth.login.invite_only")}
                 </p>
               </div>
             </CardContent>
@@ -195,7 +209,7 @@ export default function LoginPage() {
 
           <div className="mt-6 text-center">
             <Link href="/" className="text-sm text-muted-foreground hover:text-primary">
-              ← Back to homepage
+              {t("auth.login.back_home")}
             </Link>
           </div>
         </FadeIn>

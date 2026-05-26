@@ -36,6 +36,7 @@ import {
   CheckCircle2,
 } from "lucide-react"
 import Link from "next/link"
+import { useTranslation } from "react-i18next"
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -633,6 +634,7 @@ function InterviewCard({
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
 function MyInterviewsContent() {
+  const { t } = useTranslation()
   const user = useUser()
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
@@ -675,7 +677,7 @@ function MyInterviewsContent() {
   if (error) {
     return (
       <div className="flex items-center justify-center h-64">
-        <p className="text-destructive text-sm">Failed to load interviews. Please try again.</p>
+        <p className="text-destructive text-sm">{t("my_interviews.page.load_error")}</p>
       </div>
     )
   }
@@ -686,10 +688,10 @@ function MyInterviewsContent() {
       <div>
         <div className="flex items-center gap-2">
           <CalendarCheck className="h-5 w-5 text-primary" />
-          <h1 className="text-xl font-semibold">My Interviews</h1>
+          <h1 className="text-xl font-semibold">{t("my_interviews.page.title")}</h1>
         </div>
         <p className="text-sm text-muted-foreground mt-0.5">
-          Interviews assigned to you. Submit feedback, rate skills, and add suggestions after each session.
+          {t("my_interviews.page.subtitle")}
         </p>
       </div>
 
@@ -698,7 +700,7 @@ function MyInterviewsContent() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search by candidate name, email or job title…"
+            placeholder={t("my_interviews.page.search_placeholder")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-9"
@@ -706,7 +708,7 @@ function MyInterviewsContent() {
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-full sm:w-[180px]">
-            <SelectValue placeholder="Status" />
+            <SelectValue placeholder={t("common.status")} />
           </SelectTrigger>
           <SelectContent>
             {STATUS_FILTERS.map((s) => (
@@ -722,8 +724,8 @@ function MyInterviewsContent() {
           <CalendarCheck className="h-10 w-10 text-muted-foreground/30 mb-3" />
           <p className="text-sm font-medium text-muted-foreground">
             {(interviews as Interview[]).length === 0
-              ? "No interviews have been assigned to you yet."
-              : "No interviews match your filters."}
+              ? t("my_interviews.page.no_assigned_interviews")
+              : t("my_interviews.page.no_filtered_interviews")}
           </p>
         </div>
       )}
@@ -732,7 +734,7 @@ function MyInterviewsContent() {
       {upcoming.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
-            Upcoming ({upcoming.length})
+            {t("my_interviews.page.upcoming", { count: upcoming.length })}
           </h2>
           {upcoming.map((iv) => (
             <InterviewCard key={iv.id} interview={iv} onFeedback={setFeedbackTarget} />
@@ -744,7 +746,7 @@ function MyInterviewsContent() {
       {other.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
-            Other ({other.length})
+            {t("my_interviews.page.other", { count: other.length })}
           </h2>
           {other.map((iv) => (
             <InterviewCard key={iv.id} interview={iv} onFeedback={setFeedbackTarget} />
@@ -756,7 +758,7 @@ function MyInterviewsContent() {
       {past.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
-            Past ({past.length})
+            {t("my_interviews.page.past", { count: past.length })}
           </h2>
           {past.map((iv) => (
             <InterviewCard key={iv.id} interview={iv} onFeedback={setFeedbackTarget} />

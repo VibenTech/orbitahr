@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Cake, Star, PartyPopper } from "lucide-react"
 
+import { useTranslation } from "react-i18next"
+
 interface Celebration {
   id: string
   name: string
@@ -23,13 +25,8 @@ function initials(name: string) {
   return name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)
 }
 
-function daysLabel(d: number) {
-  if (d === 0) return "Today!"
-  if (d === 1) return "Tomorrow"
-  return `In ${d} days`
-}
-
 export function CelebrationsWidget() {
+  const { t } = useTranslation("celebrations")
   const { data, isLoading } = useQuery({
     queryKey: ["celebrations"],
     queryFn: async () => {
@@ -42,12 +39,18 @@ export function CelebrationsWidget() {
 
   const items = data?.slice(0, 8) ?? []
 
+  const getDaysLabel = (d: number) => {
+    if (d === 0) return t("today")
+    if (d === 1) return t("tomorrow")
+    return t("in_days", { count: d })
+  }
+
   return (
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-base">
           <PartyPopper className="h-4 w-4 text-amber-500" />
-          Upcoming Celebrations
+          {t("title")}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -63,7 +66,7 @@ export function CelebrationsWidget() {
             </div>
           ))
         ) : items.length === 0 ? (
-          <p className="text-sm text-muted-foreground py-4 text-center">No celebrations in the next 30 days</p>
+          <p className="text-sm text-muted-foreground py-4 text-center">{t("no_celebrations")}</p>
         ) : (
           items.map((item) => (
             <div key={`${item.id}-${item.type}`} className="flex items-center gap-3">
@@ -79,7 +82,11 @@ export function CelebrationsWidget() {
                   ) : (
                     <Star className="h-3 w-3 text-amber-500" />
                   )}
-                  {item.type === "birthday" ? "Birthday" : `${item.years ?? "Work"} year anniversary`}
+                  {item.type === "birthday"
+                    ? t("birthday")
+                    : item.years
+                    ? t("anniversary", { count: item.years })
+                    : t("work_anniversary")}
                   {item.dept && <span>· {item.dept}</span>}
                 </div>
               </div>
@@ -87,7 +94,7 @@ export function CelebrationsWidget() {
                 variant={item.daysAway === 0 ? "default" : "secondary"}
                 className="text-xs shrink-0"
               >
-                {daysLabel(item.daysAway)}
+                {getDaysLabel(item.daysAway)}
               </Badge>
             </div>
           ))

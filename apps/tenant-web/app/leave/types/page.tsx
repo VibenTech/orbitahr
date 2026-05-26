@@ -4,8 +4,10 @@ import { LeaveSettings } from "@/components/settings/leave-settings"
 import { useUser } from "@/lib/stores/auth-store"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ShieldAlert } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 export default function LeaveTypesPage() {
+  const { t } = useTranslation()
   const user = useUser()
   const canManageLeaveTypes = user?.role === "ADMIN" || user?.role === "HR"
 
@@ -13,16 +15,16 @@ export default function LeaveTypesPage() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Leave Types</CardTitle>
-          <CardDescription>Manage leave type definitions and policies</CardDescription>
+          <CardTitle>{t("leaveTypes.title")}</CardTitle>
+          <CardDescription>{t("leaveTypes.description")}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex items-center justify-center py-10">
             <div className="text-center space-y-2">
               <ShieldAlert className="h-10 w-10 mx-auto text-muted-foreground" />
-              <p className="font-medium">Access denied</p>
+              <p className="font-medium">{t("leaveTypes.accessDeniedTitle")}</p>
               <p className="text-sm text-muted-foreground">
-                Only Admin and HR can manage leave types.
+                {t("leaveTypes.accessDeniedDescription")}
               </p>
             </div>
           </div>

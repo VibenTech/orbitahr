@@ -18,6 +18,7 @@ import {
   UserCheck,
   Loader2,
 } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; icon: any }> = {
   AVAILABLE:   { label: "Available",   color: "bg-green-100 text-green-800",   icon: CheckCircle2 },
@@ -58,6 +59,7 @@ function Row({ icon: Icon, label, value }: { icon: any; label: string; value: Re
 }
 
 export default function ScanPage() {
+  const { t } = useTranslation()
   const params = useSearchParams()
   const tag = params.get("tag") ?? ""
 
@@ -66,14 +68,14 @@ export default function ScanPage() {
   const [error, setError] = useState("")
 
   useEffect(() => {
-    if (!tag) { setLoading(false); setError("No asset tag provided."); return }
+    if (!tag) { setLoading(false); setError(t("scan.noAssetTag")); return }
     setLoading(true)
     apiClient.getPublicAssetByTag(tag)
       .then((res) => {
         if (res.success && res.data) setAsset(res.data)
-        else setError(res.message ?? "Asset not found.")
+        else setError(res.message ?? t("scan.assetNotFound"))
       })
-      .catch(() => setError("Failed to load asset information."))
+      .catch(() => setError(t("scan.loadFailed")))
       .finally(() => setLoading(false))
   }, [tag])
 
@@ -104,7 +106,7 @@ export default function ScanPage() {
         {!loading && error && (
           <div className="bg-white rounded-2xl shadow-sm border p-8 text-center">
             <AlertCircle className="h-12 w-12 text-red-400 mx-auto mb-3" />
-            <p className="text-base font-semibold text-gray-800 mb-1">Asset Not Found</p>
+            <p className="text-base font-semibold text-gray-800 mb-1">{t("scan.assetNotFoundTitle")}</p>
             <p className="text-sm text-gray-500">{error}</p>
             {tag && <p className="text-xs text-gray-400 mt-3 font-mono">{tag}</p>}
           </div>
@@ -114,7 +116,7 @@ export default function ScanPage() {
           <div className="bg-white rounded-2xl shadow-sm border overflow-hidden">
             {/* Asset header */}
             <div className="bg-indigo-600 px-5 py-4 text-white">
-              <p className="text-xs font-medium opacity-75 uppercase tracking-wide mb-0.5">Asset Details</p>
+              <p className="text-xs font-medium opacity-75 uppercase tracking-wide mb-0.5">{t("scan.assetDetails")}</p>
               <h1 className="text-xl font-bold leading-tight">{asset.name}</h1>
               <p className="text-xs opacity-75 font-mono mt-1">{asset.assetTag}</p>
             </div>
@@ -136,20 +138,20 @@ export default function ScanPage() {
 
             {/* Detail rows */}
             <div className="px-5">
-              <Row icon={Tag} label="Category" value={asset.category} />
+              <Row icon={Tag} label={t("scan.category")} value={asset.category} />
 
               {asset.serialNumber && (
-                <Row icon={Hash} label="Serial Number" value={<span className="font-mono">{asset.serialNumber}</span>} />
+                <Row icon={Hash} label={t("scan.serialNumber")} value={<span className="font-mono">{asset.serialNumber}</span>} />
               )}
 
               {asset.location && (
-                <Row icon={MapPin} label="Location" value={asset.location} />
+                <Row icon={MapPin} label={t("scan.location")} value={asset.location} />
               )}
 
               {asset.assignedTo ? (
                 <Row
                   icon={User}
-                  label="Assigned To"
+                  label={t("scan.assignedTo")}
                   value={
                     <span>
                       {asset.assignedTo.firstName} {asset.assignedTo.lastName}
@@ -160,17 +162,17 @@ export default function ScanPage() {
                   }
                 />
               ) : (
-                <Row icon={User} label="Assigned To" value={<span className="text-gray-400">Unassigned</span>} />
+                <Row icon={User} label={t("scan.assignedTo")} value={<span className="text-gray-400">{t("scan.unassigned")}</span>} />
               )}
 
               {asset.description && (
-                <Row icon={Package} label="Description" value={<span className="text-gray-600 font-normal">{asset.description}</span>} />
+                <Row icon={Package} label={t("common.description")} value={<span className="text-gray-600 font-normal">{asset.description}</span>} />
               )}
             </div>
 
             <div className="px-5 py-4 bg-gray-50 border-t">
               <p className="text-[10px] text-gray-400 text-center">
-                Scan the QR code on this asset label to always see up‑to‑date information.
+                {t("scan.footerHint")}
               </p>
             </div>
           </div>

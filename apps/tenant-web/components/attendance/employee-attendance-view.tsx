@@ -19,12 +19,14 @@ import { toastErrorWithCause } from "@/lib/toast-errors"
 import { ListPageSkeleton } from "@/components/ui/skeletons"
 import { formatLocalYMD } from "@/lib/attendance-ui"
 import { AttendanceQuickLinks } from "@/components/attendance/attendance-quick-links"
+import { useTranslation } from "react-i18next"
 
 interface EmployeeAttendanceViewProps {
   className?: string
 }
 
 export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ className }: EmployeeAttendanceViewProps) {
+  const { t } = useTranslation("attendance")
   const user = useUser()
   const [location, setLocation] = useState("office")
   const [notes, setNotes] = useState("")
@@ -179,7 +181,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
   }, [currentStatus, checkInTime, checkOutTime])
 
   const getCurrentTime = () => {
-    return new Date().toLocaleTimeString("en-US", {
+    return new Date().toLocaleTimeString(undefined, {
       hour: "numeric",
       minute: "2-digit",
       hour12: true,
@@ -187,7 +189,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
   }
 
   const getCurrentDate = () => {
-    return new Date().toLocaleDateString("en-US", {
+    return new Date().toLocaleDateString(undefined, {
       weekday: "long",
       year: "numeric",
       month: "long",
@@ -196,7 +198,15 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
   }
 
   const getDayName = (dayOfWeek: number) => {
-    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+    const dayNames = [
+      t("common.sunday", { ns: "translation", defaultValue: "Sunday" }),
+      t("common.monday", { ns: "translation", defaultValue: "Monday" }),
+      t("common.tuesday", { ns: "translation", defaultValue: "Tuesday" }),
+      t("common.wednesday", { ns: "translation", defaultValue: "Wednesday" }),
+      t("common.thursday", { ns: "translation", defaultValue: "Thursday" }),
+      t("common.friday", { ns: "translation", defaultValue: "Friday" }),
+      t("common.saturday", { ns: "translation", defaultValue: "Saturday" })
+    ]
     return dayNames[dayOfWeek] || 'Unknown'
   }
 
@@ -207,7 +217,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
   const handleCheckIn = async () => {
     // Prevent check-in if already checked out for today
     if (currentStatus === "checked_out") {
-      toast.error("You have already completed your attendance for today. Check-in is not allowed after check-out.")
+      toast.error(t("already_checked_out_error"))
       return
     }
 
@@ -219,14 +229,14 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
       const isWeekend = !workingDays.includes(dayOfWeek)
       
       if (isWeekend && !attendanceRules.weekendWorking) {
-        toast.error(`Check-in not allowed on ${getDayName(dayOfWeek)}. Working days are: ${getWorkingDaysNames(workingDays)}`)
+        toast.error(`${t("non_working_day")} on ${getDayName(dayOfWeek)}.`)
         return
       }
     }
 
     // Validate remote work permission
     if (location === "remote" && !attendanceRules?.remoteWorkAllowed) {
-      toast.error("Remote work is not allowed by your company's attendance policy. Please contact your administrator or select 'Office' as your location.")
+      toast.error(t("remote_not_allowed"))
       return
     }
 
@@ -242,12 +252,12 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
           setUserLocation(checkInLocation)
         } else {
           const msg =
-            locationResult.error || 'Failed to get location. Check-in will proceed without location data.'
+            locationResult.error || t("failed_location")
           setLocationError(msg)
-          toast.warning('Location unavailable', { description: msg })
+          toast.warning(t("status.location_unavailable", { defaultValue: 'Location unavailable' }), { description: msg })
         }
       } catch (error) {
-        const msg = 'Failed to get location. Check-in will proceed without location data.'
+        const msg = t("failed_location")
         setLocationError(msg)
         toastErrorWithCause('Could not read your location', error)
       } finally {
@@ -271,15 +281,15 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
           isValid: true,
           isWithinRadius: true,
           distance: 0,
-          reason: "Remote work location verified",
+          reason: t("remote_verified"),
           requiresApproval: false
         }
-        toast.success("Remote work location verified!")
+        toast.success(t("remote_verified"))
       } else {
         // For office work, location verification is required
         if (!checkInLocation) {
           // Location is required but not available
-          toast.error("Location is required for check-in. Please allow location access or contact your administrator.")
+          toast.error(t("location_required"))
           return
         }
 
@@ -298,20 +308,20 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
             isWithinRadius: radiusValidation.isWithinRadius,
             distance: radiusValidation.distance || 0,
             reason: radiusValidation.isWithinRadius 
-              ? `You are ${formatDistance(radiusValidation.distance || 0)} from the office.`
-              : `You are ${formatDistance(radiusValidation.distance || 0)} away from the office.`,
+              ? t("location_too_far", { distance: formatDistance(radiusValidation.distance || 0) })
+              : t("location_too_far", { distance: formatDistance(radiusValidation.distance || 0) }),
             requiresApproval: false
           }
 
           if (radiusValidation.isWithinRadius) {
-            toast.success(`Location verified! ${locationValidationResult.reason}`)
+            toast.success(`${t("location_verified")} ${locationValidationResult.reason}`)
           } else {
             // Show warning but allow check-in
             toast.warning(locationValidationResult.reason)
           }
         } else {
           // Location obtained but no office coordinates set
-          toast.success("Location obtained successfully!")
+          toast.success(t("location_obtained"))
         }
       }
     }
@@ -335,7 +345,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
   const handleCheckOut = async () => {
     // Prevent check-out if already checked out for today
     if (currentStatus === "checked_out") {
-      toast.error("You have already checked out for today. Check-out is not allowed multiple times per day.")
+      toast.error(t("already_checked_out_error"))
       return
     }
 
@@ -347,7 +357,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
       const isWeekend = !workingDays.includes(dayOfWeek)
       
       if (isWeekend && !attendanceRules.weekendWorking) {
-        toast.error(`Check-out not allowed on ${getDayName(dayOfWeek)}. Working days are: ${getWorkingDaysNames(workingDays)}`)
+        toast.error(`${t("non_working_day")} on ${getDayName(dayOfWeek)}.`)
         return
       }
     }
@@ -364,12 +374,12 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
           setUserLocation(checkOutLocation)
         } else {
           const msg =
-            locationResult.error || 'Failed to get location. Check-out will proceed without location data.'
+            locationResult.error || t("failed_location")
           setLocationError(msg)
-          toast.warning('Location unavailable', { description: msg })
+          toast.warning(t("status.location_unavailable", { defaultValue: 'Location unavailable' }), { description: msg })
         }
       } catch (error) {
-        const msg = 'Failed to get location. Check-out will proceed without location data.'
+        const msg = t("failed_location")
         setLocationError(msg)
         toastErrorWithCause('Could not read your location', error)
       } finally {
@@ -415,23 +425,22 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
 
           if (radiusValidation.isWithinRadius) {
             toast.success(
-              `Location verified! You are ${formatDistance(radiusValidation.distance || 0)} from the office.`
+              `${t("location_verified")} You are ${formatDistance(radiusValidation.distance || 0)} from the office.`
             )
           } else {
             toast.warning(
-              `You are ${formatDistance(radiusValidation.distance || 0)} away from the office. ` +
-              `Please be within ${formatDistance(attendanceRules.allowedCheckInRadius)} to check in.`
+              t("location_too_far", { distance: formatDistance(radiusValidation.distance || 0) })
             )
           }
         } else {
-          toast.success("Location obtained successfully!")
+          toast.success(t("location_obtained"))
         }
       } else {
-        setLocationError(result.error || "Failed to get location")
-        toast.error(result.error || "Failed to get location")
+        setLocationError(result.error || t("failed_location"))
+        toast.error(result.error || t("failed_location"))
       }
     } catch (error) {
-      const errorMessage = "Failed to get location"
+      const errorMessage = t("failed_location")
       setLocationError(errorMessage)
       toastErrorWithCause(errorMessage, error)
     } finally {
@@ -570,8 +579,8 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
       {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold">My Attendance</h1>
-          <p className="text-sm sm:text-base text-muted-foreground">Track your daily attendance and working hours</p>
+          <h1 className="text-2xl sm:text-3xl font-bold">{t("sidebar.my_attendance", { ns: "translation" })}</h1>
+          <p className="text-sm sm:text-base text-muted-foreground">{t("status_desc")}</p>
         </div>
         <div className="flex flex-col items-start sm:items-end gap-2">
           <AttendanceQuickLinks showClockIn />
@@ -592,9 +601,9 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
               <div className="flex items-center gap-2">
                 <Clock className="h-5 w-5 text-amber-600" />
                 <div>
-                  <h3 className="text-sm font-medium text-amber-800">Non-Working Day</h3>
+                  <h3 className="text-sm font-medium text-amber-800">{t("non_working_day")}</h3>
                   <p className="text-xs text-amber-600">
-                    Today is {getDayName(dayOfWeek)}. Check-in/check-out is only allowed on working days: {getWorkingDaysNames(workingDays)}
+                    {t("non_working_day_desc")}
                   </p>
                 </div>
               </div>
@@ -611,7 +620,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 {getStatusIcon()}
-                Current Status
+                {t("status_title")}
               </CardTitle>
               <CardDescription>
                 {getCurrentDate()} • {getCurrentTime()}
@@ -619,15 +628,15 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Status:</span>
+                <span className="text-sm font-medium">{t("common.status", { ns: "translation" })}:</span>
                 {getStatusBadge()}
               </div>
               
               {checkInTime && (
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium">Check In Time:</span>
+                  <span className="text-sm font-medium">{t("in_time")}:</span>
                   <span className="text-sm text-muted-foreground">
-                    {new Date(checkInTime).toLocaleTimeString("en-US", {
+                    {new Date(checkInTime).toLocaleTimeString(undefined, {
                       hour: "numeric",
                       minute: "2-digit",
                       hour12: true,
@@ -638,9 +647,9 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
 
               {checkOutTime && (
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium">Check Out Time:</span>
+                  <span className="text-sm font-medium">{t("out_time")}:</span>
                   <span className="text-sm text-muted-foreground">
-                    {new Date(checkOutTime).toLocaleTimeString("en-US", {
+                    {new Date(checkOutTime).toLocaleTimeString(undefined, {
                       hour: "numeric",
                       minute: "2-digit",
                       hour12: true,
@@ -654,11 +663,11 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                   <div className="flex items-start gap-2">
                     <AlertTriangle className="mt-0.5 h-4 w-4 text-amber-700" />
                     <div className="space-y-1">
-                      <p className="text-sm font-semibold text-amber-800">Late Check-In</p>
+                      <p className="text-sm font-semibold text-amber-800">{t("late")}</p>
                       <p className="text-xs text-amber-700">
                         {lateMinutes && lateMinutes > 0
-                          ? `You checked in ${lateMinutes} minute${lateMinutes === 1 ? "" : "s"} late today.`
-                          : "You checked in late today."}
+                          ? t("late_by", { count: lateMinutes })
+                          : t("late")}
                       </p>
                     </div>
                   </div>
@@ -666,7 +675,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
               )}
 
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Total Hours Today:</span>
+                <span className="text-sm font-medium">{t("common.total", { ns: "translation" })} {t("hours")}:</span>
                 <span className="text-sm font-semibold text-emerald-600">{calculateTotalHours()}</span>
               </div>
             </CardContent>
@@ -676,19 +685,19 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
           <Card>
             <CardHeader className="pb-4">
               <CardTitle className="text-lg sm:text-xl">
-                {currentStatus === "not_checked_in" ? "Check In" : 
-                 currentStatus === "checked_in" || currentStatus === "on_break" ? "Check Out" : 
-                 "Attendance Complete"}
+                {currentStatus === "not_checked_in" ? t("check_in") : 
+                 currentStatus === "checked_in" || currentStatus === "on_break" ? t("check_out") : 
+                 t("attendance_complete")}
               </CardTitle>
               <CardDescription className="text-sm">
-                {currentStatus === "not_checked_in" ? "Record your arrival at work" :
-                 currentStatus === "checked_in" || currentStatus === "on_break" ? "Record your departure from work" :
-                 "You have completed your attendance for today"}
+                {currentStatus === "not_checked_in" ? t("arrival_desc") :
+                 currentStatus === "checked_in" || currentStatus === "on_break" ? t("departure_desc") :
+                 t("completed_desc")}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="location" className="text-sm font-medium">Location</Label>
+                <Label htmlFor="location" className="text-sm font-medium">{t("location")}</Label>
                 <div className="flex gap-2">
                   <Button
                     type="button"
@@ -699,14 +708,14 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                     disabled={currentStatus === "checked_out"}
                     className="flex-1"
                   >
-                    Office
+                    {t("location_office")}
                   </Button>
                   <Button
                     type="button"
                     variant={location === "remote" ? "default" : "outline"}
                     onClick={() => {
                       if (attendanceRules && !attendanceRules.remoteWorkAllowed) {
-                        toast.error("Remote work is not allowed by your company's attendance policy.")
+                        toast.error(t("remote_not_allowed"))
                         return
                       }
                       setLocation("remote")
@@ -714,7 +723,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                     disabled={currentStatus === "checked_out" || (attendanceRules && !attendanceRules.remoteWorkAllowed)}
                     className="flex-1"
                   >
-                    Remote {attendanceRules && !attendanceRules.remoteWorkAllowed && "(Not Allowed)"}
+                    {t("location_remote")} {attendanceRules && !attendanceRules.remoteWorkAllowed && `(${t("not_allowed")})`}
                   </Button>
                 </div>
               </div>
@@ -722,15 +731,15 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
               {/* Location Services */}
               {attendanceRules?.requireLocationCheckIn && (
                 <div className="space-y-2">
-                  <Label className="text-sm font-medium">Location Verification</Label>
+                  <Label className="text-sm font-medium">{t("location_verification")}</Label>
                   <div className="space-y-2">
                     {location === "remote" ? (
                       <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-lg">
                         <MapPin className="h-4 w-4 text-green-600" />
                         <div className="flex-1">
-                          <p className="text-sm font-medium text-green-800">Remote Work</p>
+                          <p className="text-sm font-medium text-green-800">{t("remote_work")}</p>
                           <p className="text-xs text-green-600">
-                            Remote work location verified - no GPS required
+                            {t("remote_verified")}
                           </p>
                         </div>
                       </div>
@@ -754,7 +763,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                             <MapPin className={`h-4 w-4 ${isWithinRadius ? 'text-green-600' : 'text-amber-600'}`} />
                             <div className="flex-1">
                               <p className={`text-sm font-medium ${isWithinRadius ? 'text-green-800' : 'text-amber-800'}`}>
-                                {isWithinRadius ? 'Location Verified' : 'Location Detected (Outside Radius)'}
+                                {isWithinRadius ? t("location_verified") : t("location_detected_outside")}
                               </p>
                               <p className={`text-xs ${isWithinRadius ? 'text-green-600' : 'text-amber-600'}`}>
                                 Lat: {userLocation.latitude.toFixed(6)}, Lng: {userLocation.longitude.toFixed(6)}
@@ -770,7 +779,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                                   )
                                   return (
                                     <p className={`text-xs ${isWithinRadius ? 'text-green-600' : 'text-amber-600'}`}>
-                                      Distance: {formatDistance(radiusValidation.distance || 0)} from office
+                                      {t("distance_from_office", { distance: formatDistance(radiusValidation.distance || 0) })}
                                       {radiusValidation.isWithinRadius ? ' ✓' : ' ✗'}
                                     </p>
                                   )
@@ -785,7 +794,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                               disabled={isGettingLocation || currentStatus === "checked_out"}
                             >
                               <RefreshCw className={`h-3 w-3 mr-1 ${isGettingLocation ? 'animate-spin' : ''}`} />
-                              Update
+                              {t("common.update", { ns: "translation" })}
                             </Button>
                           </div>
                         )
@@ -795,9 +804,9 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                         <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
                           <MapPin className="h-4 w-4 text-amber-600" />
                           <div className="flex-1">
-                            <p className="text-sm font-medium text-amber-800">Location Required</p>
+                            <p className="text-sm font-medium text-amber-800">{t("location_required")}</p>
                             <p className="text-xs text-amber-600">
-                              You must verify your location before checking in
+                              {t("location_required_desc")}
                             </p>
                           </div>
                         </div>
@@ -812,12 +821,12 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                             {isGettingLocation ? (
                               <>
                                 <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                                Getting Location...
+                                {t("getting_location")}
                               </>
                             ) : (
                               <>
                                 <MapPin className="mr-2 h-4 w-4" />
-                                Get My Location
+                                {t("get_my_location")}
                               </>
                             )}
                           </Button>
@@ -828,7 +837,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                           <p className="text-sm text-red-600">{locationError}</p>
                         )}
                         <p className="text-xs text-muted-foreground">
-                          Location is required for check-in. We'll verify you're within the allowed radius.
+                          {t("location_hint")}
                         </p>
                       </div>
                     )}
@@ -837,12 +846,12 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
               )}
 
               <div className="space-y-2">
-                <Label htmlFor="notes" className="text-sm font-medium">Notes (Optional)</Label>
+                <Label htmlFor="notes" className="text-sm font-medium">{t("common.notes", { ns: "translation" })} ({t("common.optional", { ns: "translation" })})</Label>
                 <Textarea
                   id="notes"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Add any notes about your attendance..."
+                  placeholder={t("notes_placeholder")}
                   rows={3}
                   className="resize-none"
                   disabled={currentStatus === "checked_out"}
@@ -863,17 +872,17 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                     {checkInMutation.isPending ? (
                       <>
                         <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                        Checking In...
+                        {t("checking_in")}
                       </>
                     ) : attendanceRules?.requireLocationCheckIn && location === "office" && !userLocation ? (
                       <>
                         <MapPin className="mr-2 h-4 w-4" />
-                        Get Location First
+                        {t("get_location_first")}
                       </>
                     ) : (
                       <>
                         <LogIn className="mr-2 h-4 w-4" />
-                        Check In
+                        {t("check_in")}
                       </>
                     )}
                   </Button>
@@ -887,12 +896,12 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                     {checkOutMutation.isPending ? (
                       <>
                         <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                        Checking Out...
+                        {t("checking_out")}
                       </>
                     ) : (
                       <>
                         <LogOut className="mr-2 h-4 w-4" />
-                        Check Out
+                        {t("check_out")}
                       </>
                     )}
                   </Button>
@@ -903,7 +912,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                     className="flex-1 h-11 text-base font-medium"
                   >
                     <CheckCircle className="mr-2 h-4 w-4" />
-                    Attendance Complete
+                    {t("attendance_complete")}
                   </Button>
                 )}
               </div>
@@ -916,7 +925,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
           {/* Quick Actions */}
           <Card>
             <CardHeader>
-              <CardTitle>Quick Actions</CardTitle>
+              <CardTitle>{t("quick_actions")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               <Button
@@ -928,7 +937,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                     return
                   }
                   if (currentStatus !== "checked_in") {
-                    toast.error("You need to check in before starting a break")
+                    toast.error(t("check_in_first_error"))
                     return
                   }
                   startBreakMutation.mutate()
@@ -942,19 +951,19 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
               >
                 <Coffee className="mr-2 h-4 w-4" />
                 {isOnBreak
-                  ? (endBreakMutation.isPending ? "Ending Break..." : "End Break")
-                  : (startBreakMutation.isPending ? "Starting Break..." : "Start Break")}
+                  ? (endBreakMutation.isPending ? t("ending_break") : t("end_break"))
+                  : (startBreakMutation.isPending ? t("starting_break") : t("start_break"))}
               </Button>
               <Button 
                 variant="outline" 
                 className="w-full justify-start"
                 onClick={() => {
                   setShowHistory(true)
-                  toast.info("Loading attendance history...")
+                  toast.info(t("loading_history"))
                 }}
               >
                 <History className="mr-2 h-4 w-4" />
-                View History
+                {t("view_history")}
               </Button>
               <Button
                 variant="outline"
@@ -963,7 +972,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                 disabled={isGettingLocation}
               >
                 <MapPin className="mr-2 h-4 w-4" />
-                {isGettingLocation ? "Updating location…" : "Update Location"}
+                {isGettingLocation ? t("updating_location") : t("update_location")}
               </Button>
             </CardContent>
           </Card>
@@ -971,16 +980,16 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
           {/* Today's Summary */}
           <Card>
             <CardHeader>
-              <CardTitle>Today's Summary</CardTitle>
+              <CardTitle>{t("today_summary")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">Status</span>
+                <span className="text-sm text-muted-foreground">{t("common.status", { ns: "translation" })}</span>
                 {getStatusBadge()}
               </div>
               
               <div className="flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">Check In</span>
+                <span className="text-sm text-muted-foreground">{t("check_in")}</span>
                 <span className="text-sm font-medium">
                   {checkInTime 
                     ? new Date(checkInTime).toLocaleTimeString("en-US", {
@@ -988,13 +997,13 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                         minute: "2-digit",
                         hour12: true,
                       })
-                    : "Not checked in"
+                    : t("not_checked_in")
                   }
                 </span>
               </div>
               
               <div className="flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">Check Out</span>
+                <span className="text-sm text-muted-foreground">{t("check_out")}</span>
                 <span className="text-sm font-medium">
                   {checkOutTime 
                     ? new Date(checkOutTime).toLocaleTimeString("en-US", {
@@ -1002,13 +1011,13 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                         minute: "2-digit",
                         hour12: true,
                       })
-                    : (currentStatus === "checked_in" || currentStatus === "on_break") ? "Still working" : "Not checked out"
+                    : (currentStatus === "checked_in" || currentStatus === "on_break") ? t("still_working") : t("not_checked_out")
                   }
                 </span>
               </div>
               
               <div className="flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">Total Hours</span>
+                <span className="text-sm text-muted-foreground">{t("total_hours")}</span>
                 <span className="text-sm font-semibold text-emerald-600">{calculateTotalHours()}</span>
               </div>
             </CardContent>
@@ -1017,80 +1026,80 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
           {/* Attendance Rules */}
           <Card>
             <CardHeader>
-              <CardTitle>Attendance Rules</CardTitle>
+              <CardTitle>{t("attendance_rules")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-sm text-muted-foreground">
               {rulesLoading ? (
                 <div className="text-center py-4">
                   <RefreshCw className="h-4 w-4 animate-spin mx-auto mb-2" />
-                  <p>Loading rules...</p>
+                  <p>{t("loading_rules")}</p>
                 </div>
               ) : rulesError ? (
                 <div className="text-center py-4">
-                  <p className="text-red-500 text-sm">Failed to load rules</p>
+                  <p className="text-red-500 text-sm">{t("failed_load_rules")}</p>
                   <Button 
                     variant="outline" 
                     size="sm" 
                     onClick={() => void refetchRules()}
                     className="mt-2"
                   >
-                    Retry
+                    {t("common.retry", { ns: "translation" })}
                   </Button>
                 </div>
               ) : attendanceRules ? (
                 <>
                   <div className="flex items-center justify-between">
-                    <span>Working Hours:</span>
+                    <span>{t("working_hours")}:</span>
                     <span>{attendanceRules.standardCheckInTime} - {attendanceRules.standardCheckOutTime}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span>Late Threshold:</span>
-                    <span>{attendanceRules.lateThreshold} minutes</span>
+                    <span>{t("late_threshold")}:</span>
+                    <span>{attendanceRules.lateThreshold} {t("common.minutes", { ns: "translation" })}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span>Half Day Threshold:</span>
-                    <span>{attendanceRules.halfDayThreshold} hours</span>
+                    <span>{t("half_day_threshold")}:</span>
+                    <span>{attendanceRules.halfDayThreshold} {t("common.hours", { ns: "translation" })}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span>Break Duration:</span>
-                    <span>{attendanceRules.breakDurationMinutes} minutes</span>
+                    <span>{t("break_duration")}:</span>
+                    <span>{attendanceRules.breakDurationMinutes} {t("common.minutes", { ns: "translation" })}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span>Grace Period:</span>
-                    <span>{attendanceRules.gracePeriodMinutes} minutes</span>
+                    <span>{t("grace_period")}:</span>
+                    <span>{attendanceRules.gracePeriodMinutes} {t("common.minutes", { ns: "translation" })}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span>Overtime Rate:</span>
+                    <span>{t("overtime_rate")}:</span>
                     <span>{attendanceRules.overtimeMultiplier}x</span>
                   </div>
                   {attendanceRules.weekendWorking && (
                     <div className="flex items-center justify-between text-green-600">
-                      <span>Weekend Working:</span>
-                      <span>Allowed</span>
+                      <span>{t("weekend_working")}:</span>
+                      <span>{t("common.allowed", { ns: "translation" })}</span>
                     </div>
                   )}
                   {attendanceRules.holidayWorking && (
                     <div className="flex items-center justify-between text-green-600">
-                      <span>Holiday Working:</span>
-                      <span>Allowed</span>
+                      <span>{t("holiday_working")}:</span>
+                      <span>{t("common.allowed", { ns: "translation" })}</span>
                     </div>
                   )}
                   {attendanceRules.flexibleTimings && (
                     <div className="flex items-center justify-between text-green-600">
-                      <span>Flexible Timings:</span>
-                      <span>Allowed</span>
+                      <span>{t("flexible_timings")}:</span>
+                      <span>{t("common.allowed", { ns: "translation" })}</span>
                     </div>
                   )}
                   {attendanceRules.remoteWorkAllowed && (
                     <div className="flex items-center justify-between text-green-600">
-                      <span>Remote Work:</span>
-                      <span>Allowed</span>
+                      <span>{t("remote_work")}:</span>
+                      <span>{t("common.allowed", { ns: "translation" })}</span>
                     </div>
                   )}
                 </>
               ) : (
                 <div className="text-center py-4">
-                  <p>No rules configured</p>
+                  <p>{t("no_rules")}</p>
                 </div>
               )}
             </CardContent>

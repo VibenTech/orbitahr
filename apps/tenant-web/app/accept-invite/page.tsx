@@ -23,6 +23,7 @@ import Link from "next/link"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 import { FadeIn } from "@/components/motion/animate-in"
 import { ClientOnly } from "@/components/client-only"
+import { useTranslation } from "react-i18next"
 
 const acceptInviteSchema = z
   .object({
@@ -39,6 +40,7 @@ const acceptInviteSchema = z
 type AcceptInviteValues = z.infer<typeof acceptInviteSchema>
 
 function AcceptInviteForm() {
+  const { t } = useTranslation()
   const searchParams = useSearchParams()
   const token = searchParams.get("token") ?? ""
   const [showPassword, setShowPassword] = useState(false)
@@ -62,7 +64,7 @@ function AcceptInviteForm() {
       })
       setSuccess(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.")
+      setError(err instanceof Error ? err.message : t("auth.accept_invite.generic_error"))
     } finally {
       setIsLoading(false)
     }
@@ -71,9 +73,9 @@ function AcceptInviteForm() {
   if (!token) {
     return (
       <div className="space-y-4 text-center">
-        <p className="text-sm text-destructive">Invalid or missing invite token.</p>
+        <p className="text-sm text-destructive">{t("auth.accept_invite.invalid_token")}</p>
         <p className="text-sm text-muted-foreground">
-          Please use the link from your invitation email.
+          {t("auth.accept_invite.invalid_token_help")}
         </p>
       </div>
     )
@@ -83,10 +85,10 @@ function AcceptInviteForm() {
     return (
       <div className="space-y-4 text-center">
         <p className="text-sm text-muted-foreground">
-          Welcome to WorkSyncPro! Your account is set up. Please log in.
+          {t("auth.accept_invite.success_message")}
         </p>
         <Link href="/login" className="text-sm text-primary hover:underline">
-          Go to login
+          {t("auth.accept_invite.go_to_login")}
         </Link>
       </div>
     )
@@ -107,9 +109,9 @@ function AcceptInviteForm() {
             name="firstName"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>First Name</FormLabel>
+                <FormLabel>{t("auth.accept_invite.first_name_label")}</FormLabel>
                 <FormControl>
-                  <Input placeholder="Jane" autoComplete="given-name" {...field} />
+                  <Input placeholder={t("auth.accept_invite.first_name_placeholder")} autoComplete="given-name" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -121,9 +123,9 @@ function AcceptInviteForm() {
             name="lastName"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Last Name</FormLabel>
+                <FormLabel>{t("auth.accept_invite.last_name_label")}</FormLabel>
                 <FormControl>
-                  <Input placeholder="Doe" autoComplete="family-name" {...field} />
+                  <Input placeholder={t("auth.accept_invite.last_name_placeholder")} autoComplete="family-name" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -136,12 +138,12 @@ function AcceptInviteForm() {
           name="newPassword"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>New Password</FormLabel>
+              <FormLabel>{t("auth.accept_invite.new_password_label")}</FormLabel>
               <FormControl>
                 <div className="relative">
                   <Input
                     type={showPassword ? "text" : "password"}
-                    placeholder="At least 8 characters"
+                    placeholder={t("auth.accept_invite.new_password_placeholder")}
                     autoComplete="new-password"
                     className="pr-10"
                     {...field}
@@ -159,7 +161,10 @@ function AcceptInviteForm() {
                     ) : (
                       <Eye className="h-4 w-4 text-muted-foreground" />
                     )}
-                    <span className="sr-only">{showPassword ? "Hide" : "Show"} password</span>
+                    <span className="sr-only">
+                      {showPassword ? t("auth.common.hide") : t("auth.common.show")}{" "}
+                      {t("auth.accept_invite.new_password_label").toLowerCase()}
+                    </span>
                   </Button>
                 </div>
               </FormControl>
@@ -173,12 +178,12 @@ function AcceptInviteForm() {
           name="confirmPassword"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Confirm Password</FormLabel>
+              <FormLabel>{t("auth.accept_invite.confirm_password_label")}</FormLabel>
               <FormControl>
                 <div className="relative">
                   <Input
                     type={showConfirm ? "text" : "password"}
-                    placeholder="Repeat your new password"
+                    placeholder={t("auth.accept_invite.confirm_password_placeholder")}
                     autoComplete="new-password"
                     className="pr-10"
                     {...field}
@@ -196,7 +201,10 @@ function AcceptInviteForm() {
                     ) : (
                       <Eye className="h-4 w-4 text-muted-foreground" />
                     )}
-                    <span className="sr-only">{showConfirm ? "Hide" : "Show"} password</span>
+                    <span className="sr-only">
+                      {showConfirm ? t("auth.common.hide") : t("auth.common.show")}{" "}
+                      {t("auth.accept_invite.confirm_password_label").toLowerCase()}
+                    </span>
                   </Button>
                 </div>
               </FormControl>
@@ -209,10 +217,10 @@ function AcceptInviteForm() {
           {isLoading ? (
             <>
               <BrandSpinner className="mr-2 h-4 w-4 text-white" />
-              Setting up account…
+              {t("auth.accept_invite.setting_up")}
             </>
           ) : (
-            "Set up account"
+            t("auth.accept_invite.submit_button")
           )}
         </Button>
       </form>
@@ -221,6 +229,7 @@ function AcceptInviteForm() {
 }
 
 export default function AcceptInvitePage() {
+  const { t } = useTranslation()
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-md">
@@ -231,8 +240,8 @@ export default function AcceptInvitePage() {
 
           <Card>
             <CardHeader className="text-center">
-              <CardTitle className="font-serif text-2xl">Accept invitation</CardTitle>
-              <CardDescription>Complete your profile to activate your account</CardDescription>
+              <CardTitle className="font-serif text-2xl">{t("auth.accept_invite.title")}</CardTitle>
+              <CardDescription>{t("auth.accept_invite.description")}</CardDescription>
             </CardHeader>
             <CardContent>
               <ClientOnly>

@@ -23,6 +23,7 @@ import Link from "next/link"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 import { FadeIn } from "@/components/motion/animate-in"
 import { ClientOnly } from "@/components/client-only"
+import { useTranslation } from "react-i18next"
 
 const resetPasswordSchema = z
   .object({
@@ -37,6 +38,7 @@ const resetPasswordSchema = z
 type ResetPasswordValues = z.infer<typeof resetPasswordSchema>
 
 function ResetPasswordForm() {
+  const { t } = useTranslation()
   const searchParams = useSearchParams()
   const token = searchParams.get("token") ?? ""
   const [showPassword, setShowPassword] = useState(false)
@@ -57,7 +59,7 @@ function ResetPasswordForm() {
       await apiClient.resetPassword(token, values.newPassword)
       setSuccess(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.")
+      setError(err instanceof Error ? err.message : t("auth.reset_password.generic_error"))
     } finally {
       setIsLoading(false)
     }
@@ -66,9 +68,9 @@ function ResetPasswordForm() {
   if (!token) {
     return (
       <div className="space-y-4 text-center">
-        <p className="text-sm text-destructive">Invalid or missing reset token.</p>
+        <p className="text-sm text-destructive">{t("auth.reset_password.invalid_token")}</p>
         <Link href="/forgot-password" className="text-sm text-primary hover:underline">
-          Request a new reset link
+          {t("auth.reset_password.request_new_link")}
         </Link>
       </div>
     )
@@ -78,10 +80,10 @@ function ResetPasswordForm() {
     return (
       <div className="space-y-4 text-center">
         <p className="text-sm text-muted-foreground">
-          Your password has been reset successfully.
+          {t("auth.reset_password.success_message")}
         </p>
         <Link href="/login" className="text-sm text-primary hover:underline">
-          Back to login
+          {t("auth.reset_password.back_login")}
         </Link>
       </div>
     )
@@ -101,12 +103,12 @@ function ResetPasswordForm() {
           name="newPassword"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>New Password</FormLabel>
+              <FormLabel>{t("auth.reset_password.new_password_label")}</FormLabel>
               <FormControl>
                 <div className="relative">
                   <Input
                     type={showPassword ? "text" : "password"}
-                    placeholder="At least 8 characters"
+                    placeholder={t("auth.reset_password.new_password_placeholder")}
                     autoComplete="new-password"
                     className="pr-10"
                     {...field}
@@ -124,7 +126,10 @@ function ResetPasswordForm() {
                     ) : (
                       <Eye className="h-4 w-4 text-muted-foreground" />
                     )}
-                    <span className="sr-only">{showPassword ? "Hide" : "Show"} password</span>
+                    <span className="sr-only">
+                      {showPassword ? t("auth.common.hide") : t("auth.common.show")}{" "}
+                      {t("auth.reset_password.new_password_label").toLowerCase()}
+                    </span>
                   </Button>
                 </div>
               </FormControl>
@@ -138,12 +143,12 @@ function ResetPasswordForm() {
           name="confirmPassword"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Confirm Password</FormLabel>
+              <FormLabel>{t("auth.reset_password.confirm_password_label")}</FormLabel>
               <FormControl>
                 <div className="relative">
                   <Input
                     type={showConfirm ? "text" : "password"}
-                    placeholder="Repeat your new password"
+                    placeholder={t("auth.reset_password.confirm_password_placeholder")}
                     autoComplete="new-password"
                     className="pr-10"
                     {...field}
@@ -161,7 +166,10 @@ function ResetPasswordForm() {
                     ) : (
                       <Eye className="h-4 w-4 text-muted-foreground" />
                     )}
-                    <span className="sr-only">{showConfirm ? "Hide" : "Show"} password</span>
+                    <span className="sr-only">
+                      {showConfirm ? t("auth.common.hide") : t("auth.common.show")}{" "}
+                      {t("auth.reset_password.confirm_password_label").toLowerCase()}
+                    </span>
                   </Button>
                 </div>
               </FormControl>
@@ -174,16 +182,16 @@ function ResetPasswordForm() {
           {isLoading ? (
             <>
               <BrandSpinner className="mr-2 h-4 w-4 text-white" />
-              Resetting…
+              {t("auth.reset_password.resetting")}
             </>
           ) : (
-            "Reset password"
+            t("auth.reset_password.reset_button")
           )}
         </Button>
 
         <div className="text-center">
           <Link href="/login" className="text-sm text-primary hover:underline">
-            Back to login
+            {t("auth.reset_password.back_login")}
           </Link>
         </div>
       </form>
@@ -192,6 +200,7 @@ function ResetPasswordForm() {
 }
 
 export default function ResetPasswordPage() {
+  const { t } = useTranslation()
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-md">
@@ -202,8 +211,8 @@ export default function ResetPasswordPage() {
 
           <Card>
             <CardHeader className="text-center">
-              <CardTitle className="font-serif text-2xl">Reset your password</CardTitle>
-              <CardDescription>Enter and confirm your new password below</CardDescription>
+              <CardTitle className="font-serif text-2xl">{t("auth.reset_password.title")}</CardTitle>
+              <CardDescription>{t("auth.reset_password.description")}</CardDescription>
             </CardHeader>
             <CardContent>
               <ClientOnly>

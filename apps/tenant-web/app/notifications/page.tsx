@@ -25,8 +25,10 @@ import {
 } from "@/lib/hooks/use-dashboard"
 import { NotificationItem } from "@/components/notifications/notification-item"
 import { toRows, type InAppNotificationRow } from "@/components/notifications/notification-utils"
+import { useTranslation } from "react-i18next"
 
 function NotificationsContent() {
+  const { t } = useTranslation()
   const router = useRouter()
   const [filter, setFilter] = useState<"all" | "unread">("all")
 
@@ -58,18 +60,18 @@ function NotificationsContent() {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <Bell className="h-5 w-5 text-primary" />
-            <h1 className="text-xl font-semibold tracking-tight">Notifications</h1>
+            <h1 className="text-xl font-semibold tracking-tight">{t("notifications.title")}</h1>
             {unreadCount > 0 && (
               <Badge
                 variant="secondary"
                 className="rounded-full border-none bg-primary/10 text-primary"
               >
-                {unreadCount} unread
+                {t("notifications.unreadCount", { count: unreadCount })}
               </Badge>
             )}
           </div>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Everything happening across your workspace
+            {t("notifications.subtitle")}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -81,7 +83,7 @@ function NotificationsContent() {
             onClick={() => void refetch()}
           >
             <RotateCcw className={cn("h-3.5 w-3.5", isFetching && "animate-spin")} />
-            Refresh
+            {t("notifications.refresh")}
           </Button>
           <Button
             size="sm"
@@ -94,7 +96,7 @@ function NotificationsContent() {
             ) : (
               <CheckCheck className="h-3.5 w-3.5" />
             )}
-            Mark all as read
+            {t("notifications.markAllAsRead")}
           </Button>
         </div>
       </div>
@@ -102,7 +104,7 @@ function NotificationsContent() {
       {/* Filter tabs */}
       <div
         role="tablist"
-        aria-label="Filter notifications"
+        aria-label={t("notifications.filterAriaLabel")}
         className="flex w-fit gap-0.5 rounded-lg border border-border/20 bg-muted/60 p-0.5"
       >
         {(["all", "unread"] as const).map((tab) => (
@@ -118,7 +120,9 @@ function NotificationsContent() {
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
-            {tab === "all" ? `All (${notifications.length})` : `Unread (${unreadCount})`}
+            {tab === "all"
+              ? t("notifications.tabAll", { count: notifications.length })
+              : t("notifications.tabUnread", { count: unreadCount })}
           </button>
         ))}
       </div>
@@ -133,11 +137,11 @@ function NotificationsContent() {
           <div className="flex min-h-60 flex-col items-center justify-center gap-3 px-6 text-center text-muted-foreground">
             <AlertCircle className="h-10 w-10 text-rose-400" />
             <div>
-              <p className="text-sm font-semibold text-foreground">Failed to load</p>
-              <p className="mt-0.5 text-xs">Could not fetch notifications.</p>
+              <p className="text-sm font-semibold text-foreground">{t("notifications.failedToLoadTitle")}</p>
+              <p className="mt-0.5 text-xs">{t("notifications.failedToLoadDescription")}</p>
             </div>
             <Button variant="outline" size="sm" onClick={() => refetch()}>
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Retry
+              <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> {t("common.retry")}
             </Button>
           </div>
         ) : !showList ? (
@@ -146,9 +150,9 @@ function NotificationsContent() {
               <Inbox className="h-7 w-7 text-muted-foreground/60" />
             </div>
             <div className="space-y-1">
-              <p className="text-base font-semibold text-foreground/80">All caught up!</p>
+              <p className="text-base font-semibold text-foreground/80">{t("notifications.emptyTitle")}</p>
               <p className="max-w-xs text-sm text-muted-foreground">
-                {filter === "unread" ? "You have no unread notifications." : "No notifications yet."}
+                {filter === "unread" ? t("notifications.emptyUnread") : t("notifications.emptyAll")}
               </p>
             </div>
           </div>

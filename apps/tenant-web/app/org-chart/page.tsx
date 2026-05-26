@@ -99,6 +99,7 @@ function OrgCard({
   hasChildren: boolean
   onToggle: () => void
 }) {
+  const { t } = useTranslation()
   return (
     <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 shadow-sm hover:shadow-md hover:border-primary/30 transition-all group">
       <div
@@ -126,7 +127,7 @@ function OrgCard({
             onToggle()
           }}
           className="flex-shrink-0 h-5 w-5 rounded-full border border-border bg-background flex items-center justify-center opacity-0 group-hover:opacity-100 hover:bg-muted transition-opacity"
-          title={expanded ? "Collapse" : "Expand"}
+          title={expanded ? t("common.collapse", { ns: "translation", defaultValue: "Collapse" }) : t("common.expand", { ns: "translation", defaultValue: "Expand" })}
         >
           {expanded ? <Minus className="h-2.5 w-2.5" /> : <Plus className="h-2.5 w-2.5" />}
         </button>

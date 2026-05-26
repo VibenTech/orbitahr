@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useEmployees } from "@/lib/hooks/use-employees"
+import { useTranslation } from "react-i18next"
 
 function weekRangeIsoMonday(reference: Date): string {
   const d = new Date(reference)
@@ -34,6 +35,7 @@ function weekRangeIsoMonday(reference: Date): string {
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 function ShiftsContent() {
+  const { t } = useTranslation()
   const user = useUser()
   const qc = useQueryClient()
   const role = user?.role ?? "EMPLOYEE"
@@ -108,32 +110,32 @@ function ShiftsContent() {
       <div>
         <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
           <CalendarClock className="h-5 w-5 text-primary" />
-          {isHr ? "Schedules" : "My schedule"}
+          {isHr ? t("shifts.titleSchedules") : t("shifts.titleMySchedule")}
         </h1>
         <p className="text-sm text-muted-foreground mt-0.5">
-          Week-level shift times. Standard attendance rules still apply; this shows planned hours.
+          {t("shifts.subtitle")}
         </p>
       </div>
 
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-base">Week of</CardTitle>
-          <CardDescription>Monday-based week.</CardDescription>
+          <CardTitle className="text-base">{t("shifts.weekOf")}</CardTitle>
+          <CardDescription>{t("shifts.weekDescription")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-4 items-end">
           <div className="space-y-2">
-            <Label htmlFor="ws">Week start (Monday)</Label>
+            <Label htmlFor="ws">{t("shifts.weekStart")}</Label>
             <Input id="ws" type="date" value={weekStart} onChange={(e) => setWeekStart(e.target.value)} />
           </div>
           {isHr && (
             <div className="space-y-2 min-w-[220px]">
-              <Label>Employee</Label>
+              <Label>{t("common.employees")}</Label>
               <Select value={scheduleUserId || "_self_none"} onValueChange={(v) => setScheduleUserId(v === "_self_none" ? "" : v)}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Your own (leave empty)" />
+                  <SelectValue placeholder={t("shifts.employeePlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="_self_none">— Select employee —</SelectItem>
+                  <SelectItem value="_self_none">{t("shifts.selectEmployee")}</SelectItem>
                   {employees.map((e: any) => (
                     <SelectItem key={e.id} value={e.id}>
                       {e.firstName} {e.lastName}
@@ -148,7 +150,7 @@ function ShiftsContent() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">This week</CardTitle>
+          <CardTitle className="text-base">{t("shifts.thisWeek")}</CardTitle>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -173,7 +175,7 @@ function ShiftsContent() {
                         {s.label && <p className="text-[10px] text-muted-foreground truncate">{s.label}</p>}
                       </>
                     ) : (
-                      <p className="text-[10px] text-muted-foreground">Default / unset</p>
+                      <p className="text-[10px] text-muted-foreground">{t("shifts.defaultUnset")}</p>
                     )}
                   </div>
                 )
@@ -188,32 +190,32 @@ function ShiftsContent() {
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <Plus className="h-4 w-4" />
-              Assign or override shift
+              {t("shifts.assignOverride")}
             </CardTitle>
-            <CardDescription>One row per employee per day. Updates existing slot for that day.</CardDescription>
+            <CardDescription>{t("shifts.assignDescription")}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-2">
-              <Label>Date</Label>
+              <Label>{t("common.date")}</Label>
               <Input type="date" value={assignDate} onChange={(e) => setAssignDate(e.target.value)} />
             </div>
             <div className="space-y-2">
-              <Label>Start (HH:mm)</Label>
+              <Label>{t("shifts.startTime")}</Label>
               <Input value={startTime} onChange={(e) => setStartTime(e.target.value)} placeholder="09:00" />
             </div>
             <div className="space-y-2">
-              <Label>End (HH:mm)</Label>
+              <Label>{t("shifts.endTime")}</Label>
               <Input value={endTime} onChange={(e) => setEndTime(e.target.value)} placeholder="17:00" />
             </div>
             <div className="space-y-2 sm:col-span-2 lg:col-span-3">
-              <Label>Label (optional)</Label>
-              <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Opening shift" />
+              <Label>{t("shifts.labelOptional")}</Label>
+              <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={t("shifts.labelPlaceholder")} />
             </div>
             <Button
               disabled={saveShift.isPending || !assignDate || !effectiveUserId || !isHr}
               onClick={() => saveShift.mutate()}
             >
-              Save shift
+              {t("shifts.saveShift")}
             </Button>
           </CardContent>
         </Card>
