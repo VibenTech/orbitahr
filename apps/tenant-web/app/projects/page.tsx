@@ -326,21 +326,21 @@ export default function ProjectsPage() {
                             <DropdownMenuItem asChild>
                               <Link href={`/projects/spaces/${dept.id}`}>
                                 <FolderOpen className="w-4 h-4 mr-2" />
-                                View Space
+                                {t("projects.page.view_space")}
                               </Link>
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={(e) => handleEditDept(dept, e)}>
                               <Edit className="w-4 h-4 mr-2" />
-                              Edit
+                              {t("projects.page.menu_edit")}
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={(e) => handleArchiveDept(dept, e)}>
                               <Archive className="w-4 h-4 mr-2" />
-                              Archive
+                              {t("projects.page.menu_archive")}
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem className="text-red-600" onClick={(e) => handleDeleteDept(dept, e)}>
                               <Trash2 className="w-4 h-4 mr-2" />
-                              Delete
+                              {t("projects.page.menu_delete")}
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -356,11 +356,11 @@ export default function ProjectsPage() {
                       <div className="flex items-center gap-4">
                         <span className="flex items-center gap-1">
                           <FolderOpen className="w-4 h-4 shrink-0" />
-                          <span className="wrap-break-word">{deptProjects.length} projects</span>
+                          <span className="wrap-break-word">{t("projects.page.projects_count", { count: deptProjects.length })}</span>
                         </span>
                         <span className="flex items-center gap-1">
                           <Users className="w-4 h-4 shrink-0" />
-                          <span className="wrap-break-word">{dept._count?.users ?? 0} employees</span>
+                          <span className="wrap-break-word">{t("projects.page.employees_count", { count: dept._count?.users ?? 0 })}</span>
                         </span>
                       </div>
                     </div>
@@ -381,23 +381,23 @@ export default function ProjectsPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {deptConfirm?.type === "delete" ? "Delete space?" : "Archive space?"}
+              {deptConfirm?.type === "delete"
+                ? t("projects.page.delete_space_title")
+                : t("projects.page.archive_space_title")}
             </AlertDialogTitle>
-            <AlertDialogHeader>
             <AlertDialogDescription>
               {deptConfirm?.type === "delete"
-                ? `Delete "${deptConfirm.dept.name}"? This cannot be undone.`
-                : `Archive "${deptConfirm?.dept.name ?? ""}"? It will be hidden from active spaces.`}
+                ? t("projects.page.delete_space_desc", { name: deptConfirm.dept.name })
+                : t("projects.page.archive_space_desc", { name: deptConfirm?.dept.name ?? "" })}
             </AlertDialogDescription>
-            </AlertDialogHeader>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("projects.page.cancel")}</AlertDialogCancel>
             <Button
               variant={deptConfirm?.type === "delete" ? "destructive" : "default"}
               onClick={() => void confirmDeptAction()}
             >
-              {deptConfirm?.type === "delete" ? "Delete" : "Archive"}
+              {deptConfirm?.type === "delete" ? t("projects.page.delete") : t("projects.page.archive")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -406,27 +406,27 @@ export default function ProjectsPage() {
       <Sheet open={showEditDept} onOpenChange={(open) => { if (!isDeptSubmitting) setShowEditDept(open) }}>
         <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>Edit Department</SheetTitle>
-            <SheetDescription>Update the department name and description.</SheetDescription>
+            <SheetTitle>{t("projects.page.sheet_edit_dept_title")}</SheetTitle>
+            <SheetDescription>{t("projects.page.sheet_edit_desc")}</SheetDescription>
           </SheetHeader>
           <div className="flex flex-1 flex-col overflow-hidden">
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
               <div className="space-y-2">
-                <Label htmlFor="edit-dept-name">Department Name</Label>
+                <Label htmlFor="edit-dept-name">{t("projects.page.dept_name")}</Label>
                 <Input
                   id="edit-dept-name"
                   value={editDeptName}
                   onChange={(e) => setEditDeptName(e.target.value)}
-                  placeholder="Enter department name"
+                  placeholder={t("projects.page.dept_name_placeholder")}
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-dept-desc">Description</Label>
+                <Label htmlFor="edit-dept-desc">{t("projects.page.description")}</Label>
                 <Textarea
                   id="edit-dept-desc"
                   value={editDeptDescription}
                   onChange={(e) => setEditDeptDescription(e.target.value)}
-                  placeholder="Department description"
+                  placeholder={t("projects.page.dept_desc_placeholder")}
                   rows={3}
                   className="resize-none"
                 />
@@ -434,10 +434,10 @@ export default function ProjectsPage() {
             </div>
             <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
               <Button variant="outline" onClick={() => setShowEditDept(false)} disabled={isDeptSubmitting} className="flex-1">
-                Cancel
+                {t("projects.page.cancel")}
               </Button>
               <Button onClick={handleSaveEditDept} disabled={!editDeptName.trim() || isDeptSubmitting} className="flex-1">
-                {isDeptSubmitting ? "Saving…" : "Save changes"}
+                {isDeptSubmitting ? t("projects.page.saving") : t("projects.page.save_changes")}
               </Button>
             </div>
           </div>
@@ -452,27 +452,27 @@ export default function ProjectsPage() {
       }}>
         <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>Create New Project</SheetTitle>
+            <SheetTitle>{t("projects.page.sheet_create_title")}</SheetTitle>
             <SheetDescription>
-              Create a new project within a space to organize your work.
+              {t("projects.page.sheet_create_desc")}
             </SheetDescription>
           </SheetHeader>
           <div className="flex flex-1 flex-col overflow-hidden">
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
             <div className="space-y-2">
-              <Label htmlFor="project-name">Project Name</Label>
+              <Label htmlFor="project-name">{t("projects.page.project_name")}</Label>
               <Input
                 id="project-name"
-                placeholder="Enter project name"
+                placeholder={t("projects.page.project_name_placeholder")}
                 value={createName}
                 onChange={(e) => setCreateName(e.target.value)}
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="project-space">Department / Space</Label>
+              <Label htmlFor="project-space">{t("projects.page.department_space")}</Label>
               <Select value={createDepartment} onValueChange={setCreateDepartment}>
                 <SelectTrigger id="project-space">
-                  <SelectValue placeholder="Choose a department" />
+                  <SelectValue placeholder={t("projects.page.choose_department")} />
                 </SelectTrigger>
                 <SelectContent>
                   {activeDepartments.map((dept) => (
@@ -484,10 +484,10 @@ export default function ProjectsPage() {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="project-description">Description</Label>
+              <Label htmlFor="project-description">{t("projects.page.description")}</Label>
               <Textarea
                 id="project-description"
-                placeholder="Describe your project"
+                placeholder={t("projects.page.describe_project")}
                 rows={3}
                 className="resize-none"
                 value={createDescription}
@@ -495,7 +495,7 @@ export default function ProjectsPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="project-due-date">Due Date</Label>
+              <Label htmlFor="project-due-date">{t("projects.page.due_date")}</Label>
               <Input
                 id="project-due-date"
                 type="date"
@@ -505,10 +505,10 @@ export default function ProjectsPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="project-template">Duplicate from existing project (Template)</Label>
+              <Label htmlFor="project-template">{t("projects.page.duplicate_template")}</Label>
               <Select value={createSourceProjectId} onValueChange={setCreateSourceProjectId}>
                 <SelectTrigger id="project-template">
-                  <SelectValue placeholder="Optional: select a project to clone config" />
+                  <SelectValue placeholder={t("projects.page.clone_optional")} />
                 </SelectTrigger>
                 <SelectContent>
                   {projects.map((p) => (
@@ -516,7 +516,7 @@ export default function ProjectsPage() {
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-[10px] text-muted-foreground">Clones Kanban columns and task priorities from the selected project.</p>
+              <p className="text-[10px] text-muted-foreground">{t("projects.page.clone_hint")}</p>
             </div>
             {error && (
               <p className="text-sm text-red-600">{error}</p>
@@ -529,14 +529,14 @@ export default function ProjectsPage() {
                 disabled={isSubmitting}
                 className="flex-1"
               >
-                Cancel
+                {t("projects.page.cancel")}
               </Button>
               <Button
                 onClick={handleCreateProject}
                 disabled={!createName.trim() || isSubmitting}
                 className="flex-1 bg-green-600 hover:bg-green-700"
               >
-                {isSubmitting ? "Creating…" : "Create project"}
+                {isSubmitting ? t("projects.page.creating") : t("projects.page.create_project_btn")}
               </Button>
             </div>
           </div>

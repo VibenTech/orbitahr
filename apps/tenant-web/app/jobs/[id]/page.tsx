@@ -807,7 +807,7 @@ export default function JobDetailPage() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Applications</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("jobs.detail.stats_applications")}</CardTitle>
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -816,7 +816,7 @@ export default function JobDetailPage() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Interviews</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("jobs.detail.stats_interviews")}</CardTitle>
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -851,10 +851,10 @@ export default function JobDetailPage() {
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <div className="overflow-x-auto pb-1">
           <TabsList className="grid grid-cols-4 min-w-[420px] w-full">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="applications">Applications ({jobWithDefaults._count.applications})</TabsTrigger>
-            <TabsTrigger value="interviews">Interviews ({jobWithDefaults._count.interviews})</TabsTrigger>
-            <TabsTrigger value="details">Details</TabsTrigger>
+            <TabsTrigger value="overview">{t("jobs.detail.tab_overview")}</TabsTrigger>
+            <TabsTrigger value="applications">{t("jobs.detail.tab_applications", { count: jobWithDefaults._count.applications })}</TabsTrigger>
+            <TabsTrigger value="interviews">{t("jobs.detail.tab_interviews", { count: jobWithDefaults._count.interviews })}</TabsTrigger>
+            <TabsTrigger value="details">{t("jobs.detail.tab_details")}</TabsTrigger>
           </TabsList>
         </div>
 
@@ -950,7 +950,7 @@ export default function JobDetailPage() {
             <CardHeader>
               <div className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
                 <div>
-                  <CardTitle>Job Applications</CardTitle>
+                  <CardTitle>{t("jobs.detail.applications_title")}</CardTitle>
                   <CardDescription>
                     {jobWithDefaults._count.applications} applications received · showing{" "}
                     {filteredApplications.length} matching your filters
@@ -2132,13 +2132,13 @@ export default function JobDetailPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Cancel this interview?</AlertDialogTitle>
+            <AlertDialogTitle>{t("jobs.detail.cancel_interview_title")}</AlertDialogTitle>
             <AlertDialogDescription>
-              The candidate will retain their pipeline status on this job; you can schedule again from Applications.
+              {t("jobs.detail.cancel_interview_desc")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={interviewSaveBusy}>Back</AlertDialogCancel>
+            <AlertDialogCancel disabled={interviewSaveBusy}>{t("jobs.detail.back")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={(e) => {
@@ -2147,7 +2147,7 @@ export default function JobDetailPage() {
               }}
               disabled={interviewSaveBusy}
             >
-              {interviewSaveBusy ? "Working…" : "Cancel interview"}
+              {interviewSaveBusy ? t("jobs.detail.working") : t("jobs.detail.cancel_interview_btn")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -2156,13 +2156,13 @@ export default function JobDetailPage() {
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete job?</AlertDialogTitle>
+            <AlertDialogTitle>{t("jobs.list.delete_title")}</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete "{job.title}" and its related hiring data.
+              {t("jobs.list.delete_desc", { title: job.title })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteJobMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleteJobMutation.isPending}>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={(event) => {
                 event.preventDefault()
@@ -2171,7 +2171,7 @@ export default function JobDetailPage() {
               disabled={deleteJobMutation.isPending}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {deleteJobMutation.isPending ? "Deleting..." : "Delete"}
+              {deleteJobMutation.isPending ? t("jobs.list.deleting") : t("jobs.detail.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

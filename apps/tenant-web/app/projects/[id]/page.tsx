@@ -36,23 +36,15 @@ import { ListViewTab } from "./components/ListViewTab"
 import { OverviewTab } from "./components/OverviewTab"
 import { ProjectSettingsTab } from "./components/ProjectSettingsTab"
 import { format, parseISO, isValid } from "date-fns"
-
-const STATUS_MAP: Record<string, string> = {
-  PLANNING: "Planning",
-  ACTIVE: "Active",
-  ON_HOLD: "On Hold",
-  COMPLETED: "Completed",
-  CANCELLED: "Cancelled",
-  ARCHIVED: "Archived",
-}
+import { useTranslation } from "react-i18next"
 
 const STATUS_COLOR: Record<string, string> = {
-  Planning: "bg-gray-100 text-gray-800 border-gray-200",
-  Active: "bg-blue-100 text-blue-800 border-blue-200",
-  "On Hold": "bg-yellow-100 text-yellow-800 border-yellow-200",
-  Completed: "bg-green-100 text-green-800 border-green-200",
-  Cancelled: "bg-red-100 text-red-800 border-red-200",
-  Archived: "bg-zinc-100 text-zinc-800 border-zinc-200",
+  PLANNING: "bg-gray-100 text-gray-800 border-gray-200",
+  ACTIVE: "bg-blue-100 text-blue-800 border-blue-200",
+  ON_HOLD: "bg-yellow-100 text-yellow-800 border-yellow-200",
+  COMPLETED: "bg-green-100 text-green-800 border-green-200",
+  CANCELLED: "bg-red-100 text-red-800 border-red-200",
+  ARCHIVED: "bg-zinc-100 text-zinc-800 border-zinc-200",
 }
 
 /** Safe YYYY-MM-DD for `<input type="date">` and display — avoids slicing invalid/non-ISO strings. */
@@ -67,6 +59,7 @@ function toIsoDateOnlyInput(isoLike: unknown): string {
 }
 
 export default function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { t } = useTranslation()
   const { id } = use(params)
   const router = useRouter()
   const queryClient = useQueryClient()
@@ -193,8 +186,10 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   }
 
   // ── Derived display values ─────────────────────────────────────────────────
-  const displayStatus = project ? (STATUS_MAP[project.status] ?? project.status) : ""
-  const statusColor = STATUS_COLOR[displayStatus] ?? "bg-gray-100 text-gray-800 border-gray-200"
+  const displayStatus = project
+    ? t(`projects.detail.status.${project.status}`, { defaultValue: project.status })
+    : ""
+  const statusColor = STATUS_COLOR[project?.status ?? ""] ?? "bg-gray-100 text-gray-800 border-gray-200"
   const totalTasks = tasks.length
   const completedTasks = tasks.filter((t: any) => t.status === "COMPLETED").length
   const overdueTasks = tasks.filter(
@@ -224,7 +219,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   if (projectError || !project) {
     return (
       <div className="flex items-center justify-center h-64 text-destructive">
-        {projectError?.message ?? "Project not found"}
+        {projectError?.message ?? t("projects.detail.not_found")}
       </div>
     )
   }
@@ -234,7 +229,13 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
     : ["overview", "kanban", "list", "calendar"]
 
   const getTabDisplayText = (v: string) =>
-    ({ overview: "Overview", kanban: "Kanban Board", list: "List View", calendar: "Calendar", settings: "Settings" }[v] ?? v)
+    ({
+      overview: t("projects.detail.tab_overview"),
+      kanban: t("projects.detail.tab_kanban"),
+      list: t("projects.detail.tab_list"),
+      calendar: t("projects.detail.tab_calendar"),
+      settings: t("projects.detail.tab_settings"),
+    }[v] ?? v)
 
   const hideProjectHeader = selectedView === "kanban" || selectedView === "list"
 
@@ -248,7 +249,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
             <Button asChild variant="ghost" size="sm" className="h-8 px-2 hover:bg-gray-100 flex-shrink-0">
               <Link href="/projects">
                 <ArrowLeft className="w-4 h-4 mr-1" />
-                <span className="hidden sm:inline">Projects</span>
+                <span className="hidden sm:inline">{t("projects.detail.breadcrumb_projects")}</span>
               </Link>
             </Button>
             <span className="text-gray-400 flex-shrink-0">/</span>
@@ -268,7 +269,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                   {project.name}
                 </h1>
                 <p className="text-sm sm:text-base text-gray-600 mb-4 break-words">
-                  {project.description ?? "No description"}
+                  {project.description ?? t("projects.detail.no_description")}
                 </p>
                 <div className="flex flex-wrap items-center gap-3">
                   <Badge className={`${statusColor} border text-xs sm:text-sm`}>{displayStatus}</Badge>
@@ -281,11 +282,11 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                   )}
                   <div className="flex items-center gap-1 text-xs sm:text-sm text-gray-600">
                     <Users className="w-3 h-3" />
-                    {teamMembers.length} members
+                    {t("projects.detail.members_count", { count: teamMembers.length })}
                   </div>
                   <div className="flex items-center gap-1 text-xs sm:text-sm text-gray-600">
                     <Target className="w-3 h-3" />
-                    {progress}% complete
+                    {t("projects.detail.progress_complete", { percent: progress })}
                   </div>
                 </div>
               </div>
@@ -293,10 +294,10 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
               {/* Actions */}
               <div className="flex flex-wrap gap-2 w-full sm:w-auto">
                 <Button variant="outline" size="sm" onClick={() => setShowManageMembers(true)}>
-                  <UserPlus className="w-4 h-4 mr-2" /> Members
+                  <UserPlus className="w-4 h-4 mr-2" /> {t("projects.detail.members_btn")}
                 </Button>
                 <Button variant="outline" size="sm" onClick={openEditDialog}>
-                  <Edit className="w-4 h-4 mr-2" /> Edit
+                  <Edit className="w-4 h-4 mr-2" /> {t("projects.detail.edit_btn")}
                 </Button>
                 <Button
                   variant="outline"
@@ -304,7 +305,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                   className="border-red-200 text-red-600 hover:bg-red-50"
                   onClick={() => setShowDeleteConfirm(true)}
                 >
-                  <Trash2 className="w-4 h-4 mr-2" /> Delete
+                  <Trash2 className="w-4 h-4 mr-2" /> {t("projects.detail.delete_btn")}
                 </Button>
               </div>
             </div>

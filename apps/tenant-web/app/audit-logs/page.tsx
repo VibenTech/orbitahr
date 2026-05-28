@@ -116,6 +116,7 @@ interface ExpandableRowProps {
 }
 
 function ExpandableRow({ log }: ExpandableRowProps) {
+  const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
   const hasDetails = log.oldValues !== null || log.newValues !== null
 
@@ -362,7 +363,7 @@ function AuditLogsContent() {
               <CardTitle className="text-base">{t("auditLogs.entriesTitle")}</CardTitle>
               {pagination && (
                 <CardDescription>
-                  {t("auditLogs.totalEntries", { count: pagination.total.toLocaleString() })}
+                  {t("auditLogs.totalEntries", { count: pagination.total })}
                 </CardDescription>
               )}
             </div>
@@ -419,7 +420,7 @@ function AuditLogsContent() {
                 {t("auditLogs.pageSummary", {
                   page: pagination.page,
                   totalPages: pagination.totalPages,
-                  count: pagination.total.toLocaleString(),
+                  count: pagination.total,
                 })}
               </p>
               <div className="flex items-center gap-2">

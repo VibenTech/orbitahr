@@ -27,6 +27,7 @@ import { LeaveApplicationModal } from "./leave-application-modal"
 import { TableSkeleton, StatCardsSkeleton } from "@/components/ui/skeletons"
 import { apiClient } from "@/lib/api"
 import { useQuery } from "@tanstack/react-query"
+import { useTranslation } from "react-i18next"
 
 interface LeaveRequest {
   id: string
@@ -73,6 +74,7 @@ interface EmployeeLeavePanelProps {
 }
 
 export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
+  const { t } = useTranslation()
   const user = useUser()
   const [showNewRequest, setShowNewRequest] = useState(false)
 
@@ -135,12 +137,12 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
         id: cancelRequestId,
         reason: cancelReason.trim() || undefined,
       })
-      toast.success('Leave request cancelled successfully')
+      toast.success(t('leave.panel.toast_cancel_success'))
       setCancelDialogOpen(false)
       setCancelRequestId(null)
       setCancelReason("")
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to cancel leave request')
+      toast.error(error instanceof Error ? error.message : t('leave.panel.toast_cancel_failed'))
     }
   }
 
@@ -148,19 +150,19 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'PENDING':
-        return <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>
+        return <Badge className="bg-yellow-100 text-yellow-800">{t('leave.panel.pending')}</Badge>
       case 'APPROVED':
-        return <Badge className="bg-green-100 text-green-800">Approved</Badge>
+        return <Badge className="bg-green-100 text-green-800">{t('leave.panel.approved')}</Badge>
       case 'HR_APPROVED':
         return <Badge className={requiresAdminApproval ? "bg-yellow-100 text-yellow-800" : "bg-green-100 text-green-800"}>
-          {requiresAdminApproval ? "Pending" : "Approved"}
+          {requiresAdminApproval ? t('leave.panel.pending') : t('leave.panel.approved')}
         </Badge>
       case 'MANAGER_APPROVED':
-        return <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>
+        return <Badge className="bg-yellow-100 text-yellow-800">{t('leave.panel.pending')}</Badge>
       case 'REJECTED':
-        return <Badge className="bg-red-100 text-red-800">Rejected</Badge>
+        return <Badge className="bg-red-100 text-red-800">{t('leave.panel.rejected')}</Badge>
       case 'CANCELLED':
-        return <Badge className="bg-gray-100 text-gray-800">Cancelled</Badge>
+        return <Badge className="bg-gray-100 text-gray-800">{t('leave.panel.cancelled')}</Badge>
       default:
         return <Badge className="bg-gray-100 text-gray-800">{status}</Badge>
     }
@@ -261,7 +263,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2">
             <User className="h-6 w-6" />
-            My Leave Management
+            {t('leave.panel.my_leave_management')}
           </h2>
           <p className="text-muted-foreground">Manage your personal leave requests and balances</p>
         </div>
@@ -279,7 +281,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <CalendarDays className="h-5 w-5" />
-              Your Leave Balances
+              {t('leave.panel.your_balances')}
             </CardTitle>
             <CardDescription>
               Current leave balances and usage for this year
@@ -374,7 +376,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
         <TabsContent value="all">
           <Card>
             <CardHeader>
-              <CardTitle>All My Leave Requests</CardTitle>
+              <CardTitle>{t('leave.panel.all_requests')}</CardTitle>
               <CardDescription>
                 {isLoading ? 'Loading your leave requests...' : `${userLeaveRequests.length} requests found`}
               </CardDescription>
@@ -518,7 +520,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                               {cancelLeaveRequestMutation.isPending ? (
                                 <RefreshCw className="mr-2 h-3 w-3 animate-spin" />
                               ) : (
-                                'Cancel Request'
+                                t('leave.panel.cancel_request')
                               )}
                             </Button>
                           </div>
@@ -721,7 +723,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
           <div className="space-y-2">
             <label className="text-sm font-medium">Reason (optional)</label>
             <Textarea
-              placeholder="Enter reason for cancellation..."
+              placeholder={t('leave.panel.cancel_reason_placeholder')}
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}
               rows={3}
@@ -744,7 +746,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
               {cancelLeaveRequestMutation.isPending ? (
                 <><RefreshCw className="mr-2 h-3 w-3 animate-spin" />Cancelling...</>
               ) : (
-                'Cancel Request'
+                t('leave.panel.cancel_request')
               )}
             </Button>
           </DialogFooter>

@@ -210,7 +210,7 @@ function StatCard({ label, value, sub, icon: Icon, color, prefix, suffix, decima
 // ── Attendance heatmap (GitHub-style) ─────────────────────────────────────────
 
 function AttendanceHeatmap({ data }: { data: { date: string; present: number; absent: number; late: number }[] }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const today = new Date()
   const WEEKS = 15
 
@@ -230,7 +230,16 @@ function AttendanceHeatmap({ data }: { data: { date: string; present: number; ab
 
   const maxTotal = Math.max(1, ...data.map((r) => r.present + r.absent + r.late))
 
-  const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+  const DAYS = useMemo(() => {
+    const days = []
+    const baseDate = new Date(2024, 0, 1) // A Monday
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(baseDate)
+      d.setDate(baseDate.getDate() + i)
+      days.push(d.toLocaleDateString(i18n.language, { weekday: "short" }))
+    }
+    return days
+  }, [i18n.language])
 
   const monthLabels = useMemo(() => {
     const labels: { label: string; col: number }[] = []
@@ -238,11 +247,11 @@ function AttendanceHeatmap({ data }: { data: { date: string; present: number; ab
       const dt = new Date(today)
       dt.setDate(today.getDate() - (WEEKS - 1 - w) * 7)
       if (w === 0 || dt.getDate() <= 7) {
-        labels.push({ label: dt.toLocaleDateString("en-US", { month: "short" }), col: w })
+        labels.push({ label: dt.toLocaleDateString(i18n.language, { month: "short" }), col: w })
       }
     }
     return labels
-  }, [])
+  }, [i18n.language])
 
   return (
     <div className="space-y-2 min-w-[520px]">
@@ -274,7 +283,7 @@ function AttendanceHeatmap({ data }: { data: { date: string; present: number; ab
                 return (
                   <motion.div
                     key={d}
-                    title={`${cell.date}: ${cell.present} present · ${cell.late} late · ${cell.absent} absent`}
+                    title={`${cell.date}: ${cell.present} ${t("analytics.present").toLowerCase()} · ${cell.late} ${t("analytics.late").toLowerCase()} · ${cell.absent} ${t("analytics.absent").toLowerCase()}`}
                     className="h-4 rounded-sm border border-border/20 cursor-default"
                     style={{
                       backgroundColor: total === 0

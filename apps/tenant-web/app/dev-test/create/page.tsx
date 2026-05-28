@@ -13,6 +13,7 @@ import Link from 'next/link'
 import { toast } from 'sonner'
 import { toastErrorWithCause } from '@/lib/toast-errors'
 import { bffFetch } from '@/lib/bff-fetch'
+import { useTranslation } from 'react-i18next'
 
 interface Question {
   id: string
@@ -29,6 +30,7 @@ interface Question {
 }
 
 export default function CreateTestPage() {
+  const { t } = useTranslation()
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [testData, setTestData] = useState({

@@ -1,6 +1,10 @@
 /** Second-pass page translations (merged into i18n resources). */
 export const i18nPass2 = {
   en: {
+    common: {
+      back: "Back",
+      optional: "(optional)",
+    },
     features: {
       nav: { home: "Home", features: "Features", pricing: "Pricing", about: "About", contact: "Contact", login: "Login", getStarted: "Get Started" },
       badge: "Complete Feature Set",
@@ -633,6 +637,9 @@ export const i18nPass2 = {
     },
   },
   fr: {
+    common: {
+      back: "Retour",
+    },
     features: {
       nav: { home: "Accueil", features: "Fonctionnalités", pricing: "Tarifs", about: "À propos", contact: "Contact", login: "Connexion", getStarted: "Commencer" },
       badge: "Ensemble complet de fonctionnalités",
@@ -1262,6 +1269,9 @@ export const i18nPass2 = {
     },
   },
   es: {
+    common: {
+      back: "Volver",
+    },
     features: {
       nav: { home: "Inicio", features: "Funciones", pricing: "Precios", about: "Acerca de", contact: "Contacto", login: "Iniciar sesión", getStarted: "Comenzar" },
       badge: "Conjunto completo de funciones",
