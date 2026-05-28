@@ -409,7 +409,7 @@ export default function JobDetailPage() {
           })
         )
       )
-      toast.success(`Updated ${selectedApplicationIds.length} application(s)`)
+      toast.success(t("jobs.detail.toast_bulk_updated", { count: selectedApplicationIds.length }))
       clearApplicationSelection()
     } catch {
       toast.error(t("jobs.detail.toast_bulk_failed"))
@@ -548,15 +548,15 @@ export default function JobDetailPage() {
     if (!rec) return null
     switch (rec) {
       case "STRONG_HIRE":
-        return <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200">Strong Hire ⭐</Badge>
+        return <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200">{t("jobs.detail.recommendation.STRONG_HIRE")}</Badge>
       case "HIRE":
-        return <Badge className="bg-green-100 text-green-800 border-green-200">Hire ✓</Badge>
+        return <Badge className="bg-green-100 text-green-800 border-green-200">{t("jobs.detail.recommendation.HIRE")}</Badge>
       case "NEUTRAL":
-        return <Badge className="bg-slate-100 text-slate-800 border-slate-200">Neutral ➔</Badge>
+        return <Badge className="bg-slate-100 text-slate-800 border-slate-200">{t("jobs.detail.recommendation.NEUTRAL")}</Badge>
       case "NO_HIRE":
-        return <Badge className="bg-orange-100 text-orange-800 border-orange-200">No Hire ✗</Badge>
+        return <Badge className="bg-orange-100 text-orange-800 border-orange-200">{t("jobs.detail.recommendation.NO_HIRE")}</Badge>
       case "STRONG_NO_HIRE":
-        return <Badge className="bg-rose-100 text-rose-800 border-rose-200">Strong No Hire 🚫</Badge>
+        return <Badge className="bg-rose-100 text-rose-800 border-rose-200">{t("jobs.detail.recommendation.STRONG_NO_HIRE")}</Badge>
       default:
         return <Badge variant="outline">{rec}</Badge>
     }
@@ -825,23 +825,23 @@ export default function JobDetailPage() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Posted</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("jobs.detail.posted")}</CardTitle>
             <Clock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {job.postedDate ? formatDate(job.postedDate) : 'Not posted'}
+              {job.postedDate ? formatDate(job.postedDate) : t("jobs.detail.not_posted")}
             </div>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Deadline</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("jobs.detail.deadline_label")}</CardTitle>
             <Clock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {job.deadline ? formatDate(job.deadline) : 'No deadline'}
+              {job.deadline ? formatDate(job.deadline) : t("jobs.detail.no_deadline")}
             </div>
           </CardContent>
         </Card>
@@ -1034,7 +1034,7 @@ export default function JobDetailPage() {
                           htmlFor="applications-select-visible"
                           className="cursor-pointer text-xs font-normal"
                         >
-                          Select visible ({filteredApplications.length})
+                          {t("jobs.detail.select_visible", { count: filteredApplications.length })}
                         </Label>
                       </div>
                     ) : null}
@@ -1042,7 +1042,7 @@ export default function JobDetailPage() {
                   {canScreenCandidates && selectedApplicationIds.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-3">
                       <span className="text-sm font-medium">
-                        {selectedApplicationIds.length} selected
+                        {t("jobs.detail.selected_count", { count: selectedApplicationIds.length })}
                       </span>
                       <Button
                         type="button"
@@ -1051,7 +1051,7 @@ export default function JobDetailPage() {
                         onClick={clearApplicationSelection}
                         disabled={bulkActionBusy || scheduleSubmitting}
                       >
-                        Clear
+                        {t("jobs.detail.clear")}
                       </Button>
                       <Button
                         type="button"
@@ -1063,7 +1063,7 @@ export default function JobDetailPage() {
                         {bulkActionBusy ? (
                           <Loader2 className="mr-2 h-3 w-3 animate-spin" />
                         ) : null}
-                        Mark reviewed
+                        {t("jobs.detail.mark_reviewed")}
                       </Button>
                       <Button
                         type="button"
@@ -1072,7 +1072,7 @@ export default function JobDetailPage() {
                         disabled={bulkActionBusy || pendingApplicationId !== null}
                         onClick={() => runBulkApplicationStatus("SHORTLISTED")}
                       >
-                        Bulk shortlist
+                        {t("jobs.detail.bulk_shortlist")}
                       </Button>
                       <Button
                         type="button"
@@ -1082,7 +1082,7 @@ export default function JobDetailPage() {
                         className="text-destructive hover:text-destructive"
                         onClick={() => runBulkApplicationStatus("REJECTED")}
                       >
-                        Bulk reject
+                        {t("jobs.detail.bulk_reject_btn")}
                       </Button>
                       {canScheduleInterview && scheduleBulkTarget && applicationCanScheduleInterview(scheduleBulkTarget) ? (
                         <Button
@@ -1093,11 +1093,11 @@ export default function JobDetailPage() {
                           disabled={scheduleSubmitting || bulkActionBusy}
                         >
                           <CalendarPlus className="mr-2 h-3 w-3" />
-                          Schedule interview
+                          {t("jobs.detail.schedule_interview")}
                         </Button>
                       ) : canScheduleInterview && selectedApplicationIds.length > 1 ? (
                         <span className="text-xs text-muted-foreground">
-                          Bulk schedule: pick one applicant.
+                          {t("jobs.detail.schedule_one_only")}
                         </span>
                       ) : null}
                     </div>
@@ -1215,7 +1215,7 @@ export default function JobDetailPage() {
                                     }
                                   >
                                     <CheckCircle className="mr-2 h-3 w-3" />
-                                    Shortlist
+                                    {t("jobs.detail.shortlist")}
                                   </Button>
                                   {(user?.role === "ADMIN" || user?.role === "HR") &&
                                     (application.status === "INTERVIEWED" || application.status === "SHORTLISTED") &&
@@ -1316,11 +1316,11 @@ export default function JobDetailPage() {
                   <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                   <h3 className="text-lg font-semibold mb-2">No interviews scheduled</h3>
                   <p className="text-muted-foreground mb-6">
-                    Shortlist applicants, then admins and HR can schedule from the Applications tab.
+                    {t("jobs.detail.shortlist_hint")}
                   </p>
                   {(user?.role === "ADMIN" || user?.role === "HR") && applicationsList.some(applicationCanScheduleInterview) ? (
                     <Button variant="outline" onClick={() => setActiveTab("applications")}>
-                      Go to Applications
+                      {t("jobs.detail.go_applications")}
                     </Button>
                   ) : null}
                 </div>

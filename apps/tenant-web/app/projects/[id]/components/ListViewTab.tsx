@@ -28,6 +28,8 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Separator } from "@/components/ui/separator"
 import { toast } from "sonner"
+import { useTranslation } from "react-i18next"
+import i18n from "@/lib/i18n"
 
 interface ApiTask {
   id: string
@@ -84,10 +86,6 @@ const STATUS_FG: Record<UiStatus, string> = {
   todo: "#8B8FC7", "in-progress": "#4EADD5", review: "#D4A843", done: "#4CAF50", closed: "#6B7280",
 }
 
-const statusLabel: Record<UiStatus, string> = {
-  todo: "To Do", "in-progress": "In Progress", review: "In Review", done: "Done", closed: "Closed",
-}
-
 function mapStatus(status: string): UiStatus {
   const v = (status ?? "").toUpperCase()
   if (v === "IN_PROGRESS") return "in-progress"
@@ -123,6 +121,17 @@ function resolvePriorityColor(priorityId: string, taskPriorities: TaskPriorityCo
 }
 
 export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees = [], kanbanColumns = [], taskPriorities = [] }: ListViewTabProps) {
+  const { t } = useTranslation()
+  const statusLabel: Record<UiStatus, string> = useMemo(
+    () => ({
+      todo: t("projects.components.list.status_todo"),
+      "in-progress": t("projects.components.list.status_in_progress"),
+      review: t("projects.components.list.status_review"),
+      done: t("projects.components.list.status_done"),
+      closed: t("projects.components.list.status_closed"),
+    }),
+    [t],
+  )
   const { data: liveTasks = [] } = useProjectTasks(projectId)
   const sourceTasks = liveTasks.length > 0 ? liveTasks : tasks
   const deleteTask = useDeleteTask(projectId)
@@ -141,11 +150,11 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
   const otherProjects = (allProjectsRes?.data as any[] ?? []).filter(p => p.id !== projectId)
 
   const handleBulkDelete = async () => {
-    if (!confirm(`Are you sure you want to delete ${selectedTasks.length} tasks?`)) return
+    if (!confirm(t("projects.components.list.delete_confirm", { count: selectedTasks.length }))) return
     await Promise.all(selectedTasks.map(id => apiClient.deleteTask(id)))
     queryClient.invalidateQueries({ queryKey: taskKeys.byProject(projectId) })
     setSelectedTasks([])
-    toast.success("Tasks deleted successfully")
+    toast.success(t("projects.components.list.toast_deleted"))
   }
 
   const handleBulkMove = (targetProjectId: string) => {
@@ -170,7 +179,7 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
             }))
           : (task.assignedUserIds ?? []).map((id: string) => {
               const found = availableAssignees.find(a => a.id === id)
-              return { id, name: found ? found.name : "Unknown User" }
+              return { id, name: found ? found.name : t("projects.components.list.unknown_user") }
             })
 
         return {
@@ -183,7 +192,7 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
           assigneesUi,
         }
       }),
-    [sourceTasks, availableAssignees],
+    [sourceTasks, availableAssignees, t],
   )
 
   const statusOptions = kanbanColumns.length > 0
@@ -191,10 +200,10 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
         .slice().sort((a, b) => a.position - b.position)
         .map((c) => ({ id: c.id, label: c.label, color: COLOR_MAP[c.color] ?? c.color }))
     : [
-        { id: "TODO",        label: "To Do",       color: "#8B8FC7" },
-        { id: "IN_PROGRESS", label: "In Progress",  color: "#4EADD5" },
-        { id: "REVIEW",      label: "In Review",    color: "#D4A843" },
-        { id: "COMPLETED",   label: "Done",         color: "#4CAF50" },
+        { id: "TODO",        label: t("projects.components.list.status_todo"),       color: "#8B8FC7" },
+        { id: "IN_PROGRESS", label: t("projects.components.list.status_in_progress"), color: "#4EADD5" },
+        { id: "REVIEW",      label: t("projects.components.list.status_review"),    color: "#D4A843" },
+        { id: "COMPLETED",   label: t("projects.components.list.status_done"),         color: "#4CAF50" },
       ]
 
   const priorityOptions = taskPriorities.length > 0
@@ -220,18 +229,18 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
     <div className="space-y-4">
       {selectedTasks.length > 0 && (
         <div className="flex items-center gap-2 p-2 bg-muted rounded-md sticky top-0 z-10 shadow-sm border border-border">
-          <span className="text-xs font-bold px-2">{selectedTasks.length} selected</span>
+          <span className="text-xs font-bold px-2">{t("projects.components.list.selected", { count: selectedTasks.length })}</span>
           <Separator orientation="vertical" className="h-6" />
           
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button size="sm" variant="ghost" className="h-8 gap-1.5">
-                <FolderInput className="h-3.5 w-3.5" /> Move to Project
+                <FolderInput className="h-3.5 w-3.5" /> {t("projects.components.list.move_to_project")}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-56">
               {otherProjects.length === 0 ? (
-                <p className="p-2 text-xs text-muted-foreground">No other projects found</p>
+                <p className="p-2 text-xs text-muted-foreground">{t("projects.components.list.no_other_projects")}</p>
               ) : (
                 otherProjects.map(p => (
                   <DropdownMenuItem key={p.id} onClick={() => handleBulkMove(p.id)}>
@@ -243,22 +252,22 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
           </DropdownMenu>
 
           <Button size="sm" variant="ghost" className="h-8 gap-1.5 text-destructive hover:text-destructive" onClick={handleBulkDelete}>
-            <Trash2 className="h-3.5 w-3.5" /> Delete
+            <Trash2 className="h-3.5 w-3.5" /> {t("projects.components.list.delete")}
           </Button>
           
           <div className="ml-auto">
-            <Button size="sm" variant="outline" className="h-8" onClick={() => setSelectedTasks([])}>Clear</Button>
+            <Button size="sm" variant="outline" className="h-8" onClick={() => setSelectedTasks([])}>{t("projects.components.list.clear")}</Button>
           </div>
         </div>
       )}
       <div className="overflow-hidden rounded-xl border border-border bg-surface-raised">
         <div className="grid grid-cols-[24px_1fr_100px_100px_120px_80px] gap-4 border-b border-border bg-surface-sunken px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           <span />
-          <span>Task</span>
-          <span>Status</span>
-          <span>Priority</span>
-          <span>Assignee</span>
-          <span>Due</span>
+          <span>{t("projects.components.list.col_task")}</span>
+          <span>{t("projects.components.list.col_status")}</span>
+          <span>{t("projects.components.list.col_priority")}</span>
+          <span>{t("projects.components.list.col_assignee")}</span>
+          <span>{t("projects.components.list.col_due")}</span>
         </div>
 
         {normalizedTasks.map((task: any) => {
@@ -315,7 +324,7 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
                 ))}
               </div>
 
-              <div className="flex items-center text-xs text-muted-foreground">{task.dueDateUi || "No due"}</div>
+              <div className="flex items-center text-xs text-muted-foreground">{task.dueDateUi || t("projects.components.list.no_due")}</div>
             </div>
           )
         })}
@@ -325,7 +334,7 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
           onClick={() => setCreateTaskOpen(true)}
         >
           <Plus className="h-4 w-4" />
-          <span className="text-sm">Add task</span>
+          <span className="text-sm">{t("projects.components.list.add_task")}</span>
         </div>
       </div>
 

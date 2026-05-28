@@ -7,6 +7,7 @@ import { i18nPass2 } from './i18n-pass2';
 import { i18nBatchPages } from './i18n-batch-pages';
 import { i18nPhase2 } from './i18n-phase2';
 import { i18nPhase3 } from './i18n-phase3';
+import { i18nPhase4 } from './i18n-phase4';
 
 // Import translations directly for now to avoid complexity with loading files in Next.js App Router
 // In a larger app, you'd use i18next-http-backend
@@ -3821,6 +3822,10 @@ for (const locale of Object.keys(i18nPageAdditions) as Array<keyof typeof i18nPa
   deepAssign(
     resources[locale].translation as Record<string, unknown>,
     i18nPhase3[locale] as Record<string, unknown>,
+  )
+  deepAssign(
+    resources[locale].translation as Record<string, unknown>,
+    i18nPhase4[locale] as Record<string, unknown>,
   )
 }
 

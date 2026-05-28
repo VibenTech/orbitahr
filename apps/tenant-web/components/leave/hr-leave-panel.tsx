@@ -293,7 +293,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
   // Export the currently-filtered leave requests as a CSV download.
   const handleExportCsv = () => {
     if (filteredRequests.length === 0) {
-      toast.error("No leave requests to export")
+      toast.error(t("leave.panel.shared.no_export"))
       return
     }
     const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`
@@ -553,7 +553,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
               {/* Selection Info and Clear Button */}
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">
-                  {selectedRequests.length} request{selectedRequests.length > 1 ? 's' : ''} selected
+                  {t("leave.panel.shared.selected_count", { count: selectedRequests.length })}
                 </span>
                 <Button
                   variant="outline"
@@ -561,7 +561,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                   onClick={() => setSelectedRequests([])}
                   className="h-8 px-3 text-xs"
                 >
-                  Clear
+                  {t("leave.panel.shared.clear")}
                 </Button>
               </div>
               
@@ -570,9 +570,9 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                 <AlertDialog open={showBulkApproveConfirm} onOpenChange={setShowBulkApproveConfirm}>
                   <AlertDialogContent>
                     <AlertDialogHeader>
-                      <AlertDialogTitle>Confirm bulk approval</AlertDialogTitle>
+                      <AlertDialogTitle>{t("leave.panel.shared.bulk_approve_title")}</AlertDialogTitle>
                       <AlertDialogDescription>
-                        Approve {selectedRequests.length} leave request{selectedRequests.length !== 1 ? 's' : ''}? This moves them forward in your workflow.
+                        {t("leave.panel.shared.bulk_approve_desc", { count: selectedRequests.length })}
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -587,10 +587,10 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                         {bulkApproveMutation.isPending ? (
                           <>
                             <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                            Approving…
+                            {t("leave.panel.shared.bulk_approving")}
                           </>
                         ) : (
-                          'Approve All'
+                          t("leave.panel.shared.bulk_approve_btn")
                         )}
                       </AlertDialogAction>
                     </AlertDialogFooter>
@@ -617,14 +617,14 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                 <AlertDialog open={bulkRejectConfirmOpen} onOpenChange={setBulkRejectConfirmOpen}>
                   <AlertDialogContent>
                     <AlertDialogHeader>
-                      <AlertDialogTitle>Reject {selectedRequests.length} leave request{selectedRequests.length !== 1 ? 's' : ''}?</AlertDialogTitle>
+                      <AlertDialogTitle>{t("leave.panel.shared.bulk_reject_title")}</AlertDialogTitle>
                       <AlertDialogDescription>
-                        This will reject every selected request. Add a clear reason—the employees will rely on this message.
+                        {t("leave.panel.shared.bulk_reject_desc", { count: selectedRequests.length })}
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <div className="space-y-2 py-2">
                       <label htmlFor="bulk-rejection-reason" className="text-sm font-medium">
-                        Rejection reason
+                        {t("leave.panel.shared.bulk_reject_reason")}
                       </label>
                       <Input
                         id="bulk-rejection-reason"
@@ -646,10 +646,10 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                         {bulkRejectMutation.isPending ? (
                           <>
                             <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                            Rejecting…
+                            {t("leave.panel.shared.bulk_rejecting")}
                           </>
                         ) : (
-                          'Reject All'
+                          t("leave.panel.shared.bulk_reject_confirm")
                         )}
                       </AlertDialogAction>
                     </AlertDialogFooter>
@@ -725,12 +725,12 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                 <div className="text-center py-8">
                   <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                   <h3 className="text-lg font-semibold mb-2">
-                    {noRowsDueToFilters ? "No matching requests" : "No leave requests found"}
+                    {noRowsDueToFilters ? t("leave.panel.shared.no_matching") : t("leave.panel.shared.no_requests")}
                   </h3>
                   <p className="text-muted-foreground mb-4">
                     {noRowsDueToFilters
-                      ? "No leave requests match your filters."
-                      : "There are no leave requests to display yet."}
+                      ? t("leave.panel.shared.no_matching_hint")
+                      : t("leave.panel.shared.no_requests")}
                   </p>
                 </div>
               ) : (
@@ -842,11 +842,11 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
               {pendingRequests.length === 0 ? (
                 <div className="text-center py-8">
                   <Clock className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No pending requests</h3>
+                  <h3 className="text-lg font-semibold mb-2">{t("leave.panel.shared.no_pending_title")}</h3>
                   <p className="text-muted-foreground">
                     {noRowsDueToFilters
-                      ? "No leave requests match your filters."
-                      : "All leave requests have been processed."}
+                      ? t("leave.panel.shared.no_matching_hint")
+                      : t("leave.panel.shared.all_processed")}
                   </p>
                 </div>
               ) : (
@@ -941,11 +941,11 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
               {approvedRequests.length === 0 ? (
                 <div className="text-center py-8">
                   <CheckCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No approved requests</h3>
+                  <h3 className="text-lg font-semibold mb-2">{t("leave.panel.shared.no_approved_title")}</h3>
                   <p className="text-muted-foreground">
                     {noRowsDueToFilters
-                      ? "No leave requests match your filters."
-                      : "No leave requests have been approved yet."}
+                      ? t("leave.panel.shared.no_matching_hint")
+                      : t("leave.panel.shared.no_approved_yet")}
                   </p>
                 </div>
               ) : (
@@ -1027,11 +1027,11 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
               {rejectedRequests.length === 0 ? (
                 <div className="text-center py-8">
                   <XCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No rejected requests</h3>
+                  <h3 className="text-lg font-semibold mb-2">{t("leave.panel.shared.no_rejected_title")}</h3>
                   <p className="text-muted-foreground">
                     {noRowsDueToFilters
-                      ? "No leave requests match your filters."
-                      : "No leave requests have been rejected yet."}
+                      ? t("leave.panel.shared.no_matching_hint")
+                      : t("leave.panel.shared.no_rejected_yet")}
                   </p>
                 </div>
               ) : (

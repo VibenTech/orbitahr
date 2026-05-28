@@ -531,7 +531,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
               {/* Selection Info and Clear Button */}
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">
-                  {selectedRequests.length} request{selectedRequests.length > 1 ? 's' : ''} selected
+                  {t("leave.panel.shared.selected_count", { count: selectedRequests.length })}
                 </span>
                 <Button
                   variant="outline"
@@ -539,7 +539,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                   onClick={() => setSelectedRequests([])}
                   className="h-8 px-3 text-xs"
                 >
-                  Clear
+                  {t("leave.panel.shared.clear")}
                 </Button>
               </div>
               
@@ -663,9 +663,9 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
               ) : filteredRequests.length === 0 ? (
                 <div className="text-center py-8">
                   <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No leave requests found</h3>
+                  <h3 className="text-lg font-semibold mb-2">{t("leave.panel.shared.no_requests")}</h3>
                   <p className="text-muted-foreground mb-4">
-                    No leave requests match your current filters.
+                    {t("leave.panel.shared.no_matching_hint")}
                   </p>
                 </div>
               ) : (
@@ -869,7 +869,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                 <div className="text-center py-8">
                   <CheckCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                   <h3 className="text-lg font-semibold mb-2">No approved requests</h3>
-                  <p className="text-muted-foreground">No leave requests have been approved yet.</p>
+                  <p className="text-muted-foreground">{t("leave.panel.shared.no_approved_yet")}</p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
@@ -947,7 +947,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                 <div className="text-center py-8">
                   <XCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                   <h3 className="text-lg font-semibold mb-2">No rejected requests</h3>
-                  <p className="text-muted-foreground">No leave requests have been rejected yet.</p>
+                  <p className="text-muted-foreground">{t("leave.panel.shared.no_rejected_yet")}</p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">

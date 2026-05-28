@@ -583,7 +583,7 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
                   <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                   <h3 className="text-lg font-semibold mb-2">No team requests found</h3>
                   <p className="text-muted-foreground mb-4">
-                    No leave requests from your team members match your current filters.
+                    {t("leave.panel.shared.no_matching_hint")}
                   </p>
                 </div>
               ) : (

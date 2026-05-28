@@ -25,6 +25,7 @@ import { useUser } from "@/lib/stores/auth-store"
 import { apiClient } from "@/lib/api"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
+import { useTranslation } from "react-i18next"
 
 interface LeaveRequest {
   id: string
@@ -96,6 +97,7 @@ interface LeaveRequestModalProps {
 }
 
 export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveRequestModalProps) {
+  const { t } = useTranslation()
   const [comments, setComments] = useState("")
   const [rejectionReason, setRejectionReason] = useState("")
   const [isApproving, setIsApproving] = useState(false)
@@ -125,7 +127,7 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
   if (!leaveRequest) return null
 
   const formatDate = (dateString: string) => {
-    if (!dateString) return 'Invalid Date'
+    if (!dateString) return t('leave.request_modal.invalid_date')
     try {
       return new Date(dateString).toLocaleDateString('en-US', {
         year: 'numeric',
@@ -133,7 +135,7 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
         day: 'numeric'
       })
     } catch (error) {
-      return 'Invalid Date'
+      return t('leave.request_modal.invalid_date')
     }
   }
 
@@ -154,21 +156,21 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
       case 'PENDING':
         return (
           <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">
-            {hasAssignedManager ? 'Pending Manager Approval' : 'Pending HR Approval'}
+            {hasAssignedManager ? t('leave.request_modal.status_pending_manager') : t('leave.request_modal.status_pending_hr')}
           </Badge>
         )
       case 'MANAGER_APPROVED':
-        return <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">Pending HR Approval</Badge>
+        return <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">{t('leave.request_modal.status_pending_hr')}</Badge>
       case 'HR_APPROVED':
         return requiresAdminApproval
-          ? <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200">Pending Admin Approval</Badge>
-          : <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">Approved</Badge>
+          ? <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200">{t('leave.request_modal.status_pending_admin')}</Badge>
+          : <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">{t('leave.panel.shared.approved')}</Badge>
       case 'APPROVED':
-        return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">Approved</Badge>
+        return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">{t('leave.panel.shared.approved')}</Badge>
       case 'REJECTED':
-        return <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">Rejected</Badge>
+        return <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">{t('leave.panel.shared.rejected')}</Badge>
       case 'CANCELLED':
-        return <Badge variant="outline" className="bg-gray-50 text-gray-700 border-gray-200">Cancelled</Badge>
+        return <Badge variant="outline" className="bg-gray-50 text-gray-700 border-gray-200">{t('leave.panel.cancelled')}</Badge>
       default:
         return <Badge variant="outline">{status}</Badge>
     }
@@ -250,7 +252,7 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
   const handleReject = async () => {
     if (!canReject() || !rejectionReason.trim()) {
       if (!rejectionReason.trim()) {
-        toast.error("Please provide a reason for rejection")
+        toast.error(t('leave.request_modal.toast_rejection_required'))
       }
       return
     }
@@ -286,7 +288,7 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5" />
-            Leave Request Details
+            {t('leave.request_modal.title')}
           </DialogTitle>
         </DialogHeader>
 
@@ -296,28 +298,28 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
                 <User className="h-4 w-4" />
-                Employee Information
+                {t('leave.request_modal.employee_info')}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-sm font-medium text-gray-600">Employee Name</Label>
+                  <Label className="text-sm font-medium text-gray-600">{t('leave.request_modal.employee_name')}</Label>
                   <p className="text-lg font-semibold">
-                    {leaveRequest.employee?.firstName || 'Unknown'} {leaveRequest.employee?.lastName || 'User'}
+                    {leaveRequest.employee?.firstName || t('leave.request_modal.unknown_user')} {leaveRequest.employee?.lastName || ''}
                   </p>
                 </div>
                 <div>
-                  <Label className="text-sm font-medium text-gray-600">Email</Label>
-                  <p className="text-sm">{leaveRequest.employee?.email || 'No email'}</p>
+                  <Label className="text-sm font-medium text-gray-600">{t('leave.request_modal.email')}</Label>
+                  <p className="text-sm">{leaveRequest.employee?.email || t('leave.request_modal.no_email')}</p>
                 </div>
                 <div>
-                  <Label className="text-sm font-medium text-gray-600">Position</Label>
-                  <p className="text-sm">{leaveRequest.employee?.position?.title || 'No position'}</p>
+                  <Label className="text-sm font-medium text-gray-600">{t('leave.request_modal.position')}</Label>
+                  <p className="text-sm">{leaveRequest.employee?.position?.title || t('leave.request_modal.no_position')}</p>
                 </div>
                 <div>
-                  <Label className="text-sm font-medium text-gray-600">Department</Label>
-                  <p className="text-sm">{leaveRequest.employee?.department?.name || 'No department'}</p>
+                  <Label className="text-sm font-medium text-gray-600">{t('leave.request_modal.department')}</Label>
+                  <p className="text-sm">{leaveRequest.employee?.department?.name || t('leave.request_modal.no_department')}</p>
                 </div>
               </div>
             </CardContent>
@@ -328,46 +330,46 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
                 <Calendar className="h-4 w-4" />
-                Leave Request Details
+                {t('leave.request_modal.leave_details')}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-sm font-medium text-gray-600">Leave Type</Label>
+                  <Label className="text-sm font-medium text-gray-600">{t('leave.request_modal.leave_type')}</Label>
                   <div className="mt-1">
                     {getLeaveTypeBadge(leaveRequest.leaveType)}
                   </div>
                 </div>
                 <div>
-                  <Label className="text-sm font-medium text-gray-600">Status</Label>
+                  <Label className="text-sm font-medium text-gray-600">{t('leave.request_modal.status')}</Label>
                   <div className="mt-1">
                     {getStatusBadge(leaveRequest.status)}
                   </div>
                 </div>
                 <div>
-                  <Label className="text-sm font-medium text-gray-600">Duration</Label>
+                  <Label className="text-sm font-medium text-gray-600">{t('leave.request_modal.duration')}</Label>
                   <p className="text-sm font-medium">
-                    {calculateDays(leaveRequest.startDate, leaveRequest.endDate)} days
+                    {t('leave.request_modal.days', { count: calculateDays(leaveRequest.startDate, leaveRequest.endDate) })}
                   </p>
                 </div>
                 <div>
-                  <Label className="text-sm font-medium text-gray-600">Submitted On</Label>
+                  <Label className="text-sm font-medium text-gray-600">{t('leave.request_modal.submitted_on')}</Label>
                   <p className="text-sm">{formatDate(leaveRequest.createdAt)}</p>
                 </div>
                 <div className="md:col-span-2">
-                  <Label className="text-sm font-medium text-gray-600">Leave Period</Label>
+                  <Label className="text-sm font-medium text-gray-600">{t('leave.request_modal.leave_period')}</Label>
                   <p className="text-sm font-medium">
-                    {formatDate(leaveRequest.startDate)} to {formatDate(leaveRequest.endDate)}
+                    {t('leave.request_modal.period_to', { start: formatDate(leaveRequest.startDate), end: formatDate(leaveRequest.endDate) })}
                   </p>
                 </div>
                 <div className="md:col-span-2">
-                  <Label className="text-sm font-medium text-gray-600">Reason</Label>
+                  <Label className="text-sm font-medium text-gray-600">{t('leave.request_modal.reason')}</Label>
                   <p className="text-sm bg-gray-50 p-3 rounded-md">{leaveRequest.reason}</p>
                 </div>
                 {leaveRequest.attachmentUrl && (
                   <div className="md:col-span-2">
-                    <Label className="text-sm font-medium text-gray-600">Attachment</Label>
+                    <Label className="text-sm font-medium text-gray-600">{t('leave.request_modal.attachment')}</Label>
                     <p className="text-sm">
                       <a
                         href={leaveRequest.attachmentUrl}
@@ -375,7 +377,7 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
                         rel="noopener noreferrer"
                         className="text-primary underline"
                       >
-                        {leaveRequest.attachmentName || 'View attachment'}
+                        {leaveRequest.attachmentName || t('leave.request_modal.view_attachment')}
                       </a>
                     </p>
                   </div>
@@ -389,7 +391,7 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
                 <TrendingUp className="h-4 w-4" />
-                Approval Progress
+                {t('leave.request_modal.approval_progress')}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -409,11 +411,11 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
                     )}
                   </div>
                   <div className="flex-1">
-                    <h4 className="font-medium text-gray-900">Manager Approval</h4>
+                    <h4 className="font-medium text-gray-900">{t('leave.request_modal.manager_approval')}</h4>
                     <p className="text-sm text-gray-600">
                       {leaveRequest.status === 'MANAGER_APPROVED' || leaveRequest.status === 'HR_APPROVED' || leaveRequest.status === 'APPROVED' ? 
-                        `Approved by ${leaveRequest.managerApprover?.firstName || 'Manager'} ${leaveRequest.managerApprover?.lastName || ''}` :
-                        leaveRequest.status === 'PENDING' ? (hasAssignedManager ? 'Pending approval' : 'Skipped because no manager is assigned') : 'Not started'
+                        t('leave.request_modal.approved_by', { name: `${leaveRequest.managerApprover?.firstName || 'Manager'} ${leaveRequest.managerApprover?.lastName || ''}`.trim() }) :
+                        leaveRequest.status === 'PENDING' ? (hasAssignedManager ? t('leave.request_modal.pending_approval') : t('leave.request_modal.skipped_no_manager')) : t('leave.request_modal.not_started')
                       }
                     </p>
                     {leaveRequest.managerComments && (
@@ -436,11 +438,11 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
                     )}
                   </div>
                   <div className="flex-1">
-                    <h4 className="font-medium text-gray-900">HR Approval</h4>
+                    <h4 className="font-medium text-gray-900">{t('leave.request_modal.hr_approval')}</h4>
                     <p className="text-sm text-gray-600">
                       {leaveRequest.status === 'HR_APPROVED' || leaveRequest.status === 'APPROVED' ? 
-                        `Approved by ${leaveRequest.hrApprover?.firstName || 'HR'} ${leaveRequest.hrApprover?.lastName || ''}` :
-                        leaveRequest.status === 'MANAGER_APPROVED' || (!hasAssignedManager && leaveRequest.status === 'PENDING') ? 'Pending approval' : 'Waiting for manager approval'
+                        t('leave.request_modal.approved_by', { name: `${leaveRequest.hrApprover?.firstName || 'HR'} ${leaveRequest.hrApprover?.lastName || ''}`.trim() }) :
+                        leaveRequest.status === 'MANAGER_APPROVED' || (!hasAssignedManager && leaveRequest.status === 'PENDING') ? t('leave.request_modal.pending_approval') : t('leave.request_modal.waiting_manager')
                       }
                     </p>
                     {leaveRequest.hrComments && (
@@ -463,13 +465,13 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
                     )}
                   </div>
                   <div className="flex-1">
-                    <h4 className="font-medium text-gray-900">Admin Approval</h4>
+                    <h4 className="font-medium text-gray-900">{t('leave.request_modal.admin_approval')}</h4>
                     <p className="text-sm text-gray-600">
                       {leaveRequest.status === 'APPROVED' ? 
-                        `Approved by ${leaveRequest.adminApprover?.firstName || leaveRequest.hrApprover?.firstName || 'Approver'} ${leaveRequest.adminApprover?.lastName || leaveRequest.hrApprover?.lastName || ''}` :
+                        t('leave.request_modal.approved_by', { name: `${leaveRequest.adminApprover?.firstName || leaveRequest.hrApprover?.firstName || 'Approver'} ${leaveRequest.adminApprover?.lastName || leaveRequest.hrApprover?.lastName || ''}`.trim() }) :
                         leaveRequest.status === 'HR_APPROVED'
-                          ? (requiresAdminApproval ? 'Pending approval' : 'Optional post-approval step')
-                          : 'Waiting for previous approvals'
+                          ? (requiresAdminApproval ? t('leave.request_modal.pending_approval') : t('leave.request_modal.optional_admin'))
+                          : t('leave.request_modal.waiting_previous')
                       }
                     </p>
                     {leaveRequest.adminComments && (
@@ -484,13 +486,13 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
                   <p className="text-sm font-medium text-blue-800">
-                    <strong>Current Status:</strong> {
-                      leaveRequest.status === 'PENDING' ? (hasAssignedManager ? 'Waiting for Manager approval' : 'Waiting for HR approval') :
-                      leaveRequest.status === 'MANAGER_APPROVED' ? 'Waiting for HR approval' :
-                      leaveRequest.status === 'HR_APPROVED' ? (requiresAdminApproval ? 'Waiting for Admin approval' : 'Approved (HR final)') :
-                      leaveRequest.status === 'APPROVED' ? 'Fully approved' :
-                      leaveRequest.status === 'REJECTED' ? 'Rejected' :
-                      'Cancelled'
+                    <strong>{t('leave.request_modal.current_status')}</strong> {
+                      leaveRequest.status === 'PENDING' ? (hasAssignedManager ? t('leave.request_modal.waiting_manager_approval') : t('leave.request_modal.waiting_hr_approval')) :
+                      leaveRequest.status === 'MANAGER_APPROVED' ? t('leave.request_modal.waiting_hr_approval') :
+                      leaveRequest.status === 'HR_APPROVED' ? (requiresAdminApproval ? t('leave.request_modal.waiting_admin_approval') : t('leave.request_modal.approved_hr_final')) :
+                      leaveRequest.status === 'APPROVED' ? t('leave.request_modal.fully_approved') :
+                      leaveRequest.status === 'REJECTED' ? t('leave.panel.shared.rejected') :
+                      t('leave.panel.cancelled')
                     }
                   </p>
                 </div>
@@ -505,16 +507,16 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg">
                   <MessageSquare className="h-4 w-4" />
-                  Actions
+                  {t('leave.request_modal.actions')}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 {canApprove() && (
                   <div className="space-y-2">
-                    <Label htmlFor="approval-comments">Approval Comments (Optional)</Label>
+                    <Label htmlFor="approval-comments">{t('leave.request_modal.approval_comments')}</Label>
                     <Textarea
                       id="approval-comments"
-                      placeholder="Add any comments for the approval..."
+                      placeholder={t('leave.request_modal.approval_comments_placeholder')}
                       value={comments}
                       onChange={(e) => setComments(e.target.value)}
                       rows={3}
@@ -525,7 +527,7 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
                       className="bg-green-600 hover:bg-green-700"
                     >
                       <CheckCircle className="h-4 w-4 mr-2" />
-                      {isApproving ? 'Approving...' : 'Approve Leave Request'}
+                      {isApproving ? t('leave.request_modal.approving') : t('leave.request_modal.approve')}
                     </Button>
                   </div>
                 )}
@@ -533,10 +535,10 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
                 {canReject() && (
                   <div className="space-y-2">
                     <Separator />
-                    <Label htmlFor="rejection-reason">Rejection Reason *</Label>
+                    <Label htmlFor="rejection-reason">{t('leave.request_modal.rejection_reason')}</Label>
                     <Textarea
                       id="rejection-reason"
-                      placeholder="Please provide a reason for rejection..."
+                      placeholder={t('leave.request_modal.rejection_placeholder')}
                       value={rejectionReason}
                       onChange={(e) => setRejectionReason(e.target.value)}
                       rows={3}
@@ -548,7 +550,7 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
                       variant="destructive"
                     >
                       <XCircle className="h-4 w-4 mr-2" />
-                      {isRejecting ? 'Rejecting...' : 'Reject Leave Request'}
+                      {isRejecting ? t('leave.request_modal.rejecting') : t('leave.request_modal.reject')}
                     </Button>
                   </div>
                 )}

@@ -36,6 +36,8 @@ import {
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { cn } from "@/lib/utils"
+import { useTranslation } from "react-i18next"
+import i18n from "@/lib/i18n"
 
 interface Props {
   projectId: string
@@ -141,7 +143,7 @@ function normalizeTask(t: any, columns: KanbanColumn[], availableAssignees: { id
       }))
     : (t.assignedUserIds ?? []).map((id: string) => {
         const found = availableAssignees.find(a => a.id === id)
-        return { id, name: found ? found.name : "Unknown User" }
+        return { id, name: found ? found.name : i18n.t("projects.components.kanban.unknown_user") }
       })
 
   return {
@@ -170,6 +172,7 @@ function generateColumnId(name: string, existing: string[]): string {
 // ── Sub-components ────────────────────────────────────────────────────────────
 
 function KanbanCard({ task, onSelect, isDragging, isMoving, taskPriorities }: { task: any; onSelect: (t: any) => void; isDragging: boolean; isMoving: boolean; taskPriorities: TaskPriorityConfig[] }) {
+  const { t } = useTranslation()
   const { attributes, listeners, setNodeRef, transform, isDragging: cardDragging } = useDraggable({
     id: task.id,
     data: { type: "task", taskId: task.id, columnId: task.columnId },
@@ -191,7 +194,7 @@ function KanbanCard({ task, onSelect, isDragging, isMoving, taskPriorities }: { 
     >
       {isMoving && (
         <div className="flex items-center gap-1 mb-2 text-xs text-muted-foreground">
-          <Loader2 className="h-3 w-3 animate-spin" /> Moving…
+          <Loader2 className="h-3 w-3 animate-spin" /> {t("projects.components.kanban.moving")}
         </div>
       )}
       {task.tagsUi.length > 0 && (
@@ -227,7 +230,7 @@ function KanbanCard({ task, onSelect, isDragging, isMoving, taskPriorities }: { 
       <div className="mt-3 flex items-center justify-between">
         <div className="flex items-center gap-1.5">
           <Flag className="h-3 w-3" style={{ color: resolvePriorityColor(task.priority ?? "", taskPriorities) }} />
-          <span className="text-[11px] text-muted-foreground">{task.dueDateUi || "No due date"}</span>
+          <span className="text-[11px] text-muted-foreground">{task.dueDateUi || t("projects.components.kanban.no_due_date")}</span>
         </div>
         <div className="flex -space-x-1.5">
           {task.assigneesUi.slice(0, 2).map((a: any) => (
@@ -280,6 +283,7 @@ function SortableColumnWrapper({
   col, colColor, colTasks, Icon, canManageColumns, totalColumns,
   taskPriorities, onCreateTask, onDeleteColumn, onSelectTask, isDraggingTask, movingTaskId,
 }: SortableColumnProps) {
+  const { t } = useTranslation()
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: col.id,
     data: { type: "column", columnId: col.id },
@@ -331,7 +335,7 @@ function SortableColumnWrapper({
                   onClick={() => onDeleteColumn(col)}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  Delete column
+                  {t("projects.components.kanban.delete_column")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -357,7 +361,7 @@ function SortableColumnWrapper({
           type="button"
           onClick={() => onCreateTask(col.id)}
         >
-          <Plus className="h-3.5 w-3.5" /> Add task
+          <Plus className="h-3.5 w-3.5" /> {t("projects.components.kanban.add_task")}
         </button>
       </DroppableColumn>
     </div>
@@ -379,6 +383,7 @@ function AddColumnDialog({
   onAdd: (column: KanbanColumn) => void
   isSaving: boolean
 }) {
+  const { t } = useTranslation()
   const [name, setName] = useState("")
   const [color, setColor] = useState("blue")
 
@@ -396,14 +401,14 @@ function AddColumnDialog({
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose() }}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>Add Column</DialogTitle>
-          <DialogDescription>Create a new stage for this project's Kanban board.</DialogDescription>
+          <DialogTitle>{t("projects.components.kanban.add_column")}</DialogTitle>
+          <DialogDescription>{t("projects.components.kanban.add_column_desc")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 pt-1">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">Column Name *</label>
+            <label className="text-xs font-semibold text-foreground">{t("projects.components.kanban.column_name")} *</label>
             <Input
-              placeholder="e.g. QA, Staging, Blocked…"
+              placeholder={t("projects.components.kanban.column_name_placeholder")}
               value={name}
               onChange={(e) => setName(e.target.value.slice(0, 30))}
               onKeyDown={(e) => e.key === "Enter" && handleAdd()}
@@ -414,7 +419,7 @@ function AddColumnDialog({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">Color</label>
+            <label className="text-xs font-semibold text-foreground">{t("projects.components.kanban.color_label")}</label>
             <div className="flex flex-wrap gap-2">
               {COLOR_OPTIONS.map((c) => (
                 <button
@@ -437,7 +442,7 @@ function AddColumnDialog({
             <div className="flex items-center gap-2">
               <div className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: getColumnColor(color) }} />
               <span className="text-xs font-bold uppercase tracking-wider text-foreground">
-                {name.trim() || "Column Name"}
+                {name.trim() || t("projects.components.kanban.column_name_preview")}
               </span>
             </div>
             <div className="mt-2 h-[3px] w-full rounded-t-full" style={{ backgroundColor: getColumnColor(color) }} />
@@ -445,10 +450,10 @@ function AddColumnDialog({
 
           <div className="flex gap-2 pt-1">
             <Button variant="outline" className="flex-1" onClick={onClose} disabled={isSaving}>
-              Cancel
+              {t("projects.page.cancel")}
             </Button>
             <Button className="flex-1" onClick={handleAdd} disabled={!name.trim() || isSaving}>
-              {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add Column"}
+              {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : t("projects.components.kanban.add_column_btn")}
             </Button>
           </div>
         </div>
@@ -460,13 +465,21 @@ function AddColumnDialog({
 // ── Main Component ────────────────────────────────────────────────────────────
 
 export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees = [], kanbanColumns, taskPriorities = [], canManageColumns }: Props) {
+  const { t } = useTranslation()
   const { data: liveTasks = [] } = useProjectTasks(projectId)
   const sourceTasks = liveTasks.length > 0 ? liveTasks : tasks
 
-  const columns: KanbanColumn[] = useMemo(
-    () => (kanbanColumns.length > 0 ? [...kanbanColumns].sort((a, b) => a.position - b.position) : DEFAULT_COLUMNS),
-    [kanbanColumns],
-  )
+  const columns: KanbanColumn[] = useMemo(() => {
+    if (kanbanColumns.length > 0) {
+      return [...kanbanColumns].sort((a, b) => a.position - b.position)
+    }
+    return [
+      { id: "TODO", label: t("projects.components.kanban.default_todo"), color: "gray", position: 0 },
+      { id: "IN_PROGRESS", label: t("projects.components.kanban.default_in_progress"), color: "blue", position: 1 },
+      { id: "REVIEW", label: t("projects.components.kanban.default_review"), color: "yellow", position: 2 },
+      { id: "COMPLETED", label: t("projects.components.kanban.default_done"), color: "green", position: 3 },
+    ]
+  }, [kanbanColumns, t])
 
   const normalizedTasks = useMemo(() => sourceTasks.map((t) => normalizeTask(t, columns)), [sourceTasks, columns])
 
@@ -602,7 +615,7 @@ export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees =
                   className="flex flex-1 min-h-[120px] flex-col items-center justify-center gap-2 rounded-b-xl border border-dashed border-muted-foreground/25 bg-surface-sunken text-muted-foreground transition-colors hover:border-primary/40 hover:bg-accent/20 hover:text-primary p-6 md:p-0"
                 >
                   <Columns3 className="h-5 w-5" />
-                  <span className="text-xs font-medium">Add Column</span>
+                  <span className="text-xs font-medium">{t("projects.components.kanban.add_column")}</span>
                 </button>
               </div>
             )}

@@ -30,6 +30,7 @@ import { useUser } from "@/lib/stores/auth-store"
 import { useTenantFeatures } from "@/hooks/use-feature-flag"
 import { cn } from "@/lib/utils"
 import { useTranslation } from "react-i18next"
+import i18n from "@/lib/i18n"
 
 /** Mirrors `services/tenant-api/src/doc/publicJobsIntegration.ts` — API returns this inside `successResponse.data`. */
 export interface PublicJobsIntegrationEndpoint {
@@ -218,7 +219,7 @@ async function clipboardCopy(label: string, text: string) {
     await navigator.clipboard.writeText(text)
     toast.success(`${label} copied`)
   } catch {
-    toast.error("Could not copy to clipboard")
+    toast.error(i18n.t("jobs.api.docs.copy_failed"))
   }
 }
 
@@ -627,12 +628,12 @@ export function PublicJobsApiDocsView() {
     return (
       <Card className="border-destructive/40">
         <CardHeader>
-          <CardTitle className="text-lg">Could not load documentation</CardTitle>
+          <CardTitle className="text-lg">{t("jobs.api.docs.load_failed")}</CardTitle>
           <CardDescription>{errorMessage}</CardDescription>
         </CardHeader>
         <CardContent>
           <Button type="button" onClick={() => void load()}>
-            <RefreshCw className="mr-2 h-4 w-4" /> Try again
+            <RefreshCw className="mr-2 h-4 w-4" /> {t("jobs.api.docs.try_again")}
           </Button>
         </CardContent>
       </Card>
@@ -646,7 +647,7 @@ export function PublicJobsApiDocsView() {
       <div className="space-y-4">
         <Link href="/jobs">
           <Button variant="ghost" size="sm" className="-ml-3 h-auto py-1 text-muted-foreground">
-            <ArrowLeft className="mr-2 h-4 w-4" /> Back to jobs
+            <ArrowLeft className="mr-2 h-4 w-4" /> {t("jobs.api.docs.back")}
           </Button>
         </Link>
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -666,7 +667,7 @@ export function PublicJobsApiDocsView() {
             <div className="flex flex-wrap gap-2 pt-1">
               <Button type="button" variant="outline" size="sm" onClick={() => void load()} disabled={loadState === "loading"}>
                 <RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", loadState === "loading" && "animate-spin")} />
-                Refresh doc
+                {t("jobs.api.docs.refresh_doc")}
               </Button>
               <Button variant="outline" size="sm" asChild>
                 <Link href="/api/public/jobs/v1" target="_blank" rel="noreferrer">
