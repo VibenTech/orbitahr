@@ -231,8 +231,8 @@ export default function DevTestPage() {
               {attempts.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
                   <ClipboardCheck className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                  <p>No test attempts yet</p>
-                  <p className="text-sm">You'll see your test results here once you start taking tests</p>
+                  <p>{t("devTest.page.no_attempts")}</p>
+                  <p className="text-sm">{t("devTest.page.no_attempts_desc")}</p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -244,17 +244,17 @@ export default function DevTestPage() {
                           <span>{getStatusBadge(attempt.status)}</span>
                           {attempt.score !== undefined && (
                             <span className="flex items-center gap-1">
-                              Score: {attempt.score}%
+                              {t("devTest.page.score")} {attempt.score}%
                               {attempt.test.passingScore && (
                                 <span className={attempt.score >= attempt.test.passingScore ? 'text-green-600' : 'text-red-600'}>
-                                  ({attempt.score >= attempt.test.passingScore ? 'Passed' : 'Failed'})
+                                  ({attempt.score >= attempt.test.passingScore ? t("devTest.page.passed") : t("devTest.page.failed")})
                                 </span>
                               )}
                             </span>
                           )}
                           {attempt.completedAt && (
                             <span>
-                              Completed: {new Date(attempt.completedAt).toLocaleDateString()}
+                              {t("devTest.page.completed")} {new Date(attempt.completedAt).toLocaleDateString()}
                             </span>
                           )}
                         </div>
@@ -262,8 +262,8 @@ export default function DevTestPage() {
                       <Button size="sm" variant="outline" asChild className="w-full sm:w-auto">
                         <Link href={`/dev-test/attempts/${attempt.id}`}>
                           <Eye className="h-4 w-4 mr-2" />
-                          <span className="hidden sm:inline">View Details</span>
-                          <span className="sm:hidden">View</span>
+                          <span className="hidden sm:inline">{t("devTest.page.view_details")}</span>
+                          <span className="sm:hidden">{t("devTest.page.view")}</span>
                         </Link>
                       </Button>
                     </div>
@@ -278,21 +278,21 @@ export default function DevTestPage() {
           <TabsContent value="tests" className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>My Tests</CardTitle>
+                <CardTitle>{t("devTest.page.my_tests")}</CardTitle>
                 <CardDescription>
-                  Tests you have created and can manage
+                  {t("devTest.page.my_tests_desc")}
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 {tests.length === 0 ? (
                   <div className="text-center py-8 text-muted-foreground">
                     <ClipboardCheck className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                    <p>No tests created yet</p>
-                    <p className="text-sm">Create your first test to get started</p>
+                    <p>{t("devTest.page.no_tests")}</p>
+                    <p className="text-sm">{t("devTest.page.no_tests_desc")}</p>
                     <Button className="mt-4" asChild>
                       <Link href="/dev-test/create">
                         <Plus className="h-4 w-4 mr-2" />
-                        Create Test
+                        {t("devTest.page.create_test")}
                       </Link>
                     </Button>
                   </div>
@@ -313,22 +313,22 @@ export default function DevTestPage() {
                             </span>
                             <span className="flex items-center gap-1">
                               <Users className="h-4 w-4 flex-shrink-0" />
-                              {test._count.attempts} attempts
+                              {t("devTest.page.attempts_count", { count: test._count.attempts })}
                             </span>
-                            <span>Created: {new Date(test.createdAt).toLocaleDateString()}</span>
+                            <span>{t("devTest.page.created_at")} {new Date(test.createdAt).toLocaleDateString()}</span>
                           </div>
                         </div>
                         <div className="flex items-center gap-2 flex-shrink-0">
                           <Button size="sm" variant="outline" asChild className="flex-1 sm:flex-none">
                             <Link href={`/dev-test/${test.id}/edit`}>
-                              Edit
+                              {t("devTest.page.edit")}
                             </Link>
                           </Button>
                           <Button size="sm" variant="outline" asChild className="flex-1 sm:flex-none">
                             <Link href={`/dev-test/${test.id}`}>
                               <Eye className="h-4 w-4 mr-2" />
-                              <span className="hidden sm:inline">View</span>
-                              <span className="sm:hidden">View</span>
+                              <span className="hidden sm:inline">{t("devTest.page.view")}</span>
+                              <span className="sm:hidden">{t("devTest.page.view")}</span>
                             </Link>
                           </Button>
                         </div>
@@ -344,17 +344,17 @@ export default function DevTestPage() {
         <TabsContent value="attempts" className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>All My Attempts</CardTitle>
+              <CardTitle>{t("devTest.page.all_attempts")}</CardTitle>
               <CardDescription>
-                Complete history of your test attempts
+                {t("devTest.page.all_attempts_desc")}
               </CardDescription>
             </CardHeader>
             <CardContent>
               {attempts.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
                   <ClipboardCheck className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                  <p>No test attempts yet</p>
-                  <p className="text-sm">You'll see your test results here once you start taking tests</p>
+                  <p>{t("devTest.page.no_attempts")}</p>
+                  <p className="text-sm">{t("devTest.page.no_attempts_desc")}</p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -366,17 +366,17 @@ export default function DevTestPage() {
                           <span>{getStatusBadge(attempt.status)}</span>
                           {attempt.score !== undefined && (
                             <span className="flex items-center gap-1">
-                              Score: {attempt.score}%
+                              {t("devTest.page.score")} {attempt.score}%
                               {attempt.test.passingScore && (
                                 <span className={attempt.score >= attempt.test.passingScore ? 'text-green-600' : 'text-red-600'}>
-                                  ({attempt.score >= attempt.test.passingScore ? 'Passed' : 'Failed'})
+                                  ({attempt.score >= attempt.test.passingScore ? t("devTest.page.passed") : t("devTest.page.failed")})
                                 </span>
                               )}
                             </span>
                           )}
                           {attempt.completedAt && (
                             <span>
-                              Completed: {new Date(attempt.completedAt).toLocaleDateString()}
+                              {t("devTest.page.completed")} {new Date(attempt.completedAt).toLocaleDateString()}
                             </span>
                           )}
                         </div>
@@ -384,8 +384,8 @@ export default function DevTestPage() {
                       <Button size="sm" variant="outline" asChild className="w-full sm:w-auto">
                         <Link href={`/dev-test/attempts/${attempt.id}`}>
                           <Eye className="h-4 w-4 mr-2" />
-                          <span className="hidden sm:inline">View Details</span>
-                          <span className="sm:hidden">View</span>
+                          <span className="hidden sm:inline">{t("devTest.page.view_details")}</span>
+                          <span className="sm:hidden">{t("devTest.page.view")}</span>
                         </Link>
                       </Button>
                     </div>

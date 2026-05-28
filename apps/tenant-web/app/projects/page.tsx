@@ -49,6 +49,7 @@ import { apiClient, type Department } from "@/lib/api"
 import { toast } from "sonner"
 import { z } from "zod"
 import { LIMITS, requiredText, optionalText, optionalLongText } from "@/lib/validation/limits"
+import { useTranslation } from "react-i18next"
 
 const projectSchema = z.object({
   name: requiredText("Project name", LIMITS.NAME),
@@ -72,6 +73,7 @@ interface Project {
 }
 
 export default function ProjectsPage() {
+  const { t } = useTranslation()
   const user = useUser()
   const router = useRouter()
   const [searchQuery, setSearchQuery] = useState("")
@@ -112,11 +114,11 @@ export default function ProjectsPage() {
     try {
       const res = await apiClient.updateProject(id, { status: "ARCHIVED" })
       if (res.success) {
-        toast.success("Project archived")
+        toast.success(t("projects.page.toast_archived"))
         fetchProjects(statusFilter)
       }
     } catch {
-      toast.error("Failed to archive project")
+      toast.error(t("projects.page.toast_archive_failed"))
     }
   }
 
@@ -244,16 +246,16 @@ export default function ProjectsPage() {
         <>
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex-1 min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight wrap-break-word">Project Management</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight wrap-break-word">{t("projects.page.title")}</h1>
           <p className="text-muted-foreground text-sm sm:text-base wrap-break-word">
-            Manage your HRMS departments as project spaces and organize your work
+            {t("projects.page.subtitle")}
           </p>
         </div>
         {user && (user.role === "ADMIN" || user.role === "MANAGER") && (
           <div className="shrink-0">
             <Button onClick={() => setShowCreateProject(true)} size="sm">
               <Plus className="w-4 h-4 mr-2" />
-              New Project
+              {t("projects.page.new_project")}
             </Button>
           </div>
         )}
@@ -264,7 +266,7 @@ export default function ProjectsPage() {
         <div className="relative flex-1 min-w-0">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
           <Input
-            placeholder="Search spaces and projects..."
+            placeholder={t("projects.page.search_placeholder")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-10 w-full min-w-0"
@@ -279,9 +281,9 @@ export default function ProjectsPage() {
             <CardContent className="py-12">
               <div className="text-center space-y-2">
                 <Building2 className="w-8 h-8 mx-auto text-muted-foreground" />
-                <p className="text-base font-medium">No departments found</p>
+                <p className="text-base font-medium">{t("projects.page.no_departments")}</p>
                 <p className="text-sm text-muted-foreground">
-                  Add at least one department to start creating and organizing projects.
+                  {t("projects.page.no_departments_hint")}
                 </p>
               </div>
             </CardContent>
@@ -291,9 +293,9 @@ export default function ProjectsPage() {
             <CardContent className="py-12">
               <div className="text-center space-y-2">
                 <Search className="w-8 h-8 mx-auto text-muted-foreground" />
-                <p className="text-base font-medium">No matching spaces</p>
+                <p className="text-base font-medium">{t("projects.page.no_matching")}</p>
                 <p className="text-sm text-muted-foreground">
-                  Try a different search term to find a department.
+                  {t("projects.page.no_matching_hint")}
                 </p>
               </div>
             </CardContent>

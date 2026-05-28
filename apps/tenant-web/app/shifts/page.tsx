@@ -89,10 +89,10 @@ function ShiftsContent() {
       return r.data
     },
     onSuccess: () => {
-      toast.success("Shift saved")
+      toast.success(t("shifts.toast.saved"))
       void qc.invalidateQueries({ queryKey: ["work-shifts"] })
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(e.message || t("shifts.toast.saveFailed")),
   })
 
   const shiftByDate = useMemo(() => {

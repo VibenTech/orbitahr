@@ -62,6 +62,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { useTranslation } from "react-i18next"
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -100,12 +101,12 @@ const DEFAULT_FORM: AnnouncementFormData = {
 }
 
 const TARGET_ROLE_OPTIONS = [
-  { value: "ALL", label: "All roles" },
-  { value: "ADMIN", label: "Admin" },
-  { value: "HR", label: "HR" },
-  { value: "MANAGER", label: "Manager" },
-  { value: "EMPLOYEE", label: "Employee" },
-]
+  { value: "ALL", labelKey: "announcements.roles.all" },
+  { value: "ADMIN", labelKey: "announcements.roles.admin" },
+  { value: "HR", labelKey: "announcements.roles.hr" },
+  { value: "MANAGER", labelKey: "announcements.roles.manager" },
+  { value: "EMPLOYEE", labelKey: "announcements.roles.employee" },
+] as const
 
 // ── Skeleton cards ────────────────────────────────────────────────────────────
 
@@ -144,13 +145,15 @@ interface AnnouncementCardProps {
 }
 
 function AnnouncementCard({ announcement, canManage, onEdit, onDelete }: AnnouncementCardProps) {
+  const { t } = useTranslation()
   const { id, title, content, isPinned, targetRole, expiresAt, createdAt, createdBy } = announcement
 
   const relativeTime = formatDistanceToNow(new Date(createdAt), { addSuffix: true })
   const expiry = expiresAt ? new Date(expiresAt) : null
   const isExpired = expiry ? expiry < new Date() : false
 
-  const roleLabel = TARGET_ROLE_OPTIONS.find((o) => o.value === targetRole)?.label
+  const roleOption = TARGET_ROLE_OPTIONS.find((o) => o.value === targetRole)
+  const roleLabel = roleOption ? t(roleOption.labelKey) : targetRole
 
   return (
     <Card className={isPinned ? "border-primary/40 bg-primary/[0.02]" : ""}>
@@ -161,7 +164,7 @@ function AnnouncementCard({ announcement, canManage, onEdit, onDelete }: Announc
               {isPinned && (
                 <Badge variant="secondary" className="gap-1 text-xs shrink-0">
                   <Pin className="h-3 w-3" />
-                  Pinned
+                  {t("announcements.pinned")}
                 </Badge>
               )}
               <h3 className="font-semibold text-base leading-tight line-clamp-2 text-foreground">
@@ -185,7 +188,7 @@ function AnnouncementCard({ announcement, canManage, onEdit, onDelete }: Announc
                     className={`flex items-center gap-1 ${isExpired ? "text-destructive" : "text-muted-foreground"}`}
                   >
                     <CalendarClock className="h-3 w-3" />
-                    {isExpired ? "Expired" : `Expires ${expiry.toLocaleDateString()}`}
+                    {isExpired ? t("announcements.expired") : t("announcements.expires", { date: expiry.toLocaleDateString() })}
                   </span>
                 </>
               )}
@@ -199,7 +202,7 @@ function AnnouncementCard({ announcement, canManage, onEdit, onDelete }: Announc
                 size="icon"
                 className="h-7 w-7 text-muted-foreground hover:text-foreground"
                 onClick={() => onEdit(announcement)}
-                title="Edit"
+                title={t("common.edit")}
               >
                 <Pencil className="h-3.5 w-3.5" />
               </Button>
@@ -208,7 +211,7 @@ function AnnouncementCard({ announcement, canManage, onEdit, onDelete }: Announc
                 size="icon"
                 className="h-7 w-7 text-muted-foreground hover:text-destructive"
                 onClick={() => onDelete(id)}
-                title="Delete"
+                title={t("common.delete")}
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
@@ -249,6 +252,7 @@ interface AnnouncementSheetProps {
 }
 
 function AnnouncementSheet({ open, onClose, editing, onSuccess }: AnnouncementSheetProps) {
+  const { t } = useTranslation()
   const [form, setForm] = useState<AnnouncementFormData>(() =>
     editing
       ? {
@@ -304,12 +308,12 @@ function AnnouncementSheet({ open, onClose, editing, onSuccess }: AnnouncementSh
         expiresAt: data.expiresAt ? new Date(data.expiresAt).toISOString() : null,
       }),
     onSuccess: () => {
-      toast.success("Announcement created")
+      toast.success(t("announcements.created"))
       onSuccess()
       onClose()
     },
     onError: (err: Error) => {
-      toast.error(err.message ?? "Failed to create announcement")
+      toast.error(err.message ?? t("announcements.createFailed"))
     },
   })
 
@@ -323,12 +327,12 @@ function AnnouncementSheet({ open, onClose, editing, onSuccess }: AnnouncementSh
         expiresAt: data.expiresAt ? new Date(data.expiresAt).toISOString() : null,
       }),
     onSuccess: () => {
-      toast.success("Announcement updated")
+      toast.success(t("announcements.updated"))
       onSuccess()
       onClose()
     },
     onError: (err: Error) => {
-      toast.error(err.message ?? "Failed to update announcement")
+      toast.error(err.message ?? t("announcements.updateFailed"))
     },
   })
 
@@ -352,11 +356,9 @@ function AnnouncementSheet({ open, onClose, editing, onSuccess }: AnnouncementSh
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent className="sm:max-w-[480px] flex flex-col p-0 gap-0">
         <SheetHeader className="px-6 py-5 border-b shrink-0">
-          <SheetTitle>{editing ? "Edit Announcement" : "New Announcement"}</SheetTitle>
+          <SheetTitle>{editing ? t("announcements.sheetEdit") : t("announcements.sheetNew")}</SheetTitle>
           <SheetDescription>
-            {editing
-              ? "Update the announcement details below."
-              : "Create a new company-wide announcement."}
+            {editing ? t("announcements.sheetEditDesc") : t("announcements.sheetNewDesc")}
           </SheetDescription>
         </SheetHeader>
 
@@ -365,11 +367,11 @@ function AnnouncementSheet({ open, onClose, editing, onSuccess }: AnnouncementSh
             {/* Title */}
             <div className="space-y-2">
               <Label htmlFor="ann-title">
-                Title <span className="text-destructive">*</span>
+                {t("announcements.fieldTitle")} <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="ann-title"
-                placeholder="Announcement title"
+                placeholder={t("announcements.titlePlaceholder")}
                 value={form.title}
                 onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
                 disabled={isPending}
@@ -379,11 +381,11 @@ function AnnouncementSheet({ open, onClose, editing, onSuccess }: AnnouncementSh
             {/* Content */}
             <div className="space-y-2">
               <Label htmlFor="ann-content">
-                Content <span className="text-destructive">*</span>
+                {t("announcements.fieldContent")} <span className="text-destructive">*</span>
               </Label>
               <Textarea
                 id="ann-content"
-                placeholder="Write your announcement here…"
+                placeholder={t("announcements.contentPlaceholder")}
                 rows={6}
                 className="resize-none"
                 value={form.content}
@@ -394,7 +396,7 @@ function AnnouncementSheet({ open, onClose, editing, onSuccess }: AnnouncementSh
 
             {/* Target role */}
             <div className="space-y-2">
-              <Label htmlFor="ann-role">Target audience</Label>
+              <Label htmlFor="ann-role">{t("announcements.targetAudience")}</Label>
               <Select
                 value={form.targetRole ?? "ALL"}
                 onValueChange={(v) =>
@@ -408,7 +410,7 @@ function AnnouncementSheet({ open, onClose, editing, onSuccess }: AnnouncementSh
                 <SelectContent>
                   {TARGET_ROLE_OPTIONS.map((o) => (
                     <SelectItem key={o.value} value={o.value}>
-                      {o.label}
+                      {t(o.labelKey)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -417,7 +419,7 @@ function AnnouncementSheet({ open, onClose, editing, onSuccess }: AnnouncementSh
 
             {/* Expiry date */}
             <div className="space-y-2">
-              <Label htmlFor="ann-expiry">Expires on <span className="text-muted-foreground font-normal">(optional)</span></Label>
+              <Label htmlFor="ann-expiry">{t("announcements.expiresOn")} <span className="text-muted-foreground font-normal">{t("announcements.optional")}</span></Label>
               <Input
                 id="ann-expiry"
                 type="date"
@@ -437,10 +439,10 @@ function AnnouncementSheet({ open, onClose, editing, onSuccess }: AnnouncementSh
             <div className="flex items-center justify-between rounded-lg border bg-muted/30 px-4 py-3.5 gap-4">
               <div className="min-w-0">
                 <Label htmlFor="ann-pinned" className="cursor-pointer font-medium text-sm">
-                  Pin announcement
+                  {t("announcements.pinLabel")}
                 </Label>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Pinned announcements appear at the top
+                  {t("announcements.pinHelp")}
                 </p>
               </div>
               <Switch
@@ -456,16 +458,16 @@ function AnnouncementSheet({ open, onClose, editing, onSuccess }: AnnouncementSh
           {/* Actions */}
           <div className="flex gap-3 px-6 py-4 border-t bg-background shrink-0">
             <Button type="button" variant="outline" className="flex-1" onClick={onClose} disabled={isPending}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button type="submit" className="flex-1" disabled={isPending}>
               {isPending
                 ? editing
-                  ? "Saving…"
-                  : "Creating…"
+                  ? t("announcements.saving")
+                  : t("announcements.creating")
                 : editing
-                ? "Save changes"
-                : "Create announcement"}
+                ? t("common.save_changes")
+                : t("announcements.create")}
             </Button>
           </div>
         </form>
@@ -477,6 +479,7 @@ function AnnouncementSheet({ open, onClose, editing, onSuccess }: AnnouncementSh
 // ── Main content ──────────────────────────────────────────────────────────────
 
 function AnnouncementsContent() {
+  const { t } = useTranslation()
   const user = useUser()
   const queryClient = useQueryClient()
   const canManage = user?.role === "ADMIN" || user?.role === "HR"
@@ -493,12 +496,12 @@ function AnnouncementsContent() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiClient.deleteAnnouncement(id),
     onSuccess: () => {
-      toast.success("Announcement deleted")
+      toast.success(t("announcements.deleted"))
       void queryClient.invalidateQueries({ queryKey: ["announcements"] })
       setDeleteId(null)
     },
     onError: (err: Error) => {
-      toast.error(err.message ?? "Failed to delete announcement")
+      toast.error(err.message ?? t("announcements.deleteFailed"))
     },
   })
 
@@ -537,16 +540,16 @@ function AnnouncementsContent() {
         <div>
           <div className="flex items-center gap-2">
             <Megaphone className="h-5 w-5 text-primary" />
-            <h1 className="text-xl font-semibold tracking-tight">Announcements</h1>
+            <h1 className="text-xl font-semibold tracking-tight">{t("announcements.title")}</h1>
           </div>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Company-wide notices and updates
+            {t("announcements.subtitle")}
           </p>
         </div>
         {canManage && (
           <Button onClick={handleNewAnnouncement} className="gap-2 shrink-0">
             <Plus className="h-4 w-4" />
-            New Announcement
+            {t("announcements.new")}
           </Button>
         )}
       </div>
@@ -564,17 +567,15 @@ function AnnouncementsContent() {
             <Bell className="h-8 w-8 text-muted-foreground" />
           </div>
           <div>
-            <p className="font-semibold text-lg">No announcements yet</p>
+            <p className="font-semibold text-lg">{t("announcements.emptyTitle")}</p>
             <p className="text-sm text-muted-foreground mt-1">
-              {canManage
-                ? "Create the first announcement to keep your team informed."
-                : "Check back later for company updates."}
+              {canManage ? t("announcements.emptyManage") : t("announcements.emptyView")}
             </p>
           </div>
           {canManage && (
             <Button onClick={handleNewAnnouncement} className="gap-2 mt-2">
               <Plus className="h-4 w-4" />
-              New Announcement
+              {t("announcements.new")}
             </Button>
           )}
         </div>
@@ -604,19 +605,19 @@ function AnnouncementsContent() {
       <AlertDialog open={!!deleteId} onOpenChange={(open) => { if (!open) setDeleteId(null) }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete announcement?</AlertDialogTitle>
+            <AlertDialogTitle>{t("announcements.deleteTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. The announcement will be permanently removed.
+              {t("announcements.deleteDesc")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => deleteId && deleteMutation.mutate(deleteId)}
               disabled={deleteMutation.isPending}
             >
-              {deleteMutation.isPending ? "Deleting…" : "Delete"}
+              {deleteMutation.isPending ? t("announcements.deleting") : t("common.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

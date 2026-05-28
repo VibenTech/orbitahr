@@ -9,7 +9,6 @@ import { HRLeavePanel } from "@/components/leave/hr-leave-panel"
 import { EmployeeLeavePanel } from "@/components/leave/employee-leave-panel"
 import { LeaveTeamCalendar } from "@/components/leave/leave-team-calendar"
 import { ListPageSkeleton } from "@/components/ui/skeletons"
-
 function LeaveContent() {
   const user = useUser()
 

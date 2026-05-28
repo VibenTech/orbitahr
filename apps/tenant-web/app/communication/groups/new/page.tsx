@@ -13,12 +13,14 @@ import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { ArrowLeft, Hash, Search, Users, Check } from "lucide-react"
 import { useEmployees } from "@/lib/hooks/use-employees"
+import { useTranslation } from "react-i18next"
 
 function initials(name: string) {
   return name.split(" ").filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase()
 }
 
 export default function NewGroupPage() {
+  const { t } = useTranslation()
   const user = useUser()
   const router = useRouter()
   const [name, setName] = useState("")
@@ -36,8 +38,8 @@ export default function NewGroupPage() {
           <div className="h-16 w-16 rounded-2xl bg-muted border border-border flex items-center justify-center mx-auto">
             <Users className="h-7 w-7 text-muted-foreground" />
           </div>
-          <p className="text-sm text-muted-foreground">Only administrators and managers can create groups.</p>
-          <Button variant="ghost" asChild><Link href="/communication">← Back</Link></Button>
+          <p className="text-sm text-muted-foreground">{t("communication.groups.new.access_denied")}</p>
+          <Button variant="ghost" asChild><Link href="/communication">{t("communication.groups.new.back")}</Link></Button>
         </div>
       </div>
     )
@@ -60,9 +62,9 @@ export default function NewGroupPage() {
       .then((r) => {
         if (r.success && r.data && typeof r.data === "object" && "id" in r.data) {
           router.push(`/communication/groups/${(r.data as { id: string }).id}`)
-        } else setErr(r.message || "Could not create group")
+        } else setErr(r.message || t("communication.groups.new.create_failed"))
       })
-      .catch(() => setErr("Could not create group"))
+      .catch(() => setErr(t("communication.groups.new.create_failed")))
       .finally(() => setBusy(false))
   }
 
@@ -79,8 +81,8 @@ export default function NewGroupPage() {
               <Hash className="h-4 w-4 text-primary" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-foreground leading-tight">Create a channel</p>
-              <p className="text-xs text-muted-foreground">Channels are where teams communicate</p>
+              <p className="text-sm font-semibold text-foreground leading-tight">{t("communication.groups.new.header_title")}</p>
+              <p className="text-xs text-muted-foreground">{t("communication.groups.new.header_subtitle")}</p>
             </div>
           </div>
         </header>
@@ -90,35 +92,35 @@ export default function NewGroupPage() {
             <div className="rounded-lg bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">{err}</div>
           )}
           <div className="space-y-2">
-            <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">Channel name</Label>
+            <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">{t("communication.groups.new.channel_name_label")}</Label>
             <div className="relative">
               <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">#</span>
               <Input
                 id="new-group-name"
                 value={name}
                 onChange={(e) => setName(e.target.value.replace(/\s+/g, "-").toLowerCase())}
-                placeholder="e.g. engineering-announcements"
+                placeholder={t("communication.groups.new.name_placeholder")}
                 className="pl-7"
               />
             </div>
           </div>
           <div className="space-y-2">
             <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">
-              Description <span className="text-muted-foreground/60 normal-case font-normal">(optional)</span>
+              {t("communication.groups.new.description_optional")}
             </Label>
             <Input
               id="new-group-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="What's this channel about?"
+              placeholder={t("communication.groups.new.description_placeholder")}
             />
           </div>
           <div className="flex items-center gap-3 pt-2">
             <Button onClick={onCreate} disabled={busy || !name.trim()} className="gap-2">
               <Hash className="h-4 w-4" />
-              {busy ? "Creating…" : "Create channel"}
+              {busy ? t("communication.groups.new.creating") : t("communication.groups.new.create")}
             </Button>
-            <Button variant="ghost" asChild><Link href="/communication">Cancel</Link></Button>
+            <Button variant="ghost" asChild><Link href="/communication">{t("communication.groups.new.cancel")}</Link></Button>
           </div>
         </div>
       </div>
@@ -128,17 +130,17 @@ export default function NewGroupPage() {
         <div className="px-4 pt-5 pb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Users className="h-4 w-4 text-primary" />
-            <span className="text-sm font-semibold text-foreground">Add members</span>
+            <span className="text-sm font-semibold text-foreground">{t("communication.groups.new.members")}</span>
           </div>
           {selectedCount > 0 && (
-            <Badge className="bg-primary text-primary-foreground text-[10px] px-2">{selectedCount} selected</Badge>
+            <Badge className="bg-primary text-primary-foreground text-[10px] px-2">{t("communication.groups.new.selected_count", { count: selectedCount })}</Badge>
           )}
         </div>
         <div className="px-3 pb-3">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <input
-              placeholder="Search teammates…"
+              placeholder={t("communication.groups.new.search_teammates")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full h-8 rounded-lg bg-background border border-border pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
@@ -147,7 +149,7 @@ export default function NewGroupPage() {
         </div>
         <div className="flex-1 overflow-y-auto px-3 pb-4">
           {filteredEmployees.length === 0 ? (
-            <p className="text-center text-sm text-muted-foreground py-8">No teammates found</p>
+            <p className="text-center text-sm text-muted-foreground py-8">{t("communication.groups.new.no_teammates")}</p>
           ) : (
             <div className="space-y-0.5">
               {filteredEmployees.map((e: any) => {

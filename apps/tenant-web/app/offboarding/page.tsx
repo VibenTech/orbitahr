@@ -44,6 +44,7 @@ import {
   FileText,
 } from "lucide-react"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
+import { useTranslation } from "react-i18next"
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -80,12 +81,34 @@ interface OffboardingProcess {
 // ── Constants ──────────────────────────────────────────────────────────────────
 
 const REASONS = [
-  { value: "RESIGNATION", label: "Resignation" },
-  { value: "TERMINATION", label: "Termination" },
-  { value: "RETIREMENT", label: "Retirement" },
-  { value: "END_OF_CONTRACT", label: "End of Contract" },
-  { value: "OTHER", label: "Other" },
-]
+  { value: "RESIGNATION", labelKey: "offboarding.reasons.resignation" },
+  { value: "TERMINATION", labelKey: "offboarding.reasons.termination" },
+  { value: "RETIREMENT", labelKey: "offboarding.reasons.retirement" },
+  { value: "END_OF_CONTRACT", labelKey: "offboarding.reasons.endOfContract" },
+  { value: "OTHER", labelKey: "offboarding.reasons.other" },
+] as const
+
+const EXIT_QUESTION_KEYS = ["q0", "q1", "q2", "q3", "q4"] as const
+const EXIT_QUESTIONS_EN = [
+  "What was your primary reason for leaving?",
+  "What did you enjoy most about working here?",
+  "What could have been improved during your time here?",
+  "How would you rate the management and leadership?",
+  "Would you recommend this company to others?",
+] as const
+
+const RATING_LABEL_KEYS = [
+  "offboarding.ratingPoor",
+  "offboarding.ratingFair",
+  "offboarding.ratingAverage",
+  "offboarding.ratingGood",
+  "offboarding.ratingExcellent",
+] as const
+
+function reasonLabel(value: string | undefined, t: (key: string) => string) {
+  const match = REASONS.find((r) => r.value === value)
+  return match ? t(match.labelKey) : value?.replace(/_/g, " ") ?? ""
+}
 
 const CATEGORY_COLORS: Record<string, string> = {
   IT: "bg-blue-100 text-blue-800 border-blue-200",
@@ -100,14 +123,6 @@ const STATUS_COLORS: Record<string, string> = {
   COMPLETED: "bg-green-100 text-green-800 border-green-200",
   CANCELLED: "bg-muted text-muted-foreground border-border",
 }
-
-const EXIT_QUESTIONS = [
-  "What was your primary reason for leaving?",
-  "What did you enjoy most about working here?",
-  "What could have been improved during your time here?",
-  "How would you rate the management and leadership?",
-  "Would you recommend this company to others?",
-]
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
@@ -130,6 +145,7 @@ function ProcessDetail({
   isHrAdmin: boolean
   canEditExitInterview: boolean
 }) {
+  const { t } = useTranslation()
   const [exitOpen, setExitOpen] = useState(false)
   const [exitResponses, setExitResponses] = useState<Record<string, string>>({})
   const [exitRating, setExitRating] = useState<string>("")
@@ -163,14 +179,14 @@ function ProcessDetail({
         rating: ratingOut,
       })
       if (r.success) {
-        toast.success("Exit interview saved")
+        toast.success(t("offboarding.toast.exitSaved"))
         setExitOpen(false)
         onExitInterviewSaved(process.id)
       } else {
-        toast.error(r.message || "Failed to save exit interview")
+        toast.error(r.message || t("offboarding.toast.exitSaveFailed"))
       }
     } catch {
-      toast.error("Failed to save exit interview")
+      toast.error(t("offboarding.toast.exitSaveFailed"))
     } finally {
       setSubmittingExit(false)
     }
@@ -189,19 +205,19 @@ function ProcessDetail({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-semibold text-lg">
-            {process.employee?.firstName || "Unknown"} {process.employee?.lastName || "Employee"}
+            {process.employee?.firstName || t("offboarding.unknown")} {process.employee?.lastName || t("offboarding.employee")}
           </h3>
           <p className="text-sm text-muted-foreground">
-            {process.employee?.email || "No email"}
+            {process.employee?.email || t("offboarding.noEmail")}
             {process.employee?.department && ` · ${process.employee.department.name}`}
           </p>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Last working day: <span className="font-medium text-foreground">{process.lastWorkingDate ? fmtDate(process.lastWorkingDate) : "N/A"}</span>
+            {t("offboarding.lastWorkingDay")} <span className="font-medium text-foreground">{process.lastWorkingDate ? fmtDate(process.lastWorkingDate) : "N/A"}</span>
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Badge className={`border text-xs ${STATUS_COLORS[process.status ?? ""] ?? "bg-muted text-muted-foreground"}`}>
-            {(process.status ?? "UNKNOWN").replace(/_/g, " ")}
+            {t(`common.status.${process.status.toLowerCase()}`)}
           </Badge>
           {isHrAdmin && process.status === "IN_PROGRESS" && (
             <Button
@@ -209,7 +225,7 @@ function ProcessDetail({
               variant="outline"
               onClick={() => onStatusChange(process.id, "COMPLETED")}
             >
-              Mark Complete
+              {t("offboarding.markComplete")}
             </Button>
           )}
         </div>
@@ -218,8 +234,8 @@ function ProcessDetail({
       {/* Progress */}
       <div className="space-y-1">
         <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">Checklist progress</span>
-          <span className="font-medium">{completedCount}/{totalCount} tasks</span>
+          <span className="text-muted-foreground">{t("offboarding.checklistProgress")}</span>
+          <span className="font-medium">{t("offboarding.tasksCount", { completed: completedCount, total: totalCount })}</span>
         </div>
         <div className="h-2 rounded-full bg-muted overflow-hidden">
           <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${progressPct}%` }} />
@@ -262,26 +278,26 @@ function ProcessDetail({
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <FileText className="h-4 w-4 text-muted-foreground" />
-            <span className="text-sm font-medium">Exit Interview</span>
+            <span className="text-sm font-medium">{t("offboarding.exitInterview")}</span>
           </div>
           {canEditExitInterview && (
             <Button size="sm" variant="outline" onClick={() => setExitOpen(true)}>
-              {process.exitInterview ? "Edit" : "Conduct"}
+              {process.exitInterview ? t("offboarding.edit") : t("offboarding.conduct")}
             </Button>
           )}
         </div>
         {process.exitInterview ? (
           <div className="text-sm text-muted-foreground space-y-1">
             {process.exitInterview.rating && (
-              <p>Overall rating: <span className="font-medium text-foreground">{process.exitInterview.rating}/5</span></p>
+              <p>{t("offboarding.overallRating")} <span className="font-medium text-foreground">{process.exitInterview.rating}/5</span></p>
             )}
             {process.exitInterview.conductedAt && (
-              <p>Conducted: {fmtDate(process.exitInterview.conductedAt)}</p>
+              <p>{t("offboarding.conducted")} {fmtDate(process.exitInterview.conductedAt)}</p>
             )}
-            <p>{Object.keys(process.exitInterview.responses ?? {}).length} responses recorded</p>
+            <p>{t("offboarding.responsesRecorded", { count: Object.keys(process.exitInterview.responses ?? {}).length })}</p>
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">Not yet conducted</p>
+          <p className="text-sm text-muted-foreground">{t("offboarding.notConducted")}</p>
         )}
       </div>
 
@@ -289,31 +305,31 @@ function ProcessDetail({
       <Sheet open={exitOpen} onOpenChange={setExitOpen}>
         <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-lg">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>Exit Interview</SheetTitle>
-            <SheetDescription>Record responses and an overall rating for this exit interview.</SheetDescription>
+            <SheetTitle>{t("offboarding.exitSheetTitle")}</SheetTitle>
+            <SheetDescription>{t("offboarding.exitSheetDesc")}</SheetDescription>
           </SheetHeader>
           <form onSubmit={handleExitSubmit} className="flex flex-1 flex-col overflow-hidden">
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-              {EXIT_QUESTIONS.map((q, i) => (
-                <div key={i} className="space-y-1.5">
-                  <Label className="text-sm">{q}</Label>
+              {EXIT_QUESTIONS_EN.map((q, i) => (
+                <div key={q} className="space-y-1.5">
+                  <Label className="text-sm">{t(`offboarding.exitQuestions.${EXIT_QUESTION_KEYS[i]}`)}</Label>
                   <Textarea
                     rows={2}
                     value={exitResponses[q] ?? ""}
                     onChange={(e) => setExitResponses((prev) => ({ ...prev, [q]: e.target.value }))}
-                    placeholder="Employee's response…"
+                    placeholder={t("offboarding.responsePlaceholder")}
                   />
                 </div>
               ))}
               <div className="space-y-1.5">
-                <Label>Overall rating (1–5)</Label>
+                <Label>{t("offboarding.overallRatingLabel")}</Label>
                 <Select value={exitRating} onValueChange={setExitRating}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Select rating" />
+                    <SelectValue placeholder={t("offboarding.selectRating")} />
                   </SelectTrigger>
                   <SelectContent>
                     {[1, 2, 3, 4, 5].map((v) => (
-                      <SelectItem key={v} value={String(v)}>{v} – {["Poor", "Fair", "Average", "Good", "Excellent"][v - 1]}</SelectItem>
+                      <SelectItem key={v} value={String(v)}>{v} – {t(RATING_LABEL_KEYS[v - 1])}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -321,10 +337,10 @@ function ProcessDetail({
             </div>
             <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
               <Button type="button" variant="outline" className="flex-1" onClick={() => setExitOpen(false)}>
-                Cancel
+                {t("common.cancel")}
               </Button>
               <Button type="submit" className="flex-1" disabled={submittingExit}>
-                {submittingExit ? "Saving…" : "Save interview"}
+                {submittingExit ? t("offboarding.saving") : t("offboarding.saveInterview")}
               </Button>
             </div>
           </form>
@@ -337,6 +353,7 @@ function ProcessDetail({
 // ── Main component ─────────────────────────────────────────────────────────────
 
 function OffboardingContent() {
+  const { t } = useTranslation()
   const user = useUser()
   const isHrAdmin = user?.role === "ADMIN" || user?.role === "HR"
   const isManager = user?.role === "MANAGER"
@@ -356,9 +373,9 @@ function OffboardingContent() {
     try {
       const r = await apiClient.listOffboardingProcesses()
       if (r.success) setProcesses(Array.isArray(r.data) ? r.data as OffboardingProcess[] : [])
-      else toast.error(r.message || "Could not load offboarding data")
+      else toast.error(r.message || t("offboarding.toast.loadFailed"))
     } catch {
-      toast.error("Could not load offboarding data")
+      toast.error(t("offboarding.toast.loadFailed"))
     } finally {
       setLoading(false)
     }
@@ -391,16 +408,16 @@ function OffboardingContent() {
     try {
       const r = await apiClient.initiateOffboarding({ ...form, notes: form.notes || undefined })
       if (r.success) {
-        toast.success("Offboarding initiated")
+        toast.success(t("offboarding.toast.initiated"))
         setNewOpen(false)
         setForm({ userId: "", reason: "", lastWorkingDate: "", notes: "" })
         await load()
         setSelectedId((r.data as any).id)
       } else {
-        toast.error(r.message || "Failed to initiate offboarding")
+        toast.error(r.message || t("offboarding.toast.initiateFailed"))
       }
     } catch {
-      toast.error("Failed to initiate offboarding")
+      toast.error(t("offboarding.toast.initiateFailed"))
     } finally {
       setSubmitting(false)
     }
@@ -420,7 +437,7 @@ function OffboardingContent() {
         )
       }
     } catch {
-      toast.error("Failed to update task")
+      toast.error(t("offboarding.toast.taskFailed"))
     }
   }
 
@@ -428,11 +445,11 @@ function OffboardingContent() {
     try {
       const r = await apiClient.updateOffboardingStatus(id, status)
       if (r.success) {
-        toast.success("Status updated")
+        toast.success(t("offboarding.toast.statusUpdated"))
         await load()
       }
     } catch {
-      toast.error("Failed to update status")
+      toast.error(t("offboarding.toast.statusFailed"))
     }
   }
 
@@ -455,20 +472,20 @@ function OffboardingContent() {
         <div>
           <div className="flex items-center gap-2">
             <UserX className="h-5 w-5 text-primary" />
-            <h1 className="text-xl font-semibold">Offboarding</h1>
+            <h1 className="text-xl font-semibold">{t("offboarding.title")}</h1>
           </div>
           <p className="text-sm text-muted-foreground mt-0.5">
             {isHrAdmin
-              ? "Manage employee exit processes, checklists, and exit interviews."
+              ? t("offboarding.subtitleHr")
               : isManager
-                ? "View exit processes and checklists for your direct reports."
-                : "Your exit process, checklist, and exit interview."}
+                ? t("offboarding.subtitleManager")
+                : t("offboarding.subtitleEmployee")}
           </p>
         </div>
         {isHrAdmin && (
           <Button onClick={() => setNewOpen(true)}>
             <Plus className="h-4 w-4 mr-2" />
-            Initiate
+            {t("offboarding.initiate")}
           </Button>
         )}
       </div>
@@ -476,19 +493,13 @@ function OffboardingContent() {
       {processes.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border rounded-xl text-center">
           <UserX className="h-10 w-10 text-muted-foreground/30 mb-3" />
-          <p className="text-sm font-medium text-muted-foreground">No offboarding processes</p>
+          <p className="text-sm font-medium text-muted-foreground">{t("offboarding.emptyTitle")}</p>
           {isHrAdmin ? (
-            <p className="text-xs text-muted-foreground mt-1">
-              Initiate an offboarding when an employee departs.
-            </p>
+            <p className="text-xs text-muted-foreground mt-1">{t("offboarding.emptyHr")}</p>
           ) : isManager ? (
-            <p className="text-xs text-muted-foreground mt-1">
-              None of your direct reports have an active offboarding process.
-            </p>
+            <p className="text-xs text-muted-foreground mt-1">{t("offboarding.emptyManager")}</p>
           ) : (
-            <p className="text-xs text-muted-foreground mt-1">
-              You do not have an active exit process. If you are leaving the company, HR will open one for you.
-            </p>
+            <p className="text-xs text-muted-foreground mt-1">{t("offboarding.emptyEmployee")}</p>
           )}
         </div>
       ) : (
@@ -509,10 +520,10 @@ function OffboardingContent() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-medium truncate">
-                        {p.employee?.firstName || "Unknown"} {p.employee?.lastName || "Employee"}
+                        {p.employee?.firstName || t("offboarding.unknown")} {p.employee?.lastName || t("offboarding.employee")}
                       </p>
-                      <p className="text-xs text-muted-foreground">{p.reason?.replace(/_/g, " ") || "No reason"}</p>
-                      <p className="text-xs text-muted-foreground">Last day: {p.lastWorkingDate ? fmtDate(p.lastWorkingDate) : "N/A"}</p>
+                      <p className="text-xs text-muted-foreground">{reasonLabel(p.reason, t) || t("offboarding.noReason")}</p>
+                      <p className="text-xs text-muted-foreground">{t("offboarding.lastDay")} {p.lastWorkingDate ? fmtDate(p.lastWorkingDate) : "N/A"}</p>
                     </div>
                     <Badge className={`border text-[10px] shrink-0 ${STATUS_COLORS[p.status ?? ""] ?? "bg-muted text-muted-foreground"}`}>
                       {(p.status ?? "UNKNOWN").replace(/_/g, " ")}
@@ -552,7 +563,7 @@ function OffboardingContent() {
               <div className="flex items-center justify-center h-48 border border-dashed border-border rounded-xl text-center">
                 <div>
                   <ClipboardList className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
-                  <p className="text-sm text-muted-foreground">Select a process to view details</p>
+                  <p className="text-sm text-muted-foreground">{t("offboarding.selectProcess")}</p>
                 </div>
               </div>
             )}
@@ -570,20 +581,18 @@ function OffboardingContent() {
       >
         <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>Initiate Offboarding</SheetTitle>
-            <SheetDescription>
-              Start an exit process, checklist, and interview for a departing employee.
-            </SheetDescription>
+            <SheetTitle>{t("offboarding.initiateTitle")}</SheetTitle>
+            <SheetDescription>{t("offboarding.initiateDesc")}</SheetDescription>
           </SheetHeader>
           <form onSubmit={handleCreate} className="flex flex-1 flex-col overflow-hidden">
             <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
               <div className="space-y-2">
                 <Label htmlFor="offboard-employee">
-                  Employee <span className="text-destructive">*</span>
+                  {t("offboarding.employeeLabel")} <span className="text-destructive">*</span>
                 </Label>
                 <Select value={form.userId} onValueChange={(v) => setForm((f) => ({ ...f, userId: v }))}>
                   <SelectTrigger id="offboard-employee">
-                    <SelectValue placeholder="Select employee" />
+                    <SelectValue placeholder={t("offboarding.selectEmployee")} />
                   </SelectTrigger>
                   <SelectContent>
                     {employees.map((e) => (
@@ -596,16 +605,16 @@ function OffboardingContent() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="offboard-reason">
-                  Reason <span className="text-destructive">*</span>
+                  {t("offboarding.reasonLabel")} <span className="text-destructive">*</span>
                 </Label>
                 <Select value={form.reason} onValueChange={(v) => setForm((f) => ({ ...f, reason: v }))}>
                   <SelectTrigger id="offboard-reason">
-                    <SelectValue placeholder="Select reason" />
+                    <SelectValue placeholder={t("offboarding.selectReason")} />
                   </SelectTrigger>
                   <SelectContent>
                     {REASONS.map((r) => (
                       <SelectItem key={r.value} value={r.value}>
-                        {r.label}
+                        {t(r.labelKey)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -613,7 +622,7 @@ function OffboardingContent() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="offboard-last-day">
-                  Last working date <span className="text-destructive">*</span>
+                  {t("offboarding.lastDayLabel")} <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="offboard-last-day"
@@ -624,13 +633,13 @@ function OffboardingContent() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="offboard-notes">Notes (optional)</Label>
+                <Label htmlFor="offboard-notes">{t("offboarding.notesOptional")}</Label>
                 <Textarea
                   id="offboard-notes"
                   rows={3}
                   value={form.notes}
                   onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-                  placeholder="Any additional context…"
+                  placeholder={t("offboarding.notesPlaceholder")}
                 />
               </div>
             </div>
@@ -642,14 +651,14 @@ function OffboardingContent() {
                 onClick={() => setNewOpen(false)}
                 disabled={submitting}
               >
-                Cancel
+                {t("common.cancel")}
               </Button>
               <Button
                 type="submit"
                 className="flex-1"
                 disabled={submitting || !form.userId || !form.reason || !form.lastWorkingDate}
               >
-                {submitting ? "Initiating…" : "Initiate offboarding"}
+                {submitting ? t("offboarding.initiating") : t("offboarding.initiateSubmit")}
               </Button>
             </div>
           </form>

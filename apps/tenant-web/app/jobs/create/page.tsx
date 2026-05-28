@@ -17,6 +17,7 @@ import { useUser } from "@/lib/stores/auth-store"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 import { toast } from "sonner"
 import Link from "next/link"
+import { useTranslation } from "react-i18next"
 import { z } from "zod"
 import {
   LIMITS,
@@ -52,6 +53,7 @@ const jobSchema = z
   )
 
 export default function CreateJobPage() {
+  const { t } = useTranslation()
   const router = useRouter()
   const user = useUser()
   const createJobMutation = useCreateJob()
@@ -109,10 +111,10 @@ export default function CreateJobPage() {
       }
 
       await createJobMutation.mutateAsync(jobData)
-      toast.success("Job created successfully")
+      toast.success(t("jobs.form.toast_created"))
       router.push("/jobs")
     } catch (error) {
-      toast.error("Failed to create job")
+      toast.error(t("jobs.form.toast_create_failed"))
     }
   }
 
@@ -127,12 +129,12 @@ export default function CreateJobPage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center space-y-4">
-          <div className="text-red-500 text-lg">Access Denied</div>
-          <p className="text-muted-foreground">Only Admin and HR can create jobs</p>
+          <div className="text-red-500 text-lg">{t("jobs.form.access_denied")}</div>
+          <p className="text-muted-foreground">{t("jobs.form.access_denied_create")}</p>
           <Link href="/jobs">
             <Button variant="outline">
               <ArrowLeft className="mr-2 h-4 w-4" />
-              Back to Jobs
+              {t("jobs.form.back_to_jobs")}
             </Button>
           </Link>
         </div>
@@ -145,15 +147,15 @@ export default function CreateJobPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Create New Job</h1>
+          <h1 className="text-3xl font-bold tracking-tight">{t("jobs.form.create_title")}</h1>
           <p className="text-muted-foreground">
-            Create a new job posting for your organization
+            {t("jobs.form.create_subtitle")}
           </p>
         </div>
         <Link href="/jobs">
           <Button variant="outline">
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Jobs
+            {t("jobs.form.back_to_jobs")}
           </Button>
         </Link>
       </div>
@@ -164,30 +166,30 @@ export default function CreateJobPage() {
           <div className="lg:col-span-2 space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Job Information</CardTitle>
+                <CardTitle>{t("jobs.form.job_info_title")}</CardTitle>
                 <CardDescription>
-                  Basic information about the job position
+                  {t("jobs.form.job_info_desc")}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-2">
-                  <Label htmlFor="title">Job Title *</Label>
+                  <Label htmlFor="title">{t("jobs.form.title_label")}</Label>
                   <Input
                     id="title"
                     value={formData.title}
                     onChange={(e) => handleInputChange("title", e.target.value)}
-                    placeholder="e.g., Senior Software Engineer"
+                    placeholder={t("jobs.form.title_placeholder")}
                     className={errors.title ? "border-red-500" : ""}
                   />
                   {errors.title && <p className="text-sm text-red-500">{errors.title}</p>}
                 </div>
 
                 <div className="space-y-2 mb-10">
-                  <Label htmlFor="description">Job Description *</Label>
+                  <Label htmlFor="description">{t("jobs.form.description_label")}</Label>
                   <RichTextEditor
                     value={formData.description}
                     onChange={(value) => handleInputChange("description", value)}
-                    placeholder="Describe the role, responsibilities, and what the candidate will be doing..."
+                    placeholder={t("jobs.form.description_placeholder")}
                     height="200px"
                     className={`${errors.description ? "border-red-500" : ""} mb-6`}
                   />
@@ -196,57 +198,57 @@ export default function CreateJobPage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-gray-100">
                   <div className="space-y-2">
-                    <Label htmlFor="department">Department *</Label>
+                    <Label htmlFor="department">{t("jobs.form.department_label")}</Label>
                     <Input
                       id="department"
                       value={formData.department}
                       onChange={(e) => handleInputChange("department", e.target.value)}
-                      placeholder="e.g., Engineering, Marketing"
+                      placeholder={t("jobs.form.department_placeholder")}
                       className={errors.department ? "border-red-500" : ""}
                     />
                     {errors.department && <p className="text-sm text-red-500">{errors.department}</p>}
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="location">Location</Label>
+                    <Label htmlFor="location">{t("jobs.form.location_label")}</Label>
                     <Input
                       id="location"
                       value={formData.location}
                       onChange={(e) => handleInputChange("location", e.target.value)}
-                      placeholder="e.g., New York, NY"
+                      placeholder={t("jobs.form.location_placeholder")}
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2">
-                    <Label htmlFor="type">Job Type *</Label>
+                    <Label htmlFor="type">{t("jobs.form.type_label")}</Label>
                     <Select value={formData.type} onValueChange={(value) => handleInputChange("type", value)}>
                       <SelectTrigger>
-                        <SelectValue placeholder="Select job type" />
+                        <SelectValue placeholder={t("jobs.form.type_placeholder")} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="FULL_TIME">Full Time</SelectItem>
-                        <SelectItem value="PART_TIME">Part Time</SelectItem>
-                        <SelectItem value="CONTRACT">Contract</SelectItem>
-                        <SelectItem value="INTERNSHIP">Internship</SelectItem>
-                        <SelectItem value="FREELANCE">Freelance</SelectItem>
+                        <SelectItem value="FULL_TIME">{t("jobs.list.type.FULL_TIME")}</SelectItem>
+                        <SelectItem value="PART_TIME">{t("jobs.list.type.PART_TIME")}</SelectItem>
+                        <SelectItem value="CONTRACT">{t("jobs.list.type.CONTRACT")}</SelectItem>
+                        <SelectItem value="INTERNSHIP">{t("jobs.list.type.INTERNSHIP")}</SelectItem>
+                        <SelectItem value="FREELANCE">{t("jobs.list.type.FREELANCE")}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="experienceLevel">Experience Level</Label>
+                    <Label htmlFor="experienceLevel">{t("jobs.form.experience_label")}</Label>
                     <Select value={formData.experienceLevel} onValueChange={(value) => handleInputChange("experienceLevel", value)}>
                       <SelectTrigger>
-                        <SelectValue placeholder="Select experience level" />
+                        <SelectValue placeholder={t("jobs.form.experience_placeholder")} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="ENTRY">Entry Level</SelectItem>
-                        <SelectItem value="MID">Mid Level</SelectItem>
-                        <SelectItem value="SENIOR">Senior Level</SelectItem>
-                        <SelectItem value="LEAD">Lead Level</SelectItem>
-                        <SelectItem value="EXECUTIVE">Executive Level</SelectItem>
+                        <SelectItem value="ENTRY">{t("jobs.form.experience.ENTRY")}</SelectItem>
+                        <SelectItem value="MID">{t("jobs.form.experience.MID")}</SelectItem>
+                        <SelectItem value="SENIOR">{t("jobs.form.experience.SENIOR")}</SelectItem>
+                        <SelectItem value="LEAD">{t("jobs.form.experience.LEAD")}</SelectItem>
+                        <SelectItem value="EXECUTIVE">{t("jobs.form.experience.EXECUTIVE")}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -258,39 +260,39 @@ export default function CreateJobPage() {
                     checked={formData.isRemote}
                     onCheckedChange={(checked) => handleInputChange("isRemote", checked)}
                   />
-                  <Label htmlFor="isRemote">Remote work allowed</Label>
+                  <Label htmlFor="isRemote">{t("jobs.form.remote_allowed")}</Label>
                 </div>
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader>
-                <CardTitle>Salary Information</CardTitle>
+                <CardTitle>{t("jobs.form.salary_title")}</CardTitle>
                 <CardDescription>
-                  Salary range and compensation details
+                  {t("jobs.form.salary_desc")}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2">
-                    <Label htmlFor="salaryMin">Minimum Salary</Label>
+                    <Label htmlFor="salaryMin">{t("jobs.form.salary_min")}</Label>
                     <Input
                       id="salaryMin"
                       type="number"
                       value={formData.salaryMin}
                       onChange={(e) => handleInputChange("salaryMin", e.target.value)}
-                      placeholder="e.g., 50000"
+                      placeholder={t("jobs.form.salary_min_placeholder")}
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="salaryMax">Maximum Salary</Label>
+                    <Label htmlFor="salaryMax">{t("jobs.form.salary_max")}</Label>
                     <Input
                       id="salaryMax"
                       type="number"
                       value={formData.salaryMax}
                       onChange={(e) => handleInputChange("salaryMax", e.target.value)}
-                      placeholder="e.g., 80000"
+                      placeholder={t("jobs.form.salary_max_placeholder")}
                       className={errors.salaryMax ? "border-red-500" : ""}
                     />
                     {errors.salaryMax && <p className="text-sm text-red-500">{errors.salaryMax}</p>}
@@ -298,12 +300,12 @@ export default function CreateJobPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="salaryRange">Salary Range (Alternative)</Label>
+                  <Label htmlFor="salaryRange">{t("jobs.form.salary_range_alt")}</Label>
                   <Input
                     id="salaryRange"
                     value={formData.salaryRange}
                     onChange={(e) => handleInputChange("salaryRange", e.target.value)}
-                    placeholder="e.g., $50,000 - $80,000"
+                    placeholder={t("jobs.form.salary_range_placeholder")}
                   />
                 </div>
               </CardContent>
@@ -311,29 +313,29 @@ export default function CreateJobPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle>Requirements & Benefits</CardTitle>
+                <CardTitle>{t("jobs.form.requirements_benefits_title")}</CardTitle>
                 <CardDescription>
-                  Job requirements and company benefits
+                  {t("jobs.form.requirements_benefits_desc")}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-2 mb-6">
-                  <Label htmlFor="requirements">Requirements</Label>
+                  <Label htmlFor="requirements">{t("jobs.form.requirements_label")}</Label>
                   <RichTextEditor
                     value={formData.requirements}
                     onChange={(value) => handleInputChange("requirements", value)}
-                    placeholder="List the required skills, qualifications, and experience..."
+                    placeholder={t("jobs.form.requirements_placeholder")}
                     height="150px"
                     className="mb-4"
                   />
                 </div>
 
                 <div className="space-y-2 mb-6">
-                  <Label htmlFor="benefits">Benefits</Label>
+                  <Label htmlFor="benefits">{t("jobs.form.benefits_label")}</Label>
                   <RichTextEditor
                     value={formData.benefits}
                     onChange={(value) => handleInputChange("benefits", value)}
-                    placeholder="List the benefits and perks offered..."
+                    placeholder={t("jobs.form.benefits_placeholder")}
                     height="150px"
                     className="mb-4"
                   />
@@ -346,40 +348,40 @@ export default function CreateJobPage() {
           <div className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Publishing</CardTitle>
+                <CardTitle>{t("jobs.form.publishing_title")}</CardTitle>
                 <CardDescription>
-                  Control when and how the job is published
+                  {t("jobs.form.publishing_desc")}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-2">
-                  <Label htmlFor="status">Status</Label>
+                  <Label htmlFor="status">{t("jobs.form.status_label")}</Label>
                   <Select value={formData.status} onValueChange={(value) => handleInputChange("status", value)}>
                     <SelectTrigger>
-                      <SelectValue placeholder="Select status" />
+                      <SelectValue placeholder={t("jobs.form.status_placeholder")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="DRAFT">Draft</SelectItem>
-                      <SelectItem value="PUBLISHED">Published</SelectItem>
+                      <SelectItem value="DRAFT">{t("jobs.list.status.DRAFT")}</SelectItem>
+                      <SelectItem value="PUBLISHED">{t("jobs.list.status.PUBLISHED")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
 
                 <div className="space-y-2">
-                  <Label>Post Date</Label>
+                  <Label>{t("jobs.form.post_date")}</Label>
                   <DatePickerField
                     value={formData.postedDate ?? undefined}
                     onChange={(date) => handleInputChange("postedDate", date ?? null)}
-                    placeholder="Select date"
+                    placeholder={t("jobs.form.date_placeholder")}
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <Label>Application Deadline</Label>
+                  <Label>{t("jobs.form.deadline")}</Label>
                   <DatePickerField
                     value={formData.deadline ?? undefined}
                     onChange={(date) => handleInputChange("deadline", date ?? null)}
-                    placeholder="Select date"
+                    placeholder={t("jobs.form.date_placeholder")}
                     fromDate={formData.postedDate ?? undefined}
                   />
                 </div>
@@ -390,14 +392,14 @@ export default function CreateJobPage() {
                     checked={formData.isActive}
                     onCheckedChange={(checked) => handleInputChange("isActive", checked)}
                   />
-                  <Label htmlFor="isActive">Active</Label>
+                  <Label htmlFor="isActive">{t("jobs.form.active_label")}</Label>
                 </div>
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader>
-                <CardTitle>Actions</CardTitle>
+                <CardTitle>{t("jobs.form.actions_title")}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
                 <Button
@@ -408,12 +410,12 @@ export default function CreateJobPage() {
                   {createJobMutation.isPending ? (
                     <>
                       <BrandSpinner className="mr-2 h-4 w-4" />
-                      Creating...
+                      {t("jobs.form.creating")}
                     </>
                   ) : (
                     <>
                       <Save className="mr-2 h-4 w-4" />
-                      Create Job
+                      {t("jobs.form.create_job")}
                     </>
                   )}
                 </Button>
@@ -429,7 +431,7 @@ export default function CreateJobPage() {
                   disabled={createJobMutation.isPending}
                 >
                   <Save className="mr-2 h-4 w-4" />
-                  Save as Draft
+                  {t("jobs.form.save_draft")}
                 </Button>
               </CardContent>
             </Card>

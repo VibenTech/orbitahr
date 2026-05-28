@@ -81,6 +81,7 @@ import { RichTextHtml } from "@/components/ui/rich-text-html"
 import { toast } from "sonner"
 import { formatDate } from "@/lib/format-date"
 import Link from "next/link"
+import { useTranslation } from "react-i18next"
 import {
   Dialog,
   DialogContent,
@@ -227,6 +228,7 @@ const INTERVIEW_STAGE_TYPES: Interview["type"][] = [
 ]
 
 export default function JobDetailPage() {
+  const { t } = useTranslation()
   const params = useParams()
   const router = useRouter()
   const user = useUser()
@@ -526,17 +528,17 @@ export default function JobDetailPage() {
   const getInterviewStatusBadge = (status: string) => {
     switch (status) {
       case "SCHEDULED":
-        return <Badge className="bg-blue-100 text-blue-800">Scheduled</Badge>
+        return <Badge className="bg-blue-100 text-blue-800">{t("jobs.detail.interview_status.SCHEDULED")}</Badge>
       case "IN_PROGRESS":
-        return <Badge className="bg-amber-100 text-amber-900">In progress</Badge>
+        return <Badge className="bg-amber-100 text-amber-900">{t("jobs.detail.interview_status.IN_PROGRESS")}</Badge>
       case "COMPLETED":
-        return <Badge className="bg-green-100 text-green-800">Completed</Badge>
+        return <Badge className="bg-green-100 text-green-800">{t("jobs.detail.interview_status.COMPLETED")}</Badge>
       case "CANCELLED":
-        return <Badge className="bg-gray-100 text-gray-700">Cancelled</Badge>
+        return <Badge className="bg-gray-100 text-gray-700">{t("jobs.detail.interview_status.CANCELLED")}</Badge>
       case "RESCHEDULED":
-        return <Badge className="bg-violet-100 text-violet-800">Rescheduled</Badge>
+        return <Badge className="bg-violet-100 text-violet-800">{t("jobs.detail.interview_status.RESCHEDULED")}</Badge>
       case "NO_SHOW":
-        return <Badge className="bg-red-100 text-red-800">No-show</Badge>
+        return <Badge className="bg-red-100 text-red-800">{t("jobs.detail.interview_status.NO_SHOW")}</Badge>
       default:
         return <Badge variant="outline">{status.replace(/_/g, " ")}</Badge>
     }
@@ -560,18 +562,18 @@ export default function JobDetailPage() {
     }
   }
 
-  const formatInterviewStageType = (t: string) => t.replace(/_/g, " ")
+  const formatInterviewStageType = (stageType: string) => stageType.replace(/_/g, " ")
 
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'PUBLISHED':
-        return <Badge className="bg-green-100 text-green-800">Published</Badge>
+        return <Badge className="bg-green-100 text-green-800">{t("jobs.list.status.PUBLISHED")}</Badge>
       case 'DRAFT':
-        return <Badge className="bg-yellow-100 text-yellow-800">Draft</Badge>
+        return <Badge className="bg-yellow-100 text-yellow-800">{t("jobs.list.status.DRAFT")}</Badge>
       case 'CLOSED':
-        return <Badge className="bg-gray-100 text-gray-800">Closed</Badge>
+        return <Badge className="bg-gray-100 text-gray-800">{t("jobs.list.status.CLOSED")}</Badge>
       case 'CANCELLED':
-        return <Badge className="bg-red-100 text-red-800">Cancelled</Badge>
+        return <Badge className="bg-red-100 text-red-800">{t("jobs.list.status.CANCELLED")}</Badge>
       default:
         return <Badge className="bg-gray-100 text-gray-800">{status}</Badge>
     }
@@ -580,15 +582,15 @@ export default function JobDetailPage() {
   const getTypeBadge = (type: string) => {
     switch (type) {
       case 'FULL_TIME':
-        return <Badge variant="outline">Full Time</Badge>
+        return <Badge variant="outline">{t("jobs.list.type.FULL_TIME")}</Badge>
       case 'PART_TIME':
-        return <Badge variant="outline">Part Time</Badge>
+        return <Badge variant="outline">{t("jobs.list.type.PART_TIME")}</Badge>
       case 'CONTRACT':
-        return <Badge variant="outline">Contract</Badge>
+        return <Badge variant="outline">{t("jobs.list.type.CONTRACT")}</Badge>
       case 'INTERNSHIP':
-        return <Badge variant="outline">Internship</Badge>
+        return <Badge variant="outline">{t("jobs.list.type.INTERNSHIP")}</Badge>
       case 'FREELANCE':
-        return <Badge variant="outline">Freelance</Badge>
+        return <Badge variant="outline">{t("jobs.list.type.FREELANCE")}</Badge>
       default:
         return <Badge variant="outline">{type}</Badge>
     }
@@ -597,25 +599,25 @@ export default function JobDetailPage() {
   const getApplicationStatusBadge = (status: string) => {
     switch (status) {
       case 'APPLIED':
-        return <Badge className="bg-blue-100 text-blue-800">Applied</Badge>
+        return <Badge className="bg-blue-100 text-blue-800">{t("jobs.detail.application_status.APPLIED")}</Badge>
       case 'REVIEWED':
-        return <Badge className="bg-purple-100 text-purple-800">Reviewed</Badge>
+        return <Badge className="bg-purple-100 text-purple-800">{t("jobs.detail.application_status.REVIEWED")}</Badge>
       case 'SHORTLISTED':
-        return <Badge className="bg-green-100 text-green-800">Shortlisted</Badge>
+        return <Badge className="bg-green-100 text-green-800">{t("jobs.detail.application_status.SHORTLISTED")}</Badge>
       case 'INTERVIEW_SCHEDULED':
-        return <Badge className="bg-orange-100 text-orange-800">Interview Scheduled</Badge>
+        return <Badge className="bg-orange-100 text-orange-800">{t("jobs.detail.application_status.INTERVIEW_SCHEDULED")}</Badge>
       case 'INTERVIEWED':
-        return <Badge className="bg-indigo-100 text-indigo-800">Interviewed</Badge>
+        return <Badge className="bg-indigo-100 text-indigo-800">{t("jobs.detail.application_status.INTERVIEWED")}</Badge>
       case 'OFFERED':
-        return <Badge className="bg-emerald-100 text-emerald-800">Offered</Badge>
+        return <Badge className="bg-emerald-100 text-emerald-800">{t("jobs.detail.application_status.OFFERED")}</Badge>
       case 'ACCEPTED':
-        return <Badge className="bg-green-100 text-green-800">Accepted</Badge>
+        return <Badge className="bg-green-100 text-green-800">{t("jobs.detail.application_status.ACCEPTED")}</Badge>
       case 'REJECTED':
-        return <Badge className="bg-red-100 text-red-800">Rejected</Badge>
+        return <Badge className="bg-red-100 text-red-800">{t("jobs.detail.application_status.REJECTED")}</Badge>
       case 'WITHDRAWN':
-        return <Badge className="bg-gray-100 text-gray-800">Withdrawn</Badge>
+        return <Badge className="bg-gray-100 text-gray-800">{t("jobs.detail.application_status.WITHDRAWN")}</Badge>
       case 'HIRED':
-        return <Badge className="bg-teal-100 text-teal-800 font-semibold">🎉 Hired</Badge>
+        return <Badge className="bg-teal-100 text-teal-800 font-semibold">{t("jobs.detail.application_status.HIRED")}</Badge>
       default:
         return <Badge className="bg-gray-100 text-gray-800">{status}</Badge>
     }
@@ -716,12 +718,12 @@ export default function JobDetailPage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center space-y-4">
-          <div className="text-red-500 text-lg">Job not found</div>
-          <p className="text-muted-foreground">The job you're looking for doesn't exist or has been removed</p>
+          <div className="text-red-500 text-lg">{t("jobs.detail.not_found")}</div>
+          <p className="text-muted-foreground">{t("jobs.detail.not_found_desc")}</p>
           <Link href="/jobs">
             <Button variant="outline">
               <ArrowLeft className="mr-2 h-4 w-4" />
-              Back to Jobs
+              {t("jobs.detail.back_to_jobs")}
             </Button>
           </Link>
         </div>
@@ -761,7 +763,7 @@ export default function JobDetailPage() {
           <Link href="/jobs">
             <Button variant="outline" size="sm">
               <ArrowLeft className="mr-2 h-4 w-4" />
-              Back
+              {t("jobs.detail.back")}
             </Button>
           </Link>
           <div>
@@ -771,7 +773,11 @@ export default function JobDetailPage() {
               {getTypeBadge(job.type)}
             </div>
             <p className="text-muted-foreground">
-              {job.department} • {job.location || 'Remote'} • Created {formatDate(job.createdAt)}
+              {t("jobs.detail.meta", {
+                department: job.department,
+                location: job.location || t("jobs.detail.remote"),
+                date: formatDate(job.createdAt),
+              })}
             </p>
           </div>
         </div>
@@ -781,7 +787,7 @@ export default function JobDetailPage() {
               <Link href={`/jobs/${job.id}/edit`}>
                 <Button variant="outline">
                   <Edit className="mr-2 h-4 w-4" />
-                  Edit
+                  {t("jobs.detail.edit")}
                 </Button>
               </Link>
               <Button
@@ -790,7 +796,7 @@ export default function JobDetailPage() {
                 disabled={deleteJobMutation.isPending}
               >
                 <Trash2 className="mr-2 h-4 w-4" />
-                Delete
+                {t("jobs.detail.delete")}
               </Button>
             </>
           )}

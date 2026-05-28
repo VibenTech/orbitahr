@@ -34,6 +34,7 @@ import {
   RefreshCw,
   Users,
 } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -172,6 +173,7 @@ function StatCard({ label, value, sub, icon: Icon, color, prefix, suffix, decima
   label: string; value: number; sub?: string; icon: React.ElementType
   color: string; prefix?: string; suffix?: string; decimals?: number; trend?: number; index?: number
 }) {
+  const { t } = useTranslation()
   return (
     <motion.div custom={index} variants={fadeUp} initial="hidden" animate="visible">
       <Card className="overflow-hidden">
@@ -188,7 +190,9 @@ function StatCard({ label, value, sub, icon: Icon, color, prefix, suffix, decima
                   trend > 0 ? "text-emerald-600" : trend < 0 ? "text-destructive" : "text-muted-foreground"
                 }`}>
                   {trend > 0 ? <ChevronUp className="h-3 w-3" /> : trend < 0 ? <ChevronDown className="h-3 w-3" /> : <Minus className="h-3 w-3" />}
-                  {trend > 0 ? `+${trend}` : trend === 0 ? "No change" : trend} vs prev month
+                  {t("analytics.vsPrevMonth", {
+                    value: trend > 0 ? `+${trend}` : trend === 0 ? t("analytics.noChange") : trend,
+                  })}
                 </div>
               )}
             </div>
@@ -206,6 +210,7 @@ function StatCard({ label, value, sub, icon: Icon, color, prefix, suffix, decima
 // ── Attendance heatmap (GitHub-style) ─────────────────────────────────────────
 
 function AttendanceHeatmap({ data }: { data: { date: string; present: number; absent: number; late: number }[] }) {
+  const { t } = useTranslation()
   const today = new Date()
   const WEEKS = 15
 
@@ -289,13 +294,13 @@ function AttendanceHeatmap({ data }: { data: { date: string; present: number; ab
 
       {/* Legend */}
       <div className="flex items-center gap-2 justify-end text-[10px] text-muted-foreground pt-1">
-        <span>Less</span>
+        <span>{t("analytics.less")}</span>
         {[0, 0.25, 0.5, 0.75, 1].map((v, i) => (
           <div key={i} className="h-3 w-3 rounded-sm" style={{
             background: v === 0 ? "hsl(var(--muted)/0.4)" : `rgba(99,102,241,${0.12 + v * 0.88})`,
           }} />
         ))}
-        <span>More</span>
+        <span>{t("analytics.more")}</span>
       </div>
     </div>
   )
@@ -304,6 +309,7 @@ function AttendanceHeatmap({ data }: { data: { date: string; present: number; ab
 // ── Main component ────────────────────────────────────────────────────────────
 
 function AnalyticsContent() {
+  const { t } = useTranslation()
   const [data, setData] = useState<AnalyticsData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -317,7 +323,7 @@ function AnalyticsContent() {
       .getAnalyticsSummary()
       .then((r) => {
         if (r.success) setData(r.data as AnalyticsData)
-        else setError(r.message || "Failed to load analytics")
+        else setError(r.message || t("analytics.loadFailed"))
       })
       .catch((e: Error) => setError(e.message))
       .finally(() => { setLoading(false); setRefreshing(false) })
@@ -378,9 +384,9 @@ function AnalyticsContent() {
           <div className="h-16 w-16 rounded-full bg-destructive/10 flex items-center justify-center">
             <Activity className="h-8 w-8 text-destructive" />
           </div>
-          <p className="font-semibold text-lg">Failed to load analytics</p>
+          <p className="font-semibold text-lg">{t("analytics.loadFailed")}</p>
           <p className="text-sm text-muted-foreground">{error}</p>
-          <Button onClick={() => load()}>Try again</Button>
+          <Button onClick={() => load()}>{t("analytics.tryAgain")}</Button>
         </div>
       </div>
     )
@@ -391,37 +397,37 @@ function AnalyticsContent() {
       {/* Header */}
       <motion.div variants={fadeUp} initial="hidden" animate="visible" className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Analytics</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t("analytics.title")}</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Workforce insights · {data?.leaveUtilization?.year ?? new Date().getFullYear()}
+            {t("analytics.subtitle", { year: data?.leaveUtilization?.year ?? new Date().getFullYear() })}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" onClick={() => load(true)} disabled={refreshing} title="Refresh">
+          <Button variant="ghost" size="icon" onClick={() => load(true)} disabled={refreshing} title={t("analytics.refresh")}>
             <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
           </Button>
           <Button variant="outline" size="sm" asChild>
-            <a href={apiClient.getAnalyticsExportUrl("csv")}><Download className="h-4 w-4 mr-2" />CSV</a>
+            <a href={apiClient.getAnalyticsExportUrl("csv")}><Download className="h-4 w-4 mr-2" />{t("analytics.exportCsv")}</a>
           </Button>
           <Button variant="outline" size="sm" asChild>
-            <a href={apiClient.getAnalyticsExportUrl("pdf")}><Download className="h-4 w-4 mr-2" />PDF</a>
+            <a href={apiClient.getAnalyticsExportUrl("pdf")}><Download className="h-4 w-4 mr-2" />{t("analytics.exportPdf")}</a>
           </Button>
         </div>
       </motion.div>
 
       {/* KPI cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard index={0} label="Current Headcount" value={currentHc} icon={Users} color={PRIMARY} trend={hcTrend}
-          sub={`Over ${headcount.length} months`} />
-        <StatCard index={1} label="Leave Utilization" value={leaveRate ?? 0} suffix="%" decimals={1}
+        <StatCard index={0} label={t("analytics.headcount")} value={currentHc} icon={Users} color={PRIMARY} trend={hcTrend}
+          sub={t("analytics.headcountSub", { count: headcount.length })} />
+        <StatCard index={1} label={t("analytics.leaveUtil")} value={leaveRate ?? 0} suffix="%" decimals={1}
           icon={CalendarDays} color={AMBER}
-          sub={`${data?.leaveUtilization?.totalApprovedDays ?? 0} of ${data?.leaveUtilization?.totalAllocatedDays ?? 0} days used`} />
-        <StatCard index={2} label="Project Completion" value={projRate ?? 0} suffix="%" decimals={1}
+          sub={t("analytics.leaveUtilSub", { approved: data?.leaveUtilization?.totalApprovedDays ?? 0, allocated: data?.leaveUtilization?.totalAllocatedDays ?? 0 })} />
+        <StatCard index={2} label={t("analytics.projectCompletion")} value={projRate ?? 0} suffix="%" decimals={1}
           icon={CheckCircle2} color={EMERALD}
-          sub={`${data?.projectCompletionRate?.completed ?? 0} of ${data?.projectCompletionRate?.total ?? 0} done`} />
-        <StatCard index={3} label="Total Payroll Spend" value={totalPayroll} prefix="$"
+          sub={t("analytics.projectCompletionSub", { completed: data?.projectCompletionRate?.completed ?? 0, total: data?.projectCompletionRate?.total ?? 0 })} />
+        <StatCard index={3} label={t("analytics.payrollSpend")} value={totalPayroll} prefix="$"
           icon={Banknote} color="#ec4899"
-          sub={`${deptPayroll.length} department${deptPayroll.length !== 1 ? "s" : ""}`} />
+          sub={deptPayroll.length === 1 ? t("analytics.payrollSpendSub", { count: deptPayroll.length }) : t("analytics.payrollSpendSubPlural", { count: deptPayroll.length })} />
       </div>
 
       {/* Headcount trend + rings */}
@@ -431,10 +437,10 @@ function AnalyticsContent() {
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle className="text-base">Headcount Trend</CardTitle>
-                  <CardDescription>Active employees per month</CardDescription>
+                  <CardTitle className="text-base">{t("analytics.headcountTrend")}</CardTitle>
+                  <CardDescription>{t("analytics.headcountTrendDesc")}</CardDescription>
                 </div>
-                <Badge variant="secondary">{headcount.length}mo</Badge>
+                <Badge variant="secondary">{t("analytics.months", { count: headcount.length })}</Badge>
               </div>
             </CardHeader>
             <CardContent>
@@ -463,8 +469,8 @@ function AnalyticsContent() {
         <motion.div custom={5} variants={fadeUp} initial="hidden" animate="visible">
           <Card className="h-full">
             <CardHeader className="pb-2">
-              <CardTitle className="text-base">Utilization Rates</CardTitle>
-              <CardDescription>Leave & project completion</CardDescription>
+              <CardTitle className="text-base">{t("analytics.utilizationRates")}</CardTitle>
+              <CardDescription>{t("analytics.utilizationRatesDesc")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-5 pt-2">
               {/* Leave ring */}
@@ -476,11 +482,11 @@ function AnalyticsContent() {
                   </div>
                 </div>
                 <div>
-                  <p className="text-sm font-semibold">Leave</p>
-                  <p className="text-xs text-muted-foreground">{data?.leaveUtilization?.totalApprovedDays ?? 0} approved</p>
-                  <p className="text-xs text-muted-foreground">{data?.leaveUtilization?.totalAllocatedDays ?? 0} allocated</p>
+                  <p className="text-sm font-semibold">{t("analytics.leave")}</p>
+                  <p className="text-xs text-muted-foreground">{t("analytics.approved", { count: data?.leaveUtilization?.totalApprovedDays ?? 0 })}</p>
+                  <p className="text-xs text-muted-foreground">{t("analytics.allocated", { count: data?.leaveUtilization?.totalAllocatedDays ?? 0 })}</p>
                   <Badge className="mt-1.5 text-[10px] px-1.5" style={{ background: `${AMBER}18`, color: AMBER, border: "none" }}>
-                    FY {data?.leaveUtilization?.year}
+                    {t("analytics.fy", { year: data?.leaveUtilization?.year })}
                   </Badge>
                 </div>
               </div>
@@ -494,11 +500,11 @@ function AnalyticsContent() {
                   </div>
                 </div>
                 <div>
-                  <p className="text-sm font-semibold">Projects</p>
-                  <p className="text-xs text-muted-foreground">{data?.projectCompletionRate?.completed ?? 0} completed</p>
-                  <p className="text-xs text-muted-foreground">{data?.projectCompletionRate?.total ?? 0} total</p>
+                  <p className="text-sm font-semibold">{t("analytics.projects")}</p>
+                  <p className="text-xs text-muted-foreground">{t("analytics.completed", { count: data?.projectCompletionRate?.completed ?? 0 })}</p>
+                  <p className="text-xs text-muted-foreground">{t("analytics.total", { count: data?.projectCompletionRate?.total ?? 0 })}</p>
                   <Badge className="mt-1.5 text-[10px] px-1.5" style={{ background: `${EMERALD}18`, color: EMERALD, border: "none" }}>
-                    All time
+                    {t("analytics.allTime")}
                   </Badge>
                 </div>
               </div>
@@ -514,15 +520,15 @@ function AnalyticsContent() {
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle className="text-base">Payroll by Department</CardTitle>
-                  <CardDescription>Net salaries processed this year</CardDescription>
+                  <CardTitle className="text-base">{t("analytics.payrollByDept")}</CardTitle>
+                  <CardDescription>{t("analytics.payrollByDeptDesc")}</CardDescription>
                 </div>
                 <p className="text-sm font-bold">${totalPayroll.toLocaleString(undefined, { maximumFractionDigits: 0 })}</p>
               </div>
             </CardHeader>
             <CardContent>
               {deptPayroll.length === 0 ? (
-                <div className="flex items-center justify-center h-48 text-muted-foreground text-sm">No payroll data</div>
+                <div className="flex items-center justify-center h-48 text-muted-foreground text-sm">{t("analytics.noPayroll")}</div>
               ) : (
                 <>
                   <ResponsiveContainer width="100%" height={Math.max(200, deptPayroll.length * 44)}>
@@ -546,7 +552,7 @@ function AnalyticsContent() {
                       <div key={row.departmentId ?? row.departmentName} className="flex items-center gap-1.5 min-w-0">
                         <span className="h-2 w-2 rounded-full flex-shrink-0" style={{ background: PALETTE[i % PALETTE.length] }} />
                         <span className="text-xs text-muted-foreground truncate">{row.departmentName}</span>
-                        <span className="text-xs font-medium ml-auto flex-shrink-0 pl-1">{row.employeeCount} emp</span>
+                        <span className="text-xs font-medium ml-auto flex-shrink-0 pl-1">{t("analytics.empCount", { count: row.employeeCount })}</span>
                       </div>
                     ))}
                   </div>
@@ -559,12 +565,12 @@ function AnalyticsContent() {
         <motion.div custom={7} variants={fadeUp} initial="hidden" animate="visible" className="lg:col-span-2">
           <Card className="h-full">
             <CardHeader className="pb-2">
-              <CardTitle className="text-base">Attendance Summary</CardTitle>
-              <CardDescription>Last {heatmapData.length} recorded days</CardDescription>
+              <CardTitle className="text-base">{t("analytics.attendanceSummary")}</CardTitle>
+              <CardDescription>{t("analytics.attendanceSummaryDesc", { count: heatmapData.length })}</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col items-center gap-4">
               {attSummary.present + attSummary.absent + attSummary.late === 0 ? (
-                <div className="flex items-center justify-center h-48 text-muted-foreground text-sm">No data</div>
+                <div className="flex items-center justify-center h-48 text-muted-foreground text-sm">{t("analytics.noData")}</div>
               ) : (
                 <>
                   <div className="relative">
@@ -572,9 +578,9 @@ function AnalyticsContent() {
                       <PieChart>
                         <Pie
                           data={[
-                            { name: "Present", value: attSummary.present },
-                            { name: "Late",    value: attSummary.late },
-                            { name: "Absent",  value: attSummary.absent },
+                            { name: t("analytics.present"), value: attSummary.present },
+                            { name: t("analytics.late"), value: attSummary.late },
+                            { name: t("analytics.absent"), value: attSummary.absent },
                           ]}
                           cx="50%" cy="50%" innerRadius={58} outerRadius={88}
                           paddingAngle={3} dataKey="value"
@@ -589,14 +595,14 @@ function AnalyticsContent() {
                     </ResponsiveContainer>
                     <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                       <span className="text-2xl font-bold">{(attSummary.present + attSummary.absent + attSummary.late).toLocaleString()}</span>
-                      <span className="text-xs text-muted-foreground">records</span>
+                      <span className="text-xs text-muted-foreground">{t("analytics.records")}</span>
                     </div>
                   </div>
                   <div className="w-full space-y-2">
                     {([
-                      { label: "Present", value: attSummary.present, color: EMERALD },
-                      { label: "Late",    value: attSummary.late,    color: AMBER },
-                      { label: "Absent",  value: attSummary.absent,  color: "#ef4444" },
+                      { label: t("analytics.present"), value: attSummary.present, color: EMERALD },
+                      { label: t("analytics.late"), value: attSummary.late, color: AMBER },
+                      { label: t("analytics.absent"), value: attSummary.absent, color: "#ef4444" },
                     ] as const).map((item) => {
                       const total = attSummary.present + attSummary.absent + attSummary.late
                       const pct = total ? ((item.value / total) * 100).toFixed(1) : "0"
@@ -623,15 +629,15 @@ function AnalyticsContent() {
           <CardHeader className="pb-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <CardTitle className="text-base">Attendance Heatmap</CardTitle>
-                <CardDescription>Daily attendance intensity — last 15 weeks</CardDescription>
+                <CardTitle className="text-base">{t("analytics.heatmap")}</CardTitle>
+                <CardDescription>{t("analytics.heatmapDesc")}</CardDescription>
               </div>
               <div className="flex items-center gap-3 text-xs text-muted-foreground">
                 <div className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm" style={{ background: PRIMARY }} />Present
+                  <span className="h-2.5 w-2.5 rounded-sm" style={{ background: PRIMARY }} />{t("analytics.present")}
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-muted/50" />No data
+                  <span className="h-2.5 w-2.5 rounded-sm bg-muted/50" />{t("analytics.noDataLegend")}
                 </div>
               </div>
             </div>

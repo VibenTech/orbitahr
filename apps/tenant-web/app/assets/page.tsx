@@ -54,13 +54,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { useTranslation } from "react-i18next"
 
-const STATUS_CONFIG: Record<string, { label: string; color: string; icon: any }> = {
-  AVAILABLE:   { label: 'Available',   color: 'bg-green-100 text-green-800',  icon: CheckCircle2 },
-  ASSIGNED:    { label: 'Assigned',    color: 'bg-blue-100 text-blue-800',    icon: UserCheck    },
-  MAINTENANCE: { label: 'Maintenance', color: 'bg-yellow-100 text-yellow-800', icon: Wrench       },
-  RETIRED:     { label: 'Retired',     color: 'bg-gray-100 text-gray-800',    icon: Archive      },
-  LOST:        { label: 'Lost',        color: 'bg-red-100 text-red-800',      icon: AlertCircle  },
+const STATUS_STYLE: Record<string, { color: string; icon: typeof CheckCircle2; labelKey: string }> = {
+  AVAILABLE:   { color: 'bg-green-100 text-green-800',  icon: CheckCircle2, labelKey: 'assets.status.available' },
+  ASSIGNED:    { color: 'bg-blue-100 text-blue-800',    icon: UserCheck,    labelKey: 'assets.status.assigned' },
+  MAINTENANCE: { color: 'bg-yellow-100 text-yellow-800', icon: Wrench,       labelKey: 'assets.status.maintenance' },
+  RETIRED:     { color: 'bg-gray-100 text-gray-800',    icon: Archive,      labelKey: 'assets.status.retired' },
+  LOST:        { color: 'bg-red-100 text-red-800',      icon: AlertCircle,  labelKey: 'assets.status.lost' },
 }
 
 const CONDITION_COLORS: Record<string, string> = {
@@ -72,6 +73,7 @@ const CONDITION_COLORS: Record<string, string> = {
 }
 
 export default function AssetsPage() {
+  const { t } = useTranslation()
   const { user } = useAuthStore()
   const role = user?.role ?? 'EMPLOYEE'
   const isAdminOrHR = role === 'ADMIN' || role === 'HR'
@@ -110,18 +112,16 @@ export default function AssetsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
             <Package className="h-6 w-6 text-primary" />
-            Asset Management
+            {t("assets.title")}
           </h1>
           <p className="text-muted-foreground text-sm mt-1">
-            {isAdminOrHR
-              ? 'Track, assign, and manage company assets'
-              : 'View assets assigned to you'}
+            {isAdminOrHR ? t("assets.subtitleManage") : t("assets.subtitleView")}
           </p>
         </div>
         {isAdminOrHR && (
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4 mr-2" />
-            New Asset
+            {t("assets.newAsset")}
           </Button>
         )}
       </div>
@@ -129,7 +129,7 @@ export default function AssetsPage() {
       {/* Stats */}
       {canManage && stats && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-          {Object.entries(STATUS_CONFIG).map(([key, cfg]) => {
+          {Object.entries(STATUS_STYLE).map(([key, cfg]) => {
             const Icon = cfg.icon
             const count = stats[key.toLowerCase() as keyof typeof stats] ?? 0
             return (
@@ -137,7 +137,7 @@ export default function AssetsPage() {
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-xs text-muted-foreground">{cfg.label}</p>
+                      <p className="text-xs text-muted-foreground">{t(cfg.labelKey)}</p>
                       <p className="text-2xl font-bold">{count}</p>
                     </div>
                     <Icon className="h-6 w-6 text-muted-foreground" />
@@ -154,7 +154,7 @@ export default function AssetsPage() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search by name, tag, or serial number..."
+            placeholder={t("assets.searchPlaceholder")}
             className="pl-9"
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1) }}
@@ -163,12 +163,12 @@ export default function AssetsPage() {
         {canManage && (
           <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1) }}>
             <SelectTrigger className="w-full sm:w-44">
-              <SelectValue placeholder="All Statuses" />
+              <SelectValue placeholder={t("assets.allStatuses")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL">All Statuses</SelectItem>
-              {Object.entries(STATUS_CONFIG).map(([k, v]) => (
-                <SelectItem key={k} value={k}>{v.label}</SelectItem>
+              <SelectItem value="ALL">{t("assets.allStatuses")}</SelectItem>
+              {Object.entries(STATUS_STYLE).map(([k, v]) => (
+                <SelectItem key={k} value={k}>{t(v.labelKey)}</SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -180,16 +180,16 @@ export default function AssetsPage() {
         <CardContent className="p-0">
           {isLoading ? (
             <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">
-              Loading assets...
+              {t("assets.loading")}
             </div>
           ) : assets.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-40 gap-2 text-muted-foreground">
               <Package className="h-10 w-10 opacity-30" />
-              <p className="text-sm">No assets found</p>
+              <p className="text-sm">{t("assets.empty")}</p>
               {isAdminOrHR && (
                 <Button size="sm" variant="outline" onClick={() => setCreateOpen(true)}>
                   <Plus className="h-3.5 w-3.5 mr-1.5" />
-                  Add your first asset
+                  {t("assets.addFirst")}
                 </Button>
               )}
             </div>
@@ -198,17 +198,17 @@ export default function AssetsPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b bg-muted/50">
-                    <th className="text-left px-4 py-3 font-medium text-muted-foreground">Asset</th>
-                    <th className="text-left px-4 py-3 font-medium text-muted-foreground hidden md:table-cell">Category</th>
-                    <th className="text-left px-4 py-3 font-medium text-muted-foreground">Status</th>
-                    <th className="text-left px-4 py-3 font-medium text-muted-foreground hidden lg:table-cell">Condition</th>
-                    <th className="text-left px-4 py-3 font-medium text-muted-foreground hidden xl:table-cell">Assigned To</th>
-                    <th className="text-right px-4 py-3 font-medium text-muted-foreground">Actions</th>
+                    <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("assets.colAsset")}</th>
+                    <th className="text-left px-4 py-3 font-medium text-muted-foreground hidden md:table-cell">{t("assets.colCategory")}</th>
+                    <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("assets.colStatus")}</th>
+                    <th className="text-left px-4 py-3 font-medium text-muted-foreground hidden lg:table-cell">{t("assets.colCondition")}</th>
+                    <th className="text-left px-4 py-3 font-medium text-muted-foreground hidden xl:table-cell">{t("assets.colAssigned")}</th>
+                    <th className="text-right px-4 py-3 font-medium text-muted-foreground">{t("assets.colActions")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {assets.map((asset: any) => {
-                    const statusCfg = STATUS_CONFIG[asset.status] ?? { label: asset.status, color: 'bg-gray-100 text-gray-800', icon: HelpCircle }
+                    const statusCfg = STATUS_STYLE[asset.status] ?? { labelKey: '', color: 'bg-gray-100 text-gray-800', icon: HelpCircle }
                     return (
                       <tr key={asset.id} className="border-b last:border-0 hover:bg-muted/30 transition-colors">
                         <td className="px-4 py-3">
@@ -220,12 +220,12 @@ export default function AssetsPage() {
                         <td className="px-4 py-3 text-muted-foreground hidden md:table-cell">{asset.category}</td>
                         <td className="px-4 py-3">
                           <Badge className={statusCfg.color} variant="secondary">
-                            {statusCfg.label}
+                            {statusCfg.labelKey ? t(statusCfg.labelKey) : asset.status}
                           </Badge>
                         </td>
                         <td className="px-4 py-3 hidden lg:table-cell">
                           <Badge className={CONDITION_COLORS[asset.condition] ?? 'bg-gray-100 text-gray-800'} variant="secondary">
-                            {asset.condition.charAt(0) + asset.condition.slice(1).toLowerCase()}
+                            {t(`assets.condition.${asset.condition.toLowerCase()}`, { defaultValue: asset.condition })}
                           </Badge>
                         </td>
                         <td className="px-4 py-3 hidden xl:table-cell">
@@ -250,7 +250,7 @@ export default function AssetsPage() {
                                 variant="ghost"
                                 size="icon"
                                 className="h-8 w-8"
-                                aria-label={`Open actions for asset ${asset.name ?? asset.id}`}
+                                aria-label={t("assets.openActions", { name: asset.name ?? asset.id })}
                               >
                                 <MoreHorizontal className="h-4 w-4" aria-hidden />
                               </Button>
@@ -258,11 +258,11 @@ export default function AssetsPage() {
                             <DropdownMenuContent align="end">
                               <DropdownMenuItem onClick={() => setDetailAssetId(asset.id)}>
                                 <Eye className="h-4 w-4 mr-2" />
-                                View Details
+                                {t("assets.viewDetails")}
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => setBarcodeAsset(asset)}>
                                 <QrCode className="h-4 w-4 mr-2" />
-                                Barcode / Label
+                                {t("assets.barcode")}
                               </DropdownMenuItem>
                               {canManage && (
                                 <>
@@ -270,20 +270,20 @@ export default function AssetsPage() {
                                   {!asset.assignedToId && asset.status === 'AVAILABLE' && (
                                     <DropdownMenuItem onClick={() => setAssignAsset(asset)}>
                                       <UserCheck className="h-4 w-4 mr-2" />
-                                      Assign to Employee
+                                      {t("assets.assign")}
                                     </DropdownMenuItem>
                                   )}
                                   {asset.assignedToId && (
                                     <DropdownMenuItem onClick={() => unassign.mutate({ id: asset.id })}>
                                       <UserMinus className="h-4 w-4 mr-2" />
-                                      Unassign
+                                      {t("assets.unassign")}
                                     </DropdownMenuItem>
                                   )}
                                   {isAdminOrHR && (
                                     <>
                                       <DropdownMenuItem onClick={() => setEditAsset(asset)}>
                                         <Pencil className="h-4 w-4 mr-2" />
-                                        Edit Asset
+                                        {t("assets.edit")}
                                       </DropdownMenuItem>
                                       <DropdownMenuSeparator />
                                       <DropdownMenuItem
@@ -292,7 +292,7 @@ export default function AssetsPage() {
                                         disabled={!!asset.assignedToId}
                                       >
                                         <Trash2 className="h-4 w-4 mr-2" />
-                                        Delete
+                                        {t("common.delete")}
                                       </DropdownMenuItem>
                                     </>
                                   )}
@@ -315,11 +315,15 @@ export default function AssetsPage() {
       {pagination && pagination.totalPages > 1 && (
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <span>
-            Showing {((page - 1) * (pagination.limit ?? 15)) + 1}–{Math.min(page * (pagination.limit ?? 15), pagination.total)} of {pagination.total}
+            {t("common.showing_range", {
+              start: ((page - 1) * (pagination.limit ?? 15)) + 1,
+              end: Math.min(page * (pagination.limit ?? 15), pagination.total),
+              total: pagination.total,
+            })}
           </span>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={page === 1} onClick={() => setPage(p => p - 1)}>Previous</Button>
-            <Button variant="outline" size="sm" disabled={page >= pagination.totalPages} onClick={() => setPage(p => p + 1)}>Next</Button>
+            <Button variant="outline" size="sm" disabled={page === 1} onClick={() => setPage(p => p - 1)}>{t("common.previous")}</Button>
+            <Button variant="outline" size="sm" disabled={page >= pagination.totalPages} onClick={() => setPage(p => p + 1)}>{t("common.next")}</Button>
           </div>
         </div>
       )}
@@ -339,18 +343,18 @@ export default function AssetsPage() {
       <AlertDialog open={!!deleteId} onOpenChange={(v) => !v && setDeleteId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Asset?</AlertDialogTitle>
+            <AlertDialogTitle>{t("assets.deleteTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. The asset and all its history will be permanently deleted.
+              {t("assets.deleteDesc")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => { if (deleteId) { deleteAsset.mutate(deleteId); setDeleteId(null) } }}
             >
-              Delete
+              {t("common.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

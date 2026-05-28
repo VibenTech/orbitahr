@@ -36,6 +36,7 @@ import {
   ClipboardList,
 } from "lucide-react"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
+import { useTranslation } from "react-i18next"
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -86,11 +87,11 @@ const STATUS_COLORS: Record<string, string> = {
   CANCELLED: "bg-muted text-muted-foreground border-border",
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  PENDING: "Pending",
-  IN_PROGRESS: "In Progress",
-  COMPLETED: "Completed",
-  CANCELLED: "Cancelled",
+const STATUS_LABEL_KEYS: Record<string, string> = {
+  PENDING: "onboarding.status.pending",
+  IN_PROGRESS: "onboarding.status.inProgress",
+  COMPLETED: "onboarding.status.completed",
+  CANCELLED: "onboarding.status.cancelled",
 }
 
 function fmtDate(iso: string) {
@@ -110,6 +111,7 @@ function ProcessDetail({
   onStatusChange: (id: string, status: string) => void
   isHrAdmin: boolean
 }) {
+  const { t } = useTranslation()
   const tasksByCategory = (process.tasks || []).reduce<Record<string, OnboardingTask[]>>((acc, t) => {
     if (!acc[t.category]) acc[t.category] = []
     acc[t.category].push(t)
@@ -134,24 +136,24 @@ function ProcessDetail({
             {process.employee?.position && ` · ${process.employee.position.title}`}
           </p>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Start date: <span className="font-medium text-foreground">{fmtDate(process.startDate)}</span>
+            {t("onboarding.startDate")} <span className="font-medium text-foreground">{fmtDate(process.startDate)}</span>
             {process.targetDate && (
-              <> · Target: <span className="font-medium text-foreground">{fmtDate(process.targetDate)}</span></>
+              <> · {t("onboarding.target")} <span className="font-medium text-foreground">{fmtDate(process.targetDate)}</span></>
             )}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <Badge className={`border text-xs ${STATUS_COLORS[process.status] ?? "bg-muted text-muted-foreground"}`}>
-            {STATUS_LABELS[process.status] ?? process.status}
+            {t(STATUS_LABEL_KEYS[process.status] ?? process.status)}
           </Badge>
           {isHrAdmin && process.status === "IN_PROGRESS" && (
             <Button size="sm" variant="outline" onClick={() => onStatusChange(process.id, "COMPLETED")}>
-              Mark Complete
+              {t("onboarding.markComplete")}
             </Button>
           )}
           {isHrAdmin && process.status === "IN_PROGRESS" && (
             <Button size="sm" variant="outline" onClick={() => onStatusChange(process.id, "CANCELLED")}>
-              Cancel
+              {t("onboarding.cancel")}
             </Button>
           )}
         </div>
@@ -160,8 +162,8 @@ function ProcessDetail({
       {/* Progress */}
       <div className="space-y-1">
         <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">Checklist progress</span>
-          <span className="font-medium">{completedCount}/{totalCount} tasks</span>
+          <span className="text-muted-foreground">{t("onboarding.checklistProgress")}</span>
+          <span className="font-medium">{t("onboarding.tasksCount", { completed: completedCount, total: totalCount })}</span>
         </div>
         <div className="h-2 rounded-full bg-muted overflow-hidden">
           <div
@@ -216,6 +218,7 @@ function ProcessDetail({
 // ── Main component ─────────────────────────────────────────────────────────────
 
 function OnboardingContent() {
+  const { t } = useTranslation()
   const user = useUser()
   const isHrAdmin = user?.role === "ADMIN" || user?.role === "HR"
   const isManager = user?.role === "MANAGER"
@@ -234,9 +237,9 @@ function OnboardingContent() {
     try {
       const r = await apiClient.listOnboardingProcesses()
       if (r.success) setProcesses(Array.isArray(r.data) ? r.data as OnboardingProcess[] : [])
-      else toast.error(r.message || "Could not load onboarding data")
+      else toast.error(r.message || t("onboarding.toast.loadFailed"))
     } catch {
-      toast.error("Could not load onboarding data")
+      toast.error(t("onboarding.toast.loadFailed"))
     } finally {
       setLoading(false)
     }
@@ -266,7 +269,7 @@ function OnboardingContent() {
       return
     }
     if (form.targetDate && form.startDate && new Date(form.targetDate) < new Date(form.startDate)) {
-      toast.error("Target completion date cannot be earlier than start date")
+      toast.error(t("onboarding.toast.targetBeforeStart"))
       return
     }
     setSubmitting(true)
@@ -278,16 +281,16 @@ function OnboardingContent() {
         notes: form.notes || undefined,
       })
       if (r.success) {
-        toast.success("Onboarding initiated")
+        toast.success(t("onboarding.toast.initiated"))
         setNewOpen(false)
         setForm({ userId: "", startDate: "", targetDate: "", notes: "" })
         await load()
         setSelectedId((r.data as any).id)
       } else {
-        toast.error(r.message || "Failed to initiate onboarding")
+        toast.error(r.message || t("onboarding.toast.initiateFailed"))
       }
     } catch {
-      toast.error("Failed to initiate onboarding")
+      toast.error(t("onboarding.toast.initiateFailed"))
     } finally {
       setSubmitting(false)
     }
@@ -309,7 +312,7 @@ function OnboardingContent() {
         void load()
       }
     } catch {
-      toast.error("Failed to update task")
+      toast.error(t("onboarding.toast.taskFailed"))
     }
   }
 
@@ -317,11 +320,11 @@ function OnboardingContent() {
     try {
       const r = await apiClient.updateOnboardingStatus(id, status)
       if (r.success) {
-        toast.success("Status updated")
+        toast.success(t("onboarding.toast.statusUpdated"))
         await load()
       }
     } catch {
-      toast.error("Failed to update status")
+      toast.error(t("onboarding.toast.statusFailed"))
     }
   }
 
@@ -337,20 +340,20 @@ function OnboardingContent() {
         <div>
           <div className="flex items-center gap-2">
             <UserPlus2 className="h-5 w-5 text-primary" />
-            <h1 className="text-xl font-semibold">Onboarding</h1>
+            <h1 className="text-xl font-semibold">{t("onboarding.title")}</h1>
           </div>
           <p className="text-sm text-muted-foreground mt-0.5">
             {isHrAdmin
-              ? "Manage new hire onboarding checklists and track completion."
+              ? t("onboarding.subtitleHr")
               : isManager
-                ? "Track onboarding progress for your new team members."
-                : "Your onboarding checklist — complete each task to get fully set up."}
+                ? t("onboarding.subtitleManager")
+                : t("onboarding.subtitleEmployee")}
           </p>
         </div>
         {isHrAdmin && (
           <Button onClick={() => setNewOpen(true)}>
             <Plus className="h-4 w-4 mr-2" />
-            Start Onboarding
+            {t("onboarding.start")}
           </Button>
         )}
       </div>
@@ -358,19 +361,13 @@ function OnboardingContent() {
       {processes.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border rounded-xl text-center">
           <UserPlus2 className="h-10 w-10 text-muted-foreground/30 mb-3" />
-          <p className="text-sm font-medium text-muted-foreground">No onboarding processes</p>
+          <p className="text-sm font-medium text-muted-foreground">{t("onboarding.emptyTitle")}</p>
           {isHrAdmin ? (
-            <p className="text-xs text-muted-foreground mt-1">
-              Start an onboarding when a new hire joins.
-            </p>
+            <p className="text-xs text-muted-foreground mt-1">{t("onboarding.emptyHr")}</p>
           ) : isManager ? (
-            <p className="text-xs text-muted-foreground mt-1">
-              No active onboarding for your direct reports.
-            </p>
+            <p className="text-xs text-muted-foreground mt-1">{t("onboarding.emptyManager")}</p>
           ) : (
-            <p className="text-xs text-muted-foreground mt-1">
-              No onboarding process yet. HR will set one up for you.
-            </p>
+            <p className="text-xs text-muted-foreground mt-1">{t("onboarding.emptyEmployee")}</p>
           )}
         </div>
       ) : (
@@ -396,10 +393,10 @@ function OnboardingContent() {
                       {p.employee?.position && (
                         <p className="text-xs text-muted-foreground truncate">{p.employee.position.title}</p>
                       )}
-                      <p className="text-xs text-muted-foreground">Started: {fmtDate(p.startDate)}</p>
+                      <p className="text-xs text-muted-foreground">{t("onboarding.started")} {fmtDate(p.startDate)}</p>
                     </div>
                     <Badge className={`border text-[10px] shrink-0 ${STATUS_COLORS[p.status] ?? "bg-muted text-muted-foreground"}`}>
-                      {STATUS_LABELS[p.status] ?? p.status}
+                      {t(STATUS_LABEL_KEYS[p.status] ?? p.status)}
                     </Badge>
                   </div>
                   {total > 0 && (
@@ -435,7 +432,7 @@ function OnboardingContent() {
               <div className="flex items-center justify-center h-48 border border-dashed border-border rounded-xl text-center">
                 <div>
                   <ClipboardList className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
-                  <p className="text-sm text-muted-foreground">Select a process to view details</p>
+                  <p className="text-sm text-muted-foreground">{t("onboarding.selectProcess")}</p>
                 </div>
               </div>
             )}
@@ -453,20 +450,18 @@ function OnboardingContent() {
       >
         <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>Start Onboarding</SheetTitle>
-            <SheetDescription>
-              Create an onboarding checklist and timeline for a new hire.
-            </SheetDescription>
+            <SheetTitle>{t("onboarding.startTitle")}</SheetTitle>
+            <SheetDescription>{t("onboarding.startDesc")}</SheetDescription>
           </SheetHeader>
           <form onSubmit={handleCreate} className="flex flex-1 flex-col overflow-hidden">
             <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
               <div className="space-y-2">
                 <Label htmlFor="onboard-employee">
-                  Employee <span className="text-destructive">*</span>
+                  {t("offboarding.employeeLabel")} <span className="text-destructive">*</span>
                 </Label>
                 <Select value={form.userId} onValueChange={(v) => setForm((f) => ({ ...f, userId: v }))}>
                   <SelectTrigger id="onboard-employee">
-                    <SelectValue placeholder="Select employee" />
+                    <SelectValue placeholder={t("offboarding.selectEmployee")} />
                   </SelectTrigger>
                   <SelectContent>
                     {employees.map((e) => (
@@ -479,7 +474,7 @@ function OnboardingContent() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="onboard-start">
-                  Start date <span className="text-destructive">*</span>
+                  {t("onboarding.startDate").replace(":", "")} <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="onboard-start"
@@ -490,7 +485,7 @@ function OnboardingContent() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="onboard-target">Target completion date (optional)</Label>
+                <Label htmlFor="onboard-target">{t("onboarding.targetOptional")}</Label>
                 <Input
                   id="onboard-target"
                   type="date"
@@ -500,13 +495,13 @@ function OnboardingContent() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="onboard-notes">Notes (optional)</Label>
+                <Label htmlFor="onboard-notes">{t("offboarding.notesOptional")}</Label>
                 <Textarea
                   id="onboard-notes"
                   rows={3}
                   value={form.notes}
                   onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-                  placeholder="Any additional context for the new hire…"
+                  placeholder={t("onboarding.notesPlaceholder")}
                 />
               </div>
             </div>
@@ -518,14 +513,14 @@ function OnboardingContent() {
                 onClick={() => setNewOpen(false)}
                 disabled={submitting}
               >
-                Cancel
+                {t("common.cancel")}
               </Button>
               <Button
                 type="submit"
                 className="flex-1"
                 disabled={submitting || !form.userId || !form.startDate}
               >
-                {submitting ? "Starting…" : "Start onboarding"}
+                {submitting ? t("onboarding.starting") : t("onboarding.startSubmit")}
               </Button>
             </div>
           </form>

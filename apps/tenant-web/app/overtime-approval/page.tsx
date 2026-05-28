@@ -57,17 +57,18 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { useTranslation } from "react-i18next"
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
 type ApprovalStatus = "PENDING" | "APPROVED" | "REJECTED"
 type StatusFilter = ApprovalStatus | "ALL"
 
-const STATUS_TABS: { key: StatusFilter; label: string }[] = [
-  { key: "ALL", label: "All" },
-  { key: "PENDING", label: "Pending" },
-  { key: "APPROVED", label: "Approved" },
-  { key: "REJECTED", label: "Rejected" },
+const STATUS_TABS: { key: StatusFilter; labelKey: string }[] = [
+  { key: "ALL", labelKey: "overtime.tabs.all" },
+  { key: "PENDING", labelKey: "overtime.tabs.pending" },
+  { key: "APPROVED", labelKey: "overtime.tabs.approved" },
+  { key: "REJECTED", labelKey: "overtime.tabs.rejected" },
 ]
 
 function formatTime(iso: string | null): string {
@@ -84,15 +85,16 @@ function initials(first: string, last: string) {
 }
 
 function StatusBadge({ status }: { status: ApprovalStatus }) {
-  const map: Record<ApprovalStatus, { label: string; className: string }> = {
-    PENDING: { label: "Pending", className: "bg-amber-100 text-amber-800 border-amber-200" },
-    APPROVED: { label: "Approved", className: "bg-green-100 text-green-800 border-green-200" },
-    REJECTED: { label: "Rejected", className: "bg-red-100 text-red-800 border-red-200" },
+  const { t } = useTranslation()
+  const map: Record<ApprovalStatus, { labelKey: string; className: string }> = {
+    PENDING: { labelKey: "overtime.status.pending", className: "bg-amber-100 text-amber-800 border-amber-200" },
+    APPROVED: { labelKey: "overtime.status.approved", className: "bg-green-100 text-green-800 border-green-200" },
+    REJECTED: { labelKey: "overtime.status.rejected", className: "bg-red-100 text-red-800 border-red-200" },
   }
-  const { label, className } = map[status]
+  const { labelKey, className } = map[status]
   return (
     <Badge variant="outline" className={className}>
-      {label}
+      {t(labelKey)}
     </Badge>
   )
 }
@@ -100,16 +102,17 @@ function StatusBadge({ status }: { status: ApprovalStatus }) {
 // ── Reject dialog ─────────────────────────────────────────────────────────────
 
 function SourceBadge({ source }: { source: OvertimeRecord["source"] }) {
+  const { t } = useTranslation()
   if (source === "MANUAL") {
     return (
       <Badge variant="outline" className="text-xs bg-blue-50 text-blue-800 border-blue-200">
-        Manual
+        {t("overtime.sourceManual")}
       </Badge>
     )
   }
   return (
     <Badge variant="outline" className="text-xs bg-muted text-muted-foreground">
-      Clock-out
+      {t("overtime.sourceClock")}
     </Badge>
   )
 }
@@ -133,6 +136,7 @@ function RequestOvertimeSheet({
   }) => void
   isPending: boolean
 }) {
+  const { t } = useTranslation()
   const [workDate, setWorkDate] = useState("")
   const [hours, setHours] = useState("")
   const [reason, setReason] = useState("")
@@ -171,7 +175,7 @@ function RequestOvertimeSheet({
     if (checkIn) payload.checkInTime = new Date(checkIn).toISOString()
     if (checkOut) payload.checkOutTime = new Date(checkOut).toISOString()
     if (payload.checkInTime && payload.checkOutTime && payload.checkOutTime <= payload.checkInTime) {
-      toast.error("Check-out must be after check-in")
+      toast.error(t("overtime.checkOutAfterIn"))
       return
     }
 
@@ -184,16 +188,14 @@ function RequestOvertimeSheet({
         <SheetHeader className="shrink-0 border-b px-6 py-5">
           <SheetTitle className="flex items-center gap-2">
             <Clock className="h-4 w-4" />
-            Request Overtime
+            {t("overtime.sheetTitle")}
           </SheetTitle>
-          <SheetDescription>
-            Add extra overtime alongside clock-out OT (e.g. forgot to check out, off-site work, or additional hours).
-          </SheetDescription>
+          <SheetDescription>{t("overtime.sheetDesc")}</SheetDescription>
         </SheetHeader>
         <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
           <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
             <div className="space-y-2">
-              <Label htmlFor="ot-date">Work date *</Label>
+              <Label htmlFor="ot-date">{t("overtime.workDate")}</Label>
               <Input
                 id="ot-date"
                 type="date"
@@ -205,7 +207,7 @@ function RequestOvertimeSheet({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="ot-hours">Overtime hours *</Label>
+              <Label htmlFor="ot-hours">{t("overtime.otHours")}</Label>
               <Input
                 id="ot-hours"
                 type="number"
@@ -220,20 +222,20 @@ function RequestOvertimeSheet({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="ot-reason">Reason *</Label>
+              <Label htmlFor="ot-reason">{t("overtime.reason")}</Label>
               <Textarea
                 id="ot-reason"
                 rows={4}
-                placeholder="e.g. Client site work past 6pm; forgot to check out on mobile…"
+                placeholder={t("overtime.reasonPlaceholder")}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 required
                 disabled={isPending}
               />
-              <p className="text-xs text-muted-foreground">At least 10 characters.</p>
+              <p className="text-xs text-muted-foreground">{t("overtime.reasonHint")}</p>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="ot-in">Check-in time (optional)</Label>
+              <Label htmlFor="ot-in">{t("overtime.checkInOptional")}</Label>
               <Input
                 id="ot-in"
                 type="datetime-local"
@@ -243,7 +245,7 @@ function RequestOvertimeSheet({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="ot-out">Check-out time (optional)</Label>
+              <Label htmlFor="ot-out">{t("overtime.checkOutOptional")}</Label>
               <Input
                 id="ot-out"
                 type="datetime-local"
@@ -255,11 +257,11 @@ function RequestOvertimeSheet({
           </div>
           <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
             <Button type="button" variant="outline" className="flex-1" onClick={() => { reset(); onClose() }} disabled={isPending}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button type="submit" className="flex-1" disabled={isPending}>
               {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Submit request
+              {t("overtime.submit")}
             </Button>
           </div>
         </form>
@@ -279,28 +281,29 @@ function CancelRequestDialog({
   onConfirm: (id: string) => void
   isPending: boolean
 }) {
+  const { t } = useTranslation()
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
         <Button size="sm" variant="outline" className="h-7 text-xs">
-          Cancel
+          {t("overtime.cancel")}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Cancel overtime request?</AlertDialogTitle>
+          <AlertDialogTitle>{t("overtime.cancelTitle")}</AlertDialogTitle>
           <AlertDialogDescription>
-            Remove your pending request for {formatDate(record.date)}? This cannot be undone.
+            {t("overtime.cancelDesc", { date: formatDate(record.date) })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep request</AlertDialogCancel>
+          <AlertDialogCancel>{t("overtime.keep")}</AlertDialogCancel>
           <AlertDialogAction
             onClick={() => onConfirm(record.id)}
             disabled={isPending}
             className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
           >
-            Yes, cancel
+            {t("overtime.yesCancel")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -315,6 +318,7 @@ interface RejectDialogProps {
 }
 
 function RejectDialog({ record, onConfirm, isPending }: RejectDialogProps) {
+  const { t } = useTranslation()
   const [notes, setNotes] = useState("")
   const [open, setOpen] = useState(false)
 
@@ -339,36 +343,35 @@ function RejectDialog({ record, onConfirm, isPending }: RejectDialogProps) {
           className="h-7 text-xs border-destructive text-destructive hover:bg-destructive/10"
         >
           <XCircle className="h-3 w-3 mr-1" />
-          Reject
+          {t("overtime.reject")}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Reject Overtime</AlertDialogTitle>
+          <AlertDialogTitle>{t("overtime.rejectTitle")}</AlertDialogTitle>
           <AlertDialogDescription>
-            Reject overtime for{" "}
-            <span className="font-medium text-foreground">
-              {record.user.firstName} {record.user.lastName}
-            </span>{" "}
-            on {formatDate(record.date)}.
+            {t("overtime.rejectDesc", {
+              name: `${record.user.firstName} ${record.user.lastName}`,
+              date: formatDate(record.date),
+            })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="py-2">
           <Textarea
-            placeholder="Reason for rejection (optional)…"
+            placeholder={t("overtime.rejectPlaceholder")}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             rows={3}
           />
         </div>
         <AlertDialogFooter>
-          <AlertDialogCancel onClick={() => setNotes("")}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel onClick={() => setNotes("")}>{t("common.cancel")}</AlertDialogCancel>
           <AlertDialogAction
             onClick={handleConfirm}
             disabled={isPending}
             className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
           >
-            Confirm Reject
+            {t("overtime.confirmReject")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -389,6 +392,7 @@ interface RowProps {
 }
 
 function OvertimeRow({ record, isApprover, currentUserId, onApprove, onReject, onCancel, actioning }: RowProps) {
+  const { t } = useTranslation()
   return (
     <TableRow>
       <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
@@ -449,7 +453,7 @@ function OvertimeRow({ record, isApprover, currentUserId, onApprove, onReject, o
               disabled={actioning}
             >
               <CheckCircle2 className="h-3 w-3 mr-1" />
-              Approve
+              {t("overtime.approve")}
             </Button>
             <RejectDialog record={record} onConfirm={onReject} isPending={actioning} />
           </div>
@@ -476,6 +480,7 @@ function OvertimeRow({ record, isApprover, currentUserId, onApprove, onReject, o
 // ── Main content ──────────────────────────────────────────────────────────────
 
 function OvertimeApprovalContent() {
+  const { t } = useTranslation()
   const user = useUser()
   const qc = useQueryClient()
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL")
@@ -511,43 +516,43 @@ function OvertimeApprovalContent() {
       checkOutTime?: string
     }) => apiClient.createOvertimeRequest(payload),
     onSuccess: () => {
-      toast.success("Overtime request submitted")
+      toast.success(t("overtime.toast.submitted"))
       setSheetOpen(false)
       void qc.invalidateQueries({ queryKey: ["overtime-records"] })
       void qc.invalidateQueries({ queryKey: ["overtime-stats"] })
     },
-    onError: (err: Error) => toast.error(err.message ?? "Failed to submit request"),
+    onError: (err: Error) => toast.error(err.message ?? t("overtime.toast.submitFailed")),
   })
 
   const cancelMut = useMutation({
     mutationFn: (id: string) => apiClient.cancelOvertimeRequest(id),
     onSuccess: () => {
-      toast.success("Request cancelled")
+      toast.success(t("overtime.toast.cancelled"))
       void qc.invalidateQueries({ queryKey: ["overtime-records"] })
       void qc.invalidateQueries({ queryKey: ["overtime-stats"] })
     },
-    onError: (err: Error) => toast.error(err.message ?? "Failed to cancel"),
+    onError: (err: Error) => toast.error(err.message ?? t("overtime.toast.cancelFailed")),
   })
 
   const approveMut = useMutation({
     mutationFn: (id: string) => apiClient.approveOvertime(id),
     onSuccess: () => {
-      toast.success("Overtime approved")
+      toast.success(t("overtime.toast.approved"))
       void qc.invalidateQueries({ queryKey: ["overtime-records"] })
       void qc.invalidateQueries({ queryKey: ["overtime-stats"] })
     },
-    onError: (err: Error) => toast.error(err.message ?? "Failed to approve"),
+    onError: (err: Error) => toast.error(err.message ?? t("overtime.toast.approveFailed")),
   })
 
   const rejectMut = useMutation({
     mutationFn: ({ id, notes }: { id: string; notes: string }) =>
       apiClient.rejectOvertime(id, notes),
     onSuccess: () => {
-      toast.success("Overtime rejected")
+      toast.success(t("overtime.toast.rejected"))
       void qc.invalidateQueries({ queryKey: ["overtime-records"] })
       void qc.invalidateQueries({ queryKey: ["overtime-stats"] })
     },
-    onError: (err: Error) => toast.error(err.message ?? "Failed to reject"),
+    onError: (err: Error) => toast.error(err.message ?? t("overtime.toast.rejectFailed")),
   })
 
   const actioning =
@@ -573,23 +578,21 @@ function OvertimeApprovalContent() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
             <Clock className="h-5 w-5 text-primary" />
-            {isApprover ? "Overtime Approval" : "My Overtime"}
+            {isApprover ? t("overtime.titleApproval") : t("overtime.titleMine")}
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            {isApprover
-              ? "Review clock-out and manual overtime separately — both can exist for the same day."
-              : "Clock-out creates automatic OT; use Request overtime for extra hours or missed punches."}
+            {isApprover ? t("overtime.subtitleApproval") : t("overtime.subtitleMine")}
           </p>
         </div>
         <Button onClick={() => setSheetOpen(true)} className="flex-shrink-0">
           <Plus className="h-4 w-4 mr-1.5" />
-          Request overtime
+          {t("overtime.request")}
         </Button>
       </div>
 
       {/* Status filter pills */}
       <div className="flex flex-wrap gap-1.5">
-        {STATUS_TABS.map(({ key, label }) => {
+        {STATUS_TABS.map(({ key, labelKey }) => {
           const count = tabCount(key)
           const active = statusFilter === key
           return (
@@ -603,7 +606,7 @@ function OvertimeApprovalContent() {
                   : "border-border text-muted-foreground hover:bg-muted hover:text-foreground"
               }`}
             >
-              {label}
+              {t(labelKey)}
               {count > 0 && (
                 <span
                   className={`rounded-full px-1.5 text-[10px] ${
@@ -623,15 +626,15 @@ function OvertimeApprovalContent() {
         <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
-            {stats.pending ?? 0} pending
+            {t("overtime.pendingCount", { count: stats.pending ?? 0 })}
           </span>
           <span className="flex items-center gap-1.5">
             <CheckCircle2 className="h-3.5 w-3.5 text-green-600" />
-            {stats.approved ?? 0} approved
+            {t("overtime.approvedCount", { count: stats.approved ?? 0 })}
           </span>
           <span className="flex items-center gap-1.5">
             <XCircle className="h-3.5 w-3.5 text-red-600" />
-            {stats.rejected ?? 0} rejected
+            {t("overtime.rejectedCount", { count: stats.rejected ?? 0 })}
           </span>
         </div>
       )}
@@ -639,7 +642,7 @@ function OvertimeApprovalContent() {
       {/* Content */}
       {error ? (
         <p className="text-sm text-destructive">
-          {error instanceof Error ? error.message : "Failed to load overtime records"}
+          {error instanceof Error ? error.message : t("overtime.loadFailed")}
         </p>
       ) : isLoading ? (
         <div className="rounded-xl border border-border">
@@ -648,18 +651,18 @@ function OvertimeApprovalContent() {
       ) : records.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 border border-dashed border-border rounded-xl bg-muted/20 text-center">
           <Clock className="h-10 w-10 text-muted-foreground/30 mb-3" />
-          <p className="text-sm font-medium text-muted-foreground">No overtime records</p>
+          <p className="text-sm font-medium text-muted-foreground">{t("overtime.emptyTitle")}</p>
           <p className="text-xs text-muted-foreground mt-1 mb-4">
             {statusFilter === "ALL"
               ? isApprover
-                ? "No team overtime has been logged yet."
-                : "Clock out for automatic OT, or request manual OT — you can have both on the same day."
-              : `No ${statusFilter.toLowerCase()} records match this filter.`}
+                ? t("overtime.emptyAllApproval")
+                : t("overtime.emptyAllMine")
+              : t("overtime.emptyFiltered", { status: t(`overtime.status.${statusFilter.toLowerCase()}`) })}
           </p>
           {statusFilter === "ALL" && (
             <Button size="sm" onClick={() => setSheetOpen(true)}>
               <Plus className="h-3.5 w-3.5 mr-1.5" />
-              Request overtime
+              {t("overtime.request")}
             </Button>
           )}
         </div>
@@ -668,15 +671,15 @@ function OvertimeApprovalContent() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Date</TableHead>
-                {isApprover && <TableHead>Employee</TableHead>}
-                <TableHead>Check-in</TableHead>
-                <TableHead>Check-out</TableHead>
-                <TableHead>Overtime</TableHead>
-                <TableHead>Source</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Reason</TableHead>
-                <TableHead className="w-[200px]">Actions</TableHead>
+                <TableHead>{t("overtime.colDate")}</TableHead>
+                {isApprover && <TableHead>{t("overtime.colEmployee")}</TableHead>}
+                <TableHead>{t("overtime.colCheckIn")}</TableHead>
+                <TableHead>{t("overtime.colCheckOut")}</TableHead>
+                <TableHead>{t("overtime.colOvertime")}</TableHead>
+                <TableHead>{t("overtime.colSource")}</TableHead>
+                <TableHead>{t("overtime.colStatus")}</TableHead>
+                <TableHead>{t("overtime.colReason")}</TableHead>
+                <TableHead className="w-[200px]">{t("overtime.colActions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

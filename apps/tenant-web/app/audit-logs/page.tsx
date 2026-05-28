@@ -124,7 +124,7 @@ function ExpandableRow({ log }: ExpandableRowProps) {
       <TableRow
         className={`cursor-pointer select-none transition-colors ${hasDetails ? "hover:bg-muted/50" : ""}`}
         onClick={() => { if (hasDetails) setExpanded((e) => !e) }}
-        title={hasDetails ? (expanded ? "Click to collapse" : "Click to expand") : undefined}
+        title={hasDetails ? (expanded ? t("auditLogs.clickToCollapse") : t("auditLogs.clickToExpand")) : undefined}
       >
         <TableCell className="text-xs text-muted-foreground font-mono whitespace-nowrap">
           {formatTs(log.createdAt)}
@@ -152,26 +152,26 @@ function ExpandableRow({ log }: ExpandableRowProps) {
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
-                  Previous values
+                  {t("auditLogs.prevValues")}
                 </p>
                 {log.oldValues ? (
                   <pre className="text-xs bg-background rounded-md border p-3 overflow-auto max-h-48 leading-relaxed">
                     {JSON.stringify(log.oldValues, null, 2)}
                   </pre>
                 ) : (
-                  <p className="text-xs text-muted-foreground italic">No previous values</p>
+                  <p className="text-xs text-muted-foreground italic">{t("auditLogs.noPrev")}</p>
                 )}
               </div>
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
-                  New values
+                  {t("auditLogs.newValues")}
                 </p>
                 {log.newValues ? (
                   <pre className="text-xs bg-background rounded-md border p-3 overflow-auto max-h-48 leading-relaxed">
                     {JSON.stringify(log.newValues, null, 2)}
                   </pre>
                 ) : (
-                  <p className="text-xs text-muted-foreground italic">No new values</p>
+                  <p className="text-xs text-muted-foreground italic">{t("auditLogs.noNew")}</p>
                 )}
               </div>
             </div>

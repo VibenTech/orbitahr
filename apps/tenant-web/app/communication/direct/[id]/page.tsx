@@ -9,6 +9,7 @@ import Link from "next/link"
 import { ArrowLeft, Send, MessageCircle, MoreHorizontal, CheckCheck } from "lucide-react"
 import { useEmployees } from "@/lib/hooks/use-employees"
 import { ChatMessagesSkeleton } from "@/components/ui/skeletons"
+import { useTranslation } from "react-i18next"
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -20,12 +21,12 @@ function fmtTime(iso: string) {
   return new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
 }
 
-function fmtDay(iso: string) {
+function fmtDay(iso: string, t: (key: string) => string) {
   const d = new Date(iso)
   const today = new Date()
-  if (d.toDateString() === today.toDateString()) return "Today"
+  if (d.toDateString() === today.toDateString()) return t("communication.direct.today")
   const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1)
-  if (d.toDateString() === yesterday.toDateString()) return "Yesterday"
+  if (d.toDateString() === yesterday.toDateString()) return t("communication.direct.yesterday")
   return d.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })
 }
 
@@ -64,6 +65,7 @@ function Bubble({ msg, isOwn, peerName, showSender }: { msg: any; isOwn: boolean
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function DirectChatPage() {
+  const { t } = useTranslation()
   const params = useParams<{ id: string }>()
   const otherUserId = params.id
   const user = useUser()
@@ -112,14 +114,14 @@ export default function DirectChatPage() {
         setMessages(msgs)
         void apiClient.markDirectThreadRead(otherUserId).catch(() => null)
       } else {
-        if (isInitial) setErr(r.message || "Could not load messages")
+        if (isInitial) setErr(r.message || t("communication.direct.load_failed"))
       }
     }).catch((e) => {
-      if (isInitial) setErr(e?.message || "Could not load messages")
+      if (isInitial) setErr(e?.message || t("communication.direct.load_failed"))
     }).finally(() => {
       if (isInitial) setInitialLoading(false)
     })
-  }, [otherUserId])
+  }, [otherUserId, t])
 
   // Reset on conversation change
   useEffect(() => {
@@ -171,12 +173,12 @@ export default function DirectChatPage() {
           // Notify sidebar to refresh thread list
           window.dispatchEvent(new Event('comm:message-sent'))
         } else {
-          setErr(r.message || "Send failed")
+          setErr(r.message || t("communication.direct.send_failed"))
           setMessages((prev) => prev.filter((m) => m.id !== optimistic.id))
         }
       })
       .catch(() => {
-        setErr("Send failed")
+        setErr(t("communication.direct.send_failed"))
         setMessages((prev) => prev.filter((m) => m.id !== optimistic.id))
       })
       .finally(() => setIsSending(false))
@@ -185,13 +187,13 @@ export default function DirectChatPage() {
   const messagesByDay = useMemo(() => {
     const map: { date: string; messages: any[] }[] = []
     for (const m of messages) {
-      const day = fmtDay(m.createdAt)
+      const day = fmtDay(m.createdAt, t)
       const last = map[map.length - 1]
       if (last && last.date === day) last.messages.push(m)
       else map.push({ date: day, messages: [m] })
     }
     return map
-  }, [messages])
+  }, [messages, t])
 
   return (
     <div className="flex flex-col flex-1 min-h-0 min-w-0">
@@ -211,7 +213,7 @@ export default function DirectChatPage() {
           </div>
           <div>
             <p className="text-sm font-semibold text-foreground leading-tight">{otherName}</p>
-            <p className="text-xs text-emerald-600 dark:text-emerald-400">Active now</p>
+            <p className="text-xs text-emerald-600 dark:text-emerald-400">{t("communication.direct.active_now")}</p>
           </div>
         </div>
         <button className="h-8 w-8 rounded-lg flex items-center justify-center hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
@@ -233,8 +235,8 @@ export default function DirectChatPage() {
               <MessageCircle className="h-7 w-7 text-muted-foreground" />
             </div>
             <div>
-              <p className="text-sm font-medium text-foreground">Start a conversation with {otherName}</p>
-              <p className="text-xs text-muted-foreground mt-1">Messages are delivered in real-time</p>
+              <p className="text-sm font-medium text-foreground">{t("communication.direct.start_conversation", { name: otherName })}</p>
+              <p className="text-xs text-muted-foreground mt-1">{t("communication.direct.realtime_hint")}</p>
             </div>
           </div>
         ) : (
@@ -274,7 +276,7 @@ export default function DirectChatPage() {
         <div className="flex items-end gap-3 bg-muted border border-border rounded-xl px-4 py-3 focus-within:border-ring transition-all">
           <textarea
             rows={1}
-            placeholder={`Message ${otherName}…`}
+            placeholder={t("communication.direct.message_placeholder", { name: otherName })}
             value={text}
             onChange={(e) => {
               setText(e.target.value)
@@ -296,7 +298,7 @@ export default function DirectChatPage() {
           </button>
         </div>
         <p className="text-[10px] text-muted-foreground mt-2 px-1">
-          <kbd className="font-mono">Enter</kbd> to send · <kbd className="font-mono">Shift+Enter</kbd> for new line
+          {t("communication.direct.enter_send")}
         </p>
       </div>
     </div>

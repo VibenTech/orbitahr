@@ -27,6 +27,7 @@ import { toast } from 'sonner'
 import { toastErrorWithCause } from '@/lib/toast-errors'
 import { useUser } from '@/lib/stores/auth-store'
 import { bffFetch } from '@/lib/bff-fetch'
+import { useTranslation } from 'react-i18next'
 
 interface Test {
   id: string
@@ -79,6 +80,7 @@ interface TestInvitation {
 }
 
 export default function TestDetailsPage() {
+  const { t } = useTranslation()
   const params = useParams()
   const router = useRouter()
   const sessionUser = useUser()
@@ -108,7 +110,7 @@ export default function TestDetailsPage() {
       const response = await bffFetch(`/api/tests/${testId}`)
 
       if (!response.ok) {
-        throw new Error('Failed to fetch test details')
+        throw new Error(t("devTest.details.load_failed"))
       }
 
       const data = await response.json()
@@ -121,7 +123,7 @@ export default function TestDetailsPage() {
         // fetchInvitations()
       }
     } catch (error) {
-      toastErrorWithCause('Could not load test details', error)
+      toastErrorWithCause(t("devTest.details.load_failed"), error)
       router.push('/dev-test')
     } finally {
       setLoading(false)
@@ -139,14 +141,14 @@ export default function TestDetailsPage() {
       const userResponse = await bffFetch(`/api/employees?email=${encodeURIComponent(inviteForm.email)}`)
 
       if (!userResponse.ok) {
-        throw new Error('User not found')
+        throw new Error(t("devTest.details.user_not_found"))
       }
 
       const usersData = await userResponse.json()
       const user = usersData.data.users[0]
 
       if (!user) {
-        toast.error('No user found with that email')
+        toast.error(t("devTest.details.user_not_found"))
         return
       }
 
@@ -161,21 +163,21 @@ export default function TestDetailsPage() {
       })
 
       if (!inviteResponse.ok) {
-        throw new Error('Failed to send invitation')
+        throw new Error(t("devTest.details.invite_failed"))
       }
 
-      toast.success('Invitation sent')
+      toast.success(t("devTest.details.invitation_sent"))
       setInviteForm({ email: '', message: '', expiresAt: '' })
       fetchTestDetails()
     } catch (error) {
-      toastErrorWithCause('Could not send invitation', error)
+      toastErrorWithCause(t("devTest.details.invite_failed"), error)
     } finally {
       setInviteLoading(false)
     }
   }
 
   const formatTime = (minutes?: number) => {
-    if (!minutes) return 'No limit'
+    if (!minutes) return t("devTest.create.no_limit")
     if (minutes < 60) return `${minutes}m`
     const hours = Math.floor(minutes / 60)
     const remainingMinutes = minutes % 60
@@ -198,7 +200,7 @@ export default function TestDetailsPage() {
 
     return (
       <Badge variant={variants[status as keyof typeof variants] || 'secondary'}>
-        {status.replace('_', ' ')}
+        {t(`common.status.${status.toLowerCase()}`, { defaultValue: status.replace('_', ' ') })}
       </Badge>
     )
   }
@@ -218,14 +220,14 @@ export default function TestDetailsPage() {
           <CardContent className="p-6">
             <div className="text-center">
               <AlertCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-              <h2 className="text-xl font-semibold mb-2">Test Not Found</h2>
+              <h2 className="text-xl font-semibold mb-2">{t("devTest.details.not_found")}</h2>
               <p className="text-muted-foreground mb-4">
-                The test you're looking for could not be found.
+                {t("devTest.details.not_found_desc")}
               </p>
               <Button asChild>
                 <Link href="/dev-test">
                   <ArrowLeft className="h-4 w-4 mr-2" />
-                  Back to Tests
+                  {t("devTest.create.back_to_tests")}
                 </Link>
               </Button>
             </div>
@@ -244,7 +246,7 @@ export default function TestDetailsPage() {
         <Button variant="outline" size="sm" asChild>
           <Link href="/dev-test">
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Tests
+            {t("devTest.create.back_to_tests")}
           </Link>
         </Button>
         <div className="flex-1">
@@ -261,14 +263,14 @@ export default function TestDetailsPage() {
             <Button variant="outline" asChild>
               <Link href={`/dev-test/${testId}/edit`}>
                 <Edit className="h-4 w-4 mr-2" />
-                Edit
+                {t("devTest.page.edit")}
               </Link>
             </Button>
             {test.status === 'PUBLISHED' && (
               <Button asChild>
                 <Link href={`/dev-test/take/${testId}`}>
                   <Eye className="h-4 w-4 mr-2" />
-                  Take Test
+                  {t("devTest.details.take_test")}
                 </Link>
               </Button>
             )}
@@ -278,12 +280,12 @@ export default function TestDetailsPage() {
 
       <Tabs defaultValue="overview" className="space-y-6">
         <TabsList>
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="questions">Questions</TabsTrigger>
+          <TabsTrigger value="overview">{t("devTest.page.overview")}</TabsTrigger>
+          <TabsTrigger value="questions">{t("devTest.create.questions")}</TabsTrigger>
           {isAdmin && (
             <>
-              <TabsTrigger value="invite">Invite Users</TabsTrigger>
-              <TabsTrigger value="results">Results</TabsTrigger>
+              <TabsTrigger value="invite">{t("devTest.details.invite_users")}</TabsTrigger>
+              <TabsTrigger value="results">{t("devTest.details.results")}</TabsTrigger>
             </>
           )}
         </TabsList>
@@ -292,58 +294,58 @@ export default function TestDetailsPage() {
           {/* Test Information */}
           <Card>
             <CardHeader>
-              <CardTitle>Test Information</CardTitle>
+              <CardTitle>{t("devTest.create.test_info")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div>
-                  <h3 className="font-semibold mb-2">Timing</h3>
+                  <h3 className="font-semibold mb-2">{t("devTest.details.timing")}</h3>
                   <div className="space-y-2 text-sm">
                     <div className="flex items-center gap-2">
                       <Clock className="h-4 w-4" />
-                      <span>Total Time: {formatTime(test.totalTime)}</span>
+                      <span>{t("devTest.create.total_time")}: {formatTime(test.totalTime)}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <Clock className="h-4 w-4" />
-                      <span>Per Question: {formatTime(test.perQuestionTime)}</span>
+                      <span>{t("devTest.create.per_question_time")}: {formatTime(test.perQuestionTime)}</span>
                     </div>
                   </div>
                 </div>
 
                 <div>
-                  <h3 className="font-semibold mb-2">Scoring</h3>
+                  <h3 className="font-semibold mb-2">{t("devTest.details.scoring")}</h3>
                   <div className="space-y-2 text-sm">
                     <div className="flex items-center gap-2">
                       <CheckCircle className="h-4 w-4" />
-                      <span>Questions: {test.questions.length}</span>
+                      <span>{t("devTest.create.questions")}: {test.questions.length}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <CheckCircle className="h-4 w-4" />
-                      <span>Total Points: {test.questions.reduce((sum, q) => sum + q.points, 0)}</span>
+                      <span>{t("devTest.details.total_points")}: {test.questions.reduce((sum, q) => sum + q.points, 0)}</span>
                     </div>
                     {test.passingScore && (
                       <div className="flex items-center gap-2">
                         <CheckCircle className="h-4 w-4" />
-                        <span>Passing Score: {test.passingScore}%</span>
+                        <span>{t("devTest.create.passing_score")}: {test.passingScore}%</span>
                       </div>
                     )}
                   </div>
                 </div>
 
                 <div>
-                  <h3 className="font-semibold mb-2">Statistics</h3>
+                  <h3 className="font-semibold mb-2">{t("devTest.details.statistics")}</h3>
                   <div className="space-y-2 text-sm">
                     <div className="flex items-center gap-2">
                       <Users className="h-4 w-4" />
-                      <span>Invitations: {test._count.invitations}</span>
+                      <span>{t("devTest.details.invitations")}: {test._count.invitations}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <Users className="h-4 w-4" />
-                      <span>Attempts: {test._count.attempts}</span>
+                      <span>{t("devTest.page.attempts_count", { count: test._count.attempts })}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <Clock className="h-4 w-4" />
-                      <span>Created: {new Date(test.createdAt).toLocaleDateString()}</span>
+                      <span>{t("devTest.page.created_at")} {new Date(test.createdAt).toLocaleDateString()}</span>
                     </div>
                   </div>
                 </div>
@@ -351,7 +353,7 @@ export default function TestDetailsPage() {
 
               {test.instructions && (
                 <div>
-                  <h3 className="font-semibold mb-2">Instructions</h3>
+                  <h3 className="font-semibold mb-2">{t("devTest.create.instructions")}</h3>
                   <div className="p-4 bg-gray-50 rounded-lg">
                     <p className="text-sm whitespace-pre-wrap">{test.instructions}</p>
                   </div>
@@ -365,34 +367,39 @@ export default function TestDetailsPage() {
             <Card>
               <CardContent className="p-6">
                 <div className="text-center">
-                  <h3 className="text-lg font-semibold mb-2">Ready to Take the Test?</h3>
+                  <h3 className="text-lg font-semibold mb-2">{t("devTest.details.ready_to_take")}</h3>
                   <p className="text-muted-foreground mb-4">
-                    This test has {test.questions.length} questions and will take approximately {formatTime(test.totalTime)}.
+                    {t("devTest.details.ready_to_take_desc", { count: test.questions.length, time: formatTime(test.totalTime) })}
                   </p>
                   <Button size="lg" asChild>
                     <Link href={`/dev-test/take/${testId}`}>
                       <Eye className="h-5 w-5 mr-2" />
-                      Start Test
+                      {t("devTest.details.start_test")}
                     </Link>
                   </Button>
                 </div>
               </CardContent>
-            </Card>
+            )}
+          {!isAdmin && test.status !== 'PUBLISHED' && (
+             <div className="text-center py-12">
+               <AlertCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-50" />
+               <p className="text-muted-foreground">{t("devTest.details.not_available")}</p>
+             </div>
           )}
         </TabsContent>
 
         <TabsContent value="questions" className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Questions ({test.questions.length})</CardTitle>
+              <CardTitle>{t("devTest.create.questions")} ({test.questions.length})</CardTitle>
               <CardDescription>
-                All questions in this test
+                {t("devTest.details.all_questions_desc")}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {test.questions.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
-                  <p>No questions added to this test yet.</p>
+                  <p>{t("devTest.details.no_questions_yet")}</p>
                 </div>
               ) : (
                 test.questions.map((question, index) => (
@@ -400,13 +407,13 @@ export default function TestDetailsPage() {
                     <div className="flex items-start justify-between mb-3">
                       <div className="flex-1">
                         <h3 className="font-semibold mb-2">
-                          Question {question.order}: {question.question}
+                          {t("devTest.create.question_n", { n: question.order })}: {question.question}
                         </h3>
                         <div className="flex items-center gap-4 text-sm text-muted-foreground">
                           <Badge variant="outline">
-                            {question.type.replace('_', ' ')}
+                            {t(`devTest.create.types.${question.type.toLowerCase()}`, { defaultValue: question.type.replace('_', ' ') })}
                           </Badge>
-                          <span>{question.points} point{question.points !== 1 ? 's' : ''}</span>
+                          <span>{t("devTest.details.points_n", { count: question.points })}</span>
                         </div>
                       </div>
                     </div>
@@ -422,15 +429,15 @@ export default function TestDetailsPage() {
             <TabsContent value="invite" className="space-y-6">
               <Card>
                 <CardHeader>
-                  <CardTitle>Invite Users</CardTitle>
+                  <CardTitle>{t("devTest.details.invite_users")}</CardTitle>
                   <CardDescription>
-                    Send invitations to users to take this test
+                    {t("devTest.details.invite_users_desc")}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleInviteUser} className="space-y-4">
                     <div>
-                      <Label htmlFor="email">User Email *</Label>
+                      <Label htmlFor="email">{t("devTest.details.user_email")} *</Label>
                       <Input
                         id="email"
                         type="email"
@@ -442,18 +449,18 @@ export default function TestDetailsPage() {
                     </div>
 
                     <div>
-                      <Label htmlFor="message">Message (Optional)</Label>
+                      <Label htmlFor="message">{t("devTest.details.message_optional")}</Label>
                       <Textarea
                         id="message"
                         value={inviteForm.message}
                         onChange={(e) => setInviteForm({ ...inviteForm, message: e.target.value })}
-                        placeholder="Add a personal message to the invitation"
+                        placeholder={t("devTest.details.message_placeholder")}
                         rows={3}
                       />
                     </div>
 
                     <div>
-                      <Label htmlFor="expiresAt">Expiration Date (Optional)</Label>
+                      <Label htmlFor="expiresAt">{t("devTest.details.expiration_date_optional")}</Label>
                       <Input
                         id="expiresAt"
                         type="datetime-local"
@@ -464,7 +471,7 @@ export default function TestDetailsPage() {
 
                     <Button type="submit" disabled={inviteLoading}>
                       <Mail className="h-4 w-4 mr-2" />
-                      {inviteLoading ? 'Sending...' : 'Send Invitation'}
+                      {inviteLoading ? t("devTest.details.sending") : t("devTest.details.send_invitation")}
                     </Button>
                   </form>
                 </CardContent>
@@ -474,15 +481,15 @@ export default function TestDetailsPage() {
             <TabsContent value="results" className="space-y-6">
               <Card>
                 <CardHeader>
-                  <CardTitle>Test Results</CardTitle>
+                  <CardTitle>{t("devTest.details.results")}</CardTitle>
                   <CardDescription>
-                    View all attempts and results for this test
+                    {t("devTest.details.results_desc")}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <div className="text-center py-8 text-muted-foreground">
                     <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                    <p>Test results will appear here once users start taking the test.</p>
+                    <p>{t("devTest.details.no_results_yet")}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -493,4 +500,3 @@ export default function TestDetailsPage() {
     </div>
   )
 }
-

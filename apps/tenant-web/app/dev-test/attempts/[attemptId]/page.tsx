@@ -19,6 +19,7 @@ import {
 import Link from 'next/link'
 import { toastErrorWithCause } from '@/lib/toast-errors'
 import { bffFetch } from '@/lib/bff-fetch'
+import { useTranslation } from 'react-i18next'
 
 interface TestAttempt {
   id: string
@@ -57,6 +58,7 @@ interface TestAttempt {
 }
 
 export default function TestAttemptPage() {
+  const { t } = useTranslation()
   const params = useParams()
   const router = useRouter()
   const attemptId = params.attemptId as string
@@ -78,13 +80,13 @@ export default function TestAttemptPage() {
       const response = await bffFetch(`/api/tests/attempts/${attemptId}`)
 
       if (!response.ok) {
-        throw new Error('Failed to fetch attempt details')
+        throw new Error(t("devTest.attempts.load_failed"))
       }
 
       const data = await response.json()
       setAttempt(data.data)
     } catch (error) {
-      toastErrorWithCause('Could not load test results', error)
+      toastErrorWithCause(t("devTest.attempts.load_failed"), error)
       router.push('/dev-test')
     } finally {
       setLoading(false)
@@ -140,14 +142,14 @@ export default function TestAttemptPage() {
           <CardContent className="p-6">
             <div className="text-center">
               <XCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-              <h2 className="text-xl font-semibold mb-2">Test Results Not Found</h2>
+              <h2 className="text-xl font-semibold mb-2">{t("devTest.attempts.not_found")}</h2>
               <p className="text-muted-foreground mb-4">
-                The test results you're looking for could not be found.
+                {t("devTest.attempts.not_found_desc")}
               </p>
               <Button asChild>
                 <Link href="/dev-test">
                   <ArrowLeft className="h-4 w-4 mr-2" />
-                  Back to Tests
+                  {t("devTest.create.back_to_tests")}
                 </Link>
               </Button>
             </div>
@@ -166,11 +168,11 @@ export default function TestAttemptPage() {
         <Button variant="outline" size="sm" asChild>
           <Link href="/dev-test">
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Tests
+            {t("devTest.create.back_to_tests")}
           </Link>
         </Button>
         <div>
-          <h1 className="text-3xl font-bold">Test Results</h1>
+          <h1 className="text-3xl font-bold">{t("devTest.attempts.title")}</h1>
           <p className="text-muted-foreground mt-1">{attempt.test.title}</p>
         </div>
       </div>
@@ -180,7 +182,7 @@ export default function TestAttemptPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Award className="h-6 w-6" />
-            Test Summary
+            {t("devTest.attempts.summary")}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -189,10 +191,10 @@ export default function TestAttemptPage() {
               <div className={`text-4xl font-bold ${getScoreColor(attempt.score, attempt.test.passingScore)}`}>
                 {attempt.score}%
               </div>
-              <p className="text-sm text-muted-foreground">Final Score</p>
+              <p className="text-sm text-muted-foreground">{t("devTest.attempts.final_score")}</p>
               {attempt.test.passingScore && (
                 <Badge variant={getScoreBadgeVariant(attempt.score, attempt.test.passingScore)} className="mt-2">
-                  {passed ? 'Passed' : 'Failed'}
+                  {passed ? t("devTest.page.passed") : t("devTest.page.failed")}
                 </Badge>
               )}
             </div>
@@ -201,21 +203,21 @@ export default function TestAttemptPage() {
               <div className="text-4xl font-bold text-blue-600">
                 {attempt.correctAnswers}/{attempt.totalQuestions}
               </div>
-              <p className="text-sm text-muted-foreground">Correct Answers</p>
+              <p className="text-sm text-muted-foreground">{t("devTest.attempts.correct_answers")}</p>
             </div>
             
             <div className="text-center">
               <div className="text-4xl font-bold text-purple-600">
                 {formatTime(attempt.timeSpent)}
               </div>
-              <p className="text-sm text-muted-foreground">Time Spent</p>
+              <p className="text-sm text-muted-foreground">{t("devTest.attempts.time_spent")}</p>
             </div>
             
             <div className="text-center">
               <div className="text-4xl font-bold text-green-600">
                 {formatDuration(attempt.startedAt, attempt.completedAt)}
               </div>
-              <p className="text-sm text-muted-foreground">Total Duration</p>
+              <p className="text-sm text-muted-foreground">{t("devTest.attempts.total_duration")}</p>
             </div>
           </div>
 
@@ -223,7 +225,7 @@ export default function TestAttemptPage() {
             <div className="mt-4 p-3 bg-orange-50 border border-orange-200 rounded-lg">
               <div className="flex items-center gap-2 text-orange-800">
                 <Clock className="h-4 w-4" />
-                <span className="text-sm font-medium">Test was automatically submitted due to time limit</span>
+                <span className="text-sm font-medium">{t("devTest.attempts.auto_submitted")}</span>
               </div>
             </div>
           )}
@@ -235,9 +237,9 @@ export default function TestAttemptPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle>Question Results</CardTitle>
+              <CardTitle>{t("devTest.attempts.question_results")}</CardTitle>
               <CardDescription>
-                Detailed breakdown of your answers and performance
+                {t("devTest.attempts.question_results_desc")}
               </CardDescription>
             </div>
             <Button
@@ -248,12 +250,12 @@ export default function TestAttemptPage() {
               {showAnswers ? (
                 <>
                   <EyeOff className="h-4 w-4 mr-2" />
-                  Hide Answers
+                  {t("devTest.attempts.hide_answers")}
                 </>
               ) : (
                 <>
                   <Eye className="h-4 w-4 mr-2" />
-                  Show Answers
+                  {t("devTest.attempts.show_answers")}
                 </>
               )}
             </Button>
@@ -265,13 +267,13 @@ export default function TestAttemptPage() {
               <div className="flex items-start justify-between mb-3">
                 <div className="flex-1">
                   <h3 className="font-semibold mb-2">
-                    Question {index + 1}: {answer.question.question}
+                    {t("devTest.create.question_n", { n: index + 1 })}: {answer.question.question}
                   </h3>
                   <div className="flex items-center gap-4 text-sm text-muted-foreground">
                     <Badge variant="outline">
-                      {answer.question.type.replace('_', ' ')}
+                      {t(`devTest.create.types.${answer.question.type.toLowerCase()}`, { defaultValue: answer.question.type.replace('_', ' ') })}
                     </Badge>
-                    <span>{answer.question.points} point{answer.question.points !== 1 ? 's' : ''}</span>
+                    <span>{t("devTest.take.points_n", { count: answer.question.points })}</span>
                     {answer.timeSpent && (
                       <span className="flex items-center gap-1">
                         <Clock className="h-3 w-3" />
@@ -299,7 +301,7 @@ export default function TestAttemptPage() {
               {showAnswers && (
                 <div className="space-y-3">
                   <div>
-                    <h4 className="text-sm font-medium text-muted-foreground mb-1">Your Answer:</h4>
+                    <h4 className="text-sm font-medium text-muted-foreground mb-1">{t("devTest.attempts.your_answer")}:</h4>
                     <div className="p-3 bg-gray-50 rounded border">
                       {answer.question.type === 'MULTIPLE_CHOICE' && answer.question.options ? (
                         <div>
@@ -316,7 +318,7 @@ export default function TestAttemptPage() {
                           })}
                         </div>
                       ) : answer.question.type === 'TRUE_FALSE' ? (
-                        <span className="capitalize">{answer.answer}</span>
+                        <span className="capitalize">{answer.answer === "true" ? t("devTest.create.true") : t("devTest.create.false")}</span>
                       ) : (
                         <pre className="whitespace-pre-wrap text-sm">{answer.answer}</pre>
                       )}
@@ -325,7 +327,7 @@ export default function TestAttemptPage() {
 
                   {answer.question.type === 'MULTIPLE_CHOICE' && answer.question.options && (
                     <div>
-                      <h4 className="text-sm font-medium text-muted-foreground mb-1">Correct Answer:</h4>
+                      <h4 className="text-sm font-medium text-muted-foreground mb-1">{t("devTest.attempts.correct_answer")}:</h4>
                       <div className="p-3 bg-green-50 rounded border border-green-200">
                         {answer.question.options.correctAnswers.map((correctIndex, idx) => (
                           <div key={idx} className="flex items-center gap-2">
@@ -341,18 +343,18 @@ export default function TestAttemptPage() {
 
                   {answer.question.type === 'TRUE_FALSE' && answer.question.correctAnswer && (
                     <div>
-                      <h4 className="text-sm font-medium text-muted-foreground mb-1">Correct Answer:</h4>
+                      <h4 className="text-sm font-medium text-muted-foreground mb-1">{t("devTest.attempts.correct_answer")}:</h4>
                       <div className="p-3 bg-green-50 rounded border border-green-200">
-                        <span className="capitalize">{answer.question.correctAnswer}</span>
+                        <span className="capitalize">{answer.question.correctAnswer === "true" ? t("devTest.create.true") : t("devTest.create.false")}</span>
                       </div>
                     </div>
                   )}
 
                   {(answer.question.type === 'QUESTION_ANSWER' || answer.question.type === 'CODE_EDITOR') && (
                     <div>
-                      <h4 className="text-sm font-medium text-muted-foreground mb-1">Note:</h4>
+                      <h4 className="text-sm font-medium text-muted-foreground mb-1">{t("devTest.announcements.optional")}:</h4>
                       <p className="text-sm text-muted-foreground">
-                        This question requires manual evaluation. Your answer has been submitted for review.
+                        {t("devTest.attempts.manual_eval_note")}
                       </p>
                     </div>
                   )}
@@ -368,11 +370,10 @@ export default function TestAttemptPage() {
         <Button asChild>
           <Link href="/dev-test">
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Tests
+            {t("devTest.create.back_to_tests")}
           </Link>
         </Button>
       </div>
     </div>
   )
 }
-

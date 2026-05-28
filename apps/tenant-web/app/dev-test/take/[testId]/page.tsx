@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { toastErrorWithCause } from '@/lib/toast-errors'
 import { bffFetch } from '@/lib/bff-fetch'
+import { useTranslation } from 'react-i18next'
 
 interface Test {
   id: string
@@ -54,6 +55,7 @@ interface TestAttempt {
 }
 
 export default function TakeTestPage() {
+  const { t } = useTranslation()
   const params = useParams()
   const router = useRouter()
   const testId = params.testId as string
@@ -121,7 +123,7 @@ export default function TakeTestPage() {
       })
 
       if (!response.ok) {
-        throw new Error('Failed to start test')
+        throw new Error(t("devTest.take.start_failed"))
       }
 
       const attemptData = await response.json()
@@ -160,7 +162,7 @@ export default function TakeTestPage() {
         }, 1000)
       }
     } catch (error) {
-      toastErrorWithCause('Could not start test', error)
+      toastErrorWithCause(t("devTest.take.start_failed"), error)
       router.push('/dev-test')
     } finally {
       setLoading(false)
@@ -211,7 +213,7 @@ export default function TakeTestPage() {
       }
     } catch (error) {
       toastErrorWithCause(
-        'Could not save answer',
+        t("devTest.take.save_answer_failed"),
         error,
         'dev-test-autosave',
       )
@@ -302,7 +304,7 @@ export default function TakeTestPage() {
       })
 
       if (!response.ok) {
-        throw new Error('Failed to submit test')
+        throw new Error(t("devTest.take.submit_failed"))
       }
 
       const result = await response.json()
@@ -321,7 +323,7 @@ export default function TakeTestPage() {
       // Redirect to results
       router.push(`/dev-test/attempts/${result.data.id}`)
     } catch (error) {
-      toastErrorWithCause('Could not submit test', error)
+      toastErrorWithCause(t("devTest.take.submit_failed"), error)
     } finally {
       setSubmitting(false)
     }
@@ -352,7 +354,7 @@ export default function TakeTestPage() {
         <Alert>
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
-            Test not found or failed to load. Please try again.
+            {t("devTest.take.not_found")}
           </AlertDescription>
         </Alert>
       </div>
@@ -387,7 +389,7 @@ export default function TakeTestPage() {
         <Alert className="mb-6">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
-            <strong>Instructions:</strong> {test.instructions}
+            <strong>{t("devTest.create.instructions")}:</strong> {test.instructions}
           </AlertDescription>
         </Alert>
       )}
@@ -396,10 +398,10 @@ export default function TakeTestPage() {
       <div className="mb-6">
         <div className="flex items-center justify-between mb-2">
           <span className="text-sm font-medium">
-            Question {currentQuestionIndex + 1} of {test.questions.length}
+            {t("devTest.take.question_n_of_m", { n: currentQuestionIndex + 1, m: test.questions.length })}
           </span>
           <span className="text-sm text-muted-foreground">
-            {Math.round(progress)}% Complete
+            {t("devTest.take.complete_percent", { percent: Math.round(progress) })}
           </span>
         </div>
         <Progress value={progress} className="h-2" />
@@ -410,7 +412,7 @@ export default function TakeTestPage() {
         <Alert className="mb-6">
           <Clock className="h-4 w-4" />
           <AlertDescription>
-            Time remaining for this question: {formatTime(questionTimeLeft)}
+            {t("devTest.take.time_remaining_question", { time: formatTime(questionTimeLeft) })}
           </AlertDescription>
         </Alert>
       )}
@@ -420,14 +422,14 @@ export default function TakeTestPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle className="text-lg">
-              Question {currentQuestionIndex + 1}
+              {t("devTest.create.question_n", { n: currentQuestionIndex + 1 })}
             </CardTitle>
             <div className="flex items-center gap-2">
               <span className="text-sm text-muted-foreground">
-                {currentQuestion.points} point{currentQuestion.points !== 1 ? 's' : ''}
+                {t("devTest.take.points_n", { count: currentQuestion.points })}
               </span>
               <Badge variant="outline">
-                {currentQuestion.type.replace('_', ' ')}
+                {t(`devTest.create.types.${currentQuestion.type.toLowerCase()}`, { defaultValue: currentQuestion.type.replace('_', ' ') })}
               </Badge>
             </div>
           </div>
@@ -462,11 +464,11 @@ export default function TakeTestPage() {
             >
               <div className="flex items-center space-x-2">
                 <RadioGroupItem value="true" id="true" />
-                <Label htmlFor="true" className="cursor-pointer">True</Label>
+                <Label htmlFor="true" className="cursor-pointer">{t("devTest.create.true")}</Label>
               </div>
               <div className="flex items-center space-x-2">
                 <RadioGroupItem value="false" id="false" />
-                <Label htmlFor="false" className="cursor-pointer">False</Label>
+                <Label htmlFor="false" className="cursor-pointer">{t("devTest.create.false")}</Label>
               </div>
             </RadioGroup>
           )}
@@ -476,7 +478,7 @@ export default function TakeTestPage() {
             <Textarea
               value={answers[currentQuestion.id] || ''}
               onChange={(e) => updateAnswer(currentQuestion.id, e.target.value)}
-              placeholder="Enter your answer here..."
+              placeholder={t("devTest.take.enter_answer")}
               rows={6}
             />
           )}
@@ -487,12 +489,12 @@ export default function TakeTestPage() {
               <Textarea
                 value={answers[currentQuestion.id] || ''}
                 onChange={(e) => updateAnswer(currentQuestion.id, e.target.value)}
-                placeholder="Write your code here..."
+                placeholder={t("devTest.take.write_code")}
                 rows={12}
                 className="font-mono text-sm"
               />
               <p className="text-sm text-muted-foreground">
-                Write your code in the text area above. You can use any programming language.
+                {t("devTest.take.code_hint")}
               </p>
             </div>
           )}
@@ -507,7 +509,7 @@ export default function TakeTestPage() {
           disabled={currentQuestionIndex === 0}
         >
           <ArrowLeft className="h-4 w-4 mr-2" />
-          Previous
+          {t("common.previous")}
         </Button>
 
         <div className="flex items-center gap-2">
@@ -517,7 +519,7 @@ export default function TakeTestPage() {
             disabled={!answers[currentQuestion.id]}
           >
             <Save className="h-4 w-4 mr-2" />
-            Save Answer
+            {t("devTest.take.save_answer")}
           </Button>
 
           {currentQuestionIndex === test.questions.length - 1 ? (
@@ -526,11 +528,11 @@ export default function TakeTestPage() {
               disabled={submitting}
             >
               <CheckCircle className="h-4 w-4 mr-2" />
-              {submitting ? 'Submitting...' : 'Submit Test'}
+              {submitting ? t("devTest.take.submitting") : t("devTest.take.submit_test")}
             </Button>
           ) : (
             <Button onClick={nextQuestion}>
-              Next
+              {t("common.next")}
               <ArrowRight className="h-4 w-4 ml-2" />
             </Button>
           )}
@@ -540,7 +542,7 @@ export default function TakeTestPage() {
       {/* Question Navigation */}
       <Card className="mt-6">
         <CardHeader>
-          <CardTitle className="text-sm">Question Navigation</CardTitle>
+          <CardTitle className="text-sm">{t("devTest.take.question_navigation")}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-10 gap-2">

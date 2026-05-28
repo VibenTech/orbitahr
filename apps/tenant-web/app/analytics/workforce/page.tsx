@@ -60,7 +60,7 @@ function WorkforceContent() {
                   member.status === 'BUSY' ? "bg-orange-100 text-orange-700 border-orange-200" :
                   "bg-green-100 text-green-700 border-green-200"
                 )}>
-                  {member.status}
+                  {t(`workforce.status.${member.status.toLowerCase()}`)}
                 </Badge>
               </div>
             </CardHeader>

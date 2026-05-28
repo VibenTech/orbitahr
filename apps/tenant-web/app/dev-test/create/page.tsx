@@ -148,10 +148,10 @@ export default function CreateTestPage() {
         }
       }
 
-      toast.success('Test created')
+      toast.success(t("devTest.create.toast_created"))
       router.push(`/dev-test/${test.data.id}`)
     } catch (error) {
-      toastErrorWithCause('Could not create test', error)
+      toastErrorWithCause(t("devTest.create.toast_create_failed"), error)
     } finally {
       setLoading(false)
     }
@@ -163,14 +163,14 @@ export default function CreateTestPage() {
         <Button variant="outline" size="sm" asChild className="w-fit">
           <Link href="/dev-test">
             <ArrowLeft className="h-4 w-4 mr-2" />
-            <span className="hidden sm:inline">Back to Tests</span>
-            <span className="sm:hidden">Back</span>
+            <span className="hidden sm:inline">{t("devTest.create.back_to_tests")}</span>
+            <span className="sm:hidden">{t("common.back")}</span>
           </Link>
         </Button>
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl sm:text-3xl font-bold">Create New Test</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold">{t("devTest.create.title")}</h1>
           <p className="text-muted-foreground mt-1 text-sm sm:text-base">
-            Create a new test with questions and settings
+            {t("devTest.create.subtitle")}
           </p>
         </div>
       </div>
@@ -179,43 +179,43 @@ export default function CreateTestPage() {
         {/* Test Basic Information */}
         <Card>
           <CardHeader>
-            <CardTitle>Test Information</CardTitle>
+            <CardTitle>{t("devTest.create.test_info")}</CardTitle>
             <CardDescription>
-              Basic information about your test
+              {t("devTest.create.test_info_desc")}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="space-y-2">
-              <Label htmlFor="title" className="text-sm font-medium text-gray-700">Test Title *</Label>
+              <Label htmlFor="title" className="text-sm font-medium text-gray-700">{t("devTest.create.test_title")}</Label>
               <Input
                 id="title"
                 value={testData.title}
                 onChange={(e) => setTestData({ ...testData, title: e.target.value })}
-                placeholder="Enter test title"
+                placeholder={t("devTest.create.title_placeholder")}
                 required
                 className="w-full"
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="description" className="text-sm font-medium text-gray-700">Description</Label>
+              <Label htmlFor="description" className="text-sm font-medium text-gray-700">{t("devTest.create.description")}</Label>
               <Textarea
                 id="description"
                 value={testData.description}
                 onChange={(e) => setTestData({ ...testData, description: e.target.value })}
-                placeholder="Enter test description"
+                placeholder={t("devTest.create.desc_placeholder")}
                 rows={3}
                 className="w-full resize-none"
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="instructions" className="text-sm font-medium text-gray-700">Instructions</Label>
+              <Label htmlFor="instructions" className="text-sm font-medium text-gray-700">{t("devTest.create.instructions")}</Label>
               <Textarea
                 id="instructions"
                 value={testData.instructions}
                 onChange={(e) => setTestData({ ...testData, instructions: e.target.value })}
-                placeholder="Enter test instructions for users"
+                placeholder={t("devTest.create.inst_placeholder")}
                 rows={4}
                 className="w-full resize-none"
               />
@@ -226,9 +226,9 @@ export default function CreateTestPage() {
         {/* Test Settings */}
         <Card>
           <CardHeader>
-            <CardTitle>Test Settings</CardTitle>
+            <CardTitle>{t("devTest.create.test_settings")}</CardTitle>
             <CardDescription>
-              Configure timing and scoring options
+              {t("devTest.create.settings_desc")}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
@@ -238,11 +238,11 @@ export default function CreateTestPage() {
                 checked={testData.hasTotalTime}
                 onCheckedChange={(checked) => setTestData({ ...testData, hasTotalTime: checked })}
               />
-              <Label htmlFor="hasTotalTime" className="text-sm">Set overall test time limit</Label>
+              <Label htmlFor="hasTotalTime" className="text-sm">{t("devTest.create.set_total_time")}</Label>
             </div>
             {testData.hasTotalTime && (
               <div className="space-y-2">
-                <Label htmlFor="totalTime" className="text-sm font-medium text-gray-700">Total Time (minutes)</Label>
+                <Label htmlFor="totalTime" className="text-sm font-medium text-gray-700">{t("devTest.create.total_time")}</Label>
                 <Input
                   id="totalTime"
                   type="number"
@@ -262,11 +262,11 @@ export default function CreateTestPage() {
                 checked={testData.hasPerQuestionTime}
                 onCheckedChange={(checked) => setTestData({ ...testData, hasPerQuestionTime: checked })}
               />
-              <Label htmlFor="hasPerQuestionTime" className="text-sm">Set per-question time limit</Label>
+              <Label htmlFor="hasPerQuestionTime" className="text-sm">{t("devTest.create.set_per_question_time")}</Label>
             </div>
             {testData.hasPerQuestionTime && (
               <div className="space-y-2">
-                <Label htmlFor="perQuestionTime" className="text-sm font-medium text-gray-700">Per Question Time (minutes)</Label>
+                <Label htmlFor="perQuestionTime" className="text-sm font-medium text-gray-700">{t("devTest.create.per_question_time")}</Label>
                 <Input
                   id="perQuestionTime"
                   type="number"
@@ -286,11 +286,11 @@ export default function CreateTestPage() {
                 checked={testData.hasPassingScore}
                 onCheckedChange={(checked) => setTestData({ ...testData, hasPassingScore: checked })}
               />
-              <Label htmlFor="hasPassingScore" className="text-sm">Set passing score</Label>
+              <Label htmlFor="hasPassingScore" className="text-sm">{t("devTest.create.set_passing_score")}</Label>
             </div>
             {testData.hasPassingScore && (
               <div className="space-y-2">
-                <Label htmlFor="passingScore" className="text-sm font-medium text-gray-700">Passing Score (%)</Label>
+                <Label htmlFor="passingScore" className="text-sm font-medium text-gray-700">{t("devTest.create.passing_score")}</Label>
                 <Input
                   id="passingScore"
                   type="number"
@@ -311,29 +311,29 @@ export default function CreateTestPage() {
           <CardHeader>
             <div className="flex flex-col space-y-4 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
               <div className="min-w-0 flex-1">
-                <CardTitle>Questions</CardTitle>
+                <CardTitle>{t("devTest.create.questions")}</CardTitle>
                 <CardDescription>
-                  Add questions to your test
+                  {t("devTest.create.questions_desc")}
                 </CardDescription>
               </div>
               <Button type="button" onClick={addQuestion} className="w-full sm:w-auto">
                 <Plus className="h-4 w-4 mr-2" />
-                <span className="hidden sm:inline">Add Question</span>
-                <span className="sm:hidden">Add</span>
+                <span className="hidden sm:inline">{t("devTest.create.add_question")}</span>
+                <span className="sm:hidden">{t("common.add")}</span>
               </Button>
             </div>
           </CardHeader>
           <CardContent className="space-y-6">
             {questions.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
-                <p>No questions added yet</p>
-                <p className="text-sm">Click "Add Question" to start building your test</p>
+                <p>{t("devTest.create.no_questions")}</p>
+                <p className="text-sm">{t("devTest.create.no_questions_desc")}</p>
               </div>
             ) : (
               questions.map((question, index) => (
                 <div key={question.id} className="border rounded-lg p-4 space-y-4">
                   <div className="flex flex-col space-y-3 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
-                    <h3 className="font-semibold text-lg">Question {question.order}</h3>
+                    <h3 className="font-semibold text-lg">{t("devTest.create.question_n", { n: question.order })}</h3>
                     <Button
                       type="button"
                       variant="outline"
@@ -341,16 +341,16 @@ export default function CreateTestPage() {
                       onClick={() => removeQuestion(index)}
                       className="w-full sm:w-auto"
                     >
-                      Remove
+                      {t("devTest.create.remove")}
                     </Button>
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-sm font-medium text-gray-700">Question Text *</Label>
+                    <Label className="text-sm font-medium text-gray-700">{t("devTest.create.question_text")}</Label>
                     <Textarea
                       value={question.question}
                       onChange={(e) => updateQuestion(index, 'question', e.target.value)}
-                      placeholder="Enter your question"
+                      placeholder={t("devTest.create.question_placeholder")}
                       rows={3}
                       required
                       className="w-full resize-none"
@@ -359,22 +359,22 @@ export default function CreateTestPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label className="text-sm font-medium text-gray-700">Question Type *</Label>
+                      <Label className="text-sm font-medium text-gray-700">{t("devTest.create.question_type")}</Label>
                       <select
                         className="w-full p-2 border rounded-md text-sm"
                         value={question.type}
                         onChange={(e) => updateQuestion(index, 'type', e.target.value)}
                         required
                       >
-                        <option value="MULTIPLE_CHOICE">Multiple Choice</option>
-                        <option value="TRUE_FALSE">True/False</option>
-                        <option value="QUESTION_ANSWER">Question & Answer</option>
-                        <option value="CODE_EDITOR">Code Editor</option>
+                        <option value="MULTIPLE_CHOICE">{t("devTest.create.types.multiple_choice")}</option>
+                        <option value="TRUE_FALSE">{t("devTest.create.types.true_false")}</option>
+                        <option value="QUESTION_ANSWER">{t("devTest.create.types.question_answer")}</option>
+                        <option value="CODE_EDITOR">{t("devTest.create.types.code_editor")}</option>
                       </select>
                     </div>
 
                     <div className="space-y-2">
-                      <Label className="text-sm font-medium text-gray-700">Points *</Label>
+                      <Label className="text-sm font-medium text-gray-700">{t("devTest.create.points")}</Label>
                       <Input
                         type="number"
                         min="1"
@@ -390,7 +390,7 @@ export default function CreateTestPage() {
                   {/* Multiple Choice Options */}
                   {question.type === 'MULTIPLE_CHOICE' && (
                     <div className="space-y-2">
-                      <Label className="text-sm font-medium text-gray-700">Options *</Label>
+                      <Label className="text-sm font-medium text-gray-700">{t("devTest.create.options")}</Label>
                       <div className="space-y-3">
                         {question.options?.options.map((option, optionIndex) => (
                           <div key={optionIndex} className="flex items-start space-x-3">
@@ -416,29 +416,29 @@ export default function CreateTestPage() {
                   {/* True/False Options */}
                   {question.type === 'TRUE_FALSE' && (
                     <div className="space-y-2">
-                      <Label className="text-sm font-medium text-gray-700">Correct Answer *</Label>
+                      <Label className="text-sm font-medium text-gray-700">{t("devTest.create.correct_answer")}</Label>
                       <select
                         className="w-full p-2 border rounded-md text-sm"
                         value={question.correctAnswer || ''}
                         onChange={(e) => updateQuestion(index, 'correctAnswer', e.target.value)}
                         required
                       >
-                        <option value="">Select correct answer</option>
-                        <option value="true">True</option>
-                        <option value="false">False</option>
+                        <option value="">{t("devTest.create.select_correct")}</option>
+                        <option value="true">{t("devTest.create.true")}</option>
+                        <option value="false">{t("devTest.create.false")}</option>
                       </select>
                     </div>
                   )}
 
                   <div className="space-y-2">
-                    <Label className="text-sm font-medium text-gray-700">Time Limit (seconds) - Optional</Label>
+                    <Label className="text-sm font-medium text-gray-700">{t("devTest.create.time_limit")}</Label>
                     <Input
                       type="number"
                       min="1"
                       max="3600"
                       value={question.timeLimit || ''}
                       onChange={(e) => updateQuestion(index, 'timeLimit', e.target.value ? parseInt(e.target.value) : undefined)}
-                      placeholder="No limit"
+                      placeholder={t("devTest.create.no_limit")}
                       className="w-full"
                     />
                   </div>
@@ -451,11 +451,11 @@ export default function CreateTestPage() {
         {/* Submit Button */}
         <div className="flex flex-col space-y-3 sm:flex-row sm:justify-end sm:space-y-0 sm:space-x-4">
           <Button type="button" variant="outline" asChild className="w-full sm:w-auto order-2 sm:order-1">
-            <Link href="/dev-test">Cancel</Link>
+            <Link href="/dev-test">{t("common.cancel")}</Link>
           </Button>
           <Button type="submit" disabled={loading || questions.length === 0} className="w-full sm:w-auto order-1 sm:order-2">
             <Save className="h-4 w-4 mr-2" />
-            {loading ? 'Creating...' : 'Create Test'}
+            {loading ? t("devTest.create.creating") : t("devTest.create.create_test")}
           </Button>
         </div>
       </form>

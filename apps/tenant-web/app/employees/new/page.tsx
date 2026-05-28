@@ -17,6 +17,7 @@ import { useCreateEmployee, useEmployeeDepartments, useEmployeePositionsByDepart
 import type { UserRole } from "@/lib/role-utils"
 import { getRoleDisplayName } from "@/lib/role-utils"
 import { toast } from "sonner"
+import { useTranslation } from "react-i18next"
 import { z } from "zod"
 import {
   LIMITS,
@@ -147,6 +148,7 @@ const initialFormData: FormData = {
 }
 
 export default function NewEmployeePage() {
+  const { t } = useTranslation()
   const router = useRouter()
   const [currentStep, setCurrentStep] = useState(1)
   const [formData, setFormData] = useState<FormData>(initialFormData)
@@ -159,7 +161,12 @@ export default function NewEmployeePage() {
   const { data: managers = [], isLoading: managersLoading } = useEmployeeManagers()
 
   const totalSteps = 4
-  const stepLabels = ['Basic Info', 'Employment', 'Salary', 'Review']
+  const stepLabels = [
+    t("employeesNew.steps.basic"),
+    t("employeesNew.steps.employment"),
+    t("employeesNew.steps.salary"),
+    t("employeesNew.steps.review"),
+  ]
 
   // Calculate total salary
   const calculateTotalSalary = () => {
@@ -283,28 +290,28 @@ export default function NewEmployeePage() {
           <Link href="/employees">
             <Button variant="outline" size="sm">
               <ArrowLeft className="mr-2 h-4 w-4" />
-              Back
+              {t("employeesNew.back")}
             </Button>
           </Link>
           <div>
-            <h1 className="text-3xl font-bold">Add New Employee</h1>
-            <p className="text-muted-foreground">Create a new employee profile</p>
+            <h1 className="text-3xl font-bold">{t("employeesNew.title")}</h1>
+            <p className="text-muted-foreground">{t("employeesNew.subtitle")}</p>
           </div>
         </div>
         <div className="flex items-center space-x-2">
           <Button onClick={() => router.push('/employees')} variant="outline">
-            Cancel
+            {t("employeesNew.cancel")}
           </Button>
           <Button onClick={handleSubmit} disabled={disableCreateActions}>
             {isSubmitting ? (
               <>
                 <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                Creating...
+                {t("employeesNew.creating")}
               </>
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                Create Employee
+                {t("employeesNew.create")}
               </>
             )}
           </Button>
@@ -348,19 +355,19 @@ export default function NewEmployeePage() {
         <TabsList className="grid grid-cols-4 min-w-[380px] w-full">
           <TabsTrigger value="1" disabled={currentStep < 1}>
             <User className="mr-2 h-4 w-4" />
-            Basic Info
+            {t("employeesNew.steps.basic")}
           </TabsTrigger>
           <TabsTrigger value="2" disabled={currentStep < 2}>
             <Building className="mr-2 h-4 w-4" />
-            Employment
+            {t("employeesNew.steps.employment")}
           </TabsTrigger>
           <TabsTrigger value="3" disabled={currentStep < 3}>
             <DollarSign className="mr-2 h-4 w-4" />
-            Salary
+            {t("employeesNew.steps.salary")}
           </TabsTrigger>
           <TabsTrigger value="4" disabled={currentStep < 4}>
             <Users className="mr-2 h-4 w-4" />
-            Review
+            {t("employeesNew.steps.review")}
           </TabsTrigger>
         </TabsList>
         </div>
@@ -369,13 +376,13 @@ export default function NewEmployeePage() {
         <TabsContent value="1">
           <Card>
             <CardHeader>
-              <CardTitle>Basic Information</CardTitle>
-              <CardDescription>Enter the employee's personal details</CardDescription>
+              <CardTitle>{t("employeesNew.basicTitle")}</CardTitle>
+              <CardDescription>{t("employeesNew.basicDesc")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="firstName">First Name *</Label>
+                  <Label htmlFor="firstName">{t("employeesNew.firstName")}</Label>
                   <Input
                     id="firstName"
                     value={formData.firstName}
@@ -385,7 +392,7 @@ export default function NewEmployeePage() {
                   {errors.firstName && <p className="text-sm text-red-500">{errors.firstName}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="lastName">Last Name *</Label>
+                  <Label htmlFor="lastName">{t("employeesNew.lastName")}</Label>
                   <Input
                     id="lastName"
                     value={formData.lastName}
@@ -395,7 +402,7 @@ export default function NewEmployeePage() {
                   {errors.lastName && <p className="text-sm text-red-500">{errors.lastName}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="email">Email *</Label>
+                  <Label htmlFor="email">{t("employeesNew.email")}</Label>
                   <Input
                     id="email"
                     type="email"
@@ -406,11 +413,11 @@ export default function NewEmployeePage() {
                   {errors.email && <p className="text-sm text-red-500">{errors.email}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="phone">Phone *</Label>
+                  <Label htmlFor="phone">{t("employeesNew.phone")}</Label>
                   <Input
                     id="phone"
                     type="tel"
-                    placeholder="+1 234 567 8900"
+                    placeholder={t("employeesNew.phonePlaceholder")}
                     value={formData.phone}
                     onChange={(e) => handleInputChange('phone', e.target.value)}
                     className={errors.phone ? 'border-red-500' : ''}
@@ -418,7 +425,7 @@ export default function NewEmployeePage() {
                   {errors.phone && <p className="text-sm text-red-500">{errors.phone}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="dateOfBirth">Date of Birth *</Label>
+                  <Label htmlFor="dateOfBirth">{t("employeesNew.dob")}</Label>
                   <Input
                     id="dateOfBirth"
                     type="date"
@@ -434,40 +441,40 @@ export default function NewEmployeePage() {
               <div className="space-y-4 pt-4 border-t">
                 <h3 className="text-lg font-semibold flex items-center">
                   <MapPin className="mr-2 h-5 w-5" />
-                  Address Information
+                  {t("employeesNew.addressTitle")}
                 </h3>
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="address">Address *</Label>
+                    <Label htmlFor="address">{t("employeesNew.address")}</Label>
                     <Textarea
                       id="address"
                       value={formData.address}
                       onChange={(e) => handleInputChange('address', e.target.value)}
                       className={errors.address ? 'border-red-500' : ''}
-                      placeholder="Enter full address"
+                      placeholder={t("employeesNew.addressPlaceholder")}
                     />
                     {errors.address && <p className="text-sm text-red-500">{errors.address}</p>}
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="city">City *</Label>
+                      <Label htmlFor="city">{t("employeesNew.city")}</Label>
                       <Input
                         id="city"
                         value={formData.city}
                         onChange={(e) => handleInputChange('city', e.target.value)}
                         className={errors.city ? 'border-red-500' : ''}
-                        placeholder="Enter city"
+                        placeholder={t("employeesNew.cityPlaceholder")}
                       />
                       {errors.city && <p className="text-sm text-red-500">{errors.city}</p>}
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="country">Country *</Label>
+                      <Label htmlFor="country">{t("employeesNew.country")}</Label>
                       <Input
                         id="country"
                         value={formData.country}
                         onChange={(e) => handleInputChange('country', e.target.value)}
                         className={errors.country ? 'border-red-500' : ''}
-                        placeholder="Enter country"
+                        placeholder={t("employeesNew.countryPlaceholder")}
                       />
                       {errors.country && <p className="text-sm text-red-500">{errors.country}</p>}
                     </div>
@@ -482,31 +489,31 @@ export default function NewEmployeePage() {
         <TabsContent value="2">
           <Card>
             <CardHeader>
-              <CardTitle>Employment Information</CardTitle>
-              <CardDescription>Set up the employee's work details</CardDescription>
+              <CardTitle>{t("employeesNew.employmentTitle")}</CardTitle>
+              <CardDescription>{t("employeesNew.employmentDesc")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="role">Role *</Label>
+                  <Label htmlFor="role">{t("employeesNew.role")}</Label>
                   <Select value={formData.role} onValueChange={(value) => handleInputChange('role', value)}>
                     <SelectTrigger className={errors.role ? 'border-red-500' : ''}>
-                      <SelectValue placeholder="Select role" />
+                      <SelectValue placeholder={t("employeesNew.selectRole")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="EMPLOYEE">Employee</SelectItem>
-                      <SelectItem value="MANAGER">Manager</SelectItem>
-                      <SelectItem value="HR">HR</SelectItem>
-                      <SelectItem value="ADMIN">Admin</SelectItem>
+                      <SelectItem value="EMPLOYEE">{getRoleDisplayName("EMPLOYEE")}</SelectItem>
+                      <SelectItem value="MANAGER">{getRoleDisplayName("MANAGER")}</SelectItem>
+                      <SelectItem value="HR">{getRoleDisplayName("HR")}</SelectItem>
+                      <SelectItem value="ADMIN">{getRoleDisplayName("ADMIN")}</SelectItem>
                     </SelectContent>
                   </Select>
                   {errors.role && <p className="text-sm text-red-500">{errors.role}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="departmentId">Department *</Label>
+                  <Label htmlFor="departmentId">{t("employeesNew.department")}</Label>
                   <Select value={formData.departmentId} onValueChange={(value) => handleInputChange('departmentId', value)}>
                     <SelectTrigger className={errors.departmentId ? 'border-red-500' : ''}>
-                      <SelectValue placeholder="Select department" />
+                      <SelectValue placeholder={t("employeesNew.selectDepartment")} />
                     </SelectTrigger>
                     <SelectContent>
                       {departments.map((dept) => (
@@ -519,7 +526,7 @@ export default function NewEmployeePage() {
                   {errors.departmentId && <p className="text-sm text-red-500">{errors.departmentId}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="positionId">Position</Label>
+                  <Label htmlFor="positionId">{t("employeesNew.position")}</Label>
                   <Combobox
                     options={positions.map((position) => ({
                       value: position.id,
@@ -528,31 +535,31 @@ export default function NewEmployeePage() {
                     }))}
                     value={formData.positionId}
                     onValueChange={(value) => handleInputChange('positionId', value)}
-                    placeholder={positionsLoading ? "Loading positions..." : "Select a position..."}
-                    searchPlaceholder="Search positions..."
-                    emptyText="No positions found for this department."
+                    placeholder={positionsLoading ? t("employeesNew.loadingPositions") : t("employeesNew.selectPosition")}
+                    searchPlaceholder={t("employeesNew.searchPositions")}
+                    emptyText={t("employeesNew.noPositions")}
                     disabled={!formData.departmentId || positionsLoading}
                   />
                   {!formData.departmentId && (
                     <p className="text-sm text-muted-foreground">
-                      Please select a department first to see available positions.
+                      {t("employeesNew.selectDeptFirst")}
                     </p>
                   )}
                   {positionsLoading && (
                     <p className="text-sm text-blue-600 flex items-center gap-1">
                       <RefreshCw className="h-3 w-3 animate-spin" />
-                      Loading positions...
+                      {t("employeesNew.loadingPositions")}
                     </p>
                   )}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="managerId">Manager</Label>
+                  <Label htmlFor="managerId">{t("employeesNew.manager")}</Label>
                   <Select value={formData.managerId} onValueChange={(value) => handleInputChange('managerId', value)}>
                     <SelectTrigger>
-                      <SelectValue placeholder="Select manager" />
+                      <SelectValue placeholder={t("employeesNew.selectManager")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">No manager</SelectItem>
+                      <SelectItem value="none">{t("employeesNew.noManager")}</SelectItem>
                       {managers.map((manager) => (
                         <SelectItem key={manager.id} value={manager.id}>
                           {manager.firstName} {manager.lastName}
@@ -562,7 +569,7 @@ export default function NewEmployeePage() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="hireDate">Hire Date *</Label>
+                  <Label htmlFor="hireDate">{t("employeesNew.hireDate")}</Label>
                   <Input
                     id="hireDate"
                     type="date"
@@ -573,35 +580,35 @@ export default function NewEmployeePage() {
                   {errors.hireDate && <p className="text-sm text-red-500">{errors.hireDate}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="employmentType">Employment type *</Label>
+                  <Label htmlFor="employmentType">{t("employeesNew.employmentType")}</Label>
                   <Select value={formData.employmentType} onValueChange={(value) => handleInputChange('employmentType', value)}>
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="FULL_TIME">Full-time employee</SelectItem>
-                      <SelectItem value="PART_TIME">Part-time employee</SelectItem>
-                      <SelectItem value="CONTRACTOR">Contractor</SelectItem>
-                      <SelectItem value="INTERN">Intern</SelectItem>
+                      <SelectItem value="FULL_TIME">{t("employeesNew.employmentTypes.fullTime")}</SelectItem>
+                      <SelectItem value="PART_TIME">{t("employeesNew.employmentTypes.partTime")}</SelectItem>
+                      <SelectItem value="CONTRACTOR">{t("employeesNew.employmentTypes.contractor")}</SelectItem>
+                      <SelectItem value="INTERN">{t("employeesNew.employmentTypes.intern")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="jobType">Job Type *</Label>
+                  <Label htmlFor="jobType">{t("employeesNew.jobType")}</Label>
                   <Select value={formData.jobType} onValueChange={(value) => handleInputChange('jobType', value)}>
                     <SelectTrigger className={errors.jobType ? 'border-red-500' : ''}>
-                      <SelectValue placeholder="Select job type" />
+                      <SelectValue placeholder={t("employeesNew.selectJobType")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="ONSITE">Onsite</SelectItem>
-                      <SelectItem value="REMOTE">Remote</SelectItem>
-                      <SelectItem value="HYBRID">Hybrid</SelectItem>
+                      <SelectItem value="ONSITE">{t("employeesNew.jobTypes.onsite")}</SelectItem>
+                      <SelectItem value="REMOTE">{t("employeesNew.jobTypes.remote")}</SelectItem>
+                      <SelectItem value="HYBRID">{t("employeesNew.jobTypes.hybrid")}</SelectItem>
                     </SelectContent>
                   </Select>
                   {errors.jobType && <p className="text-sm text-red-500">{errors.jobType}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="workingHours">Working Hours *</Label>
+                  <Label htmlFor="workingHours">{t("employeesNew.workingHours")}</Label>
                   <Input
                     id="workingHours"
                     type="number"
@@ -610,7 +617,7 @@ export default function NewEmployeePage() {
                     value={formData.workingHours || ''}
                     onChange={(e) => handleInputChange('workingHours', parseInt(e.target.value) || 0)}
                     className={errors.workingHours ? 'border-red-500' : ''}
-                    placeholder="Enter working hours per week"
+                    placeholder={t("employeesNew.workingHoursPlaceholder")}
                   />
                   {errors.workingHours && <p className="text-sm text-red-500">{errors.workingHours}</p>}
                 </div>
@@ -623,13 +630,12 @@ export default function NewEmployeePage() {
         <TabsContent value="3">
           <Card>
             <CardHeader>
-              <CardTitle>Salary Information</CardTitle>
-              <CardDescription>Set up the employee's salary and allowances</CardDescription>
+              <CardTitle>{t("employeesNew.salaryTitle")}</CardTitle>
+              <CardDescription>{t("employeesNew.salaryDesc")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              {/* Basic Salary */}
               <div className="space-y-2">
-                <Label htmlFor="basicSalary">Basic Salary *</Label>
+                <Label htmlFor="basicSalary">{t("employeesNew.basicSalary")}</Label>
                 <Input
                   id="basicSalary"
                   type="number"
@@ -638,7 +644,7 @@ export default function NewEmployeePage() {
                   value={formData.basicSalary || ''}
                   onChange={(e) => handleInputChange('basicSalary', parseFloat(e.target.value) || 0)}
                   className={errors.basicSalary ? 'border-red-500' : ''}
-                  placeholder="Enter basic salary amount"
+                  placeholder={t("employeesNew.basicSalaryPlaceholder")}
                 />
                 {errors.basicSalary && <p className="text-sm text-red-500">{errors.basicSalary}</p>}
               </div>
@@ -646,7 +652,7 @@ export default function NewEmployeePage() {
               {/* Allowances */}
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <Label className="text-base font-medium">Allowances</Label>
+                  <Label className="text-base font-medium">{t("employeesNew.allowances")}</Label>
                   <Button
                     type="button"
                     variant="outline"
@@ -654,15 +660,15 @@ export default function NewEmployeePage() {
                     onClick={addAllowance}
                   >
                     <Plus className="mr-2 h-4 w-4" />
-                    Add Allowance
+                    {t("employeesNew.addAllowance")}
                   </Button>
                 </div>
 
                 {formData.allowances.length === 0 ? (
                   <div className="text-center py-8 border-2 border-dashed border-muted-foreground/25 rounded-lg">
                     <DollarSign className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
-                    <p className="text-sm text-muted-foreground">No allowances added yet</p>
-                    <p className="text-xs text-muted-foreground">Click "Add Allowance" to add salary components</p>
+                    <p className="text-sm text-muted-foreground">{t("employeesNew.noAllowances")}</p>
+                    <p className="text-xs text-muted-foreground">{t("employeesNew.noAllowancesHint")}</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -671,7 +677,7 @@ export default function NewEmployeePage() {
                         <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-2">
                           <div>
                             <Input
-                              placeholder="Allowance name (e.g., Housing, Transport)"
+                              placeholder={t("employeesNew.allowanceNamePlaceholder")}
                               value={allowance.name}
                               onChange={(e) => handleAllowanceChange(index, 'name', e.target.value)}
                             />
@@ -681,7 +687,7 @@ export default function NewEmployeePage() {
                               type="number"
                               min="0"
                               step="0.01"
-                              placeholder="Amount"
+                              placeholder={t("employeesNew.amount")}
                               value={allowance.amount || ''}
                               onChange={(e) => handleAllowanceChange(index, 'amount', parseFloat(e.target.value) || 0)}
                             />
@@ -705,14 +711,16 @@ export default function NewEmployeePage() {
               <div className="border-t pt-4">
                 <div className="bg-muted/50 p-4 rounded-lg">
                   <div className="flex justify-between items-center">
-                    <span className="text-sm font-medium text-muted-foreground">Total Salary:</span>
+                    <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.totalSalary")}</span>
                     <span className="text-2xl font-bold">
                       ${calculateTotalSalary().toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                   </div>
                   <div className="text-xs text-muted-foreground mt-1">
-                    Basic: ${(Number(formData.basicSalary) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} + 
-                    Allowances: ${formData.allowances.reduce((sum, allowance) => sum + (Number(allowance.amount) || 0), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    {t("employeesNew.basicLine", {
+                      basic: (Number(formData.basicSalary) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                      allowances: formData.allowances.reduce((sum, allowance) => sum + (Number(allowance.amount) || 0), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                    })}
                   </div>
                 </div>
               </div>
@@ -724,32 +732,32 @@ export default function NewEmployeePage() {
         <TabsContent value="4">
           <Card>
             <CardHeader>
-              <CardTitle>Review Employee Information</CardTitle>
-              <CardDescription>Review all entered information before creating the employee</CardDescription>
+              <CardTitle>{t("employeesNew.reviewTitle")}</CardTitle>
+              <CardDescription>{t("employeesNew.reviewDesc")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               {/* Basic Information */}
               <div className="space-y-4">
                 <h3 className="text-lg font-semibold flex items-center">
                   <User className="mr-2 h-5 w-5" />
-                  Basic Information
+                  {t("employeesNew.basicTitle")}
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-muted/50 rounded-lg">
                   <div>
-                    <span className="text-sm font-medium text-muted-foreground">Name:</span>
+                    <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.name")}</span>
                     <p className="font-medium">{formData.firstName} {formData.lastName}</p>
                   </div>
                   <div>
-                    <span className="text-sm font-medium text-muted-foreground">Email:</span>
+                    <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.email").replace(" *", ":")}</span>
                     <p className="font-medium">{formData.email}</p>
                   </div>
                   <div>
-                    <span className="text-sm font-medium text-muted-foreground">Phone:</span>
+                    <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.phone").replace(" *", ":")}</span>
                     <p className="font-medium">{formData.phone}</p>
                   </div>
                   <div>
-                    <span className="text-sm font-medium text-muted-foreground">Date of Birth:</span>
-                    <p className="font-medium">{formData.dateOfBirth ? new Date(formData.dateOfBirth).toLocaleDateString() : 'Not provided'}</p>
+                    <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.dob").replace(" *", ":")}</span>
+                    <p className="font-medium">{formData.dateOfBirth ? new Date(formData.dateOfBirth).toLocaleDateString() : t("employeesNew.notProvided")}</p>
                   </div>
                 </div>
               </div>
@@ -758,41 +766,41 @@ export default function NewEmployeePage() {
               <div className="space-y-4">
                 <h3 className="text-lg font-semibold flex items-center">
                   <Building className="mr-2 h-5 w-5" />
-                  Employment Information
+                  {t("employeesNew.employmentTitle")}
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-muted/50 rounded-lg">
                   <div>
-                    <span className="text-sm font-medium text-muted-foreground">Role:</span>
+                    <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.role").replace(" *", ":")}</span>
                     <p className="font-medium">{getRoleDisplayName(formData.role)}</p>
                   </div>
                   <div>
-                    <span className="text-sm font-medium text-muted-foreground">Department:</span>
-                    <p className="font-medium">{departments.find(d => d.id === formData.departmentId)?.name || 'Not selected'}</p>
+                    <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.department").replace(" *", ":")}</span>
+                    <p className="font-medium">{departments.find(d => d.id === formData.departmentId)?.name || t("employeesNew.notSelected")}</p>
                   </div>
                   <div>
-                    <span className="text-sm font-medium text-muted-foreground">Position:</span>
-                    <p className="font-medium">{positions.find(p => p.id === formData.positionId)?.title || 'Not selected'}</p>
+                    <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.position")}:</span>
+                    <p className="font-medium">{positions.find(p => p.id === formData.positionId)?.title || t("employeesNew.notSelected")}</p>
                   </div>
                   <div>
-                    <span className="text-sm font-medium text-muted-foreground">Manager:</span>
+                    <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.manager")}:</span>
                     <p className="font-medium">
                       {formData.managerId === "none" || !formData.managerId 
-                        ? 'No manager' 
-                        : managers.find(m => m.id === formData.managerId)?.firstName + ' ' + managers.find(m => m.id === formData.managerId)?.lastName || 'Not selected'
+                        ? t("employeesNew.noManager") 
+                        : managers.find(m => m.id === formData.managerId)?.firstName + ' ' + managers.find(m => m.id === formData.managerId)?.lastName || t("employeesNew.notSelected")
                       }
                     </p>
                   </div>
                   <div>
-                    <span className="text-sm font-medium text-muted-foreground">Hire Date:</span>
-                    <p className="font-medium">{formData.hireDate ? new Date(formData.hireDate).toLocaleDateString() : 'Not provided'}</p>
+                    <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.hireDate").replace(" *", ":")}</span>
+                    <p className="font-medium">{formData.hireDate ? new Date(formData.hireDate).toLocaleDateString() : t("employeesNew.notProvided")}</p>
                   </div>
                   <div>
-                    <span className="text-sm font-medium text-muted-foreground">Job Type:</span>
+                    <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.jobType").replace(" *", ":")}</span>
                     <p className="font-medium capitalize">{formData.jobType?.toLowerCase()}</p>
                   </div>
                   <div>
-                    <span className="text-sm font-medium text-muted-foreground">Working Hours:</span>
-                    <p className="font-medium">{formData.workingHours || 0} hours/week</p>
+                    <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.workingHours").replace(" *", ":")}</span>
+                    <p className="font-medium">{t("employeesNew.hoursPerWeek", { count: formData.workingHours || 0 })}</p>
                   </div>
                 </div>
               </div>
@@ -801,23 +809,23 @@ export default function NewEmployeePage() {
               <div className="space-y-4">
                 <h3 className="text-lg font-semibold flex items-center">
                   <DollarSign className="mr-2 h-5 w-5" />
-                  Salary Information
+                  {t("employeesNew.salaryTitle")}
                 </h3>
                 <div className="p-4 bg-muted/50 rounded-lg">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                     <div>
-                      <span className="text-sm font-medium text-muted-foreground">Basic Salary:</span>
+                      <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.basicSalary").replace(" *", ":")}</span>
                       <p className="font-medium text-lg">${(Number(formData.basicSalary) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                     </div>
                     <div>
-                      <span className="text-sm font-medium text-muted-foreground">Total Salary:</span>
+                      <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.totalSalary")}</span>
                       <p className="font-medium text-lg text-green-600">${calculateTotalSalary().toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                     </div>
                   </div>
                   
                   {formData.allowances.length > 0 && (
                     <div>
-                      <span className="text-sm font-medium text-muted-foreground">Allowances:</span>
+                      <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.allowances")}:</span>
                       <div className="mt-2 space-y-2">
                         {formData.allowances.map((allowance) => (
                           <div key={allowance.id} className="flex justify-between items-center py-1">
@@ -835,22 +843,22 @@ export default function NewEmployeePage() {
               <div className="space-y-4">
                 <h3 className="text-lg font-semibold flex items-center">
                   <MapPin className="mr-2 h-5 w-5" />
-                  Address Information
+                  {t("employeesNew.addressTitle")}
                 </h3>
                 <div className="p-4 bg-muted/50 rounded-lg">
                   <div className="space-y-2">
                     <div>
-                      <span className="text-sm font-medium text-muted-foreground">Address:</span>
-                      <p className="font-medium">{formData.address || 'Not provided'}</p>
+                      <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.address").replace(" *", ":")}</span>
+                      <p className="font-medium">{formData.address || t("employeesNew.notProvided")}</p>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
-                        <span className="text-sm font-medium text-muted-foreground">City:</span>
-                        <p className="font-medium">{formData.city || 'Not provided'}</p>
+                        <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.city").replace(" *", ":")}</span>
+                        <p className="font-medium">{formData.city || t("employeesNew.notProvided")}</p>
                       </div>
                       <div>
-                        <span className="text-sm font-medium text-muted-foreground">Country:</span>
-                        <p className="font-medium">{formData.country || 'Not provided'}</p>
+                        <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.country").replace(" *", ":")}</span>
+                        <p className="font-medium">{formData.country || t("employeesNew.notProvided")}</p>
                       </div>
                     </div>
                   </div>
@@ -862,10 +870,10 @@ export default function NewEmployeePage() {
                 <div className="space-y-4">
                   <h3 className="text-lg font-semibold flex items-center">
                     <Users className="mr-2 h-5 w-5" />
-                    Additional Information
+                    {t("employeesNew.additionalInfo")}
                   </h3>
                   <div className="p-4 bg-muted/50 rounded-lg">
-                    <span className="text-sm font-medium text-muted-foreground">Notes:</span>
+                    <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.notes")}:</span>
                     <p className="font-medium mt-1">{formData.notes}</p>
                   </div>
                 </div>
@@ -873,13 +881,13 @@ export default function NewEmployeePage() {
 
               {/* Password */}
               <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password">{t("employeesNew.password")}</Label>
                 <Input
                   id="password"
                   type="password"
                   value={formData.password}
                   onChange={(e) => handleInputChange('password', e.target.value)}
-                  placeholder="Leave blank to auto-generate a secure temporary password"
+                  placeholder={t("employeesNew.passwordPlaceholder")}
                   minLength={8}
                   aria-invalid={!!errors.password}
                   className={errors.password ? 'border-destructive' : undefined}
@@ -888,7 +896,7 @@ export default function NewEmployeePage() {
                   <p className="text-sm text-destructive">{errors.password}</p>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  If left blank, the server generates a random temporary password (user should reset on first login or use your invite flow).
+                  {t("employeesNew.passwordHint")}
                 </p>
               </div>
             </CardContent>
@@ -906,12 +914,12 @@ export default function NewEmployeePage() {
               disabled={currentStep === 1}
             >
               <ChevronLeft className="mr-2 h-4 w-4" />
-              Previous
+              {t("employeesNew.previous")}
             </Button>
             <div className="flex space-x-2">
               {currentStep < totalSteps ? (
                 <Button onClick={handleNext}>
-                  Next
+                  {t("employeesNew.next")}
                   <ChevronRight className="ml-2 h-4 w-4" />
                 </Button>
               ) : (
@@ -919,12 +927,12 @@ export default function NewEmployeePage() {
                   {isSubmitting ? (
                     <>
                       <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                      Creating Employee...
+                      {t("employeesNew.creatingEmployee")}
                     </>
                   ) : (
                     <>
                       <Save className="mr-2 h-4 w-4" />
-                      Create Employee
+                      {t("employeesNew.create")}
                     </>
                   )}
                 </Button>

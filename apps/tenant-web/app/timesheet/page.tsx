@@ -65,6 +65,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { useTranslation } from "react-i18next"
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -194,6 +195,7 @@ function LogTimeDialog({
   editingEntry,
   onSuccess,
 }: LogTimeDialogProps) {
+  const { t } = useTranslation()
   const [taskId, setTaskId] = useState(editingEntry?.taskId ?? "")
   const [date, setDate] = useState(editingEntry?.date ?? initialDate ?? toISODate(new Date()))
   const [hours, setHours] = useState<string>(editingEntry ? String(editingEntry.hours) : "1")
@@ -239,8 +241,8 @@ function LogTimeDialog({
           hours: h,
           description: description.trim() || undefined,
         })
-        if (!res.success) throw new Error(res.message || "Failed to update entry")
-        toast.success("Time entry updated")
+        if (!res.success) throw new Error(res.message || t("timesheet.updateFailed"))
+        toast.success(t("timesheet.updated"))
       } else {
         const res = await apiClient.logTime({
           taskId,
@@ -248,8 +250,8 @@ function LogTimeDialog({
           hours: h,
           description: description.trim() || undefined,
         })
-        if (!res.success) throw new Error(res.message || "Failed to log time")
-        toast.success("Time logged")
+        if (!res.success) throw new Error(res.message || t("timesheet.logFailed"))
+        toast.success(t("timesheet.logged"))
       }
       onSuccess()
       onOpenChange(false)
@@ -264,30 +266,27 @@ function LogTimeDialog({
     <Dialog open={open} onOpenChange={(v) => { if (!submitting) onOpenChange(v) }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{isEditing ? "Edit Time Entry" : "Log Time"}</DialogTitle>
+          <DialogTitle>{isEditing ? t("timesheet.editTitle") : t("timesheet.logTitle")}</DialogTitle>
           <DialogDescription>
-            {isEditing
-              ? "Update the hours or description for this entry."
-              : "Record time spent on a task."}
+            {isEditing ? t("timesheet.editDesc") : t("timesheet.logDesc")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
-          {/* Task selector — disabled when editing (task already set) */}
           <div className="space-y-1.5">
-            <Label htmlFor="task-select">Task</Label>
+            <Label htmlFor="task-select">{t("timesheet.task")}</Label>
             <Select
               value={taskId}
               onValueChange={setTaskId}
               disabled={isEditing}
             >
               <SelectTrigger id="task-select">
-                <SelectValue placeholder="Select a task…" />
+                <SelectValue placeholder={t("timesheet.selectTask")} />
               </SelectTrigger>
               <SelectContent>
                 {tasks.filter(t => !t.lockedForBilling).length === 0 && (
                   <SelectItem value="__none__" disabled>
-                    No active tasks assigned to you
+                    {t("timesheet.noTasks")}
                   </SelectItem>
                 )}
                 {tasks.filter(t => !t.lockedForBilling).map((t) => (
@@ -301,7 +300,7 @@ function LogTimeDialog({
 
           {/* Date — read-only when clicking a specific day cell */}
           <div className="space-y-1.5">
-            <Label htmlFor="log-date">Date</Label>
+            <Label htmlFor="log-date">{t("timesheet.date")}</Label>
             <Input
               id="log-date"
               type="date"
@@ -313,7 +312,7 @@ function LogTimeDialog({
 
           {/* Hours */}
           <div className="space-y-1.5">
-            <Label htmlFor="log-hours">Hours</Label>
+            <Label htmlFor="log-hours">{t("timesheet.hours")}</Label>
             <Input
               id="log-hours"
               type="number"
@@ -322,18 +321,17 @@ function LogTimeDialog({
               max={24}
               value={hours}
               onChange={(e) => setHours(e.target.value)}
-              placeholder="e.g. 2.5"
+              placeholder={t("timesheet.hoursPlaceholder")}
             />
           </div>
 
-          {/* Description */}
           <div className="space-y-1.5">
-            <Label htmlFor="log-desc">Description <span className="text-muted-foreground">(optional)</span></Label>
+            <Label htmlFor="log-desc">{t("common.description")} <span className="text-muted-foreground">{t("timesheet.descOptional")}</span></Label>
             <Textarea
               id="log-desc"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="What did you work on?"
+              placeholder={t("timesheet.descPlaceholder")}
               rows={3}
               className="resize-none"
             />
@@ -346,14 +344,14 @@ function LogTimeDialog({
               onClick={() => onOpenChange(false)}
               disabled={submitting}
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               className="flex-1"
               onClick={handleSubmit}
               disabled={submitting}
             >
-              {submitting ? "Saving…" : isEditing ? "Save Changes" : "Log Time"}
+              {submitting ? t("timesheet.saving") : isEditing ? t("timesheet.saveChanges") : t("timesheet.logTime")}
             </Button>
           </div>
         </div>
@@ -365,6 +363,7 @@ function LogTimeDialog({
 // ── Weekly bar chart ───────────────────────────────────────────────────────────
 
 function WeeklyBarChart({ data }: { data: { day: string; hours: number; isToday: boolean }[] }) {
+  const { t } = useTranslation()
   return (
     <ResponsiveContainer width="100%" height={80}>
       <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: 4 }} barSize={20}>
@@ -381,7 +380,7 @@ function WeeklyBarChart({ data }: { data: { day: string; hours: number; isToday:
             return (
               <div className="rounded-lg border bg-popover/95 px-3 py-2 text-xs shadow-lg">
                 <p className="font-semibold mb-0.5">{label}</p>
-                <p className="text-muted-foreground">{payload[0]?.value}h logged</p>
+                <p className="text-muted-foreground">{t("timesheet.hoursLogged", { value: payload[0]?.value })}</p>
               </div>
             )
           }}
@@ -408,6 +407,7 @@ function WeeklyBarChart({ data }: { data: { day: string; hours: number; isToday:
 // ── Main content ───────────────────────────────────────────────────────────────
 
 function TimesheetContent() {
+  const { t } = useTranslation()
   const _user = useUser()
   const queryClient = useQueryClient()
 
@@ -449,7 +449,7 @@ function TimesheetContent() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiClient.deleteTimeEntry(id),
     onSuccess: () => {
-      toast.success("Entry deleted")
+      toast.success(t("timesheet.deleted"))
       void queryClient.invalidateQueries({ queryKey: ["timesheet", weekStart] })
     },
     onError: (err: Error) => toast.error(err.message),
@@ -526,7 +526,7 @@ function TimesheetContent() {
   }
 
   const handleDelete = (id: string) => {
-    if (!confirm("Delete this time entry?")) return
+    if (!confirm(t("timesheet.deleteConfirm"))) return
     deleteMutation.mutate(id)
   }
 
@@ -543,9 +543,9 @@ function TimesheetContent() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Timesheet</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{t("timesheet.title")}</h1>
           <p className="text-muted-foreground text-sm mt-0.5">
-            Track and manage your logged hours
+            {t("timesheet.subtitle")}
           </p>
         </div>
         <Button
@@ -554,13 +554,13 @@ function TimesheetContent() {
           disabled={tasksLoading}
         >
           <Plus className="w-4 h-4 mr-1.5" />
-          Log Time
+          {t("timesheet.logTime")}
         </Button>
       </div>
 
       {/* Week navigation */}
       <div className="flex items-center gap-3">
-        <Button variant="outline" size="icon" aria-label="Previous week" onClick={goToPrevWeek}>
+        <Button variant="outline" size="icon" aria-label={t("timesheet.prevWeek")} onClick={goToPrevWeek}>
           <ChevronLeft className="w-4 h-4" />
         </Button>
         <div className="flex-1 text-center">
@@ -568,12 +568,12 @@ function TimesheetContent() {
             {formatShort(monday)} – {formatFull(sunday)}
           </span>
         </div>
-        <Button variant="outline" size="icon" aria-label="Next week" onClick={goToNextWeek}>
+        <Button variant="outline" size="icon" aria-label={t("timesheet.nextWeek")} onClick={goToNextWeek}>
           <ChevronRight className="w-4 h-4" />
         </Button>
         {!isCurrentWeek && (
           <Button variant="outline" size="sm" onClick={goToCurrentWeek}>
-            Today
+            {t("common.today")}
           </Button>
         )}
       </div>
@@ -583,12 +583,12 @@ function TimesheetContent() {
         <CardHeader className="pb-2">
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle className="text-base">Weekly Summary</CardTitle>
-              <CardDescription>Hours logged per day</CardDescription>
+              <CardTitle className="text-base">{t("timesheet.weeklySummary")}</CardTitle>
+              <CardDescription>{t("timesheet.hoursPerDay")}</CardDescription>
             </div>
             <div className="text-right">
               <p className="text-2xl font-bold">{totalHours.toFixed(1)}</p>
-              <p className="text-xs text-muted-foreground">total hours</p>
+              <p className="text-xs text-muted-foreground">{t("timesheet.totalHours")}</p>
             </div>
           </div>
         </CardHeader>
@@ -657,9 +657,9 @@ function TimesheetContent() {
               <div className="rounded-full bg-muted p-4">
                 <Clock className="w-8 h-8 text-muted-foreground" />
               </div>
-              <p className="text-base font-medium">No time logged this week</p>
+              <p className="text-base font-medium">{t("timesheet.emptyTitle")}</p>
               <p className="text-sm text-muted-foreground max-w-xs">
-                Click any day in the grid above or use the button to log your first entry.
+                {t("timesheet.emptyDesc")}
               </p>
               <Button
                 size="sm"
@@ -669,7 +669,7 @@ function TimesheetContent() {
                 disabled={tasksLoading}
               >
                 <CalendarDays className="w-4 h-4 mr-1.5" />
-                Log your first entry
+                {t("timesheet.logFirst")}
               </Button>
             </div>
           </CardContent>
@@ -698,7 +698,7 @@ function TimesheetContent() {
                         size="icon"
                         className="h-6 w-6"
                         onClick={() => openLogDialog(iso)}
-                        title="Add entry"
+                        title={t("timesheet.addEntry")}
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </Button>
@@ -738,7 +738,7 @@ function TimesheetContent() {
                                     <Lock className="h-3.5 w-3.5" />
                                   </div>
                                 </TooltipTrigger>
-                                <TooltipContent>Locked for billing</TooltipContent>
+                                <TooltipContent>{t("timesheet.lockedBilling")}</TooltipContent>
                               </UiTooltip>
                             </TooltipProvider>
                           ) : (
@@ -748,7 +748,7 @@ function TimesheetContent() {
                                 size="icon"
                                 className="h-7 w-7"
                                 onClick={() => openEditDialog(entry)}
-                                title="Edit"
+                                title={t("common.edit")}
                               >
                                 <Pencil className="w-3.5 h-3.5" />
                               </Button>
@@ -758,7 +758,7 @@ function TimesheetContent() {
                                 className="h-7 w-7 text-destructive hover:text-destructive"
                                 onClick={() => handleDelete(entry.id)}
                                 disabled={deleteMutation.isPending}
-                                title="Delete"
+                                title={t("common.delete")}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </Button>

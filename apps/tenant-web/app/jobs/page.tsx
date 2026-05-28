@@ -38,8 +38,10 @@ import { toast } from "sonner"
 import { formatDate } from "@/lib/format-date"
 import Link from "next/link"
 import { JobsCareerApiPanel } from "@/components/jobs/jobs-career-api-panel"
+import { useTranslation } from "react-i18next"
 
 export default function JobsPage() {
+  const { t } = useTranslation()
   const user = useUser()
   const [searchTerm, setSearchTerm] = useState("")
   const debouncedSearch = useDebounce(searchTerm, 300)
@@ -77,43 +79,32 @@ export default function JobsPage() {
 
     try {
       await deleteJobMutation.mutateAsync(jobToDelete.id)
-      toast.success("Job deleted successfully")
+      toast.success(t("jobs.list.toast_deleted"))
       setJobToDelete(null)
     } catch (error) {
-      toast.error("Failed to delete job")
+      toast.error(t("jobs.list.toast_delete_failed"))
     }
   }
 
   const getStatusBadge = (status: string) => {
+    const label = t(`jobs.list.status.${status}`, { defaultValue: status })
     switch (status) {
       case 'PUBLISHED':
-        return <Badge className="bg-green-100 text-green-800">Published</Badge>
+        return <Badge className="bg-green-100 text-green-800">{label}</Badge>
       case 'DRAFT':
-        return <Badge className="bg-yellow-100 text-yellow-800">Draft</Badge>
+        return <Badge className="bg-yellow-100 text-yellow-800">{label}</Badge>
       case 'CLOSED':
-        return <Badge className="bg-gray-100 text-gray-800">Closed</Badge>
+        return <Badge className="bg-gray-100 text-gray-800">{label}</Badge>
       case 'CANCELLED':
-        return <Badge className="bg-red-100 text-red-800">Cancelled</Badge>
+        return <Badge className="bg-red-100 text-red-800">{label}</Badge>
       default:
-        return <Badge className="bg-gray-100 text-gray-800">{status}</Badge>
+        return <Badge className="bg-gray-100 text-gray-800">{label}</Badge>
     }
   }
 
   const getTypeBadge = (type: string) => {
-    switch (type) {
-      case 'FULL_TIME':
-        return <Badge variant="outline">Full Time</Badge>
-      case 'PART_TIME':
-        return <Badge variant="outline">Part Time</Badge>
-      case 'CONTRACT':
-        return <Badge variant="outline">Contract</Badge>
-      case 'INTERNSHIP':
-        return <Badge variant="outline">Internship</Badge>
-      case 'FREELANCE':
-        return <Badge variant="outline">Freelance</Badge>
-      default:
-        return <Badge variant="outline">{type}</Badge>
-    }
+    const label = t(`jobs.list.type.${type}`, { defaultValue: type })
+    return <Badge variant="outline">{label}</Badge>
   }
 
   if (jobsLoading || statsLoading) {
@@ -124,8 +115,8 @@ export default function JobsPage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center space-y-4">
-          <div className="text-red-500 text-lg">Failed to load jobs</div>
-          <p className="text-muted-foreground">Please try again later</p>
+          <div className="text-red-500 text-lg">{t("jobs.list.failed_load")}</div>
+          <p className="text-muted-foreground">{t("jobs.list.try_again")}</p>
         </div>
       </div>
     )
@@ -136,16 +127,16 @@ export default function JobsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Job Management</h1>
+          <h1 className="text-3xl font-bold tracking-tight">{t("jobs.list.title")}</h1>
           <p className="text-muted-foreground">
-            Manage job postings, applications, and interviews
+            {t("jobs.list.subtitle")}
           </p>
         </div>
         {(user?.role === 'ADMIN' || user?.role === 'HR') && (
           <Link href="/jobs/create">
             <Button>
               <Plus className="mr-2 h-4 w-4" />
-              Create Job
+              {t("jobs.list.create_job")}
             </Button>
           </Link>
         )}
@@ -156,7 +147,7 @@ export default function JobsPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Jobs</CardTitle>
+              <CardTitle className="text-sm font-medium">{t("jobs.list.stats.total")}</CardTitle>
               <Briefcase className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -165,7 +156,7 @@ export default function JobsPage() {
           </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Published</CardTitle>
+              <CardTitle className="text-sm font-medium">{t("jobs.list.stats.published")}</CardTitle>
               <TrendingUp className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -174,7 +165,7 @@ export default function JobsPage() {
           </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Applications</CardTitle>
+              <CardTitle className="text-sm font-medium">{t("jobs.list.stats.applications")}</CardTitle>
               <Users className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -183,7 +174,7 @@ export default function JobsPage() {
           </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Pending</CardTitle>
+              <CardTitle className="text-sm font-medium">{t("jobs.list.stats.pending")}</CardTitle>
               <RefreshCw className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -192,7 +183,7 @@ export default function JobsPage() {
           </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Interviews</CardTitle>
+              <CardTitle className="text-sm font-medium">{t("jobs.list.stats.interviews")}</CardTitle>
               <Calendar className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -206,7 +197,7 @@ export default function JobsPage() {
       {activeTab !== "setting" && (
         <Card>
           <CardHeader>
-            <CardTitle>Filters</CardTitle>
+            <CardTitle>{t("jobs.list.filters")}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex flex-col sm:flex-row gap-4">
@@ -214,7 +205,7 @@ export default function JobsPage() {
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
                   <Input
-                    placeholder="Search jobs..."
+                    placeholder={t("jobs.list.search_placeholder")}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="pl-10"
@@ -223,27 +214,27 @@ export default function JobsPage() {
               </div>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger className="w-full sm:w-[180px]">
-                  <SelectValue placeholder="Status" />
+                  <SelectValue placeholder={t("jobs.list.status_placeholder")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="PUBLISHED">Published</SelectItem>
-                  <SelectItem value="DRAFT">Draft</SelectItem>
-                  <SelectItem value="CLOSED">Closed</SelectItem>
-                  <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                  <SelectItem value="all">{t("jobs.list.all_status")}</SelectItem>
+                  <SelectItem value="PUBLISHED">{t("jobs.list.status.PUBLISHED")}</SelectItem>
+                  <SelectItem value="DRAFT">{t("jobs.list.status.DRAFT")}</SelectItem>
+                  <SelectItem value="CLOSED">{t("jobs.list.status.CLOSED")}</SelectItem>
+                  <SelectItem value="CANCELLED">{t("jobs.list.status.CANCELLED")}</SelectItem>
                 </SelectContent>
               </Select>
               <Select value={typeFilter} onValueChange={setTypeFilter}>
                 <SelectTrigger className="w-full sm:w-[180px]">
-                  <SelectValue placeholder="Type" />
+                  <SelectValue placeholder={t("jobs.list.type_placeholder")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Types</SelectItem>
-                  <SelectItem value="FULL_TIME">Full Time</SelectItem>
-                  <SelectItem value="PART_TIME">Part Time</SelectItem>
-                  <SelectItem value="CONTRACT">Contract</SelectItem>
-                  <SelectItem value="INTERNSHIP">Internship</SelectItem>
-                  <SelectItem value="FREELANCE">Freelance</SelectItem>
+                  <SelectItem value="all">{t("jobs.list.all_types")}</SelectItem>
+                  <SelectItem value="FULL_TIME">{t("jobs.list.type.FULL_TIME")}</SelectItem>
+                  <SelectItem value="PART_TIME">{t("jobs.list.type.PART_TIME")}</SelectItem>
+                  <SelectItem value="CONTRACT">{t("jobs.list.type.CONTRACT")}</SelectItem>
+                  <SelectItem value="INTERNSHIP">{t("jobs.list.type.INTERNSHIP")}</SelectItem>
+                  <SelectItem value="FREELANCE">{t("jobs.list.type.FREELANCE")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -255,11 +246,11 @@ export default function JobsPage() {
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <div className="overflow-x-auto pb-1">
           <TabsList className="grid grid-cols-5 min-w-[500px] w-full">
-            <TabsTrigger value="all">All Jobs ({filteredJobs.length})</TabsTrigger>
-            <TabsTrigger value="published">Published ({publishedJobs.length})</TabsTrigger>
-            <TabsTrigger value="draft">Draft ({draftJobs.length})</TabsTrigger>
-            <TabsTrigger value="closed">Closed ({closedJobs.length})</TabsTrigger>
-            <TabsTrigger value="setting">Setting</TabsTrigger>
+            <TabsTrigger value="all">{t("jobs.list.tabs.all", { count: filteredJobs.length })}</TabsTrigger>
+            <TabsTrigger value="published">{t("jobs.list.tabs.published", { count: publishedJobs.length })}</TabsTrigger>
+            <TabsTrigger value="draft">{t("jobs.list.tabs.draft", { count: draftJobs.length })}</TabsTrigger>
+            <TabsTrigger value="closed">{t("jobs.list.tabs.closed", { count: closedJobs.length })}</TabsTrigger>
+            <TabsTrigger value="setting">{t("jobs.list.tabs.setting")}</TabsTrigger>
           </TabsList>
         </div>
 
@@ -267,27 +258,27 @@ export default function JobsPage() {
         <TabsContent value="all">
           <Card>
             <CardHeader>
-              <CardTitle>All Jobs</CardTitle>
+              <CardTitle>{t("jobs.list.all_jobs")}</CardTitle>
               <CardDescription>
-                {filteredJobs.length} jobs found
+                {t("jobs.list.jobs_found", { count: filteredJobs.length })}
               </CardDescription>
             </CardHeader>
             <CardContent>
               {filteredJobs.length === 0 ? (
                 <div className="text-center py-8">
                   <Briefcase className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No jobs found</h3>
+                  <h3 className="text-lg font-semibold mb-2">{t("jobs.list.no_jobs")}</h3>
                   <p className="text-muted-foreground mb-4">
                     {searchTerm || statusFilter !== "all" || typeFilter !== "all"
-                      ? "Try adjusting your search criteria"
-                      : "Get started by creating your first job posting"
+                      ? t("jobs.list.adjust_filters")
+                      : t("jobs.list.get_started")
                     }
                   </p>
                   {(user?.role === 'ADMIN' || user?.role === 'HR') && (
                     <Link href="/jobs/create">
                       <Button>
                         <Plus className="mr-2 h-4 w-4" />
-                        Create Job
+                        {t("jobs.list.create_job")}
                       </Button>
                     </Link>
                   )}
@@ -305,24 +296,24 @@ export default function JobsPage() {
                               {getTypeBadge(job.type)}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {job.department} • {job.location || 'Remote'} • {job.experienceLevel || 'Any Level'}
+                              {job.department} • {job.location || t("jobs.list.remote")} • {job.experienceLevel || t("jobs.list.any_level")}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {job.salaryRange || (job.salaryMin && job.salaryMax ? `$${job.salaryMin.toLocaleString()} - $${job.salaryMax.toLocaleString()}` : 'Salary not specified')}
+                              {job.salaryRange || (job.salaryMin && job.salaryMax ? `$${job.salaryMin.toLocaleString()} - $${job.salaryMax.toLocaleString()}` : t("jobs.list.salary_not_specified"))}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              Created by {job.createdBy.firstName} {job.createdBy.lastName} • {formatDate(job.createdAt)}
+                              {t("jobs.list.created_by", { name: `${job.createdBy.firstName} ${job.createdBy.lastName}`, date: formatDate(job.createdAt) })}
                             </div>
                             <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                              <span>{job._count.applications} applications</span>
-                              <span>{job._count.interviews} interviews</span>
+                              <span>{t("jobs.list.applications", { count: job._count.applications })}</span>
+                              <span>{t("jobs.list.interviews", { count: job._count.interviews })}</span>
                             </div>
                           </div>
                           <div className="flex items-center space-x-2">
                             <Link href={`/jobs/${job.id}`}>
                               <Button variant="outline" size="sm">
                                 <Eye className="mr-2 h-3 w-3" />
-                                View
+                                {t("jobs.list.view")}
                               </Button>
                             </Link>
                             {(user?.role === 'ADMIN' || user?.role === 'HR') && (
@@ -330,7 +321,7 @@ export default function JobsPage() {
                                 <Link href={`/jobs/${job.id}/edit`}>
                                   <Button variant="outline" size="sm">
                                     <Edit className="mr-2 h-3 w-3" />
-                                    Edit
+                                    {t("jobs.list.edit")}
                                   </Button>
                                 </Link>
                                 <Button
@@ -340,7 +331,7 @@ export default function JobsPage() {
                                   disabled={deleteJobMutation.isPending}
                                 >
                                   <Trash2 className="mr-2 h-3 w-3" />
-                                  Delete
+                                  {t("jobs.list.delete")}
                                 </Button>
                               </>
                             )}
@@ -359,17 +350,17 @@ export default function JobsPage() {
         <TabsContent value="published">
           <Card>
             <CardHeader>
-              <CardTitle>Published Jobs</CardTitle>
+              <CardTitle>{t("jobs.list.published_jobs")}</CardTitle>
               <CardDescription>
-                {publishedJobs.length} published jobs
+                {t("jobs.list.published_count", { count: publishedJobs.length })}
               </CardDescription>
             </CardHeader>
             <CardContent>
               {publishedJobs.length === 0 ? (
                 <div className="text-center py-8">
                   <TrendingUp className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No published jobs</h3>
-                  <p className="text-muted-foreground">Publish your draft jobs to make them visible to candidates</p>
+                  <h3 className="text-lg font-semibold mb-2">{t("jobs.list.no_published")}</h3>
+                  <p className="text-muted-foreground">{t("jobs.list.publish_hint")}</p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -383,18 +374,18 @@ export default function JobsPage() {
                               {getTypeBadge(job.type)}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {job.department} • {job.location || 'Remote'}
+                              {job.department} • {job.location || t("jobs.list.remote")}
                             </div>
                             <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                              <span>{job._count.applications} applications</span>
-                              <span>{job._count.interviews} interviews</span>
+                              <span>{t("jobs.list.applications", { count: job._count.applications })}</span>
+                              <span>{t("jobs.list.interviews", { count: job._count.interviews })}</span>
                             </div>
                           </div>
                           <div className="flex items-center space-x-2">
                             <Link href={`/jobs/${job.id}`}>
                               <Button variant="outline" size="sm">
                                 <Eye className="mr-2 h-3 w-3" />
-                                View
+                                {t("jobs.list.view")}
                               </Button>
                             </Link>
                           </div>
@@ -412,17 +403,17 @@ export default function JobsPage() {
         <TabsContent value="draft">
           <Card>
             <CardHeader>
-              <CardTitle>Draft Jobs</CardTitle>
+              <CardTitle>{t("jobs.list.draft_jobs")}</CardTitle>
               <CardDescription>
-                {draftJobs.length} draft jobs
+                {t("jobs.list.draft_count", { count: draftJobs.length })}
               </CardDescription>
             </CardHeader>
             <CardContent>
               {draftJobs.length === 0 ? (
                 <div className="text-center py-8">
                   <Edit className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No draft jobs</h3>
-                  <p className="text-muted-foreground">Create new job postings to get started</p>
+                  <h3 className="text-lg font-semibold mb-2">{t("jobs.list.no_drafts")}</h3>
+                  <p className="text-muted-foreground">{t("jobs.list.draft_hint")}</p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -436,24 +427,24 @@ export default function JobsPage() {
                               {getTypeBadge(job.type)}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {job.department} • {job.location || 'Remote'}
+                              {job.department} • {job.location || t("jobs.list.remote")}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              Created {formatDate(job.createdAt)}
+                              {t("jobs.list.created", { date: formatDate(job.createdAt) })}
                             </div>
                           </div>
                           <div className="flex items-center space-x-2">
                             <Link href={`/jobs/${job.id}`}>
                               <Button variant="outline" size="sm">
                                 <Eye className="mr-2 h-3 w-3" />
-                                View
+                                {t("jobs.list.view")}
                               </Button>
                             </Link>
                             {(user?.role === 'ADMIN' || user?.role === 'HR') && (
                               <Link href={`/jobs/${job.id}/edit`}>
                                 <Button variant="outline" size="sm">
                                   <Edit className="mr-2 h-3 w-3" />
-                                  Edit
+                                  {t("jobs.list.edit")}
                                 </Button>
                               </Link>
                             )}
@@ -472,17 +463,17 @@ export default function JobsPage() {
         <TabsContent value="closed">
           <Card>
             <CardHeader>
-              <CardTitle>Closed Jobs</CardTitle>
+              <CardTitle>{t("jobs.list.closed_jobs")}</CardTitle>
               <CardDescription>
-                {closedJobs.length} closed jobs
+                {t("jobs.list.closed_count", { count: closedJobs.length })}
               </CardDescription>
             </CardHeader>
             <CardContent>
               {closedJobs.length === 0 ? (
                 <div className="text-center py-8">
                   <Filter className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No closed jobs</h3>
-                  <p className="text-muted-foreground">Closed jobs will appear here</p>
+                  <h3 className="text-lg font-semibold mb-2">{t("jobs.list.no_closed")}</h3>
+                  <p className="text-muted-foreground">{t("jobs.list.closed_hint")}</p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -496,18 +487,18 @@ export default function JobsPage() {
                               {getTypeBadge(job.type)}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {job.department} • {job.location || 'Remote'}
+                              {job.department} • {job.location || t("jobs.list.remote")}
                             </div>
                             <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                              <span>{job._count.applications} applications</span>
-                              <span>{job._count.interviews} interviews</span>
+                              <span>{t("jobs.list.applications", { count: job._count.applications })}</span>
+                              <span>{t("jobs.list.interviews", { count: job._count.interviews })}</span>
                             </div>
                           </div>
                           <div className="flex items-center space-x-2">
                             <Link href={`/jobs/${job.id}`}>
                               <Button variant="outline" size="sm">
                                 <Eye className="mr-2 h-3 w-3" />
-                                View
+                                {t("jobs.list.view")}
                               </Button>
                             </Link>
                           </div>
@@ -529,13 +520,13 @@ export default function JobsPage() {
       <AlertDialog open={!!jobToDelete} onOpenChange={(open) => !open && setJobToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete job?</AlertDialogTitle>
+            <AlertDialogTitle>{t("jobs.list.delete_title")}</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete "{jobToDelete?.title}" and its related hiring data.
+              {t("jobs.list.delete_desc", { title: jobToDelete?.title })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteJobMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleteJobMutation.isPending}>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={(event) => {
                 event.preventDefault()
@@ -544,7 +535,7 @@ export default function JobsPage() {
               disabled={deleteJobMutation.isPending}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {deleteJobMutation.isPending ? "Deleting..." : "Delete"}
+              {deleteJobMutation.isPending ? t("jobs.list.deleting") : t("jobs.list.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

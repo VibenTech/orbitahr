@@ -1,6 +1,11 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
+import { publicMarketingI18n } from './i18n-public-pages';
+import { i18nMissingPages } from './i18n-missing-pages';
+import { i18nPass2 } from './i18n-pass2';
+import { i18nBatchPages } from './i18n-batch-pages';
+import { i18nPhase2 } from './i18n-phase2';
 
 // Import translations directly for now to avoid complexity with loading files in Next.js App Router
 // In a larger app, you'd use i18next-http-backend
@@ -3791,7 +3796,15 @@ for (const locale of Object.keys(i18nPageAdditions) as Array<keyof typeof i18nPa
   Object.assign(
     resources[locale].translation,
     i18nPageAdditions[locale],
+    i18nMissingPages[locale],
+    i18nPass2[locale],
+    i18nBatchPages[locale],
+    i18nPhase2[locale],
   )
+}
+
+for (const locale of Object.keys(publicMarketingI18n) as Array<keyof typeof publicMarketingI18n>) {
+  Object.assign(resources[locale].translation.public, publicMarketingI18n[locale])
 }
 
 i18n
