@@ -29,6 +29,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useUser } from "@/lib/stores/auth-store"
 import { useTenantFeatures } from "@/hooks/use-feature-flag"
 import { cn } from "@/lib/utils"
+import { useTranslation } from "react-i18next"
 
 /** Mirrors `services/tenant-api/src/doc/publicJobsIntegration.ts` — API returns this inside `successResponse.data`. */
 export interface PublicJobsIntegrationEndpoint {
@@ -526,6 +527,7 @@ function EndpointCard({ ep, doc }: { ep: PublicJobsIntegrationEndpoint; doc: Pub
 }
 
 export function PublicJobsApiDocsView() {
+  const { t } = useTranslation()
   const user = useUser()
   const { features, isLoaded } = useTenantFeatures()
   const [doc, setDoc] = useState<PublicJobsIntegrationEnvelope | null>(null)
@@ -591,8 +593,8 @@ export function PublicJobsApiDocsView() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Career website API reference</CardTitle>
-          <CardDescription>Only workspace administrators and HR can view integration documentation.</CardDescription>
+          <CardTitle className="text-lg">{t("jobs.api.docs.title")}</CardTitle>
+          <CardDescription>{t("jobs.api.docs.access_denied")}</CardDescription>
         </CardHeader>
       </Card>
     )
@@ -602,9 +604,9 @@ export function PublicJobsApiDocsView() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Career website API reference</CardTitle>
+          <CardTitle className="text-lg">{t("jobs.api.docs.title")}</CardTitle>
           <CardDescription>
-            Enable the <Badge variant="outline">recruitment</Badge> feature for this workspace to use the public job board API and this reference.
+            {t("jobs.api.docs.recruitment_required")}
           </CardDescription>
         </CardHeader>
       </Card>

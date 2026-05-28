@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-react"
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 
 interface ApiTask {
   id: string
@@ -32,6 +33,7 @@ const MONTHS = [
 ]
 
 export function CalendarTab({ tasks }: CalendarTabProps) {
+  const { t } = useTranslation()
   const today = new Date()
   const [viewDate, setViewDate] = useState(new Date(today.getFullYear(), today.getMonth(), 1))
 
@@ -76,7 +78,8 @@ export function CalendarTab({ tasks }: CalendarTabProps) {
         <CardHeader className="pb-4">
           <div className="flex items-center justify-between">
             <CardTitle className="flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-primary" />
+              <Calendar className="w-5 h-5 text-primary" aria-hidden />
+              <span className="sr-only">{t("projects.components.calendar.title")}</span>
               {MONTHS[month]} {year}
             </CardTitle>
             <div className="flex gap-2">
@@ -150,7 +153,9 @@ export function CalendarTab({ tasks }: CalendarTabProps) {
       {noDueDateTasks.length > 0 && (
         <Card className="border-0 shadow-sm">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-gray-600">Tasks without due dates ({noDueDateTasks.length})</CardTitle>
+            <CardTitle className="text-sm text-gray-600">
+              {t("projects.components.calendar.no_due", { count: noDueDateTasks.length })}
+            </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex flex-wrap gap-2">

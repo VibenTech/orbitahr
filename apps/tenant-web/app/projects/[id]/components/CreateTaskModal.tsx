@@ -38,6 +38,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { LIMITS, requiredText, optionalLongText } from "@/lib/validation/limits";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "react-i18next";
 
 const taskSchema = z.object({
   title: requiredText("Title", LIMITS.MEDIUM),
@@ -110,6 +111,7 @@ export function CreateTaskModal({
   priorityOptions,
   availableAssignees = [],
 }: CreateTaskModalProps) {
+  const { t } = useTranslation();
   const defaultPriority = priorityOptions?.[0]?.id ?? "normal"
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -196,7 +198,7 @@ export function CreateTaskModal({
         <div className="flex flex-1 flex-col overflow-hidden">
           <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">Title *</label>
+            <label className="text-xs font-semibold text-foreground">{t("projects.components.task.create_title")}</label>
             <Input
               placeholder="What needs to be done?"
               value={title}
@@ -411,10 +413,10 @@ export function CreateTaskModal({
           </div>
           <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-background px-6 py-4">
             <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-              Cancel
+              {t("projects.page.cancel")}
             </Button>
             <Button onClick={() => void handleSubmit()} disabled={!title.trim() || isSubmitting}>
-              <Plus className="h-4 w-4 mr-1" /> Create task
+              <Plus className="h-4 w-4 mr-1" /> {t("projects.page.create_project")}
             </Button>
           </div>
         </div>

@@ -49,6 +49,7 @@ import {
   ListTodo,
 } from "lucide-react"
 import Link from "next/link"
+import { useTranslation } from "react-i18next"
 import { apiClient, type Department } from "@/lib/api"
 import { toast } from "sonner"
 import { z } from "zod"
@@ -91,6 +92,7 @@ const STATUS_COLOR: Record<string, string> = {
 }
 
 export default function SpaceDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { t } = useTranslation()
   const { id } = use(params)
 
   const [department, setDepartment] = useState<Department | null>(null)
@@ -148,11 +150,11 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
     try {
       const res = await apiClient.updateProject(proj.id, { status: "ARCHIVED" })
       if (res.success) {
-        toast.success(`Project "${proj.name}" archived`)
+        toast.success(t("projects.page.toast_archived"))
         loadProjects(filterStatus)
       }
     } catch {
-      toast.error("Failed to archive project")
+      toast.error(t("projects.page.toast_archive_failed"))
     }
   }
 
@@ -176,7 +178,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
       endDate: createDueDate,
     })
     if (!check.success) {
-      setCreateError(check.error.issues[0]?.message ?? "Please fix the project fields")
+      setCreateError(check.error.issues[0]?.message ?? t("projects.space.fix_fields"))
       return
     }
     setIsCreating(true)
@@ -221,7 +223,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
       endDate: editDueDate,
     })
     if (!check.success) {
-      setEditError(check.error.issues[0]?.message ?? "Please fix the project fields")
+      setEditError(check.error.issues[0]?.message ?? t("projects.space.fix_fields"))
       return
     }
     setIsSaving(true)
@@ -256,14 +258,14 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
     try {
       const res = await apiClient.deleteProject(deletingProject.id)
       if (!res.success) {
-        toast.error(res.message || "Failed to delete project")
+        toast.error(res.message || t("projects.space.toast_delete_failed"))
         return
       }
       setProjects((prev) => prev.filter((p) => p.id !== deletingProject.id))
       setDeletingProject(null)
-      toast.success("Project deleted successfully")
+      toast.success(t("projects.space.toast_deleted"))
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to delete project")
+      toast.error(err instanceof Error ? err.message : t("projects.space.toast_delete_failed"))
     } finally {
       setIsDeleting(false)
     }
@@ -290,7 +292,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
           <Button asChild variant="ghost" size="sm">
             <Link href="/projects">
               <ArrowLeft className="w-4 h-4 mr-2" />
-              Back to Projects
+              {t("projects.space.back")}
             </Link>
           </Button>
         </div>
@@ -299,7 +301,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
             <div className="w-6 h-6 rounded-full bg-blue-500" />
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">
-                {department?.name ?? "Department"}
+                {department?.name ?? t("projects.space.department_fallback")}
               </h1>
               <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400">
                 {department?.description ?? ""}
@@ -310,12 +312,12 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
             <Button variant="outline" className="w-full sm:w-auto" asChild>
               <Link href="/settings">
                 <Settings className="w-4 h-4 mr-2" />
-                Space Settings
+                {t("projects.space.space_settings")}
               </Link>
             </Button>
             <Button onClick={() => { setCreateError(""); setShowCreateProject(true) }} className="w-full sm:w-auto">
               <Plus className="w-4 h-4 mr-2" />
-              New Project
+              {t("projects.space.new_project")}
             </Button>
           </div>
         </div>
@@ -330,7 +332,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                 <Target className="w-5 h-5 text-blue-600" />
               </div>
               <div>
-                <p className="text-sm text-gray-600 dark:text-gray-400">Total Projects</p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">{t("projects.space.total_projects")}</p>
                 <p className="text-2xl font-bold">{projects.length}</p>
               </div>
             </div>
@@ -343,7 +345,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                 <CheckCircle className="w-5 h-5 text-green-600" />
               </div>
               <div>
-                <p className="text-sm text-gray-600 dark:text-gray-400">Completed</p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">{t("projects.space.completed_projects")}</p>
                 <p className="text-2xl font-bold">{completedCount}</p>
               </div>
             </div>
@@ -356,7 +358,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                 <FolderOpen className="w-5 h-5 text-purple-600" />
               </div>
               <div>
-                <p className="text-sm text-gray-600 dark:text-gray-400">Active</p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">{t("projects.space.active_projects")}</p>
                 <p className="text-2xl font-bold">{activeCount}</p>
               </div>
             </div>
@@ -382,7 +384,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
           <Input
-            placeholder="Search projects..."
+            placeholder={t("projects.space.search_placeholder")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-10 w-full"
@@ -393,7 +395,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
             <SelectValue placeholder="Status" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Status</SelectItem>
+            <SelectItem value="all">{t("projects.space.all_statuses")}</SelectItem>
             <SelectItem value="PLANNING">Planning</SelectItem>
             <SelectItem value="ACTIVE">Active</SelectItem>
             <SelectItem value="ON_HOLD">On Hold</SelectItem>
@@ -408,8 +410,12 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
       {filteredProjects.length === 0 ? (
         <div className="text-center py-16 text-muted-foreground">
           <FolderOpen className="w-12 h-12 mx-auto mb-3 opacity-30" />
-          <p className="text-lg font-medium">No projects yet</p>
-          <p className="text-sm mt-1">Create your first project to get started.</p>
+          <p className="text-lg font-medium">
+            {projects.length === 0 ? t("projects.space.no_projects") : t("projects.space.no_match")}
+          </p>
+          {projects.length === 0 && (
+            <p className="text-sm mt-1">{t("projects.space.no_projects_hint")}</p>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -430,12 +436,12 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => openEditDialog(project)}>
                           <Edit className="w-4 h-4 mr-2" />
-                          Edit
+                          {t("projects.space.menu_edit")}
                         </DropdownMenuItem>
                         {project.status !== "ARCHIVED" && (
                           <DropdownMenuItem onClick={() => handleArchiveProject(project)}>
                             <Archive className="w-4 h-4 mr-2" />
-                            Archive
+                            {t("projects.page.archive")}
                           </DropdownMenuItem>
                         )}
                         <DropdownMenuSeparator />
@@ -444,7 +450,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                           onClick={() => setDeletingProject(project)}
                         >
                           <Trash2 className="w-4 h-4 mr-2" />
-                          Delete
+                          {t("projects.space.menu_delete")}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -467,7 +473,10 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                     <div className="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
                       <CheckCircle className="w-4 h-4" />
                       <span>
-                        {project.completedTaskCount ?? 0}/{project._count?.tasks ?? 0} tasks completed
+                        {t("projects.space.progress", {
+                          completed: project.completedTaskCount ?? 0,
+                          total: project._count?.tasks ?? 0,
+                        })}
                       </span>
                     </div>
                     {(project._count?.tasks ?? 0) > 0 && (
@@ -483,7 +492,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                     <Button asChild variant="outline" className="flex-1">
                       <Link href={`/projects/${project.id}`}>
                         <Eye className="w-4 h-4 mr-2" />
-                        View Project
+                        {t("projects.space.view_project")}
                       </Link>
                     </Button>
                     <Button variant="outline" size="sm" onClick={() => openEditDialog(project)}>
@@ -500,27 +509,25 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
       <Sheet open={showCreateProject} onOpenChange={(open) => { if (!isCreating) { setShowCreateProject(open); if (!open) setCreateError("") } }}>
         <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>Create New Project</SheetTitle>
-            <SheetDescription>
-              Create a new project within the {department?.name ?? "this"} space.
-            </SheetDescription>
+            <SheetTitle>{t("projects.space.create_title")}</SheetTitle>
+            <SheetDescription>{t("projects.space.create_desc")}</SheetDescription>
           </SheetHeader>
           <div className="flex flex-1 flex-col overflow-hidden">
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
             <div className="space-y-2">
-              <Label htmlFor="create-project-name">Project Name</Label>
+              <Label htmlFor="create-project-name">{t("projects.page.project_name")}</Label>
               <Input
                 id="create-project-name"
-                placeholder="Enter project name"
+                placeholder={t("projects.page.project_name_placeholder")}
                 value={createName}
                 onChange={(e) => setCreateName(e.target.value)}
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="create-project-description">Description</Label>
+              <Label htmlFor="create-project-description">{t("projects.page.description")}</Label>
               <Textarea
                 id="create-project-description"
-                placeholder="Describe your project"
+                placeholder={t("projects.page.describe_project")}
                 rows={3}
                 className="resize-none"
                 value={createDescription}
@@ -528,7 +535,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="create-project-due-date">Due Date</Label>
+              <Label htmlFor="create-project-due-date">{t("projects.page.due_date")}</Label>
               <Input
                 id="create-project-due-date"
                 type="date"
@@ -541,10 +548,10 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
             </div>
             <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
               <Button variant="outline" onClick={() => setShowCreateProject(false)} disabled={isCreating} className="flex-1">
-                Cancel
+                {t("projects.page.cancel")}
               </Button>
               <Button onClick={handleCreateProject} disabled={!createName.trim() || isCreating} className="flex-1 bg-green-600 hover:bg-green-700">
-                {isCreating ? "Creating…" : "Create project"}
+                {isCreating ? t("projects.page.creating") : t("projects.page.create_project")}
               </Button>
             </div>
           </div>
@@ -554,25 +561,25 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
       <Sheet open={showEditProject} onOpenChange={(open) => { if (!isSaving) { setShowEditProject(open); if (!open) setEditingProject(null) } }}>
         <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>Edit Project</SheetTitle>
-            <SheetDescription>Update the details for {editingProject?.name}.</SheetDescription>
+            <SheetTitle>{t("projects.space.edit_title")}</SheetTitle>
+            <SheetDescription>{editingProject?.name}</SheetDescription>
           </SheetHeader>
           <div className="flex flex-1 flex-col overflow-hidden">
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
             <div className="space-y-2">
-              <Label htmlFor="edit-project-name">Project Name</Label>
+              <Label htmlFor="edit-project-name">{t("projects.page.project_name")}</Label>
               <Input
                 id="edit-project-name"
-                placeholder="Enter project name"
+                placeholder={t("projects.page.project_name_placeholder")}
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="edit-project-description">Description</Label>
+              <Label htmlFor="edit-project-description">{t("projects.page.description")}</Label>
               <Textarea
                 id="edit-project-description"
-                placeholder="Describe your project"
+                placeholder={t("projects.page.describe_project")}
                 rows={3}
                 className="resize-none"
                 value={editDescription}
@@ -596,7 +603,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="edit-project-due-date">Due Date</Label>
+              <Label htmlFor="edit-project-due-date">{t("projects.page.due_date")}</Label>
               <Input
                 id="edit-project-due-date"
                 type="date"
@@ -609,10 +616,10 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
             </div>
             <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
               <Button variant="outline" onClick={() => setShowEditProject(false)} disabled={isSaving} className="flex-1">
-                Cancel
+                {t("projects.page.cancel")}
               </Button>
               <Button onClick={handleEditProject} disabled={!editName.trim() || isSaving} className="flex-1">
-                {isSaving ? "Saving…" : "Save changes"}
+                {isSaving ? t("projects.page.saving") : t("projects.page.save_changes")}
               </Button>
             </div>
           </div>
@@ -622,17 +629,17 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
       <Dialog open={!!deletingProject} onOpenChange={(open) => { if (!isDeleting && !open) setDeletingProject(null) }}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Delete Project</DialogTitle>
+            <DialogTitle>{t("projects.space.delete_title")}</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete &quot;{deletingProject?.name}&quot;? This cannot be undone.
+              {t("projects.space.delete_desc", { name: deletingProject?.name ?? "" })}
             </DialogDescription>
           </DialogHeader>
           <div className="flex gap-3 pt-2">
             <Button variant="outline" onClick={() => setDeletingProject(null)} disabled={isDeleting} className="flex-1">
-              Cancel
+              {t("projects.page.cancel")}
             </Button>
             <Button variant="destructive" onClick={handleDeleteProject} disabled={isDeleting} className="flex-1">
-              {isDeleting ? "Deleting..." : "Delete Project"}
+              {t("projects.page.delete")}
             </Button>
           </div>
         </DialogContent>

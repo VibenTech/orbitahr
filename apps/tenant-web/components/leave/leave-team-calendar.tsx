@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select"
 import { useUser } from "@/lib/stores/auth-store"
 import { useEmployees } from "@/lib/hooks/use-employees"
+import { useTranslation } from "react-i18next"
 
 function startOfMonth(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), 1)
@@ -36,6 +37,7 @@ type CalEvent = {
 }
 
 export function LeaveTeamCalendar() {
+  const { t } = useTranslation()
   const user = useUser()
   const isHrOrAdmin = user?.role === "HR" || user?.role === "ADMIN"
   const [cursor, setCursor] = useState(() => startOfMonth(new Date()))
@@ -85,10 +87,10 @@ export function LeaveTeamCalendar() {
       .getLeaveCalendar(params)
       .then((r) => {
         if (r.success && r.data?.events) setEvents(r.data.events as CalEvent[])
-        else setErr(r.message || "Could not load calendar")
+        else setErr(r.message || t("leave.calendar.load_failed"))
       })
-      .catch(() => setErr("Could not load calendar"))
-  }, [windowFrom, windowTo, departmentId, managerId, isHrOrAdmin])
+      .catch(() => setErr(t("leave.calendar.load_failed")))
+  }, [windowFrom, windowTo, departmentId, managerId, isHrOrAdmin, t])
 
   const byDay = useMemo(() => {
     const map = new Map<string, CalEvent[]>()
@@ -122,20 +124,20 @@ export function LeaveTeamCalendar() {
     <Card className="mt-6">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <div>
-          <CardTitle>Time-off calendar</CardTitle>
+          <CardTitle>{t("leave.calendar.title")}</CardTitle>
           <p className="text-sm text-muted-foreground mt-1">
             Approved leave overlaid on the month. Managers see their team; HR/Admin can narrow by department or manager.
           </p>
         </div>
         <div className="flex gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => setCursor((c) => addMonths(c, -1))}>
-            Previous
+            {t("leave.calendar.prev")}
           </Button>
           <Button type="button" variant="outline" size="sm" onClick={() => setCursor(startOfMonth(new Date()))}>
-            This month
+            {t("leave.panel.shared.this_month")}
           </Button>
           <Button type="button" variant="outline" size="sm" onClick={() => setCursor((c) => addMonths(c, 1))}>
-            Next
+            {t("leave.calendar.next")}
           </Button>
         </div>
       </CardHeader>
@@ -143,13 +145,13 @@ export function LeaveTeamCalendar() {
         {isHrOrAdmin && (
           <div className="flex flex-wrap gap-3 mb-4 items-end">
             <div className="space-y-1">
-              <p className="text-xs text-muted-foreground">Department</p>
+              <p className="text-xs text-muted-foreground">{t("leave.calendar.department")}</p>
               <Select value={departmentId || "__all__"} onValueChange={(v) => setDepartmentId(v === "__all__" ? "" : v)}>
                 <SelectTrigger className="w-[200px]">
-                  <SelectValue placeholder="All departments" />
+                  <SelectValue placeholder={t("leave.calendar.all_departments")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__all__">All departments</SelectItem>
+                  <SelectItem value="__all__">{t("leave.calendar.all_departments")}</SelectItem>
                   {departments.map((d) => (
                     <SelectItem key={d.id} value={d.id}>
                       {d.name}
@@ -159,13 +161,13 @@ export function LeaveTeamCalendar() {
               </Select>
             </div>
             <div className="space-y-1">
-              <p className="text-xs text-muted-foreground">Manager</p>
+              <p className="text-xs text-muted-foreground">{t("leave.calendar.manager")}</p>
               <Select value={managerId || "__all__"} onValueChange={(v) => setManagerId(v === "__all__" ? "" : v)}>
                 <SelectTrigger className="w-[200px]">
-                  <SelectValue placeholder="All managers" />
+                  <SelectValue placeholder={t("leave.calendar.all_managers")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__all__">All managers</SelectItem>
+                  <SelectItem value="__all__">{t("leave.calendar.all_managers")}</SelectItem>
                   {managers.map((m: any) => (
                     <SelectItem key={m.id} value={m.id}>
                       {m.firstName} {m.lastName}

@@ -15,12 +15,14 @@ import {
   useCreateLeaveDelegation,
   useDeleteLeaveDelegation,
 } from "@/lib/hooks/use-leave"
+import { useTranslation } from "react-i18next"
 
 /**
  * Lets a manager designate an acting approver (delegate) for their team's leave,
  * optionally limited to an out-of-office date window.
  */
 export function LeaveDelegationCard() {
+  const { t } = useTranslation()
   const user = useUser()
   const { data: delegations = [] } = useLeaveDelegations(Boolean(user))
   const createDelegation = useCreateLeaveDelegation()
@@ -60,10 +62,10 @@ export function LeaveDelegationCard() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-lg">
           <UserCog className="h-5 w-5" />
-          Approval Delegation
+          {t("leave.delegation.title")}
         </CardTitle>
         <CardDescription>
-          Let a teammate approve your team&apos;s leave while you&apos;re away. Leave dates blank for an open-ended delegation.
+          {t("leave.delegation.description")}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -78,7 +80,7 @@ export function LeaveDelegationCard() {
                       {d.delegate?.firstName} {d.delegate?.lastName}
                     </span>
                     <span className="ml-2 text-muted-foreground">
-                      {range.length === 2 ? `${range[0]} – ${range[1]}` : range.length === 1 ? `from ${range[0]}` : "open-ended"}
+                      {range.length === 2 ? `${range[0]} – ${range[1]}` : range.length === 1 ? `from ${range[0]}` : t("leave.delegation.open_ended")}
                     </span>
                   </div>
                   <Button
@@ -86,6 +88,7 @@ export function LeaveDelegationCard() {
                     size="sm"
                     onClick={() => deleteDelegation.mutate(d.id)}
                     disabled={deleteDelegation.isPending}
+                    aria-label={t("leave.delegation.remove")}
                   >
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
@@ -97,7 +100,7 @@ export function LeaveDelegationCard() {
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
           <div className="space-y-1 lg:col-span-2">
-            <Label>Delegate to</Label>
+            <Label>{t("leave.delegation.delegate_label")}</Label>
             <Select value={delegateId} onValueChange={setDelegateId}>
               <SelectTrigger>
                 <SelectValue placeholder="Select a teammate" />
@@ -112,17 +115,17 @@ export function LeaveDelegationCard() {
             </Select>
           </div>
           <div className="space-y-1">
-            <Label>From (optional)</Label>
+            <Label>{t("leave.delegation.start_date")}</Label>
             <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
           </div>
           <div className="space-y-1">
-            <Label>Until (optional)</Label>
+            <Label>{t("leave.delegation.end_date")}</Label>
             <Input type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)} />
           </div>
         </div>
         <Button onClick={handleAdd} disabled={!delegateId || createDelegation.isPending}>
           <Plus className="mr-2 h-4 w-4" />
-          {createDelegation.isPending ? "Adding…" : "Add delegate"}
+          {createDelegation.isPending ? "Adding…" : t("leave.delegation.add")}
         </Button>
       </CardContent>
     </Card>

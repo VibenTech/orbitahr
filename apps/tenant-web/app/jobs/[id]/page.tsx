@@ -334,11 +334,11 @@ export default function JobDetailPage() {
   const handleDeleteJob = async () => {
     try {
       await deleteJobMutation.mutateAsync(jobId)
-      toast.success("Job deleted successfully")
+      toast.success(t("jobs.detail.toast_deleted"))
       setShowDeleteDialog(false)
       router.push("/jobs")
     } catch (error) {
-      toast.error("Failed to delete job")
+      toast.error(t("jobs.detail.toast_delete_failed"))
     }
   }
 
@@ -349,9 +349,9 @@ export default function JobDetailPage() {
         id: applicationId,
         data: { status: status as JobApplication["status"] },
       })
-      toast.success("Application status updated")
+      toast.success(t("jobs.detail.toast_app_updated"))
     } catch {
-      toast.error("Failed to update application status")
+      toast.error(t("jobs.detail.toast_app_update_failed"))
     } finally {
       setPendingApplicationId(null)
     }
@@ -364,7 +364,7 @@ export default function JobDetailPage() {
   }) => {
     const url = resolveResumeFileUrl(application)
     if (!url || typeof window === "undefined") {
-      toast.error("No resume file is available for this candidate")
+      toast.error(t("jobs.detail.toast_no_resume"))
       return
     }
     window.open(url, "_blank", "noopener")
@@ -412,7 +412,7 @@ export default function JobDetailPage() {
       toast.success(`Updated ${selectedApplicationIds.length} application(s)`)
       clearApplicationSelection()
     } catch {
-      toast.error("One or more updates failed")
+      toast.error(t("jobs.detail.toast_bulk_failed"))
     } finally {
       setBulkActionBusy(false)
     }
@@ -424,7 +424,7 @@ export default function JobDetailPage() {
     if (!job || !scheduleTarget) return
     const check = validateForm(interviewDraftSchema, scheduleDraft)
     if (!check.success) {
-      toast.error(check.firstError ?? "Please complete the interview details")
+      toast.error(check.firstError ?? t("jobs.detail.toast_interview_validation"))
       return
     }
     const interviewer = scheduleDraft.interviewer.trim()
@@ -446,11 +446,11 @@ export default function JobDetailPage() {
         id: scheduleTarget.id,
         data: { status: "INTERVIEW_SCHEDULED" },
       })
-      toast.success("Interview scheduled")
+      toast.success(t("jobs.detail.toast_interview_scheduled"))
       setScheduleTarget(null)
       clearApplicationSelection()
     } catch {
-      toast.error("Failed to schedule interview")
+      toast.error(t("jobs.detail.toast_interview_schedule_failed"))
     } finally {
       setScheduleSubmitting(false)
     }
@@ -476,7 +476,7 @@ export default function JobDetailPage() {
     const { draft, interview } = activeInterviewUi
     const check = validateForm(interviewDraftSchema, draft)
     if (!check.success) {
-      toast.error(check.firstError ?? "Please complete the interview details")
+      toast.error(check.firstError ?? t("jobs.detail.toast_interview_validation"))
       return
     }
     setInterviewSaveBusy(true)
@@ -498,10 +498,10 @@ export default function JobDetailPage() {
               : "RESCHEDULED",
         },
       })
-      toast.success("Interview updated")
+      toast.success(t("jobs.detail.toast_interview_updated"))
       setActiveInterviewUi(null)
     } catch {
-      toast.error("Failed to update interview")
+      toast.error(t("jobs.detail.toast_interview_update_failed"))
     } finally {
       setInterviewSaveBusy(false)
     }
@@ -515,11 +515,11 @@ export default function JobDetailPage() {
         id: interviewCancelId,
         data: { status: "CANCELLED" },
       })
-      toast.success("Interview cancelled")
+      toast.success(t("jobs.detail.toast_interview_cancelled"))
       setInterviewCancelId(null)
       setActiveInterviewUi(null)
     } catch {
-      toast.error("Failed to cancel interview")
+      toast.error(t("jobs.detail.toast_interview_cancel_failed"))
     } finally {
       setInterviewSaveBusy(false)
     }
@@ -627,7 +627,7 @@ export default function JobDetailPage() {
   const submitCreateOffer = async () => {
     if (!offerTarget) return
     if (!offerDraft.salary || !offerDraft.joiningDate || !offerDraft.position || !offerDraft.department || !offerDraft.expiryDate) {
-      toast.error("Please fill in all required offer fields")
+      toast.error(t("jobs.detail.toast_offer_fields"))
       return
     }
     setOfferSubmitting(true)
@@ -644,10 +644,10 @@ export default function JobDetailPage() {
           notes: offerDraft.notes || undefined,
         },
       })
-      toast.success("Offer sent successfully! 🎉 Candidate will receive an email.")
+      toast.success(t("jobs.detail.toast_offer_sent"))
       setOfferTarget(null)
     } catch (err: any) {
-      toast.error(err?.message ?? "Failed to create offer")
+      toast.error(err?.message ?? t("jobs.detail.toast_offer_failed"))
     } finally {
       setOfferSubmitting(false)
     }
@@ -663,7 +663,7 @@ export default function JobDetailPage() {
       toast.success(`Offer ${status.toLowerCase()} successfully`)
       setOfferStatusTarget(null)
     } catch (err: any) {
-      toast.error(err?.message ?? "Failed to update offer status")
+      toast.error(err?.message ?? t("jobs.detail.toast_offer_status_failed"))
     }
   }
 
@@ -671,7 +671,7 @@ export default function JobDetailPage() {
   const submitHireCandidate = async () => {
     if (!hireTarget) return
     if (!hireDraft.joiningDate) {
-      toast.error("Please set a joining date")
+      toast.error(t("jobs.detail.toast_joining_required"))
       return
     }
     if (hireDraft.accountMode === "DIRECT" && !hireDraft.password) {
@@ -700,7 +700,7 @@ export default function JobDetailPage() {
       setHireTarget(null)
       setHireWizardStep(1)
     } catch (err: any) {
-      toast.error(err?.message ?? "Failed to hire candidate")
+      toast.error(err?.message ?? t("jobs.detail.toast_hire_failed"))
     } finally {
       setHireSubmitting(false)
     }
@@ -989,7 +989,7 @@ export default function JobDetailPage() {
                       <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                       <Input
                         className="pl-9"
-                        placeholder="Search name or email"
+                        placeholder={t("jobs.detail.search_applicants")}
                         value={appSearch}
                         onChange={(event) => setAppSearch(event.target.value)}
                       />
@@ -1001,12 +1001,12 @@ export default function JobDetailPage() {
                       }
                     >
                       <SelectTrigger className="w-[200px]" size="sm">
-                        <SelectValue placeholder="Pipeline" />
+                        <SelectValue placeholder={t("jobs.detail.pipeline_placeholder")} />
                       </SelectTrigger>
                       <SelectContent>
                         {APPLICATION_FILTER_STATUSES.map((s) => (
                           <SelectItem key={s} value={s}>
-                            {s === "all" ? "All stages" : s.replace(/_/g, " ")}
+                            {s === "all" ? t("jobs.detail.all_stages") : s.replace(/_/g, " ")}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -1498,7 +1498,7 @@ export default function JobDetailPage() {
       >
         <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{viewApplication?.candidateName ?? "Application"}</DialogTitle>
+            <DialogTitle>{viewApplication?.candidateName ?? t("jobs.detail.application_dialog_title")}</DialogTitle>
             <DialogDescription>
               Application details for &ldquo;{job.title}&rdquo;.
             </DialogDescription>
@@ -1595,7 +1595,7 @@ export default function JobDetailPage() {
         <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-lg">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle>
-              {activeInterviewUi?.editing ? "Update interview slot" : "Interview details"}
+              {activeInterviewUi?.editing ? t("jobs.detail.interview_update_slot") : t("jobs.detail.interview_details")}
             </SheetTitle>
             <SheetDescription>
               {activeInterviewUi?.interview.application?.candidateName
@@ -1825,7 +1825,7 @@ export default function JobDetailPage() {
                     >
                       <SelectTrigger className="w-full mt-1">
                         <SelectValue
-                          placeholder={eligibleLoading ? "Loading roster…" : "Assign interviewer"}
+                          placeholder={eligibleLoading ? t("jobs.detail.loading_roster") : t("jobs.detail.assign_interviewer")}
                         />
                       </SelectTrigger>
                       <SelectContent>
@@ -1851,7 +1851,7 @@ export default function JobDetailPage() {
                             : prev
                         )
                       }
-                      placeholder="Optional room or venue"
+                      placeholder={t("jobs.detail.room_optional")}
                     />
                   </div>
                   <div className="space-y-1">
@@ -1971,7 +1971,7 @@ export default function JobDetailPage() {
             <SheetDescription>
               {scheduleTarget
                 ? `Plan a conversation with ${scheduleTarget.candidateName}.`
-                : "Invite a shortlisted candidate."}
+                : t("jobs.detail.schedule_invite")}
             </SheetDescription>
           </SheetHeader>
           <div className="flex flex-1 flex-col overflow-hidden">
@@ -2050,7 +2050,7 @@ export default function JobDetailPage() {
                   }}
                 >
                   <SelectTrigger className="w-full mt-1">
-                    <SelectValue placeholder="Assign interviewer" />
+                    <SelectValue placeholder={t("jobs.detail.assign_interviewer")} />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__unassigned">Unassigned</SelectItem>
@@ -2067,7 +2067,7 @@ export default function JobDetailPage() {
                 <Input
                   id="sch-loc"
                   className="mt-1"
-                  placeholder="Conference room · optional"
+                  placeholder={t("jobs.detail.schedule_room")}
                   value={scheduleDraft.location}
                   onChange={(e) =>
                     setScheduleDraft((draft) => ({ ...draft, location: e.target.value }))
@@ -2079,7 +2079,7 @@ export default function JobDetailPage() {
                 <Input
                   id="sch-link"
                   className="mt-1"
-                  placeholder="Video link · optional"
+                  placeholder={t("jobs.detail.schedule_link")}
                   value={scheduleDraft.meetingLink}
                   onChange={(e) =>
                     setScheduleDraft((draft) => ({ ...draft, meetingLink: e.target.value }))
@@ -2109,7 +2109,7 @@ export default function JobDetailPage() {
                 disabled={scheduleSubmitting}
                 onClick={() => setScheduleTarget(null)}
               >
-                Close
+                {t("jobs.detail.close")}
               </Button>
               <Button type="button" className="flex-1" onClick={() => submitScheduleInterview()} disabled={scheduleSubmitting}>
                 {scheduleSubmitting ? (
@@ -2117,7 +2117,7 @@ export default function JobDetailPage() {
                 ) : (
                   <CalendarPlus className="mr-2 h-4 w-4" />
                 )}
-                Confirm schedule
+                {t("jobs.detail.confirm_schedule")}
               </Button>
             </div>
           </div>
@@ -2183,7 +2183,7 @@ export default function JobDetailPage() {
           <SheetHeader className="px-6 pt-6 pb-4 border-b">
             <SheetTitle className="flex items-center gap-2">
               <Gift className="h-5 w-5 text-emerald-600" />
-              Send Offer Letter
+              {t("jobs.detail.send_offer_title")}
             </SheetTitle>
             <SheetDescription>
               {offerTarget?.candidateName} · {(offerTarget as any)?.candidateEmail}
@@ -2253,7 +2253,7 @@ export default function JobDetailPage() {
                 rows={3}
                 value={offerDraft.notes}
                 onChange={(e) => setOfferDraft((d) => ({ ...d, notes: e.target.value }))}
-                placeholder="Any additional terms or conditions..."
+                placeholder={t("jobs.detail.offer_terms_placeholder")}
               />
             </div>
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
@@ -2282,7 +2282,7 @@ export default function JobDetailPage() {
             </DialogTitle>
             <DialogDescription>
               Step {hireWizardStep} of 3 ·{" "}
-              {hireWizardStep === 1 ? "Employment details" : hireWizardStep === 2 ? "Account creation" : "Additional options"}
+              {hireWizardStep === 1 ? t("jobs.detail.hire_step_1") : hireWizardStep === 2 ? t("jobs.detail.hire_step_2") : t("jobs.detail.hire_step_3")}
             </DialogDescription>
           </DialogHeader>
 
@@ -2317,7 +2317,7 @@ export default function JobDetailPage() {
                     type="number"
                     min={0}
                     className="pl-9"
-                    placeholder="Annual gross salary"
+                    placeholder={t("jobs.detail.salary_placeholder")}
                     value={hireDraft.salary}
                     onChange={(e) => setHireDraft((d) => ({ ...d, salary: e.target.value }))}
                   />
@@ -2363,7 +2363,7 @@ export default function JobDetailPage() {
                   <Input
                     id="hire-password"
                     type="password"
-                    placeholder="At least 8 characters"
+                    placeholder={t("jobs.detail.password_placeholder")}
                     value={hireDraft.password}
                     onChange={(e) => setHireDraft((d) => ({ ...d, password: e.target.value }))}
                   />
@@ -2382,9 +2382,9 @@ export default function JobDetailPage() {
             <div className="space-y-4">
               <p className="text-sm text-muted-foreground">Choose what happens automatically when you complete the hire:</p>
               {[
-                { key: "initiateOnboarding", label: "Auto-start onboarding process", icon: <Award className="h-4 w-4 text-blue-600" /> },
-                { key: "sendWelcomeEmail", label: "Send welcome email to new employee", icon: <Mail className="h-4 w-4 text-purple-600" /> },
-                { key: "sendAnnouncement", label: "Post team announcement", icon: <Users className="h-4 w-4 text-orange-600" /> },
+                { key: "initiateOnboarding", label: t("jobs.detail.hire_onboarding"), icon: <Award className="h-4 w-4 text-blue-600" /> },
+                { key: "sendWelcomeEmail", label: t("jobs.detail.hire_welcome_email"), icon: <Mail className="h-4 w-4 text-purple-600" /> },
+                { key: "sendAnnouncement", label: t("jobs.detail.hire_announcement"), icon: <Users className="h-4 w-4 text-orange-600" /> },
               ].map(({ key, label, icon }) => (
                 <div
                   key={key}
@@ -2414,11 +2414,11 @@ export default function JobDetailPage() {
               <Button className="flex-1 bg-teal-600 hover:bg-teal-700 text-white"
                 onClick={() => {
                   if (hireWizardStep === 1 && !hireDraft.joiningDate) {
-                    toast.error("Please set a joining date")
+                    toast.error(t("jobs.detail.toast_joining_required"))
                     return
                   }
                   if (hireWizardStep === 2 && hireDraft.accountMode === "DIRECT" && hireDraft.password.length < 8) {
-                    toast.error("Password must be at least 8 characters")
+                    toast.error(t("jobs.detail.password_min_error"))
                     return
                   }
                   setHireWizardStep((s) => Math.min(3, s + 1) as 1 | 2 | 3)

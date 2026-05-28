@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { apiClient } from "@/lib/api"
+import { useTranslation } from "react-i18next"
 
 const PUBLIC_BASE = "/api/public/jobs/v1"
 
@@ -55,6 +56,7 @@ async function runPublicRequest(url: string, init?: RequestInit): Promise<RunRes
 }
 
 export function JobsApiTesterPanel() {
+  const { t } = useTranslation()
   const [slug, setSlug] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<RunResult | null>(null)
@@ -121,10 +123,10 @@ export function JobsApiTesterPanel() {
       if (res.success && res.data?.applySecret) {
         saveSecret(res.data.applySecret)
       } else {
-        setRotateError(res.message || "Could not rotate secret")
+        setRotateError(res.message || t("jobs.api.tester.rotate_failed"))
       }
     } catch (e) {
-      setRotateError(e instanceof Error ? e.message : "Could not rotate secret")
+      setRotateError(e instanceof Error ? e.message : t("jobs.api.tester.rotate_failed"))
     } finally {
       setIsRotating(false)
     }
@@ -155,16 +157,16 @@ export function JobsApiTesterPanel() {
         <div className="space-y-1">
           <Link href="/jobs">
             <Button variant="ghost" size="sm" className="-ml-3 h-auto text-muted-foreground">
-              <ArrowLeft className="mr-2 h-4 w-4" /> Back to jobs
+              <ArrowLeft className="mr-2 h-4 w-4" /> {t("jobs.api.tester.back")}
             </Button>
           </Link>
-          <h1 className="text-2xl font-semibold tracking-tight">Public jobs API — test console</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("jobs.api.tester.title")}</h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            Sends real requests through this app&apos;s BFF proxy to the tenant API. <code className="rounded bg-muted px-1 font-mono text-xs">X-Tenant-Slug</code> is injected for same-origin calls. Rate limits and recruitment rules apply.
+            {t("jobs.api.tester.subtitle")}
           </p>
           {slug && (
             <p className="text-xs text-muted-foreground">
-              Workspace slug (for your reference): <code className="rounded bg-muted px-1.5 py-0.5 font-mono">{slug}</code>
+              {t("jobs.api.tester.slug_ref")} <code className="rounded bg-muted px-1.5 py-0.5 font-mono">{slug}</code>
             </p>
           )}
         </div>
@@ -172,24 +174,24 @@ export function JobsApiTesterPanel() {
 
       <Alert>
         <Terminal className="h-4 w-4" />
-        <AlertTitle>Admin-only, audit use</AlertTitle>
+        <AlertTitle>{t("jobs.api.tester.alert_title")}</AlertTitle>
         <AlertDescription>
-          POST /applications performs real candidate submissions when the job exists and the apply secret is valid. Use a dedicated test job and email where possible.
+          {t("jobs.api.tester.alert_desc")}
         </AlertDescription>
       </Alert>
 
       <Tabs defaultValue="docs" className="space-y-4">
         <TabsList className="grid w-full grid-cols-2 gap-1 sm:grid-cols-4">
-          <TabsTrigger value="docs">GET docs</TabsTrigger>
-          <TabsTrigger value="listings">Listings</TabsTrigger>
-          <TabsTrigger value="detail">Job detail</TabsTrigger>
-          <TabsTrigger value="apply">Apply (POST)</TabsTrigger>
+          <TabsTrigger value="docs">{t("jobs.api.tester.tab_docs")}</TabsTrigger>
+          <TabsTrigger value="listings">{t("jobs.api.tester.tab_listings")}</TabsTrigger>
+          <TabsTrigger value="detail">{t("jobs.api.tester.tab_detail")}</TabsTrigger>
+          <TabsTrigger value="apply">{t("jobs.api.tester.tab_apply")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="docs">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Integration catalog</CardTitle>
+              <CardTitle className="text-base">{t("jobs.api.tester.catalog_title")}</CardTitle>
               <CardDescription>
                 <code className="text-xs">GET {PUBLIC_BASE}</code>
               </CardDescription>
@@ -206,7 +208,7 @@ export function JobsApiTesterPanel() {
         <TabsContent value="listings">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Published listings</CardTitle>
+              <CardTitle className="text-base">{t("jobs.api.tester.listings_title")}</CardTitle>
               <CardDescription>
                 <code className="text-xs">GET {PUBLIC_BASE}/listings</code>
               </CardDescription>
@@ -223,7 +225,7 @@ export function JobsApiTesterPanel() {
         <TabsContent value="detail">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Single listing</CardTitle>
+              <CardTitle className="text-base">{t("jobs.api.tester.detail_title")}</CardTitle>
               <CardDescription>
                 <code className="text-xs">GET {PUBLIC_BASE}/listings/&#123;jobId&#125;</code>
               </CardDescription>
@@ -233,7 +235,7 @@ export function JobsApiTesterPanel() {
                 <Label htmlFor="job-id">Job UUID</Label>
                 <Input
                   id="job-id"
-                  placeholder="00000000-0000-0000-0000-000000000000"
+                  placeholder={t("jobs.api.tester.uuid_placeholder")}
                   value={listingId}
                   onChange={(e) => setListingId(e.target.value)}
                   className="font-mono text-sm"
@@ -258,7 +260,7 @@ export function JobsApiTesterPanel() {
         <TabsContent value="apply">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Submit application</CardTitle>
+              <CardTitle className="text-base">{t("jobs.api.tester.apply_title")}</CardTitle>
               <CardDescription>
                 <code className="text-xs">POST {PUBLIC_BASE}/applications</code> — requires integration apply secret (Bearer).
               </CardDescription>
@@ -271,7 +273,7 @@ export function JobsApiTesterPanel() {
                     id="apply-secret"
                     type="password"
                     autoComplete="off"
-                    placeholder="Paste secret from Jobs → Career website API"
+                    placeholder={t("jobs.api.tester.secret_placeholder")}
                     value={applySecret}
                     onChange={(e) => saveSecret(e.target.value)}
                     className="font-mono text-sm flex-1"
@@ -305,7 +307,7 @@ export function JobsApiTesterPanel() {
                   <Label htmlFor="apply-job-id">Job UUID <span className="text-destructive">*</span></Label>
                   <Input
                     id="apply-job-id"
-                    placeholder="00000000-0000-0000-0000-000000000000"
+                    placeholder={t("jobs.api.tester.uuid_placeholder")}
                     value={applyJobId}
                     onChange={(e) => setApplyJobId(e.target.value)}
                     className="font-mono text-sm"
@@ -316,7 +318,7 @@ export function JobsApiTesterPanel() {
                   <Input
                     id="apply-phone"
                     type="tel"
-                    placeholder="+1 555 000 0000"
+                    placeholder={t("jobs.api.tester.phone_placeholder")}
                     value={applyCandidatePhone}
                     onChange={(e) => setApplyCandidatePhone(e.target.value)}
                   />
@@ -325,7 +327,7 @@ export function JobsApiTesterPanel() {
                   <Label htmlFor="apply-name">Candidate name <span className="text-destructive">*</span></Label>
                   <Input
                     id="apply-name"
-                    placeholder="Jane Doe"
+                    placeholder={t("jobs.api.tester.name_placeholder")}
                     value={applyCandidateName}
                     onChange={(e) => setApplyCandidateName(e.target.value)}
                   />
@@ -335,7 +337,7 @@ export function JobsApiTesterPanel() {
                   <Input
                     id="apply-email"
                     type="email"
-                    placeholder="jane@example.com"
+                    placeholder={t("jobs.api.tester.email_placeholder")}
                     value={applyCandidateEmail}
                     onChange={(e) => setApplyCandidateEmail(e.target.value)}
                   />
@@ -347,7 +349,7 @@ export function JobsApiTesterPanel() {
                 <Textarea
                   id="apply-resume"
                   rows={5}
-                  placeholder="Paste resume text or a URL to the resume document…"
+                  placeholder={t("jobs.api.tester.resume_placeholder")}
                   className="font-mono text-xs"
                   value={applyResume}
                   onChange={(e) => setApplyResume(e.target.value)}
@@ -374,7 +376,7 @@ export function JobsApiTesterPanel() {
                 <Textarea
                   id="apply-cover-letter"
                   rows={4}
-                  placeholder="Why are you interested in this role?…"
+                  placeholder={t("jobs.api.tester.cover_placeholder")}
                   className="font-mono text-xs"
                   value={applyCoverLetter}
                   onChange={(e) => setApplyCoverLetter(e.target.value)}
@@ -387,7 +389,7 @@ export function JobsApiTesterPanel() {
                 <Textarea
                   id="apply-experience"
                   rows={3}
-                  placeholder="Years of experience, previous roles, notable projects…"
+                  placeholder={t("jobs.api.tester.experience_placeholder")}
                   className="font-mono text-xs"
                   value={applyExperience}
                   onChange={(e) => setApplyExperience(e.target.value)}

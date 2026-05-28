@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { AlertCircle, Calendar, CheckCircle, Clock, DollarSign, Target, Users } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useTranslation } from "react-i18next"
 
 interface ApiTask {
   id: string
@@ -61,13 +62,14 @@ export function OverviewTab({
   completedTasks,
   overdueTasks,
 }: OverviewTabProps) {
-  const pendingTasks = tasks.filter((t) => t.status === "TODO" || t.status === "IN_PROGRESS").length
+  const { t } = useTranslation()
+  const pendingTasks = tasks.filter((task) => task.status === "TODO" || task.status === "IN_PROGRESS").length
 
   // Task breakdown by status
   const statusCounts = {
-    TODO: tasks.filter((t) => t.status === "TODO").length,
-    IN_PROGRESS: tasks.filter((t) => t.status === "IN_PROGRESS").length,
-    REVIEW: tasks.filter((t) => t.status === "REVIEW").length,
+    TODO: tasks.filter((task) => task.status === "TODO").length,
+    IN_PROGRESS: tasks.filter((task) => task.status === "IN_PROGRESS").length,
+    REVIEW: tasks.filter((task) => task.status === "REVIEW").length,
     COMPLETED: completedTasks,
   }
 
@@ -79,7 +81,7 @@ export function OverviewTab({
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-blue-700 mb-2">Progress</p>
+                <p className="text-sm font-medium text-blue-700 mb-2">{t("projects.components.overview.progress")}</p>
                 <p className="text-3xl font-bold text-blue-900">{progress}%</p>
               </div>
               <div className="w-12 h-12 bg-blue-200 rounded-xl flex items-center justify-center">
@@ -94,7 +96,7 @@ export function OverviewTab({
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-green-700 mb-2">Completed</p>
+                <p className="text-sm font-medium text-green-700 mb-2">{t("projects.components.overview.completed")}</p>
                 <p className="text-3xl font-bold text-green-900">{completedTasks}/{totalTasks}</p>
               </div>
               <div className="w-12 h-12 bg-green-200 rounded-xl flex items-center justify-center">
@@ -108,7 +110,7 @@ export function OverviewTab({
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-red-700 mb-2">Overdue</p>
+                <p className="text-sm font-medium text-red-700 mb-2">{t("projects.components.overview.overdue")}</p>
                 <p className="text-3xl font-bold text-red-900">{overdueTasks}</p>
               </div>
               <div className="w-12 h-12 bg-red-200 rounded-xl flex items-center justify-center">
@@ -122,7 +124,7 @@ export function OverviewTab({
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-purple-700 mb-2">Team Members</p>
+                <p className="text-sm font-medium text-purple-700 mb-2">{t("projects.components.overview.team_members")}</p>
                 <p className="text-3xl font-bold text-purple-900">{teamMembers.length}</p>
               </div>
               <div className="w-12 h-12 bg-purple-200 rounded-xl flex items-center justify-center">
@@ -142,24 +144,24 @@ export function OverviewTab({
               <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
                 <Target className="w-4 h-4 text-blue-600" />
               </div>
-              Project Information
+              {t("projects.components.overview.project_details")}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
-                <p className="text-xs font-medium text-gray-500">Status</p>
+                <p className="text-xs font-medium text-gray-500">{t("projects.components.overview.status")}</p>
                 <Badge className={STATUS_COLOR[project.status] ?? "bg-gray-100 text-gray-800"}>
                   {STATUS_LABEL[project.status] ?? project.status}
                 </Badge>
               </div>
               <div className="space-y-1">
-                <p className="text-xs font-medium text-gray-500">Department</p>
+                <p className="text-xs font-medium text-gray-500">{t("projects.components.overview.department")}</p>
                 <p className="text-sm font-medium">{project.department?.name ?? "—"}</p>
               </div>
               {project.startDate && (
                 <div className="space-y-1">
-                  <p className="text-xs font-medium text-gray-500">Start Date</p>
+                  <p className="text-xs font-medium text-gray-500">{t("projects.components.overview.start_date")}</p>
                   <div className="flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5 text-gray-400" />
                     <p className="text-sm">{project.startDate.slice(0, 10)}</p>
@@ -168,7 +170,7 @@ export function OverviewTab({
               )}
               {project.endDate && (
                 <div className="space-y-1">
-                  <p className="text-xs font-medium text-gray-500">End Date</p>
+                  <p className="text-xs font-medium text-gray-500">{t("projects.components.overview.end_date")}</p>
                   <div className="flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5 text-gray-400" />
                     <p className="text-sm">{project.endDate.slice(0, 10)}</p>
@@ -180,21 +182,21 @@ export function OverviewTab({
               <div className="pt-3 border-t border-gray-100 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="space-y-1">
-                    <p className="text-xs font-medium text-gray-500">Budget</p>
+                    <p className="text-xs font-medium text-gray-500">{t("projects.components.overview.budget")}</p>
                     <div className="flex items-center gap-1">
                       <DollarSign className="w-4 h-4 text-green-600" />
                       <p className="text-lg font-bold text-green-700">${Number(project.budget).toLocaleString()}</p>
                     </div>
                   </div>
                   <div className="text-right space-y-1">
-                    <p className="text-xs font-medium text-gray-500">Actual Cost (Est.)</p>
+                    <p className="text-xs font-medium text-gray-500">{t("projects.components.overview.actual_cost")}</p>
                     <p className="text-lg font-bold text-blue-700">${Number(project.actualCost || 0).toLocaleString()}</p>
                   </div>
                 </div>
                 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider">
-                    <span className="text-muted-foreground">Budget Utilization</span>
+                    <span className="text-muted-foreground">{t("projects.components.overview.budget_utilization")}</span>
                     <span className={cn(
                       (project.actualCost / project.budget) > 0.9 ? "text-red-600" : "text-blue-600"
                     )}>
@@ -225,12 +227,12 @@ export function OverviewTab({
               <div className="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center">
                 <Users className="w-4 h-4 text-purple-600" />
               </div>
-              Team Members
+              {t("projects.components.overview.team")}
             </CardTitle>
           </CardHeader>
           <CardContent>
             {teamMembers.length === 0 ? (
-              <p className="text-sm text-gray-400 text-center py-4">No members assigned</p>
+              <p className="text-sm text-gray-400 text-center py-4">{t("projects.components.overview.no_members")}</p>
             ) : (
               <div className="space-y-3">
                 {teamMembers.map((m) => (

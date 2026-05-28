@@ -27,6 +27,7 @@ import {
   useUpdateKanbanColumns, useUpdateTaskPriorities,
 } from "@/lib/hooks/use-tasks"
 import { toast } from "sonner"
+import { useTranslation } from "react-i18next"
 import { LIMITS } from "@/lib/validation/limits"
 
 /** Strict cap for short status/priority labels. Returns trimmed value or null if invalid. */
@@ -193,6 +194,7 @@ function AddItemDialog({
   placeholder: string
   existingIds: string[]
 }) {
+  const { t } = useTranslation()
   const [label, setLabel] = useState("")
   const [color, setColor] = useState("blue")
 
@@ -214,7 +216,7 @@ function AddItemDialog({
         </DialogHeader>
         <div className="space-y-4 pt-1">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">Name *</label>
+            <label className="text-xs font-semibold text-foreground">{t("projects.components.settings.name_label")}</label>
             <Input
               placeholder={placeholder}
               value={label}
@@ -224,7 +226,7 @@ function AddItemDialog({
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">Color</label>
+            <label className="text-xs font-semibold text-foreground">{t("projects.components.settings.color_label")}</label>
             <div className="flex flex-wrap gap-2">
               {COLOR_OPTIONS.map((c) => (
                 <button
@@ -241,9 +243,9 @@ function AddItemDialog({
             </div>
           </div>
           <div className="flex gap-2 pt-1">
-            <Button variant="outline" className="flex-1" onClick={onClose} disabled={isSaving}>Cancel</Button>
+            <Button variant="outline" className="flex-1" onClick={onClose} disabled={isSaving}>{t("projects.page.cancel")}</Button>
             <Button className="flex-1" onClick={handleAdd} disabled={!label.trim() || isSaving}>
-              {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add"}
+              {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : t("projects.page.create")}
             </Button>
           </div>
         </div>
@@ -261,6 +263,7 @@ interface Props {
 }
 
 export function ProjectSettingsTab({ projectId, kanbanColumns, taskPriorities }: Props) {
+  const { t } = useTranslation()
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
 
   const updateColumns   = useUpdateKanbanColumns(projectId)
@@ -330,8 +333,8 @@ export function ProjectSettingsTab({ projectId, kanbanColumns, taskPriorities }:
           <div className="flex items-center gap-2">
             <Columns3 className="h-5 w-5 text-muted-foreground" />
             <div>
-              <h2 className="text-sm font-bold text-foreground">Kanban Columns</h2>
-              <p className="text-xs text-muted-foreground">Drag to reorder · Click pencil to rename or recolor</p>
+              <h2 className="text-sm font-bold text-foreground">{t("projects.components.settings.kanban_columns")}</h2>
+              <p className="text-xs text-muted-foreground">{t("projects.components.settings.kanban_hint")}</p>
             </div>
           </div>
           <Button size="sm" variant="outline" onClick={() => setAddColOpen(true)}>
@@ -358,7 +361,7 @@ export function ProjectSettingsTab({ projectId, kanbanColumns, taskPriorities }:
         </DndContext>
 
         {sortedColumns.length === 0 && (
-          <p className="py-8 text-center text-sm text-muted-foreground">No columns yet. Add one above.</p>
+          <p className="py-8 text-center text-sm text-muted-foreground">{t("projects.components.settings.no_columns")}</p>
         )}
       </section>
 
@@ -370,8 +373,8 @@ export function ProjectSettingsTab({ projectId, kanbanColumns, taskPriorities }:
           <div className="flex items-center gap-2">
             <Flag className="h-5 w-5 text-muted-foreground" />
             <div>
-              <h2 className="text-sm font-bold text-foreground">Task Priorities</h2>
-              <p className="text-xs text-muted-foreground">Drag to reorder · Click pencil to rename or recolor</p>
+              <h2 className="text-sm font-bold text-foreground">{t("projects.components.settings.priorities")}</h2>
+              <p className="text-xs text-muted-foreground">{t("projects.components.settings.priorities_hint")}</p>
             </div>
           </div>
           <Button size="sm" variant="outline" onClick={() => setAddPriOpen(true)}>
@@ -398,7 +401,7 @@ export function ProjectSettingsTab({ projectId, kanbanColumns, taskPriorities }:
         </DndContext>
 
         {sortedPriorities.length === 0 && (
-          <p className="py-8 text-center text-sm text-muted-foreground">No priorities yet. Add one above.</p>
+          <p className="py-8 text-center text-sm text-muted-foreground">{t("projects.components.settings.no_priorities")}</p>
         )}
       </section>
 
@@ -407,7 +410,7 @@ export function ProjectSettingsTab({ projectId, kanbanColumns, taskPriorities }:
         onClose={() => setAddColOpen(false)}
         onAdd={addColumn}
         isSaving={updateColumns.isPending}
-        placeholder="Column"
+        placeholder={t("projects.components.settings.column_placeholder")}
         existingIds={sortedColumns.map(c => c.id)}
       />
 
@@ -416,7 +419,7 @@ export function ProjectSettingsTab({ projectId, kanbanColumns, taskPriorities }:
         onClose={() => setAddPriOpen(false)}
         onAdd={addPriority}
         isSaving={updatePriorities.isPending}
-        placeholder="Priority"
+        placeholder={t("projects.components.settings.priority_placeholder")}
         existingIds={sortedPriorities.map(p => p.id)}
       />
     </div>

@@ -58,6 +58,7 @@ import { cn } from "@/lib/utils"
 import { LIMITS } from "@/lib/validation/limits"
 import { useUser } from "@/lib/stores/auth-store"
 import { Switch } from "@/components/ui/switch"
+import { useTranslation } from "react-i18next"
 
 interface RawTask {
   id: string
@@ -313,6 +314,7 @@ function AssigneePicker({
   availableAssignees: { id: string; name: string; activeTaskCount?: number }[]
   onToggle: (userId: string) => void
 }) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState("")
   const assigneeIds = new Set(assignees.map((a) => a.id))
@@ -357,7 +359,7 @@ function AssigneePicker({
         <PopoverContent className="p-0 w-52" align="start" sideOffset={4}>
           <div className="border-b border-border p-2">
             <Input
-              placeholder="Search members…"
+              placeholder={t("projects.components.task.search_members")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="h-7 text-xs"
@@ -366,7 +368,7 @@ function AssigneePicker({
           </div>
           <div className="max-h-48 overflow-y-auto py-1">
             {filtered.length === 0 ? (
-              <p className="px-3 py-2 text-xs text-muted-foreground">No members found</p>
+              <p className="px-3 py-2 text-xs text-muted-foreground">{t("projects.components.task.no_members")}</p>
             ) : (
               filtered.map((a) => {
                 const isSelected = assigneeIds.has(a.id)
@@ -471,6 +473,7 @@ function CommentSection({
   onSubmitComment: () => void
   isSubmitting: boolean
 }) {
+  const { t } = useTranslation()
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
@@ -481,7 +484,7 @@ function CommentSection({
         <Textarea
           value={newComment}
           onChange={(e) => setNewComment(e.target.value)}
-          placeholder="Write a comment..."
+          placeholder={t("projects.components.task.comment_placeholder")}
           className="min-h-[68px] border-0 px-0 py-0 shadow-none focus-visible:ring-0"
         />
         <div className="mt-2 flex items-center justify-between">
@@ -528,6 +531,7 @@ export function TaskDetailModal({
   projectId,
   taskPriorities = [],
 }: TaskDetailModalProps) {
+  const { t } = useTranslation()
   const user = useUser()
   const updateTask = useUpdateTask(projectId)
   const addComment = useAddComment(projectId)
@@ -572,14 +576,14 @@ export function TaskDetailModal({
     if (!localTask?.id) return
     const url = `${window.location.origin}/projects/${projectId}?task=${localTask.id}`
     if (!navigator.clipboard) {
-      toast.error("Clipboard not available")
+      toast.error(t("projects.components.task.clipboard_unavailable"))
       return
     }
     navigator.clipboard.writeText(url).then(
-      () => toast.success("Task link copied to clipboard"),
-      () => toast.error("Could not copy link"),
+      () => toast.success(t("projects.components.task.link_copied")),
+      () => toast.error(t("projects.components.task.link_copy_failed")),
     )
-  }, [projectId, localTask?.id])
+  }, [projectId, localTask?.id, t])
 
   const save = useCallback(
     (patch: Partial<RawTask>) => {
@@ -601,12 +605,12 @@ export function TaskDetailModal({
           onError: (err: any) => {
             setSaving(false)
             setLocalTask(hydrateTask(task))
-            toast.error(err.message || "Failed to save changes")
+            toast.error(err.message || t("projects.components.task.save_failed"))
           },
         },
       )
     },
-    [hydrateTask, localTask, task, updateTask],
+    [hydrateTask, localTask, task, updateTask, t],
   )
 
   const effectiveStatuses = useMemo(
@@ -744,7 +748,7 @@ export function TaskDetailModal({
               onChange={(status) => save({ status })}
               disabled={localTask.requiresManagerApproval && !isManagerPlus}
             />
-            {saving && <span className="text-[10px] text-muted-foreground animate-pulse">Saving...</span>}
+            {saving && <span className="text-[10px] text-muted-foreground animate-pulse">{t("projects.components.task.saving")}</span>}
             <div className="ml-auto flex items-center gap-1">
               <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={copyTaskLink}><Share2 className="h-4 w-4" /></Button>
               <DropdownMenu>
@@ -806,17 +810,17 @@ export function TaskDetailModal({
         <div className="w-full border-t border-border bg-surface-sunken sm:w-[280px] sm:border-l sm:border-t-0 p-4 space-y-6">
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Assignees</Label>
+              <Label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{t("projects.components.task.assignees")}</Label>
               <AssigneePicker assignees={currentAssignees} availableAssignees={availableAssignees} onToggle={toggleAssignee} />
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Priority</Label>
+              <Label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{t("projects.components.task.priority")}</Label>
               <PriorityFlag value={localTask.priority} onChange={(priority) => save({ priority })} taskPriorities={taskPriorities} />
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Due Date</Label>
+              <Label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{t("projects.components.task.due_date")}</Label>
               <Input type="date" value={toDateInputValue(localTask.dueDate)} onChange={(e) => save({ dueDate: toApiDueDate(e.target.value) })} className="h-8 text-xs" />
             </div>
           </div>
@@ -826,15 +830,15 @@ export function TaskDetailModal({
               <div className="space-y-3 rounded-lg border border-primary/20 bg-primary/5 p-3">
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
-                    <Label className="text-[11px] font-bold text-primary/80">Manager Approval</Label>
-                    <p className="text-[9px] text-muted-foreground">Required to complete</p>
+                    <Label className="text-[11px] font-bold text-primary/80">{t("projects.components.task.manager_approval")}</Label>
+                    <p className="text-[9px] text-muted-foreground">{t("projects.components.task.manager_approval_hint")}</p>
                   </div>
                   <Switch checked={localTask.requiresManagerApproval} onCheckedChange={(v) => save({ requiresManagerApproval: v })} />
                 </div>
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
-                    <Label className="text-[11px] font-bold text-primary/80">Billing Lock</Label>
-                    <p className="text-[9px] text-muted-foreground">Stop time logging</p>
+                    <Label className="text-[11px] font-bold text-primary/80">{t("projects.components.task.billing_lock")}</Label>
+                    <p className="text-[9px] text-muted-foreground">{t("projects.components.task.billing_lock_hint")}</p>
                   </div>
                   <Switch checked={localTask.lockedForBilling} onCheckedChange={(v) => save({ lockedForBilling: v })} />
                 </div>
@@ -844,7 +848,7 @@ export function TaskDetailModal({
             <div className="text-[10px] text-muted-foreground flex flex-col gap-1">
               <span>Created: {fmtDate(localTask.createdAt)}</span>
               <span>Version: {localTask.version}</span>
-              {localTask.lockedForBilling && <Badge variant="outline" className="w-fit text-[9px] text-red-500 border-red-200 bg-red-50">LOCKED FOR BILLING</Badge>}
+              {localTask.lockedForBilling && <Badge variant="outline" className="w-fit text-[9px] text-red-500 border-red-200 bg-red-50">{t("projects.components.task.locked_billing")}</Badge>}
             </div>
           </div>
         </div>
@@ -856,8 +860,8 @@ export function TaskDetailModal({
           <DialogTitle>Edit Description</DialogTitle>
           <Textarea value={descriptionDraft} onChange={(e) => setDescriptionDraft(e.target.value)} className="min-h-[200px]" />
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setShowDescriptionEditor(false)}>Cancel</Button>
-            <Button onClick={() => { save({ description: descriptionDraft }); setShowDescriptionEditor(false) }}>Save</Button>
+            <Button variant="outline" onClick={() => setShowDescriptionEditor(false)}>{t("projects.page.cancel")}</Button>
+            <Button onClick={() => { save({ description: descriptionDraft }); setShowDescriptionEditor(false) }}>{t("projects.page.save")}</Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -865,10 +869,10 @@ export function TaskDetailModal({
       <Dialog open={showTagsEditor} onOpenChange={setShowTagsEditor}>
         <DialogContent className="max-w-md">
           <DialogTitle>Edit Tags</DialogTitle>
-          <Input value={tagsDraft} onChange={(e) => setTagsDraft(e.target.value)} placeholder="tag1, tag2" />
+          <Input value={tagsDraft} onChange={(e) => setTagsDraft(e.target.value)} placeholder={t("projects.components.task.tags_placeholder")} />
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setShowTagsEditor(false)}>Cancel</Button>
-            <Button onClick={() => { updateTags(tagsDraft); setShowTagsEditor(false) }}>Save</Button>
+            <Button variant="outline" onClick={() => setShowTagsEditor(false)}>{t("projects.page.cancel")}</Button>
+            <Button onClick={() => { updateTags(tagsDraft); setShowTagsEditor(false) }}>{t("projects.page.save")}</Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -876,10 +880,10 @@ export function TaskDetailModal({
       <Dialog open={showSubtaskDialog} onOpenChange={setShowSubtaskDialog}>
         <DialogContent className="max-w-md">
           <DialogTitle>Add Subtask</DialogTitle>
-          <Input value={subtaskTitleInput} onChange={(e) => setSubtaskTitleInput(e.target.value)} placeholder="Task..." autoFocus />
+          <Input value={subtaskTitleInput} onChange={(e) => setSubtaskTitleInput(e.target.value)} placeholder={t("projects.components.task.subtask_placeholder")} autoFocus />
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setShowSubtaskDialog(false)}>Cancel</Button>
-            <Button onClick={confirmAddSubtask}>Add</Button>
+            <Button variant="outline" onClick={() => setShowSubtaskDialog(false)}>{t("projects.page.cancel")}</Button>
+            <Button onClick={confirmAddSubtask}>{t("projects.page.create")}</Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -889,8 +893,8 @@ export function TaskDetailModal({
           <DialogTitle>Edit Title</DialogTitle>
           <Input value={titleEditDraft} onChange={(e) => setTitleEditDraft(e.target.value)} />
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setShowTitleDialog(false)}>Cancel</Button>
-            <Button onClick={confirmTitleEdit}>Save</Button>
+            <Button variant="outline" onClick={() => setShowTitleDialog(false)}>{t("projects.page.cancel")}</Button>
+            <Button onClick={confirmTitleEdit}>{t("projects.page.save")}</Button>
           </div>
         </DialogContent>
       </Dialog>

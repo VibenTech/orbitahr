@@ -6,6 +6,7 @@ import { i18nMissingPages } from './i18n-missing-pages';
 import { i18nPass2 } from './i18n-pass2';
 import { i18nBatchPages } from './i18n-batch-pages';
 import { i18nPhase2 } from './i18n-phase2';
+import { i18nPhase3 } from './i18n-phase3';
 
 // Import translations directly for now to avoid complexity with loading files in Next.js App Router
 // In a larger app, you'd use i18next-http-backend
@@ -3792,6 +3793,22 @@ const i18nPageAdditions = {
   },
 } as const
 
+function deepAssign(target: Record<string, unknown>, source: Record<string, unknown>) {
+  for (const key of Object.keys(source)) {
+    const value = source[key]
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      const existing = target[key]
+      if (existing && typeof existing === 'object' && !Array.isArray(existing)) {
+        deepAssign(existing as Record<string, unknown>, value as Record<string, unknown>)
+      } else {
+        target[key] = { ...(value as Record<string, unknown>) }
+      }
+    } else {
+      target[key] = value
+    }
+  }
+}
+
 for (const locale of Object.keys(i18nPageAdditions) as Array<keyof typeof i18nPageAdditions>) {
   Object.assign(
     resources[locale].translation,
@@ -3800,6 +3817,10 @@ for (const locale of Object.keys(i18nPageAdditions) as Array<keyof typeof i18nPa
     i18nPass2[locale],
     i18nBatchPages[locale],
     i18nPhase2[locale],
+  )
+  deepAssign(
+    resources[locale].translation as Record<string, unknown>,
+    i18nPhase3[locale] as Record<string, unknown>,
   )
 }
 

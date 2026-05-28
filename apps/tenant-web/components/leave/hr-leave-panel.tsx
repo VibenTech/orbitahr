@@ -40,6 +40,7 @@ import { useUser } from "@/lib/stores/auth-store"
 import { LeaveRequestModal } from "./leave-request-modal"
 import { TableSkeleton } from "@/components/ui/skeletons"
 import Link from "next/link"
+import { useTranslation } from "react-i18next"
 
 interface LeaveRequest {
   id: string
@@ -106,6 +107,7 @@ interface LeaveRequest {
 interface HRLeavePanelProps {}
 
 export function HRLeavePanel({}: HRLeavePanelProps) {
+  const { t } = useTranslation()
   const user = useUser()
   const [searchTerm, setSearchTerm] = useState("")
   const [selectedStatus, setSelectedStatus] = useState("all")
@@ -201,9 +203,9 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
       })
       setSelectedRequests([])
       setShowBulkApproveConfirm(false)
-      toast.success(`${ids.length} requests approved successfully`)
+      toast.success(t('leave.panel.shared.toast_bulk_approved', { count: ids.length }))
     } catch (error) {
-      toast.error('Failed to approve requests')
+      toast.error(t('leave.panel.shared.toast_approve_failed'))
     }
   }
 
@@ -221,9 +223,9 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
       setSelectedRequests([])
       setBulkRejectConfirmOpen(false)
       setRejectionReason("")
-      toast.success(`${n} requests rejected successfully`)
+      toast.success(t('leave.panel.shared.toast_bulk_rejected', { count: n }))
     } catch (error) {
-      toast.error('Failed to reject requests')
+      toast.error(t('leave.panel.shared.toast_approve_failed'))
     }
   }
 
@@ -231,13 +233,13 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'PENDING':
-        return <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>
+        return <Badge className="bg-yellow-100 text-yellow-800">{t('leave.panel.shared.pending')}</Badge>
       case 'APPROVED':
-        return <Badge className="bg-green-100 text-green-800">Approved</Badge>
+        return <Badge className="bg-green-100 text-green-800">{t('leave.panel.shared.approved')}</Badge>
       case 'REJECTED':
-        return <Badge className="bg-red-100 text-red-800">Rejected</Badge>
+        return <Badge className="bg-red-100 text-red-800">{t('leave.panel.shared.rejected')}</Badge>
       case 'CANCELLED':
-        return <Badge className="bg-gray-100 text-gray-800">Cancelled</Badge>
+        return <Badge className="bg-gray-100 text-gray-800">{t('leave.panel.cancelled')}</Badge>
       default:
         return <Badge className="bg-gray-100 text-gray-800">{status}</Badge>
     }
@@ -369,15 +371,15 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
   const getTabLabel = (tabValue: string) => {
     switch (tabValue) {
       case 'all':
-        return `All Requests (${filteredRequests.length})`
+        return t('leave.panel.shared.tab_all', { count: filteredRequests.length })
       case 'pending':
-        return `Pending (${pendingRequests.length})`
+        return t('leave.panel.shared.tab_pending', { count: pendingRequests.length })
       case 'approved':
-        return `Approved (${approvedRequests.length})`
+        return t('leave.panel.shared.tab_approved', { count: approvedRequests.length })
       case 'rejected':
-        return `Rejected (${rejectedRequests.length})`
+        return t('leave.panel.shared.tab_rejected', { count: rejectedRequests.length })
       default:
-        return 'Select Tab'
+        return t('leave.panel.shared.select_tab')
     }
   }
 
@@ -385,11 +387,11 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center space-y-4">
-          <div className="text-red-500 text-lg">Failed to load leave requests</div>
+          <div className="text-red-500 text-lg">{t('leave.panel.shared.load_failed')}</div>
           <p className="text-muted-foreground">{error.message}</p>
           <Button onClick={() => refetch()} disabled={isFetching}>
             <RefreshCw className={`mr-2 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
-            {isFetching ? 'Retrying...' : 'Try Again'}
+            {isFetching ? t('leave.panel.shared.retrying') : t('leave.panel.shared.try_again')}
           </Button>
         </div>
       </div>
@@ -403,19 +405,19 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2">
             <Settings className="h-6 w-6" />
-            HR Leave Management
+            {t('leave.panel.hr.title')}
           </h2>
-          <p className="text-muted-foreground">Manage all company leave requests and HR analytics</p>
+          <p className="text-muted-foreground">{t('leave.panel.hr.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={handleExportCsv}>
             <Download className="mr-2 h-4 w-4" />
-            Export
+            {t('leave.panel.shared.export')}
           </Button>
           <Button size="sm" asChild>
             <Link href="/leave/types">
               <UserPlus className="mr-2 h-4 w-4" />
-              Manage Leave Types
+              {t('leave.panel.hr.manage_types')}
             </Link>
           </Button>
         </div>
@@ -426,40 +428,40 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Requests</CardTitle>
+              <CardTitle className="text-sm font-medium">{t('leave.panel.shared.total_requests')}</CardTitle>
               <FileText className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{leaveStats.totalRequests || 0}</div>
-              <p className="text-xs text-muted-foreground">This month</p>
+              <p className="text-xs text-muted-foreground">{t('leave.panel.shared.this_month')}</p>
             </CardContent>
           </Card>
           
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Pending</CardTitle>
+              <CardTitle className="text-sm font-medium">{t('leave.panel.shared.pending')}</CardTitle>
               <Clock className="h-4 w-4 text-yellow-600" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-yellow-600">{leaveStats.pendingRequests || 0}</div>
-              <p className="text-xs text-muted-foreground">Awaiting approval</p>
+              <p className="text-xs text-muted-foreground">{t('leave.panel.shared.awaiting')}</p>
             </CardContent>
           </Card>
           
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Approved</CardTitle>
+              <CardTitle className="text-sm font-medium">{t('leave.panel.shared.approved')}</CardTitle>
               <CheckCircle className="h-4 w-4 text-green-600" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-green-600">{leaveStats.approvedRequests || 0}</div>
-              <p className="text-xs text-muted-foreground">This month</p>
+              <p className="text-xs text-muted-foreground">{t('leave.panel.shared.this_month')}</p>
             </CardContent>
           </Card>
           
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Departments</CardTitle>
+              <CardTitle className="text-sm font-medium">{t('leave.panel.shared.departments')}</CardTitle>
               <Users className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -475,17 +477,17 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Filter className="h-5 w-5" />
-            Filters
+            {t('leave.panel.shared.filters')}
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium">Search</label>
+              <label className="text-sm font-medium">{t('leave.panel.shared.search')}</label>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search requests..."
+                  placeholder={t('leave.panel.shared.search_placeholder')}
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-10"
@@ -493,28 +495,28 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
               </div>
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">Status</label>
+              <label className="text-sm font-medium">{t('leave.panel.shared.status')}</label>
               <Select value={selectedStatus} onValueChange={setSelectedStatus}>
                 <SelectTrigger>
-                  <SelectValue placeholder="All Status" />
+                  <SelectValue placeholder={t('leave.panel.shared.all_status')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="PENDING">Pending</SelectItem>
-                  <SelectItem value="APPROVED">Approved</SelectItem>
-                  <SelectItem value="REJECTED">Rejected</SelectItem>
-                  <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                  <SelectItem value="all">{t('leave.panel.shared.all_status')}</SelectItem>
+                  <SelectItem value="PENDING">{t('leave.panel.shared.pending')}</SelectItem>
+                  <SelectItem value="APPROVED">{t('leave.panel.shared.approved')}</SelectItem>
+                  <SelectItem value="REJECTED">{t('leave.panel.shared.rejected')}</SelectItem>
+                  <SelectItem value="CANCELLED">{t('leave.panel.cancelled')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">Leave Type</label>
+              <label className="text-sm font-medium">{t('leave.panel.shared.leave_type')}</label>
               <Select value={selectedLeaveType} onValueChange={setSelectedLeaveType}>
                 <SelectTrigger>
-                  <SelectValue placeholder="All Types" />
+                  <SelectValue placeholder={t('leave.panel.shared.all_types')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Types</SelectItem>
+                  <SelectItem value="all">{t('leave.panel.shared.all_types')}</SelectItem>
                   <SelectItem value="SICK_LEAVE">Sick Leave</SelectItem>
                   <SelectItem value="VACATION">Vacation</SelectItem>
                   <SelectItem value="PERSONAL">Personal</SelectItem>
@@ -524,13 +526,13 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
               </Select>
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">Department</label>
+              <label className="text-sm font-medium">{t('leave.panel.shared.departments')}</label>
               <Select value={selectedDepartment} onValueChange={setSelectedDepartment}>
                 <SelectTrigger>
-                  <SelectValue placeholder="All Departments" />
+                  <SelectValue placeholder={t('leave.panel.shared.all_departments')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Departments</SelectItem>
+                  <SelectItem value="all">{t('leave.panel.shared.all_departments')}</SelectItem>
                   {departments.map((dept) => (
                     <SelectItem key={dept} value={dept || ''}>
                       {dept}
@@ -626,7 +628,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                       </label>
                       <Input
                         id="bulk-rejection-reason"
-                        placeholder="Enter reason for rejection..."
+                        placeholder={t('leave.panel.shared.rejection_placeholder')}
                         value={rejectionReason}
                         onChange={(e) => setRejectionReason(e.target.value)}
                       />
@@ -683,10 +685,10 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
         {/* Desktop Tabs */}
         <div className="hidden md:block">
           <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="all">All Requests ({filteredRequests.length})</TabsTrigger>
-            <TabsTrigger value="pending">Pending ({pendingRequests.length})</TabsTrigger>
-            <TabsTrigger value="approved">Approved ({approvedRequests.length})</TabsTrigger>
-            <TabsTrigger value="rejected">Rejected ({rejectedRequests.length})</TabsTrigger>
+            <TabsTrigger value="all">{t('leave.panel.shared.tab_all', { count: filteredRequests.length })}</TabsTrigger>
+            <TabsTrigger value="pending">{t('leave.panel.shared.tab_pending', { count: pendingRequests.length })}</TabsTrigger>
+            <TabsTrigger value="approved">{t('leave.panel.shared.tab_approved', { count: approvedRequests.length })}</TabsTrigger>
+            <TabsTrigger value="rejected">{t('leave.panel.shared.tab_rejected', { count: rejectedRequests.length })}</TabsTrigger>
           </TabsList>
         </div>
 
@@ -694,15 +696,15 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
         <div className="md:hidden">
           <Select value={activeTab} onValueChange={setActiveTab}>
             <SelectTrigger className="w-full h-10">
-              <SelectValue placeholder="Select tab">
+              <SelectValue placeholder={t('leave.panel.shared.select_tab')}>
                 {getTabLabel(activeTab)}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Requests ({filteredRequests.length})</SelectItem>
-              <SelectItem value="pending">Pending ({pendingRequests.length})</SelectItem>
-              <SelectItem value="approved">Approved ({approvedRequests.length})</SelectItem>
-              <SelectItem value="rejected">Rejected ({rejectedRequests.length})</SelectItem>
+              <SelectItem value="all">{t('leave.panel.shared.tab_all', { count: filteredRequests.length })}</SelectItem>
+              <SelectItem value="pending">{t('leave.panel.shared.tab_pending', { count: pendingRequests.length })}</SelectItem>
+              <SelectItem value="approved">{t('leave.panel.shared.tab_approved', { count: approvedRequests.length })}</SelectItem>
+              <SelectItem value="rejected">{t('leave.panel.shared.tab_rejected', { count: rejectedRequests.length })}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -711,7 +713,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
         <TabsContent value="all">
           <Card>
             <CardHeader>
-              <CardTitle>All Leave Requests</CardTitle>
+              <CardTitle>{t('leave.panel.shared.all_requests')}</CardTitle>
               <CardDescription>
                 {isLoading ? 'Loading leave requests...' : `${filteredRequests.length} requests found`}
               </CardDescription>
@@ -749,14 +751,14 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                             }}
                           />
                         </TableHead>
-                        <TableHead>Employee</TableHead>
-                        <TableHead>Department</TableHead>
-                        <TableHead>Leave Type</TableHead>
-                        <TableHead>Duration</TableHead>
-                        <TableHead>Dates</TableHead>
-                        <TableHead>Status</TableHead>
+                        <TableHead>{t('leave.panel.shared.employee')}</TableHead>
+                        <TableHead>{t('leave.panel.shared.departments')}</TableHead>
+                        <TableHead>{t('leave.panel.shared.leave_type')}</TableHead>
+                        <TableHead>{t('leave.panel.shared.days')}</TableHead>
+                        <TableHead>{t('leave.panel.shared.dates')}</TableHead>
+                        <TableHead>{t('leave.panel.shared.status')}</TableHead>
                         <TableHead>Reason</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
+                        <TableHead className="text-right">{t('leave.panel.shared.actions')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -831,7 +833,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
         <TabsContent value="pending">
           <Card>
             <CardHeader>
-              <CardTitle>Pending Requests</CardTitle>
+              <CardTitle>{t('leave.panel.shared.pending_requests')}</CardTitle>
               <CardDescription>
                 {pendingRequests.length} requests — items marked "Waiting for Manager" need manager approval first
               </CardDescription>
@@ -883,7 +885,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                                   disabled={approveMutation.isPending || rejectMutation.isPending}
                                 >
                                   <CheckCircle className="mr-2 h-3 w-3" />
-                                  Approve
+                                  {t('leave.panel.shared.approve')}
                                 </Button>
                                 <Button
                                   variant="outline"
@@ -892,7 +894,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                                   disabled={approveMutation.isPending || rejectMutation.isPending}
                                 >
                                   <XCircle className="mr-2 h-3 w-3" />
-                                  Reject
+                                  {t('leave.panel.shared.reject')}
                                 </Button>
                               </div>
                             )}
@@ -902,7 +904,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                           <div className="flex gap-2 pt-1">
                             <input
                               className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                              placeholder="Reason for rejection..."
+                              placeholder={t('leave.panel.shared.rejection_placeholder')}
                               value={pendingRejectionReason}
                               onChange={(e) => setPendingRejectionReason(e.target.value)}
                             />
@@ -930,7 +932,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
         <TabsContent value="approved">
           <Card>
             <CardHeader>
-              <CardTitle>Approved Requests</CardTitle>
+              <CardTitle>{t('leave.panel.shared.approved_requests')}</CardTitle>
               <CardDescription>
                 {approvedRequests.length} approved requests
               </CardDescription>
@@ -951,13 +953,13 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Employee</TableHead>
-                        <TableHead>Department</TableHead>
-                        <TableHead>Leave Type</TableHead>
-                        <TableHead>Duration</TableHead>
-                        <TableHead>Dates</TableHead>
-                        <TableHead>Approved By</TableHead>
-                        <TableHead>Approved At</TableHead>
+                        <TableHead>{t('leave.panel.shared.employee')}</TableHead>
+                        <TableHead>{t('leave.panel.shared.departments')}</TableHead>
+                        <TableHead>{t('leave.panel.shared.leave_type')}</TableHead>
+                        <TableHead>{t('leave.panel.shared.days')}</TableHead>
+                        <TableHead>{t('leave.panel.shared.dates')}</TableHead>
+                        <TableHead>{t('leave.panel.shared.approved_by')}</TableHead>
+                        <TableHead>{t('leave.panel.shared.approved_at')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1016,7 +1018,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
         <TabsContent value="rejected">
           <Card>
             <CardHeader>
-              <CardTitle>Rejected Requests</CardTitle>
+              <CardTitle>{t('leave.panel.shared.rejected_requests')}</CardTitle>
               <CardDescription>
                 {rejectedRequests.length} rejected requests
               </CardDescription>
@@ -1037,13 +1039,13 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Employee</TableHead>
-                        <TableHead>Department</TableHead>
-                        <TableHead>Leave Type</TableHead>
-                        <TableHead>Duration</TableHead>
-                        <TableHead>Dates</TableHead>
+                        <TableHead>{t('leave.panel.shared.employee')}</TableHead>
+                        <TableHead>{t('leave.panel.shared.departments')}</TableHead>
+                        <TableHead>{t('leave.panel.shared.leave_type')}</TableHead>
+                        <TableHead>{t('leave.panel.shared.days')}</TableHead>
+                        <TableHead>{t('leave.panel.shared.dates')}</TableHead>
                         <TableHead>Reason</TableHead>
-                        <TableHead>Rejected At</TableHead>
+                        <TableHead>{t('leave.panel.shared.approved_at')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
