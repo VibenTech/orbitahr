@@ -35,12 +35,12 @@ export default function AttendancePage() {
             <CardHeader>
               <CardTitle>{t('common.access_denied')}</CardTitle>
               <CardDescription>
-                {t('attendance.no_permission_desc') || "You don't have permission to view attendance records."}
+                {t('attendance.no_permission_desc')}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <p className="text-muted-foreground">
-                {t('attendance.contact_admin_error') || "Please contact your administrator if you believe this is an error."}
+                {t('attendance.contact_admin_error')}
               </p>
             </CardContent>
           </Card>

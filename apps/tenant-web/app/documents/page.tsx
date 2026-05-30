@@ -122,7 +122,7 @@ function fmtDate(iso: string) {
 // ── Policy Documents Section ──────────────────────────────────────────────────
 
 function PolicyDocumentsSection({ canManage, uploaderId }: { canManage: boolean; uploaderId: string }) {
-  const { t } = useTranslation("documents")
+  const { t } = useTranslation()
   const [docs, setDocs] = useState<Doc[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -140,7 +140,7 @@ function PolicyDocumentsSection({ canManage, uploaderId }: { canManage: boolean;
       .listPolicyDocuments()
       .then((r) => {
         if (r.success) setDocs(Array.isArray(r.data) ? (r.data as Doc[]) : [])
-        else setError(r.message || t("failed_load", { defaultValue: "Failed to load policy documents" }))
+        else setError(r.message || t("documents.failed_load", { defaultValue: "Failed to load policy documents" }))
       })
       .catch((e: Error) => setError(e.message))
       .finally(() => setLoading(false))
@@ -177,12 +177,12 @@ function PolicyDocumentsSection({ canManage, uploaderId }: { canManage: boolean;
             .createDocument({ userId: uploaderId, category: "POLICY", title: title.trim(), fileUrl: payload.url, objectKey: payload.objectKey, mimeType: file.type, sizeBytes: file.size })
             .then((res) => {
               if (res.success) { resetForm(); setDialogOpen(false); load() }
-              else setFormError(res.message || t("save_failed"))
+              else setFormError(res.message || t("documents.save_failed"))
             })
             .catch((err: Error) => setFormError(err.message))
             .finally(() => setSaving(false))
         } else {
-          setFormError(r.message || t("upload_failed"))
+          setFormError(r.message || t("documents.upload_failed"))
         }
       })
       .catch((err: Error) => setFormError(err.message))
@@ -199,7 +199,7 @@ function PolicyDocumentsSection({ canManage, uploaderId }: { canManage: boolean;
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <FileText className="h-5 w-5 text-indigo-500" />
-          <h2 className="text-base font-semibold">{t("company_policies")}</h2>
+          <h2 className="text-base font-semibold">{t("documents.company_policies")}</h2>
           {docs.length > 0 && (
             <span className="text-xs font-medium bg-muted px-1.5 py-0.5 rounded-full">{docs.length}</span>
           )}
@@ -207,7 +207,7 @@ function PolicyDocumentsSection({ canManage, uploaderId }: { canManage: boolean;
         {canManage && (
           <Button size="sm" variant="outline" onClick={() => setDialogOpen(true)}>
             <Plus className="h-3.5 w-3.5 mr-1.5" />
-            {t("add_policy")}
+            {t("documents.add_policy")}
           </Button>
         )}
       </div>
@@ -219,7 +219,7 @@ function PolicyDocumentsSection({ canManage, uploaderId }: { canManage: boolean;
       ) : docs.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border bg-muted/20 py-8 text-center">
           <FileText className="h-8 w-8 mx-auto text-muted-foreground/30 mb-2" />
-          <p className="text-sm text-muted-foreground">{t("no_policies")}</p>
+          <p className="text-sm text-muted-foreground">{t("documents.no_policies")}</p>
         </div>
       ) : (
         <div className="rounded-xl border border-border bg-card overflow-hidden divide-y divide-border">
@@ -252,14 +252,14 @@ function PolicyDocumentsSection({ canManage, uploaderId }: { canManage: boolean;
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle className="flex items-center gap-2">
               <Upload className="h-4 w-4" />
-              {t("add_policy_title")}
+              {t("documents.add_policy_title")}
             </SheetTitle>
-            <SheetDescription>{t("add_policy_desc")}</SheetDescription>
+            <SheetDescription>{t("documents.add_policy_desc")}</SheetDescription>
           </SheetHeader>
           <div className="flex flex-1 flex-col overflow-hidden">
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
               <div className="space-y-2">
-                <Label htmlFor="policy-title">{t("title")}</Label>
+                <Label htmlFor="policy-title">{t("documents.title")}</Label>
                 <Input
                   id="policy-title"
                   placeholder="e.g. Code of Conduct"
@@ -269,7 +269,7 @@ function PolicyDocumentsSection({ canManage, uploaderId }: { canManage: boolean;
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="policy-file">{t("file")}</Label>
+                <Label htmlFor="policy-file">{t("documents.file")}</Label>
                 <input
                   id="policy-file"
                   ref={fileInputRef}
@@ -289,7 +289,7 @@ function PolicyDocumentsSection({ canManage, uploaderId }: { canManage: boolean;
             </div>
             <div className="flex shrink-0 border-t bg-background px-6 py-4">
               <Button variant="outline" className="flex-1" onClick={() => { resetForm(); setDialogOpen(false) }} disabled={busy}>
-                {t("common.cancel", { ns: "translation" })}
+                {t("common.cancel")}
               </Button>
             </div>
           </div>
@@ -314,7 +314,7 @@ function AddDocumentDialog({
   userId: string
   targetLabel?: string
 }) {
-  const { t } = useTranslation("documents")
+  const { t } = useTranslation()
   const [category, setCategory] = useState<Category>("OTHER")
   const [title, setTitle] = useState("")
   const [pasteUrl, setPasteUrl] = useState("")
@@ -347,7 +347,7 @@ function AddDocumentDialog({
           onSaved()
           onClose()
         } else {
-          setError(r.message || t("save_failed"))
+          setError(r.message || t("documents.save_failed"))
         }
       })
       .catch((e: Error) => setError(e.message))
@@ -374,7 +374,7 @@ function AddDocumentDialog({
         if (r.success && payload?.url) {
           saveRecord(payload.url, payload.objectKey, file.type, file.size)
         } else {
-          setError(r.message || t("upload_failed"))
+          setError(r.message || t("documents.upload_failed"))
         }
       })
       .catch((e: Error) => setError(e.message))
@@ -401,21 +401,21 @@ function AddDocumentDialog({
         <SheetHeader className="shrink-0 border-b px-6 py-5">
           <SheetTitle className="flex items-center gap-2">
             <Upload className="h-4 w-4" />
-            {t("add_document")}
+            {t("documents.add_document")}
             {targetLabel && (
               <span className="text-xs font-normal text-muted-foreground ml-1">
-                — {t("viewing_vault_for")} {targetLabel}
+                — {t("documents.viewing_vault_for")} {targetLabel}
               </span>
             )}
           </SheetTitle>
-          <SheetDescription>{t("subtitle")}</SheetDescription>
+          <SheetDescription>{t("documents.subtitle")}</SheetDescription>
         </SheetHeader>
         <div className="flex flex-1 flex-col overflow-hidden">
           <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
           {/* Title */}
           <div className="space-y-1.5">
             <Label htmlFor="doc-title">
-              {t("title")} <span className="text-destructive">*</span>
+              {t("documents.title")} <span className="text-destructive">*</span>
             </Label>
             <Input
               id="doc-title"
@@ -428,7 +428,7 @@ function AddDocumentDialog({
 
           {/* Category */}
           <div className="space-y-1.5">
-            <Label>{t("status.category", { defaultValue: "Category" })}</Label>
+            <Label>{t("documents.category", { defaultValue: "Category" })}</Label>
             <Select value={category} onValueChange={(v) => setCategory(v as Category)} disabled={busy}>
               <SelectTrigger>
                 <SelectValue />
@@ -436,7 +436,7 @@ function AddDocumentDialog({
               <SelectContent>
                 {CATEGORIES.map((c) => (
                   <SelectItem key={c.value} value={c.value}>
-                    {t(`categories.${c.value}`, { defaultValue: c.label })}
+                    {t(`documents.categories.${c.value}`, { defaultValue: c.label })}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -445,7 +445,7 @@ function AddDocumentDialog({
 
           {/* File upload */}
           <div className="space-y-1.5">
-            <Label htmlFor="doc-file">{t("upload_file")}</Label>
+            <Label htmlFor="doc-file">{t("documents.upload_file")}</Label>
             <Input
               id="doc-file"
               ref={fileInputRef}
@@ -455,12 +455,12 @@ function AddDocumentDialog({
               onChange={handleFile}
               className="cursor-pointer file:cursor-pointer file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1 file:text-sm file:font-medium file:text-primary hover:file:bg-primary/20"
             />
-            <p className="text-xs text-muted-foreground">{t("hint")}</p>
+            <p className="text-xs text-muted-foreground">{t("documents.hint")}</p>
           </div>
 
           {/* URL paste */}
           <div className="border-t border-border pt-3 space-y-1.5">
-            <Label htmlFor="doc-url">{t("paste_url")}</Label>
+            <Label htmlFor="doc-url">{t("documents.paste_url")}</Label>
             <div className="flex gap-2">
               <Input
                 id="doc-url"
@@ -476,7 +476,7 @@ function AddDocumentDialog({
                 disabled={!title.trim() || !pasteUrl.trim() || busy}
                 onClick={handleUrlSave}
               >
-                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : t("common.save", { ns: "translation" })}
+                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : t("common.save")}
               </Button>
             </div>
           </div>
@@ -490,7 +490,7 @@ function AddDocumentDialog({
           </div>
           <div className="flex shrink-0 border-t bg-background px-6 py-4">
             <Button variant="outline" className="flex-1" onClick={handleClose} disabled={busy}>
-              {t("common.cancel", { ns: "translation" })}
+              {t("common.cancel")}
             </Button>
           </div>
         </div>
@@ -502,7 +502,7 @@ function AddDocumentDialog({
 // ── Main component ────────────────────────────────────────────────────────────
 
 function DocumentsContent() {
-  const { t } = useTranslation("documents")
+  const { t } = useTranslation()
   const user = useUser()
   const isAdmin = user?.role === "ADMIN"
   const isHR = user?.role === "HR"
@@ -537,7 +537,7 @@ function DocumentsContent() {
       .listDocuments(targetUserId)
       .then((r) => {
         if (r.success) setDocs(Array.isArray(r.data) ? (r.data as Doc[]) : [])
-        else setLoadError(r.message || t("failed_load", { defaultValue: "Failed to load documents" }))
+        else setLoadError(r.message || t("documents.failed_load", { defaultValue: "Failed to load documents" }))
       })
       .catch((e: Error) => setLoadError(e.message))
       .finally(() => setLoading(false))
@@ -564,13 +564,13 @@ function DocumentsContent() {
     void apiClient
       .deleteDocument(deleteTarget.id)
       .then(() => {
-        toast.success(t("toast.deleted"))
+        toast.success(t("documents.toast.deleted"))
         setDeleteTarget(null)
         load()
       })
       .catch((e: Error) => {
         setLoadError(e.message)
-        toast.error(t("toast.failed_delete"))
+        toast.error(t("documents.toast.failed_delete"))
       })
       .finally(() => setDeleting(false))
   }
@@ -599,16 +599,16 @@ function DocumentsContent() {
         <div>
           <div className="flex items-center gap-2">
             <Vault className="h-5 w-5 text-primary" />
-            <h1 className="text-xl font-semibold tracking-tight">{t("title")}</h1>
+            <h1 className="text-xl font-semibold tracking-tight">{t("documents.title")}</h1>
           </div>
           <p className="text-sm text-muted-foreground mt-0.5">
-            {t("subtitle")}
+            {t("documents.subtitle")}
           </p>
         </div>
         {canUpload && (
           <Button onClick={() => setDialogOpen(true)} className="flex-shrink-0">
             <Plus className="h-4 w-4 mr-2" />
-            {t("add_document")}
+            {t("documents.add_document")}
           </Button>
         )}
       </div>
@@ -616,19 +616,19 @@ function DocumentsContent() {
       {/* ── HR / Admin employee picker ──────────────────────────────── */}
       {isHrAdmin && (
         <div className="flex flex-wrap items-center gap-3 mb-4 p-3 rounded-lg bg-muted/40 border border-border">
-          <p className="text-sm font-medium text-muted-foreground">{t("viewing_vault_for")}</p>
+          <p className="text-sm font-medium text-muted-foreground">{t("documents.viewing_vault_for")}</p>
           <Select
             value={viewUserId || (hasOwnDocs ? "__self__" : "__none__")}
             onValueChange={(v) => setViewUserId(v === "__self__" || v === "__none__" ? "" : v)}
           >
             <SelectTrigger className="h-8 w-52 text-sm">
-              <SelectValue placeholder={isAdmin ? t("select_employee") : t("my_documents")} />
+              <SelectValue placeholder={isAdmin ? t("documents.select_employee") : t("documents.my_documents")} />
             </SelectTrigger>
             <SelectContent>
               {/* HR sees their own vault; Admin does not */}
-              {hasOwnDocs && <SelectItem value="__self__">{t("my_documents")}</SelectItem>}
+              {hasOwnDocs && <SelectItem value="__self__">{t("documents.my_documents")}</SelectItem>}
               {isAdmin && !viewUserId && (
-                <SelectItem value="__none__" disabled>{t("select_employee")}</SelectItem>
+                <SelectItem value="__none__" disabled>{t("documents.select_employee")}</SelectItem>
               )}
               {employees
                 .filter((e) => e.id !== user?.id)
@@ -648,7 +648,7 @@ function DocumentsContent() {
               &apos;s vault
             </span>
           ) : isAdmin && (
-            <span className="text-xs text-muted-foreground">{t("select_employee")}</span>
+            <span className="text-xs text-muted-foreground">{t("documents.select_employee")}</span>
           )}
         </div>
       )}
@@ -663,7 +663,7 @@ function DocumentsContent() {
               : "border-border text-muted-foreground hover:bg-muted hover:text-foreground"
           }`}
         >
-          {t("common.all", { ns: "translation" })}
+          {t("common.all")}
           <span className={`rounded-full px-1.5 text-[10px] ${filterCat === "ALL" ? "bg-primary-foreground/20" : "bg-muted"}`}>
             {docs.length}
           </span>
@@ -683,7 +683,7 @@ function DocumentsContent() {
               }`}
             >
               <span className={`h-1.5 w-1.5 rounded-full flex-shrink-0 ${active ? "bg-primary-foreground" : meta.dot}`} />
-              {t(`categories.${c.value}`, { defaultValue: c.label })}
+              {t(`documents.categories.${c.value}`, { defaultValue: c.label })}
               {count > 0 && (
                 <span className={`rounded-full px-1.5 text-[10px] ${active ? "bg-primary-foreground/20" : "bg-muted"}`}>
                   {count}
@@ -698,7 +698,7 @@ function DocumentsContent() {
       <div className="relative mb-4">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
         <Input
-          placeholder={t("search_placeholder")}
+          placeholder={t("documents.search_placeholder")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="pl-9"
@@ -715,24 +715,24 @@ function DocumentsContent() {
           <Vault className="h-10 w-10 text-muted-foreground/30 mb-3" />
           {isAdmin && !viewUserId ? (
             <>
-              <p className="text-sm font-medium text-muted-foreground">{t("select_employee")}</p>
+              <p className="text-sm font-medium text-muted-foreground">{t("documents.select_employee")}</p>
               <p className="text-xs text-muted-foreground mt-1">
-                {t("select_employee")}
+                {t("documents.select_employee")}
               </p>
             </>
           ) : (
             <>
               <p className="text-sm font-medium text-muted-foreground">
-                {docs.length === 0 ? t("no_documents") : t("no_match")}
+                {docs.length === 0 ? t("documents.no_documents") : t("documents.no_match")}
               </p>
               {docs.length === 0 && canUpload && (
                 <>
                   <p className="text-xs text-muted-foreground mt-1 mb-4">
-                    {t("no_documents")}
+                    {t("documents.no_documents")}
                   </p>
                   <Button size="sm" onClick={() => setDialogOpen(true)}>
                     <Plus className="h-3.5 w-3.5 mr-1.5" />
-                    {t("add_document")}
+                    {t("documents.add_document")}
                   </Button>
                 </>
               )}
@@ -764,7 +764,7 @@ function DocumentsContent() {
                         className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[10px] font-medium ${meta.pill}`}
                       >
                         <span className={`h-1 w-1 rounded-full ${meta.dot}`} />
-                        {t(`categories.${doc.category}`, { defaultValue: meta.label })}
+                        {t(`documents.categories.${doc.category}`, { defaultValue: meta.label })}
                       </span>
                       <span className="text-xs text-muted-foreground">{fmtDate(doc.createdAt)}</span>
                       {fmtSize(doc.sizeBytes) && (
@@ -781,7 +781,7 @@ function DocumentsContent() {
                       className="h-8 w-8 text-muted-foreground hover:text-foreground"
                       asChild
                     >
-                      <a href={doc.fileUrl} target="_blank" rel="noreferrer" title={t("common.view", { ns: "translation" })}>
+                      <a href={doc.fileUrl} target="_blank" rel="noreferrer" title={t("common.view")}>
                         <ExternalLink className="h-4 w-4" />
                       </a>
                     </Button>
@@ -790,7 +790,7 @@ function DocumentsContent() {
                       size="icon"
                       className="h-8 w-8 text-muted-foreground hover:text-destructive"
                       onClick={() => setDeleteTarget(doc)}
-                      title={t("common.delete", { ns: "translation" })}
+                      title={t("common.delete")}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -800,7 +800,7 @@ function DocumentsContent() {
             })}
           </div>
           <p className="text-xs text-muted-foreground text-right mt-2">
-            {t("common.showing_range", { ns: "translation", start: 1, end: filtered.length, total: docs.length })}
+            {t("common.showing_range", { start: 1, end: filtered.length, total: docs.length })}
           </p>
         </>
       )}
@@ -823,20 +823,20 @@ function DocumentsContent() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("delete_document")}</AlertDialogTitle>
+            <AlertDialogTitle>{t("documents.delete_document")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("delete_confirm", { title: deleteTarget?.title })}
+              {t("documents.delete_confirm", { title: deleteTarget?.title })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>{t("common.cancel", { ns: "translation" })}</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleting}>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               disabled={deleting}
               onClick={confirmDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {deleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {t("common.delete", { ns: "translation" })}
+              {t("common.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

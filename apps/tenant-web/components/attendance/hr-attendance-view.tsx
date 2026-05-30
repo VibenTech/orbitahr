@@ -184,11 +184,11 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
       return
     }
 
-    const headers = ["Employee", "Email", "Department", "Date", "Check In", "Check Out", "Status"]
+    const headers = [t("csv_employee"), t("csv_email"), t("csv_department"), t("csv_date"), t("csv_check_in"), t("csv_check_out"), t("csv_status")]
     const rows = filteredRecords.map((record: any) => [
       `${record.user?.firstName || ""} ${record.user?.lastName || ""}`.trim(),
       record.user?.email || "",
-      record.user?.department?.name || "No Department",
+      record.user?.department?.name || t("no_department"),
       record.date ? new Date(record.date).toLocaleDateString() : "",
       record.checkIn ? new Date(record.checkIn).toLocaleTimeString() : "",
       record.checkOut ? new Date(record.checkOut).toLocaleTimeString() : "",
@@ -236,7 +236,7 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
             <div className="flex gap-2">
               <Button variant="outline" onClick={handleRefresh} disabled={recordsLoading || statsLoading}>
                 <RefreshCw className={`h-4 w-4 mr-2 ${recordsLoading || statsLoading ? 'animate-spin' : ''}`} />
-                {t("common.refresh", { ns: "translation" })}
+                {t("refresh")}
               </Button>
               <Button onClick={handleExport}>
                 <Download className="h-4 w-4 mr-2" />
@@ -699,7 +699,7 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
                 </div>
               </div>
               <p className="text-sm text-muted-foreground">
-                {t("reports_hint", { ns: "translation", defaultValue: "The exported file will include all records matching your current filters (date range, status, department, and search)." })}
+                {t("reports_hint")}
               </p>
               <Button onClick={handleExport} disabled={filteredRecords.length === 0}>
                 <Download className="h-4 w-4 mr-2" />

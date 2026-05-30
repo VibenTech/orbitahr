@@ -8,6 +8,9 @@ import { i18nBatchPages } from './i18n-batch-pages';
 import { i18nPhase2 } from './i18n-phase2';
 import { i18nPhase3 } from './i18n-phase3';
 import { i18nPhase4 } from './i18n-phase4';
+import { i18nOrgChart } from './i18n-org-chart';
+import { i18nFeatureGuard } from './i18n-feature-guard';
+import { i18nAttendanceExt } from './i18n-attendance-ext';
 
 // Import translations directly for now to avoid complexity with loading files in Next.js App Router
 // In a larger app, you'd use i18next-http-backend
@@ -1314,6 +1317,7 @@ const resources = {
           POLICY: "Policy",
           OTHER: "Other",
         },
+        category: "Category",
         file: "File",
         upload_file: "Upload file",
         paste_url: "Or paste a URL",
@@ -2495,6 +2499,97 @@ const resources = {
           past: "Passes ({{count}})",
         },
       },
+      documents: {
+        title: "Coffre-fort de documents",
+        subtitle: "Conservez en toute sécurité les lettres d'offre, les accords de confidentialité, les copies d'identité, les certificats et les contrats.",
+        company_policies: "Politiques de l'entreprise",
+        no_policies: "Aucune politique d'entreprise publiée pour le moment",
+        add_policy: "Ajouter une politique",
+        add_policy_title: "Ajouter un document de politique",
+        add_policy_desc: "Téléchargez un fichier de politique d'entreprise. L'enregistrement commence dès que vous choisissez un fichier.",
+        viewing_vault_for: "Affichage du coffre-fort de :",
+        select_employee: "Sélectionnez un employé…",
+        my_documents: "Mes documents",
+        no_documents: "Aucun document pour le moment",
+        no_match: "Aucun document ne correspond à vos filtres",
+        search_placeholder: "Rechercher des documents…",
+        add_document: "Ajouter un document",
+        delete_document: "Supprimer le document ?",
+        delete_confirm: "{{title}} sera retiré du coffre-fort.",
+        categories: {
+          OFFER_LETTER: "Lettre d'offre",
+          NDA: "Accord de confidentialité",
+          ID_COPY: "Copie d'identité",
+          CERTIFICATE: "Certificat",
+          CONTRACT: "Contrat",
+          POLICY: "Politique",
+          OTHER: "Autre",
+        },
+        category: "Catégorie",
+        file: "Fichier",
+        upload_file: "Télécharger un fichier",
+        paste_url: "Ou coller une URL",
+        hint: "PDF, Word ou images — jusqu'à 10 Mo.",
+        save_failed: "Échec de l'enregistrement",
+        upload_failed: "Échec du téléchargement",
+        toast: {
+          deleted: "Document supprimé",
+          failed_delete: "Échec de la suppression du document",
+        }
+      },
+      benefits: {
+        title: "Avantages sociaux",
+        subtitle_admin: "Gérer les plans d'avantages sociaux et consulter les inscriptions des employés.",
+        subtitle_employee: "Consultez et inscrivez-vous à vos avantages sociaux d'employé.",
+        manage_plans: "Gérer les plans",
+        tabs: {
+          my_plans: "Mes plans",
+          all_plans: "Tous les plans",
+          enrollments: "Inscriptions",
+        },
+        no_plans: "Aucun plan trouvé.",
+        no_enrollments: "Aucune inscription trouvée.",
+        enroll: "S'inscrire",
+        waive: "Renoncer",
+        enrolled: "Inscrit",
+        waived: "Renoncé",
+        pending: "En attente",
+        cancelled: "Annulé",
+        type: {
+          HEALTH: "Santé",
+          DENTAL: "Dentaire",
+          VISION: "Vision",
+          PENSION: "Retraite",
+          LIFE_INSURANCE: "Assurance vie",
+          OTHER: "Autre",
+        },
+        dialogs: {
+          add_plan: "Ajouter un plan",
+          edit_plan: "Modifier le plan",
+          delete_plan: "Supprimer le plan",
+          delete_desc: "Êtes-vous sûr de vouloir supprimer ce plan d'avantages sociaux ?",
+        },
+        toast: {
+          enrolled: "Inscription au plan réussie",
+          waived: "Renonciation au plan réussie",
+          failed_enroll: "Échec de la mise à jour de l'inscription",
+        }
+      },
+      disciplinary: {
+        title: "Actions disciplinaires",
+        subtitle: "Gérer et suivre l'historique disciplinaire des employés.",
+        new_action: "Nouvelle action",
+        all_types: "Tous les types",
+        no_actions: "Aucune action disciplinaire trouvée",
+        table: {
+          employee: "Employé",
+          type: "Type",
+          date: "Date",
+          status: "Statut",
+          issued_by: "Émis par",
+          actions: "Actions",
+        },
+      },
       auth: {
         common: { brand_alt: "WorkSyncPro", show: "Afficher", hide: "Masquer" },
         login: {
@@ -3425,6 +3520,59 @@ const resources = {
           past: "Pasadas ({{count}})",
         },
       },
+      documents: {
+        title: "Bóveda de documentos",
+        subtitle: "Guarde de forma segura cartas de oferta, acuerdos de confidencialidad, copias de identificación, certificados y contratos.",
+        company_policies: "Políticas de la empresa",
+        no_policies: "Aún no se han publicado políticas de la empresa",
+        add_policy: "Agregar política",
+        add_policy_title: "Agregar documento de política",
+        add_policy_desc: "Suba un archivo de política de la empresa. El guardado comienza cuando elige un archivo.",
+        viewing_vault_for: "Viendo la bóveda de:",
+        select_employee: "Seleccionar un empleado…",
+        my_documents: "Mis documentos",
+        no_documents: "Aún no hay documentos",
+        no_match: "Ningún documento coincide con sus filtros",
+        search_placeholder: "Buscar documentos…",
+        add_document: "Agregar documento",
+        delete_document: "¿Eliminar documento?",
+        delete_confirm: "{{title}} se eliminará de la bóveda.",
+        categories: {
+          OFFER_LETTER: "Carta de oferta",
+          NDA: "Acuerdo de confidencialidad",
+          ID_COPY: "Copia de identificación",
+          CERTIFICATE: "Certificado",
+          CONTRACT: "Contrato",
+          POLICY: "Política",
+          OTHER: "Otro",
+        },
+        category: "Categoría",
+        file: "Archivo",
+        upload_file: "Subir archivo",
+        paste_url: "O pegar una URL",
+        hint: "PDF, Word o imágenes: hasta 10 MB.",
+        save_failed: "Error al guardar",
+        upload_failed: "Error al subir",
+        toast: {
+          deleted: "Documento eliminado",
+          failed_delete: "Error al eliminar el documento",
+        }
+      },
+      disciplinary: {
+        title: "Medidas disciplinarias",
+        subtitle: "Gestionar y rastrear el historial disciplinario de los empleados.",
+        new_action: "Nueva acción",
+        all_types: "Todos los tipos",
+        no_actions: "No se encontraron medidas disciplinarias",
+        table: {
+          employee: "Empleado",
+          type: "Tipo",
+          date: "Fecha",
+          status: "Estado",
+          issued_by: "Emitido por",
+          actions: "Acciones",
+        },
+      },
       auth: {
         common: { brand_alt: "WorkSyncPro", show: "Mostrar", hide: "Ocultar" },
         login: {
@@ -3811,13 +3959,25 @@ function deepAssign(target: Record<string, unknown>, source: Record<string, unkn
 }
 
 for (const locale of Object.keys(i18nPageAdditions) as Array<keyof typeof i18nPageAdditions>) {
-  Object.assign(
-    resources[locale].translation,
-    i18nPageAdditions[locale],
-    i18nMissingPages[locale],
-    i18nPass2[locale],
-    i18nBatchPages[locale],
-    i18nPhase2[locale],
+  deepAssign(
+    resources[locale].translation as Record<string, unknown>,
+    i18nPageAdditions[locale] as Record<string, unknown>,
+  )
+  deepAssign(
+    resources[locale].translation as Record<string, unknown>,
+    i18nMissingPages[locale] as Record<string, unknown>,
+  )
+  deepAssign(
+    resources[locale].translation as Record<string, unknown>,
+    i18nPass2[locale] as Record<string, unknown>,
+  )
+  deepAssign(
+    resources[locale].translation as Record<string, unknown>,
+    i18nBatchPages[locale] as Record<string, unknown>,
+  )
+  deepAssign(
+    resources[locale].translation as Record<string, unknown>,
+    i18nPhase2[locale] as Record<string, unknown>,
   )
   deepAssign(
     resources[locale].translation as Record<string, unknown>,
@@ -3827,6 +3987,25 @@ for (const locale of Object.keys(i18nPageAdditions) as Array<keyof typeof i18nPa
     resources[locale].translation as Record<string, unknown>,
     i18nPhase4[locale] as Record<string, unknown>,
   )
+  deepAssign(
+    resources[locale].translation as Record<string, unknown>,
+    i18nOrgChart[locale] as Record<string, unknown>,
+  )
+  deepAssign(
+    resources[locale].translation as Record<string, unknown>,
+    i18nFeatureGuard[locale] as Record<string, unknown>,
+  )
+  const translation = resources[locale].translation as Record<string, unknown>
+  if (translation.attendance && typeof translation.attendance === 'object') {
+    deepAssign(translation.attendance as Record<string, unknown>, i18nAttendanceExt[locale] as Record<string, unknown>)
+    ;(resources[locale] as any).attendance = translation.attendance as Record<string, unknown>
+  }
+  if (translation.documents && typeof translation.documents === 'object') {
+    ;(resources[locale] as any).documents = translation.documents as Record<string, unknown>
+  }
+  if (translation.benefits && typeof translation.benefits === 'object') {
+    ;(resources[locale] as any).benefits = translation.benefits as Record<string, unknown>
+  }
 }
 
 for (const locale of Object.keys(publicMarketingI18n) as Array<keyof typeof publicMarketingI18n>) {

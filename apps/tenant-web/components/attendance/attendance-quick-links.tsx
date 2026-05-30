@@ -1,12 +1,14 @@
 "use client"
 
 import Link from "next/link"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { CalendarDays, Clock, ShieldCheck } from "lucide-react"
 import { useUser } from "@/lib/stores/auth-store"
 
 /** Cross-links from attendance to related modules (shifts, overtime, clock). */
 export function AttendanceQuickLinks({ showClockIn = false }: { showClockIn?: boolean }) {
+  const { t } = useTranslation("attendance")
   const user = useUser()
   const isEmployee = user?.role === "EMPLOYEE"
 
@@ -16,20 +18,20 @@ export function AttendanceQuickLinks({ showClockIn = false }: { showClockIn?: bo
         <Button variant="outline" size="sm" asChild>
           <Link href="/attendance/check-in">
             <Clock className="h-4 w-4 mr-1.5" />
-            Clock in/out
+            {t("quick_links.clock_in_out")}
           </Link>
         </Button>
       )}
       <Button variant="outline" size="sm" asChild>
         <Link href="/shifts">
           <CalendarDays className="h-4 w-4 mr-1.5" />
-          {isEmployee ? "My schedule" : "Schedules"}
+          {isEmployee ? t("quick_links.my_schedule") : t("quick_links.schedules")}
         </Link>
       </Button>
       <Button variant="outline" size="sm" asChild>
         <Link href="/overtime-approval">
           <ShieldCheck className="h-4 w-4 mr-1.5" />
-          Overtime approval
+          {t("quick_links.overtime_approval")}
         </Link>
       </Button>
     </div>

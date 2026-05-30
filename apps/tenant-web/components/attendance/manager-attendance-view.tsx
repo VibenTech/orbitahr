@@ -154,7 +154,7 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
       toast.error(t("team_export_error"))
       return
     }
-    const headers = ["Employee", "Email", "Date", "Check In", "Check Out", "Status"]
+    const headers = [t("csv_employee"), t("csv_email"), t("csv_date"), t("csv_check_in"), t("csv_check_out"), t("csv_status")]
     const rows = teamRecords.map((record: any) => [
       `${record.user?.firstName || ""} ${record.user?.lastName || ""}`.trim(),
       record.user?.email || "",
@@ -202,7 +202,7 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
             <div className="flex gap-2">
               <Button variant="outline" onClick={handleRefresh} disabled={recordsLoading || statsLoading}>
                 <RefreshCw className={`h-4 w-4 mr-2 ${recordsLoading || statsLoading ? 'animate-spin' : ''}`} />
-                {t("common.refresh", { ns: "translation" })}
+                {t("refresh")}
               </Button>
               <Button onClick={handleExport}>
                 <Download className="h-4 w-4 mr-2" />

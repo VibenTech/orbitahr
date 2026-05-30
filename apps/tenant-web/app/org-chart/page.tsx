@@ -127,7 +127,7 @@ function OrgCard({
             onToggle()
           }}
           className="flex-shrink-0 h-5 w-5 rounded-full border border-border bg-background flex items-center justify-center opacity-0 group-hover:opacity-100 hover:bg-muted transition-opacity"
-          title={expanded ? t("common.collapse", { ns: "translation", defaultValue: "Collapse" }) : t("common.expand", { ns: "translation", defaultValue: "Expand" })}
+          title={expanded ? t("common.collapse") : t("common.expand")}
         >
           {expanded ? <Minus className="h-2.5 w-2.5" /> : <Plus className="h-2.5 w-2.5" />}
         </button>

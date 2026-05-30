@@ -108,27 +108,27 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
   // Show toast notifications for errors
   useEffect(() => {
     if (todayError) {
-      toast.error(todayError.message || "Failed to load today's attendance data")
+      toast.error(todayError.message || t("history.failed_today"))
     }
-  }, [todayError])
+  }, [todayError, t])
 
   useEffect(() => {
     if (recordsError) {
-      toast.error(recordsError.message || "Failed to load attendance records")
+      toast.error(recordsError.message || t("history.failed_records"))
     }
-  }, [recordsError])
+  }, [recordsError, t])
 
   useEffect(() => {
     if (rulesError) {
-      toast.error(rulesError.message || "Failed to load attendance rules")
+      toast.error(rulesError.message || t("history.failed_rules"))
     }
-  }, [rulesError])
+  }, [rulesError, t])
 
   useEffect(() => {
     if (historyError) {
-      toast.error(historyError.message || "Failed to load attendance history")
+      toast.error(historyError.message || t("history.failed_history"))
     }
-  }, [historyError])
+  }, [historyError, t])
 
   // Reset history when showHistory dialog is closed
   useEffect(() => {
@@ -254,7 +254,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
           const msg =
             locationResult.error || t("failed_location")
           setLocationError(msg)
-          toast.warning(t("status.location_unavailable", { defaultValue: 'Location unavailable' }), { description: msg })
+          toast.warning(t("status.location_unavailable"), { description: msg })
         }
       } catch (error) {
         const msg = t("failed_location")
@@ -376,7 +376,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
           const msg =
             locationResult.error || t("failed_location")
           setLocationError(msg)
-          toast.warning(t("status.location_unavailable", { defaultValue: 'Location unavailable' }), { description: msg })
+          toast.warning(t("status.location_unavailable"), { description: msg })
         }
       } catch (error) {
         const msg = t("failed_location")
@@ -477,13 +477,19 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
 
   // Date filter handlers
   const handleDateFilterChange = () => {
-    setHistoryPage(1) // Reset to first page when filters change
-    toast.info("Filtering attendance history...")
+    setHistoryPage(1)
+    toast.info(t("history.filtering"))
   }
 
   const handleQuickDateFilter = (period: string) => {
     const today = new Date()
     let fromDate: Date
+    const periodLabels: Record<string, string> = {
+      week: t("history.last_week"),
+      month: t("history.last_month"),
+      quarter: t("history.last_3_months"),
+      year: t("history.last_year"),
+    }
 
     switch (period) {
       case 'week':
@@ -505,23 +511,23 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
     setDateFrom(formatLocalYMD(fromDate))
     setDateTo(formatLocalYMD(today))
     setHistoryPage(1)
-    toast.info(`Filtering attendance history for ${period}...`)
+    toast.info(t("history.filtering_period", { period: periodLabels[period] ?? period }))
   }
 
   const getStatusBadgeForHistory = (status: string) => {
     switch (status) {
       case 'PRESENT':
-        return <Badge className="bg-green-100 text-green-800">Present</Badge>
+        return <Badge className="bg-green-100 text-green-800">{t("status.present")}</Badge>
       case 'ABSENT':
-        return <Badge className="bg-red-100 text-red-800">Absent</Badge>
+        return <Badge className="bg-red-100 text-red-800">{t("status.absent")}</Badge>
       case 'LATE':
-        return <Badge className="bg-yellow-100 text-yellow-800">Late</Badge>
+        return <Badge className="bg-yellow-100 text-yellow-800">{t("status.late")}</Badge>
       case 'HALF_DAY':
-        return <Badge className="bg-orange-100 text-orange-800">Half Day</Badge>
+        return <Badge className="bg-orange-100 text-orange-800">{t("status.half_day")}</Badge>
       case 'SICK_LEAVE':
-        return <Badge className="bg-blue-100 text-blue-800">Sick Leave</Badge>
+        return <Badge className="bg-blue-100 text-blue-800">{t("status.sick_leave")}</Badge>
       case 'VACATION':
-        return <Badge className="bg-purple-100 text-purple-800">Vacation</Badge>
+        return <Badge className="bg-purple-100 text-purple-800">{t("status.vacation")}</Badge>
       default:
         return <Badge variant="secondary">{status}</Badge>
     }
@@ -530,14 +536,14 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
   const getStatusBadge = () => {
     switch (currentStatus) {
       case "on_break":
-        return <Badge className="bg-amber-100 text-amber-800">On Break</Badge>
+        return <Badge className="bg-amber-100 text-amber-800">{t("status.on_break")}</Badge>
       case "checked_in":
-        return <Badge className="bg-green-100 text-green-800">Checked In</Badge>
+        return <Badge className="bg-green-100 text-green-800">{t("status.checked_in")}</Badge>
       case "checked_out":
-        return <Badge className="bg-gray-100 text-gray-800">Checked Out</Badge>
+        return <Badge className="bg-gray-100 text-gray-800">{t("status.checked_out")}</Badge>
       case "not_checked_in":
       default:
-        return <Badge className="bg-blue-100 text-blue-800">Not Checked In</Badge>
+        return <Badge className="bg-blue-100 text-blue-800">{t("status.not_checked_in")}</Badge>
     }
   }
 
@@ -564,10 +570,10 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center space-y-4">
-          <div className="text-red-500 text-lg">Failed to load attendance status</div>
-          <p className="text-muted-foreground">{todayError.message || "An error occurred while loading attendance data"}</p>
+          <div className="text-red-500 text-lg">{t("history.failed_status")}</div>
+          <p className="text-muted-foreground">{todayError.message || t("history.error_loading")}</p>
           <Button variant="outline" onClick={() => void refetchToday()}>
-            Retry
+            {t("common.retry", { ns: "translation" })}
           </Button>
         </div>
       </div>
@@ -1113,7 +1119,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <History className="h-5 w-5" />
-              Attendance History
+              {t("history.title")}
             </DialogTitle>
           </DialogHeader>
           
@@ -1121,7 +1127,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
             {/* Date Filters */}
             <div className="flex flex-col sm:flex-row gap-4 p-4 bg-gray-50 rounded-lg">
               <div className="flex-1 space-y-2">
-                <Label htmlFor="dateFrom">From Date</Label>
+                <Label htmlFor="dateFrom">{t("history.from_date")}</Label>
                 <Input
                   id="dateFrom"
                   type="date"
@@ -1133,7 +1139,7 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                 />
               </div>
               <div className="flex-1 space-y-2">
-                <Label htmlFor="dateTo">To Date</Label>
+                <Label htmlFor="dateTo">{t("history.to_date")}</Label>
                 <Input
                   id="dateTo"
                   type="date"
@@ -1145,16 +1151,16 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                 />
               </div>
               <div className="flex-1 space-y-2">
-                <Label>Quick Filters</Label>
+                <Label>{t("history.quick_filters")}</Label>
                 <Select onValueChange={handleQuickDateFilter}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Select period" />
+                    <SelectValue placeholder={t("history.select_period")} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="week">Last Week</SelectItem>
-                    <SelectItem value="month">Last Month</SelectItem>
-                    <SelectItem value="quarter">Last 3 Months</SelectItem>
-                    <SelectItem value="year">Last Year</SelectItem>
+                    <SelectItem value="week">{t("history.last_week")}</SelectItem>
+                    <SelectItem value="month">{t("history.last_month")}</SelectItem>
+                    <SelectItem value="quarter">{t("history.last_3_months")}</SelectItem>
+                    <SelectItem value="year">{t("history.last_year")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1165,12 +1171,12 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
               {historyLoading && accumulatedHistory.length === 0 ? (
                 <div className="flex items-center justify-center py-8">
                   <RefreshCw className="h-6 w-6 animate-spin mr-2" />
-                  <span>Loading attendance history...</span>
+                  <span>{t("history.loading_history")}</span>
                 </div>
               ) : historyError && accumulatedHistory.length === 0 ? (
                 <div className="flex items-center justify-center py-8">
                   <div className="text-center">
-                    <div className="text-red-500 text-lg mb-2">Failed to load history</div>
+                    <div className="text-red-500 text-lg mb-2">{t("history.failed_load")}</div>
                     <p className="text-muted-foreground">{historyError.message}</p>
                   </div>
                 </div>
@@ -1194,43 +1200,43 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                           
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm text-muted-foreground">
                             <div>
-                              <span className="font-medium">Check In:</span>{' '}
+                              <span className="font-medium">{t("history.check_in_label")}</span>{' '}
                               {record.checkIn 
                                 ? new Date(record.checkIn).toLocaleTimeString('en-US', {
                                     hour: 'numeric',
                                     minute: '2-digit',
                                     hour12: true,
                                   })
-                                : 'Not recorded'
+                                : t("not_recorded")
                               }
                             </div>
                             <div>
-                              <span className="font-medium">Check Out:</span>{' '}
+                              <span className="font-medium">{t("history.check_out_label")}</span>{' '}
                               {record.checkOut 
                                 ? new Date(record.checkOut).toLocaleTimeString('en-US', {
                                     hour: 'numeric',
                                     minute: '2-digit',
                                     hour12: true,
                                   })
-                                : 'Not recorded'
+                                : t("not_recorded")
                               }
                             </div>
                             <div>
-                              <span className="font-medium">Total Hours:</span>{' '}
+                              <span className="font-medium">{t("history.total_hours_label")}</span>{' '}
                               {record.checkIn && record.checkOut 
                                 ? calculateTotalHoursWithTimes(record.checkIn, record.checkOut)
-                                : 'N/A'
+                                : t("history.na")
                               }
                             </div>
                             <div>
-                              <span className="font-medium">Location:</span>{' '}
-                              {record.checkInLocation || 'Not specified'}
+                              <span className="font-medium">{t("history.location_label")}</span>{' '}
+                              {record.checkInLocation || t("history.not_specified")}
                             </div>
                           </div>
                           
                           {record.notes && (
                             <div className="mt-2 text-sm">
-                              <span className="font-medium">Notes:</span>{' '}
+                              <span className="font-medium">{t("history.notes_label")}</span>{' '}
                               <span className="text-muted-foreground">{record.notes}</span>
                             </div>
                           )}
@@ -1246,17 +1252,17 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                         variant="outline" 
                         onClick={() => {
                           setHistoryPage(prev => prev + 1)
-                          toast.info("Loading more records...")
+                          toast.info(t("history.load_more"))
                         }}
                         disabled={historyLoading}
                       >
                         {historyLoading ? (
                           <>
                             <RefreshCw className="h-4 w-4 animate-spin mr-2" />
-                            Loading...
+                            {t("history.loading")}
                           </>
                         ) : (
-                          'Load More'
+                          t("history.load_more_btn")
                         )}
                       </Button>
                     </div>
@@ -1266,9 +1272,9 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
                 <div className="flex items-center justify-center py-8">
                   <div className="text-center">
                     <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                    <div className="text-lg font-medium mb-2">No attendance records found</div>
+                    <div className="text-lg font-medium mb-2">{t("history.no_records")}</div>
                     <p className="text-muted-foreground">
-                      No attendance records found for the selected date range.
+                      {t("history.no_records_range")}
                     </p>
                   </div>
                 </div>

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -24,6 +25,7 @@ function formatTime(value?: string | null) {
 }
 
 export function AttendanceApprovalsPanel() {
+  const { t } = useTranslation("attendance")
   const { data: pending = [], isLoading, refetch, isFetching } = usePendingApprovals()
   const { data: approvalStats } = useApprovalStats()
   const manualOtPending = approvalStats?.manualOvertimePending ?? 0
@@ -44,33 +46,32 @@ export function AttendanceApprovalsPanel() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2">
           <div>
-            <CardTitle>Pending attendance approvals</CardTitle>
+            <CardTitle>{t("approvals.title")}</CardTitle>
             <CardDescription>
-              Late arrivals, invalid check-in locations, and clock-out overtime.{" "}
-              {manualOtPending > 0 ? (
-                <>
-                  <strong>{manualOtPending}</strong> manual overtime request
-                  {manualOtPending === 1 ? "" : "s"} on{" "}
-                </>
-              ) : null}
+              {t("approvals.desc")}{" "}
+              {manualOtPending > 0
+                ? manualOtPending === 1
+                  ? t("approvals.manual_ot_one", { count: manualOtPending })
+                  : t("approvals.manual_ot_many", { count: manualOtPending })
+                : null}
               <Link href="/overtime-approval" className="text-primary underline-offset-4 hover:underline">
-                Overtime Approval
+                {t("approvals.overtime_link")}
               </Link>
               .
             </CardDescription>
           </div>
           <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
             <RefreshCw className={`h-4 w-4 mr-2 ${isFetching ? "animate-spin" : ""}`} />
-            Refresh
+            {t("refresh")}
           </Button>
         </CardHeader>
         <CardContent>
           {isLoading ? (
-            <p className="text-sm text-muted-foreground py-8 text-center">Loading approvals…</p>
+            <p className="text-sm text-muted-foreground py-8 text-center">{t("loading_approvals")}</p>
           ) : pending.length === 0 ? (
             <div className="text-center py-8">
               <Shield className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-              <p className="text-muted-foreground">No pending attendance approvals</p>
+              <p className="text-muted-foreground">{t("approvals.no_pending")}</p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -92,24 +93,25 @@ export function AttendanceApprovalsPanel() {
                       </p>
                       <p className="text-xs text-muted-foreground">{record.user?.email}</p>
                       <p className="text-sm text-muted-foreground mt-1">
-                        {new Date(record.date).toLocaleDateString()} · In {formatTime(record.checkIn)} · Out{" "}
+                        {new Date(record.date).toLocaleDateString()} · {t("approvals.in")}{" "}
+                        {formatTime(record.checkIn)} · {t("approvals.out")}{" "}
                         {formatTime(record.checkOut)}
                       </p>
                     </div>
                     <div className="flex gap-2">
                       {record.isOvertime && (
                         <Badge variant="secondary">
-                          OT {(record.overtimeHours ?? 0).toFixed(2)}h
+                          {t("approvals.ot_badge", { hours: (record.overtimeHours ?? 0).toFixed(2) })}
                         </Badge>
                       )}
                       {record.status === "LATE" && (
-                        <Badge variant="outline">Late</Badge>
+                        <Badge variant="outline">{t("approvals.late")}</Badge>
                       )}
-                      <Badge className="bg-amber-100 text-amber-900">Pending</Badge>
+                      <Badge className="bg-amber-100 text-amber-900">{t("approvals.pending")}</Badge>
                     </div>
                   </div>
                   <Textarea
-                    placeholder="Optional approval notes"
+                    placeholder={t("approvals.notes_placeholder")}
                     rows={2}
                     value={notesById[record.id] ?? ""}
                     onChange={(e) =>
@@ -124,7 +126,7 @@ export function AttendanceApprovalsPanel() {
                       onClick={() => handleReject(record.id)}
                     >
                       <XCircle className="h-4 w-4 mr-1" />
-                      Reject
+                      {t("reject")}
                     </Button>
                     <Button
                       size="sm"
@@ -132,7 +134,7 @@ export function AttendanceApprovalsPanel() {
                       onClick={() => handleApprove(record.id)}
                     >
                       <CheckCircle className="h-4 w-4 mr-1" />
-                      Approve
+                      {t("approve")}
                     </Button>
                   </div>
                 </div>

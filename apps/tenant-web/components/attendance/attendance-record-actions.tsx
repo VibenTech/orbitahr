@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -47,17 +48,18 @@ export function AttendanceRecordActions({
   record: AttendanceRecordRow
   canEdit?: boolean
 }) {
+  const { t } = useTranslation("attendance")
   const [viewOpen, setViewOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
 
   return (
     <>
       <div className="flex space-x-1">
-        <Button variant="ghost" size="sm" aria-label="View record" onClick={() => setViewOpen(true)}>
+        <Button variant="ghost" size="sm" aria-label={t("record_actions.view")} onClick={() => setViewOpen(true)}>
           <Eye className="h-4 w-4" />
         </Button>
         {canEdit && (
-          <Button variant="ghost" size="sm" aria-label="Edit record" onClick={() => setEditOpen(true)}>
+          <Button variant="ghost" size="sm" aria-label={t("record_actions.edit")} onClick={() => setEditOpen(true)}>
             <Edit className="h-4 w-4" />
           </Button>
         )}
@@ -66,34 +68,34 @@ export function AttendanceRecordActions({
       <Dialog open={viewOpen} onOpenChange={setViewOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Attendance record</DialogTitle>
+            <DialogTitle>{t("record_actions.dialog_title")}</DialogTitle>
             <DialogDescription>
               {record.user?.firstName} {record.user?.lastName} ·{" "}
               {new Date(record.date).toLocaleDateString()}
             </DialogDescription>
           </DialogHeader>
           <dl className="grid grid-cols-2 gap-3 text-sm">
-            <dt className="text-muted-foreground">Status</dt>
+            <dt className="text-muted-foreground">{t("record_actions.status")}</dt>
             <dd className="font-medium">{record.status}</dd>
-            <dt className="text-muted-foreground">Check in</dt>
+            <dt className="text-muted-foreground">{t("record_actions.check_in")}</dt>
             <dd>{formatTime(record.checkIn)}</dd>
-            <dt className="text-muted-foreground">Check out</dt>
+            <dt className="text-muted-foreground">{t("record_actions.check_out")}</dt>
             <dd>{formatTime(record.checkOut)}</dd>
             {record.isOvertime && (
               <>
-                <dt className="text-muted-foreground">Overtime</dt>
+                <dt className="text-muted-foreground">{t("record_actions.overtime")}</dt>
                 <dd>{(record.overtimeHours ?? 0).toFixed(2)} h</dd>
               </>
             )}
             {record.approvalStatus && (
               <>
-                <dt className="text-muted-foreground">Approval</dt>
+                <dt className="text-muted-foreground">{t("record_actions.approval")}</dt>
                 <dd>{record.approvalStatus}</dd>
               </>
             )}
             {record.notes && (
               <>
-                <dt className="text-muted-foreground col-span-2">Notes</dt>
+                <dt className="text-muted-foreground col-span-2">{t("record_actions.notes")}</dt>
                 <dd className="col-span-2">{record.notes}</dd>
               </>
             )}

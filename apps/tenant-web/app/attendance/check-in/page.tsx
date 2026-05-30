@@ -109,7 +109,7 @@ export default function CheckInPage() {
     setLocationError(null)
 
     if (!navigator.geolocation) {
-      const msg = "Geolocation is not supported by your browser"
+      const msg = t('attendance.geo.not_supported')
       setLocationError(msg)
       toast.error(msg)
       setIsGettingLocation(false)
@@ -129,13 +129,13 @@ export default function CheckInPage() {
         let msg = t('attendance.failed_location')
         switch (error.code) {
           case error.PERMISSION_DENIED:
-            msg = "Location permission denied"
+            msg = t('attendance.geo.permission_denied')
             break
           case error.POSITION_UNAVAILABLE:
-            msg = "Location information is unavailable"
+            msg = t('attendance.geo.unavailable')
             break
           case error.TIMEOUT:
-            msg = "Location request timed out"
+            msg = t('attendance.geo.timeout')
             break
         }
         setLocationError(msg)
@@ -182,7 +182,7 @@ export default function CheckInPage() {
       return {
         isValid: false,
         distance,
-        reason: t('attendance.location_too_far', { distance: formatDistance(distance) }) || `You are ${formatDistance(distance)} from the office. Max allowed: ${formatDistance(allowedRadius)}.`
+        reason: t('attendance.location_too_far', { distance: formatDistance(distance) })
       }
     }
 
@@ -272,7 +272,7 @@ export default function CheckInPage() {
             <CardHeader className="bg-primary/5 border-b border-primary/10">
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle>{t('attendance.status')}</CardTitle>
+                  <CardTitle>{t('attendance.status_title')}</CardTitle>
                   <CardDescription>{t('attendance.status_desc')}</CardDescription>
                 </div>
                 <Badge 
@@ -284,10 +284,10 @@ export default function CheckInPage() {
                     currentStatus === "not_checked_in" && "bg-slate-400 text-white"
                   )}
                 >
-                  {currentStatus === "checked_in" && t('status.checked_in')}
-                  {currentStatus === "on_break" && t('status.on_break')}
-                  {currentStatus === "checked_out" && t('status.checked_out')}
-                  {currentStatus === "not_checked_in" && t('status.not_checked_in')}
+                  {currentStatus === "checked_in" && t('attendance.status.checked_in')}
+                  {currentStatus === "on_break" && t('attendance.status.on_break')}
+                  {currentStatus === "checked_out" && t('attendance.status.checked_out')}
+                  {currentStatus === "not_checked_in" && t('attendance.status.not_checked_in')}
                 </Badge>
               </div>
             </CardHeader>
