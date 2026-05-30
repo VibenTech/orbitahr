@@ -11,6 +11,7 @@ import { i18nPhase4 } from './i18n-phase4';
 import { i18nOrgChart } from './i18n-org-chart';
 import { i18nFeatureGuard } from './i18n-feature-guard';
 import { i18nAttendanceExt } from './i18n-attendance-ext';
+import { i18nPayrollExt } from './i18n-payroll-ext';
 
 // Import translations directly for now to avoid complexity with loading files in Next.js App Router
 // In a larger app, you'd use i18next-http-backend
@@ -3999,6 +4000,10 @@ for (const locale of Object.keys(i18nPageAdditions) as Array<keyof typeof i18nPa
   if (translation.attendance && typeof translation.attendance === 'object') {
     deepAssign(translation.attendance as Record<string, unknown>, i18nAttendanceExt[locale] as Record<string, unknown>)
     ;(resources[locale] as any).attendance = translation.attendance as Record<string, unknown>
+  }
+  if (translation.payroll && typeof translation.payroll === 'object') {
+    deepAssign(translation.payroll as Record<string, unknown>, i18nPayrollExt[locale] as Record<string, unknown>)
+    ;(resources[locale] as any).payroll = translation.payroll as Record<string, unknown>
   }
   if (translation.documents && typeof translation.documents === 'object') {
     ;(resources[locale] as any).documents = translation.documents as Record<string, unknown>

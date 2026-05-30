@@ -24,7 +24,7 @@ export default function PayrollPage() {
         <Alert>
           <AlertTriangle className="h-4 w-4" />
           <AlertDescription>
-            {t('payroll.login_required') || "Please log in to access the payroll system."}
+            {t('payroll.login_required')}
           </AlertDescription>
         </Alert>
       </div>
@@ -45,13 +45,13 @@ export default function PayrollPage() {
         return (
           <Card>
             <CardHeader>
-              <CardTitle>{t('common.access_denied') || "Access Denied"}</CardTitle>
+              <CardTitle>{t('common.access_denied')}</CardTitle>
             </CardHeader>
             <CardContent>
               <Alert>
                 <AlertTriangle className="h-4 w-4" />
                 <AlertDescription>
-                  {t('payroll.no_permission') || "You don't have permission to access the payroll system."}
+                  {t('payroll.no_permission')}
                 </AlertDescription>
               </Alert>
             </CardContent>
@@ -70,7 +70,7 @@ export default function PayrollPage() {
           </p>
           {(user.role === "ADMIN" || user.role === "HR") && (
             <p className="mt-2 text-sm text-muted-foreground max-w-xl">
-              {t('payroll.delete_warning') || "Removing payroll records asks for confirmation in a dialog before anything is deleted."}
+              {t('payroll.delete_warning')}
             </p>
           )}
         </div>

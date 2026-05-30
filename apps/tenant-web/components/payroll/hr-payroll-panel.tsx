@@ -51,6 +51,7 @@ import { usePayrolls, usePayrollStats, useCreatePayroll, useUpdatePayroll, useDe
 import { useEmployees } from "@/lib/hooks/use-employees"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { usePayrollSettings } from "@/lib/hooks/use-payroll-settings"
+import { usePayrollI18n } from "./payroll-i18n-utils"
 import { PayrollViewModal } from "./payroll-view-modal"
 import { toast } from "sonner"
 
@@ -86,6 +87,7 @@ interface Payroll {
 }
 
 export function HRPayrollPanel() {
+  const { t, getMonthName, getStatusBadge, formatCurrency } = usePayrollI18n()
   const { data: settings } = usePayrollSettings()
   const currency = settings?.currency || 'USD'
 
@@ -193,14 +195,14 @@ export function HRPayrollPanel() {
 
     const errors: { userId?: string; baseSalary?: string; year?: string } = {}
     if (!newPayroll.userId) {
-      errors.userId = "Please select an employee"
+      errors.userId = t("validation.select_employee")
     }
     const salary = parseFloat(newPayroll.baseSalary)
     if (!newPayroll.baseSalary || isNaN(salary) || salary <= 0) {
-      errors.baseSalary = "Base salary must be a positive number"
+      errors.baseSalary = t("validation.base_salary_positive")
     }
     if (newPayroll.year < 2020 || newPayroll.year > 2030) {
-      errors.year = "Year must be between 2020 and 2030"
+      errors.year = t("validation.year_range")
     }
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors)
@@ -250,7 +252,7 @@ export function HRPayrollPanel() {
 
     const salary = parseFloat(newPayroll.baseSalary)
     if (!newPayroll.baseSalary || isNaN(salary) || salary <= 0) {
-      toast.error("Base salary must be a positive number")
+      toast.error(t("validation.base_salary_positive"))
       return
     }
 
@@ -285,7 +287,7 @@ export function HRPayrollPanel() {
   // Handle bulk actions
   const handleBulkProcess = async () => {
     if (selectedPayrolls.length === 0) {
-      toast.error('Please select payrolls to process')
+      toast.error(t("toast.select_process"))
       return
     }
 
@@ -299,7 +301,7 @@ export function HRPayrollPanel() {
 
   const handleBulkPay = async () => {
     if (selectedPayrolls.length === 0) {
-      toast.error('Please select payrolls to mark as paid')
+      toast.error(t("toast.select_pay"))
       return
     }
 
@@ -313,7 +315,7 @@ export function HRPayrollPanel() {
 
   const handleBulkEmail = async () => {
     if (selectedPayrolls.length === 0) {
-      toast.error('Please select payrolls to send emails')
+      toast.error(t("toast.select_email"))
       return
     }
     try {
@@ -322,7 +324,7 @@ export function HRPayrollPanel() {
         await sendEmailMutation.mutateAsync(payrollId)
       }
       setSelectedPayrolls([])
-      toast.success(`Emails sent for ${payrollIds.length} payroll records`)
+      toast.success(t("toast.emails_sent", { count: payrollIds.length }))
     } catch {
       /* sendEmailMutation onError */
     }
@@ -346,10 +348,10 @@ export function HRPayrollPanel() {
 
   const handleExport = () => {
     if (filteredPayrolls.length === 0) {
-      toast.error('No payroll records to export')
+      toast.error(t("toast.export_empty"))
       return
     }
-    const headers = ['Employee', 'Email', 'Department', 'Period', 'Base Salary', 'Allowances', 'Deductions', 'Net Salary', 'Status']
+    const headers = [t("csv.employee"), t("csv.email"), t("csv.department"), t("csv.period"), t("csv.base_salary"), t("csv.allowances"), t("csv.deductions"), t("csv.net_salary"), t("csv.status")]
     const rows = filteredPayrolls.map((p: Payroll) => [
       `${p.user?.firstName ?? ''} ${p.user?.lastName ?? ''}`.trim(),
       p.user?.email ?? '',
