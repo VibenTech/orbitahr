@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Clock } from "lucide-react"
 import { useUpdateAttendanceRecord } from "@/lib/hooks/use-attendance"
 import { toast } from "sonner"
+import { useTranslation } from "react-i18next"
 
 interface EditAttendanceModalProps {
   isOpen: boolean
@@ -28,6 +29,7 @@ interface EditAttendanceModalProps {
 }
 
 export function EditAttendanceModal({ isOpen, onClose, attendanceRecord }: EditAttendanceModalProps) {
+  const { t } = useTranslation()
   const [checkInTime, setCheckInTime] = useState("")
   const [checkOutTime, setCheckOutTime] = useState("")
   const [status, setStatus] = useState("")
@@ -102,7 +104,7 @@ export function EditAttendanceModal({ isOpen, onClose, attendanceRecord }: EditA
         updates
       })
 
-      toast.success("Attendance record updated successfully!")
+      toast.success(t("attendance.edit.toast_updated", "Attendance record updated successfully!"))
       onClose()
     } catch (error) {
       // Error is handled by the mutation
@@ -118,23 +120,23 @@ export function EditAttendanceModal({ isOpen, onClose, attendanceRecord }: EditA
   }
 
   const statusOptions = [
-    { value: "PRESENT", label: "Present" },
-    { value: "ABSENT", label: "Absent" },
-    { value: "LATE", label: "Late" },
-    { value: "HALF_DAY", label: "Half Day" },
-    { value: "SICK_LEAVE", label: "Sick Leave" },
-    { value: "VACATION", label: "Vacation" }
+    { value: "PRESENT", label: t("attendance.status.present", "Present") },
+    { value: "ABSENT", label: t("attendance.status.absent", "Absent") },
+    { value: "LATE", label: t("attendance.status.late", "Late") },
+    { value: "HALF_DAY", label: t("attendance.status.half_day", "Half Day") },
+    { value: "SICK_LEAVE", label: t("attendance.status.sick_leave", "Sick Leave") },
+    { value: "VACATION", label: t("attendance.status.vacation", "Vacation") }
   ]
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
       <DialogContent className="w-[95vw] max-w-[425px] mx-auto">
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold">Edit Attendance Record</DialogTitle>
+          <DialogTitle className="text-lg font-semibold">{t("attendance.edit.title", "Edit Attendance Record")}</DialogTitle>
           <DialogDescription className="mt-1">
-            Update the attendance record for {attendanceRecord?.user ? 
-              `${attendanceRecord.user.firstName} ${attendanceRecord.user.lastName}` : 
-              'this employee'
+            {attendanceRecord?.user ? 
+              t("attendance.edit.description", { name: `${attendanceRecord.user.firstName} ${attendanceRecord.user.lastName}` }) : 
+              t("attendance.edit.description_fallback", "Update the attendance record for this employee")
             }
           </DialogDescription>
         </DialogHeader>
@@ -144,7 +146,7 @@ export function EditAttendanceModal({ isOpen, onClose, attendanceRecord }: EditA
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Check In Time */}
             <div className="space-y-2">
-              <Label htmlFor="checkInTime">Check In Time</Label>
+              <Label htmlFor="checkInTime">{t("attendance.edit.label.check_in", "Check In Time")}</Label>
               <div className="relative">
                 <Input
                   id="checkInTime"
@@ -161,7 +163,7 @@ export function EditAttendanceModal({ isOpen, onClose, attendanceRecord }: EditA
 
             {/* Check Out Time */}
             <div className="space-y-2">
-              <Label htmlFor="checkOutTime">Check Out Time</Label>
+              <Label htmlFor="checkOutTime">{t("attendance.edit.label.check_out", "Check Out Time")}</Label>
               <div className="relative">
                 <Input
                   id="checkOutTime"
@@ -179,10 +181,10 @@ export function EditAttendanceModal({ isOpen, onClose, attendanceRecord }: EditA
 
           {/* Status */}
           <div className="space-y-2">
-            <Label htmlFor="status">Status</Label>
+            <Label htmlFor="status">{t("attendance.edit.label.status", "Status")}</Label>
             <Select value={status} onValueChange={setStatus} disabled={isSubmitting}>
               <SelectTrigger>
-                <SelectValue placeholder="Select status" />
+                <SelectValue placeholder={t("attendance.edit.placeholder.status", "Select status")} />
               </SelectTrigger>
               <SelectContent>
                 {statusOptions.map((option) => (
@@ -196,12 +198,12 @@ export function EditAttendanceModal({ isOpen, onClose, attendanceRecord }: EditA
 
           {/* Notes */}
           <div className="space-y-2">
-            <Label htmlFor="notes">Notes</Label>
+            <Label htmlFor="notes">{t("attendance.edit.label.notes", "Notes")}</Label>
             <Textarea
               id="notes"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Add any notes about this attendance record..."
+              placeholder={t("attendance.edit.placeholder.notes", "Add any notes about this attendance record...")}
               rows={3}
               disabled={isSubmitting}
               className="resize-none"
@@ -217,7 +219,7 @@ export function EditAttendanceModal({ isOpen, onClose, attendanceRecord }: EditA
               disabled={isSubmitting}
               className="w-full sm:w-auto order-2 sm:order-1"
             >
-              Cancel
+              {t("common.cancel", "Cancel")}
             </Button>
             <Button
               type="submit"
@@ -227,10 +229,10 @@ export function EditAttendanceModal({ isOpen, onClose, attendanceRecord }: EditA
               {isSubmitting || updateMutation.isPending ? (
                 <>
                   <div className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  Updating...
+                  {t("common.saving", "Updating...")}
                 </>
               ) : (
-                "Update Record"
+                t("attendance.edit.submit", "Update Record")
               )}
             </Button>
           </div>

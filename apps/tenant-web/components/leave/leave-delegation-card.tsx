@@ -103,7 +103,7 @@ export function LeaveDelegationCard() {
             <Label>{t("leave.delegation.delegate_label")}</Label>
             <Select value={delegateId} onValueChange={setDelegateId}>
               <SelectTrigger>
-                <SelectValue placeholder="Select a teammate" />
+                <SelectValue placeholder={t("leave.delegation.select_teammate", "Select a teammate")} />
               </SelectTrigger>
               <SelectContent>
                 {candidates.map((e: any) => (
@@ -125,7 +125,7 @@ export function LeaveDelegationCard() {
         </div>
         <Button onClick={handleAdd} disabled={!delegateId || createDelegation.isPending}>
           <Plus className="mr-2 h-4 w-4" />
-          {createDelegation.isPending ? "Adding…" : t("leave.delegation.add")}
+          {createDelegation.isPending ? t("common.adding", "Adding…") : t("leave.delegation.add")}
         </Button>
       </CardContent>
     </Card>

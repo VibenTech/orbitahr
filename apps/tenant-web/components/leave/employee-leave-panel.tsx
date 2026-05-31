@@ -220,10 +220,10 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
   // Human-readable duration: hourly shows hours, otherwise chargeable days.
   const formatDuration = (request: LeaveRequest) => {
     if (request.unit === 'HOUR' && request.hours != null) {
-      return `${request.hours} hour${Number(request.hours) === 1 ? '' : 's'}`
+      return t('leave.panel.hours_count', { count: Number(request.hours), defaultValue: `${request.hours} hour${Number(request.hours) === 1 ? '' : 's'}` })
     }
     const d = displayDays(request)
-    return `${d} day${d !== 1 ? 's' : ''}`
+    return t('leave.panel.days_count', { count: d, defaultValue: `${d} day${d !== 1 ? 's' : ''}` })
   }
 
   // Employee can self-cancel any request that isn't terminal; approved leave only before it starts.
@@ -236,7 +236,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
   // The most senior approver who has signed off so far
   const finalApprover = (request: LeaveRequest) => {
     const a = request.adminApprover ?? request.hrApprover ?? request.managerApprover
-    return a ? `${a.firstName} ${a.lastName}`.trim() : 'N/A'
+    return a ? `${a.firstName} ${a.lastName}`.trim() : t('common.na', 'N/A')
   }
   const finalApprovedAt = (request: LeaveRequest) =>
     request.adminApprovedAt ?? request.hrApprovedAt ?? request.managerApprovedAt ?? request.approvedAt
@@ -245,11 +245,11 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center space-y-4">
-          <div className="text-red-500 text-lg">Failed to load your leave requests</div>
+          <div className="text-red-500 text-lg">{t('leave.panel.error_loading', 'Failed to load your leave requests')}</div>
           <p className="text-muted-foreground">{error.message}</p>
           <Button onClick={() => refetch()} disabled={isFetching}>
             <RefreshCw className={`mr-2 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
-            {isFetching ? 'Retrying...' : 'Try Again'}
+            {isFetching ? t('common.retrying', 'Retrying...') : t('common.try_again', 'Try Again')}
           </Button>
         </div>
       </div>
@@ -265,12 +265,12 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
             <User className="h-6 w-6" />
             {t('leave.panel.my_leave_management')}
           </h2>
-          <p className="text-muted-foreground">Manage your personal leave requests and balances</p>
+          <p className="text-muted-foreground">{t('leave.panel.description', 'Manage your personal leave requests and balances')}</p>
         </div>
         <div className="flex items-center gap-2">
           <Button onClick={() => setShowNewRequest(true)}>
             <Plus className="mr-2 h-4 w-4" />
-            New Request
+            {t('leave.panel.new_request', 'New Request')}
           </Button>
         </div>
       </div>
@@ -284,7 +284,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
               {t('leave.panel.your_balances')}
             </CardTitle>
             <CardDescription>
-              Current leave balances and usage for this year
+              {t('leave.panel.balances_description', 'Current leave balances and usage for this year')}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -297,7 +297,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                     <div className="text-2xl font-bold text-emerald-600">{balance.remaining}</div>
                     <div className="text-sm text-muted-foreground">{String(balance.type).replace(/_/g, ' ')}</div>
                     <div className="text-xs text-muted-foreground">
-                      {balance.used} of {balance.allowance} used
+                      {t('leave.panel.used_of_allowance', { used: balance.used, allowance: balance.allowance, defaultValue: `${balance.used} of ${balance.allowance} used` })}
                     </div>
                     <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
                       <div
@@ -317,45 +317,45 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Requests</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('leave.panel.total_requests', 'Total Requests')}</CardTitle>
             <FileText className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{userLeaveRequests.length}</div>
-            <p className="text-xs text-muted-foreground">All time</p>
+            <p className="text-xs text-muted-foreground">{t('leave.panel.all_time', 'All time')}</p>
           </CardContent>
         </Card>
         
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Pending</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('leave.panel.pending_stat', 'Pending')}</CardTitle>
             <Clock className="h-4 w-4 text-yellow-600" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-yellow-600">{pendingRequests.length}</div>
-            <p className="text-xs text-muted-foreground">Awaiting approval</p>
+            <p className="text-xs text-muted-foreground">{t('leave.panel.awaiting_approval', 'Awaiting approval')}</p>
           </CardContent>
         </Card>
         
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Approved</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('leave.panel.approved_stat', 'Approved')}</CardTitle>
             <CheckCircle className="h-4 w-4 text-green-600" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-green-600">{approvedRequests.length}</div>
-            <p className="text-xs text-muted-foreground">Approved requests</p>
+            <p className="text-xs text-muted-foreground">{t('leave.panel.approved_requests_stat', 'Approved requests')}</p>
           </CardContent>
         </Card>
         
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Rejected</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('leave.panel.rejected_stat', 'Rejected')}</CardTitle>
             <XCircle className="h-4 w-4 text-red-600" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-red-600">{rejectedRequests.length}</div>
-            <p className="text-xs text-muted-foreground">Rejected requests</p>
+            <p className="text-xs text-muted-foreground">{t('leave.panel.rejected_requests_stat', 'Rejected requests')}</p>
           </CardContent>
         </Card>
       </div>
@@ -364,11 +364,11 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
       <Tabs defaultValue="all" className="space-y-6">
         <div className="overflow-x-auto pb-1">
           <TabsList className="grid grid-cols-5 min-w-[480px] w-full">
-            <TabsTrigger value="all">All ({userLeaveRequests.length})</TabsTrigger>
-            <TabsTrigger value="pending">Pending ({pendingRequests.length})</TabsTrigger>
-            <TabsTrigger value="approved">Approved ({approvedRequests.length})</TabsTrigger>
-            <TabsTrigger value="rejected">Rejected ({rejectedRequests.length})</TabsTrigger>
-            <TabsTrigger value="cancelled">Cancelled ({cancelledRequests.length})</TabsTrigger>
+            <TabsTrigger value="all">{t('leave.panel.tabs.all', 'All')} ({userLeaveRequests.length})</TabsTrigger>
+            <TabsTrigger value="pending">{t('leave.panel.tabs.pending', 'Pending')} ({pendingRequests.length})</TabsTrigger>
+            <TabsTrigger value="approved">{t('leave.panel.tabs.approved', 'Approved')} ({approvedRequests.length})</TabsTrigger>
+            <TabsTrigger value="rejected">{t('leave.panel.tabs.rejected', 'Rejected')} ({rejectedRequests.length})</TabsTrigger>
+            <TabsTrigger value="cancelled">{t('leave.panel.tabs.cancelled', 'Cancelled')} ({cancelledRequests.length})</TabsTrigger>
           </TabsList>
         </div>
 
@@ -378,7 +378,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
             <CardHeader>
               <CardTitle>{t('leave.panel.all_requests')}</CardTitle>
               <CardDescription>
-                {isLoading ? 'Loading your leave requests...' : `${userLeaveRequests.length} requests found`}
+                {isLoading ? t('leave.panel.loading_requests', 'Loading your leave requests...') : t('leave.panel.requests_found_count', { count: userLeaveRequests.length, defaultValue: `${userLeaveRequests.length} requests found` })}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -387,13 +387,13 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
               ) : userLeaveRequests.length === 0 ? (
                 <div className="text-center py-8">
                   <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No leave requests found</h3>
+                  <h3 className="text-lg font-semibold mb-2">{t('leave.panel.no_requests_found', 'No leave requests found')}</h3>
                   <p className="text-muted-foreground mb-4">
-                    You haven't submitted any leave requests yet.
+                    {t('leave.panel.no_requests_desc', "You haven't submitted any leave requests yet.")}
                   </p>
                   <Button onClick={() => setShowNewRequest(true)}>
                     <Plus className="mr-2 h-4 w-4" />
-                    Submit Your First Request
+                    {t('leave.panel.submit_first_request', 'Submit Your First Request')}
                   </Button>
                 </div>
               ) : (
@@ -401,13 +401,13 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Leave Type</TableHead>
-                        <TableHead>Duration</TableHead>
-                        <TableHead>Dates</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Reason</TableHead>
-                        <TableHead>Submitted</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
+                        <TableHead>{t('leave.panel.table.type', 'Leave Type')}</TableHead>
+                        <TableHead>{t('leave.panel.table.duration', 'Duration')}</TableHead>
+                        <TableHead>{t('leave.panel.table.dates', 'Dates')}</TableHead>
+                        <TableHead>{t('leave.panel.table.status', 'Status')}</TableHead>
+                        <TableHead>{t('leave.panel.table.reason', 'Reason')}</TableHead>
+                        <TableHead>{t('leave.panel.table.submitted', 'Submitted')}</TableHead>
+                        <TableHead className="text-right">{t('leave.panel.table.actions', 'Actions')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -422,7 +422,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                           <TableCell>
                             <div className="text-sm">
                               <div>{formatDate(request.startDate)}</div>
-                              <div className="text-muted-foreground">to {formatDate(request.endDate)}</div>
+                              <div className="text-muted-foreground">{t('common.to', 'to')} {formatDate(request.endDate)}</div>
                             </div>
                           </TableCell>
                           <TableCell>
@@ -438,7 +438,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                                   rel="noopener noreferrer"
                                   className="ml-2 text-xs text-primary underline"
                                 >
-                                  {request.attachmentName || 'Attachment'}
+                                  {request.attachmentName || t('leave.panel.attachment', 'Attachment')}
                                 </a>
                               )}
                             </div>
@@ -458,7 +458,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                                   {cancelLeaveRequestMutation.isPending ? (
                                     <RefreshCw className="h-3 w-3 animate-spin" />
                                   ) : (
-                                    'Cancel'
+                                    t('common.cancel', 'Cancel')
                                   )}
                                 </Button>
                               )}
@@ -478,17 +478,17 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
         <TabsContent value="pending">
           <Card>
             <CardHeader>
-              <CardTitle>Pending Requests</CardTitle>
+              <CardTitle>{t('leave.panel.pending_requests', 'Pending Requests')}</CardTitle>
               <CardDescription>
-                {pendingRequests.length} requests awaiting approval
+                {t('leave.panel.pending_requests_desc', { count: pendingRequests.length, defaultValue: `${pendingRequests.length} requests awaiting approval` })}
               </CardDescription>
             </CardHeader>
             <CardContent>
               {pendingRequests.length === 0 ? (
                 <div className="text-center py-8">
                   <Clock className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No pending requests</h3>
-                  <p className="text-muted-foreground">You don't have any pending leave requests.</p>
+                  <h3 className="text-lg font-semibold mb-2">{t('leave.panel.no_pending_requests', 'No pending requests')}</h3>
+                  <p className="text-muted-foreground">{t('leave.panel.no_pending_desc', "You don't have any pending leave requests.")}</p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -507,7 +507,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                               {request.reason}
                             </div>
                             <div className="text-xs text-muted-foreground">
-                              Submitted on {formatDate(request.createdAt)}
+                              {t('leave.panel.submitted_on', { date: formatDate(request.createdAt), defaultValue: `Submitted on ${formatDate(request.createdAt)}` })}
                             </div>
                           </div>
                           <div className="flex items-center space-x-2">
@@ -538,28 +538,28 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
         <TabsContent value="approved">
           <Card>
             <CardHeader>
-              <CardTitle>Approved Requests</CardTitle>
+              <CardTitle>{t('leave.panel.approved_requests', 'Approved Requests')}</CardTitle>
               <CardDescription>
-                {approvedRequests.length} approved requests
+                {t('leave.panel.approved_requests_desc', { count: approvedRequests.length, defaultValue: `${approvedRequests.length} approved requests` })}
               </CardDescription>
             </CardHeader>
             <CardContent>
               {approvedRequests.length === 0 ? (
                 <div className="text-center py-8">
                   <CheckCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No approved requests</h3>
-                  <p className="text-muted-foreground">You don't have any approved leave requests yet.</p>
+                  <h3 className="text-lg font-semibold mb-2">{t('leave.panel.no_approved_requests', 'No approved requests')}</h3>
+                  <p className="text-muted-foreground">{t('leave.panel.no_approved_desc', "You don't have any approved leave requests yet.")}</p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Leave Type</TableHead>
-                        <TableHead>Duration</TableHead>
-                        <TableHead>Dates</TableHead>
-                        <TableHead>Approved By</TableHead>
-                        <TableHead>Approved At</TableHead>
+                        <TableHead>{t('leave.panel.table.type', 'Leave Type')}</TableHead>
+                        <TableHead>{t('leave.panel.table.duration', 'Duration')}</TableHead>
+                        <TableHead>{t('leave.panel.table.dates', 'Dates')}</TableHead>
+                        <TableHead>{t('leave.panel.table.approved_by', 'Approved By')}</TableHead>
+                        <TableHead>{t('leave.panel.table.approved_at', 'Approved At')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -570,12 +570,12 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                           <TableCell>
                             <div className="text-sm">
                               <div>{formatDate(request.startDate)}</div>
-                              <div className="text-muted-foreground">to {formatDate(request.endDate)}</div>
+                              <div className="text-muted-foreground">{t('common.to', 'to')} {formatDate(request.endDate)}</div>
                             </div>
                           </TableCell>
                           <TableCell>{finalApprover(request)}</TableCell>
                           <TableCell>
-                            {finalApprovedAt(request) ? formatDate(finalApprovedAt(request)!) : 'N/A'}
+                            {finalApprovedAt(request) ? formatDate(finalApprovedAt(request)!) : t('common.na', 'N/A')}
                           </TableCell>
                         </TableRow>
                       ))}
@@ -591,17 +591,17 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
         <TabsContent value="rejected">
           <Card>
             <CardHeader>
-              <CardTitle>Rejected Requests</CardTitle>
+              <CardTitle>{t('leave.panel.rejected_requests', 'Rejected Requests')}</CardTitle>
               <CardDescription>
-                {rejectedRequests.length} rejected requests
+                {t('leave.panel.rejected_requests_desc', { count: rejectedRequests.length, defaultValue: `${rejectedRequests.length} rejected requests` })}
               </CardDescription>
             </CardHeader>
             <CardContent>
               {rejectedRequests.length === 0 ? (
                 <div className="text-center py-8">
                   <XCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No rejected requests</h3>
-                  <p className="text-muted-foreground">You don't have any rejected leave requests.</p>
+                  <h3 className="text-lg font-semibold mb-2">{t('leave.panel.no_rejected_requests', 'No rejected requests')}</h3>
+                  <p className="text-muted-foreground">{t('leave.panel.no_rejected_desc', "You don't have any rejected leave requests.")}</p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -613,7 +613,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                             <div className="font-medium">
                               {getLeaveTypeBadge(request.leaveType)} • {formatDuration(request)}
                             </div>
-                            <Badge variant="destructive">Rejected</Badge>
+                            <Badge variant="destructive">{t('leave.panel.rejected', 'Rejected')}</Badge>
                           </div>
                           <div className="text-sm">
                             {formatDate(request.startDate)} - {formatDate(request.endDate)}
@@ -626,7 +626,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                               <div className="flex items-start gap-2">
                                 <AlertCircle className="h-4 w-4 text-red-600 mt-0.5" />
                                 <div>
-                                  <div className="text-sm font-medium text-red-800">Rejection Reason:</div>
+                                  <div className="text-sm font-medium text-red-800">{t('leave.panel.rejection_reason_label', 'Rejection Reason:')}</div>
                                   <div className="text-sm text-red-700">{request.rejectionReason}</div>
                                 </div>
                               </div>
@@ -646,28 +646,28 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
         <TabsContent value="cancelled">
           <Card>
             <CardHeader>
-              <CardTitle>Cancelled Requests</CardTitle>
+              <CardTitle>{t('leave.panel.cancelled_requests', 'Cancelled Requests')}</CardTitle>
               <CardDescription>
-                {cancelledRequests.length} cancelled requests
+                {t('leave.panel.cancelled_requests_desc', { count: cancelledRequests.length, defaultValue: `${cancelledRequests.length} cancelled requests` })}
               </CardDescription>
             </CardHeader>
             <CardContent>
               {cancelledRequests.length === 0 ? (
                 <div className="text-center py-8">
                   <XCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No cancelled requests</h3>
-                  <p className="text-muted-foreground">You don't have any cancelled leave requests.</p>
+                  <h3 className="text-lg font-semibold mb-2">{t('leave.panel.no_cancelled_requests', 'No cancelled requests')}</h3>
+                  <p className="text-muted-foreground">{t('leave.panel.no_cancelled_desc', "You don't have any cancelled leave requests.")}</p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Leave Type</TableHead>
-                        <TableHead>Duration</TableHead>
-                        <TableHead>Dates</TableHead>
-                        <TableHead>Reason</TableHead>
-                        <TableHead>Cancelled At</TableHead>
+                        <TableHead>{t('leave.panel.table.type', 'Leave Type')}</TableHead>
+                        <TableHead>{t('leave.panel.table.duration', 'Duration')}</TableHead>
+                        <TableHead>{t('leave.panel.table.dates', 'Dates')}</TableHead>
+                        <TableHead>{t('leave.panel.table.reason', 'Reason')}</TableHead>
+                        <TableHead>{t('leave.panel.table.cancelled_at', 'Cancelled At')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -678,7 +678,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                           <TableCell>
                             <div className="text-sm">
                               <div>{formatDate(request.startDate)}</div>
-                              <div className="text-muted-foreground">to {formatDate(request.endDate)}</div>
+                              <div className="text-muted-foreground">{t('common.to', 'to')} {formatDate(request.endDate)}</div>
                             </div>
                           </TableCell>
                           <TableCell>
@@ -687,7 +687,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
                             </div>
                           </TableCell>
                           <TableCell>
-                            {request.cancelledAt ? formatDate(request.cancelledAt) : 'N/A'}
+                            {request.cancelledAt ? formatDate(request.cancelledAt) : t('common.na', 'N/A')}
                           </TableCell>
                         </TableRow>
                       ))}
@@ -715,13 +715,13 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
       <Dialog open={cancelDialogOpen} onOpenChange={(open) => { if (!cancelLeaveRequestMutation.isPending) setCancelDialogOpen(open) }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Cancel Leave Request</DialogTitle>
+            <DialogTitle>{t('leave.panel.cancel_dialog_title', 'Cancel Leave Request')}</DialogTitle>
             <DialogDescription>
-              Are you sure you want to cancel this leave request? You can optionally provide a reason.
+              {t('leave.panel.cancel_dialog_desc', 'Are you sure you want to cancel this leave request? You can optionally provide a reason.')}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <label className="text-sm font-medium">Reason (optional)</label>
+            <label className="text-sm font-medium">{t('leave.panel.cancel_reason_label', 'Reason (optional)')}</label>
             <Textarea
               placeholder={t('leave.panel.cancel_reason_placeholder')}
               value={cancelReason}
@@ -736,7 +736,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
               onClick={() => setCancelDialogOpen(false)}
               disabled={cancelLeaveRequestMutation.isPending}
             >
-              Keep Request
+              {t('leave.panel.keep_request', 'Keep Request')}
             </Button>
             <Button
               variant="destructive"
@@ -744,7 +744,7 @@ export function EmployeeLeavePanel({ onRefresh }: EmployeeLeavePanelProps) {
               disabled={cancelLeaveRequestMutation.isPending}
             >
               {cancelLeaveRequestMutation.isPending ? (
-                <><RefreshCw className="mr-2 h-3 w-3 animate-spin" />Cancelling...</>
+                <><RefreshCw className="mr-2 h-3 w-3 animate-spin" />{t('leave.panel.cancelling', 'Cancelling...')}</>
               ) : (
                 t('leave.panel.cancel_request')
               )}

@@ -92,13 +92,13 @@ export function LeaveApplicationModal({ open, onOpenChange, onSuccess }: LeaveAp
     value: type.id || type.name,
     label: type.name
   })) : [
-    { value: "SICK_LEAVE", label: t('attendance.status.sick_leave') },
-    { value: "CASUAL_LEAVE", label: "Casual Leave" },
-    { value: "ANNUAL_LEAVE", label: "Annual Leave" },
-    { value: "EMERGENCY_LEAVE", label: "Emergency Leave" },
-    { value: "MATERNITY_LEAVE", label: "Maternity Leave" },
-    { value: "PATERNITY_LEAVE", label: "Paternity Leave" },
-    { value: "COMPENSATORY_LEAVE", label: "Compensatory Leave" }
+    { value: "SICK_LEAVE", label: t('leave.type.sick', 'Sick Leave') },
+    { value: "CASUAL_LEAVE", label: t('leave.type.casual', 'Casual Leave') },
+    { value: "ANNUAL_LEAVE", label: t('leave.type.annual', 'Annual Leave') },
+    { value: "EMERGENCY_LEAVE", label: t('leave.type.emergency', 'Emergency Leave') },
+    { value: "MATERNITY_LEAVE", label: t('leave.type.maternity', 'Maternity Leave') },
+    { value: "PATERNITY_LEAVE", label: t('leave.type.paternity', 'Paternity Leave') },
+    { value: "COMPENSATORY_LEAVE", label: t('leave.type.compensatory', 'Compensatory Leave') }
   ]
 
   const halfDayTypes = [

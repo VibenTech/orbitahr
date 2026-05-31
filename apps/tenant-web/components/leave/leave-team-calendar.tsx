@@ -193,9 +193,17 @@ export function LeaveTeamCalendar() {
         {err && <p className="text-destructive text-sm mb-4">{err}</p>}
         <div className="text-sm font-medium mb-2">{labelMonth}</div>
         <div className="grid grid-cols-7 gap-px rounded-md border border-border bg-border text-xs">
-          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((w) => (
-            <div key={w} className="bg-muted/50 px-2 py-1 text-center font-medium">
-              {w}
+          {[
+            { key: "sun", label: t("leave.calendar.days.sun", "Sun") },
+            { key: "mon", label: t("leave.calendar.days.mon", "Mon") },
+            { key: "tue", label: t("leave.calendar.days.tue", "Tue") },
+            { key: "wed", label: t("leave.calendar.days.wed", "Wed") },
+            { key: "thu", label: t("leave.calendar.days.thu", "Thu") },
+            { key: "fri", label: t("leave.calendar.days.fri", "Fri") },
+            { key: "sat", label: t("leave.calendar.days.sat", "Sat") }
+          ].map((w) => (
+            <div key={w.key} className="bg-muted/50 px-2 py-1 text-center font-medium">
+              {w.label}
             </div>
           ))}
           {gridDays.map((d) => {
@@ -219,7 +227,9 @@ export function LeaveTeamCalendar() {
                     </li>
                   ))}
                   {list.length > 3 && (
-                    <li className="text-[9px] text-muted-foreground">+{list.length - 3} more</li>
+                    <li className="text-[9px] text-muted-foreground">
+                      {t("leave.calendar.more", "+{{count}} more", { count: list.length - 3 })}
+                    </li>
                   )}
                 </ul>
               </div>

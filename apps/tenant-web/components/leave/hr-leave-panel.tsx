@@ -145,7 +145,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
   const [pendingRejectionReason, setPendingRejectionReason] = useState("")
 
   const handleApproveRequest = async (id: string) => {
-    await approveMutation.mutateAsync({ id, comments: 'Approved by HR' })
+    await approveMutation.mutateAsync({ id, comments: t('leave.panel.hr.approved_by_hr', 'Approved by HR') })
   }
 
   const handleRejectRequest = async (id: string, reason: string) => {
@@ -199,7 +199,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
       await bulkApproveMutation.mutateAsync({
         ids,
         approvedBy: user?.id || '',
-        notes: 'Bulk approved by HR'
+        notes: t('leave.panel.hr.bulk_approved_by_hr', 'Bulk approved by HR')
       })
       setSelectedRequests([])
       setShowBulkApproveConfirm(false)
@@ -297,9 +297,18 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
       return
     }
     const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`
-    const header = ["Employee", "Department", "Leave Type", "Start Date", "End Date", "Days", "Status", "Reason"]
+    const header = [
+      t('leave.panel.shared.employee', 'Employee'),
+      t('leave.panel.shared.departments', 'Department'),
+      t('leave.panel.shared.leave_type', 'Leave Type'),
+      t('leave.panel.shared.start_date', 'Start Date'),
+      t('leave.panel.shared.end_date', 'End Date'),
+      t('leave.panel.shared.days', 'Days'),
+      t('leave.panel.shared.status', 'Status'),
+      t('leave.panel.shared.table.reason', 'Reason')
+    ]
     const rows = filteredRequests.map((r: LeaveRequest) => [
-      `${r.employee?.firstName ?? "Unknown"} ${r.employee?.lastName ?? "User"}`.trim(),
+      `${r.employee?.firstName ?? t('common.unknown', "Unknown")} ${r.employee?.lastName ?? t('common.user', "User")}`.trim(),
       r.employee?.department?.name ?? "",
       r.leaveType?.name ?? "",
       formatDate(r.startDate),
@@ -318,7 +327,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
     a.click()
     a.remove()
     URL.revokeObjectURL(url)
-    toast.success(`Exported ${filteredRequests.length} leave request${filteredRequests.length === 1 ? "" : "s"}`)
+    toast.success(t('leave.panel.shared.toast_exported', { count: filteredRequests.length, defaultValue: `Exported ${filteredRequests.length} leave requests` }))
   }
 
   // Get approver information
@@ -757,7 +766,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                         <TableHead>{t('leave.panel.shared.days')}</TableHead>
                         <TableHead>{t('leave.panel.shared.dates')}</TableHead>
                         <TableHead>{t('leave.panel.shared.status')}</TableHead>
-                        <TableHead>Reason</TableHead>
+                        <TableHead>{t('leave.panel.shared.table.reason', 'Reason')}</TableHead>
                         <TableHead className="text-right">{t('leave.panel.shared.actions')}</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -779,25 +788,25 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                           </TableCell>
                           <TableCell>
                             <div className="font-medium">
-                              {request.employee?.firstName || 'Unknown'} {request.employee?.lastName || 'User'}
+                              {request.employee?.firstName || t('common.unknown', 'Unknown')} {request.employee?.lastName || t('common.user', 'User')}
                             </div>
                             <div className="text-sm text-muted-foreground">
                               {request.employee?.email}
                             </div>
                           </TableCell>
                           <TableCell>
-                            {request.employee?.position?.title || 'No position'} • {request.employee?.department?.name || 'No department'}
+                            {request.employee?.position?.title || t('leave.panel.shared.no_position', 'No position')} • {request.employee?.department?.name || t('leave.panel.shared.no_department', 'No department')}
                           </TableCell>
                           <TableCell>
                             {getLeaveTypeBadge(request.leaveType)}
                           </TableCell>
                           <TableCell>
-                            {(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} days
+                            {t('leave.panel.days_count', { count: (request.daysRequested ?? calculateDays(request.startDate, request.endDate)), defaultValue: `${(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} days` })}
                           </TableCell>
                           <TableCell>
                             <div className="text-sm">
                               <div>{formatDate(request.startDate)}</div>
-                              <div className="text-muted-foreground">to {formatDate(request.endDate)}</div>
+                              <div className="text-muted-foreground">{t('common.to', 'to')} {formatDate(request.endDate)}</div>
                             </div>
                           </TableCell>
                           <TableCell>
@@ -835,7 +844,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
             <CardHeader>
               <CardTitle>{t('leave.panel.shared.pending_requests')}</CardTitle>
               <CardDescription>
-                {pendingRequests.length} requests — items marked "Waiting for Manager" need manager approval first
+                {t('leave.panel.shared.pending_requests_help', { count: pendingRequests.length, defaultValue: `${pendingRequests.length} requests — items marked "Waiting for Manager" need manager approval first` })}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -860,13 +869,13 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                         <div className="flex items-center justify-between">
                           <div className="space-y-1">
                             <div className="font-medium">
-                              {request.employee?.firstName || 'Unknown'} {request.employee?.lastName || 'User'}
+                              {request.employee?.firstName || t('common.unknown', 'Unknown')} {request.employee?.lastName || t('common.user', 'User')}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {request.employee?.position?.title || 'No position'} • {request.employee?.department?.name || 'No department'}
+                              {request.employee?.position?.title || t('leave.panel.shared.no_position', 'No position')} • {request.employee?.department?.name || t('leave.panel.shared.no_department', 'No department')}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {getLeaveTypeBadge(request.leaveType)} • {(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} days
+                              {getLeaveTypeBadge(request.leaveType)} • {t('leave.panel.days_count', { count: (request.daysRequested ?? calculateDays(request.startDate, request.endDate)), defaultValue: `${(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} days` })}
                             </div>
                             <div className="text-sm">
                               {formatDate(request.startDate)} - {formatDate(request.endDate)}
@@ -875,7 +884,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                           </div>
                           <div className="flex flex-col items-end gap-2">
                             {waitingForManager ? (
-                              <Badge className="bg-yellow-100 text-yellow-800">Waiting for Manager</Badge>
+                              <Badge className="bg-yellow-100 text-yellow-800">{t('leave.panel.shared.waiting_for_manager', 'Waiting for Manager')}</Badge>
                             ) : (
                               <div className="flex items-center gap-2">
                                 <Button
@@ -995,13 +1004,13 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                                   </div>
                                 )
                               }
-                              return <span className="text-muted-foreground">N/A</span>
+                              return <span className="text-muted-foreground">{t('common.na', 'N/A')}</span>
                             })()}
                           </TableCell>
                           <TableCell>
                             {(() => {
                               const approvalDate = getApprovalDate(request)
-                              return approvalDate ? formatDate(approvalDate) : 'N/A'
+                              return approvalDate ? formatDate(approvalDate) : t('common.na', 'N/A')
                             })()}
                           </TableCell>
                         </TableRow>
@@ -1044,7 +1053,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                         <TableHead>{t('leave.panel.shared.leave_type')}</TableHead>
                         <TableHead>{t('leave.panel.shared.days')}</TableHead>
                         <TableHead>{t('leave.panel.shared.dates')}</TableHead>
-                        <TableHead>Reason</TableHead>
+                        <TableHead>{t('leave.panel.shared.table.reason', 'Reason')}</TableHead>
                         <TableHead>{t('leave.panel.shared.approved_at')}</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -1053,30 +1062,30 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                         <TableRow key={request.id}>
                           <TableCell>
                             <div className="font-medium">
-                              {request.employee?.firstName || 'Unknown'} {request.employee?.lastName || 'User'}
+                              {request.employee?.firstName || t('common.unknown', 'Unknown')} {request.employee?.lastName || t('common.user', 'User')}
                             </div>
                             <div className="text-sm text-muted-foreground">
                               {request.employee?.email}
                             </div>
                           </TableCell>
                           <TableCell>
-                            {request.employee?.position?.title || 'No position'} • {request.employee?.department?.name || 'No department'}
+                            {request.employee?.position?.title || t('leave.panel.shared.no_position', 'No position')} • {request.employee?.department?.name || t('leave.panel.shared.no_department', 'No department')}
                           </TableCell>
                           <TableCell>{getLeaveTypeBadge(request.leaveType)}</TableCell>
-                          <TableCell>{(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} days</TableCell>
+                          <TableCell>{t('leave.panel.days_count', { count: (request.daysRequested ?? calculateDays(request.startDate, request.endDate)), defaultValue: `${(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} days` })}</TableCell>
                           <TableCell>
                             <div className="text-sm">
                               <div>{formatDate(request.startDate)}</div>
-                              <div className="text-muted-foreground">to {formatDate(request.endDate)}</div>
+                              <div className="text-muted-foreground">{t('common.to', 'to')} {formatDate(request.endDate)}</div>
                             </div>
                           </TableCell>
                           <TableCell>
                             <div className="max-w-xs truncate">
-                              {request.rejectionReason || 'No reason provided'}
+                              {request.rejectionReason || t('leave.panel.shared.no_rejection_reason', 'No reason provided')}
                             </div>
                           </TableCell>
                           <TableCell>
-                            {request.approvedAt ? formatDate(request.approvedAt) : 'N/A'}
+                            {request.approvedAt ? formatDate(request.approvedAt) : t('common.na', 'N/A')}
                           </TableCell>
                         </TableRow>
                       ))}

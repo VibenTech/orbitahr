@@ -17,6 +17,7 @@ import { useUser } from '@/lib/stores/auth-store';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { LIMITS, optionalLongText, validateForm } from '@/lib/validation/limits';
+import { useTranslation } from 'react-i18next';
 
 interface PayrollSettings {
   id: string;
@@ -54,6 +55,7 @@ const payrollSettingsSchema = z.object({
 })
 
 export function PayrollSettings() {
+  const { t } = useTranslation();
   const user = useUser();
   const { data: settings, isLoading: settingsLoading } = usePayrollSettings();
   const { data: nextPayrollData, isLoading: nextPayrollLoading } = useNextPayrollDate();
@@ -111,14 +113,32 @@ export function PayrollSettings() {
 
   const getMonthName = (month: number) => {
     const months = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
+      t('settings.payroll.months.january', 'January'),
+      t('settings.payroll.months.february', 'February'),
+      t('settings.payroll.months.march', 'March'),
+      t('settings.payroll.months.april', 'April'),
+      t('settings.payroll.months.may', 'May'),
+      t('settings.payroll.months.june', 'June'),
+      t('settings.payroll.months.july', 'July'),
+      t('settings.payroll.months.august', 'August'),
+      t('settings.payroll.months.september', 'September'),
+      t('settings.payroll.months.october', 'October'),
+      t('settings.payroll.months.november', 'November'),
+      t('settings.payroll.months.december', 'December')
     ];
     return months[month - 1] || '';
   };
 
   const getDayName = (day: number) => {
-    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const days = [
+      t('settings.payroll.days.sunday', 'Sunday'),
+      t('settings.payroll.days.monday', 'Monday'),
+      t('settings.payroll.days.tuesday', 'Tuesday'),
+      t('settings.payroll.days.wednesday', 'Wednesday'),
+      t('settings.payroll.days.thursday', 'Thursday'),
+      t('settings.payroll.days.friday', 'Friday'),
+      t('settings.payroll.days.saturday', 'Saturday')
+    ];
     return days[day] || '';
   };
 
@@ -128,12 +148,12 @@ export function PayrollSettings() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Settings className="h-5 w-5" />
-            Payroll Settings
+            {t("settings.payroll.title", "Payroll Settings")}
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex items-center justify-center py-8">
-            <div className="text-muted-foreground">Loading payroll settings...</div>
+            <div className="text-muted-foreground">{t("settings.payroll.loading", "Loading payroll settings...")}</div>
           </div>
         </CardContent>
       </Card>
@@ -146,14 +166,14 @@ export function PayrollSettings() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Settings className="h-5 w-5" />
-            Payroll Settings
+            {t("settings.payroll.title", "Payroll Settings")}
           </CardTitle>
         </CardHeader>
         <CardContent>
           <Alert>
             <AlertTriangle className="h-4 w-4" />
             <AlertDescription>
-              You don't have permission to access payroll settings. Only HR and Admin users can configure payroll settings.
+              {t("settings.payroll.no_permission", "You don't have permission to access payroll settings. Only HR and Admin users can configure payroll settings.")}
             </AlertDescription>
           </Alert>
         </CardContent>
@@ -169,10 +189,10 @@ export function PayrollSettings() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Calendar className="h-5 w-5" />
-              Next Payroll Date
+              {t("settings.payroll.next_date_title", "Next Payroll Date")}
             </CardTitle>
             <CardDescription>
-              Information about the next scheduled payroll generation
+              {t("settings.payroll.next_date_desc", "Information about the next scheduled payroll generation")}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -180,7 +200,7 @@ export function PayrollSettings() {
               <div className="flex items-center gap-2">
                 <Clock className="h-4 w-4 text-muted-foreground" />
                 <div>
-                  <p className="text-sm font-medium">Next Generation</p>
+                  <p className="text-sm font-medium">{t("settings.payroll.next_gen", "Next Generation")}</p>
                   <p className="text-sm text-muted-foreground">
                     {new Date(nextPayrollData.nextPayrollDate).toLocaleDateString()}
                   </p>
@@ -189,7 +209,7 @@ export function PayrollSettings() {
               <div className="flex items-center gap-2">
                 <Settings className="h-4 w-4 text-muted-foreground" />
                 <div>
-                  <p className="text-sm font-medium">Cycle</p>
+                  <p className="text-sm font-medium">{t("settings.payroll.cycle", "Cycle")}</p>
                   <p className="text-sm text-muted-foreground capitalize">
                     {nextPayrollData.payrollCycle}
                   </p>
@@ -198,9 +218,9 @@ export function PayrollSettings() {
               <div className="flex items-center gap-2">
                 <CheckCircle className="h-4 w-4 text-muted-foreground" />
                 <div>
-                  <p className="text-sm font-medium">Auto Generation</p>
+                  <p className="text-sm font-medium">{t("settings.payroll.auto_gen", "Auto Generation")}</p>
                   <Badge variant={formData.autoGeneratePayrolls ? "default" : "secondary"}>
-                    {formData.autoGeneratePayrolls ? "Enabled" : "Disabled"}
+                    {formData.autoGeneratePayrolls ? t("settings.payroll.enabled", "Enabled") : t("settings.payroll.disabled", "Disabled")}
                   </Badge>
                 </div>
               </div>
@@ -214,38 +234,38 @@ export function PayrollSettings() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Settings className="h-5 w-5" />
-            Payroll Configuration
+            {t("settings.payroll.config_title", "Payroll Configuration")}
           </CardTitle>
           <CardDescription>
-            Configure payroll generation schedule, notifications, and default values
+            {t("settings.payroll.config_desc", "Configure payroll generation schedule, notifications, and default values")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           {/* Payroll Cycle Settings */}
           <div className="space-y-4">
-            <h3 className="text-lg font-medium">Payroll Schedule</h3>
+            <h3 className="text-lg font-medium">{t("settings.payroll.schedule", "Payroll Schedule")}</h3>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="payrollCycle">Payroll Cycle</Label>
+                <Label htmlFor="payrollCycle">{t("settings.payroll.payroll_cycle", "Payroll Cycle")}</Label>
                 <Select
                   value={formData.payrollCycle || 'monthly'}
                   onValueChange={(value) => handleInputChange('payrollCycle', value)}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select cycle" />
+                    <SelectValue placeholder={t("settings.payroll.cycle_placeholder", "Select cycle")} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="monthly">Monthly</SelectItem>
-                    <SelectItem value="bi-weekly">Bi-weekly</SelectItem>
-                    <SelectItem value="weekly">Weekly</SelectItem>
+                    <SelectItem value="monthly">{t("settings.payroll.monthly", "Monthly")}</SelectItem>
+                    <SelectItem value="bi-weekly">{t("settings.payroll.bi_weekly", "Bi-weekly")}</SelectItem>
+                    <SelectItem value="weekly">{t("settings.payroll.weekly", "Weekly")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
               {formData.payrollCycle === 'monthly' && (
                 <div className="space-y-2">
-                  <Label htmlFor="specificPayrollDay">Day of Month</Label>
+                  <Label htmlFor="specificPayrollDay">{t("settings.payroll.day_of_month", "Day of Month")}</Label>
                   <Input
                     id="specificPayrollDay"
                     type="number"
@@ -257,32 +277,32 @@ export function PayrollSettings() {
                       handleInputChange('specificPayrollDay', value);
                       handleInputChange('payrollDay', value); // Keep both in sync
                     }}
-                    placeholder="e.g., 2 for 2nd of every month"
+                    placeholder={t("settings.payroll.day_of_month_placeholder", "e.g., 2 for 2nd of every month")}
                   />
                   <p className="text-sm text-muted-foreground">
-                    Payrolls will be generated on this day of every month (1-31)
+                    {t("settings.payroll.day_of_month_help", "Payrolls will be generated on this day of every month (1-31)")}
                   </p>
                 </div>
               )}
 
               {(formData.payrollCycle === 'weekly' || formData.payrollCycle === 'bi-weekly') && (
                 <div className="space-y-2">
-                  <Label htmlFor="payrollDayOfWeek">Day of Week</Label>
+                  <Label htmlFor="payrollDayOfWeek">{t("settings.payroll.day_of_week", "Day of Week")}</Label>
                   <Select
                     value={formData.payrollDayOfWeek?.toString() || '1'}
                     onValueChange={(value) => handleInputChange('payrollDayOfWeek', parseInt(value))}
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="Select day" />
+                      <SelectValue placeholder={t("settings.payroll.day_placeholder", "Select day")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="0">Sunday</SelectItem>
-                      <SelectItem value="1">Monday</SelectItem>
-                      <SelectItem value="2">Tuesday</SelectItem>
-                      <SelectItem value="3">Wednesday</SelectItem>
-                      <SelectItem value="4">Thursday</SelectItem>
-                      <SelectItem value="5">Friday</SelectItem>
-                      <SelectItem value="6">Saturday</SelectItem>
+                      <SelectItem value="0">{t("settings.payroll.days.sunday", "Sunday")}</SelectItem>
+                      <SelectItem value="1">{t("settings.payroll.days.monday", "Monday")}</SelectItem>
+                      <SelectItem value="2">{t("settings.payroll.days.tuesday", "Tuesday")}</SelectItem>
+                      <SelectItem value="3">{t("settings.payroll.days.wednesday", "Wednesday")}</SelectItem>
+                      <SelectItem value="4">{t("settings.payroll.days.thursday", "Thursday")}</SelectItem>
+                      <SelectItem value="5">{t("settings.payroll.days.friday", "Friday")}</SelectItem>
+                      <SelectItem value="6">{t("settings.payroll.days.saturday", "Saturday")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -294,13 +314,13 @@ export function PayrollSettings() {
 
           {/* Auto Generation Settings */}
           <div className="space-y-4">
-            <h3 className="text-lg font-medium">Automation</h3>
+            <h3 className="text-lg font-medium">{t("settings.payroll.automation", "Automation")}</h3>
             
             <div className="flex items-center justify-between">
               <div className="space-y-0.5">
-                <Label htmlFor="autoGenerate">Auto Generate Payrolls</Label>
+                <Label htmlFor="autoGenerate">{t("settings.payroll.auto_generate", "Auto Generate Payrolls")}</Label>
                 <p className="text-sm text-muted-foreground">
-                  Automatically generate payrolls based on the schedule
+                  {t("settings.payroll.auto_generate_desc", "Automatically generate payrolls based on the schedule")}
                 </p>
               </div>
               <Switch
@@ -317,14 +337,14 @@ export function PayrollSettings() {
           <div className="space-y-4">
             <h3 className="text-lg font-medium flex items-center gap-2">
               <Mail className="h-4 w-4" />
-              Notifications
+              {t("settings.payroll.notifications", "Notifications")}
             </h3>
             
             <div className="flex items-center justify-between">
               <div className="space-y-0.5">
-                <Label htmlFor="notifications">Enable Notifications</Label>
+                <Label htmlFor="notifications">{t("settings.payroll.enable_notif", "Enable Notifications")}</Label>
                 <p className="text-sm text-muted-foreground">
-                  Send email notifications when payrolls are generated
+                  {t("settings.payroll.enable_notif_desc", "Send email notifications when payrolls are generated")}
                 </p>
               </div>
               <Switch
@@ -336,7 +356,7 @@ export function PayrollSettings() {
 
             {formData.notificationEnabled && (
               <div className="space-y-2">
-                <Label>Notify Roles</Label>
+                <Label>{t("settings.payroll.notify_roles", "Notify Roles")}</Label>
                 <div className="flex flex-wrap gap-2">
                   {['ADMIN', 'HR', 'MANAGER'].map((role) => (
                     <Badge
@@ -354,10 +374,10 @@ export function PayrollSettings() {
 
             {formData.notificationEnabled && (
               <div className="space-y-2">
-                <Label htmlFor="emailTemplate">Email Template</Label>
+                <Label htmlFor="emailTemplate">{t("settings.payroll.email_template", "Email Template")}</Label>
                 <Textarea
                   id="emailTemplate"
-                  placeholder="Custom email template for payroll notifications..."
+                  placeholder={t("settings.payroll.email_template_placeholder", "Custom email template for payroll notifications...")}
                   value={formData.emailTemplate || ''}
                   onChange={(e) => handleInputChange('emailTemplate', e.target.value)}
                   rows={4}
@@ -372,12 +392,12 @@ export function PayrollSettings() {
           <div className="space-y-4">
             <h3 className="text-lg font-medium flex items-center gap-2">
               <DollarSign className="h-4 w-4" />
-              Default Financial Settings
+              {t("settings.payroll.financial_defaults", "Default Financial Settings")}
             </h3>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="defaultAllowances">Default Allowances</Label>
+                <Label htmlFor="defaultAllowances">{t("settings.payroll.default_allowances", "Default Allowances")}</Label>
                 <Input
                   id="defaultAllowances"
                   type="number"
@@ -389,7 +409,7 @@ export function PayrollSettings() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="defaultDeductions">Default Deductions</Label>
+                <Label htmlFor="defaultDeductions">{t("settings.payroll.default_deductions", "Default Deductions")}</Label>
                 <Input
                   id="defaultDeductions"
                   type="number"
@@ -401,7 +421,7 @@ export function PayrollSettings() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="taxRate">Tax Rate (%)</Label>
+                <Label htmlFor="taxRate">{t("settings.payroll.tax_rate", "Tax Rate (%)")}</Label>
                 <Input
                   id="taxRate"
                   type="number"
@@ -414,7 +434,7 @@ export function PayrollSettings() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="socialSecurityRate">Social Security Rate (%)</Label>
+                <Label htmlFor="socialSecurityRate">{t("settings.payroll.social_security", "Social Security Rate (%)")}</Label>
                 <Input
                   id="socialSecurityRate"
                   type="number"
@@ -427,7 +447,7 @@ export function PayrollSettings() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="medicareRate">Medicare Rate (%)</Label>
+                <Label htmlFor="medicareRate">{t("settings.payroll.medicare", "Medicare Rate (%)")}</Label>
                 <Input
                   id="medicareRate"
                   type="number"
@@ -440,7 +460,7 @@ export function PayrollSettings() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="currency">Currency</Label>
+                <Label htmlFor="currency">{t("settings.payroll.currency", "Currency")}</Label>
                 <Input
                   id="currency"
                   type="text"
@@ -458,7 +478,7 @@ export function PayrollSettings() {
               onClick={handleSave}
               disabled={!hasChanges || updateSettingsMutation.isPending}
             >
-              {updateSettingsMutation.isPending ? 'Saving...' : 'Save Settings'}
+              {updateSettingsMutation.isPending ? t("settings.payroll.saving", "Saving...") : t("settings.payroll.save_settings", "Save Settings")}
             </Button>
           </div>
         </CardContent>
@@ -466,4 +486,3 @@ export function PayrollSettings() {
     </div>
   );
 }
-

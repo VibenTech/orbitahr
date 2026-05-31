@@ -864,7 +864,7 @@ export default function JobDetailPage() {
             <div className="lg:col-span-2 space-y-6">
               <Card>
                 <CardHeader>
-                  <CardTitle>Job Description</CardTitle>
+                  <CardTitle>{t("jobs.detail.job_description", "Job Description")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <RichTextHtml html={job.description} className="max-w-none" />
@@ -874,7 +874,7 @@ export default function JobDetailPage() {
               {job.requirements && (
                 <Card>
                   <CardHeader>
-                    <CardTitle>Requirements</CardTitle>
+                    <CardTitle>{t("jobs.detail.requirements", "Requirements")}</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <RichTextHtml html={job.requirements} className="max-w-none" />
@@ -1551,25 +1551,25 @@ export default function JobDetailPage() {
               )}
               {viewApplication.coverLetter && (
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">Cover letter</p>
+                  <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.cover_letter", "Cover letter")}</p>
                   <p className="mt-1 whitespace-pre-wrap text-foreground">{viewApplication.coverLetter}</p>
                 </div>
               )}
               {viewApplication.notes && (
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">Internal notes</p>
+                  <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.internal_notes", "Internal notes")}</p>
                   <p className="mt-1 whitespace-pre-wrap text-foreground">{viewApplication.notes}</p>
                 </div>
               )}
               {viewApplication.rejectionReason && (
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">Rejection reason</p>
+                  <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.rejection_reason", "Rejection reason")}</p>
                   <p className="mt-1 whitespace-pre-wrap text-foreground">{viewApplication.rejectionReason}</p>
                 </div>
               )}
               {isPlaintextResume(viewApplication) && (
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">Resume (text)</p>
+                  <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.resume_text", "Resume (text)")}</p>
                   <p className="mt-1 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-md border bg-muted/40 p-2 text-foreground">
                     {viewApplication.resume}
                   </p>
@@ -1578,7 +1578,7 @@ export default function JobDetailPage() {
               {resolveResumeFileUrl(viewApplication) != null && (
                 <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto" onClick={() => openResumeInNewTab(viewApplication)}>
                   <ExternalLink className="mr-2 h-4 w-4" />
-                  Open resume file
+                  {t("jobs.detail.open_resume_file", "Open resume file")}
                 </Button>
               )}
             </div>
@@ -2278,10 +2278,10 @@ export default function JobDetailPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Briefcase className="h-5 w-5 text-teal-600" />
-              Hire Candidate — {hireTarget?.candidateName}
+              {t("jobs.hire.title", "Hire Candidate")} — {hireTarget?.candidateName}
             </DialogTitle>
             <DialogDescription>
-              Step {hireWizardStep} of 3 ·{" "}
+              {t("jobs.hire.step_of", { current: hireWizardStep, total: 3 })} ·{" "}
               {hireWizardStep === 1 ? t("jobs.detail.hire_step_1") : hireWizardStep === 2 ? t("jobs.detail.hire_step_2") : t("jobs.detail.hire_step_3")}
             </DialogDescription>
           </DialogHeader>
@@ -2300,7 +2300,7 @@ export default function JobDetailPage() {
           {hireWizardStep === 1 && (
             <div className="space-y-4">
               <div className="space-y-1">
-                <Label htmlFor="hire-joining">Joining Date *</Label>
+                <Label htmlFor="hire-joining">{t("jobs.hire.joining_date", "Joining Date")} *</Label>
                 <Input
                   id="hire-joining"
                   type="date"
@@ -2309,7 +2309,7 @@ export default function JobDetailPage() {
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="hire-salary">Salary (optional)</Label>
+                <Label htmlFor="hire-salary">{t("jobs.hire.salary_optional", "Salary (optional)")}</Label>
                 <div className="relative">
                   <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
@@ -2324,7 +2324,7 @@ export default function JobDetailPage() {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                Department and position can be configured from the employee profile after hiring.
+                {t("jobs.hire.configured_after", "Department and position can be configured from the employee profile after hiring.")}
               </p>
             </div>
           )}
@@ -2333,7 +2333,7 @@ export default function JobDetailPage() {
           {hireWizardStep === 2 && (
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label>Account Creation Mode</Label>
+                <Label>{t("jobs.hire.account_mode", "Account Creation Mode")}</Label>
                 <div className="grid grid-cols-2 gap-3">
                   {(["INVITE", "DIRECT"] as const).map((mode) => (
                     <button
@@ -2344,13 +2344,13 @@ export default function JobDetailPage() {
                     >
                       {mode === "INVITE" ? (
                         <>
-                          <span className="font-semibold flex items-center gap-1"><Mail className="h-4 w-4" /> Invite Link</span>
-                          <span className="text-xs text-muted-foreground">Send a secure invite email; employee sets their own password.</span>
+                          <span className="font-semibold flex items-center gap-1"><Mail className="h-4 w-4" /> {t("jobs.hire.invite_link", "Invite Link")}</span>
+                          <span className="text-xs text-muted-foreground">{t("jobs.hire.invite_desc", "Send a secure invite email; employee sets their own password.")}</span>
                         </>
                       ) : (
                         <>
-                          <span className="font-semibold flex items-center gap-1"><Lock className="h-4 w-4" /> Direct Create</span>
-                          <span className="text-xs text-muted-foreground">Set a temporary password now; share it securely.</span>
+                          <span className="font-semibold flex items-center gap-1"><Lock className="h-4 w-4" /> {t("jobs.hire.direct_create", "Direct Create")}</span>
+                          <span className="text-xs text-muted-foreground">{t("jobs.hire.direct_desc", "Set a temporary password now; share it securely.")}</span>
                         </>
                       )}
                     </button>
@@ -2359,7 +2359,7 @@ export default function JobDetailPage() {
               </div>
               {hireDraft.accountMode === "DIRECT" && (
                 <div className="space-y-1">
-                  <Label htmlFor="hire-password">Temporary Password *</Label>
+                  <Label htmlFor="hire-password">{t("jobs.hire.temp_password", "Temporary Password")} *</Label>
                   <Input
                     id="hire-password"
                     type="password"
@@ -2367,11 +2367,11 @@ export default function JobDetailPage() {
                     value={hireDraft.password}
                     onChange={(e) => setHireDraft((d) => ({ ...d, password: e.target.value }))}
                   />
-                  <p className="text-xs text-muted-foreground">Share this securely with the new employee and ask them to change it on first login.</p>
+                  <p className="text-xs text-muted-foreground">{t("jobs.hire.password_desc", "Share this securely with the new employee and ask them to change it on first login.")}</p>
                 </div>
               )}
               <div className="rounded-lg border bg-muted/40 p-3 text-sm">
-                <p className="font-medium mb-1">New employee email:</p>
+                <p className="font-medium mb-1">{t("jobs.hire.employee_email", "New employee email:")}</p>
                 <p className="text-muted-foreground font-mono text-xs">{hireTarget?.candidateEmail}</p>
               </div>
             </div>
@@ -2380,7 +2380,7 @@ export default function JobDetailPage() {
           {/* Step 3: Options */}
           {hireWizardStep === 3 && (
             <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">Choose what happens automatically when you complete the hire:</p>
+              <p className="text-sm text-muted-foreground">{t("jobs.hire.options_desc", "Choose what happens automatically when you complete the hire:")}</p>
               {[
                 { key: "initiateOnboarding", label: t("jobs.detail.hire_onboarding"), icon: <Award className="h-4 w-4 text-blue-600" /> },
                 { key: "sendWelcomeEmail", label: t("jobs.detail.hire_welcome_email"), icon: <Mail className="h-4 w-4 text-purple-600" /> },
@@ -2407,7 +2407,7 @@ export default function JobDetailPage() {
             {hireWizardStep > 1 && (
               <Button variant="outline" className="flex-1" disabled={hireSubmitting}
                 onClick={() => setHireWizardStep((s) => Math.max(1, s - 1) as 1 | 2 | 3)}>
-                Back
+                {t("jobs.hire.back", "Back")}
               </Button>
             )}
             {hireWizardStep < 3 ? (
@@ -2423,12 +2423,12 @@ export default function JobDetailPage() {
                   }
                   setHireWizardStep((s) => Math.min(3, s + 1) as 1 | 2 | 3)
                 }}>
-                Next <ChevronRight className="ml-1 h-4 w-4" />
+                {t("jobs.hire.next", "Next")} <ChevronRight className="ml-1 h-4 w-4" />
               </Button>
             ) : (
               <Button className="flex-1 bg-teal-600 hover:bg-teal-700 text-white" onClick={submitHireCandidate} disabled={hireSubmitting}>
                 {hireSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Briefcase className="mr-2 h-4 w-4" />}
-                Complete Hire
+                {t("jobs.hire.complete", "Complete Hire")}
               </Button>
             )}
           </div>

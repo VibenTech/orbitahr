@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { apiClient } from "@/lib/api"
 import { toast } from "sonner"
+import { useTranslation } from "react-i18next"
 
 // Query Keys
 export const payrollKeys = {
@@ -26,12 +27,13 @@ export function usePayrolls(query: {
   page?: number
   limit?: number
 } = {}) {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: payrollKeys.payrollsList(query),
     queryFn: async () => {
       const response = await apiClient.getPayrolls(query)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch payrolls')
+        throw new Error(response.message || t("payroll.failed_fetch", "Failed to fetch payrolls"))
       }
       return {
         items: Array.isArray(response.data) ? response.data : (response.data?.items || []),
@@ -51,12 +53,13 @@ export function useUserPayrolls(userId: string, query: {
   page?: number
   limit?: number
 } = {}) {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: payrollKeys.userPayrollsList(userId, query),
     queryFn: async () => {
       const response = await apiClient.getPayrolls({ ...query, userId })
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch user payrolls')
+        throw new Error(response.message || t("payroll.failed_fetch_user", "Failed to fetch user payrolls"))
       }
       return {
         items: Array.isArray(response.data) ? response.data : (response.data?.items || []),
@@ -71,12 +74,13 @@ export function useUserPayrolls(userId: string, query: {
 
 // Single Payroll
 export function usePayroll(id: string) {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: payrollKeys.payroll(id),
     queryFn: async () => {
       const response = await apiClient.getPayrollById(id)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch payroll')
+        throw new Error(response.message || t("payroll.failed_fetch_single", "Failed to fetch payroll"))
       }
       return response.data
     },
@@ -87,12 +91,13 @@ export function usePayroll(id: string) {
 
 // Payroll Statistics
 export function usePayrollStats(year?: number) {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: [...payrollKeys.stats(), { year }],
     queryFn: async () => {
       const response = await apiClient.getPayrollStats(year)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch payroll statistics')
+        throw new Error(response.message || t("payroll.failed_fetch_stats", "Failed to fetch payroll statistics"))
       }
       return response.data
     },
@@ -103,6 +108,7 @@ export function usePayrollStats(year?: number) {
 // Create Payroll
 export function useCreatePayroll() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   
   return useMutation({
     mutationFn: async (payrollData: {
@@ -117,17 +123,17 @@ export function useCreatePayroll() {
     }) => {
       const response = await apiClient.createPayroll(payrollData)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to create payroll')
+        throw new Error(response.message || t("payroll.toast.create_failed", "Failed to create payroll"))
       }
       return response.data
     },
     onSuccess: () => {
       // Invalidate all payroll queries to trigger auto-refresh
       queryClient.invalidateQueries({ queryKey: payrollKeys.all })
-      toast.success('Payroll created successfully!')
+      toast.success(t("payroll.toast.create_success", "Payroll created successfully!"))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to create payroll')
+      toast.error(error.message || t("payroll.toast.create_failed", "Failed to create payroll"))
     },
   })
 }
@@ -135,6 +141,7 @@ export function useCreatePayroll() {
 // Update Payroll
 export function useUpdatePayroll() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   
   return useMutation({
     mutationFn: async ({ id, updates }: { 
@@ -150,7 +157,7 @@ export function useUpdatePayroll() {
     }) => {
       const response = await apiClient.updatePayroll(id, updates)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to update payroll')
+        throw new Error(response.message || t("payroll.toast.update_failed", "Failed to update payroll"))
       }
       return response.data
     },
@@ -159,10 +166,10 @@ export function useUpdatePayroll() {
       queryClient.invalidateQueries({ queryKey: payrollKeys.all })
       // Update the specific payroll in cache
       queryClient.setQueryData(payrollKeys.payroll(variables.id), data)
-      toast.success('Payroll updated successfully!')
+      toast.success(t("payroll.toast.update_success", "Payroll updated successfully!"))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to update payroll')
+      toast.error(error.message || t("payroll.toast.update_failed", "Failed to update payroll"))
     },
   })
 }
@@ -170,12 +177,13 @@ export function useUpdatePayroll() {
 // Delete Payroll
 export function useDeletePayroll() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   
   return useMutation({
     mutationFn: async (id: string) => {
       const response = await apiClient.deletePayroll(id)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to delete payroll')
+        throw new Error(response.message || t("payroll.toast.delete_failed", "Failed to delete payroll"))
       }
       return response.data
     },
@@ -184,10 +192,10 @@ export function useDeletePayroll() {
       queryClient.invalidateQueries({ queryKey: payrollKeys.all })
       // Remove the specific payroll from cache
       queryClient.removeQueries({ queryKey: payrollKeys.payroll(id) })
-      toast.success('Payroll deleted successfully!')
+      toast.success(t("payroll.toast.delete_success", "Payroll deleted successfully!"))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to delete payroll')
+      toast.error(error.message || t("payroll.toast.delete_failed", "Failed to delete payroll"))
     },
   })
 }
@@ -195,22 +203,23 @@ export function useDeletePayroll() {
 // Bulk Process Payrolls
 export function useBulkProcessPayrolls() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   
   return useMutation({
     mutationFn: async (payrollIds: string[]) => {
       const response = await apiClient.bulkProcessPayrolls(payrollIds)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to bulk process payrolls')
+        throw new Error(response.message || t("payroll.toast.bulk_process_failed", "Failed to bulk process payrolls"))
       }
       return response.data
     },
     onSuccess: () => {
       // Invalidate all payroll queries to trigger auto-refresh
       queryClient.invalidateQueries({ queryKey: payrollKeys.all })
-      toast.success('Payrolls processed successfully!')
+      toast.success(t("payroll.toast.bulk_process_success", "Payrolls processed successfully!"))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to bulk process payrolls')
+      toast.error(error.message || t("payroll.toast.bulk_process_failed", "Failed to bulk process payrolls"))
     },
   })
 }
@@ -218,84 +227,88 @@ export function useBulkProcessPayrolls() {
 // Bulk Pay Payrolls
 export function useBulkPayPayrolls() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   
   return useMutation({
     mutationFn: async (payrollIds: string[]) => {
       const response = await apiClient.bulkPayPayrolls(payrollIds)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to bulk pay payrolls')
+        throw new Error(response.message || t("payroll.toast.bulk_pay_failed", "Failed to bulk pay payrolls"))
       }
       return response.data
     },
     onSuccess: () => {
       // Invalidate all payroll queries to trigger auto-refresh
       queryClient.invalidateQueries({ queryKey: payrollKeys.all })
-      toast.success('Payrolls marked as paid successfully!')
+      toast.success(t("payroll.toast.bulk_pay_success", "Payrolls marked as paid successfully!"))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to bulk pay payrolls')
+      toast.error(error.message || t("payroll.toast.bulk_pay_failed", "Failed to bulk pay payrolls"))
     },
   })
 }
 
 export function useSendPayrollEmail() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   
   return useMutation({
     mutationFn: async (payrollId: string) => {
       const response = await apiClient.sendPayrollEmail(payrollId)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to send payroll email')
+        throw new Error(response.message || t("payroll.toast.email_failed", "Failed to send payroll email"))
       }
       return response.data
     },
     onSuccess: (data) => {
-      toast.success(`Payroll email sent to ${data.recipient}`)
+      toast.success(t("payroll.toast.email_success", { defaultValue: "Payroll email sent to {{recipient}}", recipient: data.recipient }))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to send payroll email')
+      toast.error(error.message || t("payroll.toast.email_failed", "Failed to send payroll email"))
     },
   })
 }
 
 export function useGeneratePayrolls() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   
   return useMutation({
     mutationFn: async () => {
       const response = await apiClient.generatePayrolls()
       if (!response.success) {
-        throw new Error(response.message || 'Failed to generate payrolls')
+        throw new Error(response.message || t("payroll.toast.generate_failed", "Failed to generate payrolls"))
       }
       return response.data
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: payrollKeys.all })
-      toast.success(`Generated ${data.generated} payroll records for ${data.month}/${data.year}`)
+      toast.success(t("payroll.toast.generate_success", { defaultValue: "Generated {{generated}} payroll records for {{month}}/{{year}}", generated: data.generated, month: data.month, year: data.year }))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to generate payrolls')
+      toast.error(error.message || t("payroll.toast.generate_failed", "Failed to generate payrolls"))
     },
   })
 }
 
 export function useProcessPayrolls() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   
   return useMutation({
     mutationFn: async () => {
       const response = await apiClient.processPayrolls()
       if (!response.success) {
-        throw new Error(response.message || 'Failed to process payrolls')
+        throw new Error(response.message || t("payroll.toast.process_failed", "Failed to process payrolls"))
       }
       return response.data
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: payrollKeys.all })
-      toast.success(`Processed ${data.processed} payrolls and sent ${data.emailsSent} emails`)
+      toast.success(t("payroll.toast.process_success", { defaultValue: "Processed {{processed}} payrolls and sent {{emailsSent}} emails", processed: data.processed, emailsSent: data.emailsSent }))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to process payrolls')
+      toast.error(error.message || t("payroll.toast.process_failed", "Failed to process payrolls"))
     },
   })
 }
