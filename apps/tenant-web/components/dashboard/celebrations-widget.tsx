@@ -31,7 +31,7 @@ export function CelebrationsWidget() {
     queryKey: ["celebrations"],
     queryFn: async () => {
       const r = await apiClient.getUpcomingCelebrations(30)
-      if (!r.success) throw new Error(r.message || "Failed")
+      if (!r.success) throw new Error(r.message || t("common.failed", { ns: "translation", defaultValue: "Failed" }))
       return r.data as Celebration[]
     },
     staleTime: 1000 * 60 * 10,

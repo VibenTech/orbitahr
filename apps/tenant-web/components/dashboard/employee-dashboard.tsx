@@ -13,7 +13,7 @@ import Link from "next/link"
 import { useTranslation } from "react-i18next"
 
 export function EmployeeDashboard() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const user = useUser()
   const { data: dashboardData, isLoading: loading, error, refetch } = useEmployeeDashboard()
   const { data: myTasks = [], isLoading: tasksLoading } = useMyTasks()
@@ -80,14 +80,14 @@ export function EmployeeDashboard() {
 
   const formatHolidayMeta = (startDate: string, endDate?: string) => {
     const start = new Date(startDate)
-    const dateStr = start.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+    const dateStr = start.toLocaleDateString(i18n.language, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
     if (endDate) {
       const end = new Date(endDate)
       end.setHours(0, 0, 0, 0)
       start.setHours(0, 0, 0, 0)
       const days = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1
       if (days > 1) {
-        const endStr = end.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+        const endStr = end.toLocaleDateString(i18n.language, { month: 'short', day: 'numeric' })
         return `${dateStr} – ${endStr} · ${t('common.n_days', { count: days })}`
       }
     }
@@ -95,7 +95,7 @@ export function EmployeeDashboard() {
   }
 
   const formatTime = (iso: string) =>
-    new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+    new Date(iso).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' })
 
   const getAttendanceStatusBadge = (status: string) => {
     switch (status) {
@@ -297,7 +297,7 @@ export function EmployeeDashboard() {
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="flex flex-col items-center justify-center w-11 h-11 rounded-lg bg-primary/10 text-primary shrink-0">
                           <span className="text-[10px] font-semibold uppercase leading-none tracking-wide">
-                            {new Date(holiday.startDate).toLocaleString(undefined, { month: 'short' })}
+                            {new Date(holiday.startDate).toLocaleString(i18n.language, { month: 'short' })}
                           </span>
                           <span className="text-lg font-bold leading-tight">
                             {new Date(holiday.startDate).getDate()}

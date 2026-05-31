@@ -130,10 +130,14 @@ function getStatusBadge(status: Interview["status"], t: any) {
   }
 }
 
-function getTypeBadge(type: Interview["type"]) {
+function getTypeBadge(type: Interview["type"], t: any) {
   const labels: Record<Interview["type"], string> = {
-    PHONE: "Phone", VIDEO: "Video", IN_PERSON: "In Person",
-    TECHNICAL: "Technical", HR: "HR", FINAL: "Final",
+    PHONE: t("jobs.form.type.phone", "Phone"),
+    VIDEO: t("jobs.form.type.video", "Video"),
+    IN_PERSON: t("jobs.form.type.in_person", "In Person"),
+    TECHNICAL: t("jobs.form.type.technical", "Technical"),
+    HR: t("jobs.form.type.hr", "HR"),
+    FINAL: t("jobs.form.type.final", "Final"),
   }
   return (
     <Badge variant="outline" className="gap-1">
@@ -533,7 +537,7 @@ function InterviewCard({
                 {interview.application?.candidateName ?? t("common.none")}
               </p>
               {getStatusBadge(interview.status, t)}
-              {getTypeBadge(interview.type)}
+              {getTypeBadge(interview.type, t)}
               {interview.round && (
                 <Badge variant="secondary" className="bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-800 dark:text-slate-200">
                   {t("jobs.detail.round", { round: interview.round })}

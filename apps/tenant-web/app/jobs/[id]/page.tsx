@@ -954,8 +954,9 @@ export default function JobDetailPage() {
                   <CardDescription>
                     {t("jobs.detail.applications_count_desc", { 
                       total: jobWithDefaults._count.applications, 
-                      filtered: filteredApplications.length 
-                    }, `{{total}} applications received · showing {{filtered}} matching your filters`)}
+                      filtered: filteredApplications.length,
+                      defaultValue: `{{total}} applications received · showing {{filtered}} matching your filters`
+                    })}
                   </CardDescription>
                 </div>
               </div>
@@ -1146,18 +1147,18 @@ export default function JobDetailPage() {
                                 )}
                                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                   <Clock className="h-3 w-3" />
-                                  <span>{t("jobs.detail.applied_on", { date: formatDate(application.appliedDate) }, `Applied ${formatDate(application.appliedDate)}`)}</span>
+                                  <span>{t("jobs.detail.applied_on", { date: formatDate(application.appliedDate), defaultValue: `Applied ${formatDate(application.appliedDate)}` })}</span>
                                 </div>
                                 {application.experience && (
                                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                     <User className="h-3 w-3" />
-                                    <span>{t("jobs.detail.experience_years", { count: application.experience }, `${application.experience} years experience`)}</span>
+                                    <span>{t("jobs.detail.experience_years", "{{count}} years experience", { count: Number(application.experience) || 0 })}</span>
                                   </div>
                                 )}
                                 {application.rating && (
                                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                     <Star className="h-3 w-3" />
-                                    <span>{t("jobs.detail.rating_value", { rating: application.rating }, `${application.rating}/5 rating`)}</span>
+                                    <span>{t("jobs.detail.rating_value", { rating: application.rating, defaultValue: `${application.rating}/5 rating` })}</span>
                                   </div>
                                 )}
                               </div>
@@ -1309,7 +1310,7 @@ export default function JobDetailPage() {
             <CardHeader>
               <CardTitle>{t("jobs.detail.interviews")}</CardTitle>
               <CardDescription>
-                {t("jobs.detail.interviews_count_desc", { count: jobWithDefaults._count.interviews }, `{{count}} interviews for this job · update status without leaving the hiring flow`)}
+                {t("jobs.detail.interviews_count_desc", { count: jobWithDefaults._count.interviews, defaultValue: `{{count}} interviews for this job · update status without leaving the hiring flow` })}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -1349,7 +1350,7 @@ export default function JobDetailPage() {
                               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                 <Calendar className="h-3 w-3" />
                                 <span>
-                                  {t("jobs.detail.interview_time", { date: formatDate(interviewRow.scheduledDate), time: interviewRow.scheduledTime }, `{{date}} at {{time}}`)}
+                                  {t("jobs.detail.interview_time", { date: formatDate(interviewRow.scheduledDate), time: interviewRow.scheduledTime, defaultValue: `{{date}} at {{time}}` })}
                                 </span>
                               </div>
                               <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -1502,7 +1503,7 @@ export default function JobDetailPage() {
           <DialogHeader>
             <DialogTitle>{viewApplication?.candidateName ?? t("jobs.detail.application_dialog_title")}</DialogTitle>
             <DialogDescription>
-              {t("jobs.detail.application_details_for", { title: job.title }, `Application details for “{{title}}”.`)}
+              {t("jobs.detail.application_details_for", { title: job.title, defaultValue: `Application details for “{{title}}”.` })}
             </DialogDescription>
           </DialogHeader>
           {viewApplication && (
@@ -1547,7 +1548,7 @@ export default function JobDetailPage() {
                 <div className="flex items-center gap-2">
                   <Star className="h-4 w-4 text-muted-foreground" />
                   <span>
-                    {t("jobs.detail.rating_value", { rating: viewApplication.rating }, `Rating: ${viewApplication.rating}/5`)}
+                    {t("jobs.detail.rating_value", { rating: viewApplication.rating, defaultValue: `Rating: ${viewApplication.rating}/5` })}
                   </span>
                 </div>
               )}
@@ -1601,9 +1602,9 @@ export default function JobDetailPage() {
             </SheetTitle>
             <SheetDescription>
               {activeInterviewUi?.interview.application?.candidateName
-                ? t("jobs.detail.interview_candidate", { name: activeInterviewUi.interview.application.candidateName }, `Candidate · ${activeInterviewUi.interview.application.candidateName}`)
+                ? t("jobs.detail.interview_candidate", { name: activeInterviewUi.interview.application.candidateName, defaultValue: `Candidate · ${activeInterviewUi.interview.application.candidateName}` })
                 : job.title}{" "}
-              · {t("jobs.detail.interview_stage", { stage: activeInterviewUi ? formatInterviewStageType(activeInterviewUi.interview.type) : "" }, `Stage ${activeInterviewUi ? formatInterviewStageType(activeInterviewUi.interview.type) : ""}`)}
+              · {t("jobs.detail.interview_stage", { stage: activeInterviewUi ? formatInterviewStageType(activeInterviewUi.interview.type) : "", defaultValue: `Stage ${activeInterviewUi ? formatInterviewStageType(activeInterviewUi.interview.type) : ""}` })}
             </SheetDescription>
           </SheetHeader>
           {activeInterviewUi && (
@@ -1624,7 +1625,7 @@ export default function JobDetailPage() {
                     <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.when", "When")}</p>
                     <p className="mt-1 flex items-center gap-2 text-foreground">
                       <Calendar className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      {t("jobs.detail.interview_time", { date: formatDate(activeInterviewUi.interview.scheduledDate), time: activeInterviewUi.interview.scheduledTime }, `{{date}} at {{time}}`)}
+                      {t("jobs.detail.interview_time", { date: formatDate(activeInterviewUi.interview.scheduledDate), time: activeInterviewUi.interview.scheduledTime, defaultValue: `{{date}} at {{time}}` })}
                     </p>
                   </div>
                   <div>
@@ -1718,13 +1719,13 @@ export default function JobDetailPage() {
                       {activeInterviewUi.interview.rating != null && (
                         <span className="flex items-center gap-2">
                           <Star className="h-4 w-4 text-muted-foreground" />
-                          {t("jobs.detail.rating_value", { rating: activeInterviewUi.interview.rating }, `${activeInterviewUi.interview.rating}/5`)}
+                          {t("jobs.detail.rating_value", { rating: activeInterviewUi.interview.rating, defaultValue: `${activeInterviewUi.interview.rating}/5` })}
                         </span>
                       )}
                       {activeInterviewUi.interview.duration != null && (
                         <span className="flex items-center gap-2">
                           <Clock className="h-4 w-4 text-muted-foreground" />
-                          {t("jobs.detail.duration_minutes", { minutes: activeInterviewUi.interview.duration }, `${activeInterviewUi.interview.duration} minutes`)}
+                          {t("jobs.detail.duration_minutes", { minutes: activeInterviewUi.interview.duration, defaultValue: `${activeInterviewUi.interview.duration} minutes` })}
                         </span>
                       )}
                     </div>
@@ -1971,7 +1972,7 @@ export default function JobDetailPage() {
             <SheetTitle>{t("jobs.detail.schedule_interview")}</SheetTitle>
             <SheetDescription>
               {scheduleTarget
-                ? t("jobs.detail.plan_conversation", { name: scheduleTarget.candidateName }, `Plan a conversation with {{name}}.`)
+                ? t("jobs.detail.plan_conversation", { name: scheduleTarget.candidateName, defaultValue: `Plan a conversation with {{name}}.` })
                 : t("jobs.detail.schedule_invite")}
             </SheetDescription>
           </SheetHeader>
