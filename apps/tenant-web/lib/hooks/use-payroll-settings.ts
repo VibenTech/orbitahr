@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { apiClient } from '../api';
 import { toast } from 'sonner';
 
@@ -12,12 +13,13 @@ export const payrollSettingsKeys = {
 
 // Get payroll settings
 export function usePayrollSettings() {
+  const { t } = useTranslation();
   return useQuery({
     queryKey: payrollSettingsKeys.settings(),
     queryFn: async () => {
       const response = await apiClient.getPayrollSettings();
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch payroll settings');
+        throw new Error(response.message || t("payroll_settings.errors.fetch_failed", "Failed to fetch payroll settings"));
       }
       return response.data;
     },
@@ -27,6 +29,7 @@ export function usePayrollSettings() {
 
 // Update payroll settings
 export function useUpdatePayrollSettings() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   
   return useMutation({
@@ -47,28 +50,29 @@ export function useUpdatePayrollSettings() {
     }) => {
       const response = await apiClient.updatePayrollSettings(settings);
       if (!response.success) {
-        throw new Error(response.message || 'Failed to update payroll settings');
+        throw new Error(response.message || t("payroll_settings.toast.error_update", "Failed to update payroll settings"));
       }
       return response.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: payrollSettingsKeys.all });
-      toast.success('Payroll settings updated successfully!');
+      toast.success(t("payroll_settings.toast.success_update", "Payroll settings updated successfully!"));
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to update payroll settings');
+      toast.error(error.message || t("payroll_settings.toast.error_update", "Failed to update payroll settings"));
     },
   });
 }
 
 // Get next payroll date
 export function useNextPayrollDate() {
+  const { t } = useTranslation();
   return useQuery({
     queryKey: payrollSettingsKeys.nextPayrollDate(),
     queryFn: async () => {
       const response = await apiClient.getNextPayrollDate();
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch next payroll date');
+        throw new Error(response.message || t("payroll_settings.errors.fetch_next_date_failed", "Failed to fetch next payroll date"));
       }
       return response.data;
     },
@@ -78,16 +82,16 @@ export function useNextPayrollDate() {
 
 // Check payroll generation
 export function useCheckPayrollGeneration() {
+  const { t } = useTranslation();
   return useQuery({
     queryKey: payrollSettingsKeys.generationCheck(),
     queryFn: async () => {
       const response = await apiClient.checkPayrollGeneration();
       if (!response.success) {
-        throw new Error(response.message || 'Failed to check payroll generation');
+        throw new Error(response.message || t("payroll_settings.errors.generation_check_failed", "Failed to check payroll generation"));
       }
       return response.data;
     },
     staleTime: 1 * 60 * 1000, // 1 minute
   });
 }
-

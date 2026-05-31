@@ -152,11 +152,11 @@ export function ContractTemplates() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="tpl-name">{t('settings.contract_templates.label.name')}</Label>
-                  <Input id="tpl-name" value={formData.name} onChange={(e) => setFormData(p => ({ ...p, name: e.target.value }))} required placeholder="e.g. Standard Employment Agreement" />
+                  <Input id="tpl-name" value={formData.name} onChange={(e) => setFormData(p => ({ ...p, name: e.target.value }))} required placeholder={t('settings.contract_templates.placeholder.name')} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="tpl-cat">{t('profile.category')}</Label>
-                  <Input id="tpl-cat" value={formData.category} onChange={(e) => setFormData(p => ({ ...p, category: e.target.value }))} placeholder="e.g. employment, contractor" />
+                  <Input id="tpl-cat" value={formData.category} onChange={(e) => setFormData(p => ({ ...p, category: e.target.value }))} placeholder={t('settings.contract_templates.placeholder.category')} />
                 </div>
               </div>
 

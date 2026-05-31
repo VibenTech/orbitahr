@@ -234,7 +234,7 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
                     id="dept-name"
                     value={formData.name}
                     onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                    placeholder="e.g. Engineering"
+                    placeholder={t('settings.departments.placeholder.name')}
                   />
                 </div>
 
@@ -277,7 +277,7 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
                   value={formData.description}
                   onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
                   rows={4}
-                  placeholder={t('settings.departments.placeholder.description') || "Describe the department's role..."}
+                  placeholder={t('settings.departments.placeholder.description')}
                 />
               </div>
             </div>

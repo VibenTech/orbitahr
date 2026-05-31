@@ -21,6 +21,12 @@ export const errorsI18n = {
       recruitment: "Recruitment",
       job_api_tester: "Jobs API test console",
     },
+    boundary: {
+      title: "Something went wrong",
+      description: "An unexpected error occurred. Try refreshing — if it persists, contact support.",
+      try_again: "Try again",
+      go_home: "Go to Home",
+    },
   },
   fr: {
     offline: {
@@ -43,6 +49,12 @@ export const errorsI18n = {
       recruitment: "Recrutement",
       job_api_tester: "Console de test API emplois",
     },
+    boundary: {
+      title: "Un problème est survenu",
+      description: "Une erreur inattendue s'est produite. Essayez de rafraîchir la page — si le problème persiste, contactez le support.",
+      try_again: "Réessayer",
+      go_home: "Retour à l'accueil",
+    },
   },
   es: {
     offline: {
@@ -64,6 +76,12 @@ export const errorsI18n = {
     modules: {
       recruitment: "Reclutamiento",
       job_api_tester: "Consola de prueba API de empleos",
+    },
+    boundary: {
+      title: "Algo salió mal",
+      description: "Ocurrió un error inesperado. Intente actualizar; si persiste, contacte al soporte técnico.",
+      try_again: "Intentar de nuevo",
+      go_home: "Ir al inicio",
     },
   },
 } as const;

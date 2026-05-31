@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, useCallback } from "react"
+import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 /** Set when offline leave payloads are persisted; cleared when queue is empty after sync. */
@@ -99,6 +100,7 @@ async function addToQueue(record: Omit<IdbLeaveRecord, 'id'>): Promise<void> {
 export function useOfflineQueue() {
   const [isOnline, setIsOnline] = useState(true)
   const [pendingCount, setPendingCount] = useState(0)
+  const { t } = useTranslation()
 
   const refreshCount = useCallback(async () => {
     setPendingCount(await countPending())
@@ -116,7 +118,7 @@ export function useOfflineQueue() {
           const ok = await registerLeaveBackgroundSync(sw)
           if (!ok && (await countPending()) > 0) {
             toast.warning(
-              "Background Sync is not available — leave submissions may flush when you reload or keep the tab open.",
+              t('offline.toast.backgroundSyncNotAvailable', "Background Sync is not available — leave submissions may flush when you reload or keep the tab open."),
             )
           }
         })
@@ -139,7 +141,7 @@ export function useOfflineQueue() {
       window.removeEventListener('offline', handleOffline)
       navigator.serviceWorker?.removeEventListener('message', handleMessage)
     }
-  }, [refreshCount])
+  }, [refreshCount, t])
 
   useEffect(() => {
     if (typeof window === "undefined") return
@@ -148,19 +150,19 @@ export function useOfflineQueue() {
 
   const tryRegisterLeaveSync = useCallback(async () => {
     if (!("serviceWorker" in navigator)) {
-      toast.error("Background sync needs a supporting browser and an installed worker.")
+      toast.error(t('offline.toast.serviceWorkerRequired', "Background sync needs a supporting browser and an installed worker."))
       return
     }
     const sw = await navigator.serviceWorker.ready
     const ok = await registerLeaveBackgroundSync(sw)
     if (ok) {
-      toast.message("Leave sync queued in the browser. You can continue working.")
+      toast.message(t('offline.toast.leaveSyncQueued', "Leave sync queued in the browser. You can continue working."))
       return
     }
     toast.warning(
-      "Could not queue background sync. Reload the page or keep this tab active until you are back online.",
+      t('offline.toast.backgroundSyncFailed', "Could not queue background sync. Reload the page or keep this tab active until you are back online."),
     )
-  }, [])
+  }, [t])
 
   const queueLeave = useCallback(async (
     payload: PendingLeavePayload,
@@ -179,11 +181,11 @@ export function useOfflineQueue() {
       )
       if (!ok && n > 0) {
         toast.warning(
-          "This browser may not flush offline leave sync automatically — use “Sync now” after reconnect.",
+          t('offline.toast.noAutoFlush', "This browser may not flush offline leave sync automatically — use “Sync now” after reconnect."),
         )
       }
     }
-  }, [])
+  }, [t])
 
   return { isOnline, pendingCount, queueLeave, refreshCount, tryRegisterLeaveSync }
 }

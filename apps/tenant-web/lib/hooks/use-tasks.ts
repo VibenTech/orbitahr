@@ -4,6 +4,7 @@ import { apiClient } from "@/lib/api"
 import { useIsAuthenticated } from "@/lib/stores/auth-store"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef } from "react"
+import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 export const taskKeys = {
@@ -15,11 +16,12 @@ export const taskKeys = {
 // ── Queries ──────────────────────────────────────────────────────────────────
 
 export function useProjectTasks(projectId: string) {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: taskKeys.byProject(projectId),
     queryFn: async () => {
       const res = await apiClient.getTasksByProject(projectId)
-      if (!res.success) throw new Error(res.message || "Failed to fetch tasks")
+      if (!res.success) throw new Error(res.message || t('tasks.toast.fetchTasksError', 'Failed to fetch tasks'))
       return (res.data as any[]) ?? []
     },
     enabled: !!projectId,
@@ -81,6 +83,7 @@ export function useTaskStream(projectId: string) {
 
 export function useCreateTask(projectId: string) {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   return useMutation({
     mutationFn: (data: {
       title: string
@@ -96,14 +99,15 @@ export function useCreateTask(projectId: string) {
     onSuccess: (res) => {
       if (!res.success) throw new Error(res.message)
       queryClient.invalidateQueries({ queryKey: taskKeys.byProject(projectId) })
-      toast.success("Task created")
+      toast.success(t('tasks.toast.createTaskSuccess', 'Task created'))
     },
-    onError: (err: Error) => toast.error(err.message || "Failed to create task"),
+    onError: (err: Error) => toast.error(err.message || t('tasks.toast.createTaskError', 'Failed to create task')),
   })
 }
 
 export function useUpdateTask(projectId: string) {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   return useMutation({
     mutationFn: ({
       taskId,
@@ -141,11 +145,11 @@ export function useUpdateTask(projectId: string) {
       
       // Handle Conflict (409)
       if (err?.status === 409 || err?.response?.status === 409) {
-        toast.error("Conflict: This task was updated by someone else. Please refresh.", {
+        toast.error(t('tasks.toast.conflictError', 'Conflict: This task was updated by someone else. Please refresh.'), {
           duration: 5000,
         })
       } else {
-        toast.error(err?.message || "Failed to update task")
+        toast.error(err?.message || t('tasks.toast.updateTaskError', 'Failed to update task'))
       }
     },
     onSettled: () => {
@@ -156,6 +160,7 @@ export function useUpdateTask(projectId: string) {
 
 export function useBulkMoveTasks(projectId: string) {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   return useMutation({
     mutationFn: (data: { ids: string[]; targetProjectId: string }) =>
       apiClient.request<any>('/api/tasks/bulk/move', {
@@ -166,45 +171,48 @@ export function useBulkMoveTasks(projectId: string) {
       if (!res.success) throw new Error(res.message)
       queryClient.invalidateQueries({ queryKey: taskKeys.byProject(projectId) })
       queryClient.invalidateQueries({ queryKey: ['projects'] })
-      toast.success(res.message || 'Tasks moved successfully')
+      toast.success(res.message || t('tasks.toast.bulkMoveSuccess', 'Tasks moved successfully'))
     },
-    onError: (err: Error) => toast.error(err.message || 'Failed to move tasks'),
+    onError: (err: Error) => toast.error(err.message || t('tasks.toast.bulkMoveError', 'Failed to move tasks')),
   })
 }
 
 export function useDeleteTask(projectId: string) {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   return useMutation({
     mutationFn: (taskId: string) => apiClient.deleteTask(taskId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: taskKeys.byProject(projectId) })
-      toast.success("Task deleted")
+      toast.success(t('tasks.toast.deleteTaskSuccess', 'Task deleted'))
     },
-    onError: () => toast.error("Failed to delete task"),
+    onError: () => toast.error(t('tasks.toast.deleteTaskError', 'Failed to delete task')),
   })
 }
 
 export function useAddComment(projectId: string) {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   return useMutation({
     mutationFn: ({ taskId, content }: { taskId: string; content: string }) =>
       apiClient.addTaskComment(taskId, content),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: taskKeys.byProject(projectId) })
     },
-    onError: () => toast.error("Failed to add comment"),
+    onError: () => toast.error(t('tasks.toast.addCommentError', 'Failed to add comment')),
   })
 }
 
 export function useDeleteComment(projectId: string) {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   return useMutation({
     mutationFn: ({ taskId, commentId }: { taskId: string; commentId: string }) =>
       apiClient.deleteTaskComment(taskId, commentId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: taskKeys.byProject(projectId) })
     },
-    onError: () => toast.error("Failed to delete comment"),
+    onError: () => toast.error(t('tasks.toast.deleteCommentError', 'Failed to delete comment')),
   })
 }
 
@@ -224,6 +232,7 @@ export interface TaskPriorityConfig {
 
 export function useUpdateKanbanColumns(projectId: string) {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   return useMutation({
     mutationFn: (columns: KanbanColumn[]) =>
       apiClient.updateProjectKanbanColumns(projectId, columns),
@@ -239,7 +248,7 @@ export function useUpdateKanbanColumns(projectId: string) {
     onError: (_err, _vars, ctx) => {
       if (ctx?.previous)
         queryClient.setQueryData(["project", projectId], ctx.previous)
-      toast.error("Failed to save columns")
+      toast.error(t('tasks.toast.saveColumnsError', 'Failed to save columns'))
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["project", projectId] })
@@ -249,6 +258,7 @@ export function useUpdateKanbanColumns(projectId: string) {
 
 export function useUpdateTaskPriorities(projectId: string) {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   return useMutation({
     mutationFn: (priorities: TaskPriorityConfig[]) =>
       apiClient.updateProjectTaskPriorities(projectId, priorities),
@@ -263,7 +273,7 @@ export function useUpdateTaskPriorities(projectId: string) {
     onError: (_err, _vars, ctx) => {
       if (ctx?.previous)
         queryClient.setQueryData(["project", projectId], ctx.previous)
-      toast.error("Failed to save priorities")
+      toast.error(t('tasks.toast.savePrioritiesError', 'Failed to save priorities'))
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["project", projectId] })

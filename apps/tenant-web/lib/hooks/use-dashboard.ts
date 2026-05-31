@@ -4,6 +4,7 @@ import { apiClient } from "@/lib/api"
 import { useEffect } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
+import { useTranslation } from "react-i18next"
 
 // Query Keys
 export const dashboardKeys = {
@@ -20,12 +21,13 @@ export const dashboardKeys = {
 
 // Admin Dashboard Hooks
 export function useAdminDashboard() {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: dashboardKeys.admin(),
     queryFn: async () => {
       const response = await apiClient.getAdminDashboard()
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch admin dashboard data')
+        throw new Error(response.message || t("dashboard.failed_fetch_admin", "Failed to fetch admin dashboard data"))
       }
       return response.data
     },
@@ -36,12 +38,13 @@ export function useAdminDashboard() {
 
 // HR Dashboard Hooks
 export function useHRDashboard() {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: dashboardKeys.hr(),
     queryFn: async () => {
       const response = await apiClient.getHRDashboard()
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch HR dashboard data')
+        throw new Error(response.message || t("dashboard.failed_fetch_hr", "Failed to fetch HR dashboard data"))
       }
       return response.data
     },
@@ -52,12 +55,13 @@ export function useHRDashboard() {
 
 // Manager Dashboard Hooks
 export function useManagerDashboard() {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: dashboardKeys.manager(),
     queryFn: async () => {
       const response = await apiClient.getManagerDashboard()
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch manager dashboard data')
+        throw new Error(response.message || t("dashboard.failed_fetch_manager", "Failed to fetch manager dashboard data"))
       }
       return response.data
     },
@@ -68,12 +72,13 @@ export function useManagerDashboard() {
 
 // Employee Dashboard Hooks
 export function useEmployeeDashboard() {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: dashboardKeys.employee(),
     queryFn: async () => {
       const response = await apiClient.getEmployeeDashboard()
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch employee dashboard data')
+        throw new Error(response.message || t("dashboard.failed_fetch_employee", "Failed to fetch employee dashboard data"))
       }
       return response.data
     },
@@ -84,12 +89,13 @@ export function useEmployeeDashboard() {
 
 // General Dashboard Stats
 export function useDashboardStats() {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: dashboardKeys.stats(),
     queryFn: async () => {
       const response = await apiClient.getDashboardStats()
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch dashboard stats')
+        throw new Error(response.message || t("dashboard.failed_fetch_stats", "Failed to fetch dashboard stats"))
       }
       return response.data
     },
@@ -99,12 +105,13 @@ export function useDashboardStats() {
 
 // Recent Activities
 export function useRecentActivities() {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: dashboardKeys.recentActivities(),
     queryFn: async () => {
       const response = await apiClient.getRecentActivities()
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch recent activities')
+        throw new Error(response.message || t("dashboard.failed_fetch_activities", "Failed to fetch recent activities"))
       }
       return response.data || []
     },
@@ -114,12 +121,13 @@ export function useRecentActivities() {
 
 // Upcoming Events
 export function useUpcomingEvents() {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: dashboardKeys.upcomingEvents(),
     queryFn: async () => {
       const response = await apiClient.getUpcomingEvents()
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch upcoming events')
+        throw new Error(response.message || t("dashboard.failed_fetch_events", "Failed to fetch upcoming events"))
       }
       return response.data || []
     },
@@ -129,12 +137,13 @@ export function useUpcomingEvents() {
 
 // Notifications
 export function useNotifications() {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: dashboardKeys.notifications(),
     queryFn: async () => {
       const response = await apiClient.getNotifications()
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch notifications')
+        throw new Error(response.message || t("notifications.failed_fetch", "Failed to fetch notifications"))
       }
       // The API returns { items: [...], total, unreadCount, ... } — extract the array.
       const data = response.data as any
@@ -152,6 +161,7 @@ export function useNotifications() {
  */
 export function useNotificationStream() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
 
   useEffect(() => {
     let es: EventSource | null = null
@@ -173,8 +183,8 @@ export function useNotificationStream() {
             : -1
           if (count > cachedUnread) {
             const newCount = count - Math.max(0, cachedUnread)
-            toast(`${newCount} new notification${newCount > 1 ? 's' : ''}`, {
-              description: 'Click the bell icon to view your notifications.',
+            toast(t("notifications.new_count", { defaultValue: "{{count}} new notification(s)", count: newCount }), {
+              description: t("notifications.click_bell", "Click the bell icon to view your notifications."),
             })
             queryClient.invalidateQueries({ queryKey: dashboardKeys.notifications() })
           }
@@ -200,18 +210,19 @@ export function useNotificationStream() {
       if (retryTimer) clearTimeout(retryTimer)
       es?.close()
     }
-  }, [queryClient])
+  }, [queryClient, t])
 }
 
 // Notification Mutations
 export function useMarkNotificationAsRead() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   
   return useMutation({
     mutationFn: async (notificationId: string) => {
       const response = await apiClient.markNotificationAsRead(notificationId)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to mark notification as read')
+        throw new Error(response.message || t("notifications.failed_mark_read", "Failed to mark notification as read"))
       }
       return response.data
     },
@@ -219,40 +230,42 @@ export function useMarkNotificationAsRead() {
       queryClient.invalidateQueries({ queryKey: dashboardKeys.notifications() })
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to mark notification as read')
+      toast.error(error.message || t("notifications.failed_mark_read", "Failed to mark notification as read"))
     },
   })
 }
 
 export function useDeleteNotification() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   
   return useMutation({
     mutationFn: async (notificationId: string) => {
       const response = await apiClient.deleteNotification(notificationId)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to delete notification')
+        throw new Error(response.message || t("notifications.failed_delete", "Failed to delete notification"))
       }
       return response.data
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: dashboardKeys.notifications() })
-      toast.success('Notification deleted successfully!')
+      toast.success(t("notifications.delete_success", "Notification deleted successfully!"))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to delete notification')
+      toast.error(error.message || t("notifications.failed_delete", "Failed to delete notification"))
     },
   })
 }
 
 export function useMarkAllNotificationsAsRead() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
 
   return useMutation({
     mutationFn: async () => {
       const response = await apiClient.markAllNotificationsAsRead()
       if (!response.success) {
-        throw new Error(response.message || 'Failed to mark all as read')
+        throw new Error(response.message || t("notifications.failed_mark_all_read", "Failed to mark all as read"))
       }
       return response.data
     },
@@ -260,7 +273,7 @@ export function useMarkAllNotificationsAsRead() {
       queryClient.invalidateQueries({ queryKey: dashboardKeys.notifications() })
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to mark all as read')
+      toast.error(error.message || t("notifications.failed_mark_all_read", "Failed to mark all as read"))
     },
   })
 }
@@ -268,44 +281,46 @@ export function useMarkAllNotificationsAsRead() {
 // Attendance Mutations
 export function useCheckIn() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   
   return useMutation({
     mutationFn: async (data: { location?: string; notes?: string }) => {
       const response = await apiClient.checkIn(data)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to check in')
+        throw new Error(response.message || t("attendance.failed_check_in", "Failed to check in"))
       }
       return response.data
     },
     onSuccess: () => {
       // Invalidate all dashboard queries to refresh data
       queryClient.invalidateQueries({ queryKey: dashboardKeys.all })
-      toast.success('Checked in successfully!')
+      toast.success(t("attendance.toast.check_in_success", "Checked in successfully!"))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to check in')
+      toast.error(error.message || t("attendance.failed_check_in", "Failed to check in"))
     },
   })
 }
 
 export function useCheckOut() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   
   return useMutation({
     mutationFn: async (data: { location?: string; notes?: string }) => {
       const response = await apiClient.checkOut(data)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to check out')
+        throw new Error(response.message || t("attendance.failed_check_out", "Failed to check out"))
       }
       return response.data
     },
     onSuccess: () => {
       // Invalidate all dashboard queries to refresh data
       queryClient.invalidateQueries({ queryKey: dashboardKeys.all })
-      toast.success('Checked out successfully!')
+      toast.success(t("attendance.toast.check_out_success", "Checked out successfully!"))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to check out')
+      toast.error(error.message || t("attendance.failed_check_out", "Failed to check out"))
     },
   })
 }
@@ -313,6 +328,7 @@ export function useCheckOut() {
 // Leave Request Mutations
 export function useCreateLeaveRequest() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   
   return useMutation({
     mutationFn: async (data: {
@@ -324,17 +340,17 @@ export function useCreateLeaveRequest() {
     }) => {
       const response = await apiClient.createLeaveRequest(data)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to create leave request')
+        throw new Error(response.message || t("leave.toast.create_failed", "Failed to create leave request"))
       }
       return response.data
     },
     onSuccess: () => {
       // Invalidate all dashboard queries to refresh data
       queryClient.invalidateQueries({ queryKey: dashboardKeys.all })
-      toast.success('Leave request created successfully!')
+      toast.success(t("leave.toast.create_success", "Leave request created successfully!"))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to create leave request')
+      toast.error(error.message || t("leave.toast.create_failed", "Failed to create leave request"))
     },
   })
 }
@@ -350,12 +366,13 @@ export function useInvalidateDashboard() {
 
 // My Tasks hook (tasks assigned to the current employee)
 export function useMyTasks(status?: string) {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: ['my-tasks', status],
     queryFn: async () => {
       const response = await apiClient.getMyTasks({ status, limit: 10 })
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch tasks')
+        throw new Error(response.message || t("tasks.failed_fetch", "Failed to fetch tasks"))
       }
       return (response.data as any[]) || []
     },
@@ -365,12 +382,13 @@ export function useMyTasks(status?: string) {
 
 // Upcoming public holidays hook
 export function useUpcomingHolidays(limit = 5) {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: ['upcoming-holidays', limit],
     queryFn: async () => {
       const response = await apiClient.getUpcomingHolidays(limit)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch upcoming holidays')
+        throw new Error(response.message || t("settings.holidays.failed_fetch", "Failed to fetch upcoming holidays"))
       }
       return (response.data as any[]) || []
     },

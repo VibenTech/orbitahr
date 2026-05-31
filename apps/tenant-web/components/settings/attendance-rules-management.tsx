@@ -36,13 +36,13 @@ interface AttendanceRulesManagementProps {
 }
 
 const DAYS_OF_WEEK = [
-  { id: 1, label: "Monday", short: "Mon", key: "monday" },
-  { id: 2, label: "Tuesday", short: "Tue", key: "tuesday" },
-  { id: 3, label: "Wednesday", short: "Wed", key: "wednesday" },
-  { id: 4, label: "Thursday", short: "Thu", key: "thursday" },
-  { id: 5, label: "Friday", short: "Fri", key: "friday" },
-  { id: 6, label: "Saturday", short: "Sat", key: "saturday" },
-  { id: 0, label: "Sunday", short: "Sun", key: "sunday" },
+  { id: 1, key: "monday" },
+  { id: 2, key: "tuesday" },
+  { id: 3, key: "wednesday" },
+  { id: 4, key: "thursday" },
+  { id: 5, key: "friday" },
+  { id: 6, key: "saturday" },
+  { id: 0, key: "sunday" },
 ]
 
 export function AttendanceRulesManagement({ attendanceRules, loading }: AttendanceRulesManagementProps) {
@@ -121,7 +121,7 @@ export function AttendanceRulesManagement({ attendanceRules, loading }: Attendan
       for (const field of timeFields) {
         const val = (formData as any)[field]
         if (val && !timeRegex.test(val)) {
-          toast.error(`Invalid format for ${field}. Please use HH:MM`)
+          toast.error(t('settings.attendance.error.invalid_time', { field }))
           return
         }
       }
@@ -143,7 +143,7 @@ export function AttendanceRulesManagement({ attendanceRules, loading }: Attendan
 
   const getCurrentLocation = () => {
     if (!navigator.geolocation) {
-      toast.error("Geolocation is not supported by your browser")
+      toast.error(t('settings.attendance.error.geolocation_not_supported'))
       return
     }
 
@@ -154,10 +154,10 @@ export function AttendanceRulesManagement({ attendanceRules, loading }: Attendan
           officeLatitude: position.coords.latitude,
           officeLongitude: position.coords.longitude,
         }))
-        toast.success("Current location captured!")
+        toast.success(t('settings.attendance.toast.location_captured'))
       },
       () => {
-        toast.error("Unable to retrieve your location")
+        toast.error(t('settings.attendance.error.location_failed'))
       }
     )
   }
@@ -328,13 +328,13 @@ export function AttendanceRulesManagement({ attendanceRules, loading }: Attendan
           <CardHeader className="bg-muted/10 border-b">
             <CardTitle className="text-base flex items-center gap-2 text-primary">
               <Calendar className="h-4 w-4" />
-              {t('settings.attendance.working_days') || "Work Schedule"}
+              {t('settings.attendance.working_days')}
             </CardTitle>
-            <CardDescription>{t('settings.attendance.working_days_desc') || "Define active working days and remote policy."}</CardDescription>
+            <CardDescription>{t('settings.attendance.working_days_desc')}</CardDescription>
           </CardHeader>
           <CardContent className="p-6 space-y-6">
             <div className="space-y-3">
-              <Label className="text-xs font-bold uppercase tracking-wider opacity-70">{t('settings.attendance.active_days') || "Active Working Days"}</Label>
+              <Label className="text-xs font-bold uppercase tracking-wider opacity-70">{t('settings.attendance.active_days')}</Label>
               <div className="flex flex-wrap gap-2">
                 {DAYS_OF_WEEK.map((day) => {
                   const isActive = formData.workingDays.includes(day.id)
@@ -359,11 +359,11 @@ export function AttendanceRulesManagement({ attendanceRules, loading }: Attendan
 
             <div className="grid grid-cols-2 gap-4">
                <div className="flex items-center justify-between p-3 rounded-lg border bg-muted/10">
-                  <Label className="text-xs font-bold uppercase">Weekends</Label>
+                  <Label className="text-xs font-bold uppercase">{t('settings.attendance.weekends')}</Label>
                   <Switch checked={formData.weekendWorking} onCheckedChange={(v) => setFormData(p => ({ ...p, weekendWorking: v }))} />
                </div>
                <div className="flex items-center justify-between p-3 rounded-lg border bg-muted/10">
-                  <Label className="text-xs font-bold uppercase">Holidays</Label>
+                  <Label className="text-xs font-bold uppercase">{t('settings.attendance.holidays')}</Label>
                   <Switch checked={formData.holidayWorking} onCheckedChange={(v) => setFormData(p => ({ ...p, holidayWorking: v }))} />
                </div>
             </div>
@@ -372,9 +372,9 @@ export function AttendanceRulesManagement({ attendanceRules, loading }: Attendan
               <div className="space-y-0.5">
                 <Label className="text-sm font-bold flex items-center gap-2 text-blue-700 dark:text-blue-400">
                   <Globe className="h-3.5 w-3.5" />
-                  {t('settings.attendance.remote_allowed') || "Remote Work Allowed"}
+                  {t('settings.attendance.remote_allowed')}
                 </Label>
-                <p className="text-xs text-muted-foreground text-blue-600/80 dark:text-blue-400/70">{t('settings.attendance.remote_allowed_desc') || "Allow check-ins from outside the office."}</p>
+                <p className="text-xs text-muted-foreground text-blue-600/80 dark:text-blue-400/70">{t('settings.attendance.remote_allowed_desc')}</p>
               </div>
               <Switch
                 checked={formData.remoteWorkAllowed}
@@ -389,13 +389,13 @@ export function AttendanceRulesManagement({ attendanceRules, loading }: Attendan
           <CardHeader className="bg-muted/10 border-b">
             <CardTitle className="text-base flex items-center gap-2 text-primary">
               <Coffee className="h-4 w-4" />
-              {t('settings.attendance.break_overtime') || "Break & Overtime"}
+              {t('settings.attendance.break_overtime')}
             </CardTitle>
-            <CardDescription>{t('settings.attendance.break_overtime_desc') || "Manage break duration and overtime triggers."}</CardDescription>
+            <CardDescription>{t('settings.attendance.break_overtime_desc')}</CardDescription>
           </CardHeader>
           <CardContent className="p-6 space-y-6">
             <div className="space-y-2">
-              <Label htmlFor="break-duration" className="text-xs font-bold uppercase">{t('settings.attendance.break_duration') || "Standard Break Duration"}</Label>
+              <Label htmlFor="break-duration" className="text-xs font-bold uppercase">{t('settings.attendance.break_duration')}</Label>
               <div className="flex items-center gap-3">
                 <Input
                   id="break-duration"
@@ -412,7 +412,7 @@ export function AttendanceRulesManagement({ attendanceRules, loading }: Attendan
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="overtime-threshold" className="text-xs font-bold uppercase">{t('settings.attendance.overtime_threshold') || "Overtime Trigger (Daily Hours)"}</Label>
+                <Label htmlFor="overtime-threshold" className="text-xs font-bold uppercase">{t('settings.attendance.overtime_threshold')}</Label>
                 <div className="flex items-center gap-3">
                   <Input
                     id="overtime-threshold"
@@ -427,7 +427,7 @@ export function AttendanceRulesManagement({ attendanceRules, loading }: Attendan
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="overtime-multiplier" className="text-xs font-bold uppercase">{t('settings.attendance.overtime_multiplier') || "Overtime Multiplier"}</Label>
+                <Label htmlFor="overtime-multiplier" className="text-xs font-bold uppercase">{t('settings.attendance.overtime_multiplier')}</Label>
                 <div className="flex items-center gap-3">
                   <Input
                     id="overtime-multiplier"
@@ -514,7 +514,7 @@ export function AttendanceRulesManagement({ attendanceRules, loading }: Attendan
                       <span className="text-xs text-muted-foreground font-medium">{t('settings.attendance.meters')}</span>
                     </div>
                     <p className="text-[10px] text-muted-foreground leading-relaxed">
-                       {t('settings.attendance.radius_help') || "Max allowed distance from office for check-in to be valid."}
+                       {t('settings.attendance.radius_help')}
                     </p>
                   </div>
                 </div>
@@ -528,22 +528,22 @@ export function AttendanceRulesManagement({ attendanceRules, loading }: Attendan
           <CardHeader className="bg-muted/10 border-b">
             <CardTitle className="text-base flex items-center gap-2 text-primary">
               <BellRing className="h-4 w-4" />
-              {t('settings.attendance.automation_notif') || "Notifications & Automation"}
+              {t('settings.attendance.automation_notif')}
             </CardTitle>
           </CardHeader>
           <CardContent className="p-6 space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                <div className="flex items-center justify-between p-4 rounded-xl border bg-muted/10">
                   <div className="space-y-0.5">
-                    <Label className="text-sm font-bold">Late Notifications</Label>
-                    <p className="text-[10px] text-muted-foreground">Alert HR when employees arrive late.</p>
+                    <Label className="text-sm font-bold">{t('settings.attendance.late_notifications')}</Label>
+                    <p className="text-[10px] text-muted-foreground">{t('settings.attendance.late_notifications_desc')}</p>
                   </div>
                   <Switch checked={formData.sendLateNotifications} onCheckedChange={(v) => setFormData(p => ({ ...p, sendLateNotifications: v }))} />
                </div>
                <div className="flex items-center justify-between p-4 rounded-xl border bg-muted/10">
                   <div className="space-y-0.5">
-                    <Label className="text-sm font-bold">Overtime Alerts</Label>
-                    <p className="text-[10px] text-muted-foreground">Notify managers of significant overtime.</p>
+                    <Label className="text-sm font-bold">{t('settings.attendance.overtime_alerts')}</Label>
+                    <p className="text-[10px] text-muted-foreground">{t('settings.attendance.overtime_alerts_desc')}</p>
                   </div>
                   <Switch checked={formData.sendOvertimeNotifications} onCheckedChange={(v) => setFormData(p => ({ ...p, sendOvertimeNotifications: v }))} />
                </div>

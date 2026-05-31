@@ -13,6 +13,7 @@ import {
 } from "@/lib/api"
 import { toast } from "sonner"
 import { useAuthStore } from "@/lib/stores/auth-store"
+import { useTranslation } from "react-i18next"
 
 // Query Keys
 export const settingsKeys = {
@@ -110,12 +111,13 @@ const invalidateDepartmentQueries = (queryClient: any) => {
 
 // Department Hooks
 export function useDepartments() {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: settingsKeys.departments(),
     queryFn: async () => {
       const response = await apiClient.getDepartments()
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch departments')
+        throw new Error(response.message || t('settings.toast.fetchDepartmentsError', 'Failed to fetch departments'))
       }
       return response.data || []
     },
@@ -125,75 +127,79 @@ export function useDepartments() {
 
 export function useCreateDepartment() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   
   return useMutation({
     mutationFn: async (departmentData: Omit<Department, 'id' | 'createdAt' | 'updatedAt' | 'manager' | '_count'>) => {
       const response = await apiClient.createDepartment(departmentData)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to create department')
+        throw new Error(response.message || t('settings.toast.createDepartmentError', 'Failed to create department'))
       }
       return response.data
     },
     onSuccess: () => {
       invalidateDepartmentQueries(queryClient)
-      toast.success('Department created successfully!')
+      toast.success(t('settings.toast.createDepartmentSuccess', 'Department created successfully!'))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to create department')
+      toast.error(error.message || t('settings.toast.createDepartmentError', 'Failed to create department'))
     },
   })
 }
 
 export function useUpdateDepartment() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   
   return useMutation({
     mutationFn: async ({ id, updates }: { id: string; updates: Partial<Omit<Department, 'id' | 'createdAt' | 'updatedAt' | 'manager' | '_count'>> }) => {
       const response = await apiClient.updateDepartment(id, updates)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to update department')
+        throw new Error(response.message || t('settings.toast.updateDepartmentError', 'Failed to update department'))
       }
       return response.data
     },
     onSuccess: () => {
       invalidateDepartmentQueries(queryClient)
-      toast.success('Department updated successfully!')
+      toast.success(t('settings.toast.updateDepartmentSuccess', 'Department updated successfully!'))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to update department')
+      toast.error(error.message || t('settings.toast.updateDepartmentError', 'Failed to update department'))
     },
   })
 }
 
 export function useDeleteDepartment() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   
   return useMutation({
     mutationFn: async (id: string) => {
       const response = await apiClient.deleteDepartment(id)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to delete department')
+        throw new Error(response.message || t('settings.toast.deleteDepartmentError', 'Failed to delete department'))
       }
       return response.data
     },
     onSuccess: () => {
       invalidateDepartmentQueries(queryClient)
-      toast.success('Department deleted successfully!')
+      toast.success(t('settings.toast.deleteDepartmentSuccess', 'Department deleted successfully!'))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to delete department')
+      toast.error(error.message || t('settings.toast.deleteDepartmentError', 'Failed to delete department'))
     },
   })
 }
 
 // Manager Hooks
 export function useManagers() {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: settingsKeys.managers(),
     queryFn: async () => {
       const response = await apiClient.getDepartmentManagers()
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch managers')
+        throw new Error(response.message || t('settings.toast.fetchManagersError', 'Failed to fetch managers'))
       }
       return response.data || []
     },
@@ -203,12 +209,13 @@ export function useManagers() {
 
 // Holiday Hooks
 export function useHolidays() {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: settingsKeys.holidays(),
     queryFn: async () => {
       const response = await apiClient.getHolidays()
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch holidays')
+        throw new Error(response.message || t('settings.toast.fetchHolidaysError', 'Failed to fetch holidays'))
       }
       return response.data || []
     },
@@ -218,75 +225,79 @@ export function useHolidays() {
 
 export function useCreateHoliday() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   
   return useMutation({
     mutationFn: async (holidayData: Omit<PublicHoliday, 'id' | 'createdAt' | 'updatedAt'>) => {
       const response = await apiClient.createHoliday(holidayData)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to create holiday')
+        throw new Error(response.message || t('settings.toast.createHolidayError', 'Failed to create holiday'))
       }
       return response.data
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: settingsKeys.holidays() })
-      toast.success('Holiday created successfully!')
+      toast.success(t('settings.toast.createHolidaySuccess', 'Holiday created successfully!'))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to create holiday')
+      toast.error(error.message || t('settings.toast.createHolidayError', 'Failed to create holiday'))
     },
   })
 }
 
 export function useUpdateHoliday() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   
   return useMutation({
     mutationFn: async ({ id, updates }: { id: string; updates: Partial<Omit<PublicHoliday, 'id' | 'createdAt' | 'updatedAt'>> }) => {
       const response = await apiClient.updateHoliday(id, updates)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to update holiday')
+        throw new Error(response.message || t('settings.toast.updateHolidayError', 'Failed to update holiday'))
       }
       return response.data
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: settingsKeys.holidays() })
-      toast.success('Holiday updated successfully!')
+      toast.success(t('settings.toast.updateHolidaySuccess', 'Holiday updated successfully!'))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to update holiday')
+      toast.error(error.message || t('settings.toast.updateHolidayError', 'Failed to update holiday'))
     },
   })
 }
 
 export function useDeleteHoliday() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   
   return useMutation({
     mutationFn: async (id: string) => {
       const response = await apiClient.deleteHoliday(id)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to delete holiday')
+        throw new Error(response.message || t('settings.toast.deleteHolidayError', 'Failed to delete holiday'))
       }
       return response.data
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: settingsKeys.holidays() })
-      toast.success('Holiday deleted successfully!')
+      toast.success(t('settings.toast.deleteHolidaySuccess', 'Holiday deleted successfully!'))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to delete holiday')
+      toast.error(error.message || t('settings.toast.deleteHolidayError', 'Failed to delete holiday'))
     },
   })
 }
 
 // Position Hooks
 export function usePositions() {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: settingsKeys.positions(),
     queryFn: async () => {
       const response = await apiClient.getPositions({ limit: 1000 })
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch positions')
+        throw new Error(response.message || t('settings.toast.fetchPositionsError', 'Failed to fetch positions'))
       }
       return response.data || []
     },
@@ -296,6 +307,7 @@ export function usePositions() {
 
 export function useCreatePosition() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
 
   return useMutation({
     mutationFn: async (positionData: {
@@ -308,18 +320,18 @@ export function useCreatePosition() {
     }) => {
       const response = await apiClient.createPosition(positionData)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to create position')
+        throw new Error(response.message || t('settings.toast.createPositionError', 'Failed to create position'))
       }
       return response.data
     },
     onSuccess: () => {
       invalidatePositionQueries(queryClient)
-      toast.success('Position created successfully!', {
-        description: 'Position data will be automatically updated in employee forms.'
+      toast.success(t('settings.toast.createPositionSuccess', 'Position created successfully!'), {
+        description: t('settings.toast.positionUpdateDescription', 'Position data will be automatically updated in employee forms.')
       })
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to create position')
+      toast.error(error.message || t('settings.toast.createPositionError', 'Failed to create position'))
     },
   })
 }
@@ -327,6 +339,7 @@ export function useCreatePosition() {
 export function useUpdatePosition() {
   const queryClient = useQueryClient()
   const refreshPermissions = useAuthStore((s) => s.refreshPermissions)
+  const { t } = useTranslation()
 
   return useMutation({
     mutationFn: async ({ id, updates }: {
@@ -343,54 +356,56 @@ export function useUpdatePosition() {
     }) => {
       const response = await apiClient.updatePosition(id, updates)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to update position')
+        throw new Error(response.message || t('settings.toast.updatePositionError', 'Failed to update position'))
       }
       return response.data
     },
     onSuccess: () => {
       invalidatePositionQueries(queryClient)
       refreshPermissions()
-      toast.success('Position updated successfully!', {
-        description: 'Position data will be automatically updated in employee forms.'
+      toast.success(t('settings.toast.updatePositionSuccess', 'Position updated successfully!'), {
+        description: t('settings.toast.positionUpdateDescription', 'Position data will be automatically updated in employee forms.')
       })
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to update position')
+      toast.error(error.message || t('settings.toast.updatePositionError', 'Failed to update position'))
     },
   })
 }
 
 export function useDeletePosition() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   
   return useMutation({
     mutationFn: async (id: string) => {
       const response = await apiClient.deletePosition(id)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to delete position')
+        throw new Error(response.message || t('settings.toast.deletePositionError', 'Failed to delete position'))
       }
       return response.data
     },
     onSuccess: () => {
       invalidatePositionQueries(queryClient)
-      toast.success('Position deleted successfully!', {
-        description: 'Position data will be automatically updated in employee forms.'
+      toast.success(t('settings.toast.deletePositionSuccess', 'Position deleted successfully!'), {
+        description: t('settings.toast.positionUpdateDescription', 'Position data will be automatically updated in employee forms.')
       })
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to delete position')
+      toast.error(error.message || t('settings.toast.deletePositionError', 'Failed to delete position'))
     },
   })
 }
 
 // Attendance Rules Hooks
 export function useAttendanceRules() {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: settingsKeys.attendanceRules(),
     queryFn: async () => {
       const response = await apiClient.getAttendanceRules()
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch attendance rules')
+        throw new Error(response.message || t('settings.toast.fetchAttendanceRulesError', 'Failed to fetch attendance rules'))
       }
       return response.data
     },
@@ -400,42 +415,44 @@ export function useAttendanceRules() {
 
 export function useUpdateAttendanceRules() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   
   return useMutation({
     mutationFn: async (rules: AttendanceRules) => {
       const response = await apiClient.updateAttendanceRules(rules)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to update attendance rules')
+        throw new Error(response.message || t('settings.toast.updateAttendanceRulesError', 'Failed to update attendance rules'))
       }
       return response.data
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: settingsKeys.attendanceRules() })
-      toast.success('Attendance rules updated successfully!')
+      toast.success(t('settings.toast.updateAttendanceRulesSuccess', 'Attendance rules updated successfully!'))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to update attendance rules')
+      toast.error(error.message || t('settings.toast.updateAttendanceRulesError', 'Failed to update attendance rules'))
     },
   })
 }
 
 export function useResetAttendanceRules() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
 
   return useMutation({
     mutationFn: async () => {
       const response = await apiClient.resetAttendanceRules()
       if (!response.success) {
-        throw new Error(response.message || 'Failed to reset attendance rules')
+        throw new Error(response.message || t('settings.toast.resetAttendanceRulesError', 'Failed to reset attendance rules'))
       }
       return response.data
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: settingsKeys.attendanceRules() })
-      toast.success('Attendance rules reset to defaults!')
+      toast.success(t('settings.toast.resetAttendanceRulesSuccess', 'Attendance rules reset to defaults!'))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to reset attendance rules')
+      toast.error(error.message || t('settings.toast.resetAttendanceRulesError', 'Failed to reset attendance rules'))
     },
   })
 }
@@ -443,11 +460,12 @@ export function useResetAttendanceRules() {
 // ── Roles & Permissions Hooks ──────────────────────────────────────────────
 
 export function useRoles() {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: settingsKeys.roles(),
     queryFn: async () => {
       const response = await apiClient.getRoles()
-      if (!response.success) throw new Error(response.message || 'Failed to fetch roles')
+      if (!response.success) throw new Error(response.message || t('settings.toast.fetchRolesError', 'Failed to fetch roles'))
       return response.data || []
     },
     staleTime: 5 * 60 * 1000,
@@ -455,11 +473,12 @@ export function useRoles() {
 }
 
 export function usePermissions() {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: settingsKeys.permissions(),
     queryFn: async () => {
       const response = await apiClient.getPermissions()
-      if (!response.success) throw new Error(response.message || 'Failed to fetch permissions')
+      if (!response.success) throw new Error(response.message || t('settings.toast.fetchPermissionsError', 'Failed to fetch permissions'))
       return response.data || []
     },
     staleTime: 30 * 60 * 1000,
@@ -468,35 +487,37 @@ export function usePermissions() {
 
 export function useCreateRole() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   return useMutation({
     mutationFn: async (data: { name: string; label: string; permissionIds: string[] }) => {
       const response = await apiClient.createRole(data)
-      if (!response.success) throw new Error(response.message || 'Failed to create role')
+      if (!response.success) throw new Error(response.message || t('settings.toast.createRoleError', 'Failed to create role'))
       return response.data
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: settingsKeys.roles() })
-      toast.success('Role created successfully!')
+      toast.success(t('settings.toast.createRoleSuccess', 'Role created successfully!'))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to create role')
+      toast.error(error.message || t('settings.toast.createRoleError', 'Failed to create role'))
     },
   })
 }
 
 export function useUpdateRole() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   return useMutation({
     mutationFn: async ({ id, label, version }: { id: string; label: string; version?: number }) => {
       const response = await apiClient.updateRole(id, { label, version } as any)
-      if (!response.success) throw new Error(response.message || 'Failed to update role')
+      if (!response.success) throw new Error(response.message || t('settings.toast.updateRoleError', 'Failed to update role'))
       return response.data
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: settingsKeys.roles() })
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to update role')
+      toast.error(error.message || t('settings.toast.updateRoleError', 'Failed to update role'))
     },
   })
 }
@@ -504,10 +525,11 @@ export function useUpdateRole() {
 export function useUpdateRolePermissions() {
   const queryClient = useQueryClient()
   const refreshPermissions = useAuthStore((s) => s.refreshPermissions)
+  const { t } = useTranslation()
   return useMutation({
     mutationFn: async ({ id, permissionIds }: { id: string; permissionIds: string[] }) => {
       const response = await apiClient.updateRolePermissions(id, permissionIds)
-      if (!response.success) throw new Error(response.message || 'Failed to update permissions')
+      if (!response.success) throw new Error(response.message || t('settings.toast.updatePermissionsError', 'Failed to update permissions'))
       return response.data as Role
     },
     onSuccess: () => {
@@ -515,25 +537,26 @@ export function useUpdateRolePermissions() {
       refreshPermissions()
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to save permissions')
+      toast.error(error.message || t('settings.toast.savePermissionsError', 'Failed to save permissions'))
     },
   })
 }
 
 export function useDeleteRole() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
   return useMutation({
     mutationFn: async (id: string) => {
       const response = await apiClient.deleteRole(id)
-      if (!response.success) throw new Error(response.message || 'Failed to delete role')
+      if (!response.success) throw new Error(response.message || t('settings.toast.deleteRoleError', 'Failed to delete role'))
       return response.data
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: settingsKeys.roles() })
-      toast.success('Role deleted successfully!')
+      toast.success(t('settings.toast.deleteRoleSuccess', 'Role deleted successfully!'))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to delete role')
+      toast.error(error.message || t('settings.toast.deleteRoleError', 'Failed to delete role'))
     },
   })
 }
@@ -541,12 +564,13 @@ export function useDeleteRole() {
 // ── Contract template hooks ───────────────────────────────────────────────────
 
 export function useContractTemplates() {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: settingsKeys.contractTemplates(),
     queryFn: async () => {
       const response = await apiClient.getContractTemplates()
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch contract templates')
+        throw new Error(response.message || t('settings.toast.fetchContractTemplatesError', 'Failed to fetch contract templates'))
       }
       return (response.data as ContractTemplate[]) || []
     },
@@ -556,63 +580,66 @@ export function useContractTemplates() {
 
 export function useCreateContractTemplate() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
 
   return useMutation({
     mutationFn: async (data: ContractTemplateInput) => {
       const response = await apiClient.createContractTemplate(data)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to create contract template')
+        throw new Error(response.message || t('settings.toast.createContractTemplateError', 'Failed to create contract template'))
       }
       return response.data as ContractTemplate
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: settingsKeys.contractTemplates() })
-      toast.success('Contract template created successfully!')
+      toast.success(t('settings.toast.createContractTemplateSuccess', 'Contract template created successfully!'))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to create contract template')
+      toast.error(error.message || t('settings.toast.createContractTemplateError', 'Failed to create contract template'))
     },
   })
 }
 
 export function useUpdateContractTemplate() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
 
   return useMutation({
     mutationFn: async ({ id, updates }: { id: string; updates: Partial<ContractTemplateInput> }) => {
       const response = await apiClient.updateContractTemplate(id, updates)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to update contract template')
+        throw new Error(response.message || t('settings.toast.updateContractTemplateError', 'Failed to update contract template'))
       }
       return response.data as ContractTemplate
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: settingsKeys.contractTemplates() })
-      toast.success('Contract template updated successfully!')
+      toast.success(t('settings.toast.updateContractTemplateSuccess', 'Contract template updated successfully!'))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to update contract template')
+      toast.error(error.message || t('settings.toast.updateContractTemplateError', 'Failed to update contract template'))
     },
   })
 }
 
 export function useDeleteContractTemplate() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
 
   return useMutation({
     mutationFn: async (id: string) => {
       const response = await apiClient.deleteContractTemplate(id)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to delete contract template')
+        throw new Error(response.message || t('settings.toast.deleteContractTemplateError', 'Failed to delete contract template'))
       }
       return response.data
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: settingsKeys.contractTemplates() })
-      toast.success('Contract template deleted successfully!')
+      toast.success(t('settings.toast.deleteContractTemplateSuccess', 'Contract template deleted successfully!'))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to delete contract template')
+      toast.error(error.message || t('settings.toast.deleteContractTemplateError', 'Failed to delete contract template'))
     },
   })
 }
@@ -620,12 +647,13 @@ export function useDeleteContractTemplate() {
 // ── Leave types & approval policy hooks ─────────────────────────────────────
 
 export function useLeaveTypes() {
+  const { t } = useTranslation()
   return useQuery({
     queryKey: settingsKeys.leaveTypes(),
     queryFn: async () => {
       const response = await apiClient.getLeaveTypesList()
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch leave types')
+        throw new Error(response.message || t('settings.toast.fetchLeaveTypesError', 'Failed to fetch leave types'))
       }
       const rows = (response.data as Record<string, unknown>[]) || []
       return rows.map(mapLeaveTypeFromApi)
@@ -636,27 +664,29 @@ export function useLeaveTypes() {
 
 export function useCreateLeaveType() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
 
   return useMutation({
     mutationFn: async (data: LeaveTypeSettingsInput) => {
       const response = await apiClient.createLeaveType(mapLeaveTypeToApi(data))
       if (!response.success) {
-        throw new Error(response.message || 'Failed to create leave type')
+        throw new Error(response.message || t('settings.toast.createLeaveTypeError', 'Failed to create leave type'))
       }
       return mapLeaveTypeFromApi((response.data ?? {}) as Record<string, unknown>)
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: settingsKeys.leaveTypes() })
-      toast.success('Leave type created successfully!')
+      toast.success(t('settings.toast.createLeaveTypeSuccess', 'Leave type created successfully!'))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to create leave type')
+      toast.error(error.message || t('settings.toast.createLeaveTypeError', 'Failed to create leave type'))
     },
   })
 }
 
 export function useUpdateLeaveType() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
 
   return useMutation({
     mutationFn: async ({ id, updates }: { id: string; updates: Partial<LeaveTypeSettingsInput> }) => {
@@ -667,58 +697,60 @@ export function useUpdateLeaveType() {
 
       const response = await apiClient.updateLeaveType(id, payload)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to update leave type')
+        throw new Error(response.message || t('settings.toast.updateLeaveTypeError', 'Failed to update leave type'))
       }
       return mapLeaveTypeFromApi((response.data ?? {}) as Record<string, unknown>)
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: settingsKeys.leaveTypes() })
-      toast.success('Leave type updated successfully!')
+      toast.success(t('settings.toast.updateLeaveTypeSuccess', 'Leave type updated successfully!'))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to update leave type')
+      toast.error(error.message || t('settings.toast.updateLeaveTypeError', 'Failed to update leave type'))
     },
   })
 }
 
 export function useDeleteLeaveType() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
 
   return useMutation({
     mutationFn: async (id: string) => {
       const response = await apiClient.deleteLeaveType(id)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to delete leave type')
+        throw new Error(response.message || t('settings.toast.deleteLeaveTypeError', 'Failed to delete leave type'))
       }
       return response.data
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: settingsKeys.leaveTypes() })
-      toast.success('Leave type deleted successfully!')
+      toast.success(t('settings.toast.deleteLeaveTypeSuccess', 'Leave type deleted successfully!'))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to delete leave type')
+      toast.error(error.message || t('settings.toast.deleteLeaveTypeError', 'Failed to delete leave type'))
     },
   })
 }
 
 export function useUpdateLeaveApprovalPolicy() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
 
   return useMutation({
     mutationFn: async (policy: LeaveApprovalPolicy) => {
       const response = await apiClient.updateLeaveApprovalPolicy(policy)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to update leave approval policy')
+        throw new Error(response.message || t('settings.toast.updateLeaveApprovalPolicyError', 'Failed to update leave approval policy'))
       }
       return response.data as LeaveApprovalPolicy
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: settingsKeys.leaveApprovalPolicy() })
-      toast.success('Leave approval policy updated successfully!')
+      toast.success(t('settings.toast.updateLeaveApprovalPolicySuccess', 'Leave approval policy updated successfully!'))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to update leave approval policy')
+      toast.error(error.message || t('settings.toast.updateLeaveApprovalPolicyError', 'Failed to update leave approval policy'))
     },
   })
 }

@@ -49,7 +49,7 @@ export function RolesManagement() {
 
     try {
       await updateMutation.mutateAsync({ id: editingRole.id, label: formData.label })
-      toast.success(t('settings.roles.toast.updated') || "Role updated")
+      toast.success(t('settings.roles.toast.updated'))
       setIsSheetOpen(false)
     } catch (err) {}
   }
@@ -62,7 +62,7 @@ export function RolesManagement() {
           <div className="relative mt-2">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder={t('settings.roles.search_placeholder') || "Search roles..."}
+              placeholder={t('settings.roles.search_placeholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9 h-9 sm:w-64"

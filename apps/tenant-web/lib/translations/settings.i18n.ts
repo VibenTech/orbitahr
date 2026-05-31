@@ -57,7 +57,9 @@ export const settingsI18n = {
           description: "Description",
         },
         placeholder: {
+          name: "e.g. Engineering",
           manager: "Select manager",
+          description: "Describe the department's role...",
         }
       },
       positions: {
@@ -71,6 +73,7 @@ export const settingsI18n = {
         add_title: "Create Position",
         add_description: "Define the role, department, and custom permissions for this title.",
         edit_title: "Edit Position",
+        edit_description: "Update position title, department and permissions.",
         label: {
           title: "Job Title *",
           department: "Department",
@@ -125,6 +128,7 @@ export const settingsI18n = {
           description: "Description",
           recurring: "Recurring holiday (repeats annually)",
           recurring_short: "Recurring holiday",
+          recurring_desc: "This holiday repeats every year on the same dates.",
         },
         placeholder: {
           name: "e.g. Independence Day",
@@ -200,6 +204,20 @@ export const settingsI18n = {
         std_hours: "Standard Day (Hours)",
         auto_absent: "Auto-Absent (Hours)",
         allowed: "Allowed",
+        weekends: "Weekends",
+        holidays: "Holidays",
+        late_notifications: "Late Notifications",
+        late_notifications_desc: "Alert HR when employees arrive late.",
+        overtime_alerts: "Overtime Alerts",
+        overtime_alerts_desc: "Notify managers of significant overtime.",
+        error: {
+          invalid_time: "Invalid format for {{field}}. Please use HH:MM",
+          geolocation_not_supported: "Geolocation is not supported by your browser",
+          location_failed: "Unable to retrieve your location",
+        },
+        toast: {
+          location_captured: "Current location captured!",
+        }
       },
       leave_types: {
         add_button: "Add Leave Type",
@@ -241,6 +259,10 @@ export const settingsI18n = {
         label: {
           name: "Template Name *",
           content: "Template Content",
+        },
+        placeholder: {
+          name: "e.g. Standard Employment Agreement",
+          category: "e.g. employment, contractor",
         },
         variables_help: "Tip: Use {{employee_name}}, {{job_title}}, {{salary}} etc. as placeholders to be filled during contract generation.",
       },
@@ -337,6 +359,7 @@ export const settingsI18n = {
         add_title: "Créer un poste",
         add_description: "Définir le titre, le département et les permissions personnalisées pour ce poste.",
         edit_title: "Modifier le poste",
+        edit_description: "Mettre à jour le titre du poste, le département et les permissions.",
         label: {
           title: "Titre du poste *",
           department: "Département",
@@ -506,6 +529,10 @@ export const settingsI18n = {
           name: "Nom du modèle *",
           content: "Contenu du modèle",
         },
+        placeholder: {
+          name: "ex: Modèle de contrat de travail standard",
+          category: "ex: emploi, contractant",
+        },
         variables_help: "Conseil : Utilisez {{employee_name}}, {{job_title}}, {{salary}} etc. comme espaces réservés à remplir lors de la génération du contrat.",
       },
       change_password: "Changer le mot de passe",
@@ -601,6 +628,7 @@ export const settingsI18n = {
         add_title: "Crear puesto",
         add_description: "Defina el título, el departamento y los permisos personalizados para este puesto.",
         edit_title: "Editar puesto",
+        edit_description: "Actualice el título del puesto, el departamento y los permisos.",
         label: {
           title: "Título del puesto *",
           department: "Departamento",
@@ -769,6 +797,10 @@ export const settingsI18n = {
         label: {
           name: "Nombre del modelo *",
           content: "Contenido del modelo",
+        },
+        placeholder: {
+          name: "ej. Contrato de trabajo estándar",
+          category: "ej. empleo, contratista",
         },
         variables_help: "Sugerencia: Use {{employee_name}}, {{job_title}}, {{salary}} etc. como marcadores de posición para completar durante la generación del contrato.",
       },

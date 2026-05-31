@@ -332,7 +332,7 @@ export function PositionManagement({ positions, departments, loading }: { positi
           <SheetHeader className="px-6 py-5 border-b">
             <SheetTitle>{editingPosition ? t('settings.positions.edit_title') : t('settings.positions.add_title')}</SheetTitle>
             <SheetDescription>
-              {editingPosition ? t('settings.departments.edit_description') : t('settings.positions.add_description')}
+              {editingPosition ? t('settings.positions.edit_description') : t('settings.positions.add_description')}
             </SheetDescription>
           </SheetHeader>
 

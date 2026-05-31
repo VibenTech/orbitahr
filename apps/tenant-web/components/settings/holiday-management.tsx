@@ -53,7 +53,7 @@ export function HolidayManagement({ holidays, loading }: HolidayManagementProps)
 
   const holidaySchema = z.object({
     name: requiredText(t('settings.holidays.label.name'), LIMITS.NAME),
-    description: optionalLongText(t('settings.holidays.label.description') || "Description", LIMITS.LONG),
+    description: optionalLongText(t('settings.holidays.label.description'), LIMITS.LONG),
   })
 
   const [formData, setFormData] = useState({
@@ -310,7 +310,7 @@ export function HolidayManagement({ holidays, loading }: HolidayManagementProps)
                       {t('settings.holidays.label.recurring')}
                     </Label>
                     <p className="text-xs text-muted-foreground">
-                      {t('settings.holidays.label.recurring_desc') || "This holiday repeats every year on the same dates."}
+                      {t('settings.holidays.label.recurring_desc')}
                     </p>
                   </div>
                   <Switch

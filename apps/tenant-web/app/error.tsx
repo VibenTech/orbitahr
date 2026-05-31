@@ -3,10 +3,13 @@
 import { useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { AlertTriangle, RefreshCw } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
-export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  const { t } = useTranslation()
+
   useEffect(() => {
-    console.error("[app error]", error)
+    console.error("[error boundary]", error)
   }, [error])
 
   return (
@@ -15,14 +18,14 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
         <AlertTriangle className="h-8 w-8 text-destructive" />
       </div>
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold">Something went wrong</h2>
+        <h2 className="text-lg font-semibold">{t("boundary.title", "Something went wrong")}</h2>
         <p className="text-sm text-muted-foreground max-w-sm">
-          An unexpected error occurred. Try refreshing — if it persists, contact support.
+          {t("boundary.description", "An unexpected error occurred. Try refreshing — if it persists, contact support.")}
         </p>
       </div>
       <Button onClick={reset} variant="outline" size="sm">
         <RefreshCw className="mr-2 h-4 w-4" />
-        Try again
+        {t("boundary.try_again", "Try again")}
       </Button>
     </div>
   )

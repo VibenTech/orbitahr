@@ -1,6 +1,7 @@
 "use client"
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { useTranslation } from 'react-i18next';
 import type { QueryClient } from "@tanstack/react-query"
 import type { UserRole } from "@/lib/role-utils"
 import { isUserRole } from "@/lib/role-utils"
@@ -60,12 +61,13 @@ function parseEmployeeRoleFilter(role: string | undefined): UserRole | undefined
 
 /** Full-tenant employee list for org-wide stats and unfiltered client-side paging (same cap as prior stats query). */
 export function useEmployeesRollup() {
+  const { t } = useTranslation();
   return useQuery({
     queryKey: employeeKeys.rollup(),
     queryFn: async () => {
       const response = await apiClient.getEmployees({ limit: 9999 })
       if (!response.success) {
-        throw new Error(response.message || "Failed to fetch employees")
+        throw new Error(response.message || t("employees.errors.fetch_failed", "Failed to fetch employees"))
       }
       return (response.data || []) as User[]
     },
@@ -84,6 +86,7 @@ export type EmployeesListPageBootstrap = {
  * (avoids duplicated refetch/markers versus separate rollup + departments hooks).
  */
 export function useEmployeesListPageBootstrap() {
+  const { t } = useTranslation();
   return useQuery({
     queryKey: employeeKeys.listPageBootstrap(),
     queryFn: async () => {
@@ -92,10 +95,10 @@ export function useEmployeesListPageBootstrap() {
         apiClient.getDepartments({ isActive: true }),
       ])
       if (!empRes.success) {
-        throw new Error(empRes.message || 'Failed to fetch employees')
+        throw new Error(empRes.message || t("employees.errors.fetch_failed", "Failed to fetch employees"))
       }
       if (!deptRes.success) {
-        throw new Error(deptRes.message || 'Failed to fetch departments')
+        throw new Error(deptRes.message || t("employees.errors.fetch_departments_failed", "Failed to fetch departments"))
       }
       return {
         employees: (empRes.data || []) as User[],
@@ -153,6 +156,7 @@ export function useEmployees(query: {
   status?: string
   manager?: string
 } = {}) {
+  const { t } = useTranslation();
   const cacheKey = sortedEmployeeFilters(query)
   const { status, department, role, ...rest } = query
   const roleFilter = parseEmployeeRoleFilter(role)
@@ -168,7 +172,7 @@ export function useEmployees(query: {
     queryFn: async () => {
       const response = await apiClient.getEmployees(apiQuery)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch employees')
+        throw new Error(response.message || t("employees.errors.fetch_failed", "Failed to fetch employees"))
       }
       return response.data || []
     },
@@ -189,6 +193,7 @@ export function useEmployeeList(
   } = {},
   options?: { enabled?: boolean },
 ) {
+  const { t } = useTranslation();
   const cacheKey = sortedEmployeeFilters(query)
   const { status, department, role, ...rest } = query
   const roleFilter = parseEmployeeRoleFilter(role)
@@ -205,7 +210,7 @@ export function useEmployeeList(
     queryFn: async () => {
       const response = await apiClient.getEmployees(apiQuery)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch employees')
+        throw new Error(response.message || t("employees.errors.fetch_failed", "Failed to fetch employees"))
       }
       return {
         employees: response.data || [],
@@ -220,12 +225,13 @@ export function useEmployeeList(
 
 // Team Members Query (for managers — fetches employees assigned to this manager)
 export function useTeamMembers(managerId: string) {
+  const { t } = useTranslation();
   return useQuery({
     queryKey: employeeKeys.team(managerId),
     queryFn: async () => {
       const response = await apiClient.getTeamMembers(managerId)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch team members')
+        throw new Error(response.message || t("employees.errors.fetch_team_failed", "Failed to fetch team members"))
       }
       return response.data || []
     },
@@ -236,12 +242,13 @@ export function useTeamMembers(managerId: string) {
 
 // Single Employee Query
 export function useEmployee(id: string) {
+  const { t } = useTranslation();
   return useQuery({
     queryKey: employeeKeys.detail(id),
     queryFn: async () => {
       const response = await apiClient.getEmployee(id)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch employee')
+        throw new Error(response.message || t("employees.errors.fetch_detail_failed", "Failed to fetch employee"))
       }
       return response.data
     },
@@ -252,12 +259,13 @@ export function useEmployee(id: string) {
 
 // Departments Query
 export function useEmployeeDepartments() {
+  const { t } = useTranslation();
   return useQuery({
     queryKey: employeeKeys.departments(),
     queryFn: async () => {
       const response = await apiClient.getDepartments({ isActive: true })
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch departments')
+        throw new Error(response.message || t("employees.errors.fetch_departments_failed", "Failed to fetch departments"))
       }
       return response.data || []
     },
@@ -267,12 +275,13 @@ export function useEmployeeDepartments() {
 
 // Positions Query
 export function useEmployeePositions() {
+  const { t } = useTranslation();
   return useQuery({
     queryKey: employeeKeys.positions(),
     queryFn: async () => {
       const response = await apiClient.getPositions()
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch positions')
+        throw new Error(response.message || t("employees.errors.fetch_positions_failed", "Failed to fetch positions"))
       }
       return response.data || []
     },
@@ -282,6 +291,7 @@ export function useEmployeePositions() {
 
 // Positions by Department Query
 export function useEmployeePositionsByDepartment(departmentId?: string) {
+  const { t } = useTranslation();
   return useQuery({
     queryKey: [...employeeKeys.positions(), 'byDepartment', departmentId],
     queryFn: async () => {
@@ -290,7 +300,7 @@ export function useEmployeePositionsByDepartment(departmentId?: string) {
         isActive: true 
       })
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch positions')
+        throw new Error(response.message || t("employees.errors.fetch_positions_failed", "Failed to fetch positions"))
       }
       return response.data || []
     },
@@ -301,12 +311,13 @@ export function useEmployeePositionsByDepartment(departmentId?: string) {
 
 // Managers Query
 export function useEmployeeManagers() {
+  const { t } = useTranslation();
   return useQuery({
     queryKey: employeeKeys.managers(),
     queryFn: async () => {
       const response = await apiClient.getDepartmentManagers()
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch managers')
+        throw new Error(response.message || t("employees.errors.fetch_managers_failed", "Failed to fetch managers"))
       }
       return response.data || []
     },
@@ -316,36 +327,38 @@ export function useEmployeeManagers() {
 
 // Create Employee Mutation
 export function useCreateEmployee() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient()
   
   return useMutation({
     mutationFn: async (employeeData: CreateEmployeeRequest) => {
       const response = await apiClient.createEmployee(employeeData)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to create employee')
+        throw new Error(response.message || t("employees.toast.error_create", "Failed to create employee"))
       }
       return response.data
     },
     onSuccess: () => {
       invalidateEmployeeRosterCaches(queryClient)
       queryClient.invalidateQueries({ queryKey: dashboardKeys.admin() })
-      toast.success('Employee created successfully!')
+      toast.success(t("employees.toast.success_create", "Employee created successfully!"))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to create employee')
+      toast.error(error.message || t("employees.toast.error_create", "Failed to create employee"))
     },
   })
 }
 
 // Update Employee Mutation
 export function useUpdateEmployee() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient()
   
   return useMutation({
     mutationFn: async ({ id, updates }: { id: string; updates: Partial<Omit<User, 'id' | 'createdAt' | 'updatedAt' | 'avatar' | 'department' | 'position'>> }) => {
       const response = await apiClient.updateEmployee(id, updates)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to update employee')
+        throw new Error(response.message || t("employees.toast.error_update", "Failed to update employee"))
       }
       return response.data
     },
@@ -355,23 +368,24 @@ export function useUpdateEmployee() {
       queryClient.invalidateQueries({ queryKey: employeeKeys.rollup() })
       // Invalidate specific employee detail
       queryClient.invalidateQueries({ queryKey: employeeKeys.detail(variables.id) })
-      toast.success('Employee updated successfully!')
+      toast.success(t("employees.toast.success_update", "Employee updated successfully!"))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to update employee')
+      toast.error(error.message || t("employees.toast.error_update", "Failed to update employee"))
     },
   })
 }
 
 // Delete Employee Mutation
 export function useDeleteEmployee() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient()
   
   return useMutation({
     mutationFn: async (id: string) => {
       const response = await apiClient.deleteEmployee(id)
       if (!response.success) {
-        throw new Error(response.message || 'Failed to delete employee')
+        throw new Error(response.message || t("employees.toast.error_delete", "Failed to delete employee"))
       }
       return response.data
     },
@@ -379,16 +393,17 @@ export function useDeleteEmployee() {
       // Invalidate all employee lists
       queryClient.invalidateQueries({ queryKey: employeeKeys.lists() })
       queryClient.invalidateQueries({ queryKey: employeeKeys.rollup() })
-      toast.success('Employee deleted successfully!')
+      toast.success(t("employees.toast.success_delete", "Employee deleted successfully!"))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to delete employee')
+      toast.error(error.message || t("employees.toast.error_delete", "Failed to delete employee"))
     },
   })
 }
 
 // Bulk Actions
 export function useBulkDeleteEmployees() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient()
   
   return useMutation({
@@ -399,7 +414,7 @@ export function useBulkDeleteEmployees() {
       
       const failed = results.filter(result => !result.success)
       if (failed.length > 0) {
-        throw new Error(`Failed to delete ${failed.length} employees`)
+        throw new Error(t("employees.errors.bulk_delete_failed", { count: failed.length, defaultValue: "Failed to delete {{count}} employees" }))
       }
       
       return results
@@ -408,16 +423,17 @@ export function useBulkDeleteEmployees() {
       // Invalidate all employee lists
       queryClient.invalidateQueries({ queryKey: employeeKeys.lists() })
       queryClient.invalidateQueries({ queryKey: employeeKeys.rollup() })
-      toast.success('Selected employees deleted successfully!')
+      toast.success(t("employees.toast.success_bulk_delete", "Selected employees deleted successfully!"))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to delete selected employees')
+      toast.error(error.message || t("employees.toast.error_bulk_delete", "Failed to delete selected employees"))
     },
   })
 }
 
 // Employee Status Update
 export function useUpdateEmployeeStatus() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient()
   
   return useMutation({
@@ -425,7 +441,7 @@ export function useUpdateEmployeeStatus() {
       const isActive = status === 'ACTIVE'
       const response = await apiClient.updateEmployee(id, { isActive })
       if (!response.success) {
-        throw new Error(response.message || 'Failed to update employee status')
+        throw new Error(response.message || t("employees.toast.error_status_update", "Failed to update employee status"))
       }
       return response.data
     },
@@ -435,23 +451,24 @@ export function useUpdateEmployeeStatus() {
       queryClient.invalidateQueries({ queryKey: employeeKeys.rollup() })
       // Invalidate specific employee detail
       queryClient.invalidateQueries({ queryKey: employeeKeys.detail(variables.id) })
-      toast.success(`Employee ${variables.status.toLowerCase()} successfully!`)
+      toast.success(t("employees.toast.success_status_update", { status: variables.status.toLowerCase(), defaultValue: "Employee {{status}} successfully!" }))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to update employee status')
+      toast.error(error.message || t("employees.toast.error_status_update", "Failed to update employee status"))
     },
   })
 }
 
 // Employee Role Update
 export function useUpdateEmployeeRole() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient()
   
   return useMutation({
     mutationFn: async ({ id, role }: { id: string; role: UserRole }) => {
       const response = await apiClient.updateEmployee(id, { role })
       if (!response.success) {
-        throw new Error(response.message || 'Failed to update employee role')
+        throw new Error(response.message || t("employees.toast.error_role_update", "Failed to update employee role"))
       }
       return response.data
     },
@@ -461,10 +478,10 @@ export function useUpdateEmployeeRole() {
       queryClient.invalidateQueries({ queryKey: employeeKeys.rollup() })
       // Invalidate specific employee detail
       queryClient.invalidateQueries({ queryKey: employeeKeys.detail(variables.id) })
-      toast.success(`Employee role updated to ${variables.role} successfully!`)
+      toast.success(t("employees.toast.success_role_update", { role: variables.role, defaultValue: "Employee role updated to {{role}} successfully!" }))
     },
     onError: (error: Error) => {
-      toast.error(error.message || 'Failed to update employee role')
+      toast.error(error.message || t("employees.toast.error_role_update", "Failed to update employee role"))
     },
   })
 }
@@ -480,12 +497,13 @@ export function useInvalidateEmployees() {
 
 // Search Employees
 export function useSearchEmployees(searchTerm: string) {
+  const { t } = useTranslation();
   return useQuery({
     queryKey: employeeKeys.list({ search: searchTerm }),
     queryFn: async () => {
       const response = await apiClient.getEmployees({ search: searchTerm })
       if (!response.success) {
-        throw new Error(response.message || 'Failed to search employees')
+        throw new Error(response.message || t("employees.errors.search_failed", "Failed to search employees"))
       }
       return response.data || []
     },
@@ -495,12 +513,13 @@ export function useSearchEmployees(searchTerm: string) {
 }
 
 export function useOrgChart() {
+  const { t } = useTranslation();
   return useQuery({
     queryKey: employeeKeys.orgChart(),
     queryFn: async () => {
       const response = await apiClient.request<any>('/api/employees/org-chart')
       if (!response.success) {
-        throw new Error(response.message || 'Failed to fetch org chart')
+        throw new Error(response.message || t("employees.errors.fetch_org_chart_failed", "Failed to fetch org chart"))
       }
       return response.data
     },
