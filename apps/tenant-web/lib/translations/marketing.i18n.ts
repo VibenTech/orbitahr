@@ -1,5 +1,4 @@
-/** Public marketing / legal page copy — merged into resources.public in i18n.ts */
-export const publicMarketingI18n = {
+export const marketingI18n = {
   en: {
     nav: {
       brand_alt: "WorkSyncPro",
@@ -93,7 +92,7 @@ export const publicMarketingI18n = {
       enterprise_description:
         "Looking for a custom solution for your large organization? Our enterprise team can help.",
       enterprise_button: "Contact Enterprise Sales",
-      faq_title: "Frequently Asked Questions",
+      faq_title: "Frequently About Questions",
       faq_subtitle: "Quick answers to common questions",
       faq_1_q: "How quickly can I get started?",
       faq_1_a:
@@ -339,6 +338,19 @@ export const publicMarketingI18n = {
       s12_email: "Email: legal@worksyncpro.com",
       s12_address: "Address: 123 Business St, Tech City, TC 12345",
     },
+    features: {
+      nav: { home: "Home", features: "Features", pricing: "Pricing", about: "About", contact: "Contact", login: "Login", getStarted: "Get Started" },
+      badge: "Complete Feature Set",
+      heroTitle: "Powerful Features for Modern HR",
+      heroSubtitle: "Discover all the tools you need to manage your workforce efficiently, from employee onboarding to project completion.",
+      employeeMgmt: { title: "Employee Management", subtitle: "Comprehensive employee lifecycle management with detailed profiles and organizational structure", profiles: "Employee Profiles", profilesDesc: "Complete employee records with personal details, job roles, and document management", orgChart: "Organizational Chart", orgChartDesc: "Visual hierarchy with reporting structures and department organization", roles: "Role Management", rolesDesc: "Flexible role-based permissions for Admin, Manager, HR, and Employee access" },
+      attendance: { title: "Attendance Management", subtitle: "Real-time attendance tracking with comprehensive reporting and calendar integration", checkin: "Real-time Check-in", checkinDesc: "Quick check-in/out system with location tracking and mobile support", calendar: "Calendar View", calendarDesc: "Monthly and weekly attendance views with leave management integration", export: "Export Reports", exportDesc: "Generate detailed attendance reports in multiple formats for payroll processing" },
+      payroll: { title: "Payroll Management", subtitle: "Automated payroll processing with flexible salary structures and compliance management", salary: "Salary Configuration", salaryDesc: "Flexible salary structures with allowances, deductions, and bonus management", automated: "Automated Processing", automatedDesc: "One-click payroll processing with attendance integration and tax calculations", payslip: "Payslip Generation", payslipDesc: "Professional payslips with detailed breakdowns and secure download options" },
+      projects: { title: "Project Management", subtitle: "ClickUp-inspired project organization with advanced task tracking and team collaboration", kanban: "Kanban Boards", kanbanDesc: "Visual task management with drag-and-drop functionality and custom workflows", timeline: "Timeline Views", timelineDesc: "Gantt charts and timeline visualization for project planning and tracking", collaboration: "Team Collaboration", collaborationDesc: "Member assignment, progress tracking, and deadline management with notifications" },
+      ctaTitle: "Experience All Features Today",
+      ctaSubtitle: "Start your free trial and discover how WorkSyncPro can transform your HR operations",
+      startTrial: "Start Free Trial",
+    },
   },
   fr: {
     nav: {
@@ -580,7 +592,7 @@ export const publicMarketingI18n = {
       s6_correction_text: "Demander la correction d'informations inexactes",
       s6_deletion_label: "Suppression :",
       s6_deletion_text: "Demander la suppression de vos informations personnelles",
-      s6_portability_label: "Portabilité :",
+      s6_portability_label: "Portability :",
       s6_portability_text: "Demander une copie de vos données dans un format portable",
       s6_objection_label: "Opposition :",
       s6_objection_text: "Vous opposer à certains usages de vos informations",
@@ -680,6 +692,19 @@ export const publicMarketingI18n = {
       s12_email: "E-mail : legal@worksyncpro.com",
       s12_address: "Adresse : 123 Business St, Tech City, TC 12345",
     },
+    features: {
+      nav: { home: "Accueil", features: "Fonctionnalités", pricing: "Tarifs", about: "À propos", contact: "Contact", login: "Connexion", getStarted: "Commencer" },
+      badge: "Ensemble complet de fonctionnalités",
+      heroTitle: "Des fonctionnalités puissantes pour les RH modernes",
+      heroSubtitle: "Découvrez tous les outils pour gérer efficacement vos effectifs, de l'intégration à la fin de projet.",
+      employeeMgmt: { title: "Gestion des employés", subtitle: "Gestion complète du cycle de vie avec profils détaillés et structure organisationnelle", profiles: "Profils employés", profilesDesc: "Dossiers complets avec détails personnels, rôles et documents", orgChart: "Organigramme", orgChartDesc: "Hiérarchie visuelle avec structures de reporting", roles: "Gestion des rôles", rolesDesc: "Permissions flexibles pour Admin, Manager, RH et Employé" },
+      attendance: { title: "Gestion des présences", subtitle: "Suivi en temps réel avec rapports et calendrier", checkin: "Pointage en temps réel", checkinDesc: "Système rapide avec géolocalisation et mobile", calendar: "Vue calendrier", calendarDesc: "Vues mensuelles/hebdomadaires avec congés", export: "Exporter les rapports", exportDesc: "Rapports détaillés pour la paie" },
+      payroll: { title: "Gestion de la paie", subtitle: "Traitement automatisé avec structures salariales flexibles", salary: "Configuration salariale", salaryDesc: "Structures avec indemnités et primes", automated: "Traitement automatisé", automatedDesc: "Paie en un clic avec présences et taxes", payslip: "Bulletins de paie", payslipDesc: "Bulletins professionnels avec téléchargement sécurisé" },
+      projects: { title: "Gestion de projet", subtitle: "Organisation inspirée de ClickUp avec suivi avancé", kanban: "Tableaux Kanban", kanbanDesc: "Gestion visuelle par glisser-déposer", timeline: "Vues chronologiques", timelineDesc: "Diagrammes de Gantt et planification", collaboration: "Collaboration d'équipe", collaborationDesc: "Affectations, suivi et échéances avec notifications" },
+      ctaTitle: "Découvrez toutes les fonctionnalités",
+      ctaSubtitle: "Essai gratuit et transformez vos opérations RH",
+      startTrial: "Essai gratuit",
+    },
   },
   es: {
     nav: {
@@ -723,14 +748,14 @@ export const publicMarketingI18n = {
       values_subtitle: "Los principios que guían todo lo que hacemos",
       value_people_title: "Las personas primero",
       value_people_description:
-        "Priorizamos las conexiones humanas y creemos que la tecnología debe enriquecer, no reemplazar, las relaciones laborales.",
+        "Priorizamos las conexiones humanas y creemos que la tecnología debe enriquecer, not reemplazar, las relaciones laborales.",
       value_innovation_title: "Innovación",
       value_innovation_description:
         "Superamos límites para ofrecer soluciones de vanguardia que resuelven desafíos reales de RRHH.",
       value_integrity_title: "Integridad",
       value_integrity_description:
         "Actuamos con transparencia, honestidad y ética en todas nuestras relaciones comerciales.",
-      value_excellence_title: "Excelencia",
+      value_excellence_title: "Excellence",
       value_excellence_description:
         "Buscamos la excelencia en cada aspecto de la plataforma, desde la experiencia de usuario hasta el soporte.",
       cta_title: "Únete a nuestra misión",
@@ -928,11 +953,11 @@ export const publicMarketingI18n = {
       s6_withdrawal_label: "Retiro:",
       s6_withdrawal_text: "Retirar el consentimiento cuando corresponda",
       s6_footer:
-        'Para ejercer estos derechos, contáctanos usando la información de la sección "Contáctanos".',
+        'To exercise these rights, please contact us using the information provided in the "Contact Us" section.',
       s7_title: "7. Cookies y tecnologías de seguimiento",
       s7_intro:
         "Usamos cookies y tecnologías similares para mejorar tu experiencia y analizar patrones de uso. Puedes controlar las cookies en tu navegador, pero desactivarlas puede afectar funcionalidades.",
-      s7_types_heading: "Tipos de cookies que usamos:",
+      s7_types_heading: "Types de cookies que usamos:",
       s7_essential_label: "Cookies esenciales:",
       s7_essential_text: "Necesarias para la funcionalidad básica",
       s7_analytics_label: "Cookies analíticas:",
@@ -986,7 +1011,7 @@ export const publicMarketingI18n = {
       s4_title: "4. Política de uso aceptable",
       s4_intro: "Aceptas no usar el Servicio para:",
       s4_item_1: "Violar leyes o regulaciones aplicables",
-      s4_item_2: "Transmitir o almacenar contenido ilegal, dañino, amenazante, abusivo o difamatorio",
+      s4_item_2: "Transmitir o almacenar contenido ilegal, dañino, amenazante, abusivo o diffamatorio",
       s4_item_3: "Intentar acceder sin autorización a cualquier parte del Servicio",
       s4_item_4: "Interferir o interrumpir el Servicio o servidores conectados",
       s4_item_5: "Usar el Servicio con fines comerciales sin nuestro consentimiento escrito",
@@ -1021,5 +1046,18 @@ export const publicMarketingI18n = {
       s12_email: "Correo: legal@worksyncpro.com",
       s12_address: "Dirección: 123 Business St, Tech City, TC 12345",
     },
+    features: {
+      nav: { home: "Inicio", features: "Funciones", pricing: "Precios", about: "Acerca de", contact: "Contacto", login: "Iniciar sesión", getStarted: "Comenzar" },
+      badge: "Conjunto completo de funciones",
+      heroTitle: "Funciones potentes para RRHH modernos",
+      heroSubtitle: "Descubre todas las herramientas para gestionar tu plantilla, desde la incorporación hasta la finalización de proyectos.",
+      employeeMgmt: { title: "Gestión de empleados", subtitle: "Ciclo de vida completo con perfiles y estructura organizativa", profiles: "Perfiles de empleados", profilesDesc: "Registros completos con datos personales y documentos", orgChart: "Organigrama", orgChartDesc: "Jerarquía visual con estructuras de reporte", roles: "Gestión de roles", rolesDesc: "Permisos flexibles para Admin, Manager, RRHH y Empleado" },
+      attendance: { title: "Gestión de asistencia", subtitle: "Seguimiento en tiempo real con informes y calendario", checkin: "Registro en tiempo real", checkinDesc: "Sistema rápido con ubicación y móvil", calendar: "Vista de calendario", calendarDesc: "Vistas mensuales/semanales con permisos", export: "Exportar informes", exportDesc: "Informes detallados para nómina" },
+      payroll: { title: "Gestión de nómina", subtitle: "Procesamiento automatizado con estructuras salariales flexibles", salary: "Configuración salarial", salaryDesc: "Estructuras con asignaciones y bonificaciones", automated: "Procesamiento automático", automatedDesc: "Nómina en un clic con asistencia e impuestos", payslip: "Generación de recibos", payslipDesc: "Recibos profesionales con descarga segura" },
+      projects: { title: "Gestión de proyectos", subtitle: "Organización inspirada en ClickUp con seguimiento avanzado", kanban: "Tableros Kanban", kanbanDesc: "Gestión visual con arrastrar y soltar", timeline: "Vistas de cronograma", timelineDesc: "Diagrammes de Gantt y planificación", collaboration: "Colaboración en equipo", collaborationDesc: "Asignaciones, progreso y plazos con notificaciones" },
+      ctaTitle: "Prueba todas las funciones hoy",
+      ctaSubtitle: "Empieza tu prueba gratuita y transforma tus operaciones de RRHH",
+      startTrial: "Prueba gratuita",
+    },
   },
-} as const
+} as const;
