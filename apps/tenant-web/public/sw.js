@@ -1,4 +1,4 @@
-const CACHE = 'wsp-shell-v2';
+const CACHE = 'wsp-shell-v3';
 const OFFLINE_URL = '/offline';
 
 self.addEventListener('install', (event) => {
@@ -23,20 +23,18 @@ self.addEventListener('fetch', (event) => {
 
   if (request.method !== 'GET' || url.origin !== location.origin) return;
 
-  // Static Next.js bundles: cache-first
+  // Static Next.js bundles: network-first so deploys/HMR never serve stale chunks
   if (url.pathname.startsWith('/_next/static/')) {
     event.respondWith(
-      caches.match(request).then(
-        (cached) =>
-          cached ??
-          fetch(request).then((res) => {
-            if (res.ok) {
-              const clone = res.clone();
-              caches.open(CACHE).then((c) => c.put(request, clone));
-            }
-            return res;
-          })
-      )
+      fetch(request)
+        .then((res) => {
+          if (res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE).then((c) => c.put(request, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(request))
     );
     return;
   }

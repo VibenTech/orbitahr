@@ -3,6 +3,7 @@
 import * as React from "react"
 import { format } from "date-fns"
 import { CalendarIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -29,13 +30,15 @@ export function DatePickerField({
   id,
   value,
   onChange,
-  placeholder = "Select date",
+  placeholder,
   disabled,
   className,
   fromDate,
   toDate,
 }: DatePickerFieldProps) {
+  const { t } = useTranslation()
   const [open, setOpen] = React.useState(false)
+  const displayPlaceholder = placeholder || t("common.select_date", "Select date")
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -52,7 +55,7 @@ export function DatePickerField({
           )}
         >
           <span className="min-w-0 truncate">
-            {value ? format(value, "PPP") : placeholder}
+            {value ? format(value, "PPP") : displayPlaceholder}
           </span>
           <CalendarIcon className="h-4 w-4 shrink-0 opacity-70" aria-hidden />
         </Button>

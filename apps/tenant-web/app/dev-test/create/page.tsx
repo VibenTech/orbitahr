@@ -119,7 +119,7 @@ export default function CreateTestPage() {
       })
 
       if (!testResponse.ok) {
-        throw new Error('Failed to create test')
+        throw new Error(t("devTest.create.error_create_test", "Failed to create test"))
       }
 
       const test = await testResponse.json()
@@ -146,7 +146,7 @@ export default function CreateTestPage() {
         })
 
         if (!questionResponse.ok) {
-          throw new Error('Failed to add question')
+          throw new Error(t("devTest.create.error_add_question", "Failed to add question"))
         }
       }
 

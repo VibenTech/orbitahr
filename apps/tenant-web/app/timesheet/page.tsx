@@ -121,295 +121,37 @@ function formatFull(date: Date): string {
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
 }
 
-const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-const DAY_FULL  = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-
-/** Return an array of the 7 Date objects for the week starting on `monday`. */
-function getWeekDays(monday: Date): Date[] {
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(monday)
-    d.setDate(monday.getDate() + i)
-    return d
-  })
-}
-
-// ── Skeleton ───────────────────────────────────────────────────────────────────
-
-function TimesheetSkeleton() {
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-9 w-32" />
-      </div>
-      {/* Week grid skeleton */}
-      <Card>
-        <CardContent className="p-4">
-          <div className="grid grid-cols-7 gap-2">
-            {Array.from({ length: 7 }, (_, i) => (
-              <div key={i} className="flex flex-col items-center gap-2">
-                <Skeleton className="h-4 w-8" />
-                <Skeleton className="h-16 w-full rounded-lg" />
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-      {/* Summary skeleton */}
-      <Card>
-        <CardContent className="p-4 space-y-3">
-          {Array.from({ length: 3 }, (_, i) => (
-            <div key={i} className="flex items-center gap-3">
-              <Skeleton className="h-10 w-10 rounded-full" />
-              <div className="flex-1 space-y-1">
-                <Skeleton className="h-4 w-40" />
-                <Skeleton className="h-3 w-24" />
-              </div>
-              <Skeleton className="h-4 w-12" />
-            </div>
-          ))}
-        </CardContent>
-      </Card>
-    </div>
-  )
-}
-
-// ── Log Time Dialog ────────────────────────────────────────────────────────────
-
-interface LogTimeDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  tasks: AssignedTask[]
-  /** Pre-filled date ("YYYY-MM-DD"). */
-  initialDate?: string
-  /** If set, we're editing an existing entry. */
-  editingEntry?: TimeEntry | null
-  onSuccess: () => void
-}
-
-function LogTimeDialog({
-  open,
-  onOpenChange,
-  tasks,
-  initialDate,
-  editingEntry,
-  onSuccess,
-}: LogTimeDialogProps) {
-  const { t } = useTranslation()
-  const [taskId, setTaskId] = useState(editingEntry?.taskId ?? "")
-  const [date, setDate] = useState(editingEntry?.date ?? initialDate ?? toISODate(new Date()))
-  const [hours, setHours] = useState<string>(editingEntry ? String(editingEntry.hours) : "1")
-  const [description, setDescription] = useState(editingEntry?.description ?? "")
-  const [submitting, setSubmitting] = useState(false)
-
-  // Re-initialise when the dialog opens
-  const resetForm = (entry?: TimeEntry | null, preDate?: string) => {
-    setTaskId(entry?.taskId ?? "")
-    setDate(entry?.date ?? preDate ?? toISODate(new Date()))
-    setHours(entry ? String(entry.hours) : "1")
-    setDescription(entry?.description ?? "")
-  }
-
-  // Keep state in sync when `editingEntry` / `initialDate` change
-  useMemo(() => {
-    if (open) resetForm(editingEntry, initialDate)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, editingEntry, initialDate])
-
-  const isEditing = !!editingEntry
-
-  const handleSubmit = async () => {
-    const form = {
-      taskId: isEditing ? (editingEntry?.taskId ?? "fixed") : taskId,
-      date: isEditing ? (editingEntry?.date ?? "fixed") : date,
-      hours,
-      description: description.trim() || undefined,
-    }
-
-    const check = validateForm(logTimeSchema, form)
-    if (!check.success) {
-      toast.error(check.firstError)
-      return
-    }
-
-    const h = parseFloat(hours)
-
-    setSubmitting(true)
-    try {
-      if (isEditing) {
-        const res = await apiClient.updateTimeEntry(editingEntry!.id, {
-          hours: h,
-          description: description.trim() || undefined,
-        })
-        if (!res.success) throw new Error(res.message || t("timesheet.updateFailed"))
-        toast.success(t("timesheet.updated"))
-      } else {
-        const res = await apiClient.logTime({
-          taskId,
-          date,
-          hours: h,
-          description: description.trim() || undefined,
-        })
-        if (!res.success) throw new Error(res.message || t("timesheet.logFailed"))
-        toast.success(t("timesheet.logged"))
-      }
-      onSuccess()
-      onOpenChange(false)
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Something went wrong")
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={(v) => { if (!submitting) onOpenChange(v) }}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{isEditing ? t("timesheet.editTitle") : t("timesheet.logTitle")}</DialogTitle>
-          <DialogDescription>
-            {isEditing ? t("timesheet.editDesc") : t("timesheet.logDesc")}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="task-select">{t("timesheet.task")}</Label>
-            <Select
-              value={taskId}
-              onValueChange={setTaskId}
-              disabled={isEditing}
-            >
-              <SelectTrigger id="task-select">
-                <SelectValue placeholder={t("timesheet.selectTask")} />
-              </SelectTrigger>
-              <SelectContent>
-                {tasks.filter(t => !t.lockedForBilling).length === 0 && (
-                  <SelectItem value="__none__" disabled>
-                    {t("timesheet.noTasks")}
-                  </SelectItem>
-                )}
-                {tasks.filter(t => !t.lockedForBilling).map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    {t.project.name} — {t.title}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Date — read-only when clicking a specific day cell */}
-          <div className="space-y-1.5">
-            <Label htmlFor="log-date">{t("timesheet.date")}</Label>
-            <Input
-              id="log-date"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              disabled={isEditing}
-            />
-          </div>
-
-          {/* Hours */}
-          <div className="space-y-1.5">
-            <Label htmlFor="log-hours">{t("timesheet.hours")}</Label>
-            <Input
-              id="log-hours"
-              type="number"
-              step={0.25}
-              min={0.25}
-              max={24}
-              value={hours}
-              onChange={(e) => setHours(e.target.value)}
-              placeholder={t("timesheet.hoursPlaceholder")}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="log-desc">{t("common.description")} <span className="text-muted-foreground">{t("timesheet.descOptional")}</span></Label>
-            <Textarea
-              id="log-desc"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder={t("timesheet.descPlaceholder")}
-              rows={3}
-              className="resize-none"
-            />
-          </div>
-
-          <div className="flex gap-3 pt-1">
-            <Button
-              variant="outline"
-              className="flex-1"
-              onClick={() => onOpenChange(false)}
-              disabled={submitting}
-            >
-              {t("common.cancel")}
-            </Button>
-            <Button
-              className="flex-1"
-              onClick={handleSubmit}
-              disabled={submitting}
-            >
-              {submitting ? t("timesheet.saving") : isEditing ? t("timesheet.saveChanges") : t("timesheet.logTime")}
-            </Button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-// ── Weekly bar chart ───────────────────────────────────────────────────────────
-
-function WeeklyBarChart({ data }: { data: { day: string; hours: number; isToday: boolean }[] }) {
-  const { t } = useTranslation()
-  return (
-    <ResponsiveContainer width="100%" height={80}>
-      <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: 4 }} barSize={20}>
-        <XAxis
-          dataKey="day"
-          tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
-          axisLine={false}
-          tickLine={false}
-        />
-        <Tooltip
-          cursor={{ fill: "hsl(var(--muted)/0.3)" }}
-          content={({ active, payload, label }) => {
-            if (!active || !payload?.length) return null
-            return (
-              <div className="rounded-lg border bg-popover/95 px-3 py-2 text-xs shadow-lg">
-                <p className="font-semibold mb-0.5">{label}</p>
-                <p className="text-muted-foreground">{t("timesheet.hoursLogged", { value: payload[0]?.value })}</p>
-              </div>
-            )
-          }}
-        />
-        <Bar dataKey="hours" radius={[3, 3, 0, 0]}>
-          {data.map((entry, i) => (
-            <Cell
-              key={i}
-              fill={
-                entry.isToday
-                  ? "hsl(var(--primary))"
-                  : entry.hours > 0
-                  ? "hsl(var(--primary)/0.55)"
-                  : "hsl(var(--muted)/0.5)"
-              }
-            />
-          ))}
-        </Bar>
-      </BarChart>
-    </ResponsiveContainer>
-  )
-}
-
-// ── Main content ───────────────────────────────────────────────────────────────
-
 function TimesheetContent() {
-  const { t } = useTranslation()
+  const { t, i18n: i18nInstance } = useTranslation()
   const _user = useUser()
   const queryClient = useQueryClient()
+
+  const DAY_NAMES = [
+    t("common.mon", "Mon"),
+    t("common.tue", "Tue"),
+    t("common.wed", "Wed"),
+    t("common.thu", "Thu"),
+    t("common.fri", "Fri"),
+    t("common.sat", "Sat"),
+    t("common.sun", "Sun")
+  ]
+  const DAY_FULL = [
+    t("common.monday", "Monday"),
+    t("common.tuesday", "Tuesday"),
+    t("common.wednesday", "Wednesday"),
+    t("common.thursday", "Thursday"),
+    t("common.friday", "Friday"),
+    t("common.saturday", "Saturday"),
+    t("common.sunday", "Sunday")
+  ]
+
+  const formatShort = (date: Date): string => {
+    return date.toLocaleDateString(i18nInstance.language, { month: "short", day: "numeric" })
+  }
+
+  const formatFull = (date: Date): string => {
+    return date.toLocaleDateString(i18nInstance.language, { month: "short", day: "numeric", year: "numeric" })
+  }
 
   // Week navigation state — starts on the current Monday
   const [weekStart, setWeekStart] = useState<string>(() =>

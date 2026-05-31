@@ -52,8 +52,16 @@ const SYSTEM_STATUS_BADGE: Record<string, string> = {
 }
 
 // Synthetic 7-day sparkline: uses real headcount + today's check-ins; other days are illustrative weights.
-function buildAttendanceSeries(todayCount: number, totalEmployees: number) {
-  const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+function buildAttendanceSeries(todayCount: number, totalEmployees: number, t: any) {
+  const days = [
+    t("common.mon", "Mon"),
+    t("common.tue", "Tue"),
+    t("common.wed", "Wed"),
+    t("common.thu", "Thu"),
+    t("common.fri", "Fri"),
+    t("common.sat", "Sat"),
+    t("common.sun", "Sun")
+  ]
   const today = new Date().getDay() // 0=Sun … 6=Sat
   const todayIndex = today === 0 ? 6 : today - 1 // Mon=0 … Sun=6 (matches `days`)
   const weights = [0.9, 0.92, 0.88, 0.95, 0.85, 0.35, 0.2]
@@ -84,8 +92,8 @@ export function AdminDashboard() {
   const recentActivities = dashboardData?.recentActivities || []
   const attendanceRate = Math.round(((stats.todayAttendance ?? 0) / Math.max(stats.totalEmployees ?? 1, 1)) * 100)
   const attendanceSeries = useMemo(
-    () => buildAttendanceSeries(stats.todayAttendance ?? 0, stats.totalEmployees ?? 0),
-    [stats.todayAttendance, stats.totalEmployees],
+    () => buildAttendanceSeries(stats.todayAttendance ?? 0, stats.totalEmployees ?? 0, t),
+    [stats.todayAttendance, stats.totalEmployees, t],
   )
 
   if (!user) return null

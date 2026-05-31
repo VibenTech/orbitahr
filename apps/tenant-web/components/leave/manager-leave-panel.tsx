@@ -480,10 +480,10 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
                               {request.employee?.firstName || 'Unknown'} {request.employee?.lastName || 'User'}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {request.employee?.position?.title || 'No position'} • {request.employee?.department?.name || 'No department'}
+                              {request.employee?.position?.title || t('common.no_position', 'No position')} • {request.employee?.department?.name || t('common.no_department', 'No department')}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {getLeaveTypeBadge(request.leaveType)} • {(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} days
+                              {getLeaveTypeBadge(request.leaveType)} • {(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} {t('common.days', 'days')}
                             </div>
                             <div className="text-sm">
                               {formatDate(request.startDate)} - {formatDate(request.endDate)}
@@ -519,9 +519,9 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
                               </DialogTrigger>
                               <DialogContent>
                                 <DialogHeader>
-                                  <DialogTitle>Reject Leave Request</DialogTitle>
+                                  <DialogTitle>{t('leave.dialog.reject_title', 'Reject Leave Request')}</DialogTitle>
                                   <DialogDescription>
-                                    Provide a reason for rejecting {selectedRequest?.employee.firstName} {selectedRequest?.employee.lastName}'s leave request.
+                                    {t('leave.dialog.reject_desc', { name: `${selectedRequest?.employee.firstName} ${selectedRequest?.employee.lastName}`, defaultValue: "Provide a reason for rejecting the leave request." })}
                                   </DialogDescription>
                                 </DialogHeader>
                                 <div className="space-y-4">
@@ -535,7 +535,7 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
                                   </div>
                                   <div className="flex justify-end gap-2">
                                     <Button variant="outline" onClick={() => setRejectionReason("")}>
-                                      Cancel
+                                      {t('common.cancel')}
                                     </Button>
                                     <Button
                                       variant="destructive"
@@ -545,10 +545,10 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
                                       {rejectLeaveRequestMutation.isPending ? (
                                         <>
                                           <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                                          Rejecting...
+                                          {t('common.rejecting', 'Rejecting...')}
                                         </>
                                       ) : (
-                                        'Reject Request'
+                                        t('leave.panel.shared.reject_request', 'Reject Request')
                                       )}
                                     </Button>
                                   </div>
@@ -572,7 +572,7 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
             <CardHeader>
               <CardTitle>{t('leave.panel.shared.all_requests')}</CardTitle>
               <CardDescription>
-                {isLoading ? 'Loading team requests...' : `${filteredRequests.length} requests found`}
+                {isLoading ? t('common.loading') : t('leave.panel.shared.requests_found', { count: filteredRequests.length, defaultValue: `${filteredRequests.length} requests found` })}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -581,7 +581,7 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
               ) : filteredRequests.length === 0 ? (
                 <div className="text-center py-8">
                   <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No team requests found</h3>
+                  <h3 className="text-lg font-semibold mb-2">{t('leave.panel.shared.no_requests', 'No team requests found')}</h3>
                   <p className="text-muted-foreground mb-4">
                     {t("leave.panel.shared.no_matching_hint")}
                   </p>
@@ -596,7 +596,7 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
                         <TableHead>{t('leave.panel.shared.days')}</TableHead>
                         <TableHead>{t('leave.panel.shared.dates')}</TableHead>
                         <TableHead>{t('leave.panel.shared.status')}</TableHead>
-                        <TableHead>Reason</TableHead>
+                        <TableHead>{t('leave.panel.shared.reason', 'Reason')}</TableHead>
                         <TableHead className="text-right">{t('leave.panel.shared.actions')}</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -608,19 +608,19 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
                               {request.employee?.firstName || 'Unknown'} {request.employee?.lastName || 'User'}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {request.employee?.position?.title || 'No position'} • {request.employee?.department?.name || 'No department'}
+                              {request.employee?.position?.title || t('common.no_position', 'No position')} • {request.employee?.department?.name || t('common.no_department', 'No department')}
                             </div>
                           </TableCell>
                           <TableCell>
                             {getLeaveTypeBadge(request.leaveType)}
                           </TableCell>
                           <TableCell>
-                            {(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} days
+                            {(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} {t('common.days', 'days')}
                           </TableCell>
                           <TableCell>
                             <div className="text-sm">
                               <div>{formatDate(request.startDate)}</div>
-                              <div className="text-muted-foreground">to {formatDate(request.endDate)}</div>
+                              <div className="text-muted-foreground">{t('common.to', 'to')} {formatDate(request.endDate)}</div>
                             </div>
                           </TableCell>
                           <TableCell>
@@ -637,6 +637,7 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
                                 variant="outline" 
                                 size="sm"
                                 onClick={() => handleViewRequest(request)}
+                                aria-label={t('common.view', 'View')}
                               >
                                 <Eye className="h-3 w-3" />
                               </Button>
@@ -658,15 +659,15 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
             <CardHeader>
               <CardTitle>{t('leave.panel.shared.approved_requests')}</CardTitle>
               <CardDescription>
-                {approvedRequests.length} approved requests
+                {t('leave.panel.shared.requests_count', { count: approvedRequests.length, defaultValue: `${approvedRequests.length} approved requests` })}
               </CardDescription>
             </CardHeader>
             <CardContent>
               {approvedRequests.length === 0 ? (
                 <div className="text-center py-8">
                   <CheckCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No approved requests</h3>
-                  <p className="text-muted-foreground">No team leave requests have been approved yet.</p>
+                  <h3 className="text-lg font-semibold mb-2">{t('leave.panel.shared.no_approved', 'No approved requests')}</h3>
+                  <p className="text-muted-foreground">{t('leave.panel.shared.no_approved_yet')}</p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
@@ -689,15 +690,15 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
                               {request.employee?.firstName || 'Unknown'} {request.employee?.lastName || 'User'}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {request.employee?.position?.title || 'No position'} • {request.employee?.department?.name || 'No department'}
+                              {request.employee?.position?.title || t('common.no_position', 'No position')} • {request.employee?.department?.name || t('common.no_department', 'No department')}
                             </div>
                           </TableCell>
                           <TableCell>{getLeaveTypeBadge(request.leaveType)}</TableCell>
-                          <TableCell>{(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} days</TableCell>
+                          <TableCell>{(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} {t('common.days', 'days')}</TableCell>
                           <TableCell>
                             <div className="text-sm">
                               <div>{formatDate(request.startDate)}</div>
-                              <div className="text-muted-foreground">to {formatDate(request.endDate)}</div>
+                              <div className="text-muted-foreground">{t('common.to', 'to')} {formatDate(request.endDate)}</div>
                             </div>
                           </TableCell>
                           <TableCell>
@@ -736,15 +737,15 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
             <CardHeader>
               <CardTitle>{t('leave.panel.shared.rejected_requests')}</CardTitle>
               <CardDescription>
-                {rejectedRequests.length} rejected requests
+                {t('leave.panel.shared.requests_count', { count: rejectedRequests.length, defaultValue: `${rejectedRequests.length} rejected requests` })}
               </CardDescription>
             </CardHeader>
             <CardContent>
               {rejectedRequests.length === 0 ? (
                 <div className="text-center py-8">
                   <XCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No rejected requests</h3>
-                  <p className="text-muted-foreground">No team leave requests have been rejected yet.</p>
+                  <h3 className="text-lg font-semibold mb-2">{t('leave.panel.shared.no_rejected', 'No rejected requests')}</h3>
+                  <p className="text-muted-foreground">{t('leave.panel.shared.no_rejected_yet')}</p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
@@ -755,7 +756,7 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
                         <TableHead>{t('leave.panel.shared.leave_type')}</TableHead>
                         <TableHead>{t('leave.panel.shared.days')}</TableHead>
                         <TableHead>{t('leave.panel.shared.dates')}</TableHead>
-                        <TableHead>Reason</TableHead>
+                        <TableHead>{t('leave.panel.shared.reason', 'Reason')}</TableHead>
                         <TableHead>{t('leave.panel.shared.approved_at')}</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -767,20 +768,20 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
                               {request.employee?.firstName || 'Unknown'} {request.employee?.lastName || 'User'}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {request.employee?.position?.title || 'No position'} • {request.employee?.department?.name || 'No department'}
+                              {request.employee?.position?.title || t('common.no_position', 'No position')} • {request.employee?.department?.name || t('common.no_department', 'No department')}
                             </div>
                           </TableCell>
                           <TableCell>{getLeaveTypeBadge(request.leaveType)}</TableCell>
-                          <TableCell>{(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} days</TableCell>
+                          <TableCell>{(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} {t('common.days', 'days')}</TableCell>
                           <TableCell>
                             <div className="text-sm">
                               <div>{formatDate(request.startDate)}</div>
-                              <div className="text-muted-foreground">to {formatDate(request.endDate)}</div>
+                              <div className="text-muted-foreground">{t('common.to', 'to')} {formatDate(request.endDate)}</div>
                             </div>
                           </TableCell>
                           <TableCell>
                             <div className="max-w-xs truncate">
-                              {request.rejectionReason || 'No reason provided'}
+                              {request.rejectionReason || t('leave.panel.shared.no_reason', 'No reason provided')}
                             </div>
                           </TableCell>
                           <TableCell>

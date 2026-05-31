@@ -26,8 +26,10 @@ import {
 import { usePushNotifications } from "@/lib/hooks/use-push-notifications"
 import { NotificationItem } from "@/components/notifications/notification-item"
 import { toRows, type InAppNotificationRow } from "@/components/notifications/notification-utils"
+import { useTranslation } from "react-i18next"
 
 export function NotificationsPopover() {
+  const { t } = useTranslation()
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState<"all" | "unread">("all")
@@ -77,7 +79,10 @@ export function NotificationsPopover() {
           variant="ghost"
           size="icon"
           className="relative shrink-0 rounded-full transition-all duration-200 hover:bg-muted/80 focus-visible:bg-muted/80 focus-visible:ring-2 focus-visible:ring-primary/20"
-          aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`}
+          aria-label={t("notifications.aria_label", { 
+            count: unreadCount, 
+            defaultValue: `Notifications${unreadCount ? `, ${unreadCount} unread` : ""}` 
+          })}
         >
           <Bell className="h-[21px] w-[21px] text-muted-foreground transition-colors duration-200 hover:text-foreground" />
           {unreadCount > 0 && (
@@ -101,7 +106,7 @@ export function NotificationsPopover() {
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/50 bg-muted px-4 py-3">
           <div className="flex items-center gap-2">
             <Bell className="h-4 w-4 text-muted-foreground" />
-            <h2 className="text-[14px] font-semibold tracking-tight text-foreground">Notifications</h2>
+            <h2 className="text-[14px] font-semibold tracking-tight text-foreground">{t("notifications.title", "Notifications")}</h2>
             {unreadCount > 0 && (
               <Badge
                 variant="secondary"
@@ -117,7 +122,7 @@ export function NotificationsPopover() {
               variant="ghost"
               size="icon"
               className="h-7 w-7 rounded-lg text-muted-foreground hover:bg-muted/80 hover:text-foreground"
-              aria-label="Refresh notifications"
+              aria-label={t("notifications.refresh", "Refresh notifications")}
               disabled={isFetching}
               onClick={() => void refetch()}
             >
@@ -130,7 +135,7 @@ export function NotificationsPopover() {
         <div className="shrink-0 border-b border-border/40 bg-muted px-3 py-2">
           <div
             role="tablist"
-            aria-label="Filter notifications"
+            aria-label={t("notifications.filter_aria", "Filter notifications")}
             className="flex gap-0.5 rounded-lg border border-border/20 bg-muted/60 p-0.5"
           >
             {(["all", "unread"] as const).map((tab) => (
@@ -147,10 +152,10 @@ export function NotificationsPopover() {
                 )}
               >
                 {tab === "all" ? (
-                  <>All <span className="font-normal text-muted-foreground">({notifications.length})</span></>
+                  <>{t("notifications.filter_all", "All")} <span className="font-normal text-muted-foreground">({notifications.length})</span></>
                 ) : (
                   <>
-                    Unread
+                    {t("notifications.filter_unread", "Unread")}
                     {unreadCount > 0 && (
                       <span
                         className={cn(
@@ -174,23 +179,23 @@ export function NotificationsPopover() {
         <ScrollArea
           role="feed"
           aria-busy={loading}
-          aria-label="Notifications list"
+          aria-label={t("notifications.list_aria", "Notifications list")}
           className="notifications-popover-scroll w-full shrink-0 bg-card"
         >
           {loading ? (
             <div className="flex min-h-40 flex-col items-center justify-center gap-3 py-10 text-muted-foreground">
               <Loader2 className="h-7 w-7 animate-spin text-primary" />
-              <span className="text-xs font-medium">Loading notifications…</span>
+              <span className="text-xs font-medium">{t("notifications.loading", "Loading notifications…")}</span>
             </div>
           ) : errored ? (
             <div className="flex min-h-40 flex-col items-center justify-center gap-3 px-6 py-10 text-center text-muted-foreground">
               <AlertCircle className="h-9 w-9 text-rose-400" />
               <div>
-                <p className="text-sm font-semibold text-foreground">Failed to load</p>
-                <p className="mt-0.5 text-xs">Could not fetch notifications.</p>
+                <p className="text-sm font-semibold text-foreground">{t("notifications.failed_load", "Failed to load")}</p>
+                <p className="mt-0.5 text-xs">{t("notifications.fetch_error", "Could not fetch notifications.")}</p>
               </div>
               <Button variant="outline" size="sm" className="h-8 border-border/80 text-xs" onClick={() => refetch()}>
-                <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Retry
+                <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> {t("common.retry", "Retry")}
               </Button>
             </div>
           ) : !showList ? (
@@ -199,9 +204,11 @@ export function NotificationsPopover() {
                 <Inbox className="h-6 w-6 text-muted-foreground/60" />
               </div>
               <div className="space-y-1">
-                <p className="text-sm font-semibold text-foreground/80">All caught up!</p>
+                <p className="text-sm font-semibold text-foreground/80">{t("notifications.all_caught_up", "All caught up!")}</p>
                 <p className="max-w-[200px] text-xs text-muted-foreground">
-                  {filter === "unread" ? "No unread notifications." : "No notifications yet."}
+                  {filter === "unread" 
+                    ? t("notifications.no_unread", "No unread notifications.") 
+                    : t("notifications.no_notifications", "No notifications yet.")}
                 </p>
               </div>
             </div>
@@ -237,7 +244,7 @@ export function NotificationsPopover() {
             ) : (
               <CheckCheck className="h-3.5 w-3.5" />
             )}
-            Mark all as read
+            {t("notifications.mark_all_read", "Mark all as read")}
           </Button>
           <Button
             type="button"
@@ -246,7 +253,7 @@ export function NotificationsPopover() {
             className="h-8 gap-1 px-2.5 text-[11.5px] font-semibold text-primary hover:bg-primary/10 hover:text-primary"
             onClick={goToAll}
           >
-            View all
+            {t("notifications.view_all", "View all")}
             <ArrowRight className="h-3.5 w-3.5" />
           </Button>
         </div>

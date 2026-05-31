@@ -13,6 +13,10 @@ export const projectsI18n = {
         projects_count: "{{count}} projects",
         members_count: "{{count}} members",
         open_space: "Open space",
+        members: "Members",
+        status: "Status",
+        due: "Due",
+        toast_load_failed: "Could not load data. Try again later.",
         create_project: "Create project",
         edit_department: "Edit department",
         archive_department: "Archive department",
@@ -145,6 +149,7 @@ export const projectsI18n = {
         calendar: {
           title: "Project Calendar",
           no_due: "Tasks without due dates ({{count}})",
+          more: "+{{count}} more",
         },
         settings: {
           kanban_columns: "Kanban Columns",

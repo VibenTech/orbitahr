@@ -68,7 +68,7 @@ function serializeToNotes(draft: FeedbackDraft): { feedback: string; notes: stri
   }
 }
 
-function deserializeFromInterview(iv: Interview): Partial<FeedbackDraft> {
+function deserializeFromInterview(iv: Interview, t: any): Partial<FeedbackDraft> {
   let suggestions = ""
   let skills: SkillRating[] = iv.scorecard || []
   if (skills.length === 0 && iv.notes) {
@@ -89,7 +89,7 @@ function deserializeFromInterview(iv: Interview): Partial<FeedbackDraft> {
     feedback: iv.feedback ?? "",
     suggestions,
     rating: iv.rating ?? 0,
-    skills: skills.length > 0 ? skills : DEFAULT_SKILLS.map((s) => ({ skill: s, rating: 0 })),
+    skills: skills.length > 0 ? skills : getDefaultSkills(t).map((s) => ({ skill: s, rating: 0 })),
     markCompleted: false,
     recommendation: iv.recommendation,
   }
@@ -118,14 +118,14 @@ function getInterviewTypeIcon(type: Interview["type"]) {
   }
 }
 
-function getStatusBadge(status: Interview["status"]) {
+function getStatusBadge(status: Interview["status"], t: any) {
   switch (status) {
-    case "SCHEDULED":   return <Badge className="bg-blue-100 text-blue-800 border-blue-200">Scheduled</Badge>
-    case "IN_PROGRESS": return <Badge className="bg-amber-100 text-amber-900 border-amber-200">In Progress</Badge>
-    case "COMPLETED":   return <Badge className="bg-green-100 text-green-800 border-green-200">Completed</Badge>
-    case "CANCELLED":   return <Badge className="bg-gray-100 text-gray-700 border-gray-200">Cancelled</Badge>
-    case "RESCHEDULED": return <Badge className="bg-violet-100 text-violet-800 border-violet-200">Rescheduled</Badge>
-    case "NO_SHOW":     return <Badge className="bg-red-100 text-red-800 border-red-200">No-show</Badge>
+    case "SCHEDULED":   return <Badge className="bg-blue-100 text-blue-800 border-blue-200">{t("jobs.detail.interview_status.SCHEDULED")}</Badge>
+    case "IN_PROGRESS": return <Badge className="bg-amber-100 text-amber-900 border-amber-200">{t("jobs.detail.interview_status.IN_PROGRESS")}</Badge>
+    case "COMPLETED":   return <Badge className="bg-green-100 text-green-800 border-green-200">{t("jobs.detail.interview_status.COMPLETED")}</Badge>
+    case "CANCELLED":   return <Badge className="bg-gray-100 text-gray-700 border-gray-200">{t("jobs.detail.interview_status.CANCELLED")}</Badge>
+    case "RESCHEDULED": return <Badge className="bg-violet-100 text-violet-800 border-violet-200">{t("jobs.detail.interview_status.RESCHEDULED")}</Badge>
+    case "NO_SHOW":     return <Badge className="bg-red-100 text-red-800 border-red-200">{t("jobs.detail.interview_status.NO_SHOW")}</Badge>
     default:            return <Badge variant="outline">{(status as string).replace(/_/g, " ")}</Badge>
   }
 }
@@ -143,39 +143,51 @@ function getTypeBadge(type: Interview["type"]) {
   )
 }
 
-const STATUS_FILTERS = [
-  { value: "all", label: "All statuses" },
-  { value: "SCHEDULED", label: "Scheduled" },
-  { value: "IN_PROGRESS", label: "In Progress" },
-  { value: "RESCHEDULED", label: "Rescheduled" },
-  { value: "COMPLETED", label: "Completed" },
-  { value: "CANCELLED", label: "Cancelled" },
-  { value: "NO_SHOW", label: "No-show" },
-]
+function getStatusFilters(t: any) {
+  return [
+    { value: "all", label: t("my_interviews.page.status_filters.all") },
+    { value: "SCHEDULED", label: t("my_interviews.page.status_filters.scheduled") },
+    { value: "IN_PROGRESS", label: t("my_interviews.page.status_filters.in_progress") },
+    { value: "RESCHEDULED", label: t("my_interviews.page.status_filters.rescheduled") },
+    { value: "COMPLETED", label: t("my_interviews.page.status_filters.completed") },
+    { value: "CANCELLED", label: t("my_interviews.page.status_filters.cancelled") },
+    { value: "NO_SHOW", label: t("my_interviews.page.status_filters.no_show") },
+  ]
+}
 
-const DEFAULT_SKILLS = ["Communication", "Technical Knowledge", "Problem Solving", "Culture Fit", "Leadership"]
+function getDefaultSkills(t: any) {
+  return [
+    t("my_interviews.page.default_skills.communication"),
+    t("my_interviews.page.default_skills.technical_knowledge"),
+    t("my_interviews.page.default_skills.problem_solving"),
+    t("my_interviews.page.default_skills.culture_fit"),
+    t("my_interviews.page.default_skills.leadership"),
+  ]
+}
 
-const RECOMMENDATION_OPTIONS = [
-  { value: "STRONG_HIRE", label: "Strong Hire 🌟" },
-  { value: "HIRE", label: "Hire ✅" },
-  { value: "NEUTRAL", label: "Neutral ➡️" },
-  { value: "NO_HIRE", label: "No Hire ❌" },
-  { value: "STRONG_NO_HIRE", label: "Strong No Hire 🚫" },
-]
+function getRecommendationOptions(t: any) {
+  return [
+    { value: "STRONG_HIRE", label: t("my_interviews.page.recommendation_options.strong_hire") },
+    { value: "HIRE", label: t("my_interviews.page.recommendation_options.hire") },
+    { value: "NEUTRAL", label: t("my_interviews.page.recommendation_options.neutral") },
+    { value: "NO_HIRE", label: t("my_interviews.page.recommendation_options.no_hire") },
+    { value: "STRONG_NO_HIRE", label: t("my_interviews.page.recommendation_options.strong_no_hire") },
+  ]
+}
 
-function getRecommendationBadge(rec?: Interview["recommendation"]) {
+function getRecommendationBadge(rec: Interview["recommendation"], t: any) {
   if (!rec) return null
   switch (rec) {
     case "STRONG_HIRE":
-      return <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300">Strong Hire ⭐</Badge>
+      return <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300">{t("jobs.detail.recommendation.STRONG_HIRE")}</Badge>
     case "HIRE":
-      return <Badge className="bg-green-100 text-green-800 border-green-200 dark:bg-green-950/40 dark:text-green-300">Hire ✓</Badge>
+      return <Badge className="bg-green-100 text-green-800 border-green-200 dark:bg-green-950/40 dark:text-green-300">{t("jobs.detail.recommendation.HIRE")}</Badge>
     case "NEUTRAL":
-      return <Badge className="bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-800 dark:text-slate-300">Neutral ➔</Badge>
+      return <Badge className="bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-800 dark:text-slate-300">{t("jobs.detail.recommendation.NEUTRAL")}</Badge>
     case "NO_HIRE":
-      return <Badge className="bg-orange-100 text-orange-800 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300">No Hire ✗</Badge>
+      return <Badge className="bg-orange-100 text-orange-800 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300">{t("jobs.detail.recommendation.NO_HIRE")}</Badge>
     case "STRONG_NO_HIRE":
-      return <Badge className="bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300">Strong No Hire 🚫</Badge>
+      return <Badge className="bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300">{t("jobs.detail.recommendation.STRONG_NO_HIRE")}</Badge>
     default:
       return <Badge variant="outline">{rec}</Badge>
   }
@@ -238,15 +250,16 @@ function FeedbackDialog({
   onClose: () => void
   onSaved: () => void
 }) {
+  const { t } = useTranslation()
   const updateMutation = useUpdateInterview()
 
   const [draft, setDraft] = useState<FeedbackDraft>(() => ({
     feedback: "",
     suggestions: "",
     rating: 0,
-    skills: DEFAULT_SKILLS.map((s) => ({ skill: s, rating: 0 })),
+    skills: getDefaultSkills(t).map((s) => ({ skill: s, rating: 0 })),
     markCompleted: false,
-    ...deserializeFromInterview(interview),
+    ...deserializeFromInterview(interview, t),
   }))
 
   const [newSkill, setNewSkill] = useState("")
@@ -296,11 +309,11 @@ function FeedbackDialog({
           ...(draft.markCompleted ? { status: "COMPLETED" } : {}),
         },
       })
-      toast.success("Feedback saved successfully")
+      toast.success(t("my_interviews.page.toast_feedback_saved", "Feedback saved successfully"))
       onSaved()
       onClose()
     } catch {
-      toast.error("Failed to save feedback")
+      toast.error(t("my_interviews.page.toast_feedback_failed", "Failed to save feedback"))
     } finally {
       setSaving(false)
     }
@@ -312,7 +325,7 @@ function FeedbackDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <PencilLine className="h-4 w-4 text-primary" />
-            Interview Feedback
+            {t("my_interviews.page.feedback_dialog.title")}
           </DialogTitle>
           <p className="text-sm text-muted-foreground">
             {interview.application?.candidateName} ·{" "}
@@ -324,28 +337,28 @@ function FeedbackDialog({
 
           {/* ── Overall Rating ── */}
           <div className="space-y-1.5">
-            <Label className="text-sm font-medium">Overall Candidate Rating</Label>
+            <Label className="text-sm font-medium">{t("my_interviews.page.feedback_dialog.overall_rating")}</Label>
             <StarPicker
               value={draft.rating}
               onChange={(v) => setField("rating", v)}
             />
             <p className="text-xs text-muted-foreground">
-              Rate the candidate's overall performance (1 = Poor, 5 = Excellent)
+              {t("my_interviews.page.feedback_dialog.rating_desc")}
             </p>
           </div>
 
           {/* ── Hiring Recommendation ── */}
           <div className="space-y-1.5">
-            <Label className="text-sm font-medium">Hiring Recommendation</Label>
+            <Label className="text-sm font-medium">{t("my_interviews.page.feedback_dialog.hiring_recommendation")}</Label>
             <Select
               value={draft.recommendation || ""}
               onValueChange={(v) => setField("recommendation", v as any)}
             >
               <SelectTrigger className="w-full">
-                <SelectValue placeholder="Select a recommendation…" />
+                <SelectValue placeholder={t("my_interviews.page.feedback_dialog.select_recommendation")} />
               </SelectTrigger>
               <SelectContent>
-                {RECOMMENDATION_OPTIONS.map((opt) => (
+                {getRecommendationOptions(t).map((opt) => (
                   <SelectItem key={opt.value} value={opt.value}>
                     {opt.label}
                   </SelectItem>
@@ -353,13 +366,13 @@ function FeedbackDialog({
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">
-              Provide your definitive recommendation for the hiring decision.
+              {t("my_interviews.page.feedback_dialog.recommendation_desc")}
             </p>
           </div>
 
           {/* ── Skills Assessment ── */}
           <div className="space-y-3">
-            <Label className="text-sm font-medium">Skills Assessment</Label>
+            <Label className="text-sm font-medium">{t("my_interviews.page.feedback_dialog.skills_assessment")}</Label>
             <div className="rounded-lg border border-border divide-y divide-border">
               {draft.skills.map((sk, idx) => (
                 <div key={idx} className="flex items-center gap-3 px-3 py-2.5">
@@ -384,7 +397,7 @@ function FeedbackDialog({
             {/* Add custom skill */}
             <div className="flex gap-2">
               <Input
-                placeholder="Add custom skill (e.g. Python, Teamwork)…"
+                placeholder={t("my_interviews.page.feedback_dialog.add_custom_skill")}
                 value={newSkill}
                 onChange={(e) => setNewSkill(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addSkill())}
@@ -398,10 +411,10 @@ function FeedbackDialog({
 
           {/* ── Remarks / Feedback ── */}
           <div className="space-y-1.5">
-            <Label className="text-sm font-medium">Remarks & Observations</Label>
+            <Label className="text-sm font-medium">{t("my_interviews.page.feedback_dialog.remarks_observations")}</Label>
             <Textarea
               rows={3}
-              placeholder="Describe the candidate's performance, strengths, areas of concern…"
+              placeholder={t("my_interviews.page.feedback_dialog.remarks_placeholder")}
               value={draft.feedback}
               onChange={(e) => setField("feedback", e.target.value)}
             />
@@ -409,10 +422,10 @@ function FeedbackDialog({
 
           {/* ── Suggestions ── */}
           <div className="space-y-1.5">
-            <Label className="text-sm font-medium">Suggestions</Label>
+            <Label className="text-sm font-medium">{t("my_interviews.page.feedback_dialog.suggestions")}</Label>
             <Textarea
               rows={2}
-              placeholder="Any suggestions for next steps, additional interviews, or hiring decision…"
+              placeholder={t("my_interviews.page.feedback_dialog.suggestions_placeholder")}
               value={draft.suggestions}
               onChange={(e) => setField("suggestions", e.target.value)}
             />
@@ -432,15 +445,15 @@ function FeedbackDialog({
               >
                 {draft.markCompleted && <CheckCircle2 className="h-3.5 w-3.5 text-primary-foreground" />}
               </div>
-              <span className="text-sm">Mark interview as Completed</span>
+              <span className="text-sm">{t("my_interviews.page.feedback_dialog.mark_completed")}</span>
             </label>
           )}
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
+          <Button variant="outline" onClick={onClose} disabled={saving}>{t("common.cancel")}</Button>
           <Button onClick={handleSave} disabled={saving}>
-            {saving ? "Saving…" : "Save Feedback"}
+            {saving ? t("my_interviews.page.feedback_dialog.saving") : t("my_interviews.page.feedback_dialog.save_feedback")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -484,6 +497,7 @@ function InterviewCard({
   interview: Interview
   onFeedback: (iv: Interview) => void
 }) {
+  const { t } = useTranslation()
   const isUpcoming =
     interview.status === "SCHEDULED" ||
     interview.status === "RESCHEDULED" ||
@@ -516,16 +530,16 @@ function InterviewCard({
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-base font-semibold">
-                {interview.application?.candidateName ?? "Unknown candidate"}
+                {interview.application?.candidateName ?? t("common.none")}
               </p>
-              {getStatusBadge(interview.status)}
+              {getStatusBadge(interview.status, t)}
               {getTypeBadge(interview.type)}
               {interview.round && (
                 <Badge variant="secondary" className="bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-800 dark:text-slate-200">
-                  Round {interview.round}
+                  {t("jobs.detail.round", { round: interview.round })}
                 </Badge>
               )}
-              {interview.recommendation && getRecommendationBadge(interview.recommendation)}
+              {interview.recommendation && getRecommendationBadge(interview.recommendation, t)}
             </div>
             <p className="text-sm text-muted-foreground">{interview.application?.candidateEmail}</p>
             {interview.job && (
@@ -540,7 +554,7 @@ function InterviewCard({
           <div className="flex shrink-0 flex-col items-start gap-1 text-sm sm:items-end">
             <div className="flex items-center gap-1.5 font-medium">
               <Calendar className="h-3.5 w-3.5 text-primary" />
-              {interview.scheduledDate ? fmtDate(interview.scheduledDate) : "Date TBD"}
+              {interview.scheduledDate ? fmtDate(interview.scheduledDate) : t("jobs.detail.no_deadline")}
             </div>
             {interview.scheduledTime && (
               <div className="flex items-center gap-1.5 text-muted-foreground">
@@ -566,7 +580,7 @@ function InterviewCard({
               rel="noopener noreferrer"
               className="flex items-center gap-1 text-primary underline-offset-2 hover:underline"
             >
-              Join meeting
+              {t("jobs.detail.join_meeting")}
             </a>
           )}
         </div>
@@ -574,7 +588,7 @@ function InterviewCard({
         {/* Overall rating */}
         {(interview.rating ?? 0) > 0 && (
           <div className="mt-3 flex items-center gap-1.5 text-sm">
-            <span className="text-muted-foreground text-xs font-medium uppercase tracking-wide">Overall:</span>
+            <span className="text-muted-foreground text-xs font-medium uppercase tracking-wide">{t("jobs.detail.overall")}:</span>
             {[1,2,3,4,5].map((n) => (
               <Star
                 key={n}
@@ -591,7 +605,7 @@ function InterviewCard({
         {/* Feedback */}
         {interview.feedback && (
           <div className="mt-2 rounded-md bg-green-50 dark:bg-green-950/20 px-3 py-2 text-sm text-green-800 dark:text-green-300">
-            <span className="font-medium">Remarks: </span>
+            <span className="font-medium">{t("jobs.detail.remarks")}: </span>
             {interview.feedback}
           </div>
         )}
@@ -599,7 +613,7 @@ function InterviewCard({
         {/* Suggestions */}
         {suggestions && (
           <div className="mt-2 rounded-md bg-blue-50 dark:bg-blue-950/20 px-3 py-2 text-sm text-blue-800 dark:text-blue-300">
-            <span className="font-medium">Suggestions: </span>
+            <span className="font-medium">{t("jobs.detail.suggestions")}: </span>
             {suggestions}
           </div>
         )}
@@ -611,7 +625,7 @@ function InterviewCard({
               href={`/jobs/${interview.job.id}`}
               className="text-xs text-primary underline-offset-2 hover:underline"
             >
-              View job posting →
+              {t("jobs.detail.view_job")}
             </Link>
           )}
           {canGiveFeedback && (
@@ -622,7 +636,7 @@ function InterviewCard({
               onClick={() => onFeedback(interview)}
             >
               <PencilLine className="h-3.5 w-3.5" />
-              {interview.feedback || (interview.rating ?? 0) > 0 ? "Edit Feedback" : "Give Feedback"}
+              {interview.feedback || (interview.rating ?? 0) > 0 ? t("jobs.detail.edit_feedback") : t("jobs.detail.give_feedback")}
             </Button>
           )}
         </div>
@@ -711,7 +725,7 @@ function MyInterviewsContent() {
             <SelectValue placeholder={t("common.status")} />
           </SelectTrigger>
           <SelectContent>
-            {STATUS_FILTERS.map((s) => (
+            {getStatusFilters(t).map((s) => (
               <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
             ))}
           </SelectContent>

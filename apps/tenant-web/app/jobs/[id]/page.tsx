@@ -864,7 +864,7 @@ export default function JobDetailPage() {
             <div className="lg:col-span-2 space-y-6">
               <Card>
                 <CardHeader>
-                  <CardTitle>{t("jobs.detail.job_description", "Job Description")}</CardTitle>
+                  <CardTitle>{t("jobs.detail.job_description")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <RichTextHtml html={job.description} className="max-w-none" />
@@ -874,7 +874,7 @@ export default function JobDetailPage() {
               {job.requirements && (
                 <Card>
                   <CardHeader>
-                    <CardTitle>{t("jobs.detail.requirements", "Requirements")}</CardTitle>
+                    <CardTitle>{t("jobs.detail.requirements")}</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <RichTextHtml html={job.requirements} className="max-w-none" />
@@ -885,7 +885,7 @@ export default function JobDetailPage() {
               {job.benefits && (
                 <Card>
                   <CardHeader>
-                    <CardTitle>Benefits</CardTitle>
+                    <CardTitle>{t("jobs.detail.benefits")}</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <RichTextHtml html={job.benefits} className="max-w-none" />
@@ -897,16 +897,16 @@ export default function JobDetailPage() {
             <div className="space-y-6">
               <Card>
                 <CardHeader>
-                  <CardTitle>Job Details</CardTitle>
+                  <CardTitle>{t("jobs.detail.job_details")}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex items-center gap-2">
                     <MapPin className="h-4 w-4 text-muted-foreground" />
-                    <span>{job.location || 'Remote'}</span>
+                    <span>{job.location || t("jobs.detail.remote")}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <User className="h-4 w-4 text-muted-foreground" />
-                    <span>{job.experienceLevel || 'Any Level'}</span>
+                    <span>{job.experienceLevel || t("jobs.list.any_level")}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <DollarSign className="h-4 w-4 text-muted-foreground" />
@@ -914,20 +914,20 @@ export default function JobDetailPage() {
                       {job.salaryRange || 
                        (job.salaryMin && job.salaryMax ? 
                         `$${job.salaryMin.toLocaleString()} - $${job.salaryMax.toLocaleString()}` : 
-                        'Salary not specified'
+                        t("jobs.list.salary_not_specified")
                        )}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Clock className="h-4 w-4 text-muted-foreground" />
-                    <span>{job.isRemote ? 'Remote work allowed' : 'On-site only'}</span>
+                    <span>{job.isRemote ? t("jobs.form.remote_allowed") : t("jobs.detail.onsite_only", "On-site only")}</span>
                   </div>
                 </CardContent>
               </Card>
 
               <Card>
                 <CardHeader>
-                  <CardTitle>Created By</CardTitle>
+                  <CardTitle>{t("jobs.detail.created_by_title", "Created By")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="flex items-center gap-2">
@@ -952,8 +952,10 @@ export default function JobDetailPage() {
                 <div>
                   <CardTitle>{t("jobs.detail.applications_title")}</CardTitle>
                   <CardDescription>
-                    {jobWithDefaults._count.applications} applications received · showing{" "}
-                    {filteredApplications.length} matching your filters
+                    {t("jobs.detail.applications_count_desc", { 
+                      total: jobWithDefaults._count.applications, 
+                      filtered: filteredApplications.length 
+                    }, `{{total}} applications received · showing {{filtered}} matching your filters`)}
                   </CardDescription>
                 </div>
               </div>
@@ -962,15 +964,15 @@ export default function JobDetailPage() {
               {applicationsList.length === 0 ? (
                 <div className="text-center py-8">
                   <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No applications yet</h3>
-                  <p className="text-muted-foreground">Applications will appear here when candidates apply</p>
+                  <h3 className="text-lg font-semibold mb-2">{t("jobs.detail.no_applications_yet")}</h3>
+                  <p className="text-muted-foreground">{t("jobs.detail.applications_empty")}</p>
                 </div>
               ) : filteredApplications.length === 0 ? (
                 <div className="text-center py-8">
                   <Search className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No matching applications</h3>
+                  <h3 className="text-lg font-semibold mb-2">{t("jobs.detail.no_filter_match")}</h3>
                   <p className="text-muted-foreground mb-4">
-                    Try clearing search or widening the pipeline filter.
+                    {t("jobs.detail.adjust_filters_hint", "Try clearing search or widening the pipeline filter.")}
                   </p>
                   <Button
                     variant="outline"
@@ -979,7 +981,7 @@ export default function JobDetailPage() {
                       setAppSearch("")
                     }}
                   >
-                    Reset filters
+                    {t("jobs.detail.reset_filters", "Reset filters")}
                   </Button>
                 </div>
               ) : (
@@ -1144,18 +1146,18 @@ export default function JobDetailPage() {
                                 )}
                                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                   <Clock className="h-3 w-3" />
-                                  <span>Applied {formatDate(application.appliedDate)}</span>
+                                  <span>{t("jobs.detail.applied_on", { date: formatDate(application.appliedDate) }, `Applied ${formatDate(application.appliedDate)}`)}</span>
                                 </div>
                                 {application.experience && (
                                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                     <User className="h-3 w-3" />
-                                    <span>{application.experience} years experience</span>
+                                    <span>{t("jobs.detail.experience_years", { count: application.experience }, `${application.experience} years experience`)}</span>
                                   </div>
                                 )}
                                 {application.rating && (
                                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                     <Star className="h-3 w-3" />
-                                    <span>{application.rating}/5 rating</span>
+                                    <span>{t("jobs.detail.rating_value", { rating: application.rating }, `${application.rating}/5 rating`)}</span>
                                   </div>
                                 )}
                               </div>
@@ -1176,7 +1178,7 @@ export default function JobDetailPage() {
                                   }}
                                 >
                                   <FileText className="mr-2 h-3 w-3" />
-                                  Resume
+                                  {t("jobs.detail.resume")}
                                 </Button>
                               )}
                               <Button
@@ -1185,7 +1187,7 @@ export default function JobDetailPage() {
                                 onClick={() => setViewApplication(application as ApplicationViewModel)}
                               >
                                 <Eye className="mr-2 h-3 w-3" />
-                                View
+                                {t("jobs.detail.view")}
                               </Button>
                               {canScheduleInterview && applicationCanScheduleInterview(application) && (
                                 <Button
@@ -1195,7 +1197,7 @@ export default function JobDetailPage() {
                                   disabled={scheduleSubmitting}
                                 >
                                   <CalendarPlus className="mr-2 h-3 w-3" />
-                                  Schedule
+                                  {t("jobs.detail.schedule")}
                                 </Button>
                               )}
                               {canScreenCandidates ? (
@@ -1238,7 +1240,7 @@ export default function JobDetailPage() {
                                         }}
                                       >
                                         <Gift className="mr-2 h-3 w-3" />
-                                        Send Offer
+                                        {t("jobs.detail.send_offer")}
                                       </Button>
                                     )}
                                   {(user?.role === "ADMIN" || user?.role === "HR") &&
@@ -1267,7 +1269,7 @@ export default function JobDetailPage() {
                                         }}
                                       >
                                         <Briefcase className="mr-2 h-3 w-3" />
-                                        Hire
+                                        {t("jobs.detail.hire")}
                                       </Button>
                                     )}
                                   <Button
@@ -1285,7 +1287,7 @@ export default function JobDetailPage() {
                                     }
                                   >
                                     <XCircle className="mr-2 h-3 w-3" />
-                                    Reject
+                                    {t("jobs.detail.reject")}
                                   </Button>
                                 </div>
                               ) : null}
@@ -1305,16 +1307,16 @@ export default function JobDetailPage() {
         <TabsContent value="interviews">
           <Card>
             <CardHeader>
-              <CardTitle>Interviews</CardTitle>
+              <CardTitle>{t("jobs.detail.interviews")}</CardTitle>
               <CardDescription>
-                {jobWithDefaults._count.interviews} interviews for this job · update status without leaving the hiring flow
+                {t("jobs.detail.interviews_count_desc", { count: jobWithDefaults._count.interviews }, `{{count}} interviews for this job · update status without leaving the hiring flow`)}
               </CardDescription>
             </CardHeader>
             <CardContent>
               {jobWithDefaults.interviews.length === 0 ? (
                 <div className="text-center py-8">
                   <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No interviews scheduled</h3>
+                  <h3 className="text-lg font-semibold mb-2">{t("jobs.detail.no_interviews_scheduled")}</h3>
                   <p className="text-muted-foreground mb-6">
                     {t("jobs.detail.shortlist_hint")}
                   </p>
@@ -1339,7 +1341,7 @@ export default function JobDetailPage() {
                                 {getInterviewStatusBadge(interviewRow.status)}
                                 {interviewRow.round && (
                                   <Badge variant="secondary" className="bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-800 dark:text-slate-200">
-                                    Round {interviewRow.round}
+                                    {t("jobs.detail.round", { round: interviewRow.round })}
                                   </Badge>
                                 )}
                                 {interviewRow.recommendation && getRecommendationBadge(interviewRow.recommendation)}
@@ -1347,12 +1349,12 @@ export default function JobDetailPage() {
                               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                 <Calendar className="h-3 w-3" />
                                 <span>
-                                  {formatDate(interviewRow.scheduledDate)} at {interviewRow.scheduledTime}
+                                  {t("jobs.detail.interview_time", { date: formatDate(interviewRow.scheduledDate), time: interviewRow.scheduledTime }, `{{date}} at {{time}}`)}
                                 </span>
                               </div>
                               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                 <User className="h-3 w-3" />
-                                <span>Interviewer: {interviewRow.interviewer}</span>
+                                <span>{t("jobs.detail.interviewer", { name: interviewRow.interviewer })}</span>
                               </div>
                               {interviewRow.location ? (
                                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -1369,7 +1371,7 @@ export default function JobDetailPage() {
                                     rel="noopener noreferrer"
                                     className="text-primary underline-offset-4 hover:underline"
                                   >
-                                    Meeting link
+                                    {t("jobs.detail.meeting_link")}
                                   </a>
                                 </div>
                               ) : null}
@@ -1381,7 +1383,7 @@ export default function JobDetailPage() {
                                 onClick={() => openInterviewPanel(interviewRow)}
                               >
                                 <Eye className="mr-2 h-3 w-3" />
-                                View
+                                {t("jobs.detail.view")}
                               </Button>
                               {interviewRow.status === "COMPLETED" && (canModifyInterviewBooking || user?.role === "ADMIN" || user?.role === "HR") && interviewRow.application ? (
                                 <Button
@@ -1392,7 +1394,7 @@ export default function JobDetailPage() {
                                   disabled={interviewSaveBusy}
                                 >
                                   <Plus className="mr-2 h-3 w-3" />
-                                  Advance to next round
+                                  {t("jobs.detail.advance_next_round")}
                                 </Button>
                               ) : null}
                               {canModifyInterviewBooking && actionable ? (
@@ -1409,7 +1411,7 @@ export default function JobDetailPage() {
                                   disabled={interviewSaveBusy}
                                 >
                                   <PencilLine className="mr-2 h-3 w-3" />
-                                  Reschedule
+                                  {t("jobs.detail.reschedule")}
                                 </Button>
                               ) : null}
                               {canModifyInterviewBooking && actionable ? (
@@ -1421,7 +1423,7 @@ export default function JobDetailPage() {
                                   disabled={interviewSaveBusy}
                                 >
                                   <Ban className="mr-2 h-3 w-3" />
-                                  Cancel
+                                  {t("jobs.detail.cancel")}
                                 </Button>
                               ) : null}
                             </div>
@@ -1440,48 +1442,48 @@ export default function JobDetailPage() {
         <TabsContent value="details">
           <Card>
             <CardHeader>
-              <CardTitle>Job Details</CardTitle>
+              <CardTitle>{t("jobs.detail.job_details")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-sm font-medium">Job ID</Label>
+                  <Label className="text-sm font-medium">{t("jobs.detail.job_id")}</Label>
                   <p className="text-sm text-muted-foreground">{job.id}</p>
                 </div>
                 <div>
-                  <Label className="text-sm font-medium">Status</Label>
+                  <Label className="text-sm font-medium">{t("jobs.detail.status")}</Label>
                   <p className="text-sm text-muted-foreground">{job.status}</p>
                 </div>
                 <div>
-                  <Label className="text-sm font-medium">Type</Label>
+                  <Label className="text-sm font-medium">{t("jobs.detail.type")}</Label>
                   <p className="text-sm text-muted-foreground">{job.type}</p>
                 </div>
                 <div>
-                  <Label className="text-sm font-medium">Department</Label>
+                  <Label className="text-sm font-medium">{t("jobs.detail.department")}</Label>
                   <p className="text-sm text-muted-foreground">{job.department}</p>
                 </div>
                 <div>
-                  <Label className="text-sm font-medium">Location</Label>
-                  <p className="text-sm text-muted-foreground">{job.location || 'Remote'}</p>
+                  <Label className="text-sm font-medium">{t("jobs.detail.location")}</Label>
+                  <p className="text-sm text-muted-foreground">{job.location || t("jobs.detail.remote")}</p>
                 </div>
                 <div>
-                  <Label className="text-sm font-medium">Experience Level</Label>
-                  <p className="text-sm text-muted-foreground">{job.experienceLevel || 'Any Level'}</p>
+                  <Label className="text-sm font-medium">{t("jobs.detail.experience_level")}</Label>
+                  <p className="text-sm text-muted-foreground">{job.experienceLevel || t("jobs.list.any_level")}</p>
                 </div>
                 <div>
-                  <Label className="text-sm font-medium">Remote Work</Label>
-                  <p className="text-sm text-muted-foreground">{job.isRemote ? 'Yes' : 'No'}</p>
+                  <Label className="text-sm font-medium">{t("jobs.detail.remote_work")}</Label>
+                  <p className="text-sm text-muted-foreground">{job.isRemote ? t("common.yes") : t("common.no")}</p>
                 </div>
                 <div>
-                  <Label className="text-sm font-medium">Active</Label>
-                  <p className="text-sm text-muted-foreground">{job.isActive ? 'Yes' : 'No'}</p>
+                  <Label className="text-sm font-medium">{t("jobs.detail.active")}</Label>
+                  <p className="text-sm text-muted-foreground">{job.isActive ? t("common.yes") : t("common.no")}</p>
                 </div>
                 <div>
-                  <Label className="text-sm font-medium">Created</Label>
+                  <Label className="text-sm font-medium">{t("jobs.detail.created")}</Label>
                   <p className="text-sm text-muted-foreground">{formatDate(job.createdAt)}</p>
                 </div>
                 <div>
-                  <Label className="text-sm font-medium">Last Updated</Label>
+                  <Label className="text-sm font-medium">{t("jobs.detail.last_updated")}</Label>
                   <p className="text-sm text-muted-foreground">{formatDate(job.updatedAt)}</p>
                 </div>
               </div>
@@ -1500,14 +1502,14 @@ export default function JobDetailPage() {
           <DialogHeader>
             <DialogTitle>{viewApplication?.candidateName ?? t("jobs.detail.application_dialog_title")}</DialogTitle>
             <DialogDescription>
-              Application details for &ldquo;{job.title}&rdquo;.
+              {t("jobs.detail.application_details_for", { title: job.title }, `Application details for “{{title}}”.`)}
             </DialogDescription>
           </DialogHeader>
           {viewApplication && (
             <div className="space-y-4 text-sm">
               <div className="flex flex-wrap items-center gap-2">{getApplicationStatusBadge(viewApplication.status)}</div>
               <div>
-                <p className="text-xs font-medium text-muted-foreground">Email</p>
+                <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.email")}</p>
                 <p className="mt-0.5 flex items-center gap-2">
                   <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
                   <a href={`mailto:${viewApplication.candidateEmail}`} className="text-primary underline-offset-4 hover:underline">
@@ -1517,7 +1519,7 @@ export default function JobDetailPage() {
               </div>
               {viewApplication.candidatePhone && (
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">Phone</p>
+                  <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.phone")}</p>
                   <p className="mt-0.5 flex items-center gap-2">
                     <Phone className="h-4 w-4 shrink-0 text-muted-foreground" />
                     <a href={`tel:${viewApplication.candidatePhone}`} className="text-primary underline-offset-4 hover:underline">
@@ -1528,7 +1530,7 @@ export default function JobDetailPage() {
               )}
               {viewApplication.appliedDate && (
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">Applied</p>
+                  <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.applied")}</p>
                   <p className="mt-0.5 flex items-center gap-2 text-foreground">
                     <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
                     {formatDate(viewApplication.appliedDate)}
@@ -1537,7 +1539,7 @@ export default function JobDetailPage() {
               )}
               {viewApplication.experience !== undefined && viewApplication.experience !== "" && (
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">Experience</p>
+                  <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.experience")}</p>
                   <p className="mt-1 whitespace-pre-wrap text-foreground">{viewApplication.experience}</p>
                 </div>
               )}
@@ -1545,31 +1547,31 @@ export default function JobDetailPage() {
                 <div className="flex items-center gap-2">
                   <Star className="h-4 w-4 text-muted-foreground" />
                   <span>
-                    Rating: {viewApplication.rating}/5
+                    {t("jobs.detail.rating_value", { rating: viewApplication.rating }, `Rating: ${viewApplication.rating}/5`)}
                   </span>
                 </div>
               )}
               {viewApplication.coverLetter && (
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.cover_letter", "Cover letter")}</p>
+                  <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.cover_letter")}</p>
                   <p className="mt-1 whitespace-pre-wrap text-foreground">{viewApplication.coverLetter}</p>
                 </div>
               )}
               {viewApplication.notes && (
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.internal_notes", "Internal notes")}</p>
+                  <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.internal_notes")}</p>
                   <p className="mt-1 whitespace-pre-wrap text-foreground">{viewApplication.notes}</p>
                 </div>
               )}
               {viewApplication.rejectionReason && (
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.rejection_reason", "Rejection reason")}</p>
+                  <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.rejection_reason")}</p>
                   <p className="mt-1 whitespace-pre-wrap text-foreground">{viewApplication.rejectionReason}</p>
                 </div>
               )}
               {isPlaintextResume(viewApplication) && (
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.resume_text", "Resume (text)")}</p>
+                  <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.resume_text")}</p>
                   <p className="mt-1 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-md border bg-muted/40 p-2 text-foreground">
                     {viewApplication.resume}
                   </p>
@@ -1578,7 +1580,7 @@ export default function JobDetailPage() {
               {resolveResumeFileUrl(viewApplication) != null && (
                 <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto" onClick={() => openResumeInNewTab(viewApplication)}>
                   <ExternalLink className="mr-2 h-4 w-4" />
-                  {t("jobs.detail.open_resume_file", "Open resume file")}
+                  {t("jobs.detail.open_resume_file")}
                 </Button>
               )}
             </div>
@@ -1599,9 +1601,9 @@ export default function JobDetailPage() {
             </SheetTitle>
             <SheetDescription>
               {activeInterviewUi?.interview.application?.candidateName
-                ? `Candidate · ${activeInterviewUi.interview.application.candidateName}`
+                ? t("jobs.detail.interview_candidate", { name: activeInterviewUi.interview.application.candidateName }, `Candidate · ${activeInterviewUi.interview.application.candidateName}`)
                 : job.title}{" "}
-              · Stage {activeInterviewUi ? formatInterviewStageType(activeInterviewUi.interview.type) : ""}
+              · {t("jobs.detail.interview_stage", { stage: activeInterviewUi ? formatInterviewStageType(activeInterviewUi.interview.type) : "" }, `Stage ${activeInterviewUi ? formatInterviewStageType(activeInterviewUi.interview.type) : ""}`)}
             </SheetDescription>
           </SheetHeader>
           {activeInterviewUi && (
@@ -1613,21 +1615,20 @@ export default function JobDetailPage() {
                     {getInterviewStatusBadge(activeInterviewUi.interview.status)}
                     {activeInterviewUi.interview.round && (
                       <Badge variant="secondary" className="bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-800 dark:text-slate-200">
-                        Round {activeInterviewUi.interview.round}
+                        {t("jobs.detail.round", { round: activeInterviewUi.interview.round })}
                       </Badge>
                     )}
                     {activeInterviewUi.interview.recommendation && getRecommendationBadge(activeInterviewUi.interview.recommendation)}
                   </div>
                   <div>
-                    <p className="text-xs font-medium text-muted-foreground">When</p>
+                    <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.when", "When")}</p>
                     <p className="mt-1 flex items-center gap-2 text-foreground">
                       <Calendar className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      {formatDate(activeInterviewUi.interview.scheduledDate)} at{" "}
-                      {activeInterviewUi.interview.scheduledTime}
+                      {t("jobs.detail.interview_time", { date: formatDate(activeInterviewUi.interview.scheduledDate), time: activeInterviewUi.interview.scheduledTime }, `{{date}} at {{time}}`)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs font-medium text-muted-foreground">Interviewer</p>
+                    <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.interviewer_label", "Interviewer")}</p>
                     <p className="mt-1 flex items-center gap-2">
                       <User className="h-4 w-4 shrink-0 text-muted-foreground" />
                       {activeInterviewUi.interview.interviewer}
@@ -1640,7 +1641,7 @@ export default function JobDetailPage() {
                   </div>
                   {activeInterviewUi.interview.location ? (
                     <div>
-                      <p className="text-xs font-medium text-muted-foreground">Location</p>
+                      <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.location")}</p>
                       <p className="mt-1 flex items-center gap-2">
                         <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
                         {activeInterviewUi.interview.location}
@@ -1649,7 +1650,7 @@ export default function JobDetailPage() {
                   ) : null}
                   {activeInterviewUi.interview.meetingLink ? (
                     <div>
-                      <p className="text-xs font-medium text-muted-foreground">Meeting link</p>
+                      <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.meeting_link")}</p>
                       <a
                         href={activeInterviewUi.interview.meetingLink}
                         target="_blank"
@@ -1657,7 +1658,7 @@ export default function JobDetailPage() {
                         className="mt-1 inline-flex items-center gap-2 text-primary underline-offset-4 hover:underline"
                       >
                         <ExternalLink className="h-4 w-4" />
-                        Join meeting
+                        {t("jobs.detail.join_meeting")}
                       </a>
                     </div>
                   ) : null}
@@ -1675,13 +1676,13 @@ export default function JobDetailPage() {
                       <>
                         {suggestions && (
                           <div>
-                            <p className="text-xs font-medium text-muted-foreground">Notes</p>
+                            <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.internal_notes")}</p>
                             <p className="mt-1 whitespace-pre-wrap text-foreground">{suggestions}</p>
                           </div>
                         )}
                         {ratedSkills.length > 0 && (
                           <div>
-                            <p className="text-xs font-medium text-muted-foreground">Skills Assessment</p>
+                            <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.skills_assessment", "Skills Assessment")}</p>
                             <div className="mt-2 rounded-lg border border-border divide-y divide-border">
                               {ratedSkills.map((sk, i) => (
                                 <div key={i} className="flex items-center justify-between gap-3 px-3 py-2">
@@ -1705,7 +1706,7 @@ export default function JobDetailPage() {
                   })() : null}
                   {activeInterviewUi.interview.feedback ? (
                     <div>
-                      <p className="text-xs font-medium text-muted-foreground">Feedback</p>
+                      <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.feedback", "Feedback")}</p>
                       <p className="mt-1 whitespace-pre-wrap text-foreground">
                         {activeInterviewUi.interview.feedback}
                       </p>
@@ -1717,13 +1718,13 @@ export default function JobDetailPage() {
                       {activeInterviewUi.interview.rating != null && (
                         <span className="flex items-center gap-2">
                           <Star className="h-4 w-4 text-muted-foreground" />
-                          {activeInterviewUi.interview.rating}/5
+                          {t("jobs.detail.rating_value", { rating: activeInterviewUi.interview.rating }, `${activeInterviewUi.interview.rating}/5`)}
                         </span>
                       )}
                       {activeInterviewUi.interview.duration != null && (
                         <span className="flex items-center gap-2">
                           <Clock className="h-4 w-4 text-muted-foreground" />
-                          {activeInterviewUi.interview.duration} minutes
+                          {t("jobs.detail.duration_minutes", { minutes: activeInterviewUi.interview.duration }, `${activeInterviewUi.interview.duration} minutes`)}
                         </span>
                       )}
                     </div>
@@ -1733,7 +1734,7 @@ export default function JobDetailPage() {
                 <div className="grid gap-3 text-sm">
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <div>
-                      <Label htmlFor="intr-date">Date</Label>
+                      <Label htmlFor="intr-date">{t("common.date")}</Label>
                       <Input
                         id="intr-date"
                         type="date"
@@ -1752,7 +1753,7 @@ export default function JobDetailPage() {
                       />
                     </div>
                     <div>
-                      <Label htmlFor="intr-time">Start time</Label>
+                      <Label htmlFor="intr-time">{t("jobs.detail.start_time", "Start time")}</Label>
                       <Input
                         id="intr-time"
                         type="time"
@@ -1772,7 +1773,7 @@ export default function JobDetailPage() {
                     </div>
                   </div>
                   <div className="space-y-1">
-                    <Label>Stage type</Label>
+                    <Label>{t("jobs.detail.stage_type", "Stage type")}</Label>
                     <Select
                       value={activeInterviewUi.draft.type}
                       onValueChange={(v) =>
@@ -1796,7 +1797,7 @@ export default function JobDetailPage() {
                     </Select>
                   </div>
                   <div className="space-y-1">
-                    <Label>Interviewer</Label>
+                    <Label>{t("jobs.detail.interviewer_label", "Interviewer")}</Label>
                     <Select
                       value={activeInterviewUi.draft.interviewerId || "__unassigned"}
                       onValueChange={(value) =>
@@ -1829,7 +1830,7 @@ export default function JobDetailPage() {
                         />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__unassigned">Unassigned</SelectItem>
+                        <SelectItem value="__unassigned">{t("common.none")}</SelectItem>
                         {eligibleInterviewers.map((person) => (
                           <SelectItem key={person.id} value={person.id}>
                             {`${person.firstName} ${person.lastName}`.trim()} ({person.role})
@@ -1839,7 +1840,7 @@ export default function JobDetailPage() {
                     </Select>
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="intr-loc">Location</Label>
+                    <Label htmlFor="intr-loc">{t("jobs.detail.location")}</Label>
                     <Input
                       id="intr-loc"
                       className="mt-1"
@@ -1855,7 +1856,7 @@ export default function JobDetailPage() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="intr-link">Meeting link</Label>
+                    <Label htmlFor="intr-link">{t("jobs.detail.meeting_link")}</Label>
                     <Input
                       id="intr-link"
                       className="mt-1"
@@ -1871,7 +1872,7 @@ export default function JobDetailPage() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="intr-notes">Internal notes</Label>
+                    <Label htmlFor="intr-notes">{t("jobs.detail.internal_notes")}</Label>
                     <Textarea
                       id="intr-notes"
                       className="mt-1"
@@ -1896,7 +1897,7 @@ export default function JobDetailPage() {
                       className="flex-1 min-w-[100px]"
                       onClick={() => setActiveInterviewUi(null)}
                     >
-                      Close
+                      {t("jobs.detail.close")}
                     </Button>
                     {canModifyInterviewBooking &&
                     interviewAllowsBookingMutations(activeInterviewUi.interview.status) ? (
@@ -1912,7 +1913,7 @@ export default function JobDetailPage() {
                           }
                         >
                           <PencilLine className="mr-2 h-4 w-4" />
-                          Edit
+                          {t("jobs.detail.edit")}
                         </Button>
                         <Button
                           type="button"
@@ -1924,7 +1925,7 @@ export default function JobDetailPage() {
                             setInterviewCancelId(tid)
                           }}
                         >
-                          Cancel interview
+                          {t("jobs.detail.cancel_interview_btn")}
                         </Button>
                       </>
                     ) : null}
@@ -1938,7 +1939,7 @@ export default function JobDetailPage() {
                       onClick={() => resetInterviewDraft()}
                       disabled={interviewSaveBusy}
                     >
-                      Discard edits
+                      {t("jobs.detail.discard_edits", "Discard edits")}
                     </Button>
                     <Button
                       type="button"
@@ -1949,7 +1950,7 @@ export default function JobDetailPage() {
                       {interviewSaveBusy ? (
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                       ) : null}
-                      Save updates
+                      {t("jobs.detail.save_updates", "Save updates")}
                     </Button>
                   </>
                 )}
@@ -1967,10 +1968,10 @@ export default function JobDetailPage() {
       >
         <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-lg">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>Schedule interview</SheetTitle>
+            <SheetTitle>{t("jobs.detail.schedule_interview")}</SheetTitle>
             <SheetDescription>
               {scheduleTarget
-                ? `Plan a conversation with ${scheduleTarget.candidateName}.`
+                ? t("jobs.detail.plan_conversation", { name: scheduleTarget.candidateName }, `Plan a conversation with {{name}}.`)
                 : t("jobs.detail.schedule_invite")}
             </SheetDescription>
           </SheetHeader>
@@ -1979,13 +1980,13 @@ export default function JobDetailPage() {
           {scheduleTarget ? (
             <div className="grid gap-3 text-sm">
               <div>
-                <p className="text-xs font-medium text-muted-foreground">Candidate</p>
+                <p className="text-xs font-medium text-muted-foreground">{t("jobs.detail.candidate")}</p>
                 <p className="font-medium">{scheduleTarget.candidateName}</p>
                 <p className="text-xs text-muted-foreground">{scheduleTarget.candidateEmail}</p>
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div>
-                  <Label htmlFor="sch-date">Date</Label>
+                  <Label htmlFor="sch-date">{t("common.date")}</Label>
                   <Input
                     id="sch-date"
                     type="date"
@@ -1997,7 +1998,7 @@ export default function JobDetailPage() {
                   />
                 </div>
                 <div>
-                  <Label htmlFor="sch-time">Start time</Label>
+                  <Label htmlFor="sch-time">{t("jobs.detail.start_time", "Start time")}</Label>
                   <Input
                     id="sch-time"
                     type="time"

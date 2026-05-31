@@ -224,15 +224,15 @@ function BenefitsContent() {
         ? await apiClient.updateBenefitPlan(editingPlan.id, body)
         : await apiClient.createBenefitPlan(body)
       if (r.success) {
-        toast.success(editingPlan ? "Plan updated" : "Plan created")
+        toast.success(editingPlan ? t("toast.plan_updated") : t("toast.plan_created"))
         await loadAllPlans()
         await loadMyPlans()
         return true
       }
-      toast.error(r.message || "Failed to save plan")
+      toast.error(r.message || t("toast.failed_save"))
       return false
     } catch {
-      toast.error("Failed to save plan")
+      toast.error(t("toast.failed_save"))
       return false
     }
   }
@@ -243,14 +243,14 @@ function BenefitsContent() {
     try {
       const r = await apiClient.deleteBenefitPlan(deletePlan.id)
       if (r.success) {
-        toast.success("Plan deleted")
+        toast.success(t("toast.plan_deleted"))
         setDeletePlan(null)
         await loadAllPlans()
       } else {
-        toast.error(r.message || "Failed to delete plan")
+        toast.error(r.message || t("toast.failed_delete"))
       }
     } catch {
-      toast.error("Failed to delete plan")
+      toast.error(t("toast.failed_delete"))
     } finally {
       setDeleting(false)
     }
@@ -302,9 +302,9 @@ function BenefitsContent() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Status</TableHead>
+                      <TableHead>{t("name")}</TableHead>
+                      <TableHead>{t("type_label")}</TableHead>
+                      <TableHead>{t("common.status", { ns: "common" })}</TableHead>
                       <TableHead className="w-24" />
                     </TableRow>
                   </TableHeader>
@@ -322,15 +322,15 @@ function BenefitsContent() {
                         </TableCell>
                         <TableCell>
                           <Badge variant={plan.isActive ? "default" : "secondary"} className="text-xs">
-                            {plan.isActive ? "Active" : "Inactive"}
+                            {plan.isActive ? t("active") : t("common.inactive", { ns: "common" })}
                           </Badge>
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1">
-                            <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Edit plan" onClick={() => openEditPlan(plan)}>
+                            <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t("aria_edit_plan") || "Edit plan"} onClick={() => openEditPlan(plan)}>
                               <Edit className="h-3.5 w-3.5" />
                             </Button>
-                            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" aria-label="Delete plan" onClick={() => setDeletePlan(plan)}>
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" aria-label={t("aria_delete_plan") || "Delete plan"} onClick={() => setDeletePlan(plan)}>
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
                           </div>
@@ -420,7 +420,7 @@ function BenefitsContent() {
             <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border rounded-xl text-center">
               <Gift className="h-10 w-10 text-muted-foreground/30 mb-3" />
               <p className="text-sm font-medium text-muted-foreground">{t("no_plans")}</p>
-              <p className="text-xs text-muted-foreground mt-1">Check back later or contact HR.</p>
+              <p className="text-xs text-muted-foreground mt-1">{t("no_plans_desc")}</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -451,9 +451,9 @@ function BenefitsContent() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleting}>{t("common.cancel", { ns: "common" })}</AlertDialogCancel>
             <AlertDialogAction disabled={deleting} onClick={handleDeletePlan} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-              Delete
+              {t("common.delete", { ns: "common" })}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -461,6 +461,7 @@ function BenefitsContent() {
     </div>
   )
 }
+
 
 export default function BenefitsPage() {
   return (

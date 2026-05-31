@@ -406,11 +406,11 @@ export default function EmployeeProfilePage() {
                 onChange={(v) => setForm((f) => ({ ...f, dateOfBirth: v }))} />
               <div />
               <Field label={t('profile.street_address')} id="address" value={form.address} editing={editing === "personal"} t={t}
-                onChange={(v) => setForm((f) => ({ ...f, address: v }))} placeholder="123 Main St" />
+                onChange={(v) => setForm((f) => ({ ...f, address: v }))} placeholder={t('profile.placeholder.street_address', "123 Main St")} />
               <Field label={t('profile.city')} id="city" value={form.city} editing={editing === "personal"} t={t}
-                onChange={(v) => setForm((f) => ({ ...f, city: v }))} placeholder="New York" />
+                onChange={(v) => setForm((f) => ({ ...f, city: v }))} placeholder={t('profile.placeholder.city', "New York")} />
               <Field label={t('profile.country')} id="country" value={form.country} editing={editing === "personal"} t={t}
-                onChange={(v) => setForm((f) => ({ ...f, country: v }))} placeholder="United States" />
+                onChange={(v) => setForm((f) => ({ ...f, country: v }))} placeholder={t('profile.placeholder.country', "United States")} />
 
               {editing !== "personal" && (
                 <>
@@ -441,7 +441,7 @@ export default function EmployeeProfilePage() {
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <div>
                 <CardTitle className="text-base">{t('profile.emergency_contacts')}</CardTitle>
-                <CardDescription>{t('profile.emergency_contacts_desc') || "Who to contact in case of emergency"}</CardDescription>
+                <CardDescription>{t('profile.emergency_contacts_desc', "Who to contact in case of emergency")}</CardDescription>
               </div>
               {editing === "emergency" ? (
                 <div className="flex gap-2">
@@ -454,11 +454,11 @@ export default function EmployeeProfilePage() {
             </CardHeader>
             <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-2">
               <Field label={t('profile.contact_name')} id="ec-name" value={form.emergencyContactName} editing={editing === "emergency"} t={t}
-                onChange={(v) => setForm((f) => ({ ...f, emergencyContactName: v }))} placeholder="Jane Doe" />
+                onChange={(v) => setForm((f) => ({ ...f, emergencyContactName: v }))} placeholder={t('profile.placeholder.contact_name', "Jane Doe")} />
               <Field label={t('profile.phone')} id="ec-phone" value={form.emergencyContactPhone} editing={editing === "emergency"} t={t}
                 onChange={(v) => setForm((f) => ({ ...f, emergencyContactPhone: v }))} placeholder="+1 (555) 000-0000" />
               <Field label={t('profile.relationship')} id="ec-rel" value={form.emergencyContactRelation} editing={editing === "emergency"} t={t}
-                onChange={(v) => setForm((f) => ({ ...f, emergencyContactRelation: v }))} placeholder="Spouse, Parent, Sibling…" />
+                onChange={(v) => setForm((f) => ({ ...f, emergencyContactRelation: v }))} placeholder={t('profile.placeholder.relationship', "Spouse, Parent, Sibling…")} />
 
               {editing !== "emergency" && (
                 <div className="sm:col-span-2 bg-muted/40 rounded-lg p-4 space-y-2 text-sm">
@@ -484,7 +484,7 @@ export default function EmployeeProfilePage() {
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <div>
                 <CardTitle className="text-base">{t('profile.bank_details')}</CardTitle>
-                <CardDescription>{t('profile.bank_details_desc')}</CardDescription>
+                <CardDescription>{t('profile.bank_details_desc', "Your financial information for payroll processing")}</CardDescription>
               </div>
               {editing === "bank" ? (
                 <div className="flex gap-2">
@@ -497,7 +497,7 @@ export default function EmployeeProfilePage() {
             </CardHeader>
             <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-2">
               <Field label={t('profile.bank_name')} id="bank-name" value={form.bankName} editing={editing === "bank"} t={t}
-                onChange={(v) => setForm((f) => ({ ...f, bankName: v }))} placeholder="Chase Bank" />
+                onChange={(v) => setForm((f) => ({ ...f, bankName: v }))} placeholder={t('profile.placeholder.bank_name', "Chase Bank")} />
               <Field label={t('profile.account_number')} id="bank-acc" value={form.bankAccountNumber} editing={editing === "bank"} t={t}
                 onChange={(v) => setForm((f) => ({ ...f, bankAccountNumber: v }))} placeholder="**** **** 1234" />
               <Field label={t('profile.branch_code')} id="bank-branch" value={form.bankBranchCode} editing={editing === "bank"} t={t}
@@ -536,7 +536,7 @@ export default function EmployeeProfilePage() {
                     <Building className="h-4 w-4 text-primary" />
                     {t('profile.company_settings')}
                   </CardTitle>
-                  <CardDescription>{t('profile.company_settings_desc')}</CardDescription>
+                  <CardDescription>{t('profile.company_settings_desc', "Manage organization identity and branding")}</CardDescription>
                 </div>
                 {isEditingCompany ? (
                   <div className="flex gap-2">
@@ -578,7 +578,7 @@ export default function EmployeeProfilePage() {
                       {companyForm.logoUrl ? (
                         <img
                           src={companyForm.logoUrl}
-                          alt="Company Logo Preview"
+                          alt={t('profile.company_logo_preview', "Company Logo Preview")}
                           className="h-full w-full object-contain p-2"
                         />
                       ) : (
@@ -632,7 +632,7 @@ export default function EmployeeProfilePage() {
                           type="text"
                           value={companyForm.name}
                           onChange={(e) => setCompanyForm(f => ({ ...f, name: e.target.value }))}
-                          placeholder="e.g. Acme Corp"
+                          placeholder={t('profile.placeholder.company_name', "e.g. Acme Corp")}
                           className="max-w-md"
                         />
                       ) : (
@@ -650,7 +650,7 @@ export default function EmployeeProfilePage() {
                       <div>
                         <span className="text-xs text-muted-foreground font-medium block">{t('profile.account_plan')}</span>
                         <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                          Professional
+                          {t('profile.plan_professional', "Professional")}
                         </span>
                       </div>
                     </div>

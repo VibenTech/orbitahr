@@ -99,11 +99,11 @@ export default function TestAttemptPage() {
     const secs = seconds % 60
     
     if (hours > 0) {
-      return `${hours}h ${minutes}m ${secs}s`
+      return `${hours}${t("common.time.h", "h")} ${minutes}${t("common.time.m", "m")} ${secs}${t("common.time.s", "s")}`
     } else if (minutes > 0) {
-      return `${minutes}m ${secs}s`
+      return `${minutes}${t("common.time.m", "m")} ${secs}${t("common.time.s", "s")}`
     }
-    return `${secs}s`
+    return `${secs}${t("common.time.s", "s")}`
   }
 
   const formatDuration = (startTime: string, endTime: string) => {

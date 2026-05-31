@@ -32,10 +32,19 @@ function weekRangeIsoMonday(reference: Date): string {
   return d.toISOString().slice(0, 10)
 }
 
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-
 function ShiftsContent() {
   const { t } = useTranslation()
+
+  const DAYS = [
+    t("common.mon", "Mon"),
+    t("common.tue", "Tue"),
+    t("common.wed", "Wed"),
+    t("common.thu", "Thu"),
+    t("common.fri", "Fri"),
+    t("common.sat", "Sat"),
+    t("common.sun", "Sun")
+  ]
+
   const user = useUser()
   const qc = useQueryClient()
   const role = user?.role ?? "EMPLOYEE"
@@ -53,7 +62,7 @@ function ShiftsContent() {
     queryKey: ["work-shifts", weekStart, effectiveUserId],
     queryFn: async () => {
       const r = await apiClient.listWorkShifts(weekStart, isHr && scheduleUserId ? scheduleUserId : undefined)
-      if (!r.success) throw new Error(r.message || "Failed")
+      if (!r.success) throw new Error(r.message || t("common.failed", "Failed"))
       return r as { success: boolean; data?: any[]; meta?: { userId: string } }
     },
     enabled: !!effectiveUserId,
@@ -77,7 +86,7 @@ function ShiftsContent() {
 
   const saveShift = useMutation({
     mutationFn: async () => {
-      if (!assignDate || !effectiveUserId) throw new Error("Pick date and employee")
+      if (!assignDate || !effectiveUserId) throw new Error(t("shifts.pickDateAndEmployee", "Pick date and employee"))
       const r = await apiClient.upsertWorkShift({
         userId: effectiveUserId,
         workDate: assignDate,
@@ -85,7 +94,7 @@ function ShiftsContent() {
         endTime,
         label: label.trim() || undefined,
       })
-      if (!r.success) throw new Error(r.message || "Save failed")
+      if (!r.success) throw new Error(r.message || t("shifts.toast.saveFailed"))
       return r.data
     },
     onSuccess: () => {

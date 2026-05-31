@@ -1,6 +1,7 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
+import { initZodI18n } from './zod-i18n';
 
 // Import all feature-based translations
 import { commonI18n } from './translations/common.i18n';
@@ -161,5 +162,8 @@ i18n
       caches: ['localStorage', 'cookie'],
     }
   });
+
+// Initialize Zod global error map with i18next
+initZodI18n(i18n.t.bind(i18n));
 
 export default i18n;

@@ -58,7 +58,7 @@ export default function DevTestPage() {
       const invitationsData = await invitationApi.getUserInvitations()
       setInvitations(invitationsData.data || [])
     } catch (error) {
-      toastErrorWithCause('Could not load dev test data', error)
+      toastErrorWithCause(t("devTest.page.load_failed", "Could not load dev test data"), error)
     } finally {
       setLoading(false)
     }
@@ -70,7 +70,7 @@ export default function DevTestPage() {
       toast.success(t('dev_test.page.invitation_accepted'))
       fetchData()
     } catch (error) {
-      toastErrorWithCause('Could not accept invitation', error)
+      toastErrorWithCause(t("devTest.page.accept_failed", "Could not accept invitation"), error)
     }
   }
 
@@ -80,7 +80,7 @@ export default function DevTestPage() {
       toast.success(t('dev_test.page.invitation_declined'))
       fetchData()
     } catch (error) {
-      toastErrorWithCause('Could not decline invitation', error)
+      toastErrorWithCause(t("devTest.page.decline_failed", "Could not decline invitation"), error)
     }
   }
 

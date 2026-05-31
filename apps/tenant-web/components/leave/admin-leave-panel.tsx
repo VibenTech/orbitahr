@@ -811,13 +811,13 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                           </div>
                           <div className="flex flex-col items-end gap-2">
                             {request.status === 'PENDING' && Boolean(request.employee?.managerId) && (
-                              <Badge className="bg-yellow-100 text-yellow-800">Waiting for Manager</Badge>
+                              <Badge className="bg-yellow-100 text-yellow-800">{t('leave.panel.shared.waiting_for_manager', 'Waiting for Manager')}</Badge>
                             )}
                             {request.status === 'PENDING' && !request.employee?.managerId && (
-                              <Badge className="bg-yellow-100 text-yellow-800">Waiting for HR</Badge>
+                              <Badge className="bg-yellow-100 text-yellow-800">{t('leave.panel.shared.waiting_for_hr', 'Waiting for HR')}</Badge>
                             )}
                             {request.status === 'MANAGER_APPROVED' && (
-                              <Badge className="bg-blue-100 text-blue-800">Waiting for HR</Badge>
+                              <Badge className="bg-blue-100 text-blue-800">{t('leave.panel.shared.waiting_for_hr', 'Waiting for HR')}</Badge>
                             )}
                             {request.status === 'HR_APPROVED' && (
                               <div className="flex items-center gap-2">
@@ -958,7 +958,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                         <TableHead>{t('leave.panel.shared.leave_type')}</TableHead>
                         <TableHead>{t('leave.panel.shared.days')}</TableHead>
                         <TableHead>{t('leave.panel.shared.dates')}</TableHead>
-                        <TableHead>Reason</TableHead>
+                        <TableHead>{t('leave.panel.shared.reason', 'Reason')}</TableHead>
                         <TableHead>{t('leave.panel.shared.approved_at')}</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -970,20 +970,20 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                               {request.employee?.firstName || 'Unknown'} {request.employee?.lastName || 'User'}
                             </div>
                             <div className="text-sm text-muted-foreground">
-                              {request.employee?.position?.title || 'No position'} • {request.employee?.department?.name || 'No department'}
+                              {request.employee?.position?.title || t('common.no_position', 'No position')} • {request.employee?.department?.name || t('common.no_department', 'No department')}
                             </div>
                           </TableCell>
                           <TableCell>{getLeaveTypeBadge(request.leaveType)}</TableCell>
-                          <TableCell>{(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} days</TableCell>
+                          <TableCell>{(request.daysRequested ?? calculateDays(request.startDate, request.endDate))} {t('common.days', 'days')}</TableCell>
                           <TableCell>
                             <div className="text-sm">
                               <div>{formatDate(request.startDate)}</div>
-                              <div className="text-muted-foreground">to {formatDate(request.endDate)}</div>
+                              <div className="text-muted-foreground">{t('common.to', 'to')} {formatDate(request.endDate)}</div>
                             </div>
                           </TableCell>
                           <TableCell>
                             <div className="max-w-xs truncate">
-                              {request.rejectionReason || 'No reason provided'}
+                              {request.rejectionReason || t('leave.panel.shared.no_reason', 'No reason provided')}
                             </div>
                           </TableCell>
                           <TableCell>
@@ -1010,15 +1010,15 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
       <AlertDialog open={deleteRequestId !== null} onOpenChange={(open) => !open && setDeleteRequestId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete leave request?</AlertDialogTitle>
+            <AlertDialogTitle>{t('leave.dialog.delete_title', 'Delete leave request?')}</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently removes the leave request. This action cannot be undone.
+              {t('leave.dialog.delete_desc', 'This permanently removes the leave request. This action cannot be undone.')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <Button variant="destructive" onClick={() => void confirmDeleteRequest()}>
-              Delete
+              {t('common.delete')}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

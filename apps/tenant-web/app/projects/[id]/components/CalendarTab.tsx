@@ -26,14 +26,34 @@ const PRIORITY_COLOR: Record<string, string> = {
   URGENT: "bg-purple-100 text-purple-800",
 }
 
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-]
-
 export function CalendarTab({ tasks }: CalendarTabProps) {
   const { t } = useTranslation()
+
+  const DAYS = [
+    t("common.sun", "Sun"),
+    t("common.mon", "Mon"),
+    t("common.tue", "Tue"),
+    t("common.wed", "Wed"),
+    t("common.thu", "Thu"),
+    t("common.fri", "Fri"),
+    t("common.sat", "Sat")
+  ]
+
+  const MONTHS = [
+    t("months.1", "January"),
+    t("months.2", "February"),
+    t("months.3", "March"),
+    t("months.4", "April"),
+    t("months.5", "May"),
+    t("months.6", "June"),
+    t("months.7", "July"),
+    t("months.8", "August"),
+    t("months.9", "September"),
+    t("months.10", "October"),
+    t("months.11", "November"),
+    t("months.12", "December"),
+  ]
+
   const today = new Date()
   const [viewDate, setViewDate] = useState(new Date(today.getFullYear(), today.getMonth(), 1))
 
@@ -83,13 +103,13 @@ export function CalendarTab({ tasks }: CalendarTabProps) {
               {MONTHS[month]} {year}
             </CardTitle>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={prevMonth}>
+              <Button variant="outline" size="sm" onClick={prevMonth} aria-label={t("common.previous", "Previous month")}>
                 <ChevronLeft className="w-4 h-4" />
               </Button>
               <Button variant="outline" size="sm" onClick={() => setViewDate(new Date(today.getFullYear(), today.getMonth(), 1))}>
-                Today
+                {t("common.today", "Today")}
               </Button>
-              <Button variant="outline" size="sm" onClick={nextMonth}>
+              <Button variant="outline" size="sm" onClick={nextMonth} aria-label={t("common.next", "Next month")}>
                 <ChevronRight className="w-4 h-4" />
               </Button>
             </div>
@@ -137,7 +157,9 @@ export function CalendarTab({ tasks }: CalendarTabProps) {
                           </div>
                         ))}
                         {dayTasks.length > 3 && (
-                          <div className="text-[10px] text-gray-500 px-1">+{dayTasks.length - 3} more</div>
+                          <div className="text-[10px] text-gray-500 px-1">
+                            {t("common.more_count", "+{{count}} more", { count: dayTasks.length - 3 })}
+                          </div>
                         )}
                       </div>
                     </>

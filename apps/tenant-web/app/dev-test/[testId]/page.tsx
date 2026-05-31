@@ -178,10 +178,12 @@ export default function TestDetailsPage() {
 
   const formatTime = (minutes?: number) => {
     if (!minutes) return t("devTest.create.no_limit")
-    if (minutes < 60) return `${minutes}m`
+    if (minutes < 60) return `${minutes}${t("common.time.m", "m")}`
     const hours = Math.floor(minutes / 60)
     const remainingMinutes = minutes % 60
-    return remainingMinutes > 0 ? `${hours}h ${remainingMinutes}m` : `${hours}h`
+    return remainingMinutes > 0 
+      ? `${hours}${t("common.time.h", "h")} ${remainingMinutes}${t("common.time.m", "m")}` 
+      : `${hours}${t("common.time.h", "h")}`
   }
 
   const getStatusBadge = (status: string) => {
