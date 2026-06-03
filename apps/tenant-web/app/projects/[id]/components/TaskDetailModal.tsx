@@ -548,7 +548,7 @@ export function TaskDetailModal({
   const [activeTab, setActiveTab] = useState<"subtasks" | "activity">("subtasks")
   const [newComment, setNewComment] = useState("")
   const [saving, setSaving] = useState(false)
-  const [showDescriptionEditor, setShowDescriptionEditor] = useState(false)
+  const [isEditingDescription, setIsEditingDescription] = useState(false)
   const [showTagsEditor, setShowTagsEditor] = useState(false)
   const [descriptionDraft, setDescriptionDraft] = useState("")
   const [tagsDraft, setTagsDraft] = useState("")
@@ -793,9 +793,55 @@ export function TaskDetailModal({
           </div>
 
           <div className="border-t border-border px-5 py-4 min-h-[100px]">
-            <p className="cursor-pointer text-sm leading-relaxed text-foreground/80" onDoubleClick={() => { setDescriptionDraft(localTask.description ?? ""); setShowDescriptionEditor(true) }}>
-              {localTask.description || "No description provided."}
-            </p>
+            {isEditingDescription ? (
+              <div className="space-y-2">
+                <Textarea
+                  value={descriptionDraft}
+                  onChange={(e) => setDescriptionDraft(e.target.value)}
+                  placeholder="Add a detailed description..."
+                  className="min-h-[120px] text-sm leading-relaxed border border-border bg-background focus-visible:ring-1 focus-visible:ring-primary w-full resize-none p-2 rounded-md shadow-none"
+                  autoFocus
+                />
+                <div className="flex justify-end gap-2">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 text-xs px-3 text-muted-foreground hover:text-foreground"
+                    onClick={() => setIsEditingDescription(false)}
+                  >
+                    {t("projects.page.cancel")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="h-8 text-xs px-3"
+                    onClick={() => {
+                      save({ description: descriptionDraft.trim() || null })
+                      setIsEditingDescription(false)
+                    }}
+                  >
+                    {t("projects.page.save")}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div
+                onClick={() => {
+                  setDescriptionDraft(localTask.description ?? "")
+                  setIsEditingDescription(true)
+                }}
+                className="group cursor-pointer rounded-md border border-transparent hover:border-border/30 hover:bg-muted/10 p-2 -m-2 transition-all min-h-[60px]"
+              >
+                {localTask.description ? (
+                  <p className="text-sm leading-relaxed text-foreground/80 whitespace-pre-wrap">
+                    {localTask.description}
+                  </p>
+                ) : (
+                  <p className="text-sm leading-relaxed text-muted-foreground italic">
+                    Click to add a description...
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="border-t border-border">
@@ -865,17 +911,6 @@ export function TaskDetailModal({
         </div>
       </SheetContent>
 
-      {/* Draft Modals */}
-      <Dialog open={showDescriptionEditor} onOpenChange={setShowDescriptionEditor}>
-        <DialogContent className="max-w-lg">
-          <DialogTitle>Edit Description</DialogTitle>
-          <Textarea value={descriptionDraft} onChange={(e) => setDescriptionDraft(e.target.value)} className="min-h-[200px]" />
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setShowDescriptionEditor(false)}>{t("projects.page.cancel")}</Button>
-            <Button onClick={() => { save({ description: descriptionDraft }); setShowDescriptionEditor(false) }}>{t("projects.page.save")}</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={showTagsEditor} onOpenChange={setShowTagsEditor}>
         <DialogContent className="max-w-md">
