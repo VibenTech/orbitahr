@@ -1,7 +1,10 @@
+"use client"
+
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { FeatureGuard } from "@/components/feature-guard"
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { useTranslation } from "react-i18next"
+
 
 export default function JobsApiTesterLayout({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation()
