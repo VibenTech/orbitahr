@@ -137,8 +137,9 @@ export default function PublicNavbar() {
       {/* ── Floating pill navbar ───────────────────────────────── */}
       <header className="fixed top-4 left-0 right-0 z-50 flex justify-center px-4" style={{ pointerEvents: "none" }}>
         <nav
-          className="relative flex items-center justify-between w-full max-w-5xl px-5 py-3 rounded-2xl"
+          className="relative flex items-center justify-between w-full px-5 py-3 rounded-2xl"
           style={{
+            maxWidth: "80rem",
             pointerEvents: "auto",
             background: scrolled
               ? "color-mix(in srgb, var(--background) 90%, transparent)"
