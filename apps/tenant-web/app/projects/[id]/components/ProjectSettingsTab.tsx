@@ -428,85 +428,85 @@ export function ProjectSettingsTab({ projectId, kanbanColumns, taskPriorities }:
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-10">
-
-      {/* ── Kanban Columns ─────────────────────────────────────────────────── */}
-      <section>
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <Columns3 className="h-5 w-5 text-muted-foreground" />
-            <div>
-              <h2 className="text-sm font-bold text-foreground">{t("projects.components.settings.kanban_columns")}</h2>
-              <p className="text-xs text-muted-foreground">{t("projects.components.settings.kanban_hint")}</p>
+    <div className="w-full space-y-8">
+      
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+        {/* ── Kanban Columns ─────────────────────────────────────────────────── */}
+        <section className="bg-card border border-border rounded-xl p-5 shadow-sm space-y-4">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <Columns3 className="h-5 w-5 text-muted-foreground" />
+              <div>
+                <h2 className="text-sm font-bold text-foreground">{t("projects.components.settings.kanban_columns")}</h2>
+                <p className="text-xs text-muted-foreground">{t("projects.components.settings.kanban_hint")}</p>
+              </div>
             </div>
+            <Button size="sm" variant="outline" onClick={() => setAddColOpen(true)}>
+              <Plus className="h-3.5 w-3.5 mr-1" /> Add Column
+            </Button>
           </div>
-          <Button size="sm" variant="outline" onClick={() => setAddColOpen(true)}>
-            <Plus className="h-3.5 w-3.5 mr-1" /> Add Column
-          </Button>
-        </div>
 
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleColDragEnd}>
-          <SortableContext items={sortedColumns.map(c => c.id)} strategy={verticalListSortingStrategy}>
-            <div className="space-y-2">
-              {sortedColumns.map((col) => (
-                <SortableRow
-                  key={col.id}
-                  id={col.id}
-                  label={col.label}
-                  color={col.color}
-                  canDelete={sortedColumns.length > 1}
-                  onDelete={() => deleteColumn(col.id)}
-                  onUpdate={(label, color) => updateColumn(col.id, label, color)}
-                />
-              ))}
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleColDragEnd}>
+            <SortableContext items={sortedColumns.map(c => c.id)} strategy={verticalListSortingStrategy}>
+              <div className="space-y-2">
+                {sortedColumns.map((col) => (
+                  <SortableRow
+                    key={col.id}
+                    id={col.id}
+                    label={col.label}
+                    color={col.color}
+                    canDelete={sortedColumns.length > 1}
+                    onDelete={() => deleteColumn(col.id)}
+                    onUpdate={(label, color) => updateColumn(col.id, label, color)}
+                  />
+                ))}
+              </div>
+            </SortableContext>
+          </DndContext>
+
+          {sortedColumns.length === 0 && (
+            <p className="py-8 text-center text-sm text-muted-foreground">{t("projects.components.settings.no_columns")}</p>
+          )}
+        </section>
+
+        {/* ── Task Priorities ────────────────────────────────────────────────── */}
+        <section className="bg-card border border-border rounded-xl p-5 shadow-sm space-y-4">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <Flag className="h-5 w-5 text-muted-foreground" />
+              <div>
+                <h2 className="text-sm font-bold text-foreground">{t("projects.components.settings.priorities")}</h2>
+                <p className="text-xs text-muted-foreground">{t("projects.components.settings.priorities_hint")}</p>
+              </div>
             </div>
-          </SortableContext>
-        </DndContext>
-
-        {sortedColumns.length === 0 && (
-          <p className="py-8 text-center text-sm text-muted-foreground">{t("projects.components.settings.no_columns")}</p>
-        )}
-      </section>
-
-      <div className="border-t border-border" />
-
-      {/* ── Task Priorities ────────────────────────────────────────────────── */}
-      <section>
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <Flag className="h-5 w-5 text-muted-foreground" />
-            <div>
-              <h2 className="text-sm font-bold text-foreground">{t("projects.components.settings.priorities")}</h2>
-              <p className="text-xs text-muted-foreground">{t("projects.components.settings.priorities_hint")}</p>
-            </div>
+            <Button size="sm" variant="outline" onClick={() => setAddPriOpen(true)}>
+              <Plus className="h-3.5 w-3.5 mr-1" /> Add Priority
+            </Button>
           </div>
-          <Button size="sm" variant="outline" onClick={() => setAddPriOpen(true)}>
-            <Plus className="h-3.5 w-3.5 mr-1" /> Add Priority
-          </Button>
-        </div>
 
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handlePriDragEnd}>
-          <SortableContext items={sortedPriorities.map(p => p.id)} strategy={verticalListSortingStrategy}>
-            <div className="space-y-2">
-              {sortedPriorities.map((pri) => (
-                <SortableRow
-                  key={pri.id}
-                  id={pri.id}
-                  label={pri.label}
-                  color={pri.color}
-                  canDelete={sortedPriorities.length > 1}
-                  onDelete={() => deletePriority(pri.id)}
-                  onUpdate={(label, color) => updatePriority(pri.id, label, color)}
-                />
-              ))}
-            </div>
-          </SortableContext>
-        </DndContext>
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handlePriDragEnd}>
+            <SortableContext items={sortedPriorities.map(p => p.id)} strategy={verticalListSortingStrategy}>
+              <div className="space-y-2">
+                {sortedPriorities.map((pri) => (
+                  <SortableRow
+                    key={pri.id}
+                    id={pri.id}
+                    label={pri.label}
+                    color={pri.color}
+                    canDelete={sortedPriorities.length > 1}
+                    onDelete={() => deletePriority(pri.id)}
+                    onUpdate={(label, color) => updatePriority(pri.id, label, color)}
+                  />
+                ))}
+              </div>
+            </SortableContext>
+          </DndContext>
 
-        {sortedPriorities.length === 0 && (
-          <p className="py-8 text-center text-sm text-muted-foreground">{t("projects.components.settings.no_priorities")}</p>
-        )}
-      </section>
+          {sortedPriorities.length === 0 && (
+            <p className="py-8 text-center text-sm text-muted-foreground">{t("projects.components.settings.no_priorities")}</p>
+          )}
+        </section>
+      </div>
 
       <AddItemSheet
         open={addColOpen}
@@ -526,11 +526,9 @@ export function ProjectSettingsTab({ projectId, kanbanColumns, taskPriorities }:
         existingIds={sortedPriorities.map(p => p.id)}
       />
 
-      <div className="border-t border-border" />
-
       {/* ── Guests & Permissions ────────────────────────────────────────────── */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between mb-4">
+      <section className="bg-card border border-border rounded-xl p-6 shadow-sm space-y-6">
+        <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <Users className="h-5 w-5 text-indigo-500" />
             <div>

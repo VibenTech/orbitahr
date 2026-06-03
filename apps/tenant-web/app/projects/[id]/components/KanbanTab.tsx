@@ -189,7 +189,7 @@ function KanbanCard({ task, onSelect, isDragging, isMoving, taskPriorities }: { 
       {...attributes}
       onClick={() => { if (!isDragging) onSelect(task) }}
       aria-busy={isMoving}
-      className={cn("group w-full rounded-lg border border-border bg-surface-raised p-3.5 text-left shadow-sm transition-all hover:border-primary/30 hover:shadow-md", isMoving && "opacity-60 pointer-events-none")}
+      className={cn("group w-full rounded-lg border border-border bg-card p-3.5 text-left shadow-sm transition-all hover:border-primary/30 hover:shadow-md", isMoving && "opacity-60 pointer-events-none")}
       type="button"
     >
       {isMoving && (
@@ -234,7 +234,7 @@ function KanbanCard({ task, onSelect, isDragging, isMoving, taskPriorities }: { 
         </div>
         <div className="flex -space-x-1.5">
           {task.assigneesUi.slice(0, 2).map((a: any) => (
-            <div key={a.id} className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-surface-raised bg-primary text-[8px] font-bold text-primary-foreground">
+            <div key={a.id} className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-border bg-primary text-[8px] font-bold text-primary-foreground">
               {a.name.split(" ").map((n: string) => n[0]).join("")}
             </div>
           ))}
@@ -253,7 +253,7 @@ function DroppableColumn({ columnId, children }: { columnId: string; children: R
     <div
       ref={setNodeRef}
       className={cn(
-        "flex flex-1 flex-col gap-2.5 rounded-b-xl bg-surface-sunken p-2.5 transition-colors",
+        "flex flex-1 flex-col gap-2.5 rounded-b-xl bg-muted/40 p-2.5 transition-colors",
         isOver && "ring-2 ring-primary/30 bg-accent/30",
       )}
     >
@@ -438,7 +438,7 @@ function AddColumnDialog({
           </div>
 
           {/* Preview */}
-          <div className="rounded-lg border border-border bg-surface-sunken p-3">
+          <div className="rounded-lg border border-border bg-muted/40 p-3">
             <div className="flex items-center gap-2">
               <div className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: getColumnColor(color) }} />
               <span className="text-xs font-bold uppercase tracking-wider text-foreground">

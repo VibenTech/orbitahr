@@ -57,7 +57,7 @@ export function SprintBoardViewTab({ tasks }: SprintBoardViewTabProps) {
       {/* Sprints KPI Headers */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Active Sprint Summary */}
-        <Card className="border border-border/60 bg-white/40 dark:bg-zinc-950/20 backdrop-blur-sm shadow-sm relative overflow-hidden">
+        <Card className="bg-card border border-border rounded-xl shadow-sm relative overflow-hidden">
           <div className="absolute top-0 left-0 w-full h-1 bg-indigo-500" />
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between">
@@ -85,7 +85,7 @@ export function SprintBoardViewTab({ tasks }: SprintBoardViewTabProps) {
         </Card>
 
         {/* Sprint Burndown mockup widget */}
-        <Card className="border border-border/60 bg-white/40 dark:bg-zinc-950/20 backdrop-blur-sm shadow-sm md:col-span-2">
+        <Card className="bg-card border border-border rounded-xl shadow-sm md:col-span-2">
           <CardHeader className="pb-1">
             <CardTitle className="text-xs font-bold uppercase text-muted-foreground tracking-wider flex items-center gap-1.5">
               <Activity className="h-4 w-4 text-emerald-500" /> Interactive Burndown Chart
@@ -93,7 +93,7 @@ export function SprintBoardViewTab({ tasks }: SprintBoardViewTabProps) {
           </CardHeader>
           <CardContent className="h-32 flex flex-col justify-end pt-2">
             {/* Visual CSS-based Burndown Slope */}
-            <div className="flex-1 flex items-end justify-between px-6 border-b border-l border-border/50 relative pb-1">
+            <div className="flex-1 flex items-end justify-between px-6 border-b border-l border-border relative pb-1">
               {/* Ideal Burndown Line (Dotted Overlay) */}
               <div 
                 className="absolute border-t border-dashed border-muted-foreground/30 origin-bottom-left"
@@ -148,10 +148,10 @@ export function SprintBoardViewTab({ tasks }: SprintBoardViewTabProps) {
           </div>
           <div className="space-y-2">
             {sprints.active.tasks.map(task => (
-              <Card key={task.id} className="p-3 border border-border/50 hover:border-primary/30 hover:shadow-sm transition-all cursor-pointer">
+              <Card key={task.id} className="p-3 bg-card border border-border hover:border-primary/30 hover:shadow-sm transition-all cursor-pointer">
                 <h5 className="text-xs font-semibold text-foreground truncate">{task.title}</h5>
                 <div className="flex items-center justify-between mt-3 text-[10px] text-muted-foreground">
-                  <Badge variant="outline" className="text-[8px] border-border/60 py-0 px-1.5 uppercase font-bold">{task.status}</Badge>
+                  <Badge variant="outline" className="text-[8px] border-border py-0 px-1.5 uppercase font-bold">{task.status}</Badge>
                   <span className="font-bold text-indigo-500">{task.storyPoints || 2} SP</span>
                 </div>
               </Card>
@@ -172,10 +172,10 @@ export function SprintBoardViewTab({ tasks }: SprintBoardViewTabProps) {
           </div>
           <div className="space-y-2">
             {sprints.upcoming.tasks.map(task => (
-              <Card key={task.id} className="p-3 border border-border/50 hover:border-primary/30 hover:shadow-sm transition-all cursor-pointer">
+              <Card key={task.id} className="p-3 bg-card border border-border hover:border-primary/30 hover:shadow-sm transition-all cursor-pointer">
                 <h5 className="text-xs font-semibold text-foreground truncate">{task.title}</h5>
                 <div className="flex items-center justify-between mt-3 text-[10px] text-muted-foreground">
-                  <Badge variant="outline" className="text-[8px] border-border/60 py-0 px-1.5 uppercase font-bold">{task.priority}</Badge>
+                  <Badge variant="outline" className="text-[8px] border-border py-0 px-1.5 uppercase font-bold">{task.priority}</Badge>
                   <span className="font-bold text-amber-500">{task.storyPoints || 2} SP</span>
                 </div>
               </Card>
@@ -196,10 +196,10 @@ export function SprintBoardViewTab({ tasks }: SprintBoardViewTabProps) {
           </div>
           <div className="space-y-2">
             {sprints.backlog.tasks.map(task => (
-              <Card key={task.id} className="p-3 border border-border/50 hover:border-primary/30 hover:shadow-sm transition-all cursor-pointer">
+              <Card key={task.id} className="p-3 bg-card border border-border hover:border-primary/30 hover:shadow-sm transition-all cursor-pointer">
                 <h5 className="text-xs font-semibold text-foreground truncate">{task.title}</h5>
                 <div className="flex items-center justify-between mt-3 text-[10px] text-muted-foreground">
-                  <Badge variant="outline" className="text-[8px] border-border/60 py-0 px-1.5 uppercase font-bold">{task.priority}</Badge>
+                  <Badge variant="outline" className="text-[8px] border-border py-0 px-1.5 uppercase font-bold">{task.priority}</Badge>
                   <span className="font-bold text-zinc-500">{task.storyPoints || 2} SP</span>
                 </div>
               </Card>

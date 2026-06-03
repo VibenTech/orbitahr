@@ -42,10 +42,10 @@ export function MindMapViewTab({ tasks, projectName }: MindMapViewTabProps) {
   }, [tasks])
 
   return (
-    <Card className="border border-border/60 bg-white/40 dark:bg-zinc-950/20 backdrop-blur-sm shadow-sm overflow-hidden">
+    <Card className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
       <CardContent className="p-4 relative">
         {/* Whiteboard Controls Panel */}
-        <div className="absolute top-6 left-6 z-10 p-2.5 rounded-lg bg-white/80 dark:bg-zinc-900/80 border border-border/50 shadow-md text-[10px] space-y-1 text-muted-foreground select-none">
+        <div className="absolute top-6 left-6 z-10 p-2.5 rounded-lg bg-card border border-border shadow-md text-[10px] space-y-1 text-muted-foreground select-none">
           <p className="font-bold text-foreground uppercase tracking-widest flex items-center gap-1">
             <Activity className="h-3 w-3 text-indigo-500" /> canvas model
           </p>
@@ -56,7 +56,7 @@ export function MindMapViewTab({ tasks, projectName }: MindMapViewTabProps) {
 
         {/* Visual Map Render */}
         <div className="overflow-x-auto min-w-full scrollbar-thin">
-          <div className="w-[700px] h-[400px] mx-auto relative border border-border/30 bg-muted/5 dark:bg-zinc-900/5 rounded-xl shadow-inner select-none">
+          <div className="w-[700px] h-[400px] mx-auto relative border border-border bg-muted/20 rounded-xl shadow-inner select-none">
             <svg className="absolute inset-0 w-full h-full pointer-events-none">
               {/* Radial branches matching connector lines */}
               {nodes.map(node => (
@@ -96,7 +96,7 @@ export function MindMapViewTab({ tasks, projectName }: MindMapViewTabProps) {
             {nodes.map(node => (
               <div
                 key={node.id}
-                className="absolute w-36 h-10 bg-white dark:bg-zinc-900 border border-border/60 hover:border-primary/40 rounded-lg shadow-sm flex items-center px-2 py-1 text-left text-[10px] leading-tight transition-transform hover:scale-105 cursor-pointer"
+                className="absolute w-36 h-10 bg-card border border-border hover:border-primary/40 rounded-lg shadow-sm flex items-center px-2 py-1 text-left text-[10px] leading-tight transition-transform hover:scale-105 cursor-pointer"
                 style={{ 
                   left: `${node.x - 72}px`, 
                   top: `${node.y - 20}px` 

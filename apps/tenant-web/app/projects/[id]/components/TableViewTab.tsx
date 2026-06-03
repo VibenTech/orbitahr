@@ -86,10 +86,10 @@ export function TableViewTab({
   }
 
   return (
-    <div className="border border-border/60 rounded-xl bg-card overflow-hidden shadow-sm">
+    <div className="border border-border rounded-xl bg-card overflow-hidden shadow-sm">
       <div className="overflow-x-auto min-w-full scrollbar-thin">
-        <table className="min-w-full divide-y divide-border/60 text-xs">
-          <thead className="bg-muted/30">
+        <table className="min-w-full divide-y divide-border text-xs">
+          <thead className="bg-muted/40">
             <tr>
               <th className="px-4 py-3 text-left font-bold text-muted-foreground uppercase tracking-wider w-1/3">Task Title</th>
               <th className="px-4 py-3 text-left font-bold text-muted-foreground uppercase tracking-wider w-1/6">Assignees</th>
@@ -98,7 +98,7 @@ export function TableViewTab({
               <th className="px-4 py-3 text-left font-bold text-muted-foreground uppercase tracking-wider w-1/6">Due Date</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border/40 bg-card">
+          <tbody className="divide-y divide-border bg-card">
             {tasks.map((task) => {
               const taskAssignees = task.users?.map((u: any) => u.user) || []
               const activeStatus = kanbanColumns.find(c => c.id === task.status)
@@ -109,16 +109,16 @@ export function TableViewTab({
                   {/* Title Cell */}
                   <td className="px-4 py-2.5 font-medium text-foreground">
                     <div className="flex items-center gap-2">
-                      <input 
-                        type="text" 
-                        defaultValue={task.title}
-                        onBlur={(e) => {
-                          if (e.target.value.trim() && e.target.value !== task.title) {
-                            updateTask.mutate({ taskId: task.id, data: { title: e.target.value.trim() } })
-                          }
-                        }}
-                        className="bg-transparent border-none outline-none focus:bg-muted/40 px-1 py-0.5 rounded w-full font-medium"
-                      />
+                       <input 
+                         type="text" 
+                         defaultValue={task.title}
+                         onBlur={(e) => {
+                           if (e.target.value.trim() && e.target.value !== task.title) {
+                             updateTask.mutate({ taskId: task.id, data: { title: e.target.value.trim() } })
+                           }
+                         }}
+                         className="bg-transparent border-none outline-none focus:bg-muted/40 px-1 py-0.5 rounded w-full font-medium"
+                       />
                     </div>
                   </td>
 
@@ -138,23 +138,23 @@ export function TableViewTab({
                                 className="w-5 h-5 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 border border-card flex items-center justify-center text-[8px] font-bold text-white uppercase shadow-sm"
                                 title={`${assignee.firstName} ${assignee.lastName}`}
                               >
-                                {assignee.firstName[0]}
+                                {assignee.firstName[0]}{assignee.lastName[0]}
                               </div>
                             ))
                           )}
                         </div>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start" className="w-48 text-xs">
-                        {availableAssignees.map((user) => {
-                          const isAssigned = taskAssignees.some((ta: any) => ta.id === user.id)
+                      <DropdownMenuContent align="start" className="text-xs">
+                        {availableAssignees.map((a) => {
+                          const isAssigned = taskAssignees.some((ta: any) => ta.id === a.id)
                           return (
                             <DropdownMenuItem 
-                              key={user.id} 
-                              onClick={() => handleUpdateAssignee(task.id, user.id, isAssigned)}
-                              className="flex items-center justify-between"
+                              key={a.id} 
+                              onClick={() => handleUpdateAssignee(task.id, a.id, isAssigned)}
+                              className="flex items-center justify-between gap-4"
                             >
-                              <span>{user.name}</span>
-                              {isAssigned && <Check className="w-3.5 h-3.5 text-indigo-500" />}
+                              <span>{a.name}</span>
+                              {isAssigned && <Check className="w-3.5 h-3.5 text-green-600" />}
                             </DropdownMenuItem>
                           )
                         })}
@@ -167,22 +167,23 @@ export function TableViewTab({
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <span 
-                          className="px-2 py-0.5 rounded text-[10px] font-bold uppercase cursor-pointer border shadow-sm"
+                          className="px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer border hover:opacity-80 transition-opacity flex items-center gap-1.5 w-fit"
                           style={{ 
-                            color: COLOR_MAP[activeStatus?.color || "gray"] || activeStatus?.color,
-                            backgroundColor: `${COLOR_MAP[activeStatus?.color || "gray"] || activeStatus?.color}10`,
-                            borderColor: `${COLOR_MAP[activeStatus?.color || "gray"] || activeStatus?.color}30`
+                            color: activeStatus?.color ? (COLOR_MAP[activeStatus.color] || activeStatus.color) : "#6b7280",
+                            backgroundColor: `${activeStatus?.color ? (COLOR_MAP[activeStatus.color] || activeStatus.color) : "#6b7280"}10`,
+                            borderColor: `${activeStatus?.color ? (COLOR_MAP[activeStatus.color] || activeStatus.color) : "#6b7280"}30`
                           }}
                         >
+                          <Circle className="w-2.5 h-2.5 fill-current" />
                           {activeStatus?.label || task.status}
                         </span>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="start" className="text-xs">
-                        {kanbanColumns.map((col) => (
-                          <DropdownMenuItem key={col.id} onClick={() => handleUpdateStatus(task.id, col.id)}>
+                        {kanbanColumns.map((c) => (
+                          <DropdownMenuItem key={c.id} onClick={() => handleUpdateStatus(task.id, c.id)}>
                             <div className="flex items-center gap-2">
-                              <div className="w-2 h-2 rounded-full" style={{ backgroundColor: COLOR_MAP[col.color] ?? col.color }} />
-                              <span>{col.label}</span>
+                              <Circle className="w-2.5 h-2.5 fill-current" style={{ color: COLOR_MAP[c.color] || c.color }} />
+                              <span>{c.label}</span>
                             </div>
                           </DropdownMenuItem>
                         ))}
@@ -195,7 +196,7 @@ export function TableViewTab({
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <span 
-                          className="px-2 py-0.5 rounded text-[10px] font-bold uppercase cursor-pointer border shadow-sm inline-flex items-center gap-1"
+                          className="px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer border hover:opacity-80 transition-opacity flex items-center gap-1 w-fit"
                           style={{ 
                             color: activePriority?.color || "#6b7280",
                             backgroundColor: `${activePriority?.color || "#6b7280"}10`,
@@ -236,7 +237,7 @@ export function TableViewTab({
             })}
 
             {/* Quick Add Row */}
-            <tr className="bg-muted/10">
+            <tr className="bg-muted/30">
               <td colSpan={5} className="px-4 py-2">
                 <div className="flex items-center gap-2">
                   <Plus className="w-4 h-4 text-muted-foreground" />

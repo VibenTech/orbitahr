@@ -20,10 +20,10 @@ interface CalendarTabProps {
 }
 
 const PRIORITY_COLOR: Record<string, string> = {
-  LOW: "bg-green-100 text-green-800",
-  MEDIUM: "bg-yellow-100 text-yellow-800",
-  HIGH: "bg-red-100 text-red-800",
-  URGENT: "bg-purple-100 text-purple-800",
+  LOW: "bg-green-50 dark:bg-green-950/40 text-green-700 dark:text-green-400 border border-green-200/50 dark:border-green-800/30",
+  MEDIUM: "bg-yellow-50 dark:bg-yellow-950/40 text-yellow-700 dark:text-yellow-400 border border-yellow-200/50 dark:border-yellow-800/30",
+  HIGH: "bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 border border-red-200/50 dark:border-red-800/30",
+  URGENT: "bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-400 border border-purple-200/50 dark:border-purple-800/30",
 }
 
 export function CalendarTab({ tasks }: CalendarTabProps) {
@@ -94,10 +94,10 @@ export function CalendarTab({ tasks }: CalendarTabProps) {
 
   return (
     <div className="space-y-6">
-      <Card className="border-0 shadow-lg">
+      <Card className="bg-card border border-border rounded-xl shadow-sm">
         <CardHeader className="pb-4">
           <div className="flex items-center justify-between">
-            <CardTitle className="flex items-center gap-2">
+            <CardTitle className="flex items-center gap-2 text-foreground">
               <Calendar className="w-5 h-5 text-primary" aria-hidden />
               <span className="sr-only">{t("projects.components.calendar.title")}</span>
               {MONTHS[month]} {year}
@@ -119,30 +119,32 @@ export function CalendarTab({ tasks }: CalendarTabProps) {
           {/* Day headers */}
           <div className="grid grid-cols-7 mb-2">
             {DAYS.map((d) => (
-              <div key={d} className="text-center text-xs font-semibold text-gray-500 py-2">
+              <div key={d} className="text-center text-xs font-semibold text-muted-foreground py-2">
                 {d}
               </div>
             ))}
           </div>
 
           {/* Calendar grid */}
-          <div className="grid grid-cols-7 border-l border-t border-gray-200">
+          <div className="grid grid-cols-7 border-l border-t border-border">
             {cells.map((day, idx) => {
               const key = day ? dateKey(day) : ""
               const dayTasks = day ? (tasksByDate[key] ?? []) : []
               return (
                 <div
                   key={idx}
-                  className={`min-h-[90px] border-r border-b border-gray-200 p-1.5 ${!day ? "bg-gray-50" : "bg-white hover:bg-gray-50"
-                    }`}
+                  className={`min-h-[90px] border-r border-b border-border p-1.5 ${
+                    !day ? "bg-muted/30" : "bg-card hover:bg-muted/20"
+                  }`}
                 >
                   {day && (
                     <>
                       <div
-                        className={`w-6 h-6 flex items-center justify-center text-xs font-medium rounded-full mb-1 ${isToday(day)
-                            ? "bg-blue-600 text-white"
-                            : "text-gray-700"
-                          }`}
+                        className={`w-6 h-6 flex items-center justify-center text-xs font-medium rounded-full mb-1 ${
+                          isToday(day)
+                            ? "bg-primary text-primary-foreground font-bold"
+                            : "text-foreground"
+                        }`}
                       >
                         {day}
                       </div>
@@ -157,7 +159,7 @@ export function CalendarTab({ tasks }: CalendarTabProps) {
                           </div>
                         ))}
                         {dayTasks.length > 3 && (
-                          <div className="text-[10px] text-gray-500 px-1">
+                          <div className="text-[10px] text-muted-foreground px-1">
                             {t("common.more_count", "+{{count}} more", { count: dayTasks.length - 3 })}
                           </div>
                         )}
@@ -173,16 +175,16 @@ export function CalendarTab({ tasks }: CalendarTabProps) {
 
       {/* Tasks without due dates */}
       {noDueDateTasks.length > 0 && (
-        <Card className="border-0 shadow-sm">
+        <Card className="bg-card border border-border rounded-xl shadow-sm">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-gray-600">
+            <CardTitle className="text-sm text-muted-foreground">
               {t("projects.components.calendar.no_due", { count: noDueDateTasks.length })}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex flex-wrap gap-2">
               {noDueDateTasks.map((task) => (
-                <Badge key={task.id} variant="outline" className="text-xs">
+                <Badge key={task.id} variant="outline" className="text-xs bg-muted/40 text-foreground border-border">
                   {task.title}
                 </Badge>
               ))}

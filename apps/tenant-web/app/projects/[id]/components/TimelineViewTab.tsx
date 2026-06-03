@@ -58,11 +58,11 @@ export function TimelineViewTab({ tasks }: TimelineViewTabProps) {
   }, [tasks])
 
   return (
-    <Card className="border border-border/60 bg-white/40 dark:bg-zinc-950/20 backdrop-blur-sm shadow-sm overflow-hidden">
+    <Card className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
       <CardContent className="p-4 overflow-x-auto scrollbar-thin">
         <div className="min-w-[700px] select-none">
           {/* Header Row: Days */}
-          <div className="grid grid-cols-16 border-b border-border/40 pb-2 text-[10px] uppercase font-bold text-muted-foreground tracking-wider mb-4">
+          <div className="grid grid-cols-16 border-b border-border pb-2 text-[10px] uppercase font-bold text-muted-foreground tracking-wider mb-4">
             <div className="col-span-4 flex items-center gap-1.5"><ListTodo className="h-3.5 w-3.5" /> Task Label</div>
             {timelineDays.map((day, idx) => (
               <div key={idx} className="col-span-1 text-center flex flex-col items-center">

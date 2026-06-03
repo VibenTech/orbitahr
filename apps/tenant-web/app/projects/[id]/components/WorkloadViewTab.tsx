@@ -41,10 +41,10 @@ export function WorkloadViewTab({ tasks, availableAssignees = [] }: WorkloadView
   }, [tasks, availableAssignees])
 
   return (
-    <Card className="border border-border/60 bg-white/40 dark:bg-zinc-950/20 backdrop-blur-sm shadow-sm overflow-hidden">
+    <Card className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
       <CardContent className="p-4 space-y-6">
         {/* Header Summary */}
-        <div className="flex items-center justify-between border-b border-border/40 pb-4">
+        <div className="flex items-center justify-between border-b border-border pb-4">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 bg-indigo-500/10 rounded-lg flex items-center justify-center text-indigo-600">
               <Users className="w-4.5 h-4.5" />
@@ -82,7 +82,7 @@ export function WorkloadViewTab({ tasks, availableAssignees = [] }: WorkloadView
             }[member.status]
 
             return (
-              <div key={member.id} className="grid grid-cols-1 md:grid-cols-12 items-center gap-4 p-3 rounded-xl border border-border/40 hover:border-primary/20 hover:bg-muted/10 transition-all">
+              <div key={member.id} className="grid grid-cols-1 md:grid-cols-12 items-center gap-4 p-3 rounded-xl border border-border hover:border-primary/20 hover:bg-muted/50 transition-all">
                 {/* Member Profile */}
                 <div className="md:col-span-3 flex items-center gap-2.5 min-w-0">
                   <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-white text-xs font-bold shrink-0">

@@ -214,7 +214,7 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
 
   if (tasksLoading) {
     return (
-      <div className="rounded-xl border border-border">
+      <div className="rounded-xl border border-border bg-card shadow-sm">
         <TableSkeleton rows={6} cols={5} />
       </div>
     )
@@ -260,8 +260,8 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
           </div>
         </div>
       )}
-      <div className="overflow-hidden rounded-xl border border-border bg-surface-raised">
-        <div className="grid grid-cols-[24px_1fr_100px_100px_120px_80px] gap-4 border-b border-border bg-surface-sunken px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+        <div className="grid grid-cols-[24px_1fr_100px_100px_120px_80px] gap-4 border-b border-border bg-muted/40 px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           <span />
           <span>{t("projects.components.list.col_task")}</span>
           <span>{t("projects.components.list.col_status")}</span>
@@ -277,7 +277,7 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
           return (
             <div
               key={task.id}
-              className="grid w-full grid-cols-[24px_1fr_100px_100px_120px_80px] gap-4 border-b border-border px-5 py-3.5 text-left transition-colors last:border-b-0 hover:bg-accent/50 items-center"
+              className="grid w-full grid-cols-[24px_1fr_100px_100px_120px_80px] gap-4 border-b border-border px-5 py-3.5 text-left transition-colors last:border-b-0 hover:bg-muted/50 items-center"
             >
               <input
                 type="checkbox"
@@ -318,7 +318,7 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
 
               <div className="flex items-center -space-x-1.5">
                 {task.assigneesUi.slice(0, 3).map((a: any) => (
-                  <div key={a.id} className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-surface-raised bg-primary text-[9px] font-bold text-primary-foreground">
+                  <div key={a.id} className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-border bg-primary text-[9px] font-bold text-primary-foreground">
                     {a.name.split(" ").map((n: string) => n[0]).join("")}
                   </div>
                 ))}
@@ -330,7 +330,7 @@ export function ListViewTab({ projectId, tasks, tasksLoading, availableAssignees
         })}
 
         <div
-          className="flex cursor-pointer items-center gap-2 px-5 py-3 text-muted-foreground transition-colors hover:bg-accent/30"
+          className="flex cursor-pointer items-center gap-2 px-5 py-3 text-muted-foreground transition-colors hover:bg-muted/50"
           onClick={() => setCreateTaskOpen(true)}
         >
           <Plus className="h-4 w-4" />
