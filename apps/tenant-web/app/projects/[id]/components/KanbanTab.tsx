@@ -585,7 +585,7 @@ export function KanbanTab({ projectId, tasks, tasksLoading, availableAssignees =
     <div className="space-y-4">
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
         <SortableContext items={columns.map((c) => c.id)} strategy={horizontalListSortingStrategy}>
-          <div className="flex flex-col gap-6 overflow-x-auto pb-4 md:flex-row md:gap-4">
+          <div className="flex flex-col gap-6 overflow-x-auto pb-4 md:flex-row md:gap-4 scrollbar-thin">
             {columns.map((col) => (
               <SortableColumnWrapper
                 key={col.id}

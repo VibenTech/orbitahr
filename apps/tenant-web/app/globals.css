@@ -405,6 +405,7 @@ textarea.force-break {
 /* Webkit browsers (Chrome, Safari, Edge) */
 .scrollbar-thin::-webkit-scrollbar {
   width: 8px;
+  height: 8px;
 }
 
 .scrollbar-thin::-webkit-scrollbar-track {
@@ -430,6 +431,7 @@ textarea.force-break {
 @media (max-width: 768px) {
   .scrollbar-thin::-webkit-scrollbar {
     width: 6px;
+    height: 6px;
   }
   
   .scrollbar-thin::-webkit-scrollbar-thumb {
@@ -1006,3 +1008,12 @@ textarea.force-break {
     scroll-behavior: auto !important;
   }
 }
+
+@utility scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+

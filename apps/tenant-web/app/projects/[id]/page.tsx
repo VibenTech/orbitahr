@@ -26,7 +26,7 @@ import { apiClient } from "@/lib/api"
 import { useProjectTasks, useTaskStream } from "@/lib/hooks/use-tasks"
 import { useUser } from "@/lib/stores/auth-store"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowLeft, Calendar, Edit, FolderOpen, Loader2, Target, Trash2, UserPlus, Users } from "lucide-react"
+import { ArrowLeft, Calendar, Edit, FolderOpen, Loader2, Target, Trash2, UserPlus, Users, Sparkles, Activity, LayoutDashboard, ListTodo, Table, Kanban, Clock, Layers, Network, Settings } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { use, useMemo, useState } from "react"
@@ -35,8 +35,16 @@ import { KanbanTab } from "./components/KanbanTab"
 import { ListViewTab } from "./components/ListViewTab"
 import { OverviewTab } from "./components/OverviewTab"
 import { ProjectSettingsTab } from "./components/ProjectSettingsTab"
+import { TableViewTab } from "./components/TableViewTab"
+import { TimelineViewTab } from "./components/TimelineViewTab"
+import { SprintBoardViewTab } from "./components/SprintBoardViewTab"
+import { WorkloadViewTab } from "./components/WorkloadViewTab"
+import { MindMapViewTab } from "./components/MindMapViewTab"
+import { AiAssistantPanel } from "./components/AiAssistantPanel"
+import { ProjectsSubSidebar } from "../components/ProjectsSubSidebar"
 import { format, parseISO, isValid } from "date-fns"
 import { useTranslation } from "react-i18next"
+
 
 const STATUS_COLOR: Record<string, string> = {
   PLANNING: "bg-gray-100 text-gray-800 border-gray-200",
@@ -66,6 +74,24 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const currentUser = useUser()
   const canManageColumns = currentUser?.role === "ADMIN" || currentUser?.role === "MANAGER" || currentUser?.role === "HR"
   const [selectedView, setSelectedView] = useState("overview")
+  const [aiOpen, setAiOpen] = useState(false)
+
+  // Fetch departments & projects for the sub-sidebar navigation
+  const { data: departments = [] } = useQuery({
+    queryKey: ["departments"],
+    queryFn: async () => {
+      const res = await apiClient.getDepartments()
+      return res.success ? (res.data || []) : []
+    }
+  })
+
+  const { data: projects = [] } = useQuery({
+    queryKey: ["projects"],
+    queryFn: async () => {
+      const res = await apiClient.getProjects({ limit: 100 })
+      return res.success ? (res.data || []) : []
+    }
+  })
 
   // Edit dialog state
   const [showEditProject, setShowEditProject] = useState(false)
@@ -225,40 +251,129 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   }
 
   const availableTabs = canManageColumns
-    ? ["overview", "kanban", "list", "calendar", "settings"]
-    : ["overview", "kanban", "list", "calendar"]
+    ? ["overview", "list", "table", "kanban", "calendar", "timeline", "sprint", "workload", "mindmap", "settings"]
+    : ["overview", "list", "table", "kanban", "calendar", "timeline", "sprint", "workload", "mindmap"]
 
   const getTabDisplayText = (v: string) =>
     ({
       overview: t("projects.detail.tab_overview"),
-      kanban: t("projects.detail.tab_kanban"),
       list: t("projects.detail.tab_list"),
+      table: "Table",
+      kanban: t("projects.detail.tab_kanban"),
       calendar: t("projects.detail.tab_calendar"),
+      timeline: "Timeline",
+      sprint: "Sprint Board",
+      workload: "Workload",
+      mindmap: "Mind Map",
       settings: t("projects.detail.tab_settings"),
     }[v] ?? v)
 
-  const hideProjectHeader = selectedView === "kanban" || selectedView === "list"
+  const getTabIcon = (v: string) => {
+    switch (v) {
+      case "overview":
+        return <LayoutDashboard className="w-4 h-4" />
+      case "list":
+        return <ListTodo className="w-4 h-4" />
+      case "table":
+        return <Table className="w-4 h-4" />
+      case "kanban":
+        return <Kanban className="w-4 h-4" />
+      case "calendar":
+        return <Calendar className="w-4 h-4" />
+      case "timeline":
+        return <Clock className="w-4 h-4" />
+      case "sprint":
+        return <Layers className="w-4 h-4" />
+      case "workload":
+        return <Users className="w-4 h-4" />
+      case "mindmap":
+        return <Network className="w-4 h-4" />
+      case "settings":
+        return <Settings className="w-4 h-4" />
+      default:
+        return null
+    }
+  }
+
+  const hideProjectHeader = selectedView !== "overview"
 
   return (
-    <div>
+    <div className="flex h-[calc(100vh-4rem)] overflow-hidden -m-4 sm:-m-6 lg:-m-8">
+      {/* Space Sub-Sidebar */}
+      <ProjectsSubSidebar 
+        departments={departments}
+        projects={projects}
+        onCreateProject={() => router.push("/projects")}
+        onCreateSpace={() => router.push("/settings")}
+      />
+
+      <div className="flex-1 flex flex-col h-full bg-background overflow-hidden relative">
+        <div className="flex-1 p-6 overflow-y-auto space-y-6">
+
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <div className="bg-white border-b border-gray-200 shadow-sm">
         <div className={`container mx-auto px-6 ${hideProjectHeader ? "py-3" : "py-6"}`}>
           {/* Breadcrumb — always visible */}
-          <div className={`flex items-center gap-2 text-sm text-gray-600 min-w-0 overflow-hidden ${hideProjectHeader ? "" : "mb-4"}`}>
-            <Button asChild variant="ghost" size="sm" className="h-8 px-2 hover:bg-gray-100 flex-shrink-0">
-              <Link href="/projects">
-                <ArrowLeft className="w-4 h-4 mr-1" />
-                <span className="hidden sm:inline">{t("projects.detail.breadcrumb_projects")}</span>
-              </Link>
-            </Button>
-            <span className="text-gray-400 flex-shrink-0">/</span>
-            <div className="flex items-center gap-2 text-blue-600 min-w-0">
-              <FolderOpen className="w-4 h-4 flex-shrink-0" />
-              <span className="font-medium truncate">{project.department?.name ?? "—"}</span>
+          <div className={`flex items-center justify-between gap-4 text-sm text-gray-600 min-w-0 overflow-hidden ${hideProjectHeader ? "" : "mb-4"}`}>
+            <div className="flex items-center gap-2 min-w-0 overflow-hidden">
+              <Button asChild variant="ghost" size="sm" className="h-8 px-2 hover:bg-gray-100 flex-shrink-0">
+                <Link href="/projects">
+                  <ArrowLeft className="w-4 h-4 mr-1" />
+                  <span className="hidden sm:inline">{t("projects.detail.breadcrumb_projects")}</span>
+                </Link>
+              </Button>
+              <span className="text-gray-400 flex-shrink-0">/</span>
+              <div className="flex items-center gap-2 text-primary min-w-0">
+                <FolderOpen className="w-4 h-4 flex-shrink-0" />
+                <span className="font-medium truncate">{project.department?.name ?? "—"}</span>
+              </div>
+              <span className="text-gray-400 flex-shrink-0">/</span>
+              <span className="font-medium text-gray-900 truncate">{project.name}</span>
+              {hideProjectHeader && (
+                <>
+                  <span className="text-gray-400 flex-shrink-0">/</span>
+                  <span className="font-semibold text-primary truncate flex items-center gap-1.5 shrink-0">
+                    {getTabIcon(selectedView)}
+                    {getTabDisplayText(selectedView)}
+                  </span>
+                </>
+              )}
             </div>
-            <span className="text-gray-400 flex-shrink-0">/</span>
-            <span className="font-medium text-gray-900 truncate">{project.name}</span>
+
+            {/* Quick Actions (shown when main header is hidden to keep them accessible) */}
+            {hideProjectHeader && (
+              <div className="flex items-center gap-1.5 flex-shrink-0">
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={() => setAiOpen(prev => !prev)} 
+                  className="h-8 bg-primary/10 hover:bg-primary/20 border-primary/20 text-primary font-semibold gap-1.5 shadow-sm px-3 text-xs cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" /> 
+                  <span className="hidden md:inline">Ask AI</span>
+                </Button>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={() => setShowManageMembers(true)}
+                  className="h-8 px-2 md:px-3 text-xs cursor-pointer"
+                  title={t("projects.detail.members_btn")}
+                >
+                  <UserPlus className="w-3.5 h-3.5 md:mr-1.5" /> 
+                  <span className="hidden md:inline">{t("projects.detail.members_btn")}</span>
+                </Button>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={openEditDialog}
+                  className="h-8 px-2 md:px-3 text-xs cursor-pointer"
+                  title={t("projects.detail.edit_btn")}
+                >
+                  <Edit className="w-3.5 h-3.5 md:mr-1.5" /> 
+                  <span className="hidden md:inline">{t("projects.detail.edit_btn")}</span>
+                </Button>
+              </div>
+            )}
           </div>
 
           {/* Project header — hidden on kanban / list */}
@@ -293,6 +408,9 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
 
               {/* Actions */}
               <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+                <Button variant="outline" size="sm" onClick={() => setAiOpen(prev => !prev)} className="bg-primary/10 hover:bg-primary/20 border-primary/20 text-primary font-semibold gap-1.5 shadow-sm">
+                  <Sparkles className="w-3.5 h-3.5" /> Ask AI
+                </Button>
                 <Button variant="outline" size="sm" onClick={() => setShowManageMembers(true)}>
                   <UserPlus className="w-4 h-4 mr-2" /> {t("projects.detail.members_btn")}
                 </Button>
@@ -308,22 +426,24 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                   <Trash2 className="w-4 h-4 mr-2" /> {t("projects.detail.delete_btn")}
                 </Button>
               </div>
+
             </div>
           )}
         </div>
       </div>
 
       {/* ── Tabs ───────────────────────────────────────────────────────────── */}
-      <div className="mx-auto py-8">
-        <Tabs value={selectedView} onValueChange={setSelectedView} className="space-y-8">
-          <div className="hidden sm:block overflow-x-auto">
-            <TabsList className={`grid w-full bg-white shadow-sm border border-gray-200 p-1 rounded-xl min-w-[400px] ${canManageColumns ? "grid-cols-5" : "grid-cols-4"}`}>
+      <div className="py-2">
+        <Tabs value={selectedView} onValueChange={setSelectedView} className="space-y-6">
+          <div className="hidden sm:block overflow-x-auto scrollbar-none pb-1.5">
+            <TabsList className="flex items-center justify-start bg-muted/40 p-1 rounded-xl h-auto gap-1.5 min-w-max border border-border/40">
               {availableTabs.map((v) => (
                 <TabsTrigger
                   key={v}
                   value={v}
-                  className="rounded-lg data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:shadow-sm text-sm"
+                  className="rounded-xl px-4 py-2.5 text-sm font-medium gap-2 transition-all flex items-center shrink-0 cursor-pointer data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:font-bold data-[state=active]:shadow-sm hover:bg-primary/5 hover:text-foreground data-[state=inactive]:text-muted-foreground"
                 >
+                  {getTabIcon(v)}
                   {getTabDisplayText(v)}
                 </TabsTrigger>
               ))}
@@ -382,6 +502,32 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
             <CalendarTab tasks={tasks} />
           </TabsContent>
 
+          <TabsContent value="table">
+            <TableViewTab
+              projectId={id}
+              tasks={tasks}
+              availableAssignees={projectAssignees}
+              kanbanColumns={project?.kanbanColumns ?? []}
+              taskPriorities={project?.taskPriorities ?? []}
+            />
+          </TabsContent>
+
+          <TabsContent value="timeline">
+            <TimelineViewTab tasks={tasks} />
+          </TabsContent>
+
+          <TabsContent value="sprint">
+            <SprintBoardViewTab tasks={tasks} />
+          </TabsContent>
+
+          <TabsContent value="workload">
+            <WorkloadViewTab tasks={tasks} availableAssignees={projectAssignees} />
+          </TabsContent>
+
+          <TabsContent value="mindmap">
+            <MindMapViewTab tasks={tasks} projectName={project.name} />
+          </TabsContent>
+
           {canManageColumns && (
             <TabsContent value="settings">
               <ProjectSettingsTab
@@ -393,6 +539,15 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
           )}
         </Tabs>
       </div>
+
+      {/* Floating Ask AI Side Panel */}
+      <AiAssistantPanel 
+        isOpen={aiOpen} 
+        onClose={() => setAiOpen(false)} 
+        project={project} 
+        tasks={tasks} 
+      />
+
 
       <Sheet
         open={showEditProject}
@@ -612,6 +767,8 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
           </div>
         </DialogContent>
       </Dialog>
+        </div>
+      </div>
     </div>
   )
 }
