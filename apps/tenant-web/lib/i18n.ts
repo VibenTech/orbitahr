@@ -76,6 +76,7 @@ const resources = {
       ...communicationI18n.en,
     },
     attendance: attendanceI18n.en.attendance,
+    benefits: benefitsI18n.en.benefits,
   },
   fr: {
     translation: {
@@ -112,6 +113,7 @@ const resources = {
       ...communicationI18n.fr,
     },
     attendance: attendanceI18n.fr.attendance,
+    benefits: benefitsI18n.fr.benefits,
   },
   es: {
     translation: {
@@ -148,6 +150,7 @@ const resources = {
       ...communicationI18n.es,
     },
     attendance: attendanceI18n.es.attendance,
+    benefits: benefitsI18n.es.benefits,
   },
 };
 
