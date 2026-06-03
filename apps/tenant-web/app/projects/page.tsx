@@ -698,7 +698,7 @@ export default function ProjectsPage() {
                         onClick={() => setEditSpaceColor(c.name)}
                         className={cn(
                           "w-6 h-6 rounded-full border border-black/10 shadow-sm relative transition-transform hover:scale-110 cursor-pointer",
-                          isSelected && "ring-2 ring-indigo-500 ring-offset-2 scale-110"
+                          isSelected && "ring-2 ring-primary ring-offset-2 scale-110"
                         )}
                         style={{ backgroundColor: c.value }}
                         title={c.name}
@@ -723,7 +723,7 @@ export default function ProjectsPage() {
                         onClick={() => setEditSpaceIcon(iconName)}
                         className={cn(
                           "h-10 rounded-lg flex items-center justify-center hover:bg-white/80 dark:hover:bg-zinc-800 transition-colors border border-transparent cursor-pointer text-muted-foreground",
-                          isSelected && "bg-white dark:bg-zinc-900 border-border/80 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                          isSelected && "bg-white dark:bg-zinc-900 border-border/80 text-primary shadow-sm"
                         )}
                         title={iconName}
                       >
@@ -738,7 +738,7 @@ export default function ProjectsPage() {
               <Button variant="outline" onClick={() => setShowEditSpace(false)} disabled={isSpaceSubmitting} className="flex-1">
                 Cancel
               </Button>
-              <Button onClick={handleSaveEditSpace} disabled={!editSpaceName.trim() || isSpaceSubmitting} className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">
+              <Button onClick={handleSaveEditSpace} disabled={!editSpaceName.trim() || isSpaceSubmitting} className="flex-1 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold">
                 {isSpaceSubmitting ? "Saving..." : "Save changes"}
               </Button>
             </div>
@@ -837,7 +837,7 @@ export default function ProjectsPage() {
               <Button
                 onClick={handleCreateProject}
                 disabled={!createName.trim() || isSubmitting}
-                className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+                className="flex-1 bg-primary hover:bg-primary/90 text-primary-foreground"
               >
                 {isSubmitting ? "Creating..." : "Create Project"}
               </Button>

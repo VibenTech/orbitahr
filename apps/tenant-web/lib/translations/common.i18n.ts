@@ -143,7 +143,16 @@ export const commonI18n = {
       "9": "September",
       "10": "October",
       "11": "November",
-      "12": "December",
+    },
+    features: {
+      guard: {
+        title: "Feature Locked",
+        description: "The {{module}} module is not enabled for your workspace. Please contact your administrator to upgrade your plan."
+      },
+      modules: {
+        recruitment: "Recruitment",
+        job_api_tester: "Job API Tester"
+      }
     },
   },
   fr: {
@@ -273,7 +282,16 @@ export const commonI18n = {
       "9": "Septembre",
       "10": "Octobre",
       "11": "Novembre",
-      "12": "Décembre",
+    },
+    features: {
+      guard: {
+        title: "Fonctionnalité verrouillée",
+        description: "Le module {{module}} n'est pas activé pour votre espace de travail. Veuillez contacter votre administrateur pour mettre à niveau votre abonnement."
+      },
+      modules: {
+        recruitment: "Recrutement",
+        job_api_tester: "Testeur d'API de recrutement"
+      }
     },
   },
   es: {
@@ -403,7 +421,16 @@ export const commonI18n = {
       "9": "Septiembre",
       "10": "Octubre",
       "11": "Noviembre",
-      "12": "Diciembre",
+    },
+    features: {
+      guard: {
+        title: "Función bloqueada",
+        description: "El módulo {{module}} no está habilitado para su espacio de trabajo. Póngase en contacto con su administrador para actualizar su plan."
+      },
+      modules: {
+        recruitment: "Reclutamiento",
+        job_api_tester: "Probador de API de trabajo"
+      }
     },
   },
 } as const;

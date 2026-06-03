@@ -203,7 +203,7 @@ export function ProjectsSubSidebar({
           {!isCollapsed ? (
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-sm shadow-md">
+                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center text-white font-bold text-sm shadow-md">
                   PM
                 </div>
                 <div>
@@ -232,7 +232,7 @@ export function ProjectsSubSidebar({
               >
                 <PanelLeftOpen className="h-4.5 w-4.5" />
               </Button>
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-sm shadow-md shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center text-white font-bold text-sm shadow-md shrink-0">
                 PM
               </div>
             </div>
@@ -253,7 +253,7 @@ export function ProjectsSubSidebar({
                 )}
               >
                 <Link href="/projects">
-                  <LayoutDashboard className="h-4 w-4 shrink-0 text-indigo-500" />
+                  <LayoutDashboard className="h-4 w-4 shrink-0 text-primary" />
                   <span>Workspace Dashboard</span>
                 </Link>
               </Button>
@@ -271,7 +271,7 @@ export function ProjectsSubSidebar({
                 title="Workspace Dashboard"
               >
                 <Link href="/projects">
-                  <LayoutDashboard className="h-4.5 w-4.5 text-indigo-500" />
+                  <LayoutDashboard className="h-4.5 w-4.5 text-primary" />
                 </Link>
               </Button>
             )}
@@ -453,7 +453,7 @@ export function ProjectsSubSidebar({
               className="w-full justify-center gap-1.5 h-9.5 text-sm font-medium border-border/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground rounded-xl transition-all shadow-sm cursor-pointer"
               onClick={onCreateProject}
             >
-              <PlusCircle className="h-4 w-4 text-indigo-500" />
+              <PlusCircle className="h-4 w-4 text-primary" />
               <span>New Project</span>
             </Button>
           ) : (
@@ -464,7 +464,7 @@ export function ProjectsSubSidebar({
               onClick={onCreateProject}
               title="New Project"
             >
-              <PlusCircle className="h-4.5 w-4.5 text-indigo-500" />
+              <PlusCircle className="h-4.5 w-4.5 text-primary" />
             </Button>
           )}
         </div>
@@ -475,7 +475,7 @@ export function ProjectsSubSidebar({
         <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
             <SheetTitle className="text-xl font-bold flex items-center gap-2">
-              <Layers className="h-5 w-5 text-indigo-500" /> Create New Space
+              <Layers className="h-5 w-5 text-primary" /> Create New Space
             </SheetTitle>
             <SheetDescription className="text-xs text-muted-foreground mt-1">
               Spaces are high-level project containers. Customise your space with unique colors and icons.
@@ -492,7 +492,7 @@ export function ProjectsSubSidebar({
                   value={spaceName}
                   onChange={(e) => setSpaceName(e.target.value)}
                   placeholder="e.g. Engineering, Marketing, Operations"
-                  className="rounded-xl border-border/80 focus-visible:ring-indigo-500 text-sm h-10"
+                  className="rounded-xl border-border/80 focus-visible:ring-primary text-sm h-10"
                 />
               </div>
 
@@ -505,7 +505,7 @@ export function ProjectsSubSidebar({
                   onChange={(e) => setSpaceDescription(e.target.value)}
                   placeholder="What is this space for?"
                   rows={2}
-                  className="rounded-xl border-border/80 focus-visible:ring-indigo-500 text-sm resize-none"
+                  className="rounded-xl border-border/80 focus-visible:ring-primary text-sm resize-none"
                 />
               </div>
 
@@ -522,7 +522,7 @@ export function ProjectsSubSidebar({
                         onClick={() => setSelectedColor(c.name)}
                         className={cn(
                           "w-6 h-6 rounded-full border border-black/10 shadow-sm relative transition-transform hover:scale-110 cursor-pointer",
-                          isSelected && "ring-2 ring-indigo-500 ring-offset-2 scale-110"
+                          isSelected && "ring-2 ring-primary ring-offset-2 scale-110"
                         )}
                         style={{ backgroundColor: c.value }}
                         title={c.name}
@@ -547,7 +547,7 @@ export function ProjectsSubSidebar({
                         onClick={() => setSelectedIcon(iconName)}
                         className={cn(
                           "h-10 rounded-lg flex items-center justify-center hover:bg-white/80 dark:hover:bg-zinc-800 transition-colors border border-transparent cursor-pointer text-muted-foreground",
-                          isSelected && "bg-white dark:bg-zinc-900 border-border/80 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                          isSelected && "bg-white dark:bg-zinc-900 border-border/80 text-primary shadow-sm"
                         )}
                         title={iconName}
                       >
@@ -573,7 +573,7 @@ export function ProjectsSubSidebar({
                 type="button"
                 onClick={handleCreateSpaceSubmit}
                 disabled={!spaceName.trim() || isCreatingSpace}
-                className="flex-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold"
+                className="flex-1 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
               >
                 {isCreatingSpace ? (
                   <>

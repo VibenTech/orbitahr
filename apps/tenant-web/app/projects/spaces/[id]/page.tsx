@@ -347,7 +347,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
             </div>
           </div>
           <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-            <Button onClick={() => { setCreateError(""); setShowCreateProject(true) }} className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl">
+            <Button onClick={() => { setCreateError(""); setShowCreateProject(true) }} className="w-full sm:w-auto bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-xl">
               <Plus className="w-4 h-4 mr-2" />
               New Project
             </Button>
@@ -585,7 +585,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
               <Button variant="outline" onClick={() => setShowCreateProject(false)} disabled={isCreating} className="flex-1">
                 {t("projects.page.cancel")}
               </Button>
-              <Button onClick={handleCreateProject} disabled={!createName.trim() || isCreating} className="flex-1 bg-green-600 hover:bg-green-700 text-white">
+              <Button onClick={handleCreateProject} disabled={!createName.trim() || isCreating} className="flex-1 bg-primary hover:bg-primary/90 text-primary-foreground">
                 {isCreating ? t("projects.page.creating") : t("projects.page.create_project")}
               </Button>
             </div>
