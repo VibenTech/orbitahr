@@ -170,7 +170,7 @@ export default function ProjectsPage() {
   const [spaces, setSpaces] = useState<Space[]>([])
   const [projects, setProjects] = useState<Project[]>([])
   const [initialLoad, setInitialLoad] = useState(true)
-  const [statusFilter, setStatusFilter] = useState("ACTIVE")
+  const [statusFilter, setStatusFilter] = useState("ALL")
 
   // Space editing states
   const [showEditSpace, setShowEditSpace] = useState(false)
