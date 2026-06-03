@@ -164,14 +164,16 @@ export class GuestInviteController {
   // DELETE /api/projects/:id/invites/:inviteId
   async revokeInvite(req: Request, res: Response): Promise<void> {
     try {
-      const projectId = req.params['id'];
-      const inviteId = req.params['inviteId'];
+      const projectIdRaw = req.params['id'];
+      const inviteIdRaw = req.params['inviteId'];
 
-      if (!projectId || !inviteId) {
+      if (!projectIdRaw || typeof projectIdRaw !== 'string' || !inviteIdRaw || typeof inviteIdRaw !== 'string') {
         res.status(400).json(errorResponse('Project ID and Invite ID are required'));
         return;
       }
 
+      const projectId = projectIdRaw;
+      const inviteId = inviteIdRaw;
       const db = getDb(req);
 
       const invite = await db.projectInvite.findUnique({
