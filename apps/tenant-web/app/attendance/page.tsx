@@ -49,7 +49,7 @@ export default function AttendancePage() {
   }
 
   return (
-    <div>
+    <div className="space-y-6 pt-2 pb-12">
       {renderAttendanceView()}
     </div>
   )

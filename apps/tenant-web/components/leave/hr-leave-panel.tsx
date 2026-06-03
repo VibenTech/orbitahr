@@ -30,6 +30,7 @@ import {
   Eye,
   Settings,
   Calendar,
+  CalendarDays,
   TrendingUp,
   UserPlus,
   Download,
@@ -412,11 +413,11 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold flex items-center gap-2">
-            <Settings className="h-6 w-6" />
+          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
+            <CalendarDays className="h-5 w-5 text-primary" />
             {t('leave.panel.hr.title')}
-          </h2>
-          <p className="text-muted-foreground">{t('leave.panel.hr.subtitle')}</p>
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">{t('leave.panel.hr.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={handleExportCsv}>

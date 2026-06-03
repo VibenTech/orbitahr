@@ -33,6 +33,7 @@ import {
   TrendingUp,
   Users,
   Calendar,
+  CalendarDays,
   Search,
   Filter,
   Download,
@@ -421,8 +422,11 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">{t('leave.panel.admin.title')}</h1>
-          <p className="text-muted-foreground">{t('leave.panel.admin.subtitle')}</p>
+          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
+            <CalendarDays className="h-5 w-5 text-primary" />
+            {t('leave.panel.admin.title')}
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">{t('leave.panel.admin.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={handleExport}>

@@ -123,12 +123,15 @@ export default function JobsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pt-2 pb-12">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">{t("jobs.list.title")}</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
+            <Briefcase className="h-5 w-5 text-primary" />
+            {t("jobs.list.title")}
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
             {t("jobs.list.subtitle")}
           </p>
         </div>

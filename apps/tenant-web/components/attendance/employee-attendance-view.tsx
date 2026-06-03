@@ -581,12 +581,15 @@ export const EmployeeAttendanceView = memo(function EmployeeAttendanceView({ cla
   }
 
   return (
-    <div className={`px-4 sm:px-6 py-4 sm:py-6 space-y-6 ${className}`}>
+    <div className={`space-y-6 ${className}`}>
       {/* Header */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold">{t("sidebar.my_attendance", { ns: "translation" })}</h1>
-          <p className="text-sm sm:text-base text-muted-foreground">{t("status_desc")}</p>
+          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
+            <Calendar className="h-5 w-5 text-primary" />
+            {t("sidebar.my_attendance", { ns: "translation" })}
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">{t("status_desc")}</p>
         </div>
         <div className="flex flex-col items-start sm:items-end gap-2">
           <AttendanceQuickLinks showClockIn />

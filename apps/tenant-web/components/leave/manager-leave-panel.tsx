@@ -28,6 +28,7 @@ import {
   Eye,
   UserCheck,
   Calendar,
+  CalendarDays,
 } from "lucide-react"
 import { toast } from "sonner"
 import { useTeamLeaveRequests, useApproveLeaveRequest, useRejectLeaveRequest } from "@/lib/hooks/use-leave"
@@ -320,12 +321,14 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h2 className="text-2xl font-bold flex items-center gap-2">
-          <UserCheck className="h-6 w-6" />
-          {t('leave.panel.manager.title')}
-        </h2>
-        <p className="text-muted-foreground">{t('leave.panel.manager.subtitle')}</p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
+            <CalendarDays className="h-5 w-5 text-primary" />
+            {t('leave.panel.manager.title')}
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">{t('leave.panel.manager.subtitle')}</p>
+        </div>
       </div>
 
       {/* Approval delegation */}

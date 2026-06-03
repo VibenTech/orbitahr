@@ -530,11 +530,14 @@ function TimesheetContent() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pt-2 pb-12">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{t("timesheet.title")}</h1>
-          <p className="text-muted-foreground text-sm mt-0.5">
+          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
+            <Clock className="h-5 w-5 text-primary" />
+            {t("timesheet.title")}
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
             {t("timesheet.subtitle")}
           </p>
         </div>

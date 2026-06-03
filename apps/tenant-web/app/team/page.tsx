@@ -113,11 +113,14 @@ function TeamContent() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pt-2 pb-12">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{t('team.title')}</h1>
-          <p className="text-muted-foreground mt-1">
+          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
+            <UsersIcon className="h-5 w-5 text-primary" />
+            {t('team.title')}
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
             {t('team.subtitle')}
           </p>
         </div>

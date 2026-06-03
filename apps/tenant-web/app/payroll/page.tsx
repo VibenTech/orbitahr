@@ -7,7 +7,7 @@ import { ManagerPayrollPanel } from "@/components/payroll/manager-payroll-panel"
 import { EmployeePayrollPanel } from "@/components/payroll/employee-payroll-panel"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { AlertTriangle } from "lucide-react"
+import { AlertTriangle, Banknote } from "lucide-react"
 import { ListPageSkeleton } from "@/components/ui/skeletons"
 import { useTranslation } from "react-i18next"
 
@@ -61,11 +61,14 @@ export default function PayrollPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pt-2 pb-12">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">{t('payroll.management')}</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
+            <Banknote className="h-5 w-5 text-primary" />
+            {t('payroll.management')}
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
             {t('payroll.subtitle')}
           </p>
           {(user.role === "ADMIN" || user.role === "HR") && (

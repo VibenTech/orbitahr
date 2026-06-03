@@ -50,7 +50,9 @@ export default function LeavePage() {
   return (
     <ProtectedRoute>
       <ClientOnly fallback={<ListPageSkeleton statCount={4} rows={6} cols={5} />}>
-        <LeaveContent />
+        <div className="space-y-6 pt-2 pb-12">
+          <LeaveContent />
+        </div>
       </ClientOnly>
     </ProtectedRoute>
   )

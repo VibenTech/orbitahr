@@ -239,15 +239,17 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
   return (
     <div className={`space-y-6 ${className}`}>
       {/* Header */}
-      <div className="space-y-4">
-        <div className="flex items-start justify-between">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold">{t("admin_management")}</h1>
-            <p className="text-sm sm:text-base text-muted-foreground">{t("admin_subtitle")}</p>
-          </div>
-          <div className="flex flex-col items-end gap-2">
-            <AttendanceQuickLinks />
-            <div className="flex gap-2">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
+            <Calendar className="h-5 w-5 text-primary" />
+            {t("admin_management")}
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">{t("admin_subtitle")}</p>
+        </div>
+        <div className="flex flex-col items-end gap-2">
+          <AttendanceQuickLinks />
+          <div className="flex gap-2">
               <Button variant="outline" onClick={handleRefresh} disabled={recordsLoading || statsLoading}>
                 <RefreshCw className={`h-4 w-4 mr-2 ${recordsLoading || statsLoading ? "animate-spin" : ""}`} />
                 {t("refresh")}
@@ -265,7 +267,6 @@ export function AdminAttendanceView({ className }: AdminAttendanceViewProps) {
             </div>
           </div>
         </div>
-      </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <div className="overflow-x-auto pb-1">

@@ -264,12 +264,15 @@ export default function EmployeesPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pt-2 pb-12">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">{t('employees.title', 'Employees')}</h1>
-          <p className="text-muted-foreground">{t('employees.subtitle', 'Manage your team members and their information')}</p>
+          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
+            <Users className="h-5 w-5 text-primary" />
+            {t('employees.title', 'Employees')}
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">{t('employees.subtitle', 'Manage your team members and their information')}</p>
         </div>
         <div className="flex items-center gap-2">
           <div className="relative">
