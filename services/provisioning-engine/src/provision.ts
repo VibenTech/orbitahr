@@ -186,6 +186,12 @@ export async function provisionTenant(input: ProvisionInput): Promise<ProvisionR
           .query(`DROP DATABASE IF EXISTS "${dbName}"`)
           .catch(() => null);
         await rollbackClient
+          .query(`REASSIGN OWNED BY "${dbUser}" TO CURRENT_USER`)
+          .catch(() => null);
+        await rollbackClient
+          .query(`DROP OWNED BY "${dbUser}"`)
+          .catch(() => null);
+        await rollbackClient
           .query(`DROP USER IF EXISTS "${dbUser}"`)
           .catch(() => null);
         await rollbackClient.end().catch(() => null);
@@ -328,6 +334,8 @@ export async function deprovisionTenant(
         [dbName],
       );
       await pgClient.query(`DROP DATABASE IF EXISTS "${dbName}"`);
+      await pgClient.query(`REASSIGN OWNED BY "${dbUser}" TO CURRENT_USER`).catch(() => null);
+      await pgClient.query(`DROP OWNED BY "${dbUser}"`).catch(() => null);
       await pgClient.query(`DROP USER IF EXISTS "${dbUser}"`);
     } finally {
       await pgClient.end();
