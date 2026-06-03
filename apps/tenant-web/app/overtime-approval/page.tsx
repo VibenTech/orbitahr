@@ -645,11 +645,11 @@ function OvertimeApprovalContent() {
           {error instanceof Error ? error.message : t("overtime.loadFailed")}
         </p>
       ) : isLoading ? (
-        <div className="rounded-xl border border-border">
+        <div className="rounded-xl border border-border bg-card text-card-foreground shadow-sm">
           <TableSkeleton rows={8} cols={6} />
         </div>
       ) : records.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 border border-dashed border-border rounded-xl bg-muted/20 text-center">
+        <div className="flex flex-col items-center justify-center py-20 border border-dashed border-border/80 rounded-xl bg-card text-card-foreground shadow-sm text-center">
           <Clock className="h-10 w-10 text-muted-foreground/30 mb-3" />
           <p className="text-sm font-medium text-muted-foreground">{t("overtime.emptyTitle")}</p>
           <p className="text-xs text-muted-foreground mt-1 mb-4">
@@ -667,7 +667,7 @@ function OvertimeApprovalContent() {
           )}
         </div>
       ) : (
-        <div className="rounded-xl border border-border overflow-hidden">
+        <div className="rounded-xl border border-border bg-card text-card-foreground shadow-sm overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow>

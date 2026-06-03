@@ -567,11 +567,11 @@ function ExpensesContent() {
           {error instanceof Error ? error.message : t("common.unexpected_error")}
         </p>
       ) : isLoading ? (
-        <div className="rounded-xl border border-border">
+        <div className="rounded-xl border border-border bg-card text-card-foreground shadow-sm">
           <TableSkeleton rows={8} cols={6} />
         </div>
       ) : claims.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 border border-dashed border-border rounded-xl bg-muted/20 text-center">
+        <div className="flex flex-col items-center justify-center py-20 border border-dashed border-border/80 rounded-xl bg-card text-card-foreground shadow-sm text-center">
           <Receipt className="h-10 w-10 text-muted-foreground/30 mb-3" />
           <p className="text-sm font-medium text-muted-foreground">{t("expenses.no_claims")}</p>
           {statusFilter === "ALL" && (

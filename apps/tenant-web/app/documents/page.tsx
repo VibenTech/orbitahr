@@ -217,7 +217,7 @@ function PolicyDocumentsSection({ canManage, uploaderId }: { canManage: boolean;
       {loading ? (
         <ListSkeleton rows={4} />
       ) : docs.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border bg-muted/20 py-8 text-center">
+        <div className="rounded-lg border border-dashed border-border/80 bg-card text-card-foreground shadow-sm py-8 text-center">
           <FileText className="h-8 w-8 mx-auto text-muted-foreground/30 mb-2" />
           <p className="text-sm text-muted-foreground">{t("documents.no_policies")}</p>
         </div>
@@ -711,7 +711,7 @@ function DocumentsContent() {
       {loading ? (
         <ListSkeleton rows={6} />
       ) : filtered.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center py-20 text-center border border-dashed border-border rounded-xl bg-muted/20">
+        <div className="flex-1 flex flex-col items-center justify-center py-20 text-center border border-dashed border-border/80 rounded-xl bg-card text-card-foreground shadow-sm">
           <Vault className="h-10 w-10 text-muted-foreground/30 mb-3" />
           {isAdmin && !viewUserId ? (
             <>

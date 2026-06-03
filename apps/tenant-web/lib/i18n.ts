@@ -75,6 +75,7 @@ const resources = {
       ...disciplinaryI18n.en,
       ...communicationI18n.en,
     },
+    attendance: attendanceI18n.en.attendance,
   },
   fr: {
     translation: {
@@ -110,6 +111,7 @@ const resources = {
       ...disciplinaryI18n.fr,
       ...communicationI18n.fr,
     },
+    attendance: attendanceI18n.fr.attendance,
   },
   es: {
     translation: {
@@ -145,6 +147,7 @@ const resources = {
       ...disciplinaryI18n.es,
       ...communicationI18n.es,
     },
+    attendance: attendanceI18n.es.attendance,
   },
 };
 

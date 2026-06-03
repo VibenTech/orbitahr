@@ -538,7 +538,7 @@ function ExpenseDetailContent() {
         </div>
 
         {claim.items.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12 border border-dashed border-border rounded-xl bg-muted/20 text-center">
+          <div className="flex flex-col items-center justify-center py-12 border border-dashed border-border/80 rounded-xl bg-card text-card-foreground shadow-sm text-center">
             <Receipt className="h-8 w-8 text-muted-foreground/30 mb-2" />
             <p className="text-sm font-medium text-muted-foreground">{t("expenses.no_items")}</p>
             {canEdit && (
@@ -554,7 +554,7 @@ function ExpenseDetailContent() {
             )}
           </div>
         ) : (
-          <div className="rounded-xl border border-border overflow-hidden">
+          <div className="rounded-xl border border-border bg-card text-card-foreground shadow-sm overflow-hidden">
             <Table>
               <TableHeader>
                 <TableRow className="bg-muted/40 hover:bg-muted/40">

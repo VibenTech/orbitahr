@@ -370,7 +370,7 @@ function AnalyticsContent() {
   // Loading skeleton
   if (loading) {
     return (
-      <div className="container max-w-7xl py-8 space-y-6">
+      <div className="w-full space-y-6 pt-2 pb-12">
         <div className="flex items-center justify-between"><Skel className="h-8 w-32" /><Skel className="h-9 w-40" /></div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[0,1,2,3].map((i) => <StatSkeleton key={i} />)}</div>
         <div className="grid gap-4 lg:grid-cols-3">
@@ -388,7 +388,7 @@ function AnalyticsContent() {
 
   if (error) {
     return (
-      <div className="container max-w-7xl py-8">
+      <div className="w-full pt-2 pb-12">
         <div className="flex flex-col items-center justify-center py-24 gap-4">
           <div className="h-16 w-16 rounded-full bg-destructive/10 flex items-center justify-center">
             <Activity className="h-8 w-8 text-destructive" />
@@ -402,7 +402,7 @@ function AnalyticsContent() {
   }
 
   return (
-    <div className="container max-w-7xl py-8 space-y-6">
+    <div className="w-full space-y-6 pt-2 pb-12">
       {/* Header */}
       <motion.div variants={fadeUp} initial="hidden" animate="visible" className="flex flex-wrap items-center justify-between gap-4">
         <div>

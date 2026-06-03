@@ -14,8 +14,8 @@ export default function JobsApiTesterLayout({ children }: { children: React.Reac
       <FeatureGuard
         feature="job-api-tester"
         fallback={
-          <div className="flex min-h-[50vh] flex-col items-center justify-center px-4 py-10">
-            <Card className="max-w-lg border-dashed">
+          <div className="flex min-h-[60vh] flex-col items-center justify-center px-4 py-12 w-full max-w-2xl mx-auto">
+            <Card className="w-full border-dashed shadow-sm">
               <CardHeader className="text-center">
                 <CardTitle>{t("jobs.api_tester.title", "Jobs API test console")}</CardTitle>
                 <CardDescription className="text-balance">
