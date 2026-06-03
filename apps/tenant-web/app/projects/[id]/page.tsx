@@ -26,6 +26,7 @@ import { apiClient } from "@/lib/api"
 import { useProjectTasks, useTaskStream } from "@/lib/hooks/use-tasks"
 import { useUser } from "@/lib/stores/auth-store"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
 import { ArrowLeft, Calendar, Edit, FolderOpen, Loader2, Target, Trash2, UserPlus, Users, Sparkles, Activity, LayoutDashboard, ListTodo, Table, Kanban, Clock, Layers, Network, Settings } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -106,6 +107,31 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const [showManageMembers, setShowManageMembers] = useState(false)
   const [memberError, setMemberError] = useState("")
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([])
+  const [guestEmail, setGuestEmail] = useState("")
+  const [guestRole, setGuestRole] = useState("VIEWER")
+  const [isInvitingGuest, setIsInvitingGuest] = useState(false)
+
+  const handleInviteGuestInSheet = async () => {
+    if (!guestEmail.trim()) return
+    setIsInvitingGuest(true)
+    setMemberError("")
+    try {
+      const res = await apiClient.inviteProjectGuest(id, guestEmail.trim(), guestRole)
+      if (res.success) {
+        toast.success("Guest invitation email sent successfully")
+        setGuestEmail("")
+        setGuestRole("VIEWER")
+        queryClient.invalidateQueries({ queryKey: ["project", id] })
+        queryClient.invalidateQueries({ queryKey: ["project-settings-details", id] })
+      } else {
+        setMemberError(res.message || "Failed to send guest invitation")
+      }
+    } catch (err) {
+      setMemberError(err instanceof Error ? err.message : "Failed to send guest invitation")
+    } finally {
+      setIsInvitingGuest(false)
+    }
+  }
 
   // ── Fetch project ──────────────────────────────────────────────────────────
   const {
@@ -711,6 +737,45 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                   })}
                 </div>
               )}
+            </div>
+
+            <div className="border-t pt-4 space-y-3">
+              <Label className="text-sm font-semibold flex items-center gap-2">
+                <UserPlus className="h-4 w-4 text-indigo-500" />
+                Invite Guest Collaborator
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Guests get isolated access to only this project, with no exposure to corporate-wide tools.
+              </p>
+              <div className="flex gap-2">
+                <div className="flex-1">
+                  <Input
+                    type="email"
+                    placeholder="guest@example.com"
+                    value={guestEmail}
+                    onChange={(e) => setGuestEmail(e.target.value)}
+                    className="h-9"
+                  />
+                </div>
+                <Select value={guestRole} onValueChange={setGuestRole}>
+                  <SelectTrigger className="w-32 h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="VIEWER">Viewer</SelectItem>
+                    <SelectItem value="COMMENTER">Commenter</SelectItem>
+                    <SelectItem value="COLLABORATOR">Collaborator</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button
+                  onClick={handleInviteGuestInSheet}
+                  disabled={!guestEmail.trim() || isInvitingGuest}
+                  size="sm"
+                  className="h-9 bg-indigo-600 hover:bg-indigo-700 text-white shrink-0"
+                >
+                  {isInvitingGuest ? <Loader2 className="h-4 w-4 animate-spin" /> : "Invite"}
+                </Button>
+              </div>
             </div>
 
             {memberError && <p className="text-sm text-red-600">{memberError}</p>}

@@ -4,12 +4,12 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog"
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import {
   GripVertical, Plus, Trash2, Pencil, Check, X, Loader2, Columns3, Flag,
   Mail, UserPlus, Users
@@ -185,7 +185,7 @@ function SortableRow({ id, label, color, onDelete, onUpdate, canDelete }: Sortab
 
 // ── Add-item dialog ───────────────────────────────────────────────────────────
 
-function AddItemDialog({
+function AddItemSheet({
   open,
   onClose,
   onAdd,
@@ -214,49 +214,53 @@ function AddItemDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Add {placeholder}</DialogTitle>
-          <DialogDescription>Choose a name and color for the new {placeholder.toLowerCase()}.</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4 pt-1">
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">{t("projects.components.settings.name_label")}</label>
-            <Input
-              placeholder={placeholder}
-              value={label}
-              onChange={(e) => setLabel(e.target.value.slice(0, 30))}
-              onKeyDown={(e) => e.key === "Enter" && handleAdd()}
-              autoFocus
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">{t("projects.components.settings.color_label")}</label>
-            <div className="flex flex-wrap gap-2">
-              {COLOR_OPTIONS.map((c) => (
-                <button
-                  key={c.name}
-                  type="button"
-                  onClick={() => setColor(c.name)}
-                  className={cn(
-                    "h-7 w-7 rounded-full border-2 transition-transform hover:scale-110",
-                    color === c.name ? "border-foreground scale-110" : "border-transparent",
-                  )}
-                  style={{ backgroundColor: c.hex }}
-                />
-              ))}
+    <Sheet open={open} onOpenChange={(o) => { if (!o) onClose() }}>
+      <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
+        <SheetHeader className="shrink-0 border-b px-6 py-5">
+          <SheetTitle>Add {placeholder}</SheetTitle>
+          <SheetDescription>Choose a name and color for the new {placeholder.toLowerCase()}.</SheetDescription>
+        </SheetHeader>
+        <div className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-foreground">{t("projects.components.settings.name_label")}</label>
+              <Input
+                placeholder={placeholder}
+                value={label}
+                onChange={(e) => setLabel(e.target.value.slice(0, 30))}
+                onKeyDown={(e) => e.key === "Enter" && handleAdd()}
+                autoFocus
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-foreground">{t("projects.components.settings.color_label")}</label>
+              <div className="flex flex-wrap gap-2">
+                {COLOR_OPTIONS.map((c) => (
+                  <button
+                    key={c.name}
+                    type="button"
+                    onClick={() => setColor(c.name)}
+                    className={cn(
+                      "h-7 w-7 rounded-full border-2 transition-transform hover:scale-110",
+                      color === c.name ? "border-foreground scale-110" : "border-transparent",
+                    )}
+                    style={{ backgroundColor: c.hex }}
+                  />
+                ))}
+              </div>
             </div>
           </div>
-          <div className="flex gap-2 pt-1">
-            <Button variant="outline" className="flex-1" onClick={onClose} disabled={isSaving}>{t("projects.page.cancel")}</Button>
+          <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
+            <Button variant="outline" className="flex-1" onClick={onClose} disabled={isSaving}>
+              {t("projects.page.cancel")}
+            </Button>
             <Button className="flex-1" onClick={handleAdd} disabled={!label.trim() || isSaving}>
               {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : t("projects.page.create")}
             </Button>
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   )
 }
 
@@ -504,7 +508,7 @@ export function ProjectSettingsTab({ projectId, kanbanColumns, taskPriorities }:
         )}
       </section>
 
-      <AddItemDialog
+      <AddItemSheet
         open={addColOpen}
         onClose={() => setAddColOpen(false)}
         onAdd={addColumn}
@@ -513,7 +517,7 @@ export function ProjectSettingsTab({ projectId, kanbanColumns, taskPriorities }:
         existingIds={sortedColumns.map(c => c.id)}
       />
 
-      <AddItemDialog
+      <AddItemSheet
         open={addPriOpen}
         onClose={() => setAddPriOpen(false)}
         onAdd={addPriority}
@@ -648,50 +652,52 @@ export function ProjectSettingsTab({ projectId, kanbanColumns, taskPriorities }:
         </div>
       </section>
 
-      {/* Invite Guest Dialog */}
-      <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Invite Guest Collaborator</DialogTitle>
-            <DialogDescription>
+      {/* Invite Guest Sheet */}
+      <Sheet open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
+        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
+          <SheetHeader className="shrink-0 border-b px-6 py-5">
+            <SheetTitle>Invite Guest Collaborator</SheetTitle>
+            <SheetDescription>
               Guests get isolated access to only this project, with no exposure to corporate-wide tools or directories.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 pt-2">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground">Email Address</label>
-              <Input
-                type="email"
-                placeholder="guest@example.com"
-                value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
-                autoFocus
-              />
-            </div>
-            
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground">Project Access Level</label>
-              <Select value={inviteRole} onValueChange={setInviteRole}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="VIEWER">Viewer (Read-only view)</SelectItem>
-                  <SelectItem value="COMMENTER">Commenter (View + Comment only)</SelectItem>
-                  <SelectItem value="COLLABORATOR">Collaborator (Add & edit tasks)</SelectItem>
-                </SelectContent>
-              </Select>
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-foreground">Email Address</label>
+                <Input
+                  type="email"
+                  placeholder="guest@example.com"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  autoFocus
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-foreground">Project Access Level</label>
+                <Select value={inviteRole} onValueChange={setInviteRole}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="VIEWER">Viewer (Read-only view)</SelectItem>
+                    <SelectItem value="COMMENTER">Commenter (View + Comment only)</SelectItem>
+                    <SelectItem value="COLLABORATOR">Collaborator (Add & edit tasks)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
 
-            <div className="flex gap-2 pt-2">
+            <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
               <Button variant="outline" className="flex-1" onClick={() => setInviteDialogOpen(false)} disabled={isInviting}>Cancel</Button>
               <Button className="flex-1" onClick={handleInviteGuest} disabled={!inviteEmail.trim() || isInviting}>
                 {isInviting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Send Invitation"}
               </Button>
             </div>
           </div>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }
