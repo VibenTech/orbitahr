@@ -1,6 +1,6 @@
 export { renderAssetAssignedEmail } from './asset-assigned';
 export { renderInterviewScheduledEmail } from './interview-scheduled';
-export { renderInviteEmail } from './invite';
+export { renderInviteEmail, renderProjectGuestInviteEmail } from './invite';
 export { renderLeaveApprovedEmail } from './leave-approved';
 export { renderLeaveRejectedEmail } from './leave-rejected';
 export { renderOfferLetterEmail } from './offer-letter';

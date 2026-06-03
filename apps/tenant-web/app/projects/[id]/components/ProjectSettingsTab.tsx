@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog"
 import {
   GripVertical, Plus, Trash2, Pencil, Check, X, Loader2, Columns3, Flag,
+  Mail, UserPlus, Users
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import {
@@ -29,6 +30,11 @@ import {
 import { toast } from "sonner"
 import { useTranslation } from "react-i18next"
 import { LIMITS } from "@/lib/validation/limits"
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { apiClient } from "@/lib/api"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Badge } from "@/components/ui/badge"
+
 
 /** Strict cap for short status/priority labels. Returns trimmed value or null if invalid. */
 function validLabel(raw: string): string | null {
@@ -272,6 +278,99 @@ export function ProjectSettingsTab({ projectId, kanbanColumns, taskPriorities }:
   const [addColOpen, setAddColOpen] = useState(false)
   const [addPriOpen, setAddPriOpen] = useState(false)
 
+  const queryClient = useQueryClient()
+  const [inviteEmail, setInviteEmail] = useState("")
+  const [inviteRole, setInviteRole] = useState("VIEWER")
+  const [inviteDialogOpen, setInviteDialogOpen] = useState(false)
+  const [isInviting, setIsInviting] = useState(false)
+
+  // Query project details (specifically for users and invites)
+  const { data: projectDetails } = useQuery({
+    queryKey: ["project-settings-details", projectId],
+    queryFn: async () => {
+      const res = await apiClient.getProject(projectId)
+      if (!res.success) throw new Error(res.message || "Failed to load project details")
+      return res.data
+    },
+    enabled: !!projectId,
+  })
+
+  const activeGuests = (projectDetails?.users || []).filter(
+    (pu: any) => pu.user?.role === "GUEST"
+  )
+  const pendingInvites = projectDetails?.invites || []
+
+  // Mutate guest role
+  const updateGuestRoleMutation = useMutation({
+    mutationFn: async ({ userId, role }: { userId: string; role: string }) => {
+      const res = await apiClient.addProjectMember(projectId, { userId, role })
+      if (!res.success) throw new Error(res.message || "Failed to update role")
+      return res
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["project-settings-details", projectId] })
+      queryClient.invalidateQueries({ queryKey: ["project", projectId] })
+      toast.success("Guest access level updated successfully")
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Failed to update guest role")
+    },
+  })
+
+  // Remove guest
+  const removeGuestMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      const res = await apiClient.removeProjectMember(projectId, userId)
+      if (!res.success) throw new Error(res.message || "Failed to remove guest")
+      return res
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["project-settings-details", projectId] })
+      queryClient.invalidateQueries({ queryKey: ["project", projectId] })
+      toast.success("Guest collaborator access revoked")
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Failed to remove guest")
+    },
+  })
+
+  // Revoke invite
+  const revokeInviteMutation = useMutation({
+    mutationFn: async (inviteId: string) => {
+      const res = await apiClient.revokeProjectInvite(projectId, inviteId)
+      if (!res.success) throw new Error(res.message || "Failed to revoke invitation")
+      return res
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["project-settings-details", projectId] })
+      toast.success("Pending invitation revoked")
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Failed to revoke invitation")
+    },
+  })
+
+  const handleInviteGuest = async () => {
+    if (!inviteEmail.trim()) return
+    setIsInviting(true)
+    try {
+      const res = await apiClient.inviteProjectGuest(projectId, inviteEmail.trim(), inviteRole)
+      if (res.success) {
+        toast.success("Invitation email sent successfully")
+        setInviteEmail("")
+        setInviteRole("VIEWER")
+        setInviteDialogOpen(false)
+        queryClient.invalidateQueries({ queryKey: ["project-settings-details", projectId] })
+      } else {
+        toast.error(res.message || "Failed to send guest invitation")
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to send guest invitation")
+    } finally {
+      setIsInviting(false)
+    }
+  }
+
   // ── Column helpers ──────────────────────────────────────────────────────────
 
   const sortedColumns = [...kanbanColumns].sort((a, b) => a.position - b.position)
@@ -422,6 +521,177 @@ export function ProjectSettingsTab({ projectId, kanbanColumns, taskPriorities }:
         placeholder={t("projects.components.settings.priority_placeholder")}
         existingIds={sortedPriorities.map(p => p.id)}
       />
+
+      <div className="border-t border-border" />
+
+      {/* ── Guests & Permissions ────────────────────────────────────────────── */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <Users className="h-5 w-5 text-indigo-500" />
+            <div>
+              <h2 className="text-sm font-bold text-foreground">Guests & Collaborators</h2>
+              <p className="text-xs text-muted-foreground">Manage external guests (clients, contractors) who have isolated access to this project.</p>
+            </div>
+          </div>
+          <Button size="sm" variant="outline" className="border-indigo-500/20 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/20" onClick={() => setInviteDialogOpen(true)}>
+            <UserPlus className="h-3.5 w-3.5 mr-1" /> Invite Guest
+          </Button>
+        </div>
+
+        {/* Active Guests List */}
+        <div className="space-y-3">
+          <h3 className="text-xs font-semibold text-muted-foreground tracking-wider uppercase">Active Guests ({activeGuests.length})</h3>
+          
+          {activeGuests.length === 0 ? (
+            <div className="text-center py-6 border border-dashed rounded-lg border-border/60 bg-muted/20">
+              <p className="text-xs text-muted-foreground">No active guests in this project.</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {activeGuests.map((pu: any) => (
+                <div key={pu.user.id} className="flex items-center justify-between gap-4 rounded-lg border border-border bg-card p-3.5 shadow-sm">
+                  <div className="flex items-center gap-3">
+                    <div className="h-9 w-9 rounded-full bg-indigo-100 dark:bg-indigo-950 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-bold text-sm">
+                      {pu.user.firstName ? `${pu.user.firstName[0]}${pu.user.lastName[0]}`.toUpperCase() : "G"}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-foreground">{pu.user.firstName} {pu.user.lastName}</span>
+                        <Badge className="bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-400 text-[10px] py-0 px-1.5 border-none font-semibold">Guest</Badge>
+                      </div>
+                      <span className="text-xs text-muted-foreground block">{pu.user.email}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Select
+                      value={pu.role}
+                      onValueChange={(role) => updateGuestRoleMutation.mutate({ userId: pu.user.id, role })}
+                      disabled={updateGuestRoleMutation.isPending}
+                    >
+                      <SelectTrigger className="w-28 h-8 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="VIEWER">Viewer</SelectItem>
+                        <SelectItem value="COMMENTER">Commenter</SelectItem>
+                        <SelectItem value="COLLABORATOR">Collaborator</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                      onClick={() => {
+                        if (confirm(`Are you sure you want to remove guest ${pu.user.firstName || pu.user.email} from this project?`)) {
+                          removeGuestMutation.mutate(pu.user.id)
+                        }
+                      }}
+                      disabled={removeGuestMutation.isPending}
+                      aria-label="Remove guest"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Pending Invites List */}
+        <div className="space-y-3 pt-2">
+          <h3 className="text-xs font-semibold text-muted-foreground tracking-wider uppercase">Pending Invitations ({pendingInvites.length})</h3>
+          
+          {pendingInvites.length === 0 ? (
+            <div className="text-center py-6 border border-dashed rounded-lg border-border/60 bg-muted/20">
+              <p className="text-xs text-muted-foreground">No pending invitations.</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {pendingInvites.map((invite: any) => (
+                <div key={invite.id} className="flex items-center justify-between gap-4 rounded-lg border border-border bg-card p-3.5 shadow-sm">
+                  <div className="flex items-center gap-3">
+                    <div className="h-9 w-9 rounded-full bg-amber-50 dark:bg-amber-950/20 border border-amber-200/50 flex items-center justify-center text-amber-500">
+                      <Mail className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-foreground">{invite.email}</span>
+                        <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400 text-[10px] py-0 px-1.5 border-none font-semibold">Pending</Badge>
+                      </div>
+                      <span className="text-[10px] text-muted-foreground block">
+                        Role: {invite.projectRole.toLowerCase()} • Expires: {new Date(invite.expiresAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                  </div>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs text-destructive hover:bg-destructive/10 border-destructive/20"
+                    onClick={() => {
+                      if (confirm(`Revoke invitation for ${invite.email}?`)) {
+                        revokeInviteMutation.mutate(invite.id)
+                      }
+                    }}
+                    disabled={revokeInviteMutation.isPending}
+                  >
+                    Revoke
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Invite Guest Dialog */}
+      <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Invite Guest Collaborator</DialogTitle>
+            <DialogDescription>
+              Guests get isolated access to only this project, with no exposure to corporate-wide tools or directories.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 pt-2">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-foreground">Email Address</label>
+              <Input
+                type="email"
+                placeholder="guest@example.com"
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+                autoFocus
+              />
+            </div>
+            
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-foreground">Project Access Level</label>
+              <Select value={inviteRole} onValueChange={setInviteRole}>
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="VIEWER">Viewer (Read-only view)</SelectItem>
+                  <SelectItem value="COMMENTER">Commenter (View + Comment only)</SelectItem>
+                  <SelectItem value="COLLABORATOR">Collaborator (Add & edit tasks)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <Button variant="outline" className="flex-1" onClick={() => setInviteDialogOpen(false)} disabled={isInviting}>Cancel</Button>
+              <Button className="flex-1" onClick={handleInviteGuest} disabled={!inviteEmail.trim() || isInviting}>
+                {isInviting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Send Invitation"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

@@ -547,4 +547,99 @@ export class AuthService {
       return { authResponse: { user: { ...rest, permissions }, token }, rawRefreshToken };
     });
   }
+
+  async acceptGuestInvite(
+    rawToken: string,
+    newPassword: string,
+    profileData: Record<string, unknown>,
+    db: PrismaClient,
+    tenantSlug: string,
+  ): Promise<{ authResponse: AuthResponse; rawRefreshToken: string }> {
+    const tokenHash = hashToken(rawToken);
+    const { firstName, lastName, phone, address } = profileData;
+
+    const hashedPassword = await this.hashPassword(newPassword);
+
+    return db.$transaction(async (tx) => {
+      const invite = await (tx as any).projectInvite.findUnique({
+        where: { token: tokenHash },
+        include: { project: true }
+      });
+
+      if (!invite) {
+        throw new Error('Invalid or expired project invitation token');
+      }
+
+      if (invite.expiresAt < new Date()) {
+        throw new Error('Project invitation has expired');
+      }
+
+      const existingUser = await tx.user.findUnique({
+        where: { email: invite.email }
+      });
+
+      if (existingUser) {
+        throw new Error('A user with this email address already exists. Please log in and contact the project owner to add you directly.');
+      }
+
+      const user = await (tx as any).user.create({
+        data: {
+          email: invite.email,
+          password: hashedPassword,
+          firstName: firstName || '',
+          lastName: lastName || '',
+          phone,
+          address,
+          role: UserRole.GUEST,
+          isActive: true,
+          isOnboarded: true,
+        },
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          role: true,
+          roleId: true,
+          avatar: true,
+          avatarUrl: true,
+        }
+      });
+
+      await (tx as any).projectUser.create({
+        data: {
+          projectId: invite.projectId,
+          userId: user.id,
+          role: invite.projectRole,
+        }
+      });
+
+      await (tx as any).projectInvite.delete({
+        where: { id: invite.id }
+      });
+
+      const token = this.generateToken({
+        userId: user.id,
+        email: user.email,
+        role: user.role,
+        roleId: '',
+        permissions: [],
+        tenantSlug,
+      });
+
+      const rawRefreshToken = await this.createRefreshToken(user.id, tx as PrismaClient);
+
+      return {
+        authResponse: {
+          user: {
+            ...user,
+            permissions: [],
+          },
+          token,
+        },
+        rawRefreshToken,
+      };
+    });
+  }
 }
+

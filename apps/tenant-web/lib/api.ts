@@ -529,6 +529,39 @@ class ApiClient {
     });
   }
 
+  async acceptGuestInvite(
+    token: string,
+    newPassword: string,
+    profileData: { firstName: string; lastName: string; phone?: string; address?: string },
+  ): Promise<ApiResponse<any>> {
+    return this.request('/api/auth/accept-guest-invite', {
+      method: 'POST',
+      body: JSON.stringify({ token, newPassword, ...profileData }),
+    });
+  }
+
+  async inviteProjectGuest(
+    projectId: string,
+    email: string,
+    projectRole: string,
+  ): Promise<ApiResponse<any>> {
+    return this.request(`/api/projects/${projectId}/invite-guest`, {
+      method: 'POST',
+      body: JSON.stringify({ email, projectRole }),
+    });
+  }
+
+  async revokeProjectInvite(
+    projectId: string,
+    inviteId: string,
+  ): Promise<ApiResponse<any>> {
+    return this.request(`/api/projects/${projectId}/invites/${inviteId}`, {
+      method: 'DELETE',
+    });
+  }
+
+
+
   async getAuditLogs(params?: Record<string, string | number>): Promise<ApiResponse<any>> {
     const q = params ? '?' + new URLSearchParams(params as Record<string, string>).toString() : '';
     return this.request(`/api/audit-logs${q}`);

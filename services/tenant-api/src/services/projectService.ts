@@ -187,6 +187,7 @@ export class ProjectService {
       include: {
         ...PROJECT_INCLUDE,
         tasks: { orderBy: { createdAt: 'asc' } },
+        invites: true,
         users: {
           include: {
             user: { 
@@ -291,7 +292,18 @@ export class ProjectService {
     const existing = await db.projectUser.findUnique({
       where: { projectId_userId: { projectId, userId: data.userId } },
     });
-    if (existing) return { success: false, message: 'User is already a project member' };
+    if (existing) {
+      if (existing.role === (data.role ?? 'MEMBER')) {
+        return { success: false, message: 'User is already a project member with this role' };
+      }
+      await db.projectUser.update({
+        where: { projectId_userId: { projectId, userId: data.userId } },
+        data: { role: data.role ?? 'MEMBER' },
+      });
+      const refreshed = await this.getProjectById(projectId, db);
+      if (!refreshed.success) return refreshed;
+      return { success: true, message: 'Project member role updated successfully', data: refreshed.data };
+    }
 
     const projectRecord = await db.project.findUnique({ where: { id: projectId }, select: { name: true } });
 

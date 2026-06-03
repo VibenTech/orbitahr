@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { body, param } from 'express-validator';
 import { TaskController } from '../controllers/taskController';
 import { authenticateToken } from '../middleware/auth';
+import { requireProjectAccess } from '../middleware/projectAuth';
 import { validateRequest } from '../middleware/validation';
 
 const router = Router();
@@ -73,14 +74,14 @@ router.post(
 const validateProjectId = [param('projectId').isUUID().withMessage('projectId must be a valid UUID'), validateRequest];
 
 // SSE stream — must be before /:id routes
-router.get('/project/:projectId/stream', authenticateToken, validateProjectId, taskController.streamProjectTasks);
+router.get('/project/:projectId/stream', authenticateToken, validateProjectId, requireProjectAccess('VIEWER'), taskController.streamProjectTasks);
 
 // Task CRUD
-router.get('/project/:projectId', authenticateToken, validateProjectId, taskController.getTasksByProject);
-router.get('/:id', authenticateToken, validateTaskId, taskController.getTaskById);
-router.post('/', authenticateToken, validateCreate, taskController.createTask);
-router.put('/:id', authenticateToken, validateTaskId, validateUpdate, taskController.updateTask);
-router.delete('/:id', authenticateToken, validateTaskId, taskController.deleteTask);
+router.get('/project/:projectId', authenticateToken, validateProjectId, requireProjectAccess('VIEWER'), taskController.getTasksByProject);
+router.get('/:id', authenticateToken, validateTaskId, requireProjectAccess('VIEWER'), taskController.getTaskById);
+router.post('/', authenticateToken, validateCreate, requireProjectAccess('COLLABORATOR'), taskController.createTask);
+router.put('/:id', authenticateToken, validateTaskId, requireProjectAccess('COLLABORATOR'), validateUpdate, taskController.updateTask);
+router.delete('/:id', authenticateToken, validateTaskId, requireProjectAccess('COLLABORATOR'), taskController.deleteTask);
 
 // Comments
 router.post(
@@ -91,6 +92,7 @@ router.post(
     body('content').trim().notEmpty().isLength({ max: 2000 }),
     validateRequest,
   ],
+  requireProjectAccess('COMMENTER'),
   taskController.addComment,
 );
 router.delete(
@@ -98,6 +100,7 @@ router.delete(
   authenticateToken,
   param('commentId').isUUID().withMessage('commentId must be a valid UUID'),
   validateRequest,
+  requireProjectAccess('COMMENTER'),
   taskController.deleteComment,
 );
 

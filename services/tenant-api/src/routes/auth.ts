@@ -2,6 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import { body } from 'express-validator';
 import { checkUserLimit } from '@worksyncpro/shared-middleware';
 import { AuthController } from '../controllers/authController';
+import { GuestInviteController } from '../controllers/guestInviteController';
 import { authenticateToken, requireHR } from '../middleware/auth';
 import { authLimiter, sensitiveLimiter } from '../middleware/rateLimiting';
 import {
@@ -22,6 +23,7 @@ import {
 
 const router = Router();
 const authController = new AuthController();
+const guestInviteController = new GuestInviteController();
 const enforceSeatLimit = checkUserLimit as unknown as RequestHandler;
 
 // ── Public routes ──────────────────────────────────────────────────────────────
@@ -78,6 +80,27 @@ router.post(
     handleValidationErrors,
   ],
   authController.acceptInvite,
+);
+
+router.post(
+  '/accept-guest-invite',
+  authLimiter as unknown as RequestHandler,
+  [
+    body('token').notEmpty(),
+    body('newPassword')
+      .trim()
+      .isLength({
+        min: PASSWORD_POLICY_MIN,
+        max: PASSWORD_POLICY_MAX,
+      })
+      .withMessage(
+        `Password must be ${PASSWORD_POLICY_MIN}–${PASSWORD_POLICY_MAX} characters`,
+      ),
+    body('firstName').trim().notEmpty().withMessage('First name is required'),
+    body('lastName').trim().notEmpty().withMessage('Last name is required'),
+    handleValidationErrors,
+  ],
+  guestInviteController.acceptGuestInvite,
 );
 
 router.post('/verify-token', authenticateToken, authController.verifyToken);

@@ -68,8 +68,8 @@ export class ProjectController {
         search: typeof req.query['search'] === 'string' ? req.query['search'] : undefined,
         status: typeof req.query['status'] === 'string' ? req.query['status'] : undefined,
         departmentId: typeof req.query['departmentId'] === 'string' ? req.query['departmentId'] : undefined,
-        // Employees and managers only see projects they are members of; ADMIN/HR see all
-        userId: (role === 'EMPLOYEE' || role === 'MANAGER') ? req.user!.userId : undefined,
+        // Employees, managers, and guests only see projects they are members of; ADMIN/HR see all
+        userId: (role === 'EMPLOYEE' || role === 'MANAGER' || role === 'GUEST') ? req.user!.userId : undefined,
       };
       const result = await projectService.getProjects(page, limit, filters, getDb(req));
       res.json(result);

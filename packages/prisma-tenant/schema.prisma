@@ -23,6 +23,7 @@ enum UserRole {
   MANAGER
   HR
   EMPLOYEE
+  GUEST
 }
 
 enum ApprovalStatus {
@@ -1163,6 +1164,7 @@ model Project {
   department    Department?   @relation(fields: [departmentId], references: [id])
   tasks         Task[]
   chatGroups    Group[]
+  invites       ProjectInvite[]
 
   @@map("projects")
 }
@@ -1178,6 +1180,20 @@ model ProjectUser {
 
   @@unique([projectId, userId])
   @@map("project_users")
+}
+
+model ProjectInvite {
+  id          String   @id @default(uuid())
+  email       String
+  projectId   String
+  projectRole String   @default("VIEWER")
+  token       String   @unique
+  invitedById String
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("project_invites")
 }
 
 model Task {
