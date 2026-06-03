@@ -525,7 +525,13 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
           </TabsContent>
 
           <TabsContent value="calendar">
-            <CalendarTab tasks={tasks} />
+            <CalendarTab
+              tasks={tasks}
+              projectId={id}
+              availableAssignees={projectAssignees}
+              availableStatuses={project?.kanbanColumns ?? []}
+              taskPriorities={project?.taskPriorities ?? []}
+            />
           </TabsContent>
 
           <TabsContent value="table">

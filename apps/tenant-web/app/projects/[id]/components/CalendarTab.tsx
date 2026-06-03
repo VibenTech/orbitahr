@@ -3,9 +3,11 @@
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Calendar, ChevronLeft, ChevronRight } from "lucide-react"
+import { Calendar, ChevronLeft, ChevronRight, ListTodo } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
+import { TaskPriorityConfig, useDeleteTask } from "@/lib/hooks/use-tasks"
+import { TaskDetailModal } from "./TaskDetailModal"
 
 interface ApiTask {
   id: string
@@ -13,21 +15,39 @@ interface ApiTask {
   status: string
   priority: string
   dueDate?: string
+  users?: { user: { id: string; firstName: string; lastName: string } }[]
+  subtasks?: any[]
+  comments?: any[]
+  description?: string | null
+  version: number
+  lockedForBilling: boolean
+  requiresManagerApproval: boolean
+  createdAt?: string
 }
 
 interface CalendarTabProps {
   tasks: ApiTask[]
+  projectId: string
+  availableAssignees: { id: string; name: string }[]
+  availableStatuses: { id: string; label: string; color: string }[]
+  taskPriorities: TaskPriorityConfig[]
 }
 
-const PRIORITY_COLOR: Record<string, string> = {
-  LOW: "bg-green-50 dark:bg-green-950/40 text-green-700 dark:text-green-400 border border-green-200/50 dark:border-green-800/30",
-  MEDIUM: "bg-yellow-50 dark:bg-yellow-950/40 text-yellow-700 dark:text-yellow-400 border border-yellow-200/50 dark:border-yellow-800/30",
-  HIGH: "bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 border border-red-200/50 dark:border-red-800/30",
-  URGENT: "bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-400 border border-purple-200/50 dark:border-purple-800/30",
+const COLOR_MAP: Record<string, string> = {
+  gray: "#6B7280", blue: "#3b82f6", green: "#4CAF50", yellow: "#D4A843",
+  orange: "#f97316", red: "#ef4444", purple: "#8B8FC7", pink: "#ec4899",
 }
 
-export function CalendarTab({ tasks }: CalendarTabProps) {
+export function CalendarTab({
+  tasks,
+  projectId,
+  availableAssignees = [],
+  availableStatuses = [],
+  taskPriorities = [],
+}: CalendarTabProps) {
   const { t } = useTranslation()
+  const deleteTask = useDeleteTask(projectId)
+  const [selectedTask, setSelectedTask] = useState<ApiTask | null>(null)
 
   const DAYS = [
     t("common.sun", "Sun"),
@@ -92,6 +112,22 @@ export function CalendarTab({ tasks }: CalendarTabProps) {
   // Tasks with no due date
   const noDueDateTasks = tasks.filter((t) => !t.dueDate)
 
+  const getLeftBorderColor = (priority: string) => {
+    if (taskPriorities.length > 0) {
+      const match = taskPriorities.find((p) => p.id.toUpperCase() === priority.toUpperCase())
+      if (match) {
+        return COLOR_MAP[match.color] ?? (match.color.startsWith("#") ? match.color : "#3b82f6")
+      }
+    }
+    switch (priority.toUpperCase()) {
+      case "LOW": return "#10b981"
+      case "MEDIUM": return "#f59e0b"
+      case "HIGH": return "#f97316"
+      case "URGENT": return "#ef4444"
+      default: return "#3b82f6"
+    }
+  }
+
   return (
     <div className="space-y-6">
       <Card className="bg-card border border-border rounded-xl shadow-sm">
@@ -133,8 +169,8 @@ export function CalendarTab({ tasks }: CalendarTabProps) {
               return (
                 <div
                   key={idx}
-                  className={`min-h-[90px] border-r border-b border-border p-1.5 ${
-                    !day ? "bg-muted/30" : "bg-card hover:bg-muted/20"
+                  className={`min-h-[105px] border-r border-b border-border p-1.5 flex flex-col justify-between ${
+                    !day ? "bg-muted/30" : "bg-card hover:bg-muted/10"
                   }`}
                 >
                   {day && (
@@ -148,18 +184,62 @@ export function CalendarTab({ tasks }: CalendarTabProps) {
                       >
                         {day}
                       </div>
-                      <div className="space-y-0.5">
-                        {dayTasks.slice(0, 3).map((task) => (
-                          <div
-                            key={task.id}
-                            className={`text-[10px] px-1.5 py-0.5 rounded truncate font-medium ${PRIORITY_COLOR[task.priority]}`}
-                            title={task.title}
-                          >
-                            {task.title}
-                          </div>
-                        ))}
+                      <div className="space-y-1 flex-1 flex flex-col justify-start">
+                        {dayTasks.slice(0, 3).map((task) => {
+                          const assignees = task.users?.length
+                            ? task.users.map((u: any) => ({
+                                id: u.user.id,
+                                name: `${u.user.firstName} ${u.user.lastName}`.trim(),
+                                initials: `${u.user.firstName[0] ?? ""}${u.user.lastName[0] ?? ""}`.toUpperCase(),
+                              }))
+                            : []
+                          
+                          const subtasksCount = task.subtasks?.length ?? 0
+                          const completedSubtasksCount = task.subtasks?.filter((s: any) => s.completed).length ?? 0
+
+                          return (
+                            <div
+                              key={task.id}
+                              onClick={() => setSelectedTask(task)}
+                              style={{ borderLeftColor: getLeftBorderColor(task.priority) }}
+                              className="border-l-[3px] border-y border-r border-border bg-card/60 hover:bg-muted/50 text-[10.5px] px-1.5 py-0.5 rounded cursor-pointer transition-all hover:translate-x-0.5 font-medium flex items-center justify-between gap-1 shadow-sm h-6 min-w-0"
+                              title={task.title}
+                            >
+                              <span className="truncate flex-1 text-foreground font-medium">{task.title}</span>
+                              
+                              {subtasksCount > 0 && (
+                                <span className="flex items-center gap-0.5 text-[8.5px] text-muted-foreground shrink-0" title="Subtasks">
+                                  <ListTodo className="w-2.5 h-2.5" />
+                                  <span>{completedSubtasksCount}/{subtasksCount}</span>
+                                </span>
+                              )}
+
+                              {assignees.length > 0 && (
+                                <div className="flex items-center -space-x-1 ml-1 shrink-0">
+                                  {assignees.slice(0, 2).map((a: any) => (
+                                    <div
+                                      key={a.id}
+                                      title={a.name}
+                                      className="w-4 h-4 rounded-full border border-background bg-primary text-[6.5px] font-extrabold text-primary-foreground flex items-center justify-center shrink-0"
+                                    >
+                                      {a.initials}
+                                    </div>
+                                  ))}
+                                  {assignees.length > 2 && (
+                                    <div
+                                      title={`${assignees.length - 2} more`}
+                                      className="w-4 h-4 rounded-full border border-background bg-muted text-muted-foreground text-[6.5px] font-extrabold flex items-center justify-center shrink-0"
+                                    >
+                                      +{assignees.length - 2}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )
+                        })}
                         {dayTasks.length > 3 && (
-                          <div className="text-[10px] text-muted-foreground px-1">
+                          <div className="text-[9.5px] text-muted-foreground px-1 py-0.5">
                             {t("common.more_count", "+{{count}} more", { count: dayTasks.length - 3 })}
                           </div>
                         )}
@@ -184,13 +264,34 @@ export function CalendarTab({ tasks }: CalendarTabProps) {
           <CardContent>
             <div className="flex flex-wrap gap-2">
               {noDueDateTasks.map((task) => (
-                <Badge key={task.id} variant="outline" className="text-xs bg-muted/40 text-foreground border-border">
+                <Badge
+                  key={task.id}
+                  variant="outline"
+                  className="text-xs bg-muted/40 text-foreground border-border hover:bg-muted cursor-pointer transition-colors"
+                  onClick={() => setSelectedTask(task)}
+                >
                   {task.title}
                 </Badge>
               ))}
             </div>
           </CardContent>
         </Card>
+      )}
+
+      {selectedTask && (
+        <TaskDetailModal
+          task={selectedTask as any}
+          isOpen={!!selectedTask}
+          onClose={() => setSelectedTask(null)}
+          projectId={projectId}
+          availableAssignees={availableAssignees}
+          availableStatuses={availableStatuses.map((s) => ({ id: s.id, label: s.label }))}
+          taskPriorities={taskPriorities}
+          onDelete={(taskId) => {
+            deleteTask.mutate(taskId)
+            setSelectedTask(null)
+          }}
+        />
       )}
     </div>
   )

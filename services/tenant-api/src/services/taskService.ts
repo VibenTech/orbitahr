@@ -169,7 +169,9 @@ export class TaskService {
       }).catch(() => null);
 
       data.assignedUserIds.forEach((uid) => {
-        notificationService.create(uid, 'Task assigned', `You have been assigned: "${data.title}"`, db).catch(() => {});
+        if (uid !== createdById) {
+          notificationService.create(uid, 'Task assigned', `You have been assigned: "${data.title}"`, db).catch(() => {});
+        }
       });
     }
 
@@ -185,7 +187,10 @@ export class TaskService {
   ): Promise<ApiResponse<unknown>> {
     const existing = await db.task.findUnique({
       where: { id: taskId },
-      include: { project: { select: { kanbanColumns: true, taskPriorities: true } } },
+      include: {
+        project: { select: { kanbanColumns: true, taskPriorities: true } },
+        users: { select: { userId: true } },
+      },
     });
     if (!existing) return { success: false, message: 'Task not found' };
 
@@ -254,8 +259,13 @@ export class TaskService {
           skipDuplicates: true,
         });
 
-        data.assignedUserIds.forEach((uid) => {
-          notificationService.create(uid, 'Task assigned', `You have been assigned: "${existing.title}"`, db).catch(() => {});
+        const existingUserIds = new Set((existing.users ?? []).map((u) => u.userId));
+        const newlyAssignedUserIds = data.assignedUserIds.filter((uid) => !existingUserIds.has(uid));
+
+        newlyAssignedUserIds.forEach((uid) => {
+          if (uid !== userId) {
+            notificationService.create(uid, 'Task assigned', `You have been assigned: "${existing.title}"`, db).catch(() => {});
+          }
         });
       }
     }
