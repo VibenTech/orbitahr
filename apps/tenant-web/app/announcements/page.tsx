@@ -562,7 +562,7 @@ function AnnouncementsContent() {
           ))}
         </div>
       ) : sorted.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-24 gap-4 text-center">
+        <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border/80 rounded-xl bg-card text-card-foreground shadow-sm text-center gap-4">
           <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center">
             <Bell className="h-8 w-8 text-muted-foreground" />
           </div>

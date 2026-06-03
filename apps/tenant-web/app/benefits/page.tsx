@@ -287,9 +287,11 @@ function BenefitsContent() {
           {/* All plans */}
           <TabsContent value="plans" className="mt-4">
             {allPlansLoading ? (
-              <TableSkeleton rows={6} cols={4} />
+              <div className="rounded-xl border border-border bg-card text-card-foreground shadow-sm">
+                <TableSkeleton rows={6} cols={4} />
+              </div>
             ) : allPlans.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-16 border border-dashed border-border rounded-xl text-center gap-3">
+              <div className="flex flex-col items-center justify-center py-16 border border-dashed border-border/80 rounded-xl bg-card text-card-foreground shadow-sm text-center gap-3">
                 <Gift className="h-10 w-10 text-muted-foreground/30" />
                 <p className="text-sm text-muted-foreground">{t("no_plans")}</p>
                 <Button size="sm" onClick={openNewPlan}>
@@ -298,7 +300,7 @@ function BenefitsContent() {
                 </Button>
               </div>
             ) : (
-              <div className="rounded-xl border border-border overflow-hidden">
+              <div className="rounded-xl border border-border bg-card text-card-foreground shadow-sm overflow-hidden">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -346,13 +348,15 @@ function BenefitsContent() {
           {/* All enrollments */}
           <TabsContent value="enrollments" className="mt-4">
             {enrollmentsLoading ? (
-              <TableSkeleton rows={6} cols={5} />
+              <div className="rounded-xl border border-border bg-card text-card-foreground shadow-sm">
+                <TableSkeleton rows={6} cols={5} />
+              </div>
             ) : enrollments.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-16 border border-dashed border-border rounded-xl text-center">
+              <div className="flex flex-col items-center justify-center py-16 border border-dashed border-border/80 rounded-xl bg-card text-card-foreground shadow-sm text-center">
                 <p className="text-sm text-muted-foreground">{t("no_enrollments")}</p>
               </div>
             ) : (
-              <div className="rounded-xl border border-border overflow-hidden">
+              <div className="rounded-xl border border-border bg-card text-card-foreground shadow-sm overflow-hidden">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -417,7 +421,7 @@ function BenefitsContent() {
           {myPlansLoading ? (
             <CardGridSkeleton count={6} />
           ) : myPlans.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border rounded-xl text-center">
+            <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border/80 rounded-xl bg-card text-card-foreground shadow-sm text-center">
               <Gift className="h-10 w-10 text-muted-foreground/30 mb-3" />
               <p className="text-sm font-medium text-muted-foreground">{t("no_plans")}</p>
               <p className="text-xs text-muted-foreground mt-1">{t("no_plans_desc")}</p>

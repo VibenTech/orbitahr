@@ -77,6 +77,7 @@ const resources = {
     },
     attendance: attendanceI18n.en.attendance,
     benefits: benefitsI18n.en.benefits,
+    payroll: payrollI18n.en.payroll,
   },
   fr: {
     translation: {
@@ -114,6 +115,7 @@ const resources = {
     },
     attendance: attendanceI18n.fr.attendance,
     benefits: benefitsI18n.fr.benefits,
+    payroll: payrollI18n.fr.payroll,
   },
   es: {
     translation: {
@@ -151,6 +153,7 @@ const resources = {
     },
     attendance: attendanceI18n.es.attendance,
     benefits: benefitsI18n.es.benefits,
+    payroll: payrollI18n.es.payroll,
   },
 };
 

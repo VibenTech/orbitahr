@@ -274,7 +274,7 @@ function ProcessDetail({
       ))}
 
       {/* Exit interview */}
-      <div className="border border-border rounded-lg p-4">
+      <div className="border border-border/80 bg-card text-card-foreground shadow-sm rounded-xl p-4">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <FileText className="h-4 w-4 text-muted-foreground" />
@@ -491,7 +491,7 @@ function OffboardingContent() {
       </div>
 
       {processes.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border rounded-xl text-center">
+        <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border/80 rounded-xl bg-card text-card-foreground shadow-sm text-center">
           <UserX className="h-10 w-10 text-muted-foreground/30 mb-3" />
           <p className="text-sm font-medium text-muted-foreground">{t("offboarding.emptyTitle")}</p>
           {isHrAdmin ? (
@@ -560,7 +560,7 @@ function OffboardingContent() {
                 </CardContent>
               </Card>
             ) : (
-              <div className="flex items-center justify-center h-48 border border-dashed border-border rounded-xl text-center">
+              <div className="flex items-center justify-center h-48 border border-dashed border-border/80 rounded-xl bg-card text-card-foreground shadow-sm text-center">
                 <div>
                   <ClipboardList className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
                   <p className="text-sm text-muted-foreground">{t("offboarding.selectProcess")}</p>

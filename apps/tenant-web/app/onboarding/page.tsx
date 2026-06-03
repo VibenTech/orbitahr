@@ -359,7 +359,7 @@ function OnboardingContent() {
       </div>
 
       {processes.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border rounded-xl text-center">
+        <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border/80 rounded-xl bg-card text-card-foreground shadow-sm text-center">
           <UserPlus2 className="h-10 w-10 text-muted-foreground/30 mb-3" />
           <p className="text-sm font-medium text-muted-foreground">{t("onboarding.emptyTitle")}</p>
           {isHrAdmin ? (
@@ -429,7 +429,7 @@ function OnboardingContent() {
                 </CardContent>
               </Card>
             ) : (
-              <div className="flex items-center justify-center h-48 border border-dashed border-border rounded-xl text-center">
+              <div className="flex items-center justify-center h-48 border border-dashed border-border/80 rounded-xl bg-card text-card-foreground shadow-sm text-center">
                 <div>
                   <ClipboardList className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
                   <p className="text-sm text-muted-foreground">{t("onboarding.selectProcess")}</p>

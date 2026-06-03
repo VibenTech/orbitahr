@@ -262,7 +262,7 @@ function RecognitionContent() {
         {/* Feed tab */}
         <TabsContent value="feed" className="mt-4 space-y-3">
           {feed.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border rounded-xl text-center">
+            <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border/80 rounded-xl bg-card text-card-foreground shadow-sm text-center">
               <Award className="h-10 w-10 text-muted-foreground/30 mb-3" />
               <p className="text-sm font-medium text-muted-foreground">{t("recognition.no_recognitions")}</p>
               <p className="text-xs text-muted-foreground mt-1">{t("recognition.be_first")}</p>
@@ -282,7 +282,7 @@ function RecognitionContent() {
         {/* My badges tab */}
         <TabsContent value="mine" className="mt-4">
           {myRecognitions.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border rounded-xl text-center">
+            <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border/80 rounded-xl bg-card text-card-foreground shadow-sm text-center">
               <Award className="h-10 w-10 text-muted-foreground/30 mb-3" />
               <p className="text-sm font-medium text-muted-foreground">{t("recognition.no_badges")}</p>
               <p className="text-xs text-muted-foreground mt-1">{t("recognition.keep_up")}</p>
@@ -322,7 +322,7 @@ function RecognitionContent() {
         <TabsContent value="leaderboard" className="mt-4">
           <p className="text-xs text-muted-foreground mb-4">{t("recognition.leaderboard_desc")}</p>
           {leaderboard.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border rounded-xl text-center">
+            <div className="flex flex-col items-center justify-center py-24 border border-dashed border-border/80 rounded-xl bg-card text-card-foreground shadow-sm text-center">
               <Trophy className="h-10 w-10 text-muted-foreground/30 mb-3" />
               <p className="text-sm font-medium text-muted-foreground">{t("recognition.no_data")}</p>
             </div>
