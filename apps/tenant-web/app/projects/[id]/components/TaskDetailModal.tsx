@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -32,6 +33,7 @@ import {
   Eye,
   Share2,
   Plus,
+  UserPlus,
   Send,
   AtSign,
   Smile,
@@ -323,9 +325,9 @@ function AssigneePicker({
   )
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5 w-full">
       {assignees.length > 0 && (
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-1 mb-1.5">
           {assignees.map((a) => {
             const initials = a.name.split(" ").map((n) => n[0]).join("").toUpperCase()
             return (
@@ -351,22 +353,26 @@ function AssigneePicker({
         <PopoverTrigger asChild>
           <button
             type="button"
-            className="inline-flex items-center gap-1 rounded-md border border-dashed border-muted-foreground/30 px-2 py-1 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+            className="w-full flex items-center justify-between rounded-md border border-border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground h-8 shadow-none"
           >
-            <Plus className="h-3 w-3" /> Assign user
+            <span className="flex items-center gap-1.5">
+              <UserPlus className="h-3.5 w-3.5" />
+              Assign user
+            </span>
+            <ChevronDown className="h-3 w-3 opacity-50" />
           </button>
         </PopoverTrigger>
-        <PopoverContent className="p-0 w-52" align="start" sideOffset={4}>
+        <PopoverContent className="p-0 w-[248px] bg-card border border-border rounded-xl shadow-lg" align="start" sideOffset={4}>
           <div className="border-b border-border p-2">
             <Input
               placeholder={t("projects.components.task.search_members")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="h-7 text-xs"
+              className="h-7 text-xs border border-border bg-background"
               autoFocus
             />
           </div>
-          <div className="max-h-48 overflow-y-auto py-1">
+          <div className="max-h-48 overflow-y-auto py-1 bg-card">
             {filtered.length === 0 ? (
               <p className="px-3 py-2 text-xs text-muted-foreground">{t("projects.components.task.no_members")}</p>
             ) : (
@@ -377,14 +383,15 @@ function AssigneePicker({
                   <button
                     key={a.id}
                     type="button"
-                    onClick={() => { onToggle(a.id); setSearch("") }}
-                    className="flex w-full items-center gap-2 px-3 py-1.5 text-xs hover:bg-secondary"
+                    onPointerDown={(e) => e.preventDefault()}
+                    onClick={() => onToggle(a.id)}
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-xs hover:bg-muted"
                   >
                     <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground">
                       {initials}
                     </div>
                     <div className="flex flex-1 flex-col items-start min-w-0">
-                      <span className="truncate text-left">{a.name}</span>
+                      <span className="truncate text-left text-foreground font-medium">{a.name}</span>
                       {a.activeTaskCount !== undefined && (
                         <span className={cn(
                           "text-[9px] font-medium",
@@ -627,9 +634,8 @@ export function TaskDetailModal({
     [availableStatuses],
   )
 
-  if (!localTask) return null
-
   const currentAssignees = useMemo(() => {
+    if (!localTask) return []
     // If we have assignedUserIds from a recent local patch, use those to find names in availableAssignees.
     // This ensures optimistic updates are immediately visible in the modal.
     if (localTask.assignedUserIds) {
@@ -647,11 +653,11 @@ export function TaskDetailModal({
       id: u.user.id,
       name: `${u.user.firstName} ${u.user.lastName}`.trim(),
     }))
-  }, [localTask.users, localTask.assignedUserIds, availableAssignees])
+  }, [localTask, availableAssignees])
 
   const currentAssigneeIds = useMemo(() => currentAssignees.map((u) => u.id), [currentAssignees])
   
-  const comments = (localTask.comments ?? []).map((c) => ({
+  const comments = (!localTask ? [] : localTask.comments ?? []).map((c) => ({
     id: c.id,
     author: getCommentAuthorName(c.user),
     text: getCommentMessage(c),
@@ -661,6 +667,7 @@ export function TaskDetailModal({
   const topLevelComments = comments.filter((c) => !c.parentCommentId)
 
   const submitComment = () => {
+    if (!localTask) return
     const trimmed = newComment.trim()
     if (!trimmed) return
     if (trimmed.length > LIMITS.BODY) {
@@ -700,11 +707,13 @@ export function TaskDetailModal({
   }
 
   const toggleSubtask = (subtaskId: string) => {
+    if (!localTask) return
     const nextSubtasks = localTask.subtasks?.map((s) => (s.id === subtaskId ? { ...s, completed: !s.completed } : s))
     save({ subtasks: nextSubtasks })
   }
 
   const confirmAddSubtask = () => {
+    if (!localTask) return
     if (!subtaskTitleInput.trim()) return
     const nextSubtasks = [
       ...(localTask.subtasks || []),
@@ -715,6 +724,7 @@ export function TaskDetailModal({
   }
 
   const confirmTitleEdit = () => {
+    if (!localTask) return
     const next = titleEditDraft.trim()
     if (!next || next === localTask.title) {
       setShowTitleDialog(false)
@@ -725,6 +735,7 @@ export function TaskDetailModal({
   }
 
   const confirmTimeTracking = () => {
+    if (!localTask) return
     const spentNumber = timeSpentDraft.trim() === "" ? localTask.actualHours : Number(timeSpentDraft)
     const estimateNumber = timeEstimateDraft.trim() === "" ? localTask.estimatedHours : Number(timeEstimateDraft)
     if (Number.isNaN(spentNumber) || Number.isNaN(estimateNumber)) return
@@ -732,13 +743,13 @@ export function TaskDetailModal({
     setShowTimeDialog(false)
   }
 
+  if (!localTask) return null
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => (!open ? onClose() : undefined)}>
-      <DialogContent
-        showCloseButton={false}
-        className="flex h-[82vh] max-h-[90vh] w-full max-w-[900px] flex-col gap-0 overflow-hidden rounded-xl border border-border bg-card p-0 shadow-2xl sm:flex-row"
+    <Sheet open={isOpen} onOpenChange={(open) => (!open ? onClose() : undefined)}>
+      <SheetContent
+        className="w-full sm:max-w-[850px] p-0 flex flex-col sm:flex-row gap-0 overflow-hidden bg-card border-l border-border h-full shadow-2xl"
       >
-        <DialogTitle className="sr-only">{localTask.title}</DialogTitle>
+        <SheetTitle className="sr-only">{localTask.title}</SheetTitle>
 
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <div className="flex items-center gap-2 border-b border-border px-5 py-2.5">
@@ -807,7 +818,7 @@ export function TaskDetailModal({
           </div>
         </div>
 
-        <div className="w-full border-t border-border bg-surface-sunken sm:w-[280px] sm:border-l sm:border-t-0 p-4 space-y-6">
+        <div className="w-full border-t border-border bg-muted/30 sm:w-[280px] sm:border-l sm:border-t-0 p-4 space-y-6">
           <div className="space-y-4">
             <div className="space-y-1.5">
               <Label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{t("projects.components.task.assignees")}</Label>
@@ -852,7 +863,7 @@ export function TaskDetailModal({
             </div>
           </div>
         </div>
-      </DialogContent>
+      </SheetContent>
 
       {/* Draft Modals */}
       <Dialog open={showDescriptionEditor} onOpenChange={setShowDescriptionEditor}>
@@ -898,6 +909,6 @@ export function TaskDetailModal({
           </div>
         </DialogContent>
       </Dialog>
-    </Dialog>
+    </Sheet>
   )
 }
