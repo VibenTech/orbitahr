@@ -349,6 +349,27 @@ export class ProjectService {
     });
     if (!membership) return { success: false, message: 'Project member not found' };
 
+    // Enforce that a project must have at least one member
+    const memberCount = await db.projectUser.count({
+      where: { projectId },
+    });
+    if (memberCount <= 1) {
+      return { success: false, message: 'A project must have at least one member.' };
+    }
+
+    // Enforce that an owner cannot be removed if they are the only owner left
+    if (membership.role === 'OWNER') {
+      const ownerCount = await db.projectUser.count({
+        where: { projectId, role: 'OWNER' },
+      });
+      if (ownerCount <= 1) {
+        return {
+          success: false,
+          message: 'Cannot remove the only project owner. Please transfer ownership to another member first.',
+        };
+      }
+    }
+
     await db.projectUser.delete({
       where: { projectId_userId: { projectId, userId } },
     });
