@@ -349,8 +349,8 @@ function AssigneePicker({
         </div>
       )}
 
-      <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setSearch("") }}>
-        <PopoverTrigger asChild>
+      <DropdownMenu open={open} onOpenChange={(o) => { setOpen(o); if (!o) setSearch("") }}>
+        <DropdownMenuTrigger asChild>
           <button
             type="button"
             className="w-full flex items-center justify-between rounded-md border border-border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground h-8 shadow-none"
@@ -361,8 +361,8 @@ function AssigneePicker({
             </span>
             <ChevronDown className="h-3 w-3 opacity-50" />
           </button>
-        </PopoverTrigger>
-        <PopoverContent className="p-0 w-[248px] bg-card border border-border rounded-xl shadow-lg" align="start" sideOffset={4}>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent className="p-0 w-[248px] bg-card border border-border rounded-xl shadow-lg" align="start" sideOffset={4}>
           <div className="border-b border-border p-2">
             <Input
               placeholder={t("projects.components.task.search_members")}
@@ -370,6 +370,7 @@ function AssigneePicker({
               onChange={(e) => setSearch(e.target.value)}
               className="h-7 text-xs border border-border bg-background"
               autoFocus
+              onKeyDown={(e) => e.stopPropagation()}
             />
           </div>
           <div className="max-h-48 overflow-y-auto py-1 bg-card">
@@ -380,12 +381,13 @@ function AssigneePicker({
                 const isSelected = assigneeIds.has(a.id)
                 const initials = a.name.split(" ").map((n) => n[0]).join("").toUpperCase()
                 return (
-                  <button
+                  <DropdownMenuItem
                     key={a.id}
-                    type="button"
-                    onPointerDown={(e) => e.preventDefault()}
-                    onClick={() => onToggle(a.id)}
-                    className="flex w-full items-center gap-2 px-3 py-1.5 text-xs hover:bg-muted"
+                    onSelect={(e) => {
+                      e.preventDefault()
+                      onToggle(a.id)
+                    }}
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-xs hover:bg-muted cursor-pointer focus:bg-muted focus:text-foreground"
                   >
                     <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground">
                       {initials}
@@ -402,13 +404,13 @@ function AssigneePicker({
                       )}
                     </div>
                     {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-primary" />}
-                  </button>
+                  </DropdownMenuItem>
                 )
               })
             )}
           </div>
-        </PopoverContent>
-      </Popover>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   )
 }
