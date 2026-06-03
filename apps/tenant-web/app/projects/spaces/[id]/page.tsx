@@ -46,14 +46,50 @@ import {
   Edit,
   Trash2,
   Archive,
-  ListTodo,
 } from "lucide-react"
 import Link from "next/link"
 import { useTranslation } from "react-i18next"
-import { apiClient, type Department } from "@/lib/api"
+import { apiClient, type Space } from "@/lib/api"
 import { toast } from "sonner"
 import { z } from "zod"
 import { LIMITS, requiredText, optionalText, optionalLongText } from "@/lib/validation/limits"
+import * as LucideIcons from "lucide-react"
+
+const COLOR_MAP: Record<string, string> = {
+  indigo: "#6366f1",
+  blue: "#3b82f6",
+  green: "#22c55e",
+  red: "#ef4444",
+  yellow: "#eab308",
+  purple: "#a855f7",
+  pink: "#ec4899",
+  orange: "#f97316",
+  gray: "#6b7280",
+  rose: "#f43f5e",
+  cyan: "#06b6d4",
+}
+
+function SpaceIcon({ name, color, className }: { name?: string | null; color?: string; className?: string }) {
+  const hexColor = color ? (COLOR_MAP[color] || color) : "#6366f1"
+  if (!name) {
+    return (
+      <div 
+        className="w-3.5 h-3.5 rounded-full shrink-0 shadow-sm border border-black/10" 
+        style={{ backgroundColor: hexColor }} 
+      />
+    )
+  }
+  const IconComponent = (LucideIcons as any)[name]
+  if (!IconComponent) {
+    return (
+      <div 
+        className="w-3.5 h-3.5 rounded-full shrink-0 shadow-sm border border-black/10" 
+        style={{ backgroundColor: hexColor }} 
+      />
+    )
+  }
+  return <IconComponent className={className} style={{ color: hexColor }} />
+}
 
 const spaceProjectSchema = z.object({
   name: requiredText("Project name", LIMITS.NAME),
@@ -68,7 +104,7 @@ interface Project {
   description?: string
   status: string
   endDate?: string
-  departmentId?: string
+  spaceId?: string
   completedTaskCount?: number
   _count?: { tasks: number; users: number }
 }
@@ -95,7 +131,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
   const { t } = useTranslation()
   const { id } = use(params)
 
-  const [department, setDepartment] = useState<Department | null>(null)
+  const [space, setSpace] = useState<Space | null>(null)
   const [projects, setProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
@@ -125,7 +161,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
 
   const loadProjects = async (status?: string) => {
     const res = await apiClient.getProjects({ 
-      departmentId: id, 
+      spaceId: id, 
       limit: 100,
       status: status === "all" ? undefined : status 
     })
@@ -134,10 +170,10 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
 
   useEffect(() => {
     Promise.all([
-      apiClient.getDepartment(id),
-      apiClient.getProjects({ departmentId: id, limit: 100, status: filterStatus === "all" ? undefined : filterStatus }),
-    ]).then(([deptRes, projRes]) => {
-      if (deptRes.success && deptRes.data) setDepartment(deptRes.data)
+      apiClient.getSpace(id),
+      apiClient.getProjects({ spaceId: id, limit: 100, status: filterStatus === "all" ? undefined : filterStatus }),
+    ]).then(([spaceRes, projRes]) => {
+      if (spaceRes.success && spaceRes.data) setSpace(spaceRes.data)
       if (projRes.success && projRes.data) setProjects(projRes.data as Project[])
     }).catch(() => {
       toast.error("Could not load this space. Try again later.")
@@ -187,7 +223,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
       const res = await apiClient.createProject({
         name: createName.trim(),
         description: createDescription.trim() || undefined,
-        departmentId: id,
+        spaceId: id,
         endDate: createDueDate || undefined,
         status: "PLANNING",
       })
@@ -298,26 +334,22 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
         </div>
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-6 h-6 rounded-full bg-blue-500" />
+            <div className="w-10 h-10 bg-indigo-500/10 rounded-lg flex items-center justify-center shrink-0">
+              <SpaceIcon name={space?.icon} color={space?.color} className="w-5 h-5 animate-pulse" />
+            </div>
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">
-                {department?.name ?? t("projects.space.department_fallback")}
+                {space?.name ?? "—"}
               </h1>
-              <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400">
-                {department?.description ?? ""}
+              <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400 mt-1">
+                {space?.description ?? ""}
               </p>
             </div>
           </div>
           <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-            <Button variant="outline" className="w-full sm:w-auto" asChild>
-              <Link href="/settings">
-                <Settings className="w-4 h-4 mr-2" />
-                {t("projects.space.space_settings")}
-              </Link>
-            </Button>
-            <Button onClick={() => { setCreateError(""); setShowCreateProject(true) }} className="w-full sm:w-auto">
+            <Button onClick={() => { setCreateError(""); setShowCreateProject(true) }} className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl">
               <Plus className="w-4 h-4 mr-2" />
-              {t("projects.space.new_project")}
+              New Project
             </Button>
           </div>
         </div>
@@ -372,7 +404,9 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
               </div>
               <div>
                 <p className="text-sm text-gray-600 dark:text-gray-400">Members</p>
-                <p className="text-2xl font-bold">{department?._count?.users ?? 0}</p>
+                <p className="text-2xl font-bold">
+                  {projects.reduce((sum, p) => sum + (p._count?.users || 0), 0)}
+                </p>
               </div>
             </div>
           </CardContent>
@@ -482,8 +516,8 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                     {(project._count?.tasks ?? 0) > 0 && (
                       <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
                         <div
-                          className="bg-green-500 h-1.5 rounded-full transition-all"
-                          style={{ width: `${Math.round(((project.completedTaskCount ?? 0) / (project._count?.tasks ?? 1)) * 100)}%` }}
+                           className="bg-green-500 h-1.5 rounded-full transition-all"
+                           style={{ width: `${Math.round(((project.completedTaskCount ?? 0) / (project._count?.tasks ?? 1)) * 100)}%` }}
                         />
                       </div>
                     )}
@@ -506,6 +540,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
         </div>
       )}
 
+      {/* Create Project Sheet */}
       <Sheet open={showCreateProject} onOpenChange={(open) => { if (!isCreating) { setShowCreateProject(open); if (!open) setCreateError("") } }}>
         <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
@@ -514,43 +549,43 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
           </SheetHeader>
           <div className="flex flex-1 flex-col overflow-hidden">
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-            <div className="space-y-2">
-              <Label htmlFor="create-project-name">{t("projects.page.project_name")}</Label>
-              <Input
-                id="create-project-name"
-                placeholder={t("projects.page.project_name_placeholder")}
-                value={createName}
-                onChange={(e) => setCreateName(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="create-project-description">{t("projects.page.description")}</Label>
-              <Textarea
-                id="create-project-description"
-                placeholder={t("projects.page.describe_project")}
-                rows={3}
-                className="resize-none"
-                value={createDescription}
-                onChange={(e) => setCreateDescription(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="create-project-due-date">{t("projects.page.due_date")}</Label>
-              <Input
-                id="create-project-due-date"
-                type="date"
-                value={createDueDate}
-                min={new Date().toISOString().split("T")[0]}
-                onChange={(e) => setCreateDueDate(e.target.value)}
-              />
-            </div>
-            {createError && <p className="text-sm text-red-600">{createError}</p>}
+              <div className="space-y-2">
+                <Label htmlFor="create-project-name">{t("projects.page.project_name")}</Label>
+                <Input
+                  id="create-project-name"
+                  placeholder={t("projects.page.project_name_placeholder")}
+                  value={createName}
+                  onChange={(e) => setCreateName(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="create-project-description">{t("projects.page.description")}</Label>
+                <Textarea
+                  id="create-project-description"
+                  placeholder={t("projects.page.describe_project")}
+                  rows={3}
+                  className="resize-none"
+                  value={createDescription}
+                  onChange={(e) => setCreateDescription(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="create-project-due-date">{t("projects.page.due_date")}</Label>
+                <Input
+                  id="create-project-due-date"
+                  type="date"
+                  value={createDueDate}
+                  min={new Date().toISOString().split("T")[0]}
+                  onChange={(e) => setCreateDueDate(e.target.value)}
+                />
+              </div>
+              {createError && <p className="text-sm text-red-600">{createError}</p>}
             </div>
             <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
               <Button variant="outline" onClick={() => setShowCreateProject(false)} disabled={isCreating} className="flex-1">
                 {t("projects.page.cancel")}
               </Button>
-              <Button onClick={handleCreateProject} disabled={!createName.trim() || isCreating} className="flex-1 bg-green-600 hover:bg-green-700">
+              <Button onClick={handleCreateProject} disabled={!createName.trim() || isCreating} className="flex-1 bg-green-600 hover:bg-green-700 text-white">
                 {isCreating ? t("projects.page.creating") : t("projects.page.create_project")}
               </Button>
             </div>
@@ -558,6 +593,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
         </SheetContent>
       </Sheet>
 
+      {/* Edit Project Sheet */}
       <Sheet open={showEditProject} onOpenChange={(open) => { if (!isSaving) { setShowEditProject(open); if (!open) setEditingProject(null) } }}>
         <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
@@ -566,53 +602,53 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
           </SheetHeader>
           <div className="flex flex-1 flex-col overflow-hidden">
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-            <div className="space-y-2">
-              <Label htmlFor="edit-project-name">{t("projects.page.project_name")}</Label>
-              <Input
-                id="edit-project-name"
-                placeholder={t("projects.page.project_name_placeholder")}
-                value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-project-description">{t("projects.page.description")}</Label>
-              <Textarea
-                id="edit-project-description"
-                placeholder={t("projects.page.describe_project")}
-                rows={3}
-                className="resize-none"
-                value={editDescription}
-                onChange={(e) => setEditDescription(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-project-status">Status</Label>
-              <Select value={editStatus} onValueChange={setEditStatus}>
-                <SelectTrigger id="edit-project-status">
-                  <SelectValue placeholder="Select status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="PLANNING">Planning</SelectItem>
-                  <SelectItem value="ACTIVE">Active</SelectItem>
-                  <SelectItem value="ON_HOLD">On Hold</SelectItem>
-                  <SelectItem value="COMPLETED">Completed</SelectItem>
-                  <SelectItem value="CANCELLED">Cancelled</SelectItem>
-                  <SelectItem value="ARCHIVED">Archived</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-project-due-date">{t("projects.page.due_date")}</Label>
-              <Input
-                id="edit-project-due-date"
-                type="date"
-                value={editDueDate}
-                min={new Date().toISOString().split("T")[0]}
-                onChange={(e) => setEditDueDate(e.target.value)}
-              />
-            </div>
-            {editError && <p className="text-sm text-red-600">{editError}</p>}
+              <div className="space-y-2">
+                <Label htmlFor="edit-project-name">{t("projects.page.project_name")}</Label>
+                <Input
+                  id="edit-project-name"
+                  placeholder={t("projects.page.project_name_placeholder")}
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-project-description">{t("projects.page.description")}</Label>
+                <Textarea
+                  id="edit-project-description"
+                  placeholder={t("projects.page.describe_project")}
+                  rows={3}
+                  className="resize-none"
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-project-status">Status</Label>
+                <Select value={editStatus} onValueChange={setEditStatus}>
+                  <SelectTrigger id="edit-project-status">
+                    <SelectValue placeholder="Select status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="PLANNING">Planning</SelectItem>
+                    <SelectItem value="ACTIVE">Active</SelectItem>
+                    <SelectItem value="ON_HOLD">On Hold</SelectItem>
+                    <SelectItem value="COMPLETED">Completed</SelectItem>
+                    <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                    <SelectItem value="ARCHIVED">Archived</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-project-due-date">{t("projects.page.due_date")}</Label>
+                <Input
+                  id="edit-project-due-date"
+                  type="date"
+                  value={editDueDate}
+                  min={new Date().toISOString().split("T")[0]}
+                  onChange={(e) => setEditDueDate(e.target.value)}
+                />
+              </div>
+              {editError && <p className="text-sm text-red-600">{editError}</p>}
             </div>
             <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
               <Button variant="outline" onClick={() => setShowEditProject(false)} disabled={isSaving} className="flex-1">
@@ -626,6 +662,7 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
         </SheetContent>
       </Sheet>
 
+      {/* Delete Dialog */}
       <Dialog open={!!deletingProject} onOpenChange={(open) => { if (!isDeleting && !open) setDeletingProject(null) }}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>

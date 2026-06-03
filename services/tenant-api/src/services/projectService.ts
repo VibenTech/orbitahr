@@ -41,6 +41,7 @@ export interface CreateProjectData {
   endDate?: string;
   budget?: number;
   departmentId?: string;
+  spaceId?: string;
   sourceProjectId?: string; // For cloning
 }
 
@@ -52,6 +53,7 @@ export interface UpdateProjectData {
   endDate?: string;
   budget?: number;
   departmentId?: string;
+  spaceId?: string;
   kanbanColumns?: KanbanColumn[];
   taskPriorities?: TaskPriorityConfig[];
 }
@@ -65,10 +67,12 @@ export interface ProjectFilters {
   search?: string;
   status?: string;
   departmentId?: string;
+  spaceId?: string;
   userId?: string; // when set, only return projects this user is a member of
 }
 
 const PROJECT_INCLUDE = {
+  space: { select: { id: true, name: true, color: true, icon: true } },
   department: { select: { id: true, name: true } },
   createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
   users: {
@@ -126,6 +130,7 @@ export class ProjectService {
         endDate: data.endDate ? new Date(data.endDate) : null,
         budget: data.budget ?? null,
         departmentId: data.departmentId ?? null,
+        spaceId: data.spaceId ?? null,
         createdById,
         kanbanColumns: kanbanColumns as any,
         taskPriorities: taskPriorities as any,
@@ -151,6 +156,7 @@ export class ProjectService {
     if (filters.status) where.status = filters.status;
     else where.status = { notIn: ['CANCELLED', 'ARCHIVED'] };
     if (filters.departmentId) where.departmentId = filters.departmentId;
+    if (filters.spaceId) where.spaceId = filters.spaceId;
     if (filters.userId) where.users = { some: { userId: filters.userId } };
 
     const skip = (page - 1) * limit;
@@ -256,6 +262,7 @@ export class ProjectService {
         ...(data.endDate !== undefined && { endDate: data.endDate ? new Date(data.endDate) : null }),
         ...(data.budget !== undefined && { budget: data.budget ?? null }),
         ...(data.departmentId !== undefined && { departmentId: data.departmentId ?? null }),
+        ...(data.spaceId !== undefined && { spaceId: data.spaceId ?? null }),
         ...(data.kanbanColumns !== undefined && { kanbanColumns: data.kanbanColumns as any }),
         ...(data.taskPriorities !== undefined && { taskPriorities: data.taskPriorities as any }),
       },

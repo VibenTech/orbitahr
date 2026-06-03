@@ -156,8 +156,8 @@ export function OverviewTab({
                 </Badge>
               </div>
               <div className="space-y-1">
-                <p className="text-xs font-medium text-muted-foreground">{t("projects.components.overview.department")}</p>
-                <p className="text-sm font-medium text-foreground">{project.department?.name ?? "—"}</p>
+                <p className="text-xs font-medium text-muted-foreground">Space</p>
+                <p className="text-sm font-medium text-foreground">{project.space?.name ?? "—"}</p>
               </div>
               {project.startDate && (
                 <div className="space-y-1">

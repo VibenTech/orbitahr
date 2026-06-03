@@ -67,6 +67,20 @@ function toIsoDateOnlyInput(isoLike: unknown): string {
   }
 }
 
+const COLOR_MAP: Record<string, string> = {
+  indigo: "#6366f1",
+  blue: "#3b82f6",
+  green: "#22c55e",
+  red: "#ef4444",
+  yellow: "#eab308",
+  purple: "#a855f7",
+  pink: "#ec4899",
+  orange: "#f97316",
+  gray: "#6b7280",
+  rose: "#f43f5e",
+  cyan: "#06b6d4",
+}
+
 export default function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { t } = useTranslation()
   const { id } = use(params)
@@ -77,11 +91,11 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const [selectedView, setSelectedView] = useState("overview")
   const [aiOpen, setAiOpen] = useState(false)
 
-  // Fetch departments & projects for the sub-sidebar navigation
-  const { data: departments = [] } = useQuery({
-    queryKey: ["departments"],
+  // Fetch spaces & projects for the sub-sidebar navigation
+  const { data: spaces = [], refetch: refetchSpaces } = useQuery({
+    queryKey: ["spaces"],
     queryFn: async () => {
-      const res = await apiClient.getDepartments()
+      const res = await apiClient.getSpaces()
       return res.success ? (res.data || []) : []
     }
   })
@@ -324,13 +338,13 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const hideProjectHeader = selectedView !== "overview"
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] overflow-hidden -m-4 sm:-m-6 lg:-m-8">
+    <div className="flex h-[calc(100vh-4rem)] overflow-hidden w-full">
       {/* Space Sub-Sidebar */}
       <ProjectsSubSidebar 
-        departments={departments}
+        spaces={spaces}
         projects={projects}
         onCreateProject={() => router.push("/projects")}
-        onCreateSpace={() => router.push("/settings")}
+        onSpaceCreated={refetchSpaces}
       />
 
       <div className="flex-1 flex flex-col h-full bg-background overflow-hidden relative">
@@ -350,8 +364,8 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
               </Button>
               <span className="text-gray-400 flex-shrink-0">/</span>
               <div className="flex items-center gap-2 text-primary min-w-0">
-                <FolderOpen className="w-4 h-4 flex-shrink-0" />
-                <span className="font-medium truncate">{project.department?.name ?? "—"}</span>
+                <FolderOpen className="w-4 h-4 flex-shrink-0" style={{ color: COLOR_MAP[project.space?.color || "indigo"] || project.space?.color }} />
+                <span className="font-medium truncate">{project.space?.name ?? "—"}</span>
               </div>
               <span className="text-gray-400 flex-shrink-0">/</span>
               <span className="font-medium text-gray-900 truncate">{project.name}</span>

@@ -36,40 +36,104 @@ import {
   FolderOpen,
   Users,
   MoreHorizontal,
-  Building2,
   Edit,
   Archive,
   Trash2,
   Target,
   CheckCircle,
-  AlertTriangle,
   Briefcase,
   Activity,
   DollarSign,
   TrendingUp,
-  Sparkles
+  Sparkles,
+  Layers,
+  Building2
 } from "lucide-react"
 import { PageHeaderSkeleton, CardGridSkeleton } from "@/components/ui/skeletons"
-import Link from "next/link"
 import { useUser } from "@/lib/stores/auth-store"
 import { useRouter } from "next/navigation"
-import { apiClient, type Department } from "@/lib/api"
+import { cn } from "@/lib/utils"
+import { apiClient, type Space } from "@/lib/api"
 import { toast } from "sonner"
 import { z } from "zod"
-import { LIMITS, requiredText, optionalText, optionalLongText } from "@/lib/validation/limits"
+import { LIMITS, requiredText, optionalLongText } from "@/lib/validation/limits"
 import { useTranslation } from "react-i18next"
 import { ProjectsSubSidebar } from "./components/ProjectsSubSidebar"
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area } from "recharts"
+import * as LucideIcons from "lucide-react"
 
+const COLOR_MAP: Record<string, string> = {
+  indigo: "#6366f1",
+  blue: "#3b82f6",
+  green: "#22c55e",
+  red: "#ef4444",
+  yellow: "#eab308",
+  purple: "#a855f7",
+  pink: "#ec4899",
+  orange: "#f97316",
+  gray: "#6b7280",
+  rose: "#f43f5e",
+  cyan: "#06b6d4",
+}
+
+const CURATED_COLORS = [
+  { name: "indigo", value: "#6366f1" },
+  { name: "blue", value: "#3b82f6" },
+  { name: "cyan", value: "#06b6d4" },
+  { name: "green", value: "#22c55e" },
+  { name: "yellow", value: "#eab308" },
+  { name: "orange", value: "#f97316" },
+  { name: "red", value: "#ef4444" },
+  { name: "rose", value: "#f43f5e" },
+  { name: "pink", value: "#ec4899" },
+  { name: "purple", value: "#a855f7" },
+  { name: "gray", value: "#6b7280" },
+]
+
+const CURATED_ICONS = [
+  "Layers",
+  "Sparkles",
+  "Target",
+  "Briefcase",
+  "Activity",
+  "GraduationCap",
+  "Heart",
+  "Home",
+  "Globe",
+  "Users",
+  "Star",
+  "Settings"
+]
+
+function SpaceIcon({ name, color, className }: { name?: string | null; color?: string; className?: string }) {
+  const hexColor = color ? (COLOR_MAP[color] || color) : "#6366f1"
+  if (!name) {
+    return (
+      <div 
+        className="w-3.5 h-3.5 rounded-full shrink-0 shadow-sm border border-black/10" 
+        style={{ backgroundColor: hexColor }} 
+      />
+    )
+  }
+  const IconComponent = (LucideIcons as any)[name]
+  if (!IconComponent) {
+    return (
+      <div 
+        className="w-3.5 h-3.5 rounded-full shrink-0 shadow-sm border border-black/10" 
+        style={{ backgroundColor: hexColor }} 
+      />
+    )
+  }
+  return <IconComponent className={className} style={{ color: hexColor }} />
+}
 
 const projectSchema = z.object({
   name: requiredText("Project name", LIMITS.NAME),
   description: optionalLongText("Description", LIMITS.LONG),
-  endDate: optionalText("End date", LIMITS.TINY),
 })
 
-const departmentSchema = z.object({
-  name: requiredText("Department name", LIMITS.NAME),
+const spaceSchema = z.object({
+  name: requiredText("Space name", LIMITS.NAME),
   description: optionalLongText("Description", LIMITS.LONG),
 })
 
@@ -78,143 +142,154 @@ interface Project {
   name: string
   description?: string
   status: string
-  departmentId?: string
-  department?: { id: string; name: string }
+  spaceId?: string
+  space?: { id: string; name: string; color: string; icon: string }
   _count?: { tasks: number; users: number }
   completedTaskCount?: number
   budget?: number
   actualCost?: number
 }
 
-
 export default function ProjectsPage() {
   const { t } = useTranslation()
   const user = useUser()
   const router = useRouter()
+  
+  // Dashboard & creation states
   const [searchQuery, setSearchQuery] = useState("")
   const [showCreateProject, setShowCreateProject] = useState(false)
   const [createName, setCreateName] = useState("")
-  const [createDepartment, setCreateDepartment] = useState("")
+  const [createSpace, setCreateSpace] = useState("")
   const [createDescription, setCreateDescription] = useState("")
   const [createDueDate, setCreateDueDate] = useState("")
   const [createSourceProjectId, setCreateSourceProjectId] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState("")
 
-  const [departments, setDepartments] = useState<Department[]>([])
+  // Spaces & Projects lists
+  const [spaces, setSpaces] = useState<Space[]>([])
   const [projects, setProjects] = useState<Project[]>([])
-  const [showEditDept, setShowEditDept] = useState(false)
-  const [editingDept, setEditingDept] = useState<Department | null>(null)
-  const [editDeptName, setEditDeptName] = useState("")
-  const [editDeptDescription, setEditDeptDescription] = useState("")
-  const [isDeptSubmitting, setIsDeptSubmitting] = useState(false)
-  const [deptConfirm, setDeptConfirm] = useState<{ type: "archive" | "delete"; dept: Department } | null>(null)
-  const [statusFilter, setStatusFilter] = useState("ACTIVE")
   const [initialLoad, setInitialLoad] = useState(true)
+  const [statusFilter, setStatusFilter] = useState("ACTIVE")
+
+  // Space editing states
+  const [showEditSpace, setShowEditSpace] = useState(false)
+  const [editingSpace, setEditingSpace] = useState<Space | null>(null)
+  const [editSpaceName, setEditSpaceName] = useState("")
+  const [editSpaceDescription, setEditSpaceDescription] = useState("")
+  const [editSpaceColor, setEditSpaceColor] = useState("indigo")
+  const [editSpaceIcon, setEditSpaceIcon] = useState("Layers")
+  const [isSpaceSubmitting, setIsSpaceSubmitting] = useState(false)
+  const [spaceConfirm, setSpaceConfirm] = useState<{ type: "archive" | "delete"; space: Space } | null>(null)
 
   const fetchProjects = async (status?: string) => {
     const res = await apiClient.getProjects({ limit: 100, status: status === "ALL" ? undefined : status })
     if (res.success && res.data) setProjects(res.data as Project[])
   }
 
+  const reloadSpaces = async () => {
+    const res = await apiClient.getSpaces()
+    if (res.success && res.data) setSpaces(res.data)
+  }
+
   useEffect(() => {
-    Promise.all([apiClient.getDepartments(), fetchProjects(statusFilter)])
-      .then(([deptRes]) => {
-        if (deptRes.success && deptRes.data) setDepartments(deptRes.data)
+    Promise.all([apiClient.getSpaces(), fetchProjects(statusFilter)])
+      .then(([spaceRes]) => {
+        if (spaceRes.success && spaceRes.data) setSpaces(spaceRes.data)
       })
       .finally(() => setInitialLoad(false))
   }, [statusFilter])
 
-  const handleArchiveProject = async (id: string) => {
-    try {
-      const res = await apiClient.updateProject(id, { status: "ARCHIVED" })
-      if (res.success) {
-        toast.success(t("projects.page.toast_archived"))
-        fetchProjects(statusFilter)
-      }
-    } catch {
-      toast.error(t("projects.page.toast_archive_failed"))
-    }
-  }
-
   const isMemberFiltered = user?.role === "EMPLOYEE" || user?.role === "MANAGER"
-  const activeDepartments = departments.filter((dept) => {
-    if (dept.isActive === false) return false
+  const activeSpaces = spaces.filter((space) => {
+    if (space.isActive === false) return false
     // Non-admin/HR roles only see spaces that contain projects they are a member of
-    if (isMemberFiltered) return projects.some((p) => p.departmentId === dept.id)
+    if (isMemberFiltered) return projects.some((p) => p.spaceId === space.id)
     return true
   })
-  const filteredActiveDepartments = activeDepartments.filter((dept) =>
-    dept.name.toLowerCase().includes(searchQuery.toLowerCase())
+
+  const filteredActiveSpaces = activeSpaces.filter((space) =>
+    space.name.toLowerCase().includes(searchQuery.toLowerCase())
   )
 
-  const getProjectsForDept = (deptId: string) =>
-    projects.filter((p) => p.departmentId === deptId)
+  const getProjectsForSpace = (spaceId: string) =>
+    projects.filter((p) => p.spaceId === spaceId)
 
-  const reloadDepartments = async () => {
-    const res = await apiClient.getDepartments()
-    if (res.success && res.data) setDepartments(res.data)
-  }
-
-  const handleEditDept = (dept: Department, e: React.MouseEvent) => {
+  const handleEditSpace = (space: Space, e: React.MouseEvent) => {
     e.stopPropagation()
-    setEditingDept(dept)
-    setEditDeptName(dept.name)
-    setEditDeptDescription(dept.description || "")
-    setShowEditDept(true)
+    setEditingSpace(space)
+    setEditSpaceName(space.name)
+    setEditSpaceDescription(space.description || "")
+    setEditSpaceColor(space.color || "indigo")
+    setEditSpaceIcon(space.icon || "Layers")
+    setShowEditSpace(true)
   }
 
-  const handleSaveEditDept = async () => {
-    if (!editingDept) return
-    const check = departmentSchema.safeParse({ name: editDeptName, description: editDeptDescription })
+  const handleSaveEditSpace = async () => {
+    if (!editingSpace) return
+    const check = spaceSchema.safeParse({ name: editSpaceName, description: editSpaceDescription })
     if (!check.success) {
-      toast.error(check.error.issues[0]?.message ?? "Please fix the department fields")
+      toast.error(check.error.issues[0]?.message ?? "Please fix the space fields")
       return
     }
-    setIsDeptSubmitting(true)
+    setIsSpaceSubmitting(true)
     try {
-      const res = await apiClient.updateDepartment(editingDept.id, {
-        name: editDeptName.trim(),
-        description: editDeptDescription.trim() || undefined,
+      const res = await apiClient.updateSpace(editingSpace.id, {
+        name: editSpaceName.trim(),
+        description: editSpaceDescription.trim() || undefined,
+        color: editSpaceColor,
+        icon: editSpaceIcon,
       })
       if (res.success) {
-        await reloadDepartments()
-        setShowEditDept(false)
-        setEditingDept(null)
+        await reloadSpaces()
+        setShowEditSpace(false)
+        setEditingSpace(null)
+        toast.success("Space updated successfully")
+      } else {
+        toast.error(res.message || "Failed to update space")
       }
     } finally {
-      setIsDeptSubmitting(false)
+      setIsSpaceSubmitting(false)
     }
   }
 
-  const handleArchiveDept = async (dept: Department, e: React.MouseEvent) => {
+  const handleArchiveSpace = async (space: Space, e: React.MouseEvent) => {
     e.stopPropagation()
-    setDeptConfirm({ type: "archive", dept })
+    setSpaceConfirm({ type: "archive", space })
   }
 
-  const handleDeleteDept = (dept: Department, e: React.MouseEvent) => {
+  const handleDeleteSpace = (space: Space, e: React.MouseEvent) => {
     e.stopPropagation()
-    setDeptConfirm({ type: "delete", dept })
+    setSpaceConfirm({ type: "delete", space })
   }
 
-  const confirmDeptAction = async () => {
-    if (!deptConfirm) return
-    const { type, dept } = deptConfirm
+  const confirmSpaceAction = async () => {
+    if (!spaceConfirm) return
+    const { type, space } = spaceConfirm
     if (type === "archive") {
-      const res = await apiClient.updateDepartment(dept.id, { isActive: false })
-      if (res.success) await reloadDepartments()
+      const res = await apiClient.updateSpace(space.id, { isActive: false })
+      if (res.success) {
+        await reloadSpaces()
+        toast.success("Space archived successfully")
+      } else {
+        toast.error(res.message || "Failed to archive space")
+      }
     } else {
-      const res = await apiClient.deleteDepartment(dept.id)
-      if (res.success) await reloadDepartments()
+      const res = await apiClient.deleteSpace(space.id)
+      if (res.success) {
+        await reloadSpaces()
+        toast.success("Space deleted successfully")
+      } else {
+        toast.error(res.message || "Failed to delete space")
+      }
     }
-    setDeptConfirm(null)
+    setSpaceConfirm(null)
   }
 
   const handleCreateProject = async () => {
     const check = projectSchema.safeParse({
       name: createName,
       description: createDescription,
-      endDate: createDueDate,
     })
     if (!check.success) {
       setError(check.error.issues[0]?.message ?? "Please fix the project fields")
@@ -226,7 +301,7 @@ export default function ProjectsPage() {
       const res = await apiClient.createProject({
         name: createName.trim(),
         description: createDescription.trim() || undefined,
-        departmentId: createDepartment || undefined,
+        spaceId: createSpace || undefined,
         endDate: createDueDate || undefined,
         status: "PLANNING",
         sourceProjectId: createSourceProjectId || undefined,
@@ -238,11 +313,12 @@ export default function ProjectsPage() {
       // Refresh projects list
       fetchProjects(statusFilter)
       setCreateName("")
-      setCreateDepartment("")
+      setCreateSpace("")
       setCreateDescription("")
       setCreateDueDate("")
       setCreateSourceProjectId("")
       setShowCreateProject(false)
+      toast.success("Project created successfully")
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create project")
     } finally {
@@ -259,7 +335,6 @@ export default function ProjectsPage() {
     const completedTsk = projects.reduce((acc, p) => acc + (p.completedTaskCount ?? 0), 0)
     const completionRate = totalTsk > 0 ? Math.round((completedTsk / totalTsk) * 100) : 0
     
-    // Simulate budget info
     const totalBudget = projects.reduce((acc, p) => acc + Number(p.budget || 0), 0)
     const totalSpent = projects.reduce((acc, p) => acc + Number(p.actualCost || 0), 0)
 
@@ -290,13 +365,13 @@ export default function ProjectsPage() {
   }))
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] overflow-hidden -m-4 sm:-m-6 lg:-m-8">
+    <div className="flex h-[calc(100vh-4rem)] overflow-hidden w-full">
       {/* ClickUp Space Navigation Sub-Sidebar */}
       <ProjectsSubSidebar 
-        departments={departments}
+        spaces={spaces}
         projects={projects}
         onCreateProject={() => setShowCreateProject(true)}
-        onCreateSpace={() => setShowCreateProject(true)}
+        onSpaceCreated={reloadSpaces}
       />
 
       {/* Main Content Area */}
@@ -417,7 +492,7 @@ export default function ProjectsPage() {
                   <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                     <DollarSign className="h-4 w-4 text-emerald-500" /> Space Budgets vs Costs
                   </CardTitle>
-                  <CardDescription className="text-xs text-muted-foreground">Budget utilization across departments</CardDescription>
+                  <CardDescription className="text-xs text-muted-foreground">Budget utilization across spaces</CardDescription>
                 </CardHeader>
                 <CardContent className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
@@ -449,52 +524,52 @@ export default function ProjectsPage() {
             <div className="space-y-4">
               <h3 className="text-sm font-bold text-foreground uppercase tracking-widest">Active Spaces</h3>
               
-              {activeDepartments.length === 0 ? (
+              {activeSpaces.length === 0 ? (
                 <Card className="border-dashed border-border/80">
                   <CardContent className="py-12">
                     <div className="text-center space-y-2">
-                      <Building2 className="w-8 h-8 mx-auto text-muted-foreground" />
-                      <p className="text-sm font-medium">{t("projects.page.no_departments")}</p>
+                      <Layers className="w-8 h-8 mx-auto text-muted-foreground" />
+                      <p className="text-sm font-medium">No spaces found</p>
                       <p className="text-xs text-muted-foreground">
-                        {t("projects.page.no_departments_hint")}
+                        Create a Space first to group your projects and folders.
                       </p>
                     </div>
                   </CardContent>
                 </Card>
-              ) : filteredActiveDepartments.length === 0 ? (
+              ) : filteredActiveSpaces.length === 0 ? (
                 <Card className="border-dashed border-border/80">
                   <CardContent className="py-12">
                     <div className="text-center space-y-2">
                       <Search className="w-8 h-8 mx-auto text-muted-foreground" />
-                      <p className="text-sm font-medium">{t("projects.page.no_matching")}</p>
+                      <p className="text-sm font-medium">No matching spaces</p>
                       <p className="text-xs text-muted-foreground">
-                        {t("projects.page.no_matching_hint")}
+                        Try modifying your query terms.
                       </p>
                     </div>
                   </CardContent>
                 </Card>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 w-full">
-                  {filteredActiveDepartments.map((dept) => {
-                    const deptProjects = getProjectsForDept(dept.id)
+                  {filteredActiveSpaces.map((space) => {
+                    const spaceProjects = getProjectsForSpace(space.id)
                     return (
                       <Card
-                        key={dept.id}
+                        key={space.id}
                         className="hover:shadow-md border border-border/50 bg-white/40 dark:bg-zinc-900/30 backdrop-blur-sm transition-all cursor-pointer w-full group relative overflow-hidden"
                         onClick={() => {
-                          if (deptProjects.length > 0) {
-                            router.push(`/projects/${deptProjects[0].id}`)
+                          if (spaceProjects.length > 0) {
+                            router.push(`/projects/${spaceProjects[0].id}`)
                           } else {
                             setShowCreateProject(true)
-                            setCreateDepartment(dept.id)
+                            setCreateSpace(space.id)
                           }
                         }}
                       >
                         <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-500 to-purple-600" />
                         <CardHeader className="pb-3 pt-4">
                           <div className="flex items-start justify-between min-w-0">
-                            <div className="w-9 h-9 bg-indigo-500/10 rounded-lg flex items-center justify-center shrink-0 text-indigo-600">
-                              <Building2 className="w-4 h-4" />
+                            <div className="w-9 h-9 bg-indigo-500/10 rounded-lg flex items-center justify-center shrink-0">
+                              <SpaceIcon name={space.icon} color={space.color} className="w-5 h-5 animate-pulse" />
                             </div>
                             <div className="flex items-center gap-2 shrink-0 ml-2" onClick={(e) => e.stopPropagation()}>
                               <DropdownMenu modal={false}>
@@ -504,37 +579,37 @@ export default function ProjectsPage() {
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end" className="text-xs">
-                                  <DropdownMenuItem onClick={(e) => handleEditDept(dept, e)}>
+                                  <DropdownMenuItem onClick={(e) => handleEditSpace(space, e)}>
                                     <Edit className="w-3.5 h-3.5 mr-2" />
-                                    {t("projects.page.menu_edit")}
+                                    Edit Space
                                   </DropdownMenuItem>
-                                  <DropdownMenuItem onClick={(e) => handleArchiveDept(dept, e)}>
+                                  <DropdownMenuItem onClick={(e) => handleArchiveSpace(space, e)}>
                                     <Archive className="w-3.5 h-3.5 mr-2" />
-                                    {t("projects.page.menu_archive")}
+                                    Archive Space
                                   </DropdownMenuItem>
                                   <DropdownMenuSeparator />
-                                  <DropdownMenuItem className="text-red-600" onClick={(e) => handleDeleteDept(dept, e)}>
+                                  <DropdownMenuItem className="text-red-600" onClick={(e) => handleDeleteSpace(space, e)}>
                                     <Trash2 className="w-3.5 h-3.5 mr-2" />
-                                    {t("projects.page.menu_delete")}
+                                    Delete Space
                                   </DropdownMenuItem>
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </div>
                           </div>
                           <div className="min-w-0 mt-2">
-                            <CardTitle className="text-sm font-semibold truncate text-foreground group-hover:text-primary transition-colors">{dept.name}</CardTitle>
-                            <CardDescription className="text-xs truncate text-muted-foreground mt-0.5">{dept.description || "No description provided"}</CardDescription>
+                            <CardTitle className="text-sm font-semibold truncate text-foreground group-hover:text-primary transition-colors">{space.name}</CardTitle>
+                            <CardDescription className="text-xs truncate text-muted-foreground mt-0.5">{space.description || "No description provided"}</CardDescription>
                           </div>
                         </CardHeader>
                         <CardContent className="pb-4 pt-0">
                           <div className="flex items-center justify-between text-xs text-muted-foreground border-t border-border/30 pt-3">
                             <span className="flex items-center gap-1">
-                              <FolderOpen className="w-3.5 h-3.5 shrink-0" />
-                              <span>{deptProjects.length} Lists</span>
+                              <FolderOpen className="w-3.5 h-3.5 shrink-0 text-indigo-500" />
+                              <span>{spaceProjects.length} Projects</span>
                             </span>
                             <span className="flex items-center gap-1">
-                              <Users className="w-3.5 h-3.5 shrink-0" />
-                              <span>{dept._count?.users ?? 0} Members</span>
+                              <Users className="w-3.5 h-3.5 shrink-0 text-indigo-500" />
+                              <span>{spaceProjects.reduce((sum, p) => sum + (p._count?.users || 0), 0)} Members</span>
                             </span>
                           </div>
                         </CardContent>
@@ -550,77 +625,128 @@ export default function ProjectsPage() {
 
       {/* Shared Dialogs */}
       <AlertDialog
-        open={deptConfirm !== null}
+        open={spaceConfirm !== null}
         onOpenChange={(open) => {
-          if (!open) setDeptConfirm(null)
+          if (!open) setSpaceConfirm(null)
         }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {deptConfirm?.type === "delete"
-                ? t("projects.page.delete_space_title")
-                : t("projects.page.archive_space_title")}
+              {spaceConfirm?.type === "delete"
+                ? "Delete Space"
+                : "Archive Space"}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {deptConfirm?.type === "delete"
-                ? t("projects.page.delete_space_desc", { name: deptConfirm.dept.name })
-                : t("projects.page.archive_space_desc", { name: deptConfirm?.dept.name ?? "" })}
+              {spaceConfirm?.type === "delete"
+                ? `Are you sure you want to permanently delete the space "${spaceConfirm.space.name}"? All associated projects will lose their space reference.`
+                : `Are you sure you want to archive the space "${spaceConfirm?.space.name ?? ""}"?`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("projects.page.cancel")}</AlertDialogCancel>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
             <Button
-              variant={deptConfirm?.type === "delete" ? "destructive" : "default"}
-              onClick={() => void confirmDeptAction()}
+              variant={spaceConfirm?.type === "delete" ? "destructive" : "default"}
+              onClick={() => void confirmSpaceAction()}
             >
-              {deptConfirm?.type === "delete" ? t("projects.page.delete") : t("projects.page.archive")}
+              {spaceConfirm?.type === "delete" ? "Delete" : "Archive"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
-      <Sheet open={showEditDept} onOpenChange={(open) => { if (!isDeptSubmitting) setShowEditDept(open) }}>
+      {/* Edit Space Sheet */}
+      <Sheet open={showEditSpace} onOpenChange={(open) => { if (!isSpaceSubmitting) setShowEditSpace(open) }}>
         <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>{t("projects.page.sheet_edit_dept_title")}</SheetTitle>
-            <SheetDescription>{t("projects.page.sheet_edit_desc")}</SheetDescription>
+            <SheetTitle>Edit Space</SheetTitle>
+            <SheetDescription>Update the details, theme color, and icon for this space.</SheetDescription>
           </SheetHeader>
           <div className="flex flex-1 flex-col overflow-hidden">
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
               <div className="space-y-2">
-                <Label htmlFor="edit-dept-name">{t("projects.page.dept_name")}</Label>
+                <Label htmlFor="edit-space-name">Space Name</Label>
                 <Input
-                  id="edit-dept-name"
-                  value={editDeptName}
-                  onChange={(e) => setEditDeptName(e.target.value)}
-                  placeholder={t("projects.page.dept_name_placeholder")}
+                  id="edit-space-name"
+                  value={editSpaceName}
+                  onChange={(e) => setEditSpaceName(e.target.value)}
+                  placeholder="e.g. Engineering, Marketing"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-dept-desc">{t("projects.page.description")}</Label>
+                <Label htmlFor="edit-space-desc">Description</Label>
                 <Textarea
-                  id="edit-dept-desc"
-                  value={editDeptDescription}
-                  onChange={(e) => setEditDeptDescription(e.target.value)}
-                  placeholder={t("projects.page.dept_desc_placeholder")}
-                  rows={3}
+                  id="edit-space-desc"
+                  value={editSpaceDescription}
+                  onChange={(e) => setEditSpaceDescription(e.target.value)}
+                  placeholder="What is this space for?"
+                  rows={2}
                   className="resize-none"
                 />
               </div>
+
+              {/* Color Picker */}
+              <div className="space-y-2">
+                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">Theme Color</Label>
+                <div className="flex flex-wrap gap-2.5 p-3 bg-muted/40 rounded-xl border border-border/40">
+                  {CURATED_COLORS.map((c) => {
+                    const isSelected = editSpaceColor === c.name
+                    return (
+                      <button
+                        key={c.name}
+                        type="button"
+                        onClick={() => setEditSpaceColor(c.name)}
+                        className={cn(
+                          "w-6 h-6 rounded-full border border-black/10 shadow-sm relative transition-transform hover:scale-110 cursor-pointer",
+                          isSelected && "ring-2 ring-indigo-500 ring-offset-2 scale-110"
+                        )}
+                        style={{ backgroundColor: c.value }}
+                        title={c.name}
+                      />
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Icon Picker */}
+              <div className="space-y-2">
+                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">Space Icon</Label>
+                <div className="grid grid-cols-6 gap-2 p-3 bg-muted/40 rounded-xl border border-border/40">
+                  {CURATED_ICONS.map((iconName) => {
+                    const Icon = (LucideIcons as any)[iconName]
+                    const isSelected = editSpaceIcon === iconName
+                    if (!Icon) return null
+                    return (
+                      <button
+                        key={iconName}
+                        type="button"
+                        onClick={() => setEditSpaceIcon(iconName)}
+                        className={cn(
+                          "h-10 rounded-lg flex items-center justify-center hover:bg-white/80 dark:hover:bg-zinc-800 transition-colors border border-transparent cursor-pointer text-muted-foreground",
+                          isSelected && "bg-white dark:bg-zinc-900 border-border/80 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                        )}
+                        title={iconName}
+                      >
+                        <Icon className="h-5 w-5" />
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
             </div>
             <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
-              <Button variant="outline" onClick={() => setShowEditDept(false)} disabled={isDeptSubmitting} className="flex-1">
-                {t("projects.page.cancel")}
+              <Button variant="outline" onClick={() => setShowEditSpace(false)} disabled={isSpaceSubmitting} className="flex-1">
+                Cancel
               </Button>
-              <Button onClick={handleSaveEditDept} disabled={!editDeptName.trim() || isDeptSubmitting} className="flex-1">
-                {isDeptSubmitting ? t("projects.page.saving") : t("projects.page.save_changes")}
+              <Button onClick={handleSaveEditSpace} disabled={!editSpaceName.trim() || isSpaceSubmitting} className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">
+                {isSpaceSubmitting ? "Saving..." : "Save changes"}
               </Button>
             </div>
           </div>
         </SheetContent>
       </Sheet>
 
+      {/* Create Project Sheet */}
       <Sheet open={showCreateProject} onOpenChange={(open) => {
         if (!isSubmitting) {
           setShowCreateProject(open)
@@ -629,75 +755,75 @@ export default function ProjectsPage() {
       }}>
         <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-[480px]">
           <SheetHeader className="shrink-0 border-b px-6 py-5">
-            <SheetTitle>{t("projects.page.sheet_create_title")}</SheetTitle>
+            <SheetTitle>Create Project</SheetTitle>
             <SheetDescription>
-              {t("projects.page.sheet_create_desc")}
+              Create a new project/list to organize tasks and sprints.
             </SheetDescription>
           </SheetHeader>
           <div className="flex flex-1 flex-col overflow-hidden">
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-            <div className="space-y-2">
-              <Label htmlFor="project-name">{t("projects.page.project_name")}</Label>
-              <Input
-                id="project-name"
-                placeholder={t("projects.page.project_name_placeholder")}
-                value={createName}
-                onChange={(e) => setCreateName(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="project-space">{t("projects.page.department_space")}</Label>
-              <Select value={createDepartment} onValueChange={setCreateDepartment}>
-                <SelectTrigger id="project-space">
-                  <SelectValue placeholder={t("projects.page.choose_department")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {activeDepartments.map((dept) => (
-                    <SelectItem key={dept.id} value={dept.id}>
-                      {dept.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="project-description">{t("projects.page.description")}</Label>
-              <Textarea
-                id="project-description"
-                placeholder={t("projects.page.describe_project")}
-                rows={3}
-                className="resize-none"
-                value={createDescription}
-                onChange={(e) => setCreateDescription(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="project-due-date">{t("projects.page.due_date")}</Label>
-              <Input
-                id="project-due-date"
-                type="date"
-                value={createDueDate}
-                min={new Date().toISOString().split("T")[0]}
-                onChange={(e) => setCreateDueDate(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="project-template">{t("projects.page.duplicate_template")}</Label>
-              <Select value={createSourceProjectId} onValueChange={setCreateSourceProjectId}>
-                <SelectTrigger id="project-template">
-                  <SelectValue placeholder={t("projects.page.clone_optional")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {projects.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-[10px] text-muted-foreground">{t("projects.page.clone_hint")}</p>
-            </div>
-            {error && (
-              <p className="text-sm text-red-600">{error}</p>
-            )}
+              <div className="space-y-2">
+                <Label htmlFor="project-name">Project Name</Label>
+                <Input
+                  id="project-name"
+                  placeholder="e.g. Website Launch, Sprint Q3"
+                  value={createName}
+                  onChange={(e) => setCreateName(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="project-space">Space</Label>
+                <Select value={createSpace} onValueChange={setCreateSpace}>
+                  <SelectTrigger id="project-space">
+                    <SelectValue placeholder="Choose a Space" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {activeSpaces.map((space) => (
+                      <SelectItem key={space.id} value={space.id}>
+                        {space.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="project-description">Description</Label>
+                <Textarea
+                  id="project-description"
+                  placeholder="Describe this project..."
+                  rows={3}
+                  className="resize-none"
+                  value={createDescription}
+                  onChange={(e) => setCreateDescription(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="project-due-date">Due Date</Label>
+                <Input
+                  id="project-due-date"
+                  type="date"
+                  value={createDueDate}
+                  min={new Date().toISOString().split("T")[0]}
+                  onChange={(e) => setCreateDueDate(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="project-template">Clone Config From (Optional)</Label>
+                <Select value={createSourceProjectId} onValueChange={setCreateSourceProjectId}>
+                  <SelectTrigger id="project-template">
+                    <SelectValue placeholder="Clone optional" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {projects.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-[10px] text-muted-foreground">Clones Kanban columns and priorities configuration from this project.</p>
+              </div>
+              {error && (
+                <p className="text-sm text-red-600">{error}</p>
+              )}
             </div>
             <div className="flex shrink-0 gap-3 border-t bg-background px-6 py-4">
               <Button
@@ -706,14 +832,14 @@ export default function ProjectsPage() {
                 disabled={isSubmitting}
                 className="flex-1"
               >
-                {t("projects.page.cancel")}
+                Cancel
               </Button>
               <Button
                 onClick={handleCreateProject}
                 disabled={!createName.trim() || isSubmitting}
-                className="flex-1 bg-green-600 hover:bg-green-700"
+                className="flex-1 bg-green-600 hover:bg-green-700 text-white"
               >
-                {isSubmitting ? t("projects.page.creating") : t("projects.page.create_project_btn")}
+                {isSubmitting ? "Creating..." : "Create Project"}
               </Button>
             </div>
           </div>
@@ -722,4 +848,3 @@ export default function ProjectsPage() {
     </div>
   )
 }
-

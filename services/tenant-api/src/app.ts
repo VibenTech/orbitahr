@@ -43,6 +43,7 @@ import payrollRoutes from './routes/payroll';
 import payrollSettingsRoutes from './routes/payroll-settings';
 import positionRoutes from './routes/positions';
 import projectRoutes from './routes/projects';
+import spaceRoutes from './routes/spaces';
 import settingsRoutes from './routes/settings';
 import taskRoutes from './routes/tasks';
 import tenantContextRoutes from './routes/tenant-context';
@@ -187,6 +188,7 @@ app.use('/api/payroll', requireFeature('payroll') as unknown as express.RequestH
 app.use('/api/payroll-settings', requireFeature('payroll') as unknown as express.RequestHandler, payrollSettingsRoutes);
 app.use('/api/jobs', requireFeature('recruitment') as unknown as express.RequestHandler, jobRoutes);
 app.use('/api/projects', projectRoutes);
+app.use('/api/spaces', spaceRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/tenant', tenantContextRoutes);
 app.use('/api/assets', assetRoutes);

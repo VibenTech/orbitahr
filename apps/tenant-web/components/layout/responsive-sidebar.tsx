@@ -511,7 +511,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
   return (
     <ClientOnly>
-      <div className="h-screen w-screen max-w-full overflow-x-hidden bg-background flex flex-col">
+      <div className="h-screen w-screen max-w-full overflow-hidden bg-background flex flex-col">
         <SidebarProvider
           open={!sidebarCollapsed}
           onOpenChange={(open) => {
@@ -615,7 +615,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
           <PendingLeaveSyncBanner />
 
-          <div className="flex flex-1 min-h-0 w-full overflow-x-hidden">
+          <div className="flex flex-1 min-h-0 w-full overflow-hidden">
             <Sidebar
               collapsible="icon"
               className="z-40 overflow-x-hidden md:top-16 md:h-[calc(100vh-4rem)] md:!bottom-auto"
@@ -652,7 +652,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                 id="main-content"
                 tabIndex={-1}
                 className={`flex-1 min-h-0 outline-none ${
-                  pathname.startsWith("/communication")
+                  pathname.startsWith("/communication") || (pathname.startsWith("/projects") && !pathname.startsWith("/projects/spaces"))
                     ? "overflow-hidden"
                     : "overflow-y-auto p-4 sm:p-6 lg:p-8"
                 }`}

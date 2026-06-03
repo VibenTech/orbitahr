@@ -272,6 +272,19 @@ export interface Department {
   }
 }
 
+export interface Space {
+  id: string
+  name: string
+  description?: string
+  color?: string
+  icon?: string
+  isActive?: boolean
+  projects?: any[]
+  _count?: {
+    projects: number
+  }
+}
+
 export interface Manager {
   id: string
   firstName: string
@@ -1782,6 +1795,7 @@ class ApiClient {
     search?: string;
     status?: string;
     departmentId?: string;
+    spaceId?: string;
   } = {}): Promise<ApiResponse<any[]>> {
     const params = new URLSearchParams();
     Object.entries(query).forEach(([key, value]) => {
@@ -1802,6 +1816,7 @@ class ApiClient {
     description?: string;
     status?: string;
     departmentId?: string;
+    spaceId?: string;
     startDate?: string;
     endDate?: string;
     budget?: number;
@@ -1818,6 +1833,7 @@ class ApiClient {
     description?: string;
     status?: string;
     departmentId?: string;
+    spaceId?: string;
     startDate?: string;
     endDate?: string;
     budget?: number;
@@ -1825,6 +1841,38 @@ class ApiClient {
     return this.request(`/api/projects/${id}`, {
       method: 'PUT',
       body: JSON.stringify(data),
+    });
+  }
+
+  // Space endpoints
+  async getSpaces(query: { isActive?: boolean } = {}): Promise<ApiResponse<Space[]>> {
+    const params = new URLSearchParams();
+    if (query.isActive !== undefined) params.append('isActive', query.isActive.toString());
+    const qs = params.toString();
+    return this.request(`/api/spaces${qs ? `?${qs}` : ''}`);
+  }
+
+  async getSpace(id: string): Promise<ApiResponse<Space>> {
+    return this.request(`/api/spaces/${id}`);
+  }
+
+  async createSpace(data: { name: string; description?: string; color?: string; icon?: string }): Promise<ApiResponse<Space>> {
+    return this.request('/api/spaces', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateSpace(id: string, data: Partial<{ name: string; description: string; color: string; icon: string; isActive: boolean }>): Promise<ApiResponse<Space>> {
+    return this.request(`/api/spaces/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteSpace(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/spaces/${id}`, {
+      method: 'DELETE',
     });
   }
 

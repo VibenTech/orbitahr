@@ -1143,6 +1143,20 @@ model Interview {
   @@map("interviews")
 }
 
+model Space {
+  id          String    @id @default(uuid())
+  name        String
+  description String?
+  color       String    @default("indigo")
+  icon        String?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  projects    Project[]
+
+  @@map("spaces")
+}
+
 model Project {
   id            String        @id @default(uuid())
   name          String
@@ -1151,6 +1165,7 @@ model Project {
   startDate     DateTime?
   endDate       DateTime?
   budget        Decimal?      @db.Decimal(12, 2)
+  spaceId       String?
   departmentId  String?
   createdById   String
   createdAt     DateTime      @default(now())
@@ -1161,6 +1176,7 @@ model Project {
   taskPriorities  Json        @default("[]")
   users         ProjectUser[]
   createdBy     User          @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  space         Space?        @relation(fields: [spaceId], references: [id], onDelete: SetNull)
   department    Department?   @relation(fields: [departmentId], references: [id])
   tasks         Task[]
   chatGroups    Group[]
