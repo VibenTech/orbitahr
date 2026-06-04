@@ -4,6 +4,7 @@ import { useMemo, useState } from "react"
 import { useInterviews, useUpdateInterview, type Interview } from "@/lib/hooks/use-jobs"
 import { useUser } from "@/lib/stores/auth-store"
 import { Card, CardContent } from "@/components/ui/card"
+import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -194,6 +195,25 @@ function getRecommendationBadge(rec: Interview["recommendation"], t: any) {
       return <Badge className="bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300">{t("jobs.detail.recommendation.STRONG_NO_HIRE")}</Badge>
     default:
       return <Badge variant="outline">{rec}</Badge>
+  }
+}
+
+function getCardBorderColor(status: Interview["status"]) {
+  switch (status) {
+    case "SCHEDULED":
+      return "border-blue-200 dark:border-blue-800/40 hover:border-blue-400 dark:hover:border-blue-600 bg-blue-50/5 dark:bg-blue-950/5"
+    case "IN_PROGRESS":
+      return "border-amber-200 dark:border-amber-800/40 hover:border-amber-400 dark:hover:border-amber-600 bg-amber-50/5 dark:bg-amber-950/5"
+    case "RESCHEDULED":
+      return "border-violet-200 dark:border-violet-800/40 hover:border-violet-400 dark:hover:border-violet-600 bg-violet-50/5 dark:bg-violet-950/5"
+    case "COMPLETED":
+      return "border-green-200 dark:border-green-800/40 hover:border-green-400 dark:hover:border-green-600 bg-green-50/5 dark:bg-green-950/5"
+    case "CANCELLED":
+      return "border-slate-200 dark:border-slate-800 opacity-60 bg-slate-50/5 dark:bg-slate-950/5"
+    case "NO_SHOW":
+      return "border-red-200 dark:border-red-800/40 hover:border-red-400 dark:hover:border-red-600 bg-red-50/5 dark:bg-red-950/5"
+    default:
+      return "border-border"
   }
 }
 
@@ -527,7 +547,7 @@ function InterviewCard({
   }
 
   return (
-    <Card className={`transition-shadow hover:shadow-md ${isUpcoming ? "border-primary/40" : ""}`}>
+    <Card className={cn("transition-all duration-300 hover:shadow-md", getCardBorderColor(interview.status))}>
       <CardContent className="p-5">
         {/* Top row */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">

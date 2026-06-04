@@ -13,6 +13,44 @@ declare global {
     }
   }
 }
+const FALLBACK_ROLE_PERMISSIONS: Record<UserRole, string[]> = {
+  [UserRole.ADMIN]: [
+    'manage_users',
+    'manage_company',
+    'view_all_data',
+    'manage_payroll',
+    'manage_attendance',
+    'manage_projects',
+    'manage_jobs',
+    'view_all_departments'
+  ],
+  [UserRole.MANAGER]: [
+    'view_team_data',
+    'manage_team_attendance',
+    'manage_team_projects',
+    'view_team_payroll',
+    'manage_department_projects',
+    'assign_tasks_to_team'
+  ],
+  [UserRole.HR]: [
+    'manage_employees',
+    'manage_attendance',
+    'manage_payroll',
+    'manage_jobs',
+    'view_hr_analytics',
+    'view_all_projects',
+    'generate_project_reports'
+  ],
+  [UserRole.EMPLOYEE]: [
+    'view_own_data',
+    'manage_own_attendance',
+    'view_own_payroll',
+    'view_assigned_tasks',
+    'update_task_status',
+    'comment_on_tasks'
+  ],
+  [UserRole.GUEST]: []
+};
 
 
 function isJwtPayloadShape(raw: unknown): raw is JWTPayload {
@@ -92,9 +130,10 @@ export const authenticateToken = async (
 
     const positionPerms = user.position?.permissions.map((pp) => pp.permission.key) ?? [];
     const rolePerms = user.roleRef?.permissions.map((rp) => rp.permission.key) ?? [];
+    const fallbackPerms = FALLBACK_ROLE_PERMISSIONS[user.role as UserRole] ?? [];
     
-    // Merge permissions from both Position and Role (Union)
-    const allPermissions = Array.from(new Set([...positionPerms, ...rolePerms]));
+    // Merge permissions from Position, Role, and fallback (Union)
+    const allPermissions = Array.from(new Set([...positionPerms, ...rolePerms, ...fallbackPerms]));
 
     req.user = {
       userId: user.id,
@@ -147,6 +186,10 @@ export const requirePermission = (permission: string) =>
   (req: Request, res: Response, next: NextFunction): void => {
     if (!req.user) {
       res.status(401).json({ success: false, message: 'Authentication required' });
+      return;
+    }
+    if (req.user.role === UserRole.ADMIN) {
+      next();
       return;
     }
     if (!req.userPermissions?.includes(permission)) {

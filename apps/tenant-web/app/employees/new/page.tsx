@@ -11,8 +11,9 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Combobox, ComboboxOption } from "@/components/ui/combobox"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ArrowLeft, Save, User, Building, MapPin, Users, ChevronRight, ChevronLeft, DollarSign, Clock, RefreshCw, Plus, Trash2 } from "lucide-react"
+import { ArrowLeft, Save, User, Building, MapPin, Users, ChevronRight, ChevronLeft, DollarSign, Clock, RefreshCw, Plus, Trash2, Eye, EyeOff } from "lucide-react"
 import Link from "next/link"
+import { cn } from "@/lib/utils"
 import { useCreateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeeManagers } from "@/lib/hooks/use-employees"
 import type { UserRole } from "@/lib/role-utils"
 import { getRoleDisplayName } from "@/lib/role-utils"
@@ -153,6 +154,7 @@ export default function NewEmployeePage() {
   const [currentStep, setCurrentStep] = useState(1)
   const [formData, setFormData] = useState<FormData>(initialFormData)
   const [errors, setErrors] = useState<Partial<Record<keyof FormData, string>>>({})
+  const [showPassword, setShowPassword] = useState(false)
 
   // React Query hooks
   const createEmployeeMutation = useCreateEmployee()
@@ -882,16 +884,33 @@ export default function NewEmployeePage() {
               {/* Password */}
               <div className="space-y-2">
                 <Label htmlFor="password">{t("employeesNew.password")}</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  value={formData.password}
-                  onChange={(e) => handleInputChange('password', e.target.value)}
-                  placeholder={t("employeesNew.passwordPlaceholder")}
-                  minLength={8}
-                  aria-invalid={!!errors.password}
-                  className={errors.password ? 'border-destructive' : undefined}
-                />
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    value={formData.password}
+                    onChange={(e) => handleInputChange('password', e.target.value)}
+                    placeholder={t("employeesNew.passwordPlaceholder")}
+                    minLength={8}
+                    aria-invalid={!!errors.password}
+                    className={cn(
+                      "pr-10",
+                      errors.password ? 'border-destructive' : undefined
+                    )}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors duration-200 focus:outline-none"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
                 {errors.password && (
                   <p className="text-sm text-destructive">{errors.password}</p>
                 )}
