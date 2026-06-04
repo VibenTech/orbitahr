@@ -111,6 +111,15 @@ export const authenticateToken = async (
         position: {
           select: {
             permissions: { select: { permission: { select: { key: true } } } },
+            permissionGroups: {
+              select: {
+                group: {
+                  select: {
+                    permissions: { select: { permission: { select: { key: true } } } },
+                  },
+                },
+              },
+            },
           },
         },
         roleRef: {
@@ -118,6 +127,12 @@ export const authenticateToken = async (
             id: true,
             name: true,
             permissions: { select: { permission: { select: { key: true } } } },
+          },
+        },
+        userPermissions: {
+          select: {
+            expiresAt: true,
+            permission: { select: { key: true } },
           },
         },
       },
@@ -128,12 +143,21 @@ export const authenticateToken = async (
       return;
     }
 
-    const positionPerms = user.position?.permissions.map((pp) => pp.permission.key) ?? [];
+    const positionDirectPerms = user.position?.permissions.map((pp) => pp.permission.key) ?? [];
+    const positionGroupPerms = user.position?.permissionGroups?.flatMap(
+      (pg) => pg.group.permissions.map((gp) => gp.permission.key)
+    ) ?? [];
+    const positionPerms = Array.from(new Set([...positionDirectPerms, ...positionGroupPerms]));
     const rolePerms = user.roleRef?.permissions.map((rp) => rp.permission.key) ?? [];
     const fallbackPerms = FALLBACK_ROLE_PERMISSIONS[user.role as UserRole] ?? [];
+
+    const now = new Date();
+    const directUserPerms = user.userPermissions
+      .filter((up) => !up.expiresAt || up.expiresAt > now)
+      .map((up) => up.permission.key);
     
-    // Merge permissions from Position, Role, and fallback (Union)
-    const allPermissions = Array.from(new Set([...positionPerms, ...rolePerms, ...fallbackPerms]));
+    // Merge permissions from Position, Role, direct overrides, and fallback (Union)
+    const allPermissions = Array.from(new Set([...positionPerms, ...rolePerms, ...fallbackPerms, ...directUserPerms]));
 
     req.user = {
       userId: user.id,

@@ -346,6 +346,8 @@ model Permission {
   group     String
   roles     RolePermission[]
   positions PositionPermission[]
+  permissionGroups PermissionGroupPermission[]
+  userPermissions UserPermission[]
 
   @@map("permissions")
 }
@@ -391,6 +393,7 @@ model Position {
   role         Role?                @relation(fields: [roleId], references: [id], onDelete: SetNull)
   users        User[]
   permissions  PositionPermission[]
+  permissionGroups PositionPermissionGroup[]
   successionCandidates SuccessionCandidate[]
 
   @@map("positions")
@@ -404,6 +407,38 @@ model PositionPermission {
 
   @@id([positionId, permissionId])
   @@map("position_permissions")
+}
+
+model PermissionGroup {
+  id          String                    @id @default(uuid())
+  name        String                    @unique
+  description String?
+  createdAt   DateTime                  @default(now())
+  updatedAt   DateTime                  @updatedAt
+  permissions PermissionGroupPermission[]
+  positions   PositionPermissionGroup[]
+
+  @@map("permission_groups")
+}
+
+model PermissionGroupPermission {
+  groupId      String
+  permissionId String
+  group        PermissionGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  permission   Permission      @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, permissionId])
+  @@map("permission_group_permissions")
+}
+
+model PositionPermissionGroup {
+  positionId String
+  groupId    String
+  position   Position        @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  group      PermissionGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([positionId, groupId])
+  @@map("position_permission_groups")
 }
 
 model User {
@@ -515,6 +550,7 @@ model User {
   pushSubscriptions     PushSubscription[]
   leaveDelegationsAsManager  LeaveApprovalDelegation[] @relation("LeaveDelegationManager")
   leaveDelegationsAsDelegate LeaveApprovalDelegation[] @relation("LeaveDelegationDelegate")
+  userPermissions            UserPermission[]
   department              Department?            @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   manager                 User?                  @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
   subordinates            User[]                 @relation("UserManager")
@@ -1816,4 +1852,17 @@ model OnboardingTask {
 
   @@index([processId])
   @@map("onboarding_tasks")
+}
+
+model UserPermission {
+  userId       String
+  permissionId String
+  expiresAt    DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, permissionId])
+  @@map("user_permissions")
 }
