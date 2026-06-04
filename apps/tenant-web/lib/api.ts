@@ -229,6 +229,13 @@ export interface LeaveApprovalPolicy {
   requireAdminLeaveApproval: boolean;
 }
 
+export interface PermissionGroup {
+  id: string
+  name: string
+  description?: string
+  permissions: Permission[]
+}
+
 export interface Position {
   id: string
   title: string
@@ -249,6 +256,9 @@ export interface Position {
     label: string
   }
   permissions: Permission[]
+  permissionGroups?: Array<{
+    group: PermissionGroup
+  }>
   _count?: {
     users: number
   }
@@ -1331,6 +1341,7 @@ class ApiClient {
     departmentId?: string | null;
     roleId?: string | null;
     permissionIds?: string[];
+    permissionGroupIds?: string[];
     isActive?: boolean;
   }): Promise<ApiResponse<Position>> {
     return this.request('/api/positions', {
@@ -1345,6 +1356,7 @@ class ApiClient {
     departmentId?: string | null;
     roleId?: string | null;
     permissionIds?: string[];
+    permissionGroupIds?: string[];
     isActive?: boolean;
   }): Promise<ApiResponse<Position>> {
     return this.request(`/api/positions/${id}`, {
@@ -1357,6 +1369,10 @@ class ApiClient {
     return this.request(`/api/positions/${id}`, {
       method: 'DELETE',
     });
+  }
+
+  async getPermissionGroups(): Promise<ApiResponse<PermissionGroup[]>> {
+    return this.request('/api/permission-groups');
   }
 
   // Payroll API methods

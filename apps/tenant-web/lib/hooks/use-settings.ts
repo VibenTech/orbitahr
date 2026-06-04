@@ -25,6 +25,7 @@ export const settingsKeys = {
   attendanceRules: () => [...settingsKeys.all, 'attendanceRules'] as const,
   roles: () => [...settingsKeys.all, 'roles'] as const,
   permissions: () => [...settingsKeys.all, 'permissions'] as const,
+  permissionGroups: () => [...settingsKeys.all, 'permissionGroups'] as const,
   contractTemplates: () => [...settingsKeys.all, 'contractTemplates'] as const,
   leaveTypes: () => [...settingsKeys.all, 'leaveTypes'] as const,
   leaveApprovalPolicy: () => [...settingsKeys.all, 'leaveApprovalPolicy'] as const,
@@ -316,6 +317,7 @@ export function useCreatePosition() {
       departmentId?: string | null
       roleId?: string | null
       permissionIds?: string[]
+      permissionGroupIds?: string[]
       isActive?: boolean
     }) => {
       const response = await apiClient.createPosition(positionData)
@@ -350,6 +352,7 @@ export function useUpdatePosition() {
         departmentId?: string | null
         roleId?: string | null
         permissionIds?: string[]
+        permissionGroupIds?: string[]
         isActive?: boolean
         version?: number
       }
@@ -479,6 +482,19 @@ export function usePermissions() {
     queryFn: async () => {
       const response = await apiClient.getPermissions()
       if (!response.success) throw new Error(response.message || t('settings.toast.fetchPermissionsError', 'Failed to fetch permissions'))
+      return response.data || []
+    },
+    staleTime: 30 * 60 * 1000,
+  })
+}
+
+export function usePermissionGroups() {
+  const { t } = useTranslation()
+  return useQuery({
+    queryKey: settingsKeys.permissionGroups(),
+    queryFn: async () => {
+      const response = await apiClient.getPermissionGroups()
+      if (!response.success) throw new Error(response.message || t('settings.toast.fetchPermissionGroupsError', 'Failed to fetch permission groups'))
       return response.data || []
     },
     staleTime: 30 * 60 * 1000,

@@ -8,6 +8,7 @@ export interface CreatePositionData {
   departmentId?: string | null;
   roleId?: string | null;
   permissionIds?: string[];
+  permissionGroupIds?: string[];
 }
 
 export interface UpdatePositionData {
@@ -17,6 +18,7 @@ export interface UpdatePositionData {
   roleId?: string | null;
   isActive?: boolean;
   permissionIds?: string[];
+  permissionGroupIds?: string[];
   version?: number;
 }
 
@@ -32,6 +34,9 @@ const POS_INCLUDE = {
   role: { select: { id: true, name: true, label: true } },
   permissions: {
     include: { permission: { select: { id: true, key: true, label: true, group: true } } },
+  },
+  permissionGroups: {
+    include: { group: { select: { id: true, name: true, description: true } } },
   },
   _count: { select: { users: true } },
 } as const;
@@ -50,6 +55,9 @@ export class PositionService {
         isActive: true,
         permissions: {
           create: (data.permissionIds ?? []).map((permissionId) => ({ permissionId })),
+        },
+        permissionGroups: {
+          create: (data.permissionGroupIds ?? []).map((groupId) => ({ groupId })),
         },
       },
       include: POS_INCLUDE,
@@ -129,6 +137,17 @@ export class PositionService {
         db.positionPermission.deleteMany({ where: { positionId } }),
         db.positionPermission.createMany({
           data: data.permissionIds.map((permissionId) => ({ positionId, permissionId })),
+          skipDuplicates: true,
+        }),
+      ]);
+    }
+
+    if (data.permissionGroupIds !== undefined) {
+      // Replace permission group set atomically
+      await db.$transaction([
+        db.positionPermissionGroup.deleteMany({ where: { positionId } }),
+        db.positionPermissionGroup.createMany({
+          data: data.permissionGroupIds.map((groupId) => ({ positionId, groupId })),
           skipDuplicates: true,
         }),
       ]);

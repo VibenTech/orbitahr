@@ -34,9 +34,9 @@ export class PositionController {
 
   createPosition = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { title, description, departmentId, roleId, permissionIds } = req.body;
+      const { title, description, departmentId, roleId, permissionIds, permissionGroupIds } = req.body;
       const result = await positionService.createPosition(
-        { title, description, departmentId, roleId, permissionIds },
+        { title, description, departmentId, roleId, permissionIds, permissionGroupIds },
         getDb(req),
       );
       res.status(result.success ? 201 : 400).json(
@@ -49,10 +49,10 @@ export class PositionController {
 
   updatePosition = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { title, description, departmentId, roleId, isActive, permissionIds } = req.body;
+      const { title, description, departmentId, roleId, isActive, permissionIds, permissionGroupIds } = req.body;
       const result = await positionService.updatePosition(
         req.params['id'] as string,
-        { title, description, departmentId, roleId, isActive, permissionIds },
+        { title, description, departmentId, roleId, isActive, permissionIds, permissionGroupIds },
         getDb(req),
       );
       res.status(result.success ? 200 : 400).json(

@@ -20,6 +20,7 @@ const validateCreatePosition = [
   body('departmentId').optional().custom(nullableId),
   body('roleId').optional().custom(nullableId),
   body('permissionIds').optional().isArray().withMessage('permissionIds must be an array'),
+  body('permissionGroupIds').optional().isArray().withMessage('permissionGroupIds must be an array'),
   validateRequest
 ];
 
@@ -30,6 +31,7 @@ const validateUpdatePosition = [
   body('roleId').optional().custom(nullableId),
   body('isActive').optional().isBoolean().withMessage('isActive must be a boolean'),
   body('permissionIds').optional().isArray().withMessage('permissionIds must be an array'),
+  body('permissionGroupIds').optional().isArray().withMessage('permissionGroupIds must be an array'),
   validateRequest
 ];
 

@@ -33,7 +33,7 @@ import {
   ShieldCheck,
   RefreshCw,
 } from "lucide-react"
-import { useCreatePosition, useUpdatePosition, useDeletePosition, usePermissions } from "@/lib/hooks/use-settings"
+import { useCreatePosition, useUpdatePosition, useDeletePosition, usePermissions, usePermissionGroups } from "@/lib/hooks/use-settings"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -48,6 +48,13 @@ interface Permission {
   group: string
 }
 
+interface PermissionGroup {
+  id: string
+  name: string
+  description?: string
+  permissions: Permission[]
+}
+
 interface Position {
   id: string
   title: string
@@ -57,6 +64,9 @@ interface Position {
   isActive: boolean
   version: number
   permissions: Permission[]
+  permissionGroups?: Array<{
+    group: PermissionGroup
+  }>
 }
 
 // ── Permission Matrix ──────────────────────────────────────────────────────────
@@ -64,11 +74,12 @@ interface Position {
 interface PermissionMatrixProps {
   allPermissions: Permission[]
   selectedIds: Set<string>
+  inheritedIds: Set<string>
   onChange: (id: string, checked: boolean) => void
   disabled?: boolean
 }
 
-function PermissionMatrix({ allPermissions, selectedIds, onChange, disabled }: PermissionMatrixProps) {
+function PermissionMatrix({ allPermissions, selectedIds, inheritedIds, onChange, disabled }: PermissionMatrixProps) {
   const { t } = useTranslation()
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
   const [search, setSearch] = useState("")
@@ -95,9 +106,11 @@ function PermissionMatrix({ allPermissions, selectedIds, onChange, disabled }: P
   }
 
   const toggleAllInGroup = (group: string, perms: Permission[]) => {
-    const allSelected = perms.every(p => selectedIds.has(p.id))
+    const allSelected = perms.every(p => selectedIds.has(p.id) || inheritedIds.has(p.id))
     for (const p of perms) {
-      onChange(p.id, !allSelected)
+      if (!inheritedIds.has(p.id)) {
+        onChange(p.id, !allSelected)
+      }
     }
   }
 
@@ -116,7 +129,7 @@ function PermissionMatrix({ allPermissions, selectedIds, onChange, disabled }: P
       <div className="border rounded-lg divide-y bg-background overflow-hidden">
         {Array.from(groups.entries()).map(([group, perms]) => {
           const isExpanded = expandedGroups.has(group)
-          const selectedCount = perms.filter(p => selectedIds.has(p.id)).length
+          const selectedCount = perms.filter(p => selectedIds.has(p.id) || inheritedIds.has(p.id)).length
           const allSelected = selectedCount === perms.length
 
           return (
@@ -143,19 +156,31 @@ function PermissionMatrix({ allPermissions, selectedIds, onChange, disabled }: P
               
               {isExpanded && (
                 <div className="px-4 pb-3 grid grid-cols-1 sm:grid-cols-2 gap-2 bg-muted/20 border-t border-dashed">
-                  {perms.map((p) => (
-                    <div key={p.id} className="flex items-center space-x-2 pt-2">
-                      <Checkbox
-                        id={p.id}
-                        checked={selectedIds.has(p.id)}
-                        onCheckedChange={(checked) => onChange(p.id, !!checked)}
-                        disabled={disabled}
-                      />
-                      <label htmlFor={p.id} className="text-xs leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 font-medium">
-                        {p.label}
-                      </label>
-                    </div>
-                  ))}
+                  {perms.map((p) => {
+                    const isInherited = inheritedIds.has(p.id)
+                    const isChecked = selectedIds.has(p.id) || isInherited
+                    return (
+                      <div key={p.id} className="flex items-center justify-between p-2 rounded-lg border border-transparent hover:bg-muted/30 transition-all">
+                        <div className="flex items-center space-x-2">
+                          <Checkbox
+                            id={p.id}
+                            checked={isChecked}
+                            onCheckedChange={(checked) => onChange(p.id, !!checked)}
+                            disabled={disabled || isInherited}
+                          />
+                          <label htmlFor={p.id} className="text-xs leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 font-semibold cursor-pointer">
+                            {p.label}
+                          </label>
+                        </div>
+                        {isInherited && (
+                          <Badge variant="secondary" className="text-[9px] h-4 font-bold bg-primary/10 text-primary border border-primary/20 flex items-center gap-1">
+                            <ShieldCheck className="h-2.5 w-2.5" />
+                            {t('settings.positions.matrix.inherited', 'Inherited')}
+                          </Badge>
+                        )}
+                      </div>
+                    )
+                  })}
                 </div>
               )}
             </div>
@@ -175,14 +200,27 @@ export function PositionManagement({ positions, departments, loading }: { positi
   const [editingPosition, setEditingPosition] = useState<Position | null>(null)
   
   const { data: allPermissions = [] } = usePermissions()
+  const { data: allPermissionGroups = [] } = usePermissionGroups()
 
   const [formData, setFormData] = useState({
     title: "",
     description: "",
     departmentId: "none",
     isActive: true,
-    selectedPermissionIds: new Set<string>()
+    selectedPermissionIds: new Set<string>(),
+    selectedPermissionGroupIds: new Set<string>()
   })
+
+  const inheritedPermissionIds = useMemo(() => {
+    const ids = new Set<string>()
+    formData.selectedPermissionGroupIds.forEach((groupId) => {
+      const group = allPermissionGroups.find((g) => g.id === groupId)
+      if (group) {
+        group.permissions?.forEach((p) => ids.add(p.id))
+      }
+    })
+    return ids
+  }, [formData.selectedPermissionGroupIds, allPermissionGroups])
 
   const createPosition = useCreatePosition()
   const updatePositionMutation = useUpdatePosition()
@@ -203,7 +241,8 @@ export function PositionManagement({ positions, departments, loading }: { positi
         description: pos.description || "",
         departmentId: pos.departmentId || "none",
         isActive: pos.isActive,
-        selectedPermissionIds: new Set(pos.permissions.map(p => p.id))
+        selectedPermissionIds: new Set(pos.permissions.map(p => p.id)),
+        selectedPermissionGroupIds: new Set(pos.permissionGroups?.map(pg => pg.group.id) ?? [])
       })
     } else {
       setEditingPosition(null)
@@ -212,7 +251,8 @@ export function PositionManagement({ positions, departments, loading }: { positi
         description: "",
         departmentId: "none",
         isActive: true,
-        selectedPermissionIds: new Set<string>()
+        selectedPermissionIds: new Set<string>(),
+        selectedPermissionGroupIds: new Set<string>()
       })
     }
     setIsSheetOpen(true)
@@ -229,7 +269,8 @@ export function PositionManagement({ positions, departments, loading }: { positi
       description: formData.description,
       departmentId: formData.departmentId === "none" ? null : formData.departmentId,
       isActive: formData.isActive,
-      permissionIds: Array.from(formData.selectedPermissionIds)
+      permissionIds: Array.from(formData.selectedPermissionIds),
+      permissionGroupIds: Array.from(formData.selectedPermissionGroupIds)
     }
 
     try {
@@ -302,6 +343,15 @@ export function PositionManagement({ positions, departments, loading }: { positi
                 <p className="text-xs text-muted-foreground line-clamp-2 min-h-8">
                   {pos.description || t('settings.positions.no_description')}
                 </p>
+                {pos.permissionGroups && pos.permissionGroups.length > 0 && (
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {pos.permissionGroups.map(pg => (
+                      <Badge key={pg.group.id} variant="secondary" className="text-[9px] px-1.5 py-0 h-4.5 font-bold uppercase tracking-wider bg-violet-500/10 text-violet-600 border border-violet-500/20">
+                        {pg.group.name}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
                 <div className="flex items-center justify-between pt-2">
                   <div className="flex items-center gap-1 text-[10px] font-black text-primary uppercase">
                     <ShieldCheck className="h-3.5 w-3.5" />
@@ -382,6 +432,67 @@ export function PositionManagement({ positions, departments, loading }: { positi
 
             <Separator />
 
+            {allPermissionGroups.length > 0 && (
+              <div className="space-y-4">
+                <div className="space-y-1">
+                  <Label className="text-base font-bold flex items-center gap-2">
+                    <ShieldCheck className="h-5 w-5 text-primary" />
+                    {t('settings.positions.label.permission_groups', 'Permission Groups')}
+                  </Label>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    {t('settings.positions.groups_help', 'Select one or more permission groups. The position will automatically inherit all permissions contained within the selected groups.')}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {allPermissionGroups.map((group: any) => {
+                    const isGroupSelected = formData.selectedPermissionGroupIds.has(group.id)
+                    return (
+                      <div
+                        key={group.id}
+                        className={cn(
+                          "flex items-start space-x-3 p-3 rounded-xl border-2 transition-all cursor-pointer select-none",
+                          isGroupSelected 
+                            ? "border-primary bg-primary/5 shadow-sm" 
+                            : "border-muted hover:border-muted-foreground/30 hover:bg-muted/10"
+                        )}
+                        onClick={() => {
+                          setFormData(prev => {
+                            const next = new Set(prev.selectedPermissionGroupIds)
+                            if (next.has(group.id)) {
+                              next.delete(group.id)
+                            } else {
+                              next.add(group.id)
+                            }
+                            return { ...prev, selectedPermissionGroupIds: next }
+                          })
+                        }}
+                      >
+                        <Checkbox
+                          checked={isGroupSelected}
+                          onCheckedChange={() => {}} // Click handled by parent div
+                          className="mt-1 pointer-events-none"
+                        />
+                        <div className="space-y-1 flex-1">
+                          <span className="text-xs font-bold block">{group.name}</span>
+                          <span className="text-[10px] text-muted-foreground leading-normal block">{group.description || t('settings.positions.no_group_description', 'No description available')}</span>
+                          <div className="flex flex-wrap gap-1 mt-2">
+                            {group.permissions?.map((p: any) => (
+                              <Badge key={p.id} variant="outline" className="text-[8px] px-1 py-0 h-3.5 bg-muted/40 font-semibold max-w-[100px] truncate">
+                                {p.label}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            <Separator />
+
             <div className="space-y-4 pb-6">
               <div className="space-y-1">
                 <Label className="text-base font-bold flex items-center gap-2">
@@ -396,6 +507,7 @@ export function PositionManagement({ positions, departments, loading }: { positi
               <PermissionMatrix
                 allPermissions={allPermissions}
                 selectedIds={formData.selectedPermissionIds}
+                inheritedIds={inheritedPermissionIds}
                 onChange={(id, checked) => {
                   setFormData(prev => {
                     const next = new Set(prev.selectedPermissionIds)
