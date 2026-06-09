@@ -1,8 +1,4 @@
-"use client"
-
-import { useParams } from "next/navigation"
 import Link from "next/link"
-import { useEffect } from "react"
 import type { MockupType, FeatureDetails } from "@/lib/features-data"
 import { FEATURES_DATA } from "@/lib/features-data"
 import {
@@ -13,21 +9,6 @@ import {
   Network, Lock, ShieldAlert, Cpu, Star,
 } from "lucide-react"
 
-/* â”€â”€â”€ scroll reveal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
-function useScrollReveal() {
-  useEffect(() => {
-    const els = document.querySelectorAll(".reveal, .reveal-scale")
-    const io = new IntersectionObserver(
-      entries => entries.forEach(e => {
-        if (e.isIntersecting) { e.target.classList.add("visible"); io.unobserve(e.target) }
-      }),
-      { threshold: 0.08 }
-    )
-    els.forEach(el => io.observe(el))
-    return () => io.disconnect()
-  }, [])
-}
-
 /* â”€â”€â”€ icon map â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 const ICON_MAP: Record<string, React.ElementType> = {
   Users, Clock, FileText, Target, Briefcase, BarChart3,
@@ -36,17 +17,7 @@ const ICON_MAP: Record<string, React.ElementType> = {
   TrendingUp, Layers, Scan, UserPlus, Heart, Network, Lock, ShieldAlert, Cpu,
 }
 
-/* â”€â”€â”€ types re-exported from lib (no inline duplicates) â”€â”€â”€â”€â”€ */
-// MockupType and FeatureDetails are imported from @/lib/features-data above
 
-/* â”€â”€â”€ data imported from @/lib/features-data â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
-// FEATURES_DATA is imported at the top of this file from the shared lib.
-// Edit feature content in: apps/admin-web/lib/features-data.ts
-
-
-/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-   MOCKUP COMPONENTS (theme-aware)
-â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 function ConsoleShell({ children }: { children: React.ReactNode }) {
   return (
     <div style={{
@@ -386,10 +357,12 @@ function DefaultMockup({ Icon, title }: { Icon: React.ElementType; title: string
 /* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
    PAGE
 â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
-export default function ProductDetailPage() {
-  useScrollReveal()
-  const params = useParams()
-  const slug = String(params?.slug || "")
+interface PageProps {
+  params: Promise<{ slug: string }>
+}
+
+export default async function ProductDetailPage({ params }: PageProps) {
+  const { slug } = await params
   const feature = FEATURES_DATA[slug]
 
   if (!feature) {

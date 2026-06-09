@@ -1,46 +1,8 @@
-"use client"
-
-import { useEffect, useRef } from "react"
+import { AnimatedCounter } from "@/components/animated-counter"
 import Link from "next/link"
 import { ArrowRight, Heart, Zap, Shield, Globe } from "lucide-react"
 
-function useScrollReveal() {
-  useEffect(() => {
-    const els = document.querySelectorAll(".reveal,.reveal-scale")
-    const io = new IntersectionObserver(
-      entries => entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add("visible"); io.unobserve(e.target) } }),
-      { threshold: 0.1 }
-    )
-    els.forEach(el => io.observe(el))
-    return () => io.disconnect()
-  })
-}
-
-function AnimatedCounter({ to, suffix="", prefix="" }: { to:number; suffix?:string; prefix?:string }) {
-  const ref = useRef<HTMLSpanElement>(null)
-  useEffect(() => {
-    const el = ref.current; if(!el) return
-    let started = false
-    const io = new IntersectionObserver(([e]) => {
-      if(!e.isIntersecting||started) return
-      started=true
-      const start=performance.now(); const dur=1800
-      const easeOut=(t:number)=>1-Math.pow(1-t,3)
-      const tick=(now:number)=>{
-        const p=Math.min((now-start)/dur,1)
-        el.textContent=prefix+Math.round(easeOut(p)*to).toLocaleString()+suffix
-        if(p<1) requestAnimationFrame(tick)
-      }
-      requestAnimationFrame(tick)
-    })
-    io.observe(el)
-    return ()=>io.disconnect()
-  },[to,suffix,prefix])
-  return <span ref={ref}>{prefix}0{suffix}</span>
-}
-
 export default function AboutPage() {
-  useScrollReveal()
   return (
     <>
       {/* Hero */}
@@ -148,10 +110,7 @@ export default function AboutPage() {
               {init:"DO",name:"David Osei",title:"VP Product",bio:"Product lead at Workday and Rippling. Has shipped HR software used by 2M+ employees worldwide."},
               {init:"MS",name:"Maria Santos",title:"VP Customer Success",bio:"Former Head of HR at a 10,000-person retail chain. Joined WorkSyncPro to build the support experience she always wanted."},
             ].map(({init,name,title,bio},i)=>(
-              <div key={i} className={`reveal card-glow sheen lift delay-${i+1}`} style={{ background:"var(--background)",border:"1px solid var(--border)",borderRadius:"1rem",padding:"1.5rem",transition:"transform 0.3s var(--ease-spring)",cursor:"default" }}
-                onMouseEnter={e=>{(e.currentTarget as HTMLElement).style.transform="perspective(800px) rotateY(3deg)"}}
-                onMouseLeave={e=>{(e.currentTarget as HTMLElement).style.transform=""}}
-              >
+              <div key={i} className={`reveal card-glow sheen team-card-tilt delay-${i+1}`} style={{ background:"var(--background)",border:"1px solid var(--border)",borderRadius:"1rem",padding:"1.5rem",cursor:"default" }}>
                 <div style={{ width:"3.5rem",height:"3.5rem",borderRadius:"1rem",background:"var(--primary-glow)",border:"1px solid color-mix(in srgb, var(--primary) 30%, transparent)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:"1.125rem",fontWeight:700,color:"var(--primary)",marginBottom:"1rem" }}>{init}</div>
                 <p style={{ fontSize:"1rem",fontWeight:600,color:"var(--text-primary)",marginBottom:"0.25rem" }}>{name}</p>
                 <p style={{ fontSize:"0.8125rem",color:"var(--primary)",marginBottom:"0.75rem" }}>{title}</p>

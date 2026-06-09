@@ -1,5 +1,3 @@
-"use client"
-
 import {
   Activity, ArrowRight, Award, BarChart3, Briefcase, Calendar,
   Check, CheckCircle2, Clock, CreditCard, FileText, Globe, LayoutDashboard,
@@ -8,22 +6,7 @@ import {
 } from "lucide-react"
 
 import Link from "next/link"
-import { useEffect } from "react"
 import type { Metadata } from "next"
-
-function useScrollReveal() {
-  useEffect(() => {
-    const els = document.querySelectorAll(".reveal, .reveal-scale")
-    const io = new IntersectionObserver(
-      entries => entries.forEach(e => {
-        if (e.isIntersecting) { e.target.classList.add("visible"); io.unobserve(e.target) }
-      }),
-      { threshold: 0.08 }
-    )
-    els.forEach(el => io.observe(el))
-    return () => io.disconnect()
-  }, [])
-}
 
 /* ── Module data ───────────────────────────────────────────── */
 const MODULES = [
@@ -188,7 +171,6 @@ function getFeatureSlug(name: string): string {
    PAGE
 ════════════════════════════════════════════════════════════ */
 export default function ProductsPage() {
-  useScrollReveal()
 
   return (
     <main style={{ background: "var(--background)", color: "var(--text-primary)", overflowX: "hidden" }}>

@@ -1768,6 +1768,16 @@ body {
   transform: translateY(-3px) !important;
 }
 
+/* 3D tilt hover for team card - avoiding client-side Javascript */
+.team-card-tilt {
+  transition: border-color 0.3s var(--ease-spring), box-shadow 0.3s var(--ease-spring), transform 0.3s var(--ease-spring) !important;
+}
+.team-card-tilt:hover {
+  border-color: color-mix(in srgb, var(--primary) 40%, transparent) !important;
+  box-shadow: 0 12px 32px -10px color-mix(in srgb, var(--primary) 25%, transparent), 0 0 0 1px color-mix(in srgb, var(--primary) 10%, transparent) !important;
+  transform: perspective(800px) rotateY(3deg) translateY(-3px) !important;
+}
+
 /* ─── Stat card polish ─────────────────────────────────── */
 .admin-stat-card { transition: border-color 0.25s, box-shadow 0.25s, transform 0.25s var(--ease-spring); position: relative; overflow: hidden; }
 .admin-stat-card::after {
