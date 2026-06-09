@@ -18,7 +18,8 @@ import {
     Target,
     User,
     UserX,
-    Users
+    Users,
+    TrendingUp
 } from 'lucide-react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
@@ -117,6 +118,7 @@ const ICON_MAP: Record<string, any> = {
   "Schedules": Clock,
   "My schedule": Clock,
   "Succession": Network,
+  "Workforce Planning": TrendingUp,
   "Announcements": FileText,
   "Audit Log": Settings,
   "Timesheet": FileText,

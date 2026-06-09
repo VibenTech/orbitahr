@@ -101,6 +101,7 @@ const NAME_TO_CATEGORY: Record<string, NavSidebarCategoryId> = {
 
   "Performance reviews": "talent",
   Succession: "talent",
+  "Workforce Planning": "talent",
   Disciplinary: "talent",
   Recognition: "talent",
   "Team pulse": "talent",

@@ -2751,6 +2751,89 @@ class ApiClient {
     return this.request(`/api/succession/${encodeURIComponent(id)}`, { method: 'DELETE' });
   }
 
+  async togglePositionCriticality(positionId: string, isCritical: boolean): Promise<ApiResponse<any>> {
+    return this.request(`/api/succession/positions/${encodeURIComponent(positionId)}/criticality`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isCritical }),
+    });
+  }
+
+  async listTalentProfiles(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/succession/talent-profiles');
+  }
+
+  async getTalentProfile(userId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/succession/talent-profiles/${encodeURIComponent(userId)}`);
+  }
+
+  async upsertTalentProfile(
+    userId: string,
+    body: {
+      performance: string;
+      potential: string;
+      riskOfLeaving: string;
+      impactOfLoss: string;
+      notes?: string;
+    },
+  ): Promise<ApiResponse<any>> {
+    return this.request(`/api/succession/talent-profiles/${encodeURIComponent(userId)}`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  async listDevelopmentPlans(userId?: string): Promise<ApiResponse<any[]>> {
+    const q = userId ? `?userId=${encodeURIComponent(userId)}` : '';
+    return this.request(`/api/succession/development-plans${q}`);
+  }
+
+  async createDevelopmentPlan(body: {
+    userId: string;
+    targetRole: string;
+    notes?: string;
+    steps: Array<{ title: string; description?: string; targetDate?: string }>;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/succession/development-plans', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  async updateDevelopmentStep(planId: string, stepId: string, status: string): Promise<ApiResponse<any>> {
+    return this.request(
+      `/api/succession/development-plans/${encodeURIComponent(planId)}/steps/${encodeURIComponent(stepId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      },
+    );
+  }
+
+  async listMobilityLogs(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/succession/mobility');
+  }
+
+  async logMobilityEvent(body: {
+    userId: string;
+    type: string;
+    fromPosition?: string;
+    toPosition: string;
+    fromDept?: string;
+    toDept: string;
+    effectiveDate: string;
+    notes?: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/succession/mobility', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  async getSuccessionRoi(): Promise<ApiResponse<any>> {
+    return this.request('/api/succession/analytics/roi');
+  }
+
+
   // ── Work shifts ─────────────────────────────────────────────────────────────
 
   async listWorkShifts(weekStart: string, userId?: string): Promise<ApiResponse<any[]>> {
@@ -3144,6 +3227,151 @@ class ApiClient {
 
   async getWellnessRoi(): Promise<ApiResponse<any>> {
     return this.request('/api/wellness/analytics/roi');
+  }
+
+  // ── Advanced Workforce Planning ───────────────────────────────────────────
+
+  async getWorkforceAnalytics(): Promise<ApiResponse<any>> {
+    return this.request('/api/workforce/analytics');
+  }
+
+  async getWorkforceONA(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/workforce/ona');
+  }
+
+  async getWorkforceScenarios(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/workforce/scenarios');
+  }
+
+  async getWorkforceScenario(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/workforce/scenarios/${encodeURIComponent(id)}`);
+  }
+
+  async createWorkforceScenario(body: { name: string; description?: string; budget?: number }): Promise<ApiResponse<any>> {
+    return this.request('/api/workforce/scenarios', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async updateWorkforceScenario(id: string, body: { name?: string; description?: string; status?: string; budget?: number }): Promise<ApiResponse<any>> {
+    return this.request(`/api/workforce/scenarios/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(body) });
+  }
+
+  async deleteWorkforceScenario(id: string): Promise<ApiResponse<void>> {
+    return this.request(`/api/workforce/scenarios/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  async applyWorkforceScenario(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/workforce/scenarios/${encodeURIComponent(id)}/apply`, { method: 'POST' });
+  }
+
+  // Scenario Departments
+  async createScenarioDepartment(id: string, body: { name: string; description?: string; managerId?: string; parentId?: string }): Promise<ApiResponse<any>> {
+    return this.request(`/api/workforce/scenarios/${encodeURIComponent(id)}/departments`, { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async updateScenarioDepartment(id: string, deptId: string, body: { name?: string; description?: string; managerId?: string; parentId?: string }): Promise<ApiResponse<any>> {
+    return this.request(`/api/workforce/scenarios/${encodeURIComponent(id)}/departments/${encodeURIComponent(deptId)}`, { method: 'PUT', body: JSON.stringify(body) });
+  }
+
+  async deleteScenarioDepartment(id: string, deptId: string): Promise<ApiResponse<void>> {
+    return this.request(`/api/workforce/scenarios/${encodeURIComponent(id)}/departments/${encodeURIComponent(deptId)}`, { method: 'DELETE' });
+  }
+
+  // Scenario Positions
+  async createScenarioPosition(id: string, body: { title: string; description?: string; departmentId?: string; roleId?: string; basicSalary?: number; count?: number }): Promise<ApiResponse<any>> {
+    return this.request(`/api/workforce/scenarios/${encodeURIComponent(id)}/positions`, { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async updateScenarioPosition(id: string, posId: string, body: { title?: string; description?: string; roleId?: string; basicSalary?: number; count?: number }): Promise<ApiResponse<any>> {
+    return this.request(`/api/workforce/scenarios/${encodeURIComponent(id)}/positions/${encodeURIComponent(posId)}`, { method: 'PUT', body: JSON.stringify(body) });
+  }
+
+  async deleteScenarioPosition(id: string, posId: string): Promise<ApiResponse<void>> {
+    return this.request(`/api/workforce/scenarios/${encodeURIComponent(id)}/positions/${encodeURIComponent(posId)}`, { method: 'DELETE' });
+  }
+
+  // Budgets & Forecast
+  async listDepartmentBudgets(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/workforce/budgets');
+  }
+
+  async upsertDepartmentBudget(body: { departmentId: string; fiscalYear: string; quarter?: string; amount: number }): Promise<ApiResponse<any>> {
+    return this.request('/api/workforce/budgets', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async deleteDepartmentBudget(id: string): Promise<ApiResponse<void>> {
+    return this.request(`/api/workforce/budgets/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  async getHeadcountForecast(): Promise<ApiResponse<any>> {
+    return this.request('/api/workforce/forecast');
+  }
+
+  // Headcounts
+  async listHeadcountRequests(params?: { departmentId?: string; status?: string }): Promise<ApiResponse<any[]>> {
+    const p = new URLSearchParams();
+    if (params?.departmentId) p.set('departmentId', params.departmentId);
+    if (params?.status) p.set('status', params.status);
+    const q = p.toString();
+    return this.request(`/api/workforce/headcounts${q ? `?${q}` : ''}`);
+  }
+
+  async createHeadcountRequest(body: { departmentId: string; title: string; salary: number; currency?: string; targetHireDate: string; status?: string }): Promise<ApiResponse<any>> {
+    return this.request('/api/workforce/headcounts', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async updateHeadcountRequest(id: string, body: { title?: string; salary?: number; currency?: string; targetHireDate?: string; status?: string; hiredUserId?: string }): Promise<ApiResponse<any>> {
+    return this.request(`/api/workforce/headcounts/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(body) });
+  }
+
+  async deleteHeadcountRequest(id: string): Promise<ApiResponse<void>> {
+    return this.request(`/api/workforce/headcounts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  // Skills
+  async listSkills(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/workforce/skills');
+  }
+
+  async createSkill(body: { name: string; category: string; description?: string }): Promise<ApiResponse<any>> {
+    return this.request('/api/workforce/skills', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async updateSkill(id: string, body: { name?: string; category?: string; description?: string }): Promise<ApiResponse<any>> {
+    return this.request(`/api/workforce/skills/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(body) });
+  }
+
+  async deleteSkill(id: string): Promise<ApiResponse<void>> {
+    return this.request(`/api/workforce/skills/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  async getSkillsGapAnalysis(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/workforce/skills/gap-analysis');
+  }
+
+  // Employee Skills
+  async getEmployeeSkills(userId: string): Promise<ApiResponse<any[]>> {
+    return this.request(`/api/workforce/skills/employee/${encodeURIComponent(userId)}`);
+  }
+
+  async upsertEmployeeSkill(userId: string, body: { skillId: string; level: number }): Promise<ApiResponse<any>> {
+    return this.request(`/api/workforce/skills/employee/${encodeURIComponent(userId)}`, { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async deleteEmployeeSkill(userId: string, skillId: string): Promise<ApiResponse<void>> {
+    return this.request(`/api/workforce/skills/employee/${encodeURIComponent(userId)}/${encodeURIComponent(skillId)}`, { method: 'DELETE' });
+  }
+
+  // Position Skills
+  async getPositionSkills(positionId: string): Promise<ApiResponse<any[]>> {
+    return this.request(`/api/workforce/skills/position/${encodeURIComponent(positionId)}`);
+  }
+
+  async upsertPositionSkill(positionId: string, body: { skillId: string; minLevel: number }): Promise<ApiResponse<any>> {
+    return this.request(`/api/workforce/skills/position/${encodeURIComponent(positionId)}`, { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async deletePositionSkill(positionId: string, skillId: string): Promise<ApiResponse<void>> {
+    return this.request(`/api/workforce/skills/position/${encodeURIComponent(positionId)}/${encodeURIComponent(skillId)}`, { method: 'DELETE' });
   }
 }
 

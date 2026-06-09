@@ -379,6 +379,8 @@ model Department {
   projects    Project[]
   users       User[]
   chatGroups  Group[]
+  budgets           DepartmentBudget[]
+  headcountRequests HeadcountRequest[]
 
   @@map("departments")
 }
@@ -390,6 +392,7 @@ model Position {
   departmentId String?
   roleId       String?
   isActive     Boolean              @default(true)
+  isCritical   Boolean              @default(false) @map("is_critical")
   version      Int                  @default(1)
   createdAt    DateTime             @default(now())
   updatedAt    DateTime             @updatedAt
@@ -399,6 +402,7 @@ model Position {
   permissions  PositionPermission[]
   permissionGroups PositionPermissionGroup[]
   successionCandidates SuccessionCandidate[]
+  skillRequirements PositionSkillRequirement[]
 
   @@map("positions")
 }
@@ -558,6 +562,11 @@ model User {
   wellnessGoals              WellnessGoal[]
   challengeEnrollments       ChallengeParticipant[]
   wellnessSurveyResponses    WellnessSurveyResponse[]
+  talentProfile              TalentProfile?
+  developmentPlans           DevelopmentPlan[]
+  internalMobilityLogs       InternalMobility[]
+  employeeSkills             EmployeeSkill[]
+  hiredHeadcountRequests     HeadcountRequest[]
   department              Department?            @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   manager                 User?                  @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
   subordinates            User[]                 @relation("UserManager")
@@ -2051,4 +2060,183 @@ model WellnessSurveyResponse {
   @@unique([surveyId, userId])
   @@index([userId])
   @@map("wellness_survey_responses")
+}
+
+model TalentProfile {
+  id            String   @id @default(uuid())
+  userId        String   @unique @map("user_id")
+  performance   String   @default("MEDIUM") // LOW, MEDIUM, HIGH
+  potential     String   @default("MEDIUM") // LOW, MEDIUM, HIGH
+  riskOfLeaving String   @default("LOW")    // LOW, MEDIUM, HIGH
+  impactOfLoss  String   @default("LOW")    // LOW, MEDIUM, HIGH
+  notes         String?  @db.Text
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("talent_profiles")
+}
+
+model DevelopmentPlan {
+  id         String            @id @default(uuid())
+  userId     String            @map("user_id")
+  targetRole String            @map("target_role")
+  status     String            @default("NOT_STARTED") // NOT_STARTED, IN_PROGRESS, COMPLETED
+  notes      String?           @db.Text
+  createdAt  DateTime          @default(now()) @map("created_at")
+  updatedAt  DateTime          @updatedAt @map("updated_at")
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  steps      DevelopmentStep[]
+
+  @@map("development_plans")
+}
+
+model DevelopmentStep {
+  id          String          @id @default(uuid())
+  planId      String          @map("plan_id")
+  title       String
+  description String?         @db.Text
+  status      String          @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED
+  targetDate  DateTime?       @map("target_date")
+  completedAt DateTime?       @map("completed_at")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+  plan        DevelopmentPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@map("development_steps")
+}
+
+model InternalMobility {
+  id            String   @id @default(uuid())
+  userId        String   @map("user_id")
+  type          String   // e.g., PROMOTION, TRANSFER, NEW_HIRE, DEMOTION
+  fromPosition  String?  @map("from_position")
+  toPosition    String   @map("to_position")
+  fromDept      String?  @map("from_dept")
+  toDept        String   @map("to_dept")
+  effectiveDate DateTime @map("effective_date")
+  notes         String?  @db.Text
+  createdAt     DateTime @default(now()) @map("created_at")
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("internal_mobility_history")
+}
+
+model WorkforceScenario {
+  id          String   @id @default(uuid())
+  name        String
+  description String?  @db.Text
+  status      String   @default("DRAFT") // DRAFT, APPROVED, APPLIED
+  budget      Decimal? @db.Decimal(12, 2)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  departments ScenarioDepartment[]
+  positions   ScenarioPosition[]
+
+  @@map("workforce_scenarios")
+}
+
+model ScenarioDepartment {
+  id          String   @id @default(uuid())
+  scenarioId  String   @map("scenario_id")
+  name        String
+  description String?  @db.Text
+  managerId   String?  @map("manager_id") // points to a real User id
+  parentId    String?  @map("parent_id")  // nested sandbox departments
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  scenario    WorkforceScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  positions   ScenarioPosition[]
+  parent      ScenarioDepartment? @relation("ScenarioDeptParent", fields: [parentId], references: [id], onDelete: SetNull)
+  children    ScenarioDepartment[] @relation("ScenarioDeptParent")
+
+  @@map("scenario_departments")
+}
+
+model ScenarioPosition {
+  id           String   @id @default(uuid())
+  scenarioId   String   @map("scenario_id")
+  departmentId String?  @map("department_id") // points to ScenarioDepartment
+  title        String
+  description  String?  @db.Text
+  roleId       String?  @map("role_id") // points to a real Role id
+  basicSalary  Decimal? @db.Decimal(10, 2) @map("basic_salary")
+  count        Int      @default(1)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  scenario     WorkforceScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  department   ScenarioDepartment? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  @@map("scenario_positions")
+}
+
+model DepartmentBudget {
+  id           String   @id @default(uuid())
+  departmentId String   @map("department_id")
+  fiscalYear   String   @map("fiscal_year") // e.g. "2026"
+  quarter      String?  // e.g. "Q1", "Q2" or null for full year
+  amount       Decimal  @db.Decimal(12, 2)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@map("department_budgets")
+}
+
+model HeadcountRequest {
+  id             String   @id @default(uuid())
+  departmentId   String   @map("department_id")
+  title          String
+  salary         Decimal  @db.Decimal(10, 2)
+  currency       String   @default("USD")
+  targetHireDate DateTime @map("target_hire_date")
+  status         String   @default("DRAFT") // DRAFT, APPROVED, RECRUITING, HIRED, CANCELLED
+  hiredUserId    String?  @map("hired_user_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+  department     Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  hiredUser      User?    @relation(fields: [hiredUserId], references: [id], onDelete: SetNull)
+
+  @@map("headcount_requests")
+}
+
+model Skill {
+  id                String   @id @default(uuid())
+  name              String   @unique
+  category          String   // Technical, Soft Skills, Leadership
+  description       String?  @db.Text
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+  employeeSkills    EmployeeSkill[]
+  positionSkills    PositionSkillRequirement[]
+
+  @@map("skills")
+}
+
+model EmployeeSkill {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  skillId   String   @map("skill_id")
+  level     Int      @default(1) // 1-5
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill     Skill    @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, skillId])
+  @@map("employee_skills")
+}
+
+model PositionSkillRequirement {
+  id         String   @id @default(uuid())
+  positionId String   @map("position_id")
+  skillId    String   @map("skill_id")
+  minLevel   Int      @default(1) // 1-5
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+  position   Position @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  skill      Skill    @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([positionId, skillId])
+  @@map("position_skill_requirements")
 }

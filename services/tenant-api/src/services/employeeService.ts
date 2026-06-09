@@ -362,6 +362,14 @@ export class EmployeeService {
       ...(data.isActive !== undefined && { isActive: data.isActive }),
     };
 
+    // ── Auto log career mobility if role/department changed ────────────────
+    try {
+      const { successionService } = await import('./successionService');
+      await successionService.autoLogMobilityIfChanged(employeeId, data.positionId, data.departmentId, db);
+    } catch (err) {
+      console.warn('[employeeService] autoLogMobilityIfChanged failed:', err);
+    }
+
     const updated = await db.user.update({ where: { id: employeeId }, data: updateData, select: USER_SELECT });
 
     // ── Audit Diffing ────────────────────────────────────────────────────────

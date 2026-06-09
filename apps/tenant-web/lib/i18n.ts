@@ -36,6 +36,9 @@ import { benefitsI18n } from './translations/benefits.i18n';
 import { disciplinaryI18n } from './translations/disciplinary.i18n';
 import { communicationI18n } from './translations/communication.i18n';
 import { wellnessI18n } from './translations/wellness.i18n';
+import { successionI18n } from './translations/succession.i18n';
+import { workforceI18n } from './translations/workforce.i18n';
+
 
 
 /**
@@ -77,6 +80,8 @@ const resources = {
       ...disciplinaryI18n.en,
       ...communicationI18n.en,
       ...wellnessI18n.en,
+      ...successionI18n.en,
+      ...workforceI18n.en,
     },
     attendance: attendanceI18n.en.attendance,
     benefits: benefitsI18n.en.benefits,
@@ -116,6 +121,8 @@ const resources = {
       ...disciplinaryI18n.fr,
       ...communicationI18n.fr,
       ...wellnessI18n.fr,
+      ...successionI18n.fr,
+      ...workforceI18n.fr,
     },
     attendance: attendanceI18n.fr.attendance,
     benefits: benefitsI18n.fr.benefits,
@@ -155,6 +162,8 @@ const resources = {
       ...disciplinaryI18n.es,
       ...communicationI18n.es,
       ...wellnessI18n.es,
+      ...successionI18n.es,
+      ...workforceI18n.es,
     },
     attendance: attendanceI18n.es.attendance,
     benefits: benefitsI18n.es.benefits,
