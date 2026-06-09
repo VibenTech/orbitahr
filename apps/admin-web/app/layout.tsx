@@ -1,5 +1,6 @@
 import { ThemeProvider, themeInitScript } from '@/components/theme/theme-provider'
 import { ThemeSwitcher } from '@/components/theme/theme-switcher'
+import dynamic from 'next/dynamic'
 import Script from 'next/script'
 import type { Metadata } from 'next'
 import './globals.css'
@@ -8,6 +9,12 @@ import {
   TWITTER_HANDLE, FB_PIXEL_ID, GOOGLE_VERIFICATION,
   DEFAULT_OG_IMAGE, SOCIAL_PROFILES,
 } from '@/lib/site-config'
+
+/* Client-only — loaded after hydration so it never blocks the initial render */
+const WebVitalsReporter = dynamic(
+  () => import('@/components/web-vitals-reporter').then(m => m.WebVitalsReporter),
+  { ssr: false }
+)
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -238,6 +245,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ThemeProvider>
           {children}
           <ThemeSwitcher />
+          {/* Core Web Vitals → GA4 (correlates with GSC Performance report) */}
+          <WebVitalsReporter />
         </ThemeProvider>
       </body>
     </html>

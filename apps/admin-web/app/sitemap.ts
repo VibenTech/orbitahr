@@ -14,32 +14,63 @@ export default function sitemap(): MetadataRoute.Sitemap {
     {
       url: SITE_URL,
       lastModified: NOW,
-      changeFrequency: "weekly",
+      changeFrequency: 'weekly',
       priority: 1.0,
     },
     {
       url: `${SITE_URL}/products`,
       lastModified: NOW,
-      changeFrequency: "weekly",
-      priority: 0.9,
+      changeFrequency: 'weekly',
+      priority: 0.95,
     },
     {
       url: `${SITE_URL}/pricing`,
       lastModified: NOW,
-      changeFrequency: "monthly",
-      priority: 0.85,
+      changeFrequency: 'monthly',
+      priority: 0.90,
     },
     {
       url: `${SITE_URL}/demo`,
       lastModified: NOW,
-      changeFrequency: "monthly",
-      priority: 0.8,
+      changeFrequency: 'monthly',
+      priority: 0.88,
+    },
+    {
+      url: `${SITE_URL}/use-cases`,
+      lastModified: NOW,
+      changeFrequency: 'monthly',
+      priority: 0.85,
+    },
+    {
+      url: `${SITE_URL}/about`,
+      lastModified: NOW,
+      changeFrequency: 'monthly',
+      priority: 0.75,
     },
     {
       url: `${SITE_URL}/contact`,
       lastModified: NOW,
-      changeFrequency: "monthly",
-      priority: 0.7,
+      changeFrequency: 'monthly',
+      priority: 0.75,
+    },
+    {
+      url: `${SITE_URL}/careers`,
+      lastModified: NOW,
+      changeFrequency: 'weekly',       /* updated frequently as jobs open/close */
+      priority: 0.65,
+    },
+    /* Legal — low priority but must be indexed */
+    {
+      url: `${SITE_URL}/privacy`,
+      lastModified: new Date('2025-01-01'),
+      changeFrequency: 'yearly',
+      priority: 0.30,
+    },
+    {
+      url: `${SITE_URL}/terms`,
+      lastModified: new Date('2025-01-01'),
+      changeFrequency: 'yearly',
+      priority: 0.30,
     },
   ]
 
