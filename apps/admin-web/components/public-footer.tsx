@@ -7,7 +7,7 @@ const COLS = [
   {
     heading: "Product",
     links: [
-      { href: "/features", label: "Features" },
+      { href: "/products", label: "Products" },
       { href: "/pricing",  label: "Pricing" },
       { href: "/products", label: "Integrations" },
       { href: "/demo",     label: "Changelog" },

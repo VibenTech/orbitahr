@@ -4,8 +4,9 @@ import {
   Activity, ArrowRight, Award, BarChart3, Briefcase, Calendar,
   Check, CheckCircle2, Clock, CreditCard, FileText, Globe, LayoutDashboard,
   LogOut, Megaphone, MessageSquare, Scan, Settings, Shield, Star,
-  Target, TrendingUp, UserPlus, Users, Zap,
+  Target, TrendingUp, UserPlus, Users, Zap, Heart, Layers
 } from "lucide-react"
+
 import Link from "next/link"
 import { useEffect } from "react"
 import type { Metadata } from "next"
@@ -42,6 +43,7 @@ const MODULES = [
       { icon: Users,         name: "Team View",             desc: "Managers see their department's schedule, leave, and performance in one pane." },
       { icon: FileText,      name: "Document Vault",        desc: "Encrypted storage for contracts, NDAs, and policies with e-signature support." },
       { icon: Settings,      name: "Asset Management",      desc: "Track company equipment assignments from laptops to access cards." },
+      { icon: Globe,         name: "Global Compliance & Visas", desc: "Manage legal entities, track visa expirations, and audit GDPR rights requests." },
     ],
   },
   {
@@ -92,6 +94,8 @@ const MODULES = [
       { icon: TrendingUp,  name: "OKR / Goal Tracking",   desc: "Cascading objectives from company to individual with real-time progress." },
       { icon: Activity,    name: "Pulse Surveys",          desc: "Anonymous micro-surveys to measure engagement and catch issues early." },
       { icon: TrendingUp,  name: "Succession Planning",    desc: "Identify and develop high-potential employees for key roles." },
+      { icon: Layers,      name: "Workforce Planning",     desc: "Model organizational structures in sandbox scenarios and manage headcount budgets." },
+      { icon: Heart,       name: "Wellness & Engagement",  desc: "Manage health initiatives, track wellness goals, and aggregate wellness surveys." },
       { icon: Shield,      name: "Disciplinary Actions",   desc: "Formal warning management with digital sign-off and audit trail." },
       { icon: Award,       name: "Recognition & Badges",   desc: "Peer-to-peer recognition that feeds into performance records." },
     ],
@@ -151,6 +155,33 @@ const MODULES = [
 /* ── Fake icon for BookOpen ─────────────────────────────────── */
 function BookOpen(props: React.ComponentProps<typeof FileText>) {
   return <FileText {...props} />
+}
+
+function getFeatureSlug(name: string): string {
+  const n = name.toLowerCase().trim()
+  if (n.includes("directory")) return "employee-directory"
+  if (n.includes("org chart") || n.includes("organization chart")) return "org-chart"
+  if (n.includes("document vault") || n.includes("document management")) return "document-vault"
+  if (n.includes("asset management")) return "asset-management"
+  if (n.includes("global compliance")) return "global-compliance"
+  if (n.includes("attendance")) return "attendance"
+  if (n.includes("leave management")) return "leave-management"
+  if (n.includes("scheduling")) return "shift-scheduling"
+  if (n.includes("timesheets")) return "timesheets"
+  if (n.includes("payroll")) return "payroll"
+  if (n.includes("expense")) return "expense-management"
+  if (n.includes("benefits")) return "benefits"
+  if (n.includes("encashment")) return "leave-encashment"
+  if (n.includes("performance reviews")) return "performance-reviews"
+  if (n.includes("okr") || n.includes("goal tracking")) return "okr-tracking"
+  if (n.includes("succession")) return "succession-planning"
+  if (n.includes("workforce planning")) return "workforce-planning"
+  if (n.includes("wellness")) return "wellness"
+  if (n.includes("job postings") || n.includes("job board") || n.includes("ats")) return "job-postings"
+  if (n.includes("analytics")) return "hr-analytics"
+  
+  // default fallback generated slug
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -272,37 +303,46 @@ export default function ProductsPage() {
               gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))",
               gap: "1rem",
             }}>
-              {features.map(({ icon: FIcon, name, desc }, fi) => (
-                <div
-                  key={name}
-                  className="reveal lift"
-                  style={{
-                    background: mi % 2 === 0 ? "var(--surface)" : "var(--background)",
-                    border: "1px solid var(--border)",
-                    borderRadius: "1rem",
-                    padding: "1.375rem 1.25rem",
-                    display: "flex", flexDirection: "column", gap: "0.75rem",
-                    transitionDelay: `${(fi % 4) * 60}ms`,
-                  }}
-                >
-                  <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: colorMix, color }}>
-                    <FIcon size={17} />
-                  </div>
-                  <div>
-                    <p className="font-semibold mb-1" style={{ fontSize: "0.9375rem" }}>{name}</p>
-                    <p style={{ fontSize: "0.8125rem", color: "var(--text-muted)", lineHeight: 1.65 }}>{desc}</p>
-                  </div>
-                  <div className="flex items-center gap-1.5 mt-auto pt-2" style={{ borderTop: "1px solid var(--border)" }}>
-                    <CheckCircle2 size={12} style={{ color: "var(--primary)", flexShrink: 0 }} />
-                    <span style={{ fontSize: "0.6875rem", color: "var(--text-muted)", fontFamily: "'JetBrains Mono', monospace" }}>All plans</span>
-                  </div>
-                </div>
-              ))}
+              {features.map(({ icon: FIcon, name, desc }, fi) => {
+                const slug = getFeatureSlug(name)
+                return (
+                  <Link
+                    key={name}
+                    href={`/products/${slug}`}
+                    className="reveal lift group"
+                    style={{
+                      background: mi % 2 === 0 ? "var(--surface)" : "var(--background)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "1rem",
+                      padding: "1.375rem 1.25rem",
+                      display: "flex", flexDirection: "column", gap: "0.75rem",
+                      transitionDelay: `${(fi % 4) * 60}ms`,
+                      textDecoration: "none",
+                      color: "inherit",
+                    }}
+                  >
+                    <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: colorMix, color }}>
+                      <FIcon size={17} />
+                    </div>
+                    <div>
+                      <p className="font-semibold mb-1 group-hover:text-primary transition-colors" style={{ fontSize: "0.9375rem" }}>{name}</p>
+                      <p style={{ fontSize: "0.8125rem", color: "var(--text-muted)", lineHeight: 1.65 }}>{desc}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-auto pt-2" style={{ borderTop: "1px solid var(--border)" }}>
+                      <CheckCircle2 size={12} style={{ color: "var(--primary)", flexShrink: 0 }} />
+                      <span className="flex items-center gap-1 hover:text-primary transition-colors" style={{ fontSize: "0.6875rem", color: "var(--text-muted)", fontFamily: "'JetBrains Mono', monospace" }}>
+                        View Details <ArrowRight size={10} className="group-hover:translate-x-1 transition-transform" />
+                      </span>
+                    </div>
+                  </Link>
+                )
+              })}
             </div>
 
           </div>
         </section>
       ))}
+
 
       {/* ── Compare table teaser ──────────────────────────────── */}
       <section style={{ padding: "5rem 0", background: "var(--surface)" }}>

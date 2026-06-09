@@ -16,37 +16,41 @@ const PLATFORM_COLS = [
   {
     heading: "Core HR",
     items: [
-      { icon: Users,           label: "Employee Directory",    href: "/products#core-hr" },
-      { icon: LayoutDashboard, label: "Organization Chart",    href: "/products#core-hr" },
-      { icon: FileText,        label: "Document Management",   href: "/products#core-hr" },
-      { icon: Zap,             label: "Asset Management",      href: "/products#core-hr" },
+      { icon: Users,           label: "Employee Directory",    href: "/products/employee-directory" },
+      { icon: LayoutDashboard, label: "Organization Chart",    href: "/products/org-chart" },
+      { icon: FileText,        label: "Document Management",   href: "/products/document-vault" },
+      { icon: Zap,             label: "Asset Management",      href: "/products/asset-management" },
+      { icon: Globe,           label: "Global Compliance",     href: "/products/global-compliance" },
     ],
   },
   {
     heading: "Time & Leave",
     items: [
-      { icon: Clock, label: "Attendance & QR Scan",  href: "/products#time-leave" },
-      { icon: Clock, label: "Leave Management",       href: "/products#time-leave" },
-      { icon: Clock, label: "Shift Scheduling",       href: "/products#time-leave" },
-      { icon: Clock, label: "Timesheets & Overtime",  href: "/products#time-leave" },
+      { icon: Clock, label: "Attendance & QR Scan",  href: "/products/attendance" },
+      { icon: Clock, label: "Leave Management",       href: "/products/leave-management" },
+      { icon: Clock, label: "Shift Scheduling",       href: "/products/shift-scheduling" },
+      { icon: Clock, label: "Timesheets & Overtime",  href: "/products/timesheets" },
     ],
   },
   {
     heading: "Payroll & Comp",
     items: [
-      { icon: FileText, label: "Automated Payroll",         href: "/products#payroll" },
-      { icon: FileText, label: "Expense Management",        href: "/products#payroll" },
-      { icon: FileText, label: "Benefits Administration",   href: "/products#payroll" },
-      { icon: FileText, label: "Leave Encashment",          href: "/products#payroll" },
+      { icon: FileText, label: "Automated Payroll",         href: "/products/payroll" },
+      { icon: FileText, label: "Expense Management",        href: "/products/expense-management" },
+      { icon: FileText, label: "Benefits Administration",   href: "/products/benefits" },
+      { icon: FileText, label: "Leave Encashment",          href: "/products/leave-encashment" },
     ],
   },
   {
     heading: "Talent & Recruitment",
     items: [
-      { icon: Target,    label: "Performance Reviews",  href: "/products#talent" },
-      { icon: Target,    label: "Goal & OKR Tracking",  href: "/products#talent" },
-      { icon: Briefcase, label: "Job Postings (ATS)",   href: "/products#recruitment" },
-      { icon: BarChart3, label: "HR Analytics",         href: "/products#analytics" },
+      { icon: Target,    label: "Performance Reviews",  href: "/products/performance-reviews" },
+      { icon: Target,    label: "Goal & OKR Tracking",  href: "/products/okr-tracking" },
+      { icon: TrendingUp,label: "Succession Planning",  href: "/products/succession-planning" },
+      { icon: Layers,    label: "Workforce Planning",   href: "/products/workforce-planning" },
+      { icon: Heart,     label: "Wellness & Engagement",href: "/products/wellness" },
+      { icon: Briefcase, label: "Job Postings (ATS)",   href: "/products/job-postings" },
+      { icon: BarChart3, label: "HR Analytics",         href: "/products/hr-analytics" },
     ],
   },
 ]
@@ -172,7 +176,7 @@ export default function PublicNavbar() {
             {/* Platform mega-menu */}
             <MegaMenu
               label="Platform"
-              active={pathname.startsWith("/products") || pathname.startsWith("/features")}
+              active={pathname.startsWith("/products")}
               mounted={mounted}
               delay={0}
             >
