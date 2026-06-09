@@ -8,8 +8,9 @@
 import type { Metadata } from "next"
 import { FEATURES_DATA } from "@/lib/features-data"
 
-const SITE_URL = "https://worksyncpro.com"
-const SITE_NAME = "WorkSyncPro"
+import { SITE_URL, SITE_NAME } from "@/lib/site-config"
+
+
 
 interface Props {
   params: Promise<{ slug: string }>

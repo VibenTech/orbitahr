@@ -5,8 +5,7 @@
 ──────────────────────────────────────────────────────────────────────────── */
 import type { MetadataRoute } from "next"
 import { ALL_FEATURE_SLUGS } from "@/lib/features-data"
-
-const SITE_URL = "https://worksyncpro.com"
+import { SITE_URL } from "@/lib/site-config"
 const NOW = new Date()
 
 export default function sitemap(): MetadataRoute.Sitemap {

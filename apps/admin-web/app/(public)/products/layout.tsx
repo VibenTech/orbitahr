@@ -6,7 +6,8 @@
 import type { Metadata } from "next"
 import { ALL_FEATURE_SLUGS, FEATURES_DATA } from "@/lib/features-data"
 
-const SITE_URL = "https://worksyncpro.com"
+import { SITE_URL } from "@/lib/site-config"
+
 
 export const metadata: Metadata = {
   title: "HR Platform Features — Complete HRMS Product Suite | WorkSyncPro",
