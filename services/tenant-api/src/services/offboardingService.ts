@@ -1,8 +1,10 @@
 import { PrismaClient, UserRole } from '@prisma/tenant-client';
 import type { ApiResponse } from '../types';
 import { NotificationService } from './notificationService';
+import { BenefitService } from './benefitService';
 
 const notificationService = new NotificationService();
+const benefitService = new BenefitService();
 
 /** Offboarding models exist at runtime; Prisma client typings in-repo may lag until `prisma generate`. */
 function db(prisma: PrismaClient) {
@@ -144,9 +146,12 @@ export class OffboardingService {
   }
 
   async updateStatus(id: string, status: string, prisma: PrismaClient): Promise<ApiResponse<any>> {
-    const exists = await db(prisma).offboardingProcess.findUnique({ where: { id }, select: { id: true } });
+    const exists = await db(prisma).offboardingProcess.findUnique({ where: { id }, select: { id: true, userId: true } });
     if (!exists) return { success: false, message: 'Not found' };
     const row = await db(prisma).offboardingProcess.update({ where: { id }, data: { status } });
+    if (status === 'COMPLETED') {
+      await benefitService.autoCreateCobraForTerminated(exists.userId, prisma);
+    }
     return { success: true, message: 'Status updated', data: row };
   }
 

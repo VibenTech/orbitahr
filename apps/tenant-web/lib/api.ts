@@ -2899,11 +2899,40 @@ class ApiClient {
     return this.request('/api/benefits/plans/me');
   }
 
-  async createBenefitPlan(body: { name: string; description?: string; type: string; isActive?: boolean }): Promise<ApiResponse<any>> {
+  async createBenefitPlan(body: {
+    name: string;
+    description?: string;
+    type: string;
+    isActive?: boolean;
+    carrier?: string;
+    deductible?: number;
+    copay?: number;
+    coinsurance?: number;
+    outOfPocketMax?: number;
+    employerContribution?: number;
+    employeeCost?: number;
+    coverageDetails?: any;
+  }): Promise<ApiResponse<any>> {
     return this.request('/api/benefits/plans', { method: 'POST', body: JSON.stringify(body) });
   }
 
-  async updateBenefitPlan(id: string, body: Partial<{ name: string; description: string; type: string; isActive: boolean }>): Promise<ApiResponse<any>> {
+  async updateBenefitPlan(
+    id: string,
+    body: Partial<{
+      name: string;
+      description: string;
+      type: string;
+      isActive: boolean;
+      carrier: string;
+      deductible: number;
+      copay: number;
+      coinsurance: number;
+      outOfPocketMax: number;
+      employerContribution: number;
+      employeeCost: number;
+      coverageDetails: any;
+    }>,
+  ): Promise<ApiResponse<any>> {
     return this.request(`/api/benefits/plans/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(body) });
   }
 
@@ -2911,13 +2940,82 @@ class ApiClient {
     return this.request(`/api/benefits/plans/${encodeURIComponent(id)}`, { method: 'DELETE' });
   }
 
-  async enrollBenefit(body: { planId: string; status: string; userId?: string }): Promise<ApiResponse<any>> {
+  async enrollBenefit(body: {
+    planId: string;
+    status: string;
+    userId?: string;
+    coverageLevel?: string;
+    contributionAmount?: number;
+    startDate?: string;
+    endDate?: string;
+    metadata?: any;
+  }): Promise<ApiResponse<any>> {
     return this.request('/api/benefits/enroll', { method: 'POST', body: JSON.stringify(body) });
   }
 
   async listBenefitEnrollments(userId?: string): Promise<ApiResponse<any>> {
     const q = userId ? `?userId=${encodeURIComponent(userId)}` : '';
     return this.request(`/api/benefits/enrollments${q}`);
+  }
+
+  async getActiveOpenEnrollment(): Promise<ApiResponse<any>> {
+    return this.request('/api/benefits/open-enrollment');
+  }
+
+  async createOpenEnrollment(body: {
+    name: string;
+    startDate: string;
+    endDate: string;
+    isActive?: boolean;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/benefits/open-enrollment', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async listCobraRecords(): Promise<ApiResponse<any>> {
+    return this.request('/api/benefits/cobra');
+  }
+
+  async updateCobraRecord(
+    id: string,
+    body: Partial<{
+      status: string;
+      premium: number;
+      coverageStart: string;
+      coverageEnd: string;
+      noticeSentAt: string;
+      electedAt: string;
+    }>,
+  ): Promise<ApiResponse<any>> {
+    return this.request(`/api/benefits/cobra/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(body) });
+  }
+
+  async listAcaReports(): Promise<ApiResponse<any>> {
+    return this.request('/api/benefits/aca');
+  }
+
+  async generateAcaReport(year: number): Promise<ApiResponse<any>> {
+    return this.request('/api/benefits/aca/generate', { method: 'POST', body: JSON.stringify({ year }) });
+  }
+
+  async listCarrierIntegrations(): Promise<ApiResponse<any>> {
+    return this.request('/api/benefits/carriers');
+  }
+
+  async createCarrierIntegration(body: {
+    carrierName: string;
+    planType: string;
+    apiKey?: string;
+    syncInterval: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/benefits/carriers', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async syncCarrier(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/benefits/carriers/${encodeURIComponent(id)}/sync`, { method: 'POST' });
+  }
+
+  async getCostAnalytics(): Promise<ApiResponse<any>> {
+    return this.request('/api/benefits/analytics/cost');
   }
 }
 

@@ -283,6 +283,10 @@ enum BenefitType {
   VISION
   PENSION
   LIFE_INSURANCE
+  HSA
+  FSA
+  RETIREMENT_401K
+  COBRA
   OTHER
 }
 
@@ -1776,31 +1780,110 @@ model ExitInterview {
 }
 
 model BenefitPlan {
-  id          String              @id @default(uuid())
-  name        String
-  description String?             @db.Text
-  type        BenefitType
-  isActive    Boolean             @default(true) @map("is_active")
-  createdAt   DateTime            @default(now()) @map("created_at")
-  updatedAt   DateTime            @updatedAt @map("updated_at")
-  enrollments BenefitEnrollment[]
+  id                   String              @id @default(uuid())
+  name                 String
+  description          String?             @db.Text
+  type                 BenefitType
+  carrier              String?
+  deductible           Decimal?            @db.Decimal(10, 2)
+  copay                Decimal?            @db.Decimal(10, 2)
+  coinsurance          Float?
+  outOfPocketMax       Decimal?            @db.Decimal(10, 2)
+  employerContribution Decimal?            @db.Decimal(10, 2)
+  employeeCost         Decimal?            @db.Decimal(10, 2)
+  coverageDetails      Json?
+  isActive             Boolean             @default(true) @map("is_active")
+  createdAt            DateTime            @default(now()) @map("created_at")
+  updatedAt            DateTime            @updatedAt @map("updated_at")
+  enrollments          BenefitEnrollment[]
 
   @@map("benefit_plans")
 }
 
 model BenefitEnrollment {
-  id         String           @id @default(uuid())
-  userId     String           @map("user_id")
-  planId     String           @map("plan_id")
-  enrolledAt DateTime         @default(now()) @map("enrolled_at")
-  status     EnrollmentStatus @default(PENDING)
-  updatedAt  DateTime         @updatedAt @map("updated_at")
-  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  plan       BenefitPlan      @relation(fields: [planId], references: [id], onDelete: Cascade)
+  id                 String           @id @default(uuid())
+  userId             String           @map("user_id")
+  planId             String           @map("plan_id")
+  coverageLevel      String?          @map("coverage_level")
+  contributionAmount Decimal?         @db.Decimal(10, 2) @map("contribution_amount")
+  startDate          DateTime?        @map("start_date")
+  endDate            DateTime?        @map("end_date")
+  metadata           Json?
+  enrolledAt         DateTime         @default(now()) @map("enrolled_at")
+  status             EnrollmentStatus @default(PENDING)
+  updatedAt          DateTime         @updatedAt @map("updated_at")
+  user               User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan               BenefitPlan      @relation(fields: [planId], references: [id], onDelete: Cascade)
 
   @@unique([userId, planId])
   @@index([userId])
   @@map("benefit_enrollments")
+}
+
+model OpenEnrollmentPeriod {
+  id        String   @id @default(uuid())
+  name      String
+  startDate DateTime @map("start_date")
+  endDate   DateTime @map("end_date")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("open_enrollment_periods")
+}
+
+model CobraRecord {
+  id            String    @id @default(uuid())
+  userId        String    @map("user_id")
+  status        String    @default("PENDING") // PENDING, ELECTED, WAIVED, EXPIRED
+  premium       Decimal   @db.Decimal(10, 2)
+  coverageStart DateTime? @map("coverage_start")
+  coverageEnd   DateTime? @map("coverage_end")
+  noticeSentAt  DateTime? @map("notice_sent_at")
+  electedAt     DateTime? @map("elected_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@map("cobra_records")
+}
+
+model AcaReport {
+  id          String    @id @default(uuid())
+  year        Int       @unique
+  status      String    @default("DRAFT") // DRAFT, GENERATED, FILED
+  submittedAt DateTime? @map("submitted_at")
+  formData    Json      @map("form_data")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@map("aca_reports")
+}
+
+model CarrierIntegration {
+  id           String           @id @default(uuid())
+  carrierName  String           @map("carrier_name")
+  planType     BenefitType      @map("plan_type")
+  apiKey       String?          @map("api_key")
+  syncInterval String           @default("DAILY") @map("sync_interval")
+  lastSyncAt   DateTime?        @map("last_sync_at")
+  status       String           @default("ACTIVE")
+  syncLogs     CarrierSyncLog[]
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+
+  @@map("carrier_integrations")
+}
+
+model CarrierSyncLog {
+  id            String             @id @default(uuid())
+  integrationId String             @map("integration_id")
+  status        String             // SUCCESS, FAILED
+  recordsSynced Int                @default(0) @map("records_synced")
+  errorMessage  String?            @db.Text @map("error_message")
+  createdAt     DateTime           @default(now()) @map("created_at")
+  integration   CarrierIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@map("carrier_sync_logs")
 }
 
 model Recognition {

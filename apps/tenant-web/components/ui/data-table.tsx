@@ -90,7 +90,7 @@ export function DataTable<TData, TValue>({
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
   const [globalFilter, setGlobalFilter] = useState("")
-  const [rowsPerPage, setRowsPerPage] = useState(pageSize)
+  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize })
 
   const table = useReactTable({
     data,
@@ -103,12 +103,13 @@ export function DataTable<TData, TValue>({
     getFilteredRowModel: getFilteredRowModel(),
     onColumnVisibilityChange: setColumnVisibility,
     onGlobalFilterChange: setGlobalFilter,
+    onPaginationChange: setPagination,
     state: {
       sorting,
       columnFilters,
       columnVisibility,
       globalFilter,
-      pagination: { pageIndex: 0, pageSize: rowsPerPage },
+      pagination,
     },
     autoResetPageIndex: true,
   })
@@ -177,7 +178,7 @@ export function DataTable<TData, TValue>({
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              Array.from({ length: rowsPerPage }).map((_, i) => (
+              Array.from({ length: pagination.pageSize }).map((_, i) => (
                 <TableRow key={i}>
                   {columns.map((_, j) => (
                     <TableCell key={j}>
@@ -221,11 +222,8 @@ export function DataTable<TData, TValue>({
           <div className="flex items-center gap-1.5 text-xs">
             <span className="text-muted-foreground">Rows per page</span>
             <Select
-              value={`${rowsPerPage}`}
-              onValueChange={(v) => {
-                setRowsPerPage(Number(v))
-                table.setPageSize(Number(v))
-              }}
+              value={`${pagination.pageSize}`}
+              onValueChange={(v) => table.setPageSize(Number(v))}
             >
               <SelectTrigger className="h-7 w-16 text-xs">
                 <SelectValue />
