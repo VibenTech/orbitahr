@@ -1778,6 +1778,14 @@ body {
   transform: perspective(800px) rotateY(3deg) translateY(-3px) !important;
 }
 
+/* Pricing comparison table row hover - avoiding client-side event handlers */
+.pricing-row-hover {
+  transition: background 0.15s ease-in-out !important;
+}
+.pricing-row-hover:hover {
+  background: var(--surface) !important;
+}
+
 /* ─── Stat card polish ─────────────────────────────────── */
 .admin-stat-card { transition: border-color 0.25s, box-shadow 0.25s, transform 0.25s var(--ease-spring); position: relative; overflow: hidden; }
 .admin-stat-card::after {

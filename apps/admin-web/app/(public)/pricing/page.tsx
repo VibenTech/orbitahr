@@ -1,7 +1,8 @@
 import React from "react"
 import Link from "next/link"
 import { ArrowRight, Check, Minus, ChevronDown, Shield, RefreshCw, Award, Users, Star, Zap, TrendingUp, Lock, Globe, HeadphonesIcon, Building2, ChevronRight } from "lucide-react"
-import { PricingCalculator, plans } from "@/components/pricing-calculator"
+import { PricingCalculator } from "@/components/pricing-calculator"
+import { plans } from "@/lib/pricing-data"
 import { FaqAccordion } from "@/components/faq-accordion"
 
 const featureRows = [
@@ -155,10 +156,7 @@ export default function PricingPage() {
                       </td>
                     </tr>
                     {features.map(({ name, s, p, e }, fi) => (
-                      <tr key={fi} className="reveal" style={{ borderBottom:"1px solid var(--border)",transition:"background 0.15s" }}
-                        onMouseEnter={ev => { (ev.currentTarget as HTMLElement).style.background="var(--surface)" }}
-                        onMouseLeave={ev => { (ev.currentTarget as HTMLElement).style.background="" }}
-                      >
+                      <tr key={fi} className="reveal pricing-row-hover" style={{ borderBottom:"1px solid var(--border)" }}>
                         <td style={{ padding:"0.875rem 0",fontSize:"0.9rem",color:"var(--text-muted)" }}>{name}</td>
                         <td style={{ textAlign:"center",padding:"0.875rem" }}><CellValue val={s} /></td>
                         <td style={{ textAlign:"center",padding:"0.875rem" }}><CellValue val={p} /></td>
@@ -276,30 +274,14 @@ export default function PricingPage() {
             <div style={{ position:"relative",zIndex:1,display:"flex",flexDirection:"column",gap:"0.75rem",minWidth:"220px" }}>
               <Link
                 href="/contact?plan=enterprise"
-                style={{
-                  display:"inline-flex",alignItems:"center",justifyContent:"center",gap:"0.5rem",
-                  padding:"0.9375rem 1.75rem",borderRadius:"0.625rem",
-                  background:"linear-gradient(135deg, var(--primary), var(--accent-secondary, var(--primary-hover)))",
-                  color:"#ffffff",fontWeight:600,fontSize:"0.9375rem",textDecoration:"none",
-                  boxShadow:"0 8px 24px -6px var(--primary-glow)",
-                  transition:"all 0.25s var(--ease-spring)",
-                }}
-                onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.transform="translateY(-2px)"; el.style.boxShadow="0 14px 32px -6px var(--primary-glow)" }}
-                onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.transform=""; el.style.boxShadow="0 8px 24px -6px var(--primary-glow)" }}
+                className="btn-primary flex justify-center w-full"
               >
                 Contact sales <ChevronRight size={15} />
               </Link>
               <Link
                 href="/demo"
-                style={{
-                  display:"inline-flex",alignItems:"center",justifyContent:"center",gap:"0.5rem",
-                  padding:"0.9375rem 1.75rem",borderRadius:"0.625rem",
-                  background:"transparent",border:"1px solid color-mix(in srgb, var(--primary) 35%, transparent)",
-                  color:"var(--primary)",fontWeight:600,fontSize:"0.9375rem",textDecoration:"none",
-                  transition:"all 0.25s var(--ease-spring)",
-                }}
-                onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.background="color-mix(in srgb, var(--primary) 8%, transparent)" }}
-                onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.background="transparent" }}
+                className="btn-ghost flex justify-center w-full"
+                style={{ color: "var(--primary)", borderColor: "color-mix(in srgb, var(--primary) 35%, transparent)" }}
               >
                 Book a demo <ArrowRight size={15} />
               </Link>

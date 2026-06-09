@@ -4,41 +4,7 @@ import React, { useState } from "react"
 import Link from "next/link"
 import { ArrowRight, Check, Users, Star, Zap, Shield, TrendingUp } from "lucide-react"
 
-export const plans = [
-  {
-    name: "Starter",
-    tag: "For small teams",
-    perMo: 9,
-    perAnnualMo: 7,
-    maxSeats: 50,
-    features: ["Core HR & employee profiles", "Basic attendance tracking", "Standard payroll (1 country)", "Email support", "50GB document storage"],
-    cta: "Book a demo",
-    href: "/demo",
-    featured: false,
-  },
-  {
-    name: "Professional",
-    tag: "Most popular",
-    perMo: 25,
-    perAnnualMo: 20,
-    maxSeats: 500,
-    features: ["Everything in Starter", "Advanced payroll (10 countries)", "GPS & biometric attendance", "AI-powered insights", "Priority support & 99.9% SLA", "Slack & Teams integrations"],
-    cta: "Book a demo",
-    href: "/demo",
-    featured: true,
-  },
-  {
-    name: "Enterprise",
-    tag: "For large orgs",
-    perMo: null,
-    perAnnualMo: null,
-    maxSeats: Infinity,
-    features: ["Everything in Professional", "Unlimited employees", "Multi-currency payroll (50+)", "SSO (SAML/OIDC) + audit logs", "Dedicated CSM & onboarding", "Custom integrations & SLAs"],
-    cta: "Contact sales",
-    href: "/contact",
-    featured: false,
-  },
-]
+import { plans } from "@/lib/pricing-data"
 
 export function PricingCalculator() {
   const [annual, setAnnual] = useState(false)
