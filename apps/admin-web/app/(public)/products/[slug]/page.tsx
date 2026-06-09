@@ -1,66 +1,41 @@
 "use client"
 
-import { useParams, useRouter } from "next/navigation"
+import { useParams } from "next/navigation"
 import Link from "next/link"
+import { useEffect } from "react"
 import {
-  Activity, ArrowRight, Award, BarChart3, Briefcase, Calendar,
-  Check, CheckCircle2, Clock, CreditCard, FileText, Globe, LayoutDashboard,
-  LogOut, Megaphone, MessageSquare, Scan, Settings, Shield, Star,
-  Target, TrendingUp, UserPlus, Users, Zap, Heart, Layers, Network, Lock, ShieldAlert, Cpu
+  Activity, ArrowLeft, ArrowRight, Award, BarChart3, Briefcase, Calendar,
+  CheckCircle2, Clock, CreditCard, FileText, Globe, LayoutDashboard,
+  LogOut, Megaphone, MessageSquare, Scan, Settings, Shield,
+  Target, TrendingUp, UserPlus, Users, Zap, Heart, Layers,
+  Network, Lock, ShieldAlert, Cpu, Star,
 } from "lucide-react"
 
-// Inline styling helpers for Card components to keep page dependency-free
-function Card({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div className={`rounded-xl border border-slate-800 bg-slate-900 text-slate-100 shadow ${className || ""}`} {...props}>
-      {children}
-    </div>
-  )
+/* ─── scroll reveal ─────────────────────────────────────────── */
+function useScrollReveal() {
+  useEffect(() => {
+    const els = document.querySelectorAll(".reveal, .reveal-scale")
+    const io = new IntersectionObserver(
+      entries => entries.forEach(e => {
+        if (e.isIntersecting) { e.target.classList.add("visible"); io.unobserve(e.target) }
+      }),
+      { threshold: 0.08 }
+    )
+    els.forEach(el => io.observe(el))
+    return () => io.disconnect()
+  }, [])
 }
 
-// Inline styling helpers for CardHeader
-function CardHeader({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div className={`flex flex-col space-y-1.5 p-6 ${className || ""}`} {...props}>
-      {children}
-    </div>
-  )
-}
-
-// Inline styling helpers for CardTitle
-function CardTitle({ className, children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
-  return (
-    <h3 className={`font-semibold leading-none tracking-tight text-white ${className || ""}`} {...props}>
-      {children}
-    </h3>
-  )
-}
-
-// Inline styling helpers for CardDescription
-function CardDescription({ className, children, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return (
-    <p className={`text-sm text-slate-400 ${className || ""}`} {...props}>
-      {children}
-    </p>
-  )
-}
-
-// Inline styling helpers for CardContent
-function CardContent({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div className={`p-6 pt-0 ${className || ""}`} {...props}>
-      {children}
-    </div>
-  )
-}
-
-// Icon mapping helper
-const ICON_MAP: Record<string, any> = {
+/* ─── icon map ──────────────────────────────────────────────── */
+const ICON_MAP: Record<string, React.ElementType> = {
   Users, Clock, FileText, Target, Briefcase, BarChart3,
   LayoutDashboard, Globe, Zap, Settings, Shield, Award,
   CreditCard, Activity, Calendar, LogOut, MessageSquare, Megaphone,
-  TrendingUp, Layers, Scan, UserPlus, Heart, Network, Lock, ShieldAlert, Cpu
+  TrendingUp, Layers, Scan, UserPlus, Heart, Network, Lock, ShieldAlert, Cpu,
 }
+
+/* ─── types ─────────────────────────────────────────────────── */
+type MockupType = "directory" | "chart" | "vault" | "devices" | "attendance" | "payroll" | "reviews" | "sandbox" | "matrix" | "default"
 
 interface FeatureDetails {
   title: string
@@ -69,11 +44,12 @@ interface FeatureDetails {
   description: string
   highlights: { name: string; desc: string }[]
   roi: { label: string; value: string }
-  gradient: string
   iconName: string
-  mockupType: "directory" | "chart" | "vault" | "devices" | "attendance" | "payroll" | "reviews" | "sandbox" | "matrix" | "default"
+  mockupType: MockupType
+  stats: { label: string; value: string }[]
 }
 
+/* ─── data ──────────────────────────────────────────────────── */
 const FEATURES_DATA: Record<string, FeatureDetails> = {
   "employee-directory": {
     title: "Employee Directory",
@@ -83,12 +59,12 @@ const FEATURES_DATA: Record<string, FeatureDetails> = {
     highlights: [
       { name: "Rich Custom Fields", desc: "Add any data point needed for local compliance or company structure." },
       { name: "Time-Travel Audits", desc: "Review complete job histories and historical profiles with exact dates." },
-      { name: "Smart Search", desc: "Instant matching by name, skill, role, or department." }
+      { name: "Smart Search", desc: "Instant matching by name, skill, role, or department." },
     ],
     roi: { label: "Data retrieval speedup", value: "95%" },
-    gradient: "from-blue-600 via-indigo-600 to-purple-600",
+    stats: [{ label: "Avg search time", value: "<0.5s" }, { label: "Custom fields", value: "Unlimited" }, { label: "Data export", value: "CSV / JSON" }],
     iconName: "Users",
-    mockupType: "directory"
+    mockupType: "directory",
   },
   "org-chart": {
     title: "Organization Chart",
@@ -98,27 +74,27 @@ const FEATURES_DATA: Record<string, FeatureDetails> = {
     highlights: [
       { name: "Interactive Pan & Zoom", desc: "Navigate deep team structures and departmental subdivisions smoothly." },
       { name: "Export & Share", desc: "Download high-res snapshots for internal design reviews." },
-      { name: "Instant Updates", desc: "No manual drawing tools required. Reflects changes in real-time." }
+      { name: "Instant Updates", desc: "No manual drawing tools required. Reflects changes in real-time." },
     ],
     roi: { label: "Org mapping overhead", value: "Zero" },
-    gradient: "from-indigo-600 via-purple-600 to-pink-600",
+    stats: [{ label: "Levels supported", value: "Unlimited" }, { label: "Update latency", value: "Real-time" }, { label: "Export formats", value: "PNG / PDF" }],
     iconName: "LayoutDashboard",
-    mockupType: "chart"
+    mockupType: "chart",
   },
   "document-vault": {
     title: "Document Vault",
     category: "Core HR",
-    headline: "Secure, encrypted workforce files storage",
+    headline: "Secure, encrypted workforce file storage",
     description: "Store contracts, NDAs, health declarations, and legal policies. Full compliance-ready document vault with digital sign-offs and expiry warnings.",
     highlights: [
       { name: "Role-Based Access", desc: "Fine-grained permission rings secure sensitive pay documents." },
       { name: "E-Signatures", desc: "Request digital signatures for policies and onboarding booklets." },
-      { name: "Expiry Reminders", desc: "Get notifications before certifications or compliance docs expire." }
+      { name: "Expiry Reminders", desc: "Get notifications before certifications or compliance docs expire." },
     ],
     roi: { label: "Filing speed improvement", value: "80%" },
-    gradient: "from-purple-600 via-pink-600 to-rose-600",
+    stats: [{ label: "Encryption", value: "AES-256" }, { label: "Signature types", value: "3 methods" }, { label: "Storage", value: "Unlimited" }],
     iconName: "FileText",
-    mockupType: "vault"
+    mockupType: "vault",
   },
   "asset-management": {
     title: "Asset Management",
@@ -128,12 +104,12 @@ const FEATURES_DATA: Record<string, FeatureDetails> = {
     highlights: [
       { name: "Auto-Generated Tags", desc: "Unique tags like AST-00001 track device custody records." },
       { name: "Acknowledge Alerts", desc: "Prompt employees to acknowledge receipt of laptops upon delivery." },
-      { name: "Return Checklists", desc: "De-provision and return hardware cleanly during exit offboarding." }
+      { name: "Return Checklists", desc: "De-provision and return hardware cleanly during exit offboarding." },
     ],
     roi: { label: "Unreturned hardware loss", value: "0%" },
-    gradient: "from-pink-600 via-rose-600 to-orange-600",
+    stats: [{ label: "Asset types", value: "Unlimited" }, { label: "Audit trail", value: "Immutable" }, { label: "Condition states", value: "6 stages" }],
     iconName: "Zap",
-    mockupType: "devices"
+    mockupType: "devices",
   },
   "global-compliance": {
     title: "Global Compliance & Visas",
@@ -143,12 +119,12 @@ const FEATURES_DATA: Record<string, FeatureDetails> = {
     highlights: [
       { name: "90-Day Visa Warning", desc: "Warns HR admins and employees before work authorization documents expire." },
       { name: "GDPR Right to Be Forgotten", desc: "Scrubs personal data automatically while maintaining relational business history." },
-      { name: "Statutory Checklists", desc: "Pre-seeds tax and labor checklists for the US, UK, Germany, and France." }
+      { name: "Statutory Checklists", desc: "Pre-seeds tax and labor checklists for the US, UK, Germany, and France." },
     ],
     roi: { label: "Compliance audit rating", value: "100%" },
-    gradient: "from-violet-600 via-indigo-700 to-blue-900",
+    stats: [{ label: "Countries covered", value: "50+" }, { label: "GDPR requests", value: "Auto-handled" }, { label: "Visa alert lead time", value: "90 days" }],
     iconName: "Globe",
-    mockupType: "default"
+    mockupType: "default",
   },
   "attendance": {
     title: "Attendance & QR Scan",
@@ -158,12 +134,12 @@ const FEATURES_DATA: Record<string, FeatureDetails> = {
     highlights: [
       { name: "Geofenced Boundaries", desc: "Enforce check-ins only when employees are inside the physical workplace." },
       { name: "Contactless QR Check-In", desc: "Set up tablet kiosks at office doors for fast QR entries." },
-      { name: "Live Roster View", desc: "See who is currently clocked in, late, or absent from the live dashboard." }
+      { name: "Live Roster View", desc: "See who is currently clocked in, late, or absent from the live dashboard." },
     ],
     roi: { label: "Timecard fraud reduction", value: "99%" },
-    gradient: "from-blue-500 via-teal-500 to-emerald-500",
+    stats: [{ label: "Clock-in methods", value: "GPS, QR, Bio" }, { label: "Accuracy", value: "±5 meters" }, { label: "Reporting", value: "Real-time" }],
     iconName: "Clock",
-    mockupType: "attendance"
+    mockupType: "attendance",
   },
   "leave-management": {
     title: "Leave Management",
@@ -173,12 +149,12 @@ const FEATURES_DATA: Record<string, FeatureDetails> = {
     highlights: [
       { name: "Custom Policy Accruals", desc: "Configure complex monthly or annual accrual caps dynamically." },
       { name: "Leave Calendar Sync", desc: "Synchronizes leave requests with Google Calendar and Outlook." },
-      { name: "Manager Approval Chains", desc: "Requests are auto-routed to managers based on company reporting structure." }
+      { name: "Manager Approval Chains", desc: "Requests are auto-routed to managers based on company reporting structure." },
     ],
     roi: { label: "Admin time saved", value: "12h/mo" },
-    gradient: "from-teal-500 via-emerald-500 to-green-500",
+    stats: [{ label: "Leave types", value: "Unlimited" }, { label: "Calendar sync", value: "Google, Outlook" }, { label: "Approval layers", value: "Multi-tier" }],
     iconName: "Calendar",
-    mockupType: "default"
+    mockupType: "default",
   },
   "shift-scheduling": {
     title: "Shift Scheduling",
@@ -188,12 +164,12 @@ const FEATURES_DATA: Record<string, FeatureDetails> = {
     highlights: [
       { name: "Drag-and-Drop Editor", desc: "Build weekly shift grids and assign roles in seconds." },
       { name: "Conflict Flags", desc: "Get warned if a scheduling violation or budget limit occurs." },
-      { name: "SMS & Email Notifications", desc: "Notify staff of schedule changes with one click." }
+      { name: "SMS & Email Notifications", desc: "Notify staff of schedule changes with one click." },
     ],
     roi: { label: "Shift coverage efficiency", value: "+30%" },
-    gradient: "from-emerald-500 via-green-500 to-lime-500",
+    stats: [{ label: "Roster view", value: "Daily / Weekly" }, { label: "Conflict detection", value: "Real-time" }, { label: "Notifications", value: "SMS + Email" }],
     iconName: "Clock",
-    mockupType: "default"
+    mockupType: "default",
   },
   "timesheets": {
     title: "Timesheets & Overtime",
@@ -203,12 +179,12 @@ const FEATURES_DATA: Record<string, FeatureDetails> = {
     highlights: [
       { name: "Project Hour Mapping", desc: "Distribute hours worked across projects and tasks." },
       { name: "Automatic OT Math", desc: "Calculates standard, 1.5x, or double overtime rates based on regional guidelines." },
-      { name: "Payroll Export", desc: "Directly syncs timesheet calculations to payroll runs." }
+      { name: "Payroll Export", desc: "Directly syncs timesheet calculations to payroll runs." },
     ],
     roi: { label: "Billing error reduction", value: "85%" },
-    gradient: "from-green-500 via-lime-500 to-yellow-500",
+    stats: [{ label: "OT rules", value: "Configurable" }, { label: "Export formats", value: "Payroll sync" }, { label: "Approval", value: "1-click" }],
     iconName: "FileText",
-    mockupType: "default"
+    mockupType: "default",
   },
   "payroll": {
     title: "Automated Payroll",
@@ -218,12 +194,12 @@ const FEATURES_DATA: Record<string, FeatureDetails> = {
     highlights: [
       { name: "One-Click Processing", desc: "Calculate, audit, and finalize payroll runs in under 3 minutes." },
       { name: "Unified Allowances", desc: "Handle housing, travel, and custom allowances cleanly." },
-      { name: "Automatic Payslip Delivery", desc: "Delivers branded, itemized payslips to employee vaults." }
+      { name: "Automatic Payslip Delivery", desc: "Delivers branded, itemized payslips to employee vaults." },
     ],
     roi: { label: "Payroll processing speedup", value: "10x" },
-    gradient: "from-orange-500 via-amber-500 to-yellow-500",
+    stats: [{ label: "Run time", value: "<3 min" }, { label: "Currencies", value: "Multi" }, { label: "Tax profiles", value: "50+ countries" }],
     iconName: "CreditCard",
-    mockupType: "payroll"
+    mockupType: "payroll",
   },
   "expense-management": {
     title: "Expense Management",
@@ -233,12 +209,12 @@ const FEATURES_DATA: Record<string, FeatureDetails> = {
     highlights: [
       { name: "OCR Receipt Scanning", desc: "Auto-extracts merchant, amount, date, and category in seconds." },
       { name: "Policy Checks", desc: "Flags items that violate company policy caps automatically." },
-      { name: "Corporate Card Sync", desc: "Imports transactions directly to speed up reconciliation." }
+      { name: "Corporate Card Sync", desc: "Imports transactions directly to speed up reconciliation." },
     ],
     roi: { label: "Reconciliation speedup", value: "70%" },
-    gradient: "from-amber-500 via-red-500 to-pink-500",
+    stats: [{ label: "OCR accuracy", value: ">97%" }, { label: "Policy rules", value: "Unlimited" }, { label: "Card sync", value: "Visa, Amex, MC" }],
     iconName: "FileText",
-    mockupType: "default"
+    mockupType: "default",
   },
   "benefits": {
     title: "Benefits Administration",
@@ -248,12 +224,12 @@ const FEATURES_DATA: Record<string, FeatureDetails> = {
     highlights: [
       { name: "Comparison Grid", desc: "Let employees review premiums and deductibles side-by-side." },
       { name: "Pension Calculator", desc: "Pre-calculate employee contribution matches dynamically." },
-      { name: "COBRA Workflow", desc: "Triggers statutory COBRA coverage alerts automatically upon offboarding." }
+      { name: "COBRA Workflow", desc: "Triggers statutory COBRA coverage alerts automatically upon offboarding." },
     ],
     roi: { label: "COBRA violation risk", value: "0%" },
-    gradient: "from-pink-500 via-purple-600 to-indigo-650",
+    stats: [{ label: "Benefit types", value: "Medical, Pension+" }, { label: "COBRA auto-trigger", value: "On exit" }, { label: "Plan comparison", value: "Side-by-side" }],
     iconName: "Award",
-    mockupType: "default"
+    mockupType: "default",
   },
   "leave-encashment": {
     title: "Leave Encashment",
@@ -263,12 +239,12 @@ const FEATURES_DATA: Record<string, FeatureDetails> = {
     highlights: [
       { name: "Automatic Balances Check", desc: "Queries live leave ledgers to compute outstanding days." },
       { name: "Custom Rate Modifiers", desc: "Apply company or local standard rate ratios to balances." },
-      { name: "Exit Finalization Sync", desc: "Integrates with offboarding to bundle cash-outs with final pay." }
+      { name: "Exit Finalization Sync", desc: "Integrates with offboarding to bundle cash-outs with final pay." },
     ],
-    roi: { label: "Payout calculation math errors", value: "Zero" },
-    gradient: "from-purple-650 via-indigo-600 to-blue-500",
+    roi: { label: "Payout calculation errors", value: "Zero" },
+    stats: [{ label: "Calculation basis", value: "Daily rate" }, { label: "Compliance", value: "Local laws" }, { label: "Payroll sync", value: "Auto" }],
     iconName: "CreditCard",
-    mockupType: "default"
+    mockupType: "default",
   },
   "performance-reviews": {
     title: "Performance Reviews",
@@ -278,12 +254,12 @@ const FEATURES_DATA: Record<string, FeatureDetails> = {
     highlights: [
       { name: "360° Appraisals", desc: "Incorporate peer feedback, self-reviews, and manager ratings." },
       { name: "Goal Cascading", desc: "Link corporate OKRs directly to team and individual targets." },
-      { name: "9-Box Sync", desc: "Ratings sync automatically to Succession Planning matrices." }
+      { name: "9-Box Sync", desc: "Ratings sync automatically to Succession Planning matrices." },
     ],
     roi: { label: "Review completion rate", value: "98%" },
-    gradient: "from-indigo-600 via-purple-600 to-pink-600",
+    stats: [{ label: "Review types", value: "360°, Self, Mgr" }, { label: "Cycle frequency", value: "Configurable" }, { label: "OKR alignment", value: "Cascading" }],
     iconName: "Target",
-    mockupType: "reviews"
+    mockupType: "reviews",
   },
   "okr-tracking": {
     title: "Goal & OKR Tracking",
@@ -293,12 +269,12 @@ const FEATURES_DATA: Record<string, FeatureDetails> = {
     highlights: [
       { name: "Key Results Metrics", desc: "Track progress using percentages, currency values, or numerical targets." },
       { name: "Goal Alignments Map", desc: "Visualize how every personal goal supports overall company objectives." },
-      { name: "Automatic Reminders", desc: "Prompts staff to update target progress regularly." }
+      { name: "Automatic Reminders", desc: "Prompts staff to update target progress regularly." },
     ],
     roi: { label: "Goal alignment success", value: "+45%" },
-    gradient: "from-purple-600 via-pink-600 to-rose-600",
+    stats: [{ label: "Metric types", value: "%, $, Count" }, { label: "Check-in cadence", value: "Weekly" }, { label: "Visibility", value: "Company-wide" }],
     iconName: "Target",
-    mockupType: "default"
+    mockupType: "default",
   },
   "succession-planning": {
     title: "Succession Planning",
@@ -308,12 +284,12 @@ const FEATURES_DATA: Record<string, FeatureDetails> = {
     highlights: [
       { name: "9-Box Talent Matrix", desc: "Visualize performance vs potential to classify high-potential stars." },
       { name: "Critical Role Tracking", desc: "Identify key roles lacking readiness-flagged successors." },
-      { name: "Development Milestones", desc: "Build paths (mentorships, training) to get candidates ready." }
+      { name: "Development Milestones", desc: "Build paths (mentorships, training) to get candidates ready." },
     ],
     roi: { label: "Vacant role backup coverage", value: "100%" },
-    gradient: "from-pink-600 via-purple-600 to-indigo-800",
+    stats: [{ label: "Matrix view", value: "9-box" }, { label: "Readiness levels", value: "5 stages" }, { label: "Pipeline depth", value: "Unlimited" }],
     iconName: "TrendingUp",
-    mockupType: "matrix"
+    mockupType: "matrix",
   },
   "workforce-planning": {
     title: "Workforce Planning",
@@ -323,12 +299,12 @@ const FEATURES_DATA: Record<string, FeatureDetails> = {
     highlights: [
       { name: "Sandbox Org Designer", desc: "Draft org restructures in sandboxes and merge to production in one click." },
       { name: "Budget Warning Limits", desc: "See real-time budget warnings when sandbox structures exceed limits." },
-      { name: "Collaboration Network Maps", desc: "Identify isolated teams using interaction mapping." }
+      { name: "Collaboration Network Maps", desc: "Identify isolated teams using interaction mapping." },
     ],
     roi: { label: "Budget planning errors", value: "Zero" },
-    gradient: "from-indigo-650 via-blue-600 to-teal-500",
+    stats: [{ label: "Scenarios", value: "Unlimited" }, { label: "Budget alerts", value: "Real-time" }, { label: "Merge to prod", value: "1-click" }],
     iconName: "Layers",
-    mockupType: "sandbox"
+    mockupType: "sandbox",
   },
   "wellness": {
     title: "Wellness & Engagement",
@@ -338,12 +314,12 @@ const FEATURES_DATA: Record<string, FeatureDetails> = {
     highlights: [
       { name: "Fitness Challenges", desc: "Run step or health initiatives with interactive leaderboards." },
       { name: "Engagement Analytics", desc: "Tracks eNPS, pulse surveys, and engagement indicators." },
-      { name: "counseling Directories", desc: "Provides counseling, mental wellness, and health directories." }
+      { name: "Counseling Directories", desc: "Provides counseling, mental wellness, and health directories." },
     ],
     roi: { label: "Absenteeism reduction", value: "-25%" },
-    gradient: "from-teal-500 via-cyan-500 to-blue-600",
+    stats: [{ label: "Survey types", value: "eNPS, Pulse" }, { label: "Challenge types", value: "10+ templates" }, { label: "Anonymity", value: "Guaranteed" }],
     iconName: "Heart",
-    mockupType: "default"
+    mockupType: "default",
   },
   "job-postings": {
     title: "Job Postings (ATS)",
@@ -353,343 +329,629 @@ const FEATURES_DATA: Record<string, FeatureDetails> = {
     highlights: [
       { name: "Kanban Pipeline", desc: "Drag applicants across custom stages from review to hired." },
       { name: "Branded Careers Site", desc: "Publish open roles to your website in one click." },
-      { name: "Interview Scheduler", desc: "Allows candidates to book slots based on interviewer availability." }
+      { name: "Interview Scheduler", desc: "Allows candidates to book slots based on interviewer availability." },
     ],
     roi: { label: "Time-to-hire reduction", value: "35%" },
-    gradient: "from-blue-600 via-indigo-600 to-purple-600",
+    stats: [{ label: "Pipeline stages", value: "Customizable" }, { label: "Calendar sync", value: "Google, Outlook" }, { label: "Job boards", value: "Multi-post" }],
     iconName: "Briefcase",
-    mockupType: "default"
+    mockupType: "default",
   },
   "hr-analytics": {
     title: "HR Analytics",
-    category: "Talent & Performance",
+    category: "Analytics & Admin",
     headline: "Insights to drive workforce decisions",
     description: "Turn employee, payroll, and timesheet data into interactive metrics. Build custom reports, analyze turnover rates, and review audit logs.",
     highlights: [
       { name: "Pre-Built Dashboards", desc: "Analyze metrics like headcount growth, retention, and average salary." },
       { name: "Custom Report Builder", desc: "Select columns and filters to export target reports." },
-      { name: "Immutable Audit Log", desc: "Log system actions to meet compliance audit requirements." }
+      { name: "Immutable Audit Log", desc: "Log system actions to meet compliance audit requirements." },
     ],
     roi: { label: "Report prep time saved", value: "90%" },
-    gradient: "from-purple-650 via-pink-650 to-rose-650",
+    stats: [{ label: "Built-in metrics", value: "40+" }, { label: "Export formats", value: "CSV, PDF" }, { label: "Audit retention", value: "7 years" }],
     iconName: "BarChart3",
-    mockupType: "default"
-  }
+    mockupType: "default",
+  },
 }
 
-export default function FeatureDetailPage() {
+/* ══════════════════════════════════════════════════════════════
+   MOCKUP COMPONENTS (theme-aware)
+══════════════════════════════════════════════════════════════ */
+function ConsoleShell({ children }: { children: React.ReactNode }) {
+  return (
+    <div style={{
+      background: "var(--surface)",
+      border: "1px solid var(--border)",
+      borderRadius: "1rem",
+      overflow: "hidden",
+    }}>
+      {/* Window chrome */}
+      <div style={{
+        background: "var(--surface-raised, var(--surface))",
+        borderBottom: "1px solid var(--border)",
+        padding: "0.625rem 1rem",
+        display: "flex",
+        alignItems: "center",
+        gap: "0.5rem",
+      }}>
+        <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#ff5f57", display: "inline-block" }} />
+        <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#febc2e", display: "inline-block" }} />
+        <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#28c840", display: "inline-block" }} />
+        <span style={{ fontSize: "0.6875rem", color: "var(--text-muted)", fontFamily: "'JetBrains Mono', monospace", marginLeft: "0.5rem", letterSpacing: "0.05em" }}>
+          WorkSyncPro Console
+        </span>
+      </div>
+      <div style={{ padding: "1.5rem" }}>
+        {children}
+      </div>
+      <div style={{ padding: "0.5rem 1rem", borderTop: "1px solid var(--border)", textAlign: "right" }}>
+        <span style={{ fontSize: "0.625rem", color: "var(--text-muted)", fontFamily: "'JetBrains Mono', monospace" }}>
+          interactive simulation
+        </span>
+      </div>
+    </div>
+  )
+}
+
+function DirectoryMockup() {
+  const employees = [
+    { initials: "AS", name: "Alice Smith", role: "Senior Software Engineer", dept: "Engineering", color: "var(--primary)" },
+    { initials: "JB", name: "John Brown", role: "HR Director", dept: "People Ops", color: "var(--primary-dark, var(--primary))" },
+    { initials: "ML", name: "Maria Lopez", role: "Product Designer", dept: "Design", color: "var(--primary-hover)" },
+  ]
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "0.625rem" }}>
+      <div style={{
+        display: "flex", alignItems: "center", gap: "0.5rem",
+        padding: "0.5rem 0.75rem", borderRadius: "0.5rem",
+        background: "var(--primary-glow)", border: "1px solid color-mix(in srgb, var(--primary) 20%, transparent)",
+        marginBottom: "0.25rem",
+      }}>
+        <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>🔍</span>
+        <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontFamily: "'JetBrains Mono', monospace" }}>Search employees…</span>
+      </div>
+      {employees.map(({ initials, name, role, dept, color }) => (
+        <div key={name} style={{
+          display: "flex", alignItems: "center", justifyContent: "space-between",
+          padding: "0.625rem 0.75rem", borderRadius: "0.625rem",
+          border: "1px solid var(--border)",
+          background: "var(--background)",
+        }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.625rem" }}>
+            <span style={{
+              width: 32, height: 32, borderRadius: "50%", background: color,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontSize: "0.6875rem", fontWeight: 700, color: "var(--background)",
+              flexShrink: 0,
+            }}>{initials}</span>
+            <div>
+              <p style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--text-primary)", margin: 0 }}>{name}</p>
+              <p style={{ fontSize: "0.6875rem", color: "var(--text-muted)", margin: 0 }}>{role}</p>
+            </div>
+          </div>
+          <span style={{
+            fontSize: "0.625rem", fontWeight: 700, padding: "2px 8px", borderRadius: 999,
+            background: "var(--primary-glow)",
+            color: "var(--primary)",
+            border: "1px solid color-mix(in srgb, var(--primary) 25%, transparent)",
+          }}>{dept}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function OrgChartMockup() {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 0, fontSize: "0.75rem" }}>
+      <div style={{
+        background: "var(--primary-glow)", border: "1px solid color-mix(in srgb, var(--primary) 30%, transparent)",
+        borderRadius: "0.625rem", padding: "0.5rem 1rem", textAlign: "center",
+      }}>
+        <p style={{ fontWeight: 700, color: "var(--text-primary)", margin: 0 }}>Sarah Jenkins</p>
+        <p style={{ color: "var(--primary)", margin: 0, fontSize: "0.625rem" }}>CEO & Founder</p>
+      </div>
+      <div style={{ width: 1, height: 20, background: "var(--border)" }} />
+      <div style={{ width: 160, height: 1, background: "var(--border)" }} />
+      <div style={{ display: "flex", gap: "1rem", marginTop: 0 }}>
+        {[["James Davis", "VP Operations"], ["Elena Rostova", "CTO"]].map(([name, title]) => (
+          <div key={name} style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+            <div style={{ width: 1, height: 20, background: "var(--border)" }} />
+            <div style={{
+              background: "var(--surface)", border: "1px solid var(--border)",
+              borderRadius: "0.5rem", padding: "0.5rem 0.75rem", textAlign: "center",
+            }}>
+              <p style={{ fontWeight: 600, color: "var(--text-primary)", margin: 0, fontSize: "0.6875rem" }}>{name}</p>
+              <p style={{ color: "var(--text-muted)", margin: 0, fontSize: "0.5625rem" }}>{title}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function VaultMockup() {
+  const docs = [
+    { name: "Employment_Contract_2026.pdf", status: "Signed", statusColor: "#22c55e" },
+    { name: "Mutual_Health_Insurance_Form.pdf", status: "Signed", statusColor: "#22c55e" },
+    { name: "NDA_Confidentiality_2025.pdf", status: "Pending", statusColor: "var(--primary)" },
+  ]
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+      {docs.map(({ name, status, statusColor }) => (
+        <div key={name} style={{
+          display: "flex", alignItems: "center", justifyContent: "space-between",
+          padding: "0.5rem 0.75rem", borderRadius: "0.5rem",
+          border: "1px solid var(--border)", background: "var(--background)",
+        }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+            <FileText size={14} style={{ color: "var(--primary)", flexShrink: 0 }} />
+            <span style={{ fontSize: "0.6875rem", color: "var(--text-primary)", fontFamily: "'JetBrains Mono', monospace" }}>{name}</span>
+          </div>
+          <span style={{
+            fontSize: "0.5625rem", fontWeight: 700, padding: "2px 7px", borderRadius: 999,
+            color: statusColor,
+            background: `${statusColor}18`,
+            border: `1px solid ${statusColor}40`,
+          }}>{status}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function DevicesMockup() {
+  const devices = [
+    { name: "MacBook Pro M3 (16-inch)", tag: "AST-00104", serial: "C02F87...", status: "ASSIGNED", ok: false },
+    { name: "iPad Air (6th Gen)", tag: "AST-00142", serial: "DM4D91...", status: "AVAILABLE", ok: true },
+  ]
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "0.625rem" }}>
+      {devices.map(({ name, tag, serial, status, ok }) => (
+        <div key={tag} style={{
+          display: "flex", alignItems: "center", justifyContent: "space-between",
+          padding: "0.625rem 0.75rem", borderRadius: "0.625rem",
+          border: "1px solid var(--border)", background: "var(--background)",
+        }}>
+          <div>
+            <p style={{ fontWeight: 600, color: "var(--text-primary)", margin: 0, fontSize: "0.8125rem" }}>{name}</p>
+            <p style={{ color: "var(--text-muted)", margin: 0, fontSize: "0.625rem", fontFamily: "'JetBrains Mono', monospace" }}>
+              Tag: {tag} | {serial}
+            </p>
+          </div>
+          <span style={{
+            fontSize: "0.5625rem", fontWeight: 700, padding: "3px 8px", borderRadius: 999,
+            color: ok ? "#22c55e" : "var(--primary)",
+            background: ok ? "#22c55e18" : "var(--primary-glow)",
+            border: `1px solid ${ok ? "#22c55e40" : "color-mix(in srgb, var(--primary) 30%, transparent)"}`,
+          }}>{status}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function AttendanceMockup() {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "1rem", padding: "0.5rem 0" }}>
+      <div style={{
+        width: 96, height: 96, borderRadius: "50%",
+        border: "2px solid color-mix(in srgb, var(--primary) 30%, transparent)",
+        background: "var(--primary-glow)",
+        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+        animation: "soft-pulse 2s ease-in-out infinite",
+      }}>
+        <Clock size={22} style={{ color: "var(--primary)" }} />
+        <span style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, color: "var(--primary)", fontSize: "0.75rem", marginTop: 4 }}>
+          09:02 AM
+        </span>
+      </div>
+      <span className="section-badge">
+        <span className="pulse-dot" /> Shift Checked-In via geofence
+      </span>
+    </div>
+  )
+}
+
+function PayrollMockup() {
+  return (
+    <div style={{ borderRadius: "0.625rem", border: "1px solid var(--border)", overflow: "hidden", fontSize: "0.8125rem" }}>
+      {[
+        { label: "Base Salary (Monthly)", value: "$6,450.00", color: "var(--text-primary)", bold: true },
+        { label: "Overtime Allowance (1.5×)", value: "+$325.00", color: "#22c55e", bold: false },
+        { label: "Tax Deduction (W-4)", value: "−$1,245.00", color: "#f43f5e", bold: false },
+      ].map(({ label, value, color, bold }) => (
+        <div key={label} style={{
+          display: "flex", justifyContent: "space-between",
+          padding: "0.625rem 0.875rem",
+          borderBottom: "1px solid var(--border)",
+          background: "var(--background)",
+          fontWeight: bold ? 700 : 400,
+        }}>
+          <span style={{ color: "var(--text-muted)" }}>{label}</span>
+          <span style={{ color, fontFamily: "'JetBrains Mono', monospace" }}>{value}</span>
+        </div>
+      ))}
+      <div style={{
+        display: "flex", justifyContent: "space-between",
+        padding: "0.75rem 0.875rem",
+        background: "var(--surface)",
+        fontWeight: 700,
+      }}>
+        <span style={{ color: "var(--text-primary)" }}>Net Pay</span>
+        <span style={{ color: "var(--primary)", fontFamily: "'JetBrains Mono', monospace" }}>$5,530.00 USD</span>
+      </div>
+    </div>
+  )
+}
+
+function ReviewsMockup() {
+  const bars = [
+    { label: "Performance Index", value: "4.8 / 5.0", pct: 96 },
+    { label: "Goal Progression (OKRs)", value: "85% Completed", pct: 85 },
+    { label: "Peer Feedback Score", value: "4.6 / 5.0", pct: 92 },
+  ]
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "0.875rem" }}>
+      {bars.map(({ label, value, pct }) => (
+        <div key={label}>
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.375rem" }}>
+            <span style={{ fontSize: "0.8125rem", color: "var(--text-primary)", fontWeight: 500 }}>{label}</span>
+            <span style={{ fontSize: "0.8125rem", color: "var(--primary)", fontWeight: 600 }}>{value}</span>
+          </div>
+          <div style={{ height: 6, borderRadius: 999, background: "var(--border)", overflow: "hidden" }}>
+            <div style={{ height: "100%", width: `${pct}%`, background: "var(--primary)", borderRadius: 999, transition: "width 1s var(--ease-spring)" }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function SandboxMockup() {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+      <div style={{
+        display: "flex", alignItems: "center", justifyContent: "space-between",
+        padding: "0.625rem 0.875rem", borderRadius: "0.625rem",
+        background: "var(--primary-glow)",
+        border: "1px solid color-mix(in srgb, var(--primary) 25%, transparent)",
+      }}>
+        <div>
+          <span style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.8125rem" }}>
+            [SANDBOX] Engineering Division
+          </span>
+          <p style={{ color: "var(--text-muted)", margin: 0, fontSize: "0.6875rem" }}>Modelled Headcount: +5 new slots</p>
+        </div>
+        <span className="section-badge">DRAFT</span>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.625rem" }}>
+        {[["Payroll Overhead", "+$30,000/mo"], ["Recruit Cost", "$12,500"]].map(([label, val]) => (
+          <div key={label} style={{
+            padding: "0.625rem", borderRadius: "0.5rem",
+            border: "1px solid var(--border)", background: "var(--background)", textAlign: "center",
+          }}>
+            <p style={{ fontSize: "0.625rem", color: "var(--text-muted)", margin: "0 0 2px" }}>{label}</p>
+            <p style={{ fontWeight: 700, color: "var(--text-primary)", margin: 0, fontSize: "0.875rem", fontFamily: "'JetBrains Mono', monospace" }}>{val}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function MatrixMockup() {
+  const cells = [
+    "Enigma", "High Potential", "Star Performer",
+    "Dilemma", "Key Contributor", "High Professional",
+    "Underperformer", "Effective", "Solid Professional",
+  ]
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "0.375rem" }}>
+      {cells.map((cell, idx) => (
+        <div key={idx} style={{
+          padding: "0.5rem 0.25rem", borderRadius: "0.375rem",
+          textAlign: "center", fontSize: "0.625rem",
+          border: idx === 2
+            ? "1px solid color-mix(in srgb, var(--primary) 40%, transparent)"
+            : "1px solid var(--border)",
+          background: idx === 2 ? "var(--primary-glow)" : "var(--background)",
+          color: idx === 2 ? "var(--primary)" : "var(--text-muted)",
+          fontWeight: idx === 2 ? 700 : 400,
+          minHeight: 52,
+          display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+        }}>
+          {cell}
+          {idx === 2 && <span style={{ fontSize: "0.5rem", color: "var(--primary)", marginTop: 2 }}>(3 Candidates)</span>}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function DefaultMockup({ Icon, title }: { Icon: React.ElementType; title: string }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "1rem", padding: "2rem 0" }}>
+      <div style={{
+        width: 64, height: 64, borderRadius: "50%",
+        background: "var(--primary-glow)",
+        border: "1px solid color-mix(in srgb, var(--primary) 20%, transparent)",
+        display: "flex", alignItems: "center", justifyContent: "center",
+      }}>
+        <Icon size={28} style={{ color: "var(--primary)" }} />
+      </div>
+      <p style={{ fontSize: "0.875rem", color: "var(--text-muted)", margin: 0, textAlign: "center" }}>
+        {title} Dashboard
+      </p>
+      <div style={{ display: "flex", gap: "0.5rem" }}>
+        {["Active", "Pending", "Archived"].map(s => (
+          <span key={s} className="section-badge" style={{ fontSize: "0.5625rem" }}>{s}</span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/* ══════════════════════════════════════════════════════════════
+   PAGE
+══════════════════════════════════════════════════════════════ */
+export default function ProductDetailPage() {
+  useScrollReveal()
   const params = useParams()
-  const router = useRouter()
   const slug = String(params?.slug || "")
   const feature = FEATURES_DATA[slug]
 
   if (!feature) {
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-white px-6">
-        <ShieldAlert className="h-16 w-16 text-rose-500 mb-4 animate-bounce" />
-        <h1 className="text-2xl font-bold font-serif mb-2">Feature Not Found</h1>
-        <p className="text-slate-400 text-sm max-w-sm text-center mb-6">
-          The requested platform feature detail page could not be located in our product index.
+      <main style={{ background: "var(--background)", color: "var(--text-primary)", minHeight: "100vh" }}
+        className="flex flex-col items-center justify-center px-6">
+        <ShieldAlert size={56} style={{ color: "var(--primary)", marginBottom: "1rem" }} className="animate-bounce" />
+        <h1 className="font-serif" style={{ fontSize: "1.75rem", fontWeight: 500, marginBottom: "0.5rem" }}>
+          Feature Not Found
+        </h1>
+        <p style={{ color: "var(--text-muted)", fontSize: "0.9375rem", textAlign: "center", maxWidth: 360, marginBottom: "1.5rem" }}>
+          The requested platform feature could not be located in our product index.
         </p>
         <Link href="/products" className="btn-primary">
-          Browse Platform Features
+          Browse Platform <ArrowRight size={15} />
         </Link>
-      </div>
+      </main>
     )
   }
 
   const FeatureIcon = ICON_MAP[feature.iconName] || Globe
 
+  const MockupMap: Record<MockupType, React.ReactNode> = {
+    directory: <DirectoryMockup />,
+    chart: <OrgChartMockup />,
+    vault: <VaultMockup />,
+    devices: <DevicesMockup />,
+    attendance: <AttendanceMockup />,
+    payroll: <PayrollMockup />,
+    reviews: <ReviewsMockup />,
+    sandbox: <SandboxMockup />,
+    matrix: <MatrixMockup />,
+    default: <DefaultMockup Icon={FeatureIcon} title={feature.title} />,
+  }
+
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 overflow-x-hidden pt-28 pb-20 relative">
-      {/* Background decorations */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-gradient-to-b from-indigo-500/10 to-transparent blur-[120px] pointer-events-none" />
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff03_1px,transparent_1px),linear-gradient(to_bottom,#ffffff03_1px,transparent_1px)] bg-[size:32px_32px] opacity-20 pointer-events-none" />
+    <main style={{ background: "var(--background)", color: "var(--text-primary)", minHeight: "100vh", overflowX: "hidden" }}>
 
-      <div className="container max-w-6xl mx-auto px-6 space-y-12 relative z-10">
-        
-        {/* Breadcrumb */}
-        <div className="flex items-center gap-2 text-xs text-slate-400 font-medium">
-          <Link href="/products" className="hover:text-white transition-colors">Platform</Link>
-          <ArrowRight className="h-3 w-3" />
-          <span className="text-indigo-400">{feature.category}</span>
-          <ArrowRight className="h-3 w-3" />
-          <span className="text-slate-300 font-semibold">{feature.title}</span>
-        </div>
+      {/* ── Hero ─────────────────────────────────────────────────── */}
+      <section style={{ paddingTop: "8rem", paddingBottom: "5rem", position: "relative", overflow: "hidden" }}>
+        <div className="dot-grid" />
+        {/* Ambient glow */}
+        <div style={{
+          position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)",
+          width: "min(800px, 120vw)", height: 400,
+          background: "radial-gradient(ellipse, var(--primary-glow) 0%, transparent 70%)",
+          filter: "blur(60px)", opacity: 0.9, pointerEvents: "none",
+        }} />
 
-        {/* Feature Header */}
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-start">
-          <div className="lg:col-span-3 space-y-4">
-            <div className="inline-flex items-center gap-2 bg-indigo-950/60 border border-indigo-500/20 text-indigo-300 px-3 py-1 rounded-full text-xs font-semibold">
-              <FeatureIcon className="h-3.5 w-3.5" />
-              {feature.category}
+        <div className="container" style={{ position: "relative", zIndex: 10 }}>
+          {/* Breadcrumb */}
+          <nav className="hero-badge flex items-center gap-2" style={{ fontSize: "0.8125rem", marginBottom: "2rem" }}>
+            <Link href="/products" style={{ color: "var(--text-muted)", textDecoration: "none", display: "flex", alignItems: "center", gap: "0.375rem" }}
+              className="hover:text-primary transition-colors">
+              <ArrowLeft size={13} /> Platform
+            </Link>
+            <ArrowRight size={12} style={{ color: "var(--border)" }} />
+            <span style={{ color: "var(--primary)" }}>{feature.category}</span>
+            <ArrowRight size={12} style={{ color: "var(--border)" }} />
+            <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>{feature.title}</span>
+          </nav>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: "3rem", alignItems: "start", maxWidth: "72rem" }}
+            className="grid-cols-1 lg:grid-cols-2">
+            {/* Left — headline */}
+            <div>
+              <div className="hero-eyebrow mb-4">
+                <span className="section-badge">
+                  <FeatureIcon size={11} /> {feature.category}
+                </span>
+              </div>
+              <h1 className="hero-title font-serif" style={{
+                fontSize: "clamp(2rem, 5vw, 3.75rem)",
+                fontWeight: 500, lineHeight: 1.08, letterSpacing: "-0.025em",
+                marginBottom: "1.25rem",
+              }}>
+                {feature.headline}
+              </h1>
+              <p className="hero-sub" style={{
+                fontSize: "clamp(1rem, 1.8vw, 1.125rem)",
+                color: "var(--text-muted)", lineHeight: 1.75, maxWidth: "44rem",
+                marginBottom: "2rem",
+              }}>
+                {feature.description}
+              </p>
+
+              <div className="hero-cta flex flex-wrap gap-3">
+                <Link href="/demo" className="btn-primary">
+                  Request Demo <ArrowRight size={15} />
+                </Link>
+                <Link href="/products" className="btn-ghost">
+                  ← All Features
+                </Link>
+              </div>
             </div>
-            <h1 className="text-3xl sm:text-5xl font-bold font-serif tracking-tight text-white leading-tight">
-              {feature.headline}
-            </h1>
-            <p className="text-slate-400 text-base sm:text-lg leading-relaxed">
-              {feature.description}
-            </p>
-          </div>
 
-          {/* ROI Metric Card */}
-          <div className="lg:col-span-2 bg-gradient-to-br from-slate-900 to-indigo-950/40 border border-indigo-500/10 rounded-2xl p-6 flex flex-col justify-between min-h-[160px] shadow-lg relative overflow-hidden group">
-            <div className="absolute -top-10 -right-10 w-32 h-32 bg-indigo-500/5 rounded-full blur-2xl group-hover:scale-125 transition-transform" />
-            <span className="text-slate-400 text-xs font-semibold uppercase tracking-wider">Estimated ROI Metric</span>
-            <div className="space-y-1 mt-4">
-              <div className="text-5xl sm:text-6xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-purple-400">
+            {/* Right — ROI card */}
+            <div className="hero-visual" style={{
+              background: "var(--surface)",
+              border: "1px solid var(--border)",
+              borderRadius: "1.25rem",
+              padding: "2rem",
+              minWidth: 220,
+              position: "relative",
+              overflow: "hidden",
+            }}>
+              <div style={{
+                position: "absolute", top: -30, right: -30, width: 120, height: 120,
+                background: "var(--primary-glow)", borderRadius: "50%", filter: "blur(40px)",
+              }} />
+              <p style={{ fontSize: "0.625rem", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.12em", fontWeight: 700, marginBottom: "1rem" }}>
+                Estimated ROI Metric
+              </p>
+              <div className="shimmer-text" style={{ fontSize: "clamp(3rem, 8vw, 4.5rem)", fontWeight: 800, lineHeight: 1, marginBottom: "0.5rem" }}>
                 {feature.roi.value}
               </div>
-              <p className="text-sm text-slate-300 font-medium">{feature.roi.label}</p>
+              <p style={{ fontSize: "0.9375rem", color: "var(--text-muted)", fontWeight: 500 }}>
+                {feature.roi.label}
+              </p>
             </div>
+          </div>
+
+          {/* Stats strip */}
+          <div className="hero-trust" style={{
+            display: "flex", flexWrap: "wrap", gap: "0.75rem",
+            marginTop: "3rem", paddingTop: "2rem",
+            borderTop: "1px solid var(--border)",
+          }}>
+            {feature.stats.map(({ label, value }) => (
+              <div key={label} style={{
+                padding: "0.625rem 1rem",
+                background: "var(--surface)",
+                border: "1px solid var(--border)",
+                borderRadius: "0.625rem",
+                display: "flex", alignItems: "center", gap: "0.5rem",
+              }}>
+                <CheckCircle2 size={12} style={{ color: "var(--primary)", flexShrink: 0 }} />
+                <span style={{ fontSize: "0.8125rem", fontWeight: 700, color: "var(--text-primary)" }}>{value}</span>
+                <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{label}</span>
+              </div>
+            ))}
           </div>
         </div>
+      </section>
 
-        {/* Core Layout: Mockup Display & Details Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 pt-4">
-          
-          {/* Simulated Interactive Mockup (No Placeholders!) */}
-          <div className="lg:col-span-2 bg-slate-900/60 border border-slate-800 rounded-2xl p-6 min-h-[350px] shadow-2xl relative overflow-hidden flex flex-col justify-between">
-            <div className="absolute top-0 left-0 right-0 h-10 bg-slate-800/40 border-b border-slate-800/60 px-4 flex items-center gap-2">
-              <div className="flex gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+      {/* ── Mockup + Highlights ───────────────────────────────────── */}
+      <section style={{ background: "var(--surface)", borderTop: "1px solid var(--border)", borderBottom: "1px solid var(--border)", padding: "5rem 0" }}>
+        <div className="container">
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "2.5rem", alignItems: "start" }}
+            className="grid-2col">
+
+            {/* Interactive Console Mockup */}
+            <div className="reveal">
+              <p style={{ fontSize: "0.75rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--primary)", marginBottom: "1rem" }}>
+                Live Preview
+              </p>
+              <ConsoleShell>
+                {MockupMap[feature.mockupType]}
+              </ConsoleShell>
+            </div>
+
+            {/* Key Capabilities */}
+            <div className="reveal" style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+              <div>
+                <p style={{ fontSize: "0.75rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--primary)", marginBottom: "0.75rem" }}>
+                  Key Capabilities
+                </p>
+                <h2 className="font-serif" style={{ fontSize: "clamp(1.5rem, 3vw, 2.25rem)", fontWeight: 500, lineHeight: 1.15, letterSpacing: "-0.02em" }}>
+                  Everything you need, built in
+                </h2>
               </div>
-              <span className="text-[10px] text-slate-500 font-mono tracking-wider ml-2">WorkSyncPro Console</span>
-            </div>
 
-            <div className="pt-10 flex-1 flex flex-col justify-center">
-              {feature.mockupType === "directory" && (
-                <div className="space-y-3 font-sans text-xs">
-                  <div className="flex items-center justify-between bg-slate-850/50 p-2.5 rounded-lg border border-slate-800">
-                    <div className="flex items-center gap-2">
-                      <span className="w-7 h-7 rounded-full bg-indigo-500 flex items-center justify-center font-bold text-white">AS</span>
-                      <div>
-                        <p className="font-semibold text-slate-200">Alice Smith</p>
-                        <p className="text-[10px] text-slate-500">Senior Software Engineer</p>
-                      </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+                {feature.highlights.map(({ name, desc }, i) => (
+                  <div key={name} className={`reveal delay-${i + 1}`} style={{
+                    display: "flex", gap: "0.875rem", alignItems: "flex-start",
+                    padding: "1rem", borderRadius: "0.75rem",
+                    background: "var(--background)", border: "1px solid var(--border)",
+                  }}>
+                    <div style={{
+                      width: 32, height: 32, borderRadius: "0.5rem", flexShrink: 0,
+                      background: "var(--primary-glow)",
+                      border: "1px solid color-mix(in srgb, var(--primary) 25%, transparent)",
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                    }}>
+                      <CheckCircle2 size={14} style={{ color: "var(--primary)" }} />
                     </div>
-                    <span className="px-2 py-0.5 rounded-full bg-indigo-950 text-indigo-400 font-semibold border border-indigo-900">Engineering</span>
-                  </div>
-                  <div className="flex items-center justify-between bg-slate-850/50 p-2.5 rounded-lg border border-slate-800">
-                    <div className="flex items-center gap-2">
-                      <span className="w-7 h-7 rounded-full bg-purple-500 flex items-center justify-center font-bold text-white">JB</span>
-                      <div>
-                        <p className="font-semibold text-slate-200">John Brown</p>
-                        <p className="text-[10px] text-slate-500">HR Director</p>
-                      </div>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full bg-purple-950 text-purple-400 font-semibold border border-purple-900">People Ops</span>
-                  </div>
-                </div>
-              )}
-
-              {feature.mockupType === "chart" && (
-                <div className="flex flex-col items-center justify-center text-xs py-4">
-                  <div className="bg-indigo-950/80 border border-indigo-500/30 p-2.5 rounded-lg text-center w-36 shadow-lg">
-                    <p className="font-bold text-white">Sarah Jenkins</p>
-                    <p className="text-[10px] text-indigo-300">CEO & Founder</p>
-                  </div>
-                  <div className="h-6 w-px bg-indigo-500/20" />
-                  <div className="w-56 h-px bg-indigo-500/20" />
-                  <div className="flex justify-between w-64 pt-2">
-                    <div className="bg-slate-850 border border-slate-800 p-2 rounded text-center w-28">
-                      <p className="font-semibold text-slate-200">James Davis</p>
-                      <p className="text-[9px] text-slate-500">VP Operations</p>
-                    </div>
-                    <div className="bg-slate-850 border border-slate-800 p-2 rounded text-center w-28">
-                      <p className="font-semibold text-slate-200">Elena Rostova</p>
-                      <p className="text-[9px] text-slate-500">CTO</p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {feature.mockupType === "vault" && (
-                <div className="space-y-2.5 text-xs">
-                  <div className="flex items-center justify-between bg-slate-850/80 p-2 rounded border border-slate-800">
-                    <div className="flex items-center gap-2">
-                      <FileText className="h-4 w-4 text-rose-400" />
-                      <span className="text-slate-300 font-medium">Employment_Contract_2026.pdf</span>
-                    </div>
-                    <span className="px-1.5 py-0.5 rounded text-[9px] bg-emerald-950 text-emerald-400 border border-emerald-900 font-semibold">Signed</span>
-                  </div>
-                  <div className="flex items-center justify-between bg-slate-850/80 p-2 rounded border border-slate-800">
-                    <div className="flex items-center gap-2">
-                      <FileText className="h-4 w-4 text-blue-400" />
-                      <span className="text-slate-300 font-medium">Mutual_Health_Insurance_Form.pdf</span>
-                    </div>
-                    <span className="px-1.5 py-0.5 rounded text-[9px] bg-emerald-950 text-emerald-400 border border-emerald-900 font-semibold">Signed</span>
-                  </div>
-                </div>
-              )}
-
-              {feature.mockupType === "devices" && (
-                <div className="space-y-3 text-xs">
-                  <div className="flex items-center justify-between bg-slate-850/70 p-2 rounded border border-slate-800">
                     <div>
-                      <p className="font-semibold text-slate-200">MacBook Pro M3 (16-inch)</p>
-                      <p className="text-[9px] text-slate-500">Tag: AST-00104 | Serial: C02F87...</p>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full bg-blue-950 text-blue-400 font-bold border border-blue-900">ASSIGNED</span>
-                  </div>
-                  <div className="flex items-center justify-between bg-slate-850/70 p-2 rounded border border-slate-800">
-                    <div>
-                      <p className="font-semibold text-slate-200">iPad Air (6th Gen)</p>
-                      <p className="text-[9px] text-slate-500">Tag: AST-00142 | Serial: DM4D91...</p>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-400 font-bold border border-emerald-900">AVAILABLE</span>
-                  </div>
-                </div>
-              )}
-
-              {feature.mockupType === "attendance" && (
-                <div className="space-y-3 text-xs text-center py-4">
-                  <div className="inline-flex flex-col items-center justify-center p-4 bg-emerald-950/40 border border-emerald-500/20 rounded-full w-24 h-24 mx-auto animate-pulse">
-                    <Clock className="h-6 w-6 text-emerald-400 mb-1" />
-                    <span className="font-mono font-bold text-emerald-300">09:02 AM</span>
-                  </div>
-                  <p className="text-[10px] text-emerald-400 font-semibold">Shift Checked-In successfully via geofence</p>
-                </div>
-              )}
-
-              {feature.mockupType === "payroll" && (
-                <div className="bg-slate-850/90 border border-slate-800 rounded-lg p-3 text-xs space-y-2">
-                  <div className="flex justify-between font-bold border-b border-slate-800 pb-1.5 text-white">
-                    <span>Base Salary (Monthly)</span>
-                    <span>$6,450.00 USD</span>
-                  </div>
-                  <div className="flex justify-between text-slate-400 text-[11px]">
-                    <span>Overtime Allowance (1.5x)</span>
-                    <span className="text-emerald-400 font-semibold">+$325.00</span>
-                  </div>
-                  <div className="flex justify-between text-slate-400 text-[11px]">
-                    <span>Tax Deduction (W-4)</span>
-                    <span className="text-rose-400 font-semibold">-$1,245.00</span>
-                  </div>
-                  <div className="flex justify-between font-bold border-t border-slate-800 pt-1.5 text-white">
-                    <span>Net Pay</span>
-                    <span>$5,530.00 USD</span>
-                  </div>
-                </div>
-              )}
-
-              {feature.mockupType === "reviews" && (
-                <div className="space-y-3 text-xs">
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-slate-300 font-medium">
-                      <span>Performance Index</span>
-                      <span className="text-indigo-400">4.8 / 5.0</span>
-                    </div>
-                    <div className="w-full bg-slate-850 rounded-full h-2">
-                      <div className="bg-indigo-500 h-2 rounded-full" style={{ width: "96%" }} />
-                    </div>
-                  </div>
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-slate-300 font-medium">
-                      <span>Goal Progression (OKRs)</span>
-                      <span className="text-emerald-400">85% Completed</span>
-                    </div>
-                    <div className="w-full bg-slate-850 rounded-full h-2">
-                      <div className="bg-emerald-500 h-2 rounded-full" style={{ width: "85%" }} />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {feature.mockupType === "sandbox" && (
-                <div className="space-y-2 text-xs">
-                  <div className="flex items-center justify-between p-2 bg-indigo-950/40 border border-indigo-500/20 rounded">
-                    <div>
-                      <span className="font-bold text-white">[SANDBOX] Engineering Division</span>
-                      <p className="text-[10px] text-slate-400">Modelled Headcount: +5 new slots</p>
-                    </div>
-                    <span className="px-1.5 py-0.5 rounded text-[9px] bg-indigo-950 text-indigo-400 border border-indigo-900 font-bold">DRAFT</span>
-                  </div>
-                  <div className="flex gap-2">
-                    <div className="flex-1 p-2 bg-slate-850 rounded border border-slate-800 text-center">
-                      <p className="text-[10px] text-slate-500">Payroll Overhead</p>
-                      <p className="font-bold text-slate-200">+$30,000/mo</p>
-                    </div>
-                    <div className="flex-1 p-2 bg-slate-850 rounded border border-slate-800 text-center">
-                      <p className="text-[10px] text-slate-500">Recruit Cost</p>
-                      <p className="font-bold text-slate-200">$12,500</p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {feature.mockupType === "matrix" && (
-                <div className="grid grid-cols-3 gap-1.5 py-2">
-                  {[
-                    "Enigma", "High Potential", "Star Performer",
-                    "Dilemma", "Key Contributor", "High Professional",
-                    "Underperformer", "Effective", "Solid Professional"
-                  ].map((cell, idx) => (
-                    <div
-                      key={idx}
-                      className={`p-2 rounded text-center border text-[9px] flex flex-col justify-center min-h-[50px] ${
-                        idx === 2 ? "bg-indigo-950/60 border-indigo-500/40 text-indigo-300 font-bold" : "bg-slate-850 border-slate-800 text-slate-400"
-                      }`}
-                    >
-                      {cell}
-                      {idx === 2 && <span className="text-[7px] text-indigo-400 mt-1">(3 Candidates)</span>}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {feature.mockupType === "default" && (
-                <div className="flex flex-col items-center justify-center text-center py-6">
-                  <div className="w-16 h-16 rounded-full bg-slate-850 border border-slate-850 flex items-center justify-center text-indigo-400 shadow-inner mb-4">
-                    <FeatureIcon size={30} />
-                  </div>
-                  <p className="text-xs text-slate-400 font-semibold">{feature.title} Dashboard Overview</p>
-                  <p className="text-[10px] text-slate-500 max-w-xs mt-1">Configure compliance rules and track employee status updates securely.</p>
-                </div>
-              )}
-            </div>
-
-            <div className="text-right text-[10px] text-slate-500 font-mono pt-4 border-t border-slate-800/40">
-              Interactive console simulation
-            </div>
-          </div>
-
-          {/* Highlights & Features Breakdown */}
-          <div className="space-y-6">
-            <Card className="bg-slate-900 border-slate-800">
-              <CardHeader>
-                <CardTitle className="text-sm font-semibold uppercase text-slate-400 tracking-wider">Key Capabilities</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {feature.highlights.map((hl) => (
-                  <div key={hl.name} className="flex gap-3 items-start text-xs">
-                    <CheckCircle2 className="h-4.5 w-4.5 text-indigo-400 shrink-0 mt-0.5" />
-                    <div>
-                      <strong className="text-slate-200 block text-sm font-medium">{hl.name}</strong>
-                      <span className="text-slate-400 leading-relaxed block mt-0.5">{hl.desc}</span>
+                      <p style={{ fontWeight: 600, color: "var(--text-primary)", margin: "0 0 0.25rem", fontSize: "0.9375rem" }}>{name}</p>
+                      <p style={{ color: "var(--text-muted)", margin: 0, fontSize: "0.875rem", lineHeight: 1.65 }}>{desc}</p>
                     </div>
                   </div>
                 ))}
-              </CardContent>
-            </Card>
-
-            {/* Quick Demo CTA Card */}
-            <div className="bg-gradient-to-br from-indigo-950 to-purple-950 border border-indigo-500/20 rounded-2xl p-6 text-white space-y-4 shadow-xl">
-              <h4 className="text-md font-bold font-serif">Ready to transform your HR?</h4>
-              <p className="text-xs text-indigo-200 leading-relaxed">
-                Connect with our team to configure custom dashboards, local tax profiles, and compliance registries tailored for your specific operating markets.
-              </p>
-              <Link href="/demo" className="btn-primary w-full text-xs py-2 justify-center">
-                Request Product Demo
-              </Link>
+              </div>
             </div>
           </div>
-
         </div>
+      </section>
 
-      </div>
+      {/* ── Social proof strip ─────────────────────────────────────── */}
+      <section style={{ padding: "3rem 0", background: "var(--background)", borderBottom: "1px solid var(--border)" }}>
+        <div className="container">
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "1.5rem" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+              <div style={{ display: "flex", gap: "2px" }}>
+                {[...Array(5)].map((_, i) => (
+                  <Star key={i} size={14} style={{ fill: "var(--primary)", color: "var(--primary)" }} />
+                ))}
+              </div>
+              <span style={{ fontSize: "0.875rem", color: "var(--text-muted)", fontWeight: 500 }}>
+                4.8 / 5 · Rated by 1,200+ HR teams
+              </span>
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>
+              {["SOC 2 Type II", "GDPR Ready", "ISO 27001"].map(badge => (
+                <span key={badge} style={{
+                  fontSize: "0.6875rem", padding: "4px 10px", borderRadius: "0.375rem",
+                  background: "var(--surface)", border: "1px solid var(--border)",
+                  color: "var(--text-muted)", fontFamily: "'JetBrains Mono', monospace",
+                }}>{badge}</span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── CTA section ───────────────────────────────────────────── */}
+      <section style={{ padding: "6rem 0", background: "var(--surface)" }}>
+        <div className="container reveal" style={{ maxWidth: 640, textAlign: "center" }}>
+          <span className="section-badge mb-5 inline-flex">
+            <span className="pulse-dot" /> Ready to get started?
+          </span>
+          <h2 className="font-serif" style={{
+            fontSize: "clamp(1.75rem, 4vw, 3rem)", fontWeight: 500,
+            lineHeight: 1.1, letterSpacing: "-0.02em", margin: "1rem 0 1.25rem",
+          }}>
+            Transform your HR with{" "}
+            <span className="shimmer-text">{feature.title}</span>
+          </h2>
+          <p style={{ fontSize: "1.0625rem", color: "var(--text-muted)", lineHeight: 1.75, marginBottom: "2.5rem" }}>
+            Join thousands of companies using WorkSyncPro to run smarter, faster HR. Connect with our team for a tailored product walkthrough.
+          </p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.875rem", justifyContent: "center" }}>
+            <Link href="/demo" className="btn-primary">
+              Book a Product Demo <ArrowRight size={15} />
+            </Link>
+            <Link href="/pricing" className="btn-ghost">
+              View Pricing Plans
+            </Link>
+          </div>
+        </div>
+      </section>
+
     </main>
   )
 }
