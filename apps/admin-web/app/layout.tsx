@@ -1,3 +1,4 @@
+import { DM_Serif_Display, Inter, JetBrains_Mono } from 'next/font/google'
 import { ThemeProvider, themeInitScript } from '@/components/theme/theme-provider'
 import { ThemeSwitcher } from '@/components/theme/theme-switcher'
 import dynamic from 'next/dynamic'
@@ -10,25 +11,52 @@ import {
   DEFAULT_OG_IMAGE, SOCIAL_PROFILES,
 } from '@/lib/site-config'
 
-/* Client-only — loaded after hydration so it never blocks the initial render */
+/* ─────────────────────────────────────────────────────────────────────────
+   next/font/google — self-hosted, non-render-blocking, preloaded at build.
+   CSS variables are applied to <html> and consumed in globals.css.
+   font-display: swap is applied automatically.
+──────────────────────────────────────────────────────────────────────────── */
+const dmSerifDisplay = DM_Serif_Display({
+  weight: ['400'],
+  style: ['normal', 'italic'],
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-serif',
+  preload: true,
+})
+
+const inter = Inter({
+  weight: ['300', '400', '500', '600', '700'],
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-sans',
+  preload: true,
+})
+
+const jetbrainsMono = JetBrains_Mono({
+  weight: ['400', '500'],
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-mono',
+  preload: false,   /* mono is not in the critical path — load lazily */
+})
+
+/* Client-only — dynamic import prevents SSR bundle bloat */
 const WebVitalsReporter = dynamic(
   () => import('@/components/web-vitals-reporter').then(m => m.WebVitalsReporter),
   { ssr: false }
 )
 
+/* ── Metadata ─────────────────────────────────────────────────────────── */
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
 
-  /* ── Titles ───────────────────────────────────────── */
   title: {
     default: `${SITE_NAME} — HRMS & Workforce Management Software`,
     template: `%s | ${SITE_NAME}`,
   },
-
-  /* ── Description ───────────────────────────────────────── */
   description: SITE_DESCRIPTION,
 
-  /* ── Meta Keywords ────────────────────────────────────── */
   keywords: [
     'HR software', 'HRMS', 'human resource management system',
     'payroll software', 'attendance tracking', 'leave management',
@@ -38,15 +66,11 @@ export const metadata: Metadata = {
     'WorkSyncPro',
   ],
 
-  /* ── Authors & Publisher ──────────────────────────────── */
   authors: [{ name: 'WorkSyncPro', url: SITE_URL }],
   creator: 'WorkSyncPro',
   publisher: 'WorkSyncPro, Inc.',
-
-  /* ── Canonical ────────────────────────────────────────── */
   alternates: { canonical: SITE_URL },
 
-  /* ── Open Graph ───────────────────────────────────────── */
   openGraph: {
     type: 'website',
     siteName: SITE_NAME,
@@ -55,83 +79,44 @@ export const metadata: Metadata = {
       'Automate payroll, attendance, hiring, and leave management. One HR platform, 40+ features. Trusted by 10,000+ teams worldwide.',
     url: SITE_URL,
     locale: 'en_US',
-    images: [
-      {
-        url: DEFAULT_OG_IMAGE,
-        width: 1200,
-        height: 630,
-        alt: `${SITE_NAME} — HR Platform for Modern Teams`,
-      },
-    ],
+    images: [{ url: DEFAULT_OG_IMAGE, width: 1200, height: 630, alt: `${SITE_NAME} — HR Platform for Modern Teams` }],
   },
 
-  /* ── Twitter / X Card ─────────────────────────────────── */
   twitter: {
     card: 'summary_large_image',
     site: TWITTER_HANDLE,
     creator: TWITTER_HANDLE,
     title: `${SITE_NAME} — HRMS & Workforce Management Software`,
-    description:
-      'Automate payroll, attendance, hiring, and leave management. One HR platform, 40+ features.',
+    description: 'Automate payroll, attendance, hiring, and leave management. One HR platform, 40+ features.',
     images: [DEFAULT_OG_IMAGE],
   },
 
-  /* ── Robots ───────────────────────────────────────────── */
   robots: {
     index: true,
     follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      'max-snippet': -1,
-      'max-image-preview': 'large',
-      'max-video-preview': -1,
-    },
+    googleBot: { index: true, follow: true, 'max-snippet': -1, 'max-image-preview': 'large', 'max-video-preview': -1 },
   },
 
-  /* ── App / PWA ────────────────────────────────────────── */
   applicationName: 'WorkSyncPro',
   category: 'business',
   themeColor: [
-    { media: '(prefers-color-scheme: dark)',  color: '#0a0a14' },
+    { media: '(prefers-color-scheme: dark)', color: '#0a0a14' },
     { media: '(prefers-color-scheme: light)', color: '#ffffff' },
   ],
-  viewport: {
-    width: 'device-width',
-    initialScale: 1,
-    maximumScale: 5,
-  },
-  icons: {
-    icon: '/favicon.ico',
-    shortcut: '/favicon-16x16.png',
-    apple: '/apple-touch-icon.png',
-  },
-
-  /* ── Verification (add your real codes) ─────────────────── */
-  verification: {
-    google: GOOGLE_VERIFICATION,
-  },
+  viewport: { width: 'device-width', initialScale: 1, maximumScale: 5 },
+  icons: { icon: '/favicon.ico', shortcut: '/favicon-16x16.png', apple: '/apple-touch-icon.png' },
+  verification: { google: GOOGLE_VERIFICATION },
 }
 
-/* ─────────────────────────────────────────────────────────────────────────
-   Site-Level JSON-LD Schemas
-   • Organization — brand entity for entity-based SEO
-   • WebSite — enables Sitelinks searchbox in Google
-──────────────────────────────────────────────────────────────────────────── */
+/* ── JSON-LD ──────────────────────────────────────────────────────────── */
 const ORGANIZATION_SCHEMA = {
   '@context': 'https://schema.org',
   '@type': 'Organization',
   '@id': `${SITE_URL}/#organization`,
   name: 'WorkSyncPro',
   url: SITE_URL,
-  logo: {
-    '@type': 'ImageObject',
-    url: `${SITE_URL}/logo.png`,
-    width: 512,
-    height: 512,
-  },
-  description:
-    'WorkSyncPro is an all-in-one HR platform providing payroll, attendance, ATS, performance reviews, and analytics for growing teams worldwide.',
+  logo: { '@type': 'ImageObject', url: `${SITE_URL}/logo.png`, width: 512, height: 512 },
+  description: 'WorkSyncPro is an all-in-one HR platform providing payroll, attendance, ATS, performance reviews, and analytics for growing teams worldwide.',
   foundingDate: '2020',
   numberOfEmployees: { '@type': 'QuantitativeValue', value: 150 },
   address: {
@@ -143,28 +128,11 @@ const ORGANIZATION_SCHEMA = {
     addressCountry: 'US',
   },
   contactPoint: [
-    {
-      '@type': 'ContactPoint',
-      telephone: '+1-415-500-2048',
-      contactType: 'customer support',
-      areaServed: 'Worldwide',
-      availableLanguage: ['English'],
-    },
-    {
-      '@type': 'ContactPoint',
-      contactType: 'sales',
-      email: 'hello@worksyncpro.com',
-      areaServed: 'Worldwide',
-    },
+    { '@type': 'ContactPoint', telephone: '+1-415-500-2048', contactType: 'customer support', areaServed: 'Worldwide', availableLanguage: ['English'] },
+    { '@type': 'ContactPoint', contactType: 'sales', email: 'hello@worksyncpro.com', areaServed: 'Worldwide' },
   ],
   sameAs: Object.values(SOCIAL_PROFILES),
-  aggregateRating: {
-    '@type': 'AggregateRating',
-    ratingValue: '4.8',
-    reviewCount: '1247',
-    bestRating: '5',
-    worstRating: '1',
-  },
+  aggregateRating: { '@type': 'AggregateRating', ratingValue: '4.8', reviewCount: '1247', bestRating: '5', worstRating: '1' },
 }
 
 const WEBSITE_SCHEMA = {
@@ -177,57 +145,38 @@ const WEBSITE_SCHEMA = {
   publisher: { '@id': `${SITE_URL}/#organization` },
   potentialAction: {
     '@type': 'SearchAction',
-    target: {
-      '@type': 'EntryPoint',
-      urlTemplate: `${SITE_URL}/products?q={search_term_string}`,
-    },
+    target: { '@type': 'EntryPoint', urlTemplate: `${SITE_URL}/products?q={search_term_string}` },
     'query-input': 'required name=search_term_string',
   },
   inLanguage: 'en-US',
 }
 
-/* Replace with your real Facebook Pixel ID — set in lib/site-config.ts */
-
+/* ── Layout ───────────────────────────────────────────────────────────── */
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="scroll-smooth" suppressHydrationWarning data-theme="electric-indigo">
+    <html
+      lang="en"
+      className={`scroll-smooth ${inter.variable} ${dmSerifDisplay.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+      data-theme="electric-indigo"
+    >
       <head>
-        {/* ── Anti-flicker theme init ──────────────────── */}
+        {/* Anti-flicker: applies saved theme before first paint */}
         <Script id="theme-init" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: themeInitScript }} />
 
-        {/* ── Fonts ───────────────────────────────────── */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
-          rel="stylesheet"
-        />
+        {/* JSON-LD — server-rendered, zero runtime cost */}
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ORGANIZATION_SCHEMA) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(WEBSITE_SCHEMA) }} />
 
-        {/* ── Site-level JSON-LD structured data ─────── */}
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(ORGANIZATION_SCHEMA) }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(WEBSITE_SCHEMA) }}
-        />
-
-        {/* ── Facebook Pixel (noscript fallback) ─────── */}
+        {/* FB Pixel noscript fallback */}
         <noscript>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            height="1"
-            width="1"
-            style={{ display: 'none' }}
-            src={`https://www.facebook.com/tr?id=${FB_PIXEL_ID}&ev=PageView&noscript=1`}
-            alt=""
-          />
+          <img height="1" width="1" style={{ display: 'none' }} src={`https://www.facebook.com/tr?id=${FB_PIXEL_ID}&ev=PageView&noscript=1`} alt="" />
         </noscript>
       </head>
       <body className="antialiased">
-        {/* ── Facebook Pixel init script ───────────── */}
-        <Script id="fb-pixel" strategy="afterInteractive">
+        {/* FB Pixel — lazyOnload fires after page is fully idle (lower TBT than afterInteractive) */}
+        <Script id="fb-pixel" strategy="lazyOnload">
           {`
             !function(f,b,e,v,n,t,s)
             {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
@@ -245,7 +194,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ThemeProvider>
           {children}
           <ThemeSwitcher />
-          {/* Core Web Vitals → GA4 (correlates with GSC Performance report) */}
+          {/* Core Web Vitals → GA4 */}
           <WebVitalsReporter />
         </ThemeProvider>
       </body>

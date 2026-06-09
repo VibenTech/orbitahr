@@ -1,18 +1,18 @@
-/** @type {import('next').NextConfig} */
-// build: 2026-05-17 — QA hardening (proxy whitelist, timeout, platform tenant pagination)
+﻿/** @type {import('next').NextConfig} */
+// build: 2026-05-17 â€” QA hardening (proxy whitelist, timeout, platform tenant pagination)
 const isProd = process.env.NODE_ENV === 'production';
 
-// CSP — strict by default; relaxed for inline styles (Tailwind generates them)
+// CSP â€” strict by default; relaxed for inline styles (Tailwind generates them)
 // and Google Fonts. 'unsafe-inline' on script-src is needed for the anti-flicker
 // theme init script in app/layout.tsx; tighten further by replacing it with a
 // nonce if you remove that pattern.
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isProd ? '' : " 'unsafe-eval'"}`,
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com data:",
-  "img-src 'self' data: blob: https:",
-  "connect-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
+  "img-src 'self' data: blob: https: https://www.facebook.com",
+  "connect-src 'self' https://www.facebook.com https://connect.facebook.net",
   "frame-ancestors 'none'",
   "form-action 'self'",
   "base-uri 'self'",
@@ -42,3 +42,5 @@ const nextConfig = {
 };
 
 export default nextConfig;
+
+
