@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useRef, useState, useEffect } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
@@ -49,14 +49,6 @@ import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
 import { z } from "zod"
 import { LIMITS, requiredText, validateForm } from "@/lib/validation/limits"
-
-const expenseItemSchema = z.object({
-  description: requiredText("Description", LIMITS.SHORT),
-  amount: z.coerce.number({ invalid_type_error: "Amount must be a number" })
-    .min(0.01, "Amount must be greater than 0")
-    .max(LIMITS.MONEY_MAX, "Amount is too large"),
-  date: requiredText("Date", LIMITS.TINY),
-})
 import {
   ArrowLeft,
   CheckCircle2,
@@ -70,11 +62,18 @@ import {
   Receipt,
   Send,
   Trash2,
-  Upload,
   XCircle,
+  AlertTriangle,
+  RefreshCw
 } from "lucide-react"
 
-// ── Types ──────────────────────────────────────────────────────────────────────
+const expenseItemSchema = z.object({
+  description: requiredText("Description", LIMITS.SHORT),
+  amount: z.coerce.number({ invalid_type_error: "Amount must be a number" })
+    .min(0.01, "Amount must be greater than 0")
+    .max(LIMITS.MONEY_MAX, "Amount is too large"),
+  date: requiredText("Date", LIMITS.TINY),
+})
 
 interface ExpenseItem {
   id: string
@@ -84,6 +83,8 @@ interface ExpenseItem {
   category: string
   receiptUrl: string | null
   date: string
+  violations?: string[]
+  isViolated?: boolean
 }
 
 interface ExpenseClaim {
@@ -100,9 +101,8 @@ interface ExpenseClaim {
   paidAt: string | null
   user: { id: string; firstName: string; lastName: string }
   items: ExpenseItem[]
+  travelTrip?: { id: string; name: string } | null
 }
-
-// ── Helpers ────────────────────────────────────────────────────────────────────
 
 const fmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" })
 const fmtAmount = (n: number) => fmt.format(n)
@@ -132,9 +132,7 @@ function StatusBadge({ status }: { status: Status }) {
   const { t } = useTranslation()
   const { labelKey, badgeCls, Icon } = STATUS_META[status]
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${badgeCls}`}
-    >
+    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${badgeCls}`}>
       <Icon className="h-3 w-3" />
       {t(labelKey)}
     </span>
@@ -147,6 +145,7 @@ const ITEM_CATEGORIES = [
   { value: "Accommodation", labelKey: "expenses.categories.accommodation" },
   { value: "Equipment",     labelKey: "expenses.categories.equipment"     },
   { value: "Software",      labelKey: "expenses.categories.software"      },
+  { value: "Per Diem",      labelKey: "expenses.per_diem.title"           },
   { value: "Other",         labelKey: "expenses.categories.other"         },
 ] as const
 
@@ -175,6 +174,22 @@ function AddItemDialog({
   const [err, setErr] = useState<string | null>(null)
   const [receiptName, setReceiptName] = useState<string | null>(null)
 
+  // OCR scanning state
+  const [ocrScanning, setOcrScanning] = useState(false)
+
+  // Per Diem states
+  const [perDiemTierId, setPerDiemTierId] = useState("tier-domestic")
+  const [perDiemDays, setPerDiemDays] = useState("1")
+
+  const { data: perDiemTiers = [] } = useQuery({
+    queryKey: ["per-diem-tiers"],
+    queryFn: async () => {
+      const res = await apiClient.getPerDiemTiers()
+      return res.success ? res.data : []
+    },
+    enabled: open
+  })
+
   function reset() {
     setDesc("")
     setAmount("")
@@ -183,14 +198,30 @@ function AddItemDialog({
     setReceiptUrl(null)
     setReceiptName(null)
     setErr(null)
+    setPerDiemTierId("tier-domestic")
+    setPerDiemDays("1")
+    setOcrScanning(false)
     if (fileInputRef.current) fileInputRef.current.value = ""
   }
+
+  // Handle Per Diem calculation
+  useEffect(() => {
+    if (category === "Per Diem" && perDiemTiers.length > 0) {
+      const match = perDiemTiers.find((t: any) => t.id === perDiemTierId)
+      if (match) {
+        const total = Number(match.rate) * Number(perDiemDays)
+        setAmount(String(total))
+        setDesc(`Per Diem: ${match.name} - ${perDiemDays} days`)
+      }
+    }
+  }, [category, perDiemTierId, perDiemDays, perDiemTiers])
 
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
     setUploading(true)
     setErr(null)
+    setOcrScanning(true)
     try {
       const res = await apiClient.uploadFile(file, { category: "documents" })
       const payload = res.data as { url?: string; objectKey?: string } | undefined
@@ -198,6 +229,19 @@ function AddItemDialog({
         setReceiptUrl(payload.url)
         setReceiptName(file.name)
         toast.success(t("expenses.toast.receipt_uploaded"))
+
+        // Simulate receipt OCR scan
+        const ocrRes = await apiClient.ocrReceiptUpload(file.name)
+        if (ocrRes.success && ocrRes.data) {
+          const ocr = ocrRes.data
+          setDesc(ocr.description)
+          setAmount(String(ocr.amount))
+          setCategory(ocr.category)
+          if (ocr.date) {
+            setDate(new Date(ocr.date).toISOString().split("T")[0])
+          }
+          toast.success(t("expenses.ocr.ocr_success"))
+        }
       } else {
         setErr(res.message || t("expenses.toast.upload_failed"))
       }
@@ -205,6 +249,7 @@ function AddItemDialog({
       setErr(e instanceof Error ? e.message : t("expenses.toast.upload_failed"))
     } finally {
       setUploading(false)
+      setOcrScanning(false)
       if (fileInputRef.current) fileInputRef.current.value = ""
     }
   }
@@ -242,7 +287,7 @@ function AddItemDialog({
     }
   }
 
-  const busy = uploading || saving
+  const busy = uploading || saving || ocrScanning
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) { reset(); onClose() } }}>
@@ -254,6 +299,23 @@ function AddItemDialog({
           </DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 pt-1">
+          {/* Category */}
+          <div className="space-y-1.5">
+            <Label>{t("expenses.category")}</Label>
+            <Select value={category} onValueChange={setCategory} disabled={busy}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ITEM_CATEGORIES.map((c) => (
+                  <SelectItem key={c.value} value={c.value}>
+                    {t(c.labelKey)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
           {/* Description */}
           <div className="space-y-1.5">
             <Label htmlFor="item-desc">
@@ -264,11 +326,44 @@ function AddItemDialog({
               placeholder={t("expenses.placeholders.item_description")}
               value={desc}
               onChange={(e) => { setDesc(e.target.value); setErr(null) }}
-              disabled={busy}
+              disabled={busy || category === "Per Diem"}
             />
           </div>
 
-          {/* Amount + Category row */}
+          {/* Per Diem specific controls */}
+          {category === "Per Diem" && (
+            <div className="grid grid-cols-2 gap-3 p-3 bg-indigo-50 border border-indigo-100 rounded-lg">
+              <div className="space-y-1.5">
+                <Label>{t("expenses.per_diem.location")}</Label>
+                <Select value={perDiemTierId} onValueChange={setPerDiemTierId} disabled={busy}>
+                  <SelectTrigger className="bg-white">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {perDiemTiers.map((tier: any) => (
+                      <SelectItem key={tier.id} value={tier.id}>
+                        {tier.name} (${tier.rate}/d)
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="per-diem-days">{t("expenses.per_diem.days")}</Label>
+                <Input
+                  id="per-diem-days"
+                  type="number"
+                  min="1"
+                  value={perDiemDays}
+                  onChange={(e) => setPerDiemDays(e.target.value)}
+                  disabled={busy}
+                  className="bg-white"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Amount + Date row */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="item-amount">
@@ -282,87 +377,83 @@ function AddItemDialog({
                 placeholder="0.00"
                 value={amount}
                 onChange={(e) => { setAmount(e.target.value); setErr(null) }}
+                disabled={busy || category === "Per Diem"}
+              />
+              {category === "Per Diem" && (
+                <span className="text-[10px] text-muted-foreground italic">
+                  {t("expenses.per_diem.auto_calc")}
+                </span>
+              )}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="item-date">
+                {t("common.date")} <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="item-date"
+                type="date"
+                value={date}
+                onChange={(e) => { setDate(e.target.value); setErr(null) }}
                 disabled={busy}
               />
             </div>
-            <div className="space-y-1.5">
-              <Label>{t("expenses.category")}</Label>
-              <Select value={category} onValueChange={setCategory} disabled={busy}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ITEM_CATEGORIES.map((c) => (
-                    <SelectItem key={c.value} value={c.value}>
-                      {t(c.labelKey)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+          </div>
+
+          {/* Receipt upload / OCR */}
+          {category !== "Per Diem" && (
+            <div className="space-y-1.5 border-t pt-3">
+              <Label htmlFor="item-receipt">{t("expenses.receipt_optional")}</Label>
+              {receiptUrl ? (
+                <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
+                  <Paperclip className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                  <span className="truncate flex-1 text-xs">{receiptName ?? t("expenses.receipt")}</span>
+                  <a
+                    href={receiptUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-primary hover:underline text-xs flex items-center gap-1"
+                  >
+                    {t("common.view")} <ExternalLink className="h-3 w-3" />
+                  </a>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-5 w-5 text-muted-foreground hover:text-destructive"
+                    aria-label="Remove receipt"
+                    onClick={() => { setReceiptUrl(null); setReceiptName(null) }}
+                  >
+                    <XCircle className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  <Input
+                    id="item-receipt"
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*,.pdf"
+                    disabled={busy}
+                    onChange={handleFile}
+                    className="cursor-pointer file:cursor-pointer file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1 file:text-sm file:font-medium file:text-primary hover:file:bg-primary/20"
+                  />
+                  <p className="text-xs text-muted-foreground">{t("expenses.receipt_hint")}</p>
+                </div>
+              )}
+              {ocrScanning && (
+                <div className="flex items-center gap-2 text-xs text-indigo-600 bg-indigo-50 border border-indigo-100 p-2 rounded-lg mt-1 font-medium animate-pulse">
+                  <RefreshCw className="h-4 w-4 animate-spin shrink-0" />
+                  {t("expenses.ocr.ocr_processing")}
+                </div>
+              )}
+              {uploading && !ocrScanning && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  {t("expenses.uploading_receipt")}
+                </div>
+              )}
             </div>
-          </div>
-
-          {/* Date */}
-          <div className="space-y-1.5">
-            <Label htmlFor="item-date">
-              {t("common.date")} <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="item-date"
-              type="date"
-              value={date}
-              onChange={(e) => { setDate(e.target.value); setErr(null) }}
-              disabled={busy}
-            />
-          </div>
-
-          {/* Receipt upload */}
-          <div className="space-y-1.5">
-            <Label htmlFor="item-receipt">{t("expenses.receipt_optional")}</Label>
-            {receiptUrl ? (
-              <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
-                <Paperclip className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                <span className="truncate flex-1 text-xs">{receiptName ?? t("expenses.receipt")}</span>
-                <a
-                  href={receiptUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-primary hover:underline text-xs flex items-center gap-1"
-                >
-                  {t("common.view")} <ExternalLink className="h-3 w-3" />
-                </a>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-5 w-5 text-muted-foreground hover:text-destructive"
-                  aria-label="Remove receipt"
-                  onClick={() => { setReceiptUrl(null); setReceiptName(null) }}
-                >
-                  <XCircle className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            ) : (
-              <div className="space-y-1">
-                <Input
-                  id="item-receipt"
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*,.pdf"
-                  disabled={busy}
-                  onChange={handleFile}
-                  className="cursor-pointer file:cursor-pointer file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1 file:text-sm file:font-medium file:text-primary hover:file:bg-primary/20"
-                />
-                <p className="text-xs text-muted-foreground">{t("expenses.receipt_hint")}</p>
-              </div>
-            )}
-            {uploading && (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                {t("expenses.uploading_receipt")}
-              </div>
-            )}
-          </div>
+          )}
 
           {err && <p className="text-sm text-destructive">{err}</p>}
 
@@ -381,7 +472,7 @@ function AddItemDialog({
   )
 }
 
-// ── Main Page ──────────────────────────────────────────────────────────────────
+// ── Main Content ──────────────────────────────────────────────────────────────
 
 function ExpenseDetailContent() {
   const { t } = useTranslation()
@@ -408,6 +499,7 @@ function ExpenseDetailContent() {
   function invalidate() {
     void queryClient.invalidateQueries({ queryKey: ["expense", claimId] })
     void queryClient.invalidateQueries({ queryKey: ["expenses"] })
+    void queryClient.invalidateQueries({ queryKey: ["expenses-analytics"] })
   }
 
   const removeItemMutation = useMutation({
@@ -438,8 +530,6 @@ function ExpenseDetailContent() {
   const isOwner = claim?.userId === user?.id
   const canEdit = isDraft && isOwner
 
-  // ── Render ─────────────────────────────────────────────────────────────────
-
   if (isLoading) {
     return <DetailPageSkeleton />
   }
@@ -458,7 +548,8 @@ function ExpenseDetailContent() {
     )
   }
 
-  const total = claim.items.reduce((sum, item) => sum + item.amount, 0)
+  const total = claim.items.reduce((sum, item) => sum + Number(item.amount), 0)
+  const hasClaimViolations = claim.items.some(item => item.isViolated)
 
   return (
     <div className="space-y-5 max-w-4xl">
@@ -475,21 +566,33 @@ function ExpenseDetailContent() {
         <span className="text-foreground font-medium truncate max-w-xs">{claim.title}</span>
       </nav>
 
-      {/* Claim header */}
-      <Card>
+      {/* Claim Header */}
+      <Card className={`${hasClaimViolations ? 'border-amber-300 bg-amber-50/10' : ''}`}>
         <CardHeader className="pb-3">
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0">
-              <CardTitle className="text-lg">{claim.title}</CardTitle>
+              <CardTitle className="text-lg flex items-center gap-2">
+                {claim.title}
+                {hasClaimViolations && (
+                  <Badge variant="outline" className="text-amber-600 border-amber-300 bg-amber-50 text-xs font-semibold">
+                    Policy Warnings Detected
+                  </Badge>
+                )}
+              </CardTitle>
               {claim.description && (
                 <p className="text-sm text-muted-foreground mt-1">{claim.description}</p>
+              )}
+              {claim.travelTrip && (
+                <p className="text-xs text-indigo-600 bg-indigo-50 font-medium px-2 py-0.5 rounded w-max mt-2">
+                  ✈️ Linked Business Trip: {claim.travelTrip.name}
+                </p>
               )}
             </div>
             <StatusBadge status={claim.status} />
           </div>
         </CardHeader>
         <CardContent className="pt-0">
-          <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+          <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm border-t border-dashed pt-3 mt-1">
             <div>
               <span className="text-muted-foreground">{t("expenses.total")}: </span>
               <span className="font-semibold text-lg">{fmtAmount(total)}</span>
@@ -525,7 +628,7 @@ function ExpenseDetailContent() {
         </CardContent>
       </Card>
 
-      {/* Items section */}
+      {/* Items Section */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold">{t("expenses.expense_items")}</h2>
@@ -568,10 +671,23 @@ function ExpenseDetailContent() {
               </TableHeader>
               <TableBody>
                 {claim.items.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell className="font-medium text-sm">{item.description}</TableCell>
+                  <TableRow key={item.id} className={item.isViolated ? 'bg-amber-50/5' : ''}>
+                    <TableCell className="font-medium text-sm">
+                      {item.description}
+                      {item.isViolated && item.violations && item.violations.length > 0 && (
+                        <div className="mt-1.5 space-y-1 bg-amber-50 border border-amber-200 text-[10px] text-amber-800 p-2 rounded max-w-lg">
+                          <div className="flex items-center gap-1 font-semibold">
+                            <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
+                            Policy Warning:
+                          </div>
+                          {item.violations.map((v, i) => (
+                            <span key={i} className="block">• {v}</span>
+                          ))}
+                        </div>
+                      )}
+                    </TableCell>
                     <TableCell>
-                      <span className="inline-flex items-center rounded-full border px-2 py-0.5 text-xs text-muted-foreground border-border">
+                      <span className="inline-flex items-center rounded-full border px-2 py-0.5 text-xs text-muted-foreground border-border bg-white">
                         {item.category}
                       </span>
                     </TableCell>
@@ -618,7 +734,6 @@ function ExpenseDetailContent() {
               </TableBody>
             </Table>
 
-            {/* Total row */}
             <div className="flex items-center justify-between border-t border-border bg-muted/30 px-4 py-2.5">
               <span className="text-sm font-medium text-muted-foreground">{t("expenses.total")}</span>
               <span className="text-base font-bold">{fmtAmount(total)}</span>
@@ -627,7 +742,7 @@ function ExpenseDetailContent() {
         )}
       </div>
 
-      {/* Bottom action bar */}
+      {/* Action Bar */}
       <div className="flex items-center gap-3 pt-2">
         <Button variant="outline" onClick={() => router.push("/expenses")}>
           <ArrowLeft className="h-4 w-4 mr-1.5" />
@@ -635,15 +750,13 @@ function ExpenseDetailContent() {
         </Button>
         {canEdit && claim.items.length > 0 && (
           <Button onClick={handleSubmit} disabled={submitting}>
-            {submitting
-              ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              : <Send className="mr-2 h-4 w-4" />}
+            {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
             {t("expenses.submit_for_approval")}
           </Button>
         )}
       </div>
 
-      {/* Add Item dialog */}
+      {/* Add Item Dialog */}
       <AddItemDialog
         open={addOpen}
         onClose={() => setAddOpen(false)}
@@ -651,11 +764,8 @@ function ExpenseDetailContent() {
         onAdded={invalidate}
       />
 
-      {/* Delete item confirmation */}
-      <AlertDialog
-        open={!!deleteItemId}
-        onOpenChange={(v) => { if (!v) setDeleteItemId(null) }}
-      >
+      {/* Delete Item Confirmation */}
+      <AlertDialog open={!!deleteItemId} onOpenChange={(v) => { if (!v) setDeleteItemId(null) }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("expenses.remove_item_title")}</AlertDialogTitle>
@@ -672,9 +782,7 @@ function ExpenseDetailContent() {
               onClick={() => deleteItemId && removeItemMutation.mutate(deleteItemId)}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {removeItemMutation.isPending && (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              )}
+              {removeItemMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {t("expenses.remove")}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -686,7 +794,7 @@ function ExpenseDetailContent() {
 
 export default function ExpenseDetailPage() {
   return (
-    <ProtectedRoute>
+    <ProtectedRoute requiredRole={["ADMIN", "HR", "MANAGER", "EMPLOYEE"]}>
       <ClientOnly>
         <ExpenseDetailContent />
       </ClientOnly>

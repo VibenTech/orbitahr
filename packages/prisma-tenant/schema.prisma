@@ -567,6 +567,8 @@ model User {
   internalMobilityLogs       InternalMobility[]
   employeeSkills             EmployeeSkill[]
   hiredHeadcountRequests     HeadcountRequest[]
+  travelTrips                TravelTrip[]           @relation("UserTravelTrips")
+  corporateCards             CorporateCard[]        @relation("UserCorporateCards")
   department              Department?            @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   manager                 User?                  @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
   subordinates            User[]                 @relation("UserManager")
@@ -699,9 +701,12 @@ model ExpenseClaim {
   user         User          @relation("ExpenseClaimUser", fields: [userId], references: [id], onDelete: Cascade)
   reviewer     User?         @relation("ExpenseReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   items        ExpenseItem[]
+  travelTripId String?
+  travelTrip   TravelTrip?   @relation(fields: [travelTripId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([status])
+  @@index([travelTripId])
   @@map("expense_claims")
 }
 
@@ -2240,3 +2245,76 @@ model PositionSkillRequirement {
   @@unique([positionId, skillId])
   @@map("position_skill_requirements")
 }
+
+model TravelTrip {
+  id          String         @id @default(uuid())
+  userId      String         @map("user_id")
+  name        String
+  purpose     String?
+  startDate   DateTime       @map("start_date")
+  endDate     DateTime       @map("end_date")
+  status      String         @default("ACTIVE") // ACTIVE, COMPLETED, CANCELLED
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+  user        User           @relation("UserTravelTrips", fields: [userId], references: [id], onDelete: Cascade)
+  claims      ExpenseClaim[]
+
+  @@index([userId])
+  @@map("travel_trips")
+}
+
+model CorporateCard {
+  id              String            @id @default(uuid())
+  userId          String            @map("user_id")
+  cardType        String            @map("card_type") // Visa, Mastercard, Amex
+  cardNumberLast4 String            @map("card_number_last_4")
+  cardholderName  String            @map("cardholder_name")
+  status          String            @default("ACTIVE") // ACTIVE, SUSPENDED, INACTIVE
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+  user            User              @relation("UserCorporateCards", fields: [userId], references: [id], onDelete: Cascade)
+  transactions    CardTransaction[]
+
+  @@index([userId])
+  @@map("corporate_cards")
+}
+
+model CardTransaction {
+  id          String        @id @default(uuid())
+  cardId      String        @map("card_id")
+  merchant    String
+  amount      Decimal       @db.Decimal(10, 2)
+  date        DateTime
+  description String?
+  isExpensed  Boolean       @default(false) @map("is_expensed")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+  card        CorporateCard @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@index([cardId])
+  @@map("card_transactions")
+}
+
+model ExpensePolicy {
+  id            String   @id @default(uuid())
+  category      String   @unique
+  maxAmount     Decimal  @map("max_amount") @db.Decimal(10, 2)
+  requireReceipt Boolean  @default(true) @map("require_receipt")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("expense_policies")
+}
+
+model ExpenseSyncSettings {
+  id          String    @id @default(uuid())
+  provider    String    @unique // QUICKBOOKS, XERO
+  status      String    @default("DISCONNECTED") // CONNECTED, DISCONNECTED
+  lastSyncAt  DateTime? @map("last_sync_at")
+  createdAt   DateTime  @map("created_at") @default(now())
+  updatedAt   DateTime  @map("updated_at") @updatedAt
+
+  @@map("expense_sync_settings")
+}
+

@@ -2613,6 +2613,7 @@ class ApiClient {
   async createExpenseClaim(body: {
     title: string;
     description?: string;
+    travelTripId?: string | null;
   }): Promise<ApiResponse<any>> {
     return this.request('/api/expenses', {
       method: 'POST',
@@ -2659,8 +2660,8 @@ class ApiClient {
       amount: number;
       category: string;
       date: string;
-      receiptUrl?: string;
-      receiptKey?: string;
+      receiptUrl?: string | null;
+      receiptKey?: string | null;
     },
   ): Promise<ApiResponse<any>> {
     return this.request(`/api/expenses/${encodeURIComponent(claimId)}/items`, {
@@ -2675,6 +2676,91 @@ class ApiClient {
       { method: 'DELETE' },
     );
   }
+
+  // ── Extended Expense Management Endpoints ──
+
+  async getExpenseAnalytics(): Promise<ApiResponse<any>> {
+    return this.request('/api/expenses/analytics');
+  }
+
+  async getExpensePolicies(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/expenses/policies');
+  }
+
+  async updateExpensePolicy(body: {
+    category: string;
+    maxAmount: number;
+    requireReceipt: boolean;
+    isActive: boolean;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/expenses/policies', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  }
+
+  async getTravelTrips(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/expenses/trips');
+  }
+
+  async createTravelTrip(body: {
+    name: string;
+    purpose?: string;
+    startDate: string;
+    endDate: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/expenses/trips', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  }
+
+  async getCorporateCards(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/expenses/cards');
+  }
+
+  async getCardTransactions(cardId: string): Promise<ApiResponse<any[]>> {
+    return this.request(`/api/expenses/cards/${encodeURIComponent(cardId)}/transactions`);
+  }
+
+  async linkCardTransaction(claimId: string, transactionId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/expenses/${encodeURIComponent(claimId)}/link-transaction`, {
+      method: 'POST',
+      body: JSON.stringify({ transactionId })
+    });
+  }
+
+  async getExpenseSyncSettings(): Promise<ApiResponse<any>> {
+    return this.request('/api/expenses/sync/settings');
+  }
+
+  async updateExpenseSyncSettings(body: {
+    provider: string;
+    status: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/expenses/sync/settings', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  }
+
+  async triggerExpenseSync(): Promise<ApiResponse<any>> {
+    return this.request('/api/expenses/sync/trigger', {
+      method: 'POST'
+    });
+  }
+
+  async ocrReceiptUpload(filename: string): Promise<ApiResponse<any>> {
+    return this.request('/api/expenses/ocr', {
+      method: 'POST',
+      body: JSON.stringify({ filename })
+    });
+  }
+
+  async getPerDiemTiers(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/expenses/per-diem/tiers');
+  }
+
 
   // ── Pulse / eNPS ───────────────────────────────────────────────────────────
 

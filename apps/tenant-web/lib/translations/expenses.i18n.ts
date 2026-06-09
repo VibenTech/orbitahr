@@ -93,6 +93,67 @@ export const expensesI18n = {
         failed_submit: "Failed to submit claim",
         failed_load: "Failed to load claim",
         not_found: "Claim not found",
+      },
+      // ── New Translations ──
+      tabs: {
+        dashboard: "Analytics",
+        claims: "Claims Ledger",
+        cards: "Corporate Cards",
+        trips: "Travel & Trips",
+        settings: "Policy & Sync",
+      },
+      analytics: {
+        total_spend: "Total Spend",
+        spend_by_category: "Spend by Category",
+        spend_by_dept: "Spend by Department",
+        violations_rate: "Policy Violation Rate",
+        violations_count: "Violations Count",
+      },
+      ocr: {
+        trigger_ocr: "Scan Receipt (OCR)",
+        ocr_processing: "Simulating OCR scan...",
+        ocr_success: "OCR parsed successfully!",
+      },
+      policies_settings: {
+        title: "Expense Policies",
+        limit: "Max Amount",
+        receipt_req: "Receipt Required (> $25)",
+        status: "Status",
+        save_policy: "Update Policy Limits"
+      },
+      accounting: {
+        title: "Accounting Sync",
+        status_connected: "Connected",
+        status_disconnected: "Disconnected",
+        connect_qbo: "Connect QuickBooks Online",
+        connect_xero: "Connect Xero",
+        sync_now: "Sync Claims Now",
+        sync_success: "Synced successfully!"
+      },
+      cards_view: {
+        title: "Corporate Cards",
+        select_card: "Select Card",
+        merchant: "Merchant",
+        date: "Date",
+        amount: "Amount",
+        convert_to_expense: "Convert to Expense",
+        linked: "Linked"
+      },
+      trips_view: {
+        title: "Business Trips",
+        new_trip: "New Trip",
+        trip_name: "Trip Name",
+        purpose: "Purpose",
+        dates: "Dates",
+        link_trip: "Link to Travel Trip"
+      },
+      per_diem: {
+        title: "Per Diem Allowance",
+        location: "Location Tier",
+        days: "Number of Days",
+        rate: "Daily Rate",
+        add_per_diem: "Log Per Diem",
+        auto_calc: "Auto-calculated"
       }
     },
   },
@@ -190,6 +251,67 @@ export const expensesI18n = {
         failed_submit: "Échec de la soumission de la demande",
         failed_load: "Échec du chargement de la demande",
         not_found: "Demande non trouvée",
+      },
+      // ── New Translations ──
+      tabs: {
+        dashboard: "Analyses",
+        claims: "Registre",
+        cards: "Cartes Corporate",
+        trips: "Voyages",
+        settings: "Politiques & Synchro",
+      },
+      analytics: {
+        total_spend: "Dépenses Totales",
+        spend_by_category: "Par Catégorie",
+        spend_by_dept: "Par Département",
+        violations_rate: "Taux de Violation",
+        violations_count: "Nombre de Violations",
+      },
+      ocr: {
+        trigger_ocr: "Scanner Reçu (OCR)",
+        ocr_processing: "Simulation du scan OCR...",
+        ocr_success: "OCR décodé avec succès!",
+      },
+      policies_settings: {
+        title: "Politiques de Dépenses",
+        limit: "Montant Max",
+        receipt_req: "Reçu requis (> 25 $)",
+        status: "Statut",
+        save_policy: "Mettre à jour"
+      },
+      accounting: {
+        title: "Synchronisation Comptable",
+        status_connected: "Connecté",
+        status_disconnected: "Déconnecté",
+        connect_qbo: "Connecter QuickBooks Online",
+        connect_xero: "Connecter Xero",
+        sync_now: "Synchroniser",
+        sync_success: "Synchronisé avec succès!"
+      },
+      cards_view: {
+        title: "Cartes Corporate",
+        select_card: "Sélectionner la carte",
+        merchant: "Marchand",
+        date: "Date",
+        amount: "Montant",
+        convert_to_expense: "Convertir en dépense",
+        linked: "Lié"
+      },
+      trips_view: {
+        title: "Voyages d'Affaires",
+        new_trip: "Nouveau Voyage",
+        trip_name: "Nom du Voyage",
+        purpose: "But/Objectif",
+        dates: "Dates",
+        link_trip: "Lier au Voyage"
+      },
+      per_diem: {
+        title: "Indemnités Journalières",
+        location: "Zone Géographique",
+        days: "Nombre de jours",
+        rate: "Taux Journalier",
+        add_per_diem: "Enregistrer l'Indemnité",
+        auto_calc: "Calculé automatiquement"
       }
     },
   },
@@ -287,6 +409,67 @@ export const expensesI18n = {
         failed_submit: "Error al enviar la solicitud",
         failed_load: "Error al cargar la solicitud",
         not_found: "Solicitud no encontrada",
+      },
+      // ── New Translations ──
+      tabs: {
+        dashboard: "Estadísticas",
+        claims: "Registro de Gastos",
+        cards: "Tarjetas Corporativas",
+        trips: "Viajes de Negocios",
+        settings: "Políticas y Sincronización",
+      },
+      analytics: {
+        total_spend: "Gasto Total",
+        spend_by_category: "Gasto por Categoría",
+        spend_by_dept: "Gasto por Departamento",
+        violations_rate: "Tasa de Infracciones",
+        violations_count: "Total de Infracciones",
+      },
+      ocr: {
+        trigger_ocr: "Escanear Recibo (OCR)",
+        ocr_processing: "Simulando escaneo OCR...",
+        ocr_success: "¡Recibo decodificado con éxito!",
+      },
+      policies_settings: {
+        title: "Políticas de Gastos",
+        limit: "Monto Máximo",
+        receipt_req: "Recibo requerido (> $25)",
+        status: "Estado",
+        save_policy: "Actualizar Políticas"
+      },
+      accounting: {
+        title: "Sincronización Contable",
+        status_connected: "Conectado",
+        status_disconnected: "Desconectado",
+        connect_qbo: "Conectar QuickBooks Online",
+        connect_xero: "Conectar Xero",
+        sync_now: "Sincronizar reclamos",
+        sync_success: "¡Sincronizado con éxito!"
+      },
+      cards_view: {
+        title: "Tarjetas Corporativas",
+        select_card: "Seleccionar tarjeta",
+        merchant: "Comercio",
+        date: "Fecha",
+        amount: "Monto",
+        convert_to_expense: "Convertir a Gasto",
+        linked: "Vinculado"
+      },
+      trips_view: {
+        title: "Viajes de Negocios",
+        new_trip: "Nuevo Viaje",
+        trip_name: "Nombre del Viaje",
+        purpose: "Propósito",
+        dates: "Fechas",
+        link_trip: "Vincular a Viaje"
+      },
+      per_diem: {
+        title: "Viáticos Diarios",
+        location: "Ubicación",
+        days: "Número de días",
+        rate: "Tarifa Diaria",
+        add_per_diem: "Registrar Viáticos",
+        auto_calc: "Auto-calculado"
       }
     },
   },
