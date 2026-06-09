@@ -1,7 +1,7 @@
 import { DM_Serif_Display, Inter, JetBrains_Mono } from 'next/font/google'
 import { ThemeProvider, themeInitScript } from '@/components/theme/theme-provider'
 import { ThemeSwitcher } from '@/components/theme/theme-switcher'
-import dynamic from 'next/dynamic'
+import { WebVitalsReporter } from '@/components/web-vitals-reporter'
 import Script from 'next/script'
 import type { Metadata } from 'next'
 import './globals.css'
@@ -41,11 +41,7 @@ const jetbrainsMono = JetBrains_Mono({
   preload: false,   /* mono is not in the critical path — load lazily */
 })
 
-/* Client-only — dynamic import prevents SSR bundle bloat */
-const WebVitalsReporter = dynamic(
-  () => import('@/components/web-vitals-reporter').then(m => m.WebVitalsReporter),
-  { ssr: false }
-)
+
 
 /* ── Metadata ─────────────────────────────────────────────────────────── */
 export const metadata: Metadata = {
