@@ -9,7 +9,7 @@
  */
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { SITE_NAME, SITE_URL } from '@/lib/site-config'
+import { SITE_NAME } from '@/lib/site-config'
 
 export const metadata: Metadata = {
   title: '404 — Page Not Found',
@@ -39,15 +39,33 @@ export default function NotFound() {
         paddingTop: '6rem',
       }}
     >
+      <style>{`
+        .not-found-link {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 0.875rem 1.25rem;
+          border: 1px solid var(--border);
+          border-radius: 0.75rem;
+          text-decoration: none;
+          background: var(--surface);
+          transition: border-color 0.2s, background 0.2s;
+        }
+        .not-found-link:hover {
+          border-color: var(--primary);
+          background: var(--primary-glow);
+        }
+      `}</style>
+
       <div style={{ maxWidth: '42rem', width: '100%', textAlign: 'center' }}>
 
-        {/* Status code — large but semantic */}
+        {/* Status code */}
         <p
           aria-hidden="true"
           style={{
             fontSize: 'clamp(5rem, 15vw, 9rem)',
             fontWeight: 800,
-            fontFamily: "'DM Serif Display', serif",
+            fontFamily: 'var(--font-serif, serif)',
             lineHeight: 1,
             marginBottom: '0.5rem',
             background: 'linear-gradient(135deg, var(--primary), var(--primary-hover, var(--primary)))',
@@ -60,7 +78,6 @@ export default function NotFound() {
           404
         </p>
 
-        {/* Primary heading — clear, keyword-light */}
         <h1
           className="font-serif"
           style={{
@@ -78,35 +95,11 @@ export default function NotFound() {
           Here are some useful pages to get you back on track:
         </p>
 
-        {/* Quick links — helps users AND crawlers navigate to valid URLs */}
         <nav aria-label="Helpful links" style={{ textAlign: 'left', marginBottom: '2.5rem' }}>
           <ul style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             {QUICK_LINKS.map(({ href, label, desc }) => (
               <li key={href}>
-                <Link
-                  href={href}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '0.875rem 1.25rem',
-                    border: '1px solid var(--border)',
-                    borderRadius: '0.75rem',
-                    textDecoration: 'none',
-                    background: 'var(--surface)',
-                    transition: 'all 0.2s',
-                  }}
-                  onMouseEnter={e => {
-                    const el = e.currentTarget as HTMLElement
-                    el.style.borderColor = 'var(--primary)'
-                    el.style.background = 'var(--primary-glow)'
-                  }}
-                  onMouseLeave={e => {
-                    const el = e.currentTarget as HTMLElement
-                    el.style.borderColor = 'var(--border)'
-                    el.style.background = 'var(--surface)'
-                  }}
-                >
+                <Link href={href} className="not-found-link">
                   <div>
                     <p style={{ fontSize: '0.9375rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.125rem' }}>
                       {label}
@@ -122,7 +115,6 @@ export default function NotFound() {
           </ul>
         </nav>
 
-        {/* Homepage CTA */}
         <Link
           href="/"
           className="btn-primary"

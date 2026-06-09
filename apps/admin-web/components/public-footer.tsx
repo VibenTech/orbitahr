@@ -52,7 +52,7 @@ export default function PublicFooter() {
                 display: "flex", alignItems: "center", justifyContent: "center",
                 fontSize: "0.75rem", fontWeight: 700,
               }}>W</div>
-              <span className="font-serif" style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--text-primary)" }}>
+              <span style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--text-primary)", fontFamily: "var(--font-sans, system-ui, sans-serif)", letterSpacing: "-0.01em" }}>
                 WorkSyncPro
               </span>
             </Link>

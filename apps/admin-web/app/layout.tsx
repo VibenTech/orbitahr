@@ -3,7 +3,7 @@ import { ThemeProvider, themeInitScript } from '@/components/theme/theme-provide
 import { ThemeSwitcher } from '@/components/theme/theme-switcher'
 import { WebVitalsReporter } from '@/components/web-vitals-reporter'
 import Script from 'next/script'
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import {
   SITE_URL, SITE_NAME, SITE_DESCRIPTION,
@@ -95,13 +95,19 @@ export const metadata: Metadata = {
 
   applicationName: 'WorkSyncPro',
   category: 'business',
-  themeColor: [
-    { media: '(prefers-color-scheme: dark)', color: '#0a0a14' },
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-  ],
-  viewport: { width: 'device-width', initialScale: 1, maximumScale: 5 },
   icons: { icon: '/favicon.ico', shortcut: '/favicon-16x16.png', apple: '/apple-touch-icon.png' },
   verification: { google: GOOGLE_VERIFICATION },
+}
+
+/* ── Viewport (themeColor, dimensions) ─────────────────────── */
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 5,
+  themeColor: [
+    { media: '(prefers-color-scheme: dark)',  color: '#0a0a14' },
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+  ],
 }
 
 /* ── JSON-LD ──────────────────────────────────────────────────────────── */
