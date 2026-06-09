@@ -19,7 +19,8 @@ import {
     User,
     UserX,
     Users,
-    TrendingUp
+    TrendingUp,
+    Globe
 } from 'lucide-react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
@@ -126,6 +127,7 @@ const ICON_MAP: Record<string, any> = {
   "Offboarding": UserX,
   "Benefits": Gift,
   "Wellness": Heart,
+  "Compliance": Globe,
 }
 
 // Memoized navigation items hook

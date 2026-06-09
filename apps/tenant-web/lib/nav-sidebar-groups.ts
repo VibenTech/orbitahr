@@ -122,6 +122,7 @@ const NAME_TO_CATEGORY: Record<string, NavSidebarCategoryId> = {
   Profile: "analytics",
   "Dev Test": "analytics",
   "Jobs API test": "analytics",
+  Compliance: "analytics",
 }
 
 export type GroupedNavItem<T> = {

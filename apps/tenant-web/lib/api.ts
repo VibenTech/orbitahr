@@ -2761,6 +2761,113 @@ class ApiClient {
     return this.request('/api/expenses/per-diem/tiers');
   }
 
+  // ── Global Compliance & Multi-Entity Management ──
+
+  async getLegalEntities(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/compliance/entities');
+  }
+
+  async createLegalEntity(body: {
+    name: string;
+    country: string;
+    currency: string;
+    taxId: string;
+    registrationNumber: string;
+    address?: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/compliance/entities', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  }
+
+  async assignEmployeeEntity(userId: string, legalEntityId: string | null): Promise<ApiResponse<any>> {
+    return this.request(`/api/compliance/employees/${encodeURIComponent(userId)}/assign-entity`, {
+      method: 'POST',
+      body: JSON.stringify({ legalEntityId })
+    });
+  }
+
+  async getWorkVisas(params?: { expiringSoon?: boolean; userId?: string }): Promise<ApiResponse<any[]>> {
+    const p = new URLSearchParams();
+    if (params?.expiringSoon !== undefined) p.set('expiringSoon', String(params.expiringSoon));
+    if (params?.userId) p.set('userId', params.userId);
+    const q = p.toString();
+    return this.request(`/api/compliance/visas${q ? `?${q}` : ''}`);
+  }
+
+  async createWorkVisa(body: {
+    userId: string;
+    visaType: string;
+    visaNumber: string;
+    issueDate: string;
+    expiryDate: string;
+    status: string;
+    issuingCountry: string;
+    documentUrl?: string | null;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/compliance/visas', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  }
+
+  async updateWorkVisa(id: string, body: any): Promise<ApiResponse<any>> {
+    return this.request(`/api/compliance/visas/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(body)
+    });
+  }
+
+  async getGdprRequests(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/compliance/gdpr');
+  }
+
+  async createGdprRequest(body: {
+    requestType: string;
+    notes?: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/compliance/gdpr', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  }
+
+  async processGdprRequest(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/compliance/gdpr/${encodeURIComponent(id)}/process`, {
+      method: 'POST'
+    });
+  }
+
+  async getComplianceRules(country: string): Promise<ApiResponse<any[]>> {
+    const p = new URLSearchParams();
+    p.set('country', country);
+    return this.request(`/api/compliance/rules?${p.toString()}`);
+  }
+
+  async toggleComplianceRule(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/compliance/rules/${encodeURIComponent(id)}/toggle`, {
+      method: 'POST'
+    });
+  }
+
+  async getTaxForms(userId?: string): Promise<ApiResponse<any[]>> {
+    const q = userId ? `?userId=${encodeURIComponent(userId)}` : '';
+    return this.request(`/api/compliance/tax-forms${q}`);
+  }
+
+  async submitTaxForm(body: {
+    formName: string;
+    taxYear: number;
+    fileUrl?: string | null;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/compliance/tax-forms', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+  }
+
+
 
   // ── Pulse / eNPS ───────────────────────────────────────────────────────────
 

@@ -569,6 +569,11 @@ model User {
   hiredHeadcountRequests     HeadcountRequest[]
   travelTrips                TravelTrip[]           @relation("UserTravelTrips")
   corporateCards             CorporateCard[]        @relation("UserCorporateCards")
+  legalEntityId              String?                @map("legal_entity_id")
+  legalEntity                LegalEntity?           @relation(fields: [legalEntityId], references: [id], onDelete: SetNull)
+  workVisas                  WorkVisa[]
+  gdprRequests               GdprRequest[]
+  taxForms                   InternationalTaxForm[]
   department              Department?            @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   manager                 User?                  @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
   subordinates            User[]                 @relation("UserManager")
@@ -579,6 +584,7 @@ model User {
   @@index([managerId])
   @@index([positionId])
   @@index([roleId])
+  @@index([legalEntityId])
   @@map("users")
 }
 
@@ -2317,4 +2323,80 @@ model ExpenseSyncSettings {
 
   @@map("expense_sync_settings")
 }
+
+model LegalEntity {
+  id                 String   @id @default(uuid())
+  name               String
+  country            String
+  currency           String   @default("USD")
+  taxId              String   @map("tax_id")
+  registrationNumber String   @map("registration_number")
+  address            String?
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+  users              User[]
+
+  @@map("legal_entities")
+}
+
+model WorkVisa {
+  id             String    @id @default(uuid())
+  userId         String    @map("user_id")
+  visaType       String    @map("visa_type") // H-1B, Tier 2, Blue Card, etc.
+  visaNumber     String    @map("visa_number")
+  issueDate      DateTime  @map("issue_date")
+  expiryDate     DateTime  @map("expiry_date")
+  status         String    @default("ACTIVE") // ACTIVE, EXPIRED, PENDING_RENEWAL
+  documentUrl    String?   @map("document_url")
+  issuingCountry String    @map("issuing_country")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("work_visas")
+}
+
+model GdprRequest {
+  id          String    @id @default(uuid())
+  userId      String?   @map("user_id") // Nullable in case employee is fully deleted
+  userEmail   String    @map("user_email")
+  requestType String    @map("request_type") // DELETE, EXPORT, ACCESS
+  status      String    @default("PENDING") // PENDING, COMPLETED, REJECTED
+  notes       String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  completedAt DateTime? @map("completed_at")
+  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@map("gdpr_requests")
+}
+
+model ComplianceRule {
+  id          String   @id @default(uuid())
+  country     String
+  title       String
+  description String?
+  isCompleted Boolean  @default(false) @map("is_completed")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("compliance_rules")
+}
+
+model InternationalTaxForm {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  formName  String   @map("form_name") // W-8BEN, W-9, P60, local declarations
+  taxYear   Int      @map("tax_year")
+  status    String   @default("SUBMITTED") // SUBMITTED, PENDING, APPROVED
+  fileUrl   String?  @map("file_url")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("international_tax_forms")
+}
+
 
