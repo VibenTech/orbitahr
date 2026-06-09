@@ -1,0 +1,56 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Dynamic Sitemap — Next.js App Router MetadataRoute.Sitemap
+   Covers: core public pages + all /products/[slug] detail pages
+   Crawl budget efficiency: all 46 product slugs indexed in one sitemap.xml
+──────────────────────────────────────────────────────────────────────────── */
+import type { MetadataRoute } from "next"
+import { ALL_FEATURE_SLUGS } from "@/lib/features-data"
+
+const SITE_URL = "https://worksyncpro.com"
+const NOW = new Date()
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  /* ── Core marketing pages ─────────────────────────────── */
+  const corePages: MetadataRoute.Sitemap = [
+    {
+      url: SITE_URL,
+      lastModified: NOW,
+      changeFrequency: "weekly",
+      priority: 1.0,
+    },
+    {
+      url: `${SITE_URL}/products`,
+      lastModified: NOW,
+      changeFrequency: "weekly",
+      priority: 0.9,
+    },
+    {
+      url: `${SITE_URL}/pricing`,
+      lastModified: NOW,
+      changeFrequency: "monthly",
+      priority: 0.85,
+    },
+    {
+      url: `${SITE_URL}/demo`,
+      lastModified: NOW,
+      changeFrequency: "monthly",
+      priority: 0.8,
+    },
+    {
+      url: `${SITE_URL}/contact`,
+      lastModified: NOW,
+      changeFrequency: "monthly",
+      priority: 0.7,
+    },
+  ]
+
+  /* ── Product feature detail pages ─────────────────────── */
+  const productPages: MetadataRoute.Sitemap = ALL_FEATURE_SLUGS.map(slug => ({
+    url: `${SITE_URL}/products/${slug}`,
+    lastModified: NOW,
+    changeFrequency: "monthly" as const,
+    priority: 0.8,
+  }))
+
+  return [...corePages, ...productPages]
+}
