@@ -3017,7 +3017,136 @@ class ApiClient {
   async getCostAnalytics(): Promise<ApiResponse<any>> {
     return this.request('/api/benefits/analytics/cost');
   }
+
+  // ── Wellness & Engagement ──────────────────────────────────────────────
+
+  async listWellnessPrograms(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/wellness/programs');
+  }
+
+  async createWellnessProgram(body: {
+    title: string;
+    description?: string;
+    category: string;
+    startDate?: string;
+    endDate?: string;
+    resources?: any;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/wellness/programs', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async updateWellnessProgram(
+    id: string,
+    body: Partial<{
+      title: string;
+      description: string;
+      category: string;
+      startDate: string;
+      endDate: string;
+      isActive: boolean;
+      resources: any;
+    }>,
+  ): Promise<ApiResponse<any>> {
+    return this.request(`/api/wellness/programs/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(body) });
+  }
+
+  async deleteWellnessProgram(id: string): Promise<ApiResponse<null>> {
+    return this.request(`/api/wellness/programs/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  async listWellnessChallenges(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/wellness/challenges');
+  }
+
+  async listWellnessChallengesWithUserStatus(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/wellness/challenges/user');
+  }
+
+  async createWellnessChallenge(body: {
+    programId: string;
+    title: string;
+    description?: string;
+    type: string;
+    targetValue: number;
+    unit: string;
+    startDate: string;
+    endDate: string;
+    rewardPoints?: number;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/wellness/challenges', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async joinWellnessChallenge(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/wellness/challenges/${encodeURIComponent(id)}/join`, { method: 'POST' });
+  }
+
+  async logWellnessChallengeProgress(id: string, progressValue: number): Promise<ApiResponse<any>> {
+    return this.request(`/api/wellness/challenges/${encodeURIComponent(id)}/progress`, {
+      method: 'POST',
+      body: JSON.stringify({ progressValue }),
+    });
+  }
+
+  async getWellnessChallengeLeaderboard(id: string): Promise<ApiResponse<any[]>> {
+    return this.request(`/api/wellness/challenges/${encodeURIComponent(id)}/leaderboard`);
+  }
+
+  async listWellnessGoals(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/wellness/goals');
+  }
+
+  async createWellnessGoal(body: {
+    title: string;
+    type: string;
+    targetValue: number;
+    unit: string;
+    startDate: string;
+    endDate: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/wellness/goals', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async updateWellnessGoalProgress(id: string, currentValue: number): Promise<ApiResponse<any>> {
+    return this.request(`/api/wellness/goals/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ currentValue }),
+    });
+  }
+
+  async listWellnessSurveys(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/wellness/surveys');
+  }
+
+  async listWellnessSurveysWithUserStatus(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/wellness/surveys/user');
+  }
+
+  async createWellnessSurvey(body: {
+    title: string;
+    description?: string;
+    questions: any[];
+    isAnonymous?: boolean;
+    closesAt?: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/wellness/surveys', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async submitWellnessSurveyResponse(id: string, answers: any): Promise<ApiResponse<any>> {
+    return this.request(`/api/wellness/surveys/${encodeURIComponent(id)}/respond`, {
+      method: 'POST',
+      body: JSON.stringify({ answers }),
+    });
+  }
+
+  async getWellnessSurveyAnalytics(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/wellness/surveys/${encodeURIComponent(id)}/analytics`);
+  }
+
+  async getWellnessRoi(): Promise<ApiResponse<any>> {
+    return this.request('/api/wellness/analytics/roi');
+  }
 }
+
 
 // Create and export API client instance
 export const apiClient = new ApiClient();

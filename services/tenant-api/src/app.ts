@@ -74,6 +74,7 @@ import offboardingRoutes from './routes/offboarding';
 import onboardingRoutes from './routes/onboarding';
 import recognitionRoutes from './routes/recognition';
 import benefitsRoutes from './routes/benefits';
+import wellnessRoutes from './routes/wellness';
 import { publicJobsDynamicCors, tenantMainCorsWithPublicJobsBypass } from './middleware/publicJobsCors';
 import { usageCounter } from './middleware/usageCounter';
 
@@ -217,6 +218,7 @@ app.use('/api/offboarding', offboardingRoutes);
 app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/recognition', recognitionRoutes);
 app.use('/api/benefits', benefitsRoutes);
+app.use('/api/wellness', wellnessRoutes);
 
 // Wire project controller broadcast to task SSE
 setBroadcast(broadcastTaskUpdate);

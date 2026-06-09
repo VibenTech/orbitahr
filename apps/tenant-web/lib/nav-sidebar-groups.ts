@@ -96,6 +96,7 @@ const NAME_TO_CATEGORY: Record<string, NavSidebarCategoryId> = {
   "My Payroll": "payroll",
   Expenses: "payroll",
   Benefits: "payroll",
+  Wellness: "payroll",
   "Leave Encashment": "payroll",
 
   "Performance reviews": "talent",

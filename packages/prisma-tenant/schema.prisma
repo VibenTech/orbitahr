@@ -555,6 +555,9 @@ model User {
   leaveDelegationsAsManager  LeaveApprovalDelegation[] @relation("LeaveDelegationManager")
   leaveDelegationsAsDelegate LeaveApprovalDelegation[] @relation("LeaveDelegationDelegate")
   userPermissions            UserPermission[]
+  wellnessGoals              WellnessGoal[]
+  challengeEnrollments       ChallengeParticipant[]
+  wellnessSurveyResponses    WellnessSurveyResponse[]
   department              Department?            @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   manager                 User?                  @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
   subordinates            User[]                 @relation("UserManager")
@@ -1948,4 +1951,104 @@ model UserPermission {
 
   @@id([userId, permissionId])
   @@map("user_permissions")
+}
+
+model WellnessProgram {
+  id          String              @id @default(uuid())
+  title       String
+  description String?             @db.Text
+  category    String              // e.g., PHYSICAL, MENTAL, NUTRITIONAL
+  startDate   DateTime?           @map("start_date")
+  endDate     DateTime?           @map("end_date")
+  isActive    Boolean             @default(true) @map("is_active")
+  resources   Json?               // Store mental health guidelines, counseling lines, meditation guides
+  challenges  WellnessChallenge[]
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @updatedAt @map("updated_at")
+
+  @@map("wellness_programs")
+}
+
+model WellnessChallenge {
+  id           String                 @id @default(uuid())
+  programId    String                 @map("program_id")
+  title        String
+  description  String?                @db.Text
+  type         String                 // e.g., STEPS, HYDRATION, SLEEP, MEDITATION
+  targetValue  Float                  @map("target_value")
+  unit         String                 // e.g., steps, ml, hours, minutes
+  startDate    DateTime               @map("start_date")
+  endDate      DateTime               @map("end_date")
+  isActive     Boolean                @default(true) @map("is_active")
+  rewardPoints Int                    @default(100) @map("reward_points")
+  program      WellnessProgram        @relation(fields: [programId], references: [id], onDelete: Cascade)
+  participants ChallengeParticipant[]
+  createdAt    DateTime               @default(now()) @map("created_at")
+  updatedAt    DateTime               @updatedAt @map("updated_at")
+
+  @@map("wellness_challenges")
+}
+
+model ChallengeParticipant {
+  id          String            @id @default(uuid())
+  challengeId String            @map("challenge_id")
+  userId      String            @map("user_id")
+  progress    Float             @default(0.0)
+  status      String            @default("JOINED") // JOINED, COMPLETED, ABANDONED
+  joinedAt    DateTime          @default(now()) @map("joined_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+  challenge   WellnessChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([challengeId, userId])
+  @@index([userId])
+  @@map("challenge_participants")
+}
+
+model WellnessGoal {
+  id           String   @id @default(uuid())
+  userId       String   @map("user_id")
+  title        String
+  type         String   // e.g., STEPS, WATER, SLEEP, WEIGHT
+  targetValue  Float    @map("target_value")
+  currentValue Float    @default(0.0) @map("current_value")
+  unit         String   // e.g., steps, ml, hours, kg
+  startDate    DateTime @map("start_date")
+  endDate      DateTime @map("end_date")
+  status       String   @default("IN_PROGRESS") // IN_PROGRESS, ACHIEVED, FAILED
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("wellness_goals")
+}
+
+model WellnessSurvey {
+  id          String                   @id @default(uuid())
+  title       String
+  description String?                  @db.Text
+  isAnonymous Boolean                  @default(true) @map("is_anonymous")
+  isActive    Boolean                  @default(true) @map("is_active")
+  closesAt    DateTime?                @map("closes_at")
+  questions   Json                     // Array of questions [{id, type, question, options}]
+  responses   WellnessSurveyResponse[]
+  createdAt   DateTime                 @default(now()) @map("created_at")
+  updatedAt   DateTime                 @updatedAt @map("updated_at")
+
+  @@map("wellness_surveys")
+}
+
+model WellnessSurveyResponse {
+  id          String         @id @default(uuid())
+  surveyId    String         @map("survey_id")
+  userId      String         @map("user_id")
+  answers     Json           // Map of question IDs to answers
+  submittedAt DateTime       @default(now()) @map("submitted_at")
+  survey      WellnessSurvey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([surveyId, userId])
+  @@index([userId])
+  @@map("wellness_survey_responses")
 }

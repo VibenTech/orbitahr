@@ -10,6 +10,7 @@ import {
     Folder,
     FolderKanban,
     Gift,
+    Heart,
     Home,
     Network,
     Settings,
@@ -122,6 +123,7 @@ const ICON_MAP: Record<string, any> = {
   "Disciplinary": ShieldAlert,
   "Offboarding": UserX,
   "Benefits": Gift,
+  "Wellness": Heart,
 }
 
 // Memoized navigation items hook

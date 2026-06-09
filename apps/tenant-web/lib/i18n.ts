@@ -35,6 +35,8 @@ import { errorsI18n } from './translations/errors.i18n';
 import { benefitsI18n } from './translations/benefits.i18n';
 import { disciplinaryI18n } from './translations/disciplinary.i18n';
 import { communicationI18n } from './translations/communication.i18n';
+import { wellnessI18n } from './translations/wellness.i18n';
+
 
 /**
  * Resources are organized by language, then by namespace.
@@ -74,6 +76,7 @@ const resources = {
       ...benefitsI18n.en,
       ...disciplinaryI18n.en,
       ...communicationI18n.en,
+      ...wellnessI18n.en,
     },
     attendance: attendanceI18n.en.attendance,
     benefits: benefitsI18n.en.benefits,
@@ -112,6 +115,7 @@ const resources = {
       ...benefitsI18n.fr,
       ...disciplinaryI18n.fr,
       ...communicationI18n.fr,
+      ...wellnessI18n.fr,
     },
     attendance: attendanceI18n.fr.attendance,
     benefits: benefitsI18n.fr.benefits,
@@ -150,6 +154,7 @@ const resources = {
       ...benefitsI18n.es,
       ...disciplinaryI18n.es,
       ...communicationI18n.es,
+      ...wellnessI18n.es,
     },
     attendance: attendanceI18n.es.attendance,
     benefits: benefitsI18n.es.benefits,
