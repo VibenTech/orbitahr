@@ -9,6 +9,7 @@ import { apiClient } from "@/lib/api"
 import Link from "next/link"
 import { ArrowLeft, Send, Users, MoreHorizontal, CheckCheck } from "lucide-react"
 import { ChatMessagesSkeleton } from "@/components/ui/skeletons"
+import { useTranslation } from "react-i18next"
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -20,12 +21,13 @@ function fmtTime(iso: string) {
   return new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
 }
 
-function fmtDay(iso: string) {
+function fmtDay(iso: string, t: (key: string) => string) {
   const d = new Date(iso)
   const today = new Date()
-  if (d.toDateString() === today.toDateString()) return "Today"
-  const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1)
-  if (d.toDateString() === yesterday.toDateString()) return "Yesterday"
+  if (d.toDateString() === today.toDateString()) return t("communication.groups.today")
+  const yesterday = new Date()
+  yesterday.setDate(today.getDate() - 1)
+  if (d.toDateString() === yesterday.toDateString()) return t("communication.groups.yesterday")
   return d.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })
 }
 
@@ -74,12 +76,12 @@ function GroupBubble({ msg, isOwn, showSender }: { msg: any; isOwn: boolean; sho
 
 // ── Members panel ─────────────────────────────────────────────────────────────
 
-function MembersPanel({ group }: { group: any }) {
+function MembersPanel({ group, t }: { group: any; t: (key: string) => string }) {
   return (
     <aside className="w-60 flex-shrink-0 border-l border-border bg-sidebar flex flex-col">
       <div className="px-4 pt-5 pb-3 flex items-center gap-2">
         <Users className="h-4 w-4 text-primary" />
-        <span className="text-sm font-semibold text-foreground">Members</span>
+        <span className="text-sm font-semibold text-foreground">{t("communication.groups.members")}</span>
         <Badge className="ml-auto bg-muted text-muted-foreground text-[10px]">{group.members?.length ?? 0}</Badge>
       </div>
       <div className="flex-1 overflow-y-auto px-3 pb-4 space-y-1">
@@ -93,7 +95,7 @@ function MembersPanel({ group }: { group: any }) {
               </Avatar>
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-medium text-foreground truncate">{name}</p>
-                {m.role === "admin" && <p className="text-[9px] text-primary">admin</p>}
+                {m.role === "admin" && <p className="text-[9px] text-primary">{t("communication.groups.admin")}</p>}
               </div>
             </div>
           )
@@ -106,6 +108,7 @@ function MembersPanel({ group }: { group: any }) {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function GroupChatPage() {
+  const { t } = useTranslation()
   const params = useParams<{ id: string }>()
   const groupId = params.id
   const user = useUser()
@@ -154,14 +157,14 @@ export default function GroupChatPage() {
         // Mark read only on initial open
         void apiClient.markGroupChannelRead(groupId).catch(() => null)
       } else if (r.success === false) {
-        if (isInitial) setErr(r.message || "Could not load messages")
+        if (isInitial) setErr(r.message || t("communication.groups.load_failed"))
       }
     }).catch((e) => {
-      if (isInitial) setErr(e?.message || "Could not load messages")
+      if (isInitial) setErr(e?.message || t("communication.groups.load_failed"))
     }).finally(() => {
       if (isInitial) setInitialLoading(false)
     })
-  }, [groupId])
+  }, [groupId, t])
 
   useEffect(() => {
     setMessages([])
@@ -201,12 +204,12 @@ export default function GroupChatPage() {
           // Notify sidebar to refresh group list
           window.dispatchEvent(new Event('comm:message-sent'))
         } else {
-          setErr(r.message || "Send failed")
+          setErr(r.message || t("communication.groups.send_failed"))
           setMessages((prev) => prev.filter((m) => m.id !== optimistic.id))
         }
       })
       .catch(() => {
-        setErr("Send failed")
+        setErr(t("communication.groups.send_failed"))
         setMessages((prev) => prev.filter((m) => m.id !== optimistic.id))
       })
   }
@@ -214,19 +217,19 @@ export default function GroupChatPage() {
   const messagesByDay = useMemo(() => {
     const map: { date: string; messages: any[] }[] = []
     for (const m of messages) {
-      const day = fmtDay(m.createdAt)
+      const day = fmtDay(m.createdAt, t)
       const last = map[map.length - 1]
       if (last && last.date === day) last.messages.push(m)
       else map.push({ date: day, messages: [m] })
     }
     return map
-  }, [messages])
+  }, [messages, t])
 
   const channelTitle = group?.name ?? groupId
   const channelHint =
-    group?.channelType === "DEPARTMENT" ? "Department channel"
-      : group?.channelType === "PROJECT" ? "Project channel"
-      : "Group channel"
+    group?.channelType === "DEPARTMENT" ? t("communication.groups.department_channel")
+      : group?.channelType === "PROJECT" ? t("communication.groups.project_channel")
+      : t("communication.groups.group_channel")
 
   return (
     <div className="flex flex-1 min-h-0 min-w-0">
@@ -247,7 +250,7 @@ export default function GroupChatPage() {
                 {channelHint}
                 {group?.department?.name ? ` · ${group.department.name}` : ""}
                 {group?.project?.name ? ` · ${group.project.name}` : ""}
-                {" · "}{group?.members?.length ?? 0} members
+                {" · "}{group?.members?.length ?? 0} {t("communication.groups.members_suffix")}
               </p>
             </div>
           </div>
@@ -259,7 +262,7 @@ export default function GroupChatPage() {
               }`}
             >
               <Users className="h-4 w-4" />
-              <span className="hidden sm:inline">Members</span>
+              <span className="hidden sm:inline">{t("communication.groups.members")}</span>
             </button>
             <button className="h-8 w-8 rounded-lg flex items-center justify-center hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
               <MoreHorizontal className="h-4 w-4" />
@@ -281,8 +284,8 @@ export default function GroupChatPage() {
                 {channelIcon(group?.channelType ?? "CUSTOM")}
               </div>
               <div>
-                <p className="text-sm font-medium text-foreground">Welcome to <span className="text-primary">#{channelTitle}</span></p>
-                <p className="text-xs text-muted-foreground mt-1">This is the beginning of the channel. Say hello!</p>
+                <p className="text-sm font-medium text-foreground">{t("communication.groups.welcome_to")} <span className="text-primary">#{channelTitle}</span></p>
+                <p className="text-xs text-muted-foreground mt-1">{t("communication.groups.welcome_hint")}</p>
               </div>
             </div>
           ) : (
@@ -319,7 +322,7 @@ export default function GroupChatPage() {
           <div className="flex items-end gap-3 bg-muted border border-border rounded-xl px-4 py-3 focus-within:border-ring transition-all">
             <textarea
               rows={1}
-              placeholder={`Message #${channelTitle}…`}
+              placeholder={t("communication.groups.message_placeholder", { name: channelTitle })}
               value={text}
               onChange={(e) => {
                 setText(e.target.value)
@@ -341,13 +344,13 @@ export default function GroupChatPage() {
             </button>
           </div>
           <p className="text-[10px] text-muted-foreground mt-2 px-1">
-            <kbd className="font-mono">Enter</kbd> to send · <kbd className="font-mono">Shift+Enter</kbd> for new line
+            {t("communication.groups.enter_send")}
           </p>
         </div>
       </div>
 
       {/* Members panel */}
-      {showMembers && group && <MembersPanel group={group} />}
+      {showMembers && group && <MembersPanel group={group} t={t} />}
     </div>
   )
 }

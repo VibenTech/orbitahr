@@ -13,6 +13,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { MessagesSquare, Search, Plus, ChevronLeft, ChevronRight, MessageCircle } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useTranslation } from "react-i18next"
 
 type Thread = {
   peerId: string
@@ -43,6 +44,7 @@ function channelIcon(type: string) {
 
 // ── Persistent shell — mounts once for entire /communication subtree ──────────
 function CommunicationShell({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation()
   const user = useUser()
   const pathname = usePathname()
   const router = useRouter()
@@ -125,7 +127,7 @@ function CommunicationShell({ children }: { children: React.ReactNode }) {
       }`}>
         <div className="px-4 pt-5 pb-3 flex items-center gap-2">
           <MessagesSquare className="h-5 w-5 text-primary" />
-          <h1 className="text-base font-semibold text-foreground">Messages</h1>
+          <h1 className="text-base font-semibold text-foreground">{t("communication.sidebar.messages")}</h1>
           {totalUnread > 0 && (
             <Badge className="bg-primary text-primary-foreground text-[10px] h-5 px-1.5 rounded-full ml-auto">
               {totalUnread}
@@ -137,7 +139,7 @@ function CommunicationShell({ children }: { children: React.ReactNode }) {
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <input
-              placeholder="Search…"
+              placeholder={t("communication.sidebar.search_placeholder")}
               value={sidebarQuery}
               onChange={(e) => setSidebarQuery(e.target.value)}
               className="w-full h-8 rounded-lg bg-background border border-border pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
@@ -164,7 +166,7 @@ function CommunicationShell({ children }: { children: React.ReactNode }) {
               <div>
                 <div className="flex items-center justify-between px-1 mb-1">
                   <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                    Direct Messages
+                    {t("communication.sidebar.direct_messages")}
                   </span>
                   <button
                     onClick={() => router.push("/communication")}
@@ -180,7 +182,7 @@ function CommunicationShell({ children }: { children: React.ReactNode }) {
                     className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-muted-foreground hover:text-sidebar-accent-foreground hover:bg-sidebar-accent transition-colors text-sm"
                   >
                     <MessageCircle className="h-4 w-4" />
-                    Start a conversation
+                    {t("communication.sidebar.start_conversation")}
                   </button>
                 ) : (
                   filteredThreads.map((dm) => {
@@ -210,7 +212,7 @@ function CommunicationShell({ children }: { children: React.ReactNode }) {
                             </span>
                           </div>
                           <p className="text-xs text-muted-foreground truncate mt-0.5">
-                            {dm.lastMessage.senderId === user?.id ? "You: " : ""}
+                            {dm.lastMessage.senderId === user?.id ? t("communication.sidebar.you") : ""}
                             {dm.lastMessage.content.slice(0, 40)}
                             {dm.lastMessage.content.length > 40 ? "…" : ""}
                           </p>
@@ -230,7 +232,7 @@ function CommunicationShell({ children }: { children: React.ReactNode }) {
               <div>
                 <div className="flex items-center justify-between px-1 mb-1">
                   <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                    Channels
+                    {t("communication.sidebar.channels")}
                   </span>
                   {user && canCreateGroup(user) && (
                     <button
@@ -243,7 +245,7 @@ function CommunicationShell({ children }: { children: React.ReactNode }) {
                   )}
                 </div>
                 {filteredGroups.length === 0 ? (
-                  <p className="px-3 py-2 text-sm text-muted-foreground">No channels yet</p>
+                  <p className="px-3 py-2 text-sm text-muted-foreground">{t("communication.sidebar.no_channels")}</p>
                 ) : (
                   filteredGroups.map((g) => {
                     const type = g.channelType ?? "CUSTOM"
@@ -262,7 +264,7 @@ function CommunicationShell({ children }: { children: React.ReactNode }) {
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-foreground truncate">{g.name}</p>
                           <p className="text-xs text-muted-foreground capitalize">
-                            {type.toLowerCase()} · {g.members?.length ?? 0} members
+                            {type.toLowerCase()} · {g.members?.length ?? 0} {t("communication.sidebar.members_suffix")}
                           </p>
                         </div>
                         <ChevronRight className="h-4 w-4 text-muted-foreground/40 flex-shrink-0" />
@@ -289,7 +291,7 @@ function CommunicationShell({ children }: { children: React.ReactNode }) {
               className="flex items-center gap-1.5 text-sm font-medium text-primary hover:text-primary/80 transition-colors"
             >
               <ChevronLeft className="h-4 w-4" />
-              Messages
+              {t("communication.sidebar.messages")}
             </Link>
           </div>
         )}

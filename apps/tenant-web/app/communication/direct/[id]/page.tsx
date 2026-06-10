@@ -25,7 +25,8 @@ function fmtDay(iso: string, t: (key: string) => string) {
   const d = new Date(iso)
   const today = new Date()
   if (d.toDateString() === today.toDateString()) return t("communication.direct.today")
-  const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1)
+  const yesterday = new Date()
+  yesterday.setDate(today.getDate() - 1)
   if (d.toDateString() === yesterday.toDateString()) return t("communication.direct.yesterday")
   return d.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })
 }
