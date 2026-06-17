@@ -1,3 +1,3 @@
 -- AlterTable
-ALTER TABLE "users" ADD COLUMN     "contractEndDate" TIMESTAMP(3),
-ADD COLUMN     "probationEndDate" TIMESTAMP(3);
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "contractEndDate" TIMESTAMP(3),
+ADD COLUMN IF NOT EXISTS "probationEndDate" TIMESTAMP(3);
