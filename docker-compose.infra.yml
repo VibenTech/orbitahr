@@ -101,7 +101,7 @@ services:
     volumes:
       - backup_data:/backups
       - ./infra/scripts/backup.sh:/backup.sh:ro
-    entrypoint: ["sh", "-c", "crond -f -d 8 & sh /backup.sh"]
+    entrypoint: ["sh", "-c", "sh /backup.sh && crond -f -d 8"]
     networks:
       - orbitahr
     depends_on:
