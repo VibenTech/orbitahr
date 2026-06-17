@@ -128,10 +128,10 @@ async function main() {
   const users = await Promise.all([
     // Admin user
     prisma.user.upsert({
-      where: { email: 'admin@worksyncpro.com' },
+      where: { email: 'admin@orbitahr.app' },
       update: { roleId: roleIdByName['ADMIN'] },
       create: {
-        email: 'admin@worksyncpro.com',
+        email: 'admin@orbitahr.app',
         password: hashedPassword,
         firstName: 'John',
         lastName: 'Admin',
@@ -146,10 +146,10 @@ async function main() {
     }),
     // Manager user
     prisma.user.upsert({
-      where: { email: 'manager@worksyncpro.com' },
+      where: { email: 'manager@orbitahr.app' },
       update: { roleId: roleIdByName['MANAGER'] },
       create: {
-        email: 'manager@worksyncpro.com',
+        email: 'manager@orbitahr.app',
         password: hashedPassword,
         firstName: 'Sarah',
         lastName: 'Manager',
@@ -164,10 +164,10 @@ async function main() {
     }),
     // HR user
     prisma.user.upsert({
-      where: { email: 'hr@worksyncpro.com' },
+      where: { email: 'hr@orbitahr.app' },
       update: { roleId: roleIdByName['HR'] },
       create: {
-        email: 'hr@worksyncpro.com',
+        email: 'hr@orbitahr.app',
         password: hashedPassword,
         firstName: 'Emily',
         lastName: 'HR',
@@ -182,10 +182,10 @@ async function main() {
     }),
     // Employee user
     prisma.user.upsert({
-      where: { email: 'employee@worksyncpro.com' },
+      where: { email: 'employee@orbitahr.app' },
       update: { roleId: roleIdByName['EMPLOYEE'] },
       create: {
-        email: 'employee@worksyncpro.com',
+        email: 'employee@orbitahr.app',
         password: hashedPassword,
         firstName: 'Mike',
         lastName: 'Employee',
@@ -207,7 +207,7 @@ async function main() {
 
   // Update employee to have manager
   await prisma.user.update({
-    where: { email: 'employee@worksyncpro.com' },
+    where: { email: 'employee@orbitahr.app' },
     data: { managerId: users[0].id }, // Admin as manager
   });
 
@@ -488,10 +488,10 @@ async function main() {
   console.log('🎉 Database seeding completed successfully!');
   if (process.env['NODE_ENV'] !== 'production') {
     console.log('\n📋 Demo Accounts:');
-    console.log('Admin: admin@worksyncpro.com / password');
-    console.log('Manager: manager@worksyncpro.com / password');
-    console.log('HR: hr@worksyncpro.com / password');
-    console.log('Employee: employee@worksyncpro.com / password');
+    console.log('Admin: admin@orbitahr.app / password');
+    console.log('Manager: manager@orbitahr.app / password');
+    console.log('HR: hr@orbitahr.app / password');
+    console.log('Employee: employee@orbitahr.app / password');
   }
 }
 

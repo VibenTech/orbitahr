@@ -64,7 +64,7 @@ export default function ContactPage() {
               <h2 className="font-serif" style={{ fontSize:"1.5rem",color:"var(--text-primary)",marginBottom:"2rem" }}>Contact information</h2>
               <div style={{ display:"flex",flexDirection:"column",gap:"1.5rem",marginBottom:"2.5rem" }}>
                 {[
-                  {icon:Mail,label:"Email",value:"hello@worksyncpro.com",href:"mailto:hello@worksyncpro.com"},
+                  {icon:Mail,label:"Email",value:"hello@orbitahr.app",href:"mailto:hello@orbitahr.app"},
                   {icon:Phone,label:"Phone",value:"+1 (415) 500-2048",href:"tel:+14155002048"},
                   {icon:MapPin,label:"HQ",value:"340 Pine Street, San Francisco, CA 94104",href:"#"},
                 ].map(({icon:Icon,label,value,href},i)=>(

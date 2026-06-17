@@ -749,7 +749,7 @@ export class PayrollService {
       );
       const emailResult = await Promise.race([
         resend.emails.send({
-          from: process.env.RESEND_FROM_EMAIL || 'noreply@worksyncpro.systems',
+          from: process.env.RESEND_FROM_EMAIL || 'noreply@orbitahr.app',
           to: payroll.user.email,
           subject: subject,
           html: emailHtml,

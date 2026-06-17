@@ -83,7 +83,7 @@ export default function CareersPage() {
             textTransform: "uppercase",
             marginBottom: "1.5rem"
           }}>
-            Join the WorkSyncPro Team
+            Join the OrbitaHR Team
           </div>
           <h1 className="font-serif font-bold text-4xl md:text-6xl mb-6" style={{ color: "var(--text-primary)" }}>
             Shape the Future of Work

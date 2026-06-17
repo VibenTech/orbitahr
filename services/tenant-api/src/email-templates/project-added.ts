@@ -23,9 +23,9 @@ ${emailPill('Project', 'indigo')}
 ${emailTitle('You were added to a project')}
 ${emailBody(`
   ${bodyParagraph(`Hi ${safeName},`)}
-  ${bodyParagraph(`You have been added to a project in WorkSyncPro.`)}
+  ${bodyParagraph(`You have been added to a project in OrbitaHR.`)}
   ${emailDetailCard(rows)}
-  ${emailMutedNote(`Open WorkSyncPro to view tasks and collaborate with your team.`)}
+  ${emailMutedNote(`Open OrbitaHR to view tasks and collaborate with your team.`)}
 `)}
 `;
 

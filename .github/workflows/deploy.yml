@@ -1,4 +1,4 @@
-name: Deploy WorkSyncPro
+name: Deploy OrbitaHR
 
 on:
   push:
@@ -90,7 +90,7 @@ jobs:
         id: meta
         run: |
           echo "sha=${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
-          echo "image_prefix=$(echo '${{ github.repository_owner }}/worksyncpro' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_OUTPUT
+          echo "image_prefix=$(echo '${{ github.repository_owner }}/orbitahr' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_OUTPUT
 
       # ── Build each service ──────────────────────────────────────
       - name: Build tenant-api
@@ -186,7 +186,7 @@ jobs:
         id: meta
         run: |
           echo "sha=${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
-          echo "image_prefix=$(echo '${{ github.repository_owner }}/worksyncpro' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_OUTPUT
+          echo "image_prefix=$(echo '${{ github.repository_owner }}/orbitahr' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_OUTPUT
 
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1
@@ -203,7 +203,7 @@ jobs:
           envs: GH_TOKEN,REPO,REPO_OWNER,SHA
           script: |
             set -euo pipefail
-            DEPLOY_DIR="${HOME}/worksyncpro"
+            DEPLOY_DIR="${HOME}/orbitahr"
 
             # ── Bootstrap: clone repo if not present ─────────────────────
             if [ ! -d "${DEPLOY_DIR}/.git" ]; then
@@ -233,7 +233,7 @@ jobs:
             git reset --hard origin/main
 
             # ── Bootstrap: start infra if DBs are not running ─────────────
-            if ! docker inspect wsp-master-db --format '{{.State.Status}}' 2>/dev/null | grep -q running; then
+            if ! docker inspect orbitahr-master-db --format '{{.State.Status}}' 2>/dev/null | grep -q running; then
               echo "[bootstrap] Starting infra (DBs + Redis)…"
               docker compose -f "${DEPLOY_DIR}/docker-compose.infra.yml" \
                 --env-file "${DEPLOY_DIR}/.env" up -d
@@ -246,7 +246,7 @@ jobs:
 
             export IMAGE_TAG="latest"
             export REGISTRY="ghcr.io"
-            export IMAGE_PREFIX="$(echo "${REPO_OWNER}/worksyncpro" | tr '[:upper:]' '[:lower:]')"
+            export IMAGE_PREFIX="$(echo "${REPO_OWNER}/orbitahr" | tr '[:upper:]' '[:lower:]')"
 
             COMPOSE="docker compose -f docker-compose.yml -f docker-compose.infra.yml --env-file .env"
 

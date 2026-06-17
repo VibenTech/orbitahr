@@ -13,7 +13,7 @@ export default function TenantHome() {
   const router = useRouter()
   const isAuthenticated = useIsAuthenticated()
   const isInitialized = useIsInitialized()
-  const [tenantName, setTenantName] = useState("WorkSyncPro")
+  const [tenantName, setTenantName] = useState("OrbitaHR")
 
   useEffect(() => {
     if (!isInitialized) return

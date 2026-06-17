@@ -2,11 +2,11 @@ import type { Metadata } from 'next'
 import { SITE_URL, SITE_NAME } from '@/lib/site-config'
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy — How WorkSyncPro Handles Your Data',
+  title: 'Privacy Policy — How OrbitaHR Handles Your Data',
   description:
-    'Read the WorkSyncPro Privacy Policy. Learn how we collect, use, and protect your personal data. GDPR-compliant, SOC 2 Type II certified. Data encrypted at rest and in transit.',
+    'Read the OrbitaHR Privacy Policy. Learn how we collect, use, and protect your personal data. GDPR-compliant, SOC 2 Type II certified. Data encrypted at rest and in transit.',
   keywords: [
-    'WorkSyncPro privacy policy', 'HR software GDPR', 'HRMS data privacy',
+    'OrbitaHR privacy policy', 'HR software GDPR', 'HRMS data privacy',
     'employee data protection', 'HR platform privacy', 'SOC 2 HR software',
   ],
   alternates: { canonical: `${SITE_URL}/privacy` },
@@ -26,9 +26,9 @@ export default function PrivacyLayout({ children }: { children: React.ReactNode 
       '@context': 'https://schema.org',
       '@type': 'WebPage',
       '@id': `${SITE_URL}/privacy`,
-      name: 'WorkSyncPro Privacy Policy',
+      name: 'OrbitaHR Privacy Policy',
       url: `${SITE_URL}/privacy`,
-      description: 'Privacy Policy for WorkSyncPro — how personal data is collected, used, and protected.',
+      description: 'Privacy Policy for OrbitaHR — how personal data is collected, used, and protected.',
       publisher: { '@type': 'Organization', name: SITE_NAME, url: SITE_URL },
       inLanguage: 'en-US',
       dateModified: '2025-01-01',

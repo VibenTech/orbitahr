@@ -1,6 +1,6 @@
 #!/bin/sh
 # ─────────────────────────────────────────────────────────────────
-# WorkSyncPro — Database Backup Script
+# OrbitaHR — Database Backup Script
 # Runs via cron inside the backup container.
 # ─────────────────────────────────────────────────────────────────
 
@@ -14,8 +14,8 @@ echo "[backup] Starting backup at $(date)"
 # Dump master DB
 pg_dump \
   -h "${MASTER_DB_HOST:-master-db}" \
-  -U "${MASTER_DB_USER:-wsp}" \
-  -d "${MASTER_DB_NAME:-worksyncpro_master}" \
+  -U "${MASTER_DB_USER:-orbitahr}" \
+  -d "${MASTER_DB_NAME:-orbitahr_master}" \
   --no-password \
   | gzip > "${FILENAME}"
 

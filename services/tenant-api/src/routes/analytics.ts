@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { RequestHandler } from 'express';
-import { requireFeature } from '@worksyncpro/shared-middleware';
+import { requireFeature } from '@orbitahr/shared-middleware';
 import { AnalyticsController } from '../controllers/analyticsController';
 import { authenticateToken, requireHR } from '../middleware/auth';
 

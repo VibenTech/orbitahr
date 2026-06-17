@@ -1,9 +1,9 @@
 ---
-description: WorkSyncPro monorepo — architecture, tooling, migrations, public job API, env conventions
+description: OrbitaHR monorepo — architecture, tooling, migrations, public job API, env conventions
 alwaysApply: true
 ---
 
-# WorkSyncPro (Cursor agent context)
+# OrbitaHR (Cursor agent context)
 
 Companion to [CLAUDE.md](CLAUDE.md) at repo root. Prefer **Bun** (`bun`, `bunx`) over npm/pnpm for this project.
 

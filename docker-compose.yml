@@ -1,17 +1,17 @@
 # ────────────────────────────────────────────────────────────────────
-# WorkSyncPro — Application Stack
+# OrbitaHR — Application Stack
 #
 # Rebuilt and redeployed on every CI/CD push.
 # Databases and Redis live in docker-compose.infra.yml (never rebuilt).
 #
-# The `worksyncpro` network is created by docker-compose.infra.yml.
+# The `orbitahr` network is created by docker-compose.infra.yml.
 # Start infra first:  docker compose -f docker-compose.infra.yml up -d
 # ────────────────────────────────────────────────────────────────────
 
 x-app-service: &app-service
   restart: unless-stopped
   networks:
-    - worksyncpro  # internal: DB + Redis
+    - orbitahr  # internal: DB + Redis
     - vibentech    # external: reachable by central Caddy
   env_file:
     - .env
@@ -22,21 +22,21 @@ services:
 
   provisioning-engine:
     <<: *app-service
-    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-worksyncpro/worksyncpro}/provisioning-engine:${IMAGE_TAG:-latest}
-    container_name: wsp-provisioning
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-orbitahr/orbitahr}/provisioning-engine:${IMAGE_TAG:-latest}
+    container_name: orbitahr-provisioning
     environment:
       PORT: 5000
       NODE_ENV: ${NODE_ENV:-production}
-      MASTER_DATABASE_URL: postgresql://${MASTER_DB_USER:-wsp}:${MASTER_DB_PASSWORD}@master-db:5432/worksyncpro_master
+      MASTER_DATABASE_URL: postgresql://${MASTER_DB_USER:-orbitahr}:${MASTER_DB_PASSWORD}@master-db:5432/orbitahr_master
       TENANT_DB_HOST: tenant-db
       TENANT_DB_PORT: 5432
-      TENANT_DB_USER: ${TENANT_DB_USER:-wsp_tenant}
+      TENANT_DB_USER: ${TENANT_DB_USER:-orbitahr_tenant}
       TENANT_DB_PASSWORD: ${TENANT_DB_PASSWORD}
       PROVISIONING_SECRET: ${PROVISIONING_SECRET}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
-      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@worksyncpro.com}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@orbitahr.app}
       JWT_SECRET: ${JWT_SECRET}
-      BASE_DOMAIN: ${BASE_DOMAIN:-worksyncpro.com}
+      BASE_DOMAIN: ${BASE_DOMAIN:-orbitahr.app}
       PRISMA_TENANT_SCHEMA_PATH: /workspace/packages/prisma-tenant/schema.prisma
       PRISMA_SCHEMA_ENGINE_BINARY: /workspace/node_modules/.bun/@prisma+engines@6.19.3/node_modules/@prisma/engines/schema-engine-linux-musl-openssl-3.0.x
     volumes:
@@ -45,12 +45,12 @@ services:
 
   platform-api:
     <<: *app-service
-    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-worksyncpro/worksyncpro}/platform-api:${IMAGE_TAG:-latest}
-    container_name: wsp-platform-api
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-orbitahr/orbitahr}/platform-api:${IMAGE_TAG:-latest}
+    container_name: orbitahr-platform-api
     environment:
       PORT: 4001
       NODE_ENV: ${NODE_ENV:-production}
-      MASTER_DATABASE_URL: postgresql://${MASTER_DB_USER:-wsp}:${MASTER_DB_PASSWORD}@master-db:5432/worksyncpro_master
+      MASTER_DATABASE_URL: postgresql://${MASTER_DB_USER:-orbitahr}:${MASTER_DB_PASSWORD}@master-db:5432/orbitahr_master
       PLATFORM_JWT_SECRET: ${PLATFORM_JWT_SECRET}
       JWT_SECRET: ${JWT_SECRET}
       PROVISIONING_URL: http://provisioning-engine:5000
@@ -58,7 +58,7 @@ services:
       REDIS_URL: redis://redis:6379
       CORS_ORIGIN: ${PLATFORM_WEB_URL:-http://localhost:3003}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
-      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@worksyncpro.com}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@orbitahr.app}
       PLATFORM_NOTIFY_EMAIL: ${PLATFORM_NOTIFY_EMAIL:-}
     volumes:
       - tenant-secrets:/run/secrets/tenants:ro
@@ -72,24 +72,24 @@ services:
 
   tenant-api:
     <<: *app-service
-    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-worksyncpro/worksyncpro}/tenant-api:${IMAGE_TAG:-latest}
-    container_name: wsp-tenant-api
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-orbitahr/orbitahr}/tenant-api:${IMAGE_TAG:-latest}
+    container_name: orbitahr-tenant-api
     environment:
       PORT: 4002
       NODE_ENV: ${NODE_ENV:-production}
-      MASTER_DATABASE_URL: postgresql://${MASTER_DB_USER:-wsp}:${MASTER_DB_PASSWORD}@master-db:5432/worksyncpro_master
+      MASTER_DATABASE_URL: postgresql://${MASTER_DB_USER:-orbitahr}:${MASTER_DB_PASSWORD}@master-db:5432/orbitahr_master
       JWT_SECRET: ${JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
       REDIS_URL: redis://redis:6379
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
-      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@worksyncpro.com}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@orbitahr.app}
       MINIO_ENDPOINT: ${MINIO_ENDPOINT:-minio}
       MINIO_PORT: ${MINIO_PORT:-9000}
       MINIO_USE_SSL: ${MINIO_USE_SSL:-false}
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
-      MINIO_BUCKET: ${MINIO_BUCKET:-worksyncpro}
+      MINIO_BUCKET: ${MINIO_BUCKET:-orbitahr}
     volumes:
       - tenant-secrets:/run/secrets/tenants:ro
     # ports: ["4002:4002"]  # uncomment for local debugging
@@ -104,8 +104,8 @@ services:
 
   platform-web:
     <<: *app-service
-    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-worksyncpro/worksyncpro}/platform-web:${IMAGE_TAG:-latest}
-    container_name: wsp-platform-web
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-orbitahr/orbitahr}/platform-web:${IMAGE_TAG:-latest}
+    container_name: orbitahr-platform-web
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       HOSTNAME: "0.0.0.0"
@@ -116,8 +116,8 @@ services:
 
   tenant-web:
     <<: *app-service
-    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-worksyncpro/worksyncpro}/tenant-web:${IMAGE_TAG:-latest}
-    container_name: wsp-tenant-web
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-orbitahr/orbitahr}/tenant-web:${IMAGE_TAG:-latest}
+    container_name: orbitahr-tenant-web
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       HOSTNAME: "0.0.0.0"
@@ -131,9 +131,9 @@ services:
   # ── Reverse proxy removed — traffic now routed by central vbt-caddy ──────
 
 networks:
-  worksyncpro:
+  orbitahr:
     external: true
-    name: worksyncpro
+    name: orbitahr
   vibentech:
     external: true
     name: vibentech

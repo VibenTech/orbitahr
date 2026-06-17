@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { RequestHandler } from 'express';
 import { body, param } from 'express-validator';
-import { requireFeature } from '@worksyncpro/shared-middleware';
+import { requireFeature } from '@orbitahr/shared-middleware';
 import { PerformanceReviewController } from '../controllers/hrModulesController';
 import { authenticateToken, requireHR } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';

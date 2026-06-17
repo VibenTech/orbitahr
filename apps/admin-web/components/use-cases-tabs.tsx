@@ -15,7 +15,7 @@ const SIZES = [
     color: "var(--primary)",
     colorMix: "color-mix(in srgb, var(--primary) 12%, transparent)",
     tagline: "Move fast without the HR headaches",
-    desc: "Set up in hours, not weeks. WorkSyncPro gives early-stage teams the HR infrastructure of an enterprise — at a price that makes sense for a growing company.",
+    desc: "Set up in hours, not weeks. OrbitaHR gives early-stage teams the HR infrastructure of an enterprise — at a price that makes sense for a growing company.",
     wins: [
       "Launch payroll in under an hour",
       "Digital offer letters & e-sign onboarding",
@@ -31,7 +31,7 @@ const SIZES = [
     color: "#3b82f6",
     colorMix: "color-mix(in srgb, #3b82f6 12%, transparent)",
     tagline: "Stop being your own HR department",
-    desc: "You've outgrown spreadsheets but don't need a full HR team. WorkSyncPro automates the repetitive work so your managers can focus on growing the business.",
+    desc: "You've outgrown spreadsheets but don't need a full HR team. OrbitaHR automates the repetitive work so your managers can focus on growing the business.",
     wins: [
       "Attendance automation with biometric & mobile",
       "Manager self-service for approvals",
@@ -47,7 +47,7 @@ const SIZES = [
     color: "#a855f7",
     colorMix: "color-mix(in srgb, #a855f7 12%, transparent)",
     tagline: "Consolidate your HR stack",
-    desc: "At this scale you're managing 4–6 different tools. WorkSyncPro replaces them all — giving your HR team a single login, single database, and single source of truth.",
+    desc: "At this scale you're managing 4–6 different tools. OrbitaHR replaces them all — giving your HR team a single login, single database, and single source of truth.",
     wins: [
       "Replace your ATS, payroll, and HR tools in one move",
       "Multi-department role-based access control",
@@ -63,7 +63,7 @@ const SIZES = [
     color: "#f59e0b",
     colorMix: "color-mix(in srgb, #f59e0b 12%, transparent)",
     tagline: "Enterprise power. SaaS simplicity.",
-    desc: "Full tenant isolation, SSO, custom workflows, API-first integrations, and a dedicated success team. WorkSyncPro scales with you — without the enterprise price shock.",
+    desc: "Full tenant isolation, SSO, custom workflows, API-first integrations, and a dedicated success team. OrbitaHR scales with you — without the enterprise price shock.",
     wins: [
       "Fully isolated database per company",
       "SSO & advanced RBAC",
@@ -187,7 +187,7 @@ export function CompanySizeTabs() {
               {/* Right — wins checklist */}
               <div style={{ background: colorMix, borderRadius: "1rem", padding: "1.5rem", border: `1px solid ${color}20` }}>
                 <p className="font-semibold mb-4" style={{ fontSize: "0.8125rem", color, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-                  Why {name}s choose WorkSyncPro
+                  Why {name}s choose OrbitaHR
                 </p>
                 <ul className="flex flex-col gap-3">
                   {wins.map(w => (

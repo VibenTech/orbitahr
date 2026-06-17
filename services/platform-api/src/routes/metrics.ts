@@ -1,7 +1,7 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { masterPrisma } from '../index';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
-import { getTenantDb } from '@worksyncpro/shared-middleware';
+import { getTenantDb } from '@orbitahr/shared-middleware';
 import { platformOk } from '../utils/platformJson';
 
 const router = Router();

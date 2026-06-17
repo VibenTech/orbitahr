@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 /** Set when offline leave payloads are persisted; cleared when queue is empty after sync. */
-export const LEAVE_PENDING_SYNC_LS_KEY = "wsp_leave_pending_sync"
+export const LEAVE_PENDING_SYNC_LS_KEY = "orbitahr_leave_pending_sync"
 
 export interface PendingLeavePayload {
   startDate: string
@@ -30,7 +30,7 @@ interface IdbLeaveRecord {
   queuedAt: number
 }
 
-const DB_NAME = 'wsp-offline'
+const DB_NAME = 'orbitahr-offline'
 const DB_VERSION = 2
 const STORE = 'pending-leaves'
 

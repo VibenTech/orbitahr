@@ -60,7 +60,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Zap size={14} strokeWidth={2.5} />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="admin-logo-name">WorkSyncPro</div>
+            <div className="admin-logo-name">OrbitaHR</div>
             <div className="admin-logo-badge">Platform</div>
           </div>
           <button

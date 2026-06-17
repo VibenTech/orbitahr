@@ -10,16 +10,16 @@ import { SITE_URL } from "@/lib/site-config"
 
 
 export const metadata: Metadata = {
-  title: "HR Platform Features — Complete HRMS Product Suite | WorkSyncPro",
+  title: "HR Platform Features — Complete HRMS Product Suite | OrbitaHR",
   description:
-    "Explore WorkSyncPro's full HR platform: automated payroll, attendance tracking, ATS, performance reviews, and 40+ features built for growing teams.",
+    "Explore OrbitaHR's full HR platform: automated payroll, attendance tracking, ATS, performance reviews, and 40+ features built for growing teams.",
   alternates: { canonical: `${SITE_URL}/products` },
   openGraph: {
-    title: "WorkSyncPro HR Platform Features",
+    title: "OrbitaHR HR Platform Features",
     description:
       "Automated payroll, attendance, ATS, performance reviews, and 40+ HR features — all in one platform.",
     url: `${SITE_URL}/products`,
-    siteName: "WorkSyncPro",
+    siteName: "OrbitaHR",
     type: "website",
   },
   robots: {
@@ -33,7 +33,7 @@ function buildCatalogJsonLd() {
   const itemList = {
     "@context": "https://schema.org",
     "@type": "ItemList",
-    "name": "WorkSyncPro HR Platform Features",
+    "name": "OrbitaHR HR Platform Features",
     "description":
       "Complete HR platform features including payroll, attendance, ATS, performance reviews, and analytics.",
     "url": `${SITE_URL}/products`,

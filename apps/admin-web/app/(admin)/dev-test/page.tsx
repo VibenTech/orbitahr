@@ -47,7 +47,7 @@ export default function DevTestFlagshipPage() {
             </span>
           </h1>
           <p className="admin-page-sub" style={{ maxWidth: '36rem', lineHeight: 1.6 }}>
-            WorkSyncPro ships with Dev Test — structured assessments your tenants run inside their workspace.
+            OrbitaHR ships with Dev Test — structured assessments your tenants run inside their workspace.
             Admins invite engineering and product profiles, track attempts, and review scores without bolt-on tools.
           </p>
           <Link
@@ -75,7 +75,7 @@ export default function DevTestFlagshipPage() {
             </div>
             <div className="admin-card-body">
               <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.8125rem', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.65rem', lineHeight: 1.5 }}>
-                <li>Single vendor story: recruiting, onboarding, and skills checks in WorkSyncPro</li>
+                <li>Single vendor story: recruiting, onboarding, and skills checks in OrbitaHR</li>
                 <li>Higher retention on trials — demos close faster when tenants see branded assessments live</li>
                 <li>Clear upsell lever for Growth and Enterprise plans that include richer question types</li>
               </ul>

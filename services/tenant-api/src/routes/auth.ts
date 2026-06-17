@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from 'express';
 import { body } from 'express-validator';
-import { checkUserLimit } from '@worksyncpro/shared-middleware';
+import { checkUserLimit } from '@orbitahr/shared-middleware';
 import { AuthController } from '../controllers/authController';
 import { GuestInviteController } from '../controllers/guestInviteController';
 import { authenticateToken, requireHR } from '../middleware/auth';

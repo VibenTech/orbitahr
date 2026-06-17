@@ -139,7 +139,7 @@ export default function DashboardPage() {
                 </span>
               </div>
               <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
-                Give every tenant branded technical tests inside WorkSyncPro. Open the playbook for enablement steps.
+                Give every tenant branded technical tests inside OrbitaHR. Open the playbook for enablement steps.
               </p>
             </div>
             <ArrowRight size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />

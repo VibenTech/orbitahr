@@ -123,7 +123,7 @@ export default function UseCasesPage() {
             lineHeight: 1.07, fontWeight: 500, letterSpacing: "-0.025em",
             margin: "0 auto 1.25rem",
           }}>
-            WorkSyncPro works for{" "}
+            OrbitaHR works for{" "}
             <span className="shimmer-text">your kind of team</span>
           </h1>
           <p className="hero-sub" style={{
@@ -131,7 +131,7 @@ export default function UseCasesPage() {
             maxWidth: "34rem", margin: "0 auto 2.5rem", lineHeight: 1.75,
           }}>
             Whether you&apos;re a 10-person startup or a 10,000-person enterprise — in tech,
-            construction, healthcare, or retail — WorkSyncPro adapts to how you work.
+            construction, healthcare, or retail — OrbitaHR adapts to how you work.
           </p>
           <div className="hero-cta flex flex-wrap justify-center gap-3">
             {[
@@ -178,7 +178,7 @@ export default function UseCasesPage() {
               Built for your sector
             </h2>
             <p style={{ fontSize: "1.0625rem", color: "var(--text-muted)", lineHeight: 1.7 }}>
-              WorkSyncPro ships with pre-configured templates, compliance rules, and workflows for 12+ industries.
+              OrbitaHR ships with pre-configured templates, compliance rules, and workflows for 12+ industries.
             </p>
           </div>
 
@@ -239,7 +239,7 @@ export default function UseCasesPage() {
               Wherever your people work
             </h2>
             <p style={{ fontSize: "1.0625rem", color: "var(--text-muted)", lineHeight: 1.7 }}>
-              Remote, hybrid, on-site, or global — WorkSyncPro adapts to how your team is structured, not the other way around.
+              Remote, hybrid, on-site, or global — OrbitaHR adapts to how your team is structured, not the other way around.
             </p>
           </div>
 

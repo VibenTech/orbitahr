@@ -81,9 +81,9 @@ export const api = {
     request<T>(path, { method: 'DELETE', ...(body !== undefined && { body: JSON.stringify(body) }) }),
 
   // ── Public Jobs ───────────────────────────────────────────────────────────
-  getPublicJobs: () => request<PublicJob[]>('/api/public/jobs/v1/listings?tenant=worksyncpro'),
-  getPublicJob: (id: string) => request<PublicJob>(`/api/public/jobs/v1/listings/${encodeURIComponent(id)}?tenant=worksyncpro`),
-  applyForJob: (data: FormData) => fetch('/api/public/jobs/v1/applications?tenant=worksyncpro', {
+  getPublicJobs: () => request<PublicJob[]>('/api/public/jobs/v1/listings?tenant=orbitahr'),
+  getPublicJob: (id: string) => request<PublicJob>(`/api/public/jobs/v1/listings/${encodeURIComponent(id)}?tenant=orbitahr`),
+  applyForJob: (data: FormData) => fetch('/api/public/jobs/v1/applications?tenant=orbitahr', {
     method: 'POST',
     body: data,
   }).then(async res => {

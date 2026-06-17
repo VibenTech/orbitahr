@@ -87,7 +87,7 @@ export default function ScanPage() {
       {/* Header */}
       <div className="flex items-center gap-2 mb-8">
         <Package className="h-6 w-6 text-indigo-600" />
-        <span className="text-lg font-bold text-gray-900 tracking-tight">WorkSyncPro</span>
+        <span className="text-lg font-bold text-gray-900 tracking-tight">OrbitaHR</span>
       </div>
 
       <div className="w-full max-w-sm">

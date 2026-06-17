@@ -4,11 +4,11 @@ services:
   # PostgreSQL Database
   postgres:
     image: postgres:15-alpine
-    container_name: ${COMPOSE_PROJECT_NAME:-worksyncpro}-db
+    container_name: ${COMPOSE_PROJECT_NAME:-orbitahr}-db
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-worksyncpro}
-      POSTGRES_USER: ${POSTGRES_USER:-worksyncpro}
+      POSTGRES_DB: ${POSTGRES_DB:-orbitahr}
+      POSTGRES_USER: ${POSTGRES_USER:-orbitahr}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
     volumes:
@@ -17,9 +17,9 @@ services:
     ports:
       - "5432:5432"
     networks:
-      - worksyncpro-network
+      - orbitahr-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-worksyncpro} -d ${POSTGRES_DB:-worksyncpro}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-orbitahr} -d ${POSTGRES_DB:-orbitahr}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -34,7 +34,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: ${COMPOSE_PROJECT_NAME:-worksyncpro}-backend
+    container_name: ${COMPOSE_PROJECT_NAME:-orbitahr}-backend
     restart: unless-stopped
     environment:
       NODE_ENV: ${NODE_ENV:-production}
@@ -51,7 +51,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       LOG_FORMAT: ${LOG_FORMAT:-combined}
       DEFAULT_EMPLOYEE_PASSWORD: ${DEFAULT_EMPLOYEE_PASSWORD:-123456}
-      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@worksyncpro.systems}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@orbitahr.app}
       RESEND_API_KEY: ${RESEND_API_KEY}
     ports:
       - "${API_PORT:-3001}:${API_PORT:-3001}"
@@ -61,7 +61,7 @@ services:
       redis:
         condition: service_started
     networks:
-      - worksyncpro-network
+      - orbitahr-network
     volumes:
       - ./uploads:/app/uploads
     deploy:
@@ -82,7 +82,7 @@ services:
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001}
         NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
-    container_name: ${COMPOSE_PROJECT_NAME:-worksyncpro}-frontend
+    container_name: ${COMPOSE_PROJECT_NAME:-orbitahr}-frontend
     restart: unless-stopped
     environment:
       NODE_ENV: ${NODE_ENV:-production}
@@ -93,7 +93,7 @@ services:
     depends_on:
       - backend
     networks:
-      - worksyncpro-network
+      - orbitahr-network
     deploy:
       resources:
         limits:
@@ -107,12 +107,12 @@ services:
   # Redis for caching and sessions
   redis:
     image: redis:7-alpine
-    container_name: ${COMPOSE_PROJECT_NAME:-worksyncpro}-redis
+    container_name: ${COMPOSE_PROJECT_NAME:-orbitahr}-redis
     restart: unless-stopped
     ports:
       - "6379:6379"
     networks:
-      - worksyncpro-network
+      - orbitahr-network
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
@@ -130,5 +130,5 @@ volumes:
     driver: local
 
 networks:
-  worksyncpro-network:
+  orbitahr-network:
     driver: bridge

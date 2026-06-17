@@ -276,7 +276,7 @@ function ContactPageContent() {
                     <div>
                       <h3 className="font-serif font-semibold">{t("public.contact.email_label")}</h3>
                       <p className="text-muted-foreground">
-                        {process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@worksyncpro.com"}
+                        {process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@orbitahr.app"}
                       </p>
                     </div>
                   </CardContent>

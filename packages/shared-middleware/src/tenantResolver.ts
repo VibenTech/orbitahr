@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
-import type { TenantContext } from '@worksyncpro/shared-types';
+import type { TenantContext } from '@orbitahr/shared-types';
 
 // Redis client type (ioredis) — imported at runtime to avoid hard dependency
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

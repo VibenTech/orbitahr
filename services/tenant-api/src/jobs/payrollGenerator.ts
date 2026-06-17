@@ -150,7 +150,7 @@ export class PayrollGenerator {
       for (const user of notificationUsers) {
         try {
           const sendResult = await this.resend.emails.send({
-            from: process.env['RESEND_FROM_EMAIL'] || 'noreply@worksyncpro.systems',
+            from: process.env['RESEND_FROM_EMAIL'] || 'noreply@orbitahr.app',
             to: user.email,
             subject,
             html,

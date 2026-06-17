@@ -1022,7 +1022,7 @@ function ExpensesContent() {
                 </div>
                 <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-[10px] uppercase tracking-widest text-slate-400">WorkSyncPro Corp Card</p>
+                    <p className="text-[10px] uppercase tracking-widest text-slate-400">OrbitaHR Corp Card</p>
                     <p className="text-xs font-medium mt-0.5">{card.cardholderName}</p>
                   </div>
                   <Badge variant="outline" className="text-emerald-400 border-emerald-400 bg-emerald-950/20 text-[10px] font-semibold">

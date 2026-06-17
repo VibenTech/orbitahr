@@ -14,7 +14,7 @@ import {
   InterviewRecommendation,
 } from '@prisma/tenant-client';
 import type { PrismaClient } from '@prisma/tenant-client';
-import type { ApiResponse, PaginatedResponse, TenantContext } from '@worksyncpro/shared-types';
+import type { ApiResponse, PaginatedResponse, TenantContext } from '@orbitahr/shared-types';
 export type { ApiResponse, PaginatedResponse };
 
 // Re-export Prisma enums

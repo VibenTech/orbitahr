@@ -248,7 +248,7 @@ export const useAuthStore = create<AuthState>()(
       },
     }),
     {
-      name: 'worksyncpro-auth',
+      name: 'orbitahr-auth',
       storage: createJSONStorage(() => {
         if (typeof window !== 'undefined') {
           return localStorage

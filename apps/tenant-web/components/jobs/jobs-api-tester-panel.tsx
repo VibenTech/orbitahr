@@ -62,7 +62,7 @@ export function JobsApiTesterPanel() {
   const [result, setResult] = useState<RunResult | null>(null)
 
   const [listingId, setListingId] = useState("")
-  const SESSION_KEY = "wsp_job_apply_secret"
+  const SESSION_KEY = "orbitahr_job_apply_secret"
 
   const [applySecret, setApplySecret] = useState("")
   const [secretFromCache, setSecretFromCache] = useState(false)

@@ -1,7 +1,7 @@
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import { config } from '../config/server';
 import multer from 'multer';
-import { requireFeature } from '@worksyncpro/shared-middleware';
+import { requireFeature } from '@orbitahr/shared-middleware';
 import { body, param } from 'express-validator';
 import { PublicJobController } from '../controllers/publicJobController';
 import { requireJobBoardApplySecret } from '../middleware/jobBoardApplySecret';

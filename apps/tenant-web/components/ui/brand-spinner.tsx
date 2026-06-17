@@ -35,7 +35,7 @@ export function BrandSpinner({
     return (
       <div {...statusProps} className="flex flex-col items-center justify-center gap-2 py-8">
         {icon}
-        <span className={textClassName}>WorkSyncPro</span>
+        <span className={textClassName}>OrbitaHR</span>
       </div>
     )
   }

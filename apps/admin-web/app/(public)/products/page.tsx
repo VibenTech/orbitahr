@@ -36,7 +36,7 @@ const MODULES = [
     color: "#3b82f6",
     colorMix: "color-mix(in srgb, #3b82f6 12%, transparent)",
     headline: "Time tracking that works in the real world",
-    sub: "Whether your team is on-site, hybrid, or fully remote — WorkSyncPro captures every clock-in accurately and manages leave without the spreadsheets.",
+    sub: "Whether your team is on-site, hybrid, or fully remote — OrbitaHR captures every clock-in accurately and manages leave without the spreadsheets.",
     features: [
       { icon: Clock,    name: "GPS Attendance",    desc: "Geofenced mobile clock-in/out. Know who's on site — always." },
       { icon: Scan,     name: "QR & Biometric",    desc: "Touch-free clock-in via QR code or biometric device integration." },
@@ -53,7 +53,7 @@ const MODULES = [
     color: "#22c55e",
     colorMix: "color-mix(in srgb, #22c55e 12%, transparent)",
     headline: "Payroll that runs itself — accurately, every time",
-    sub: "Stop manually computing payroll. WorkSyncPro pulls attendance, leave, and expense data automatically, applies your tax rules, and generates payslips in one click.",
+    sub: "Stop manually computing payroll. OrbitaHR pulls attendance, leave, and expense data automatically, applies your tax rules, and generates payslips in one click.",
     features: [
       { icon: CreditCard, name: "Payroll Processing",     desc: "Salary, allowances, deductions, and net-pay computed in seconds." },
       { icon: FileText,   name: "Payslip Generation",     desc: "Branded, itemized payslips delivered to employees automatically." },
@@ -71,7 +71,7 @@ const MODULES = [
     color: "#a855f7",
     colorMix: "color-mix(in srgb, #a855f7 12%, transparent)",
     headline: "Build a high-performance culture, systematically",
-    sub: "From OKR-setting to 360° reviews and pulse surveys — WorkSyncPro gives managers and HR the tools to develop people, not just measure them.",
+    sub: "From OKR-setting to 360° reviews and pulse surveys — OrbitaHR gives managers and HR the tools to develop people, not just measure them.",
     features: [
       { icon: Target,      name: "Performance Reviews",   desc: "Structured appraisal cycles with self-assessment and manager scoring." },
       { icon: TrendingUp,  name: "OKR / Goal Tracking",   desc: "Cascading objectives from company to individual with real-time progress." },
@@ -123,7 +123,7 @@ const MODULES = [
     color: "#f97316",
     colorMix: "color-mix(in srgb, #f97316 12%, transparent)",
     headline: "Data-driven decisions, not gut feelings",
-    sub: "Every action in WorkSyncPro generates data. Our analytics layer turns that data into dashboards, exports, and insights that help you run HR more strategically.",
+    sub: "Every action in OrbitaHR generates data. Our analytics layer turns that data into dashboards, exports, and insights that help you run HR more strategically.",
     features: [
       { icon: BarChart3, name: "HR Analytics Dashboard", desc: "Headcount, turnover, cost-per-hire, and 40+ more metrics visualized." },
       { icon: FileText,  name: "Custom Report Builder",  desc: "Drag-and-drop report editor with scheduled email delivery." },
@@ -204,7 +204,7 @@ export default function ProductsPage() {
             fontSize: "clamp(1rem, 2vw, 1.2rem)", color: "var(--text-muted)",
             maxWidth: "34rem", margin: "0 auto 2.5rem", lineHeight: 1.75,
           }}>
-            7 integrated modules. 40+ features. Zero context-switching. Explore everything WorkSyncPro can do for your team.
+            7 integrated modules. 40+ features. Zero context-switching. Explore everything OrbitaHR can do for your team.
           </p>
 
           {/* Module jump-links */}
@@ -334,7 +334,7 @@ export default function ProductsPage() {
             Everything, on every plan
           </h2>
           <p className="mb-8" style={{ fontSize: "1rem", color: "var(--text-muted)", lineHeight: 1.75 }}>
-            Unlike competitors that gate core features behind premium tiers, every WorkSyncPro plan includes all 7 modules. You scale on employee count, not feature access.
+            Unlike competitors that gate core features behind premium tiers, every OrbitaHR plan includes all 7 modules. You scale on employee count, not feature access.
           </p>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-10 text-left">
             {[

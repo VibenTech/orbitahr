@@ -57,7 +57,7 @@ jobs:
           command_timeout: 30m
           script: |
             set -euo pipefail
-            cd "${HOME}/worksyncpro"
+            cd "${HOME}/orbitahr"
 
             echo "=== Pulling latest migration files ==="
             git fetch origin main
@@ -71,5 +71,5 @@ jobs:
       - name: Notify on failure
         if: failure()
         run: |
-          echo "::error::Migration failed! Check VPS logs: /var/log/worksyncpro-migrate.log"
-          echo "To investigate: ssh ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }} 'tail -100 /var/log/worksyncpro-migrate.log'"
+          echo "::error::Migration failed! Check VPS logs: /var/log/orbitahr-migrate.log"
+          echo "To investigate: ssh ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }} 'tail -100 /var/log/orbitahr-migrate.log'"

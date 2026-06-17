@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!feature) {
     return {
       title: "Feature Not Found",
-      description: "The requested WorkSyncPro feature page could not be found.",
+      description: "The requested OrbitaHR feature page could not be found.",
       robots: { index: false, follow: false },
     }
   }

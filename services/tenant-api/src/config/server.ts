@@ -52,11 +52,11 @@ export const config = {
   minioUseSsl: process.env.MINIO_USE_SSL === 'true',
   minioAccessKey: process.env.MINIO_ACCESS_KEY || '',
   minioSecretKey: process.env.MINIO_SECRET_KEY || '',
-  minioBucket: process.env.MINIO_BUCKET || 'worksyncpro',
+  minioBucket: process.env.MINIO_BUCKET || 'orbitahr',
 
   // Email (Resend)
   resendApiKey: process.env.RESEND_API_KEY || '',
-  resendFromEmail: process.env.RESEND_FROM_EMAIL || 'noreply@worksyncpro.com',
+  resendFromEmail: process.env.RESEND_FROM_EMAIL || 'noreply@orbitahr.app',
   resendClient: new Resend((process.env.RESEND_API_KEY || '').trim() || 're_mock_key'),
   
   // CORS

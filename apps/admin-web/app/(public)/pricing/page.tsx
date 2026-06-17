@@ -87,7 +87,7 @@ const faqs = [
   { q: "What counts as an 'employee' for billing?", a: "Any active user in your workspace — employees, managers, and HR admins. Deactivated accounts don't count toward your seat limit." },
   { q: "Do you offer discounts for non-profits or startups?", a: "Yes — we have a 50% non-profit discount and a startup program for companies under Series A with fewer than 50 employees. Contact us to apply." },
   { q: "How does the annual billing discount work?", a: "Paying annually gives you 20% off compared to monthly billing. Your subscription is charged once per year at the discounted rate." },
-  { q: "Is my data secure?", a: "WorkSyncPro is SOC 2 Type II certified. Data is encrypted at rest (AES-256) and in transit (TLS 1.3). We perform regular penetration tests and maintain a public security status page." },
+  { q: "Is my data secure?", a: "OrbitaHR is SOC 2 Type II certified. Data is encrypted at rest (AES-256) and in transit (TLS 1.3). We perform regular penetration tests and maintain a public security status page." },
   { q: "Can I export my data if I cancel?", a: "Yes. You can export all your data in CSV or JSON format at any time, including after cancellation. We retain data for 90 days post-cancellation." },
   { q: "Do you offer implementation support?", a: "All plans include access to our onboarding docs and community. Professional includes a dedicated onboarding session, and Enterprise includes a dedicated CSM and custom implementation plan." },
 ]
@@ -184,7 +184,7 @@ export default function PricingPage() {
               Built for orgs that can&apos;t afford <span className="shimmer-text">downtime</span>
             </h2>
             <p style={{ fontSize:"1.0625rem",color:"var(--text-muted)",maxWidth:"40rem",margin:"0 auto",lineHeight:1.75 }}>
-              When you have hundreds of employees across multiple regions, you need more than software — you need a partner. WorkSyncPro Enterprise gives you dedicated humans, custom contracts, and SLAs with teeth.
+              When you have hundreds of employees across multiple regions, you need more than software — you need a partner. OrbitaHR Enterprise gives you dedicated humans, custom contracts, and SLAs with teeth.
             </p>
           </div>
 
@@ -310,7 +310,7 @@ export default function PricingPage() {
             {[
               { icon: RefreshCw, title: "Cancel anytime",   desc: "No long-term contracts. Cancel or downgrade at any point — your data stays yours." },
               { icon: Shield,    title: "No hidden fees",   desc: "The price you see is the price you pay. No setup fees, no per-module charges." },
-              { icon: Award,     title: "SOC 2 Certified",  desc: "WorkSyncPro is independently audited and certified to the highest security standards." },
+              { icon: Award,     title: "SOC 2 Certified",  desc: "OrbitaHR is independently audited and certified to the highest security standards." },
             ].map(({ icon: Icon, title, desc }, i) => (
               <div key={i} className={`reveal sheen lift delay-${i + 1}`} style={{ textAlign:"center",padding:"1.5rem 1rem",borderRadius:"1rem",border:"1px solid var(--border)",background:"var(--surface)" }}>
                 <div style={{ width:"3rem",height:"3rem",borderRadius:"1rem",background:"linear-gradient(135deg, var(--primary-glow), color-mix(in srgb, var(--accent-secondary, var(--primary-hover)) 12%, transparent))",border:"1px solid color-mix(in srgb, var(--primary) 25%, transparent)",display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 1rem",transition:"transform 0.3s var(--ease-spring)" }}>

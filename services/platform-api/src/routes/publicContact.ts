@@ -40,12 +40,12 @@ router.post('/', async (req, res) => {
   }
 
   const contactName = `${firstName.trim()} ${lastName.trim()}`;
-  const fromEmail = process.env['RESEND_FROM_EMAIL'] || 'noreply@worksyncpro.com';
+  const fromEmail = process.env['RESEND_FROM_EMAIL'] || 'noreply@orbitahr.app';
   const notifyEmail = process.env['PLATFORM_NOTIFY_EMAIL'];
 
   if (notifyEmail) {
     await resend.emails.send({
-      from: `WorkSyncPro <${fromEmail}>`,
+      from: `OrbitaHR <${fromEmail}>`,
       to: notifyEmail,
       subject: `Contact form: ${escapeHtml(subject)}`,
       html: `
@@ -61,13 +61,13 @@ router.post('/', async (req, res) => {
   }
 
   await resend.emails.send({
-    from: `WorkSyncPro <${fromEmail}>`,
+    from: `OrbitaHR <${fromEmail}>`,
     to: email,
     subject: `We received your message`,
     html: `
       <h2>Thanks, ${escapeHtml(firstName.trim())}!</h2>
       <p>We've received your message and will get back to you within 1 business day.</p>
-      <p>&#8212; The WorkSyncPro Team</p>
+      <p>&#8212; The OrbitaHR Team</p>
     `,
   }).catch(() => null);
 

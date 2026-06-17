@@ -12,11 +12,11 @@ import { SITE_URL, SITE_NAME } from '@/lib/site-config'
 export const metadata: Metadata = {
   title: 'HR Software Pricing — Transparent, Per-Employee Plans',
   description:
-    'WorkSyncPro pricing starts at $9/employee/month. Starter, Professional, and Enterprise plans. No setup fees, no hidden charges. Cancel anytime. See full feature comparison.',
+    'OrbitaHR pricing starts at $9/employee/month. Starter, Professional, and Enterprise plans. No setup fees, no hidden charges. Cancel anytime. See full feature comparison.',
   keywords: [
     'HR software pricing', 'HRMS pricing', 'HR platform cost',
     'payroll software price', 'employee management system pricing',
-    'WorkSyncPro pricing', 'HR software per employee', 'HRMS monthly cost',
+    'OrbitaHR pricing', 'HR software per employee', 'HRMS monthly cost',
   ],
   alternates: { canonical: `${SITE_URL}/pricing` },
   openGraph: {
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
       'Starts at $9/employee/month. Starter, Professional, and Enterprise. Full feature comparison included. No setup fees.',
     url: `${SITE_URL}/pricing`,
     type: 'website',
-    images: [{ url: `${SITE_URL}/og-pricing.png`, width: 1200, height: 630, alt: 'WorkSyncPro Pricing Plans' }],
+    images: [{ url: `${SITE_URL}/og-pricing.png`, width: 1200, height: 630, alt: 'OrbitaHR Pricing Plans' }],
   },
   twitter: {
     card: 'summary_large_image',
@@ -104,23 +104,23 @@ export default function PricingLayout({ children }: { children: React.ReactNode 
       mainEntity: [
         {
           '@type': 'Question',
-          name: 'How much does WorkSyncPro cost?',
+          name: 'How much does OrbitaHR cost?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'WorkSyncPro starts at $9 per employee per month on the Starter plan. The Professional plan is $25/employee/month and includes advanced payroll, GPS attendance, and AI insights. Enterprise pricing is custom — contact our sales team.',
+            text: 'OrbitaHR starts at $9 per employee per month on the Starter plan. The Professional plan is $25/employee/month and includes advanced payroll, GPS attendance, and AI insights. Enterprise pricing is custom — contact our sales team.',
           },
         },
         {
           '@type': 'Question',
-          name: 'Is there a free trial for WorkSyncPro?',
+          name: 'Is there a free trial for OrbitaHR?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'WorkSyncPro offers a free 30-minute live demo tailored to your team size and industry. No credit card required to book.',
+            text: 'OrbitaHR offers a free 30-minute live demo tailored to your team size and industry. No credit card required to book.',
           },
         },
         {
           '@type': 'Question',
-          name: 'Can I cancel my WorkSyncPro subscription?',
+          name: 'Can I cancel my OrbitaHR subscription?',
           acceptedAnswer: {
             '@type': 'Answer',
             text: 'Yes — you can cancel or downgrade at any time from your workspace settings. There are no long-term contracts and billing is prorated automatically.',
@@ -128,10 +128,10 @@ export default function PricingLayout({ children }: { children: React.ReactNode 
         },
         {
           '@type': 'Question',
-          name: 'Does WorkSyncPro charge per employee or per user?',
+          name: 'Does OrbitaHR charge per employee or per user?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'WorkSyncPro charges per active employee seat. HR admins, managers, and employees all count toward the seat total. Deactivated accounts do not count.',
+            text: 'OrbitaHR charges per active employee seat. HR admins, managers, and employees all count toward the seat total. Deactivated accounts do not count.',
           },
         },
         {

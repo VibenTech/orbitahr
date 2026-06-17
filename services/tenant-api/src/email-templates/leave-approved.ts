@@ -28,7 +28,7 @@ ${emailBody(`
     { label: 'From', value: startDate },
     { label: 'To', value: endDate },
   ])}
-  ${emailMutedNote(`You can review leave balances anytime in WorkSyncPro.`)}
+  ${emailMutedNote(`You can review leave balances anytime in OrbitaHR.`)}
 `)}
 `;
 

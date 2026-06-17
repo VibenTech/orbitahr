@@ -1,5 +1,5 @@
 /* ─────────────────────────────────────────────────────────────────────────
-   WorkSyncPro — Shared FEATURES_DATA
+   OrbitaHR — Shared FEATURES_DATA
    Pure data: no React imports. Safe to use in server components + layouts.
 ──────────────────────────────────────────────────────────────────────────── */
 
@@ -28,7 +28,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     title: "Employee Directory",
     category: "Core HR",
     headline: "Your entire workforce, searchable in real-time",
-    description: "Say goodbye to scattered spreadsheets. WorkSyncPro's employee directory acts as your single source of truth for employee data, role histories, contact info, and structural mappings.",
+    description: "Say goodbye to scattered spreadsheets. OrbitaHR's employee directory acts as your single source of truth for employee data, role histories, contact info, and structural mappings.",
     highlights: [
       { name: "Rich Custom Fields", desc: "Add any data point needed for local compliance or company structure." },
       { name: "Time-Travel Audits", desc: "Review complete job histories and historical profiles with exact dates." },
@@ -38,7 +38,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     stats: [{ label: "Avg search time", value: "<0.5s" }, { label: "Custom fields", value: "Unlimited" }, { label: "Data export", value: "CSV / JSON" }],
     iconName: "Users", mockupType: "directory",
     faqs: [
-      { q: "Can I add custom fields to employee profiles?", a: "Yes — WorkSyncPro supports unlimited custom fields per employee record, configurable without code." },
+      { q: "Can I add custom fields to employee profiles?", a: "Yes — OrbitaHR supports unlimited custom fields per employee record, configurable without code." },
       { q: "How fast is the employee search?", a: "Search results appear in under 0.5 seconds across all fields including custom attributes." },
     ],
   },
@@ -75,7 +75,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     iconName: "FileText", mockupType: "vault",
     faqs: [
       { q: "How is document storage encrypted?", a: "All documents are encrypted at rest using AES-256 and in transit using TLS 1.3." },
-      { q: "Can employees sign documents digitally?", a: "Yes — WorkSyncPro supports three e-signature methods including mobile-compatible touch signatures." },
+      { q: "Can employees sign documents digitally?", a: "Yes — OrbitaHR supports three e-signature methods including mobile-compatible touch signatures." },
     ],
   },
   "asset-management": {
@@ -110,7 +110,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     stats: [{ label: "Countries covered", value: "50+" }, { label: "GDPR requests", value: "Auto-handled" }, { label: "Visa alert lead time", value: "90 days" }],
     iconName: "Globe", mockupType: "default",
     faqs: [
-      { q: "How does GDPR right to be forgotten work?", a: "WorkSyncPro scrubs all PII fields while preserving anonymized business records to avoid breaking payroll and compliance history." },
+      { q: "How does GDPR right to be forgotten work?", a: "OrbitaHR scrubs all PII fields while preserving anonymized business records to avoid breaking payroll and compliance history." },
       { q: "Which countries have statutory compliance checklists?", a: "Pre-seeded checklists cover the US (I-9, W-4), UK (P45/P46), Germany (Social Security), and France (DPAE, Mutuelle) with more added regularly." },
     ],
   },
@@ -128,7 +128,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     stats: [{ label: "Refresh rate", value: "Real-time" }, { label: "Metric library", value: "40+ KPIs" }, { label: "Views", value: "Role-based" }],
     iconName: "Activity", mockupType: "reviews",
     faqs: [
-      { q: "How often does the dashboard refresh?", a: "The WorkSyncPro live dashboard refreshes in real time — headcount, attendance, and payroll KPIs update as events occur." },
+      { q: "How often does the dashboard refresh?", a: "The OrbitaHR live dashboard refreshes in real time — headcount, attendance, and payroll KPIs update as events occur." },
     ],
   },
   "employee-self-service": {
@@ -181,7 +181,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     stats: [{ label: "Clock-in methods", value: "GPS, QR, Bio" }, { label: "Accuracy", value: "±5 meters" }, { label: "Reporting", value: "Real-time" }],
     iconName: "Clock", mockupType: "attendance",
     faqs: [
-      { q: "How accurate is GPS geofencing?", a: "WorkSyncPro's geofence accuracy is ±5 meters, preventing clock-ins from outside the designated workplace radius." },
+      { q: "How accurate is GPS geofencing?", a: "OrbitaHR's geofence accuracy is ±5 meters, preventing clock-ins from outside the designated workplace radius." },
       { q: "Does attendance work without internet?", a: "Yes — QR kiosk mode stores check-ins locally and syncs automatically when connectivity is restored." },
     ],
   },
@@ -233,7 +233,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     stats: [{ label: "OT rules", value: "Configurable" }, { label: "Export formats", value: "Payroll sync" }, { label: "Approval", value: "1-click" }],
     iconName: "FileText", mockupType: "default",
     faqs: [
-      { q: "How are overtime rates calculated?", a: "WorkSyncPro automatically applies standard, 1.5×, or double overtime rates based on configurable regional guidelines tied to each employee's work location." },
+      { q: "How are overtime rates calculated?", a: "OrbitaHR automatically applies standard, 1.5×, or double overtime rates based on configurable regional guidelines tied to each employee's work location." },
     ],
   },
   "qr-biometric": {
@@ -250,7 +250,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     stats: [{ label: "Methods", value: "QR, Fingerprint, Face" }, { label: "Offline sync", value: "Auto" }, { label: "Kiosk OS", value: "Android / iOS" }],
     iconName: "Scan", mockupType: "attendance",
     faqs: [
-      { q: "What biometric devices does WorkSyncPro support?", a: "WorkSyncPro integrates with standard fingerprint readers and face-recognition cameras via USB or network-connected biometric readers." },
+      { q: "What biometric devices does OrbitaHR support?", a: "OrbitaHR integrates with standard fingerprint readers and face-recognition cameras via USB or network-connected biometric readers." },
     ],
   },
   "overtime-approval": {
@@ -286,7 +286,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     stats: [{ label: "Run time", value: "<3 min" }, { label: "Currencies", value: "Multi" }, { label: "Tax profiles", value: "50+ countries" }],
     iconName: "CreditCard", mockupType: "payroll",
     faqs: [
-      { q: "How long does a payroll run take?", a: "WorkSyncPro processes a full payroll run — including calculations, audit checks, and payslip generation — in under 3 minutes." },
+      { q: "How long does a payroll run take?", a: "OrbitaHR processes a full payroll run — including calculations, audit checks, and payslip generation — in under 3 minutes." },
       { q: "Does payroll automatically account for overtime and leave?", a: "Yes — payroll pulls live data from timesheets and approved leave requests so every run reflects the actual hours worked." },
     ],
   },
@@ -304,7 +304,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     stats: [{ label: "OCR accuracy", value: ">97%" }, { label: "Policy rules", value: "Unlimited" }, { label: "Card sync", value: "Visa, Amex, MC" }],
     iconName: "FileText", mockupType: "default",
     faqs: [
-      { q: "How accurate is the receipt OCR?", a: "WorkSyncPro's OCR engine extracts merchant, amount, date, and category with over 97% accuracy across printed and digital receipts." },
+      { q: "How accurate is the receipt OCR?", a: "OrbitaHR's OCR engine extracts merchant, amount, date, and category with over 97% accuracy across printed and digital receipts." },
     ],
   },
   "benefits": {
@@ -321,7 +321,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     stats: [{ label: "Benefit types", value: "Medical, Pension+" }, { label: "COBRA auto-trigger", value: "On exit" }, { label: "Plan comparison", value: "Side-by-side" }],
     iconName: "Award", mockupType: "default",
     faqs: [
-      { q: "Does WorkSyncPro handle COBRA automatically?", a: "Yes — COBRA notifications and coverage continuation workflows trigger automatically when an employee is offboarded." },
+      { q: "Does OrbitaHR handle COBRA automatically?", a: "Yes — COBRA notifications and coverage continuation workflows trigger automatically when an employee is offboarded." },
     ],
   },
   "leave-encashment": {
@@ -390,7 +390,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     iconName: "Shield", mockupType: "default",
     faqs: [
       { q: "How often are tax tables updated?", a: "Tax tables are updated automatically whenever legislation changes, without requiring any manual intervention from HR teams." },
-      { q: "Which tax forms can WorkSyncPro generate?", a: "WorkSyncPro generates P60 (UK), W-2 and W-4 (US), and local equivalents for 50+ supported countries." },
+      { q: "Which tax forms can OrbitaHR generate?", a: "OrbitaHR generates P60 (UK), W-2 and W-4 (US), and local equivalents for 50+ supported countries." },
     ],
   },
 
@@ -409,7 +409,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     stats: [{ label: "Review types", value: "360°, Self, Mgr" }, { label: "Cycle frequency", value: "Configurable" }, { label: "OKR alignment", value: "Cascading" }],
     iconName: "Target", mockupType: "reviews",
     faqs: [
-      { q: "Does WorkSyncPro support 360-degree reviews?", a: "Yes — 360° reviews collect peer feedback, self-assessments, and manager ratings in a single structured cycle." },
+      { q: "Does OrbitaHR support 360-degree reviews?", a: "Yes — 360° reviews collect peer feedback, self-assessments, and manager ratings in a single structured cycle." },
       { q: "How do reviews connect to succession planning?", a: "Performance ratings automatically populate the 9-box talent matrix in the Succession Planning module." },
     ],
   },
@@ -548,7 +548,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     stats: [{ label: "Pipeline stages", value: "Customizable" }, { label: "Calendar sync", value: "Google, Outlook" }, { label: "Job boards", value: "Multi-post" }],
     iconName: "Briefcase", mockupType: "default",
     faqs: [
-      { q: "Can I publish jobs to external job boards?", a: "Yes — WorkSyncPro posts jobs to major boards including LinkedIn, Indeed, and Google Jobs from a single interface." },
+      { q: "Can I publish jobs to external job boards?", a: "Yes — OrbitaHR posts jobs to major boards including LinkedIn, Indeed, and Google Jobs from a single interface." },
     ],
   },
   "applicant-tracking": {
@@ -565,7 +565,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     stats: [{ label: "Pipeline stages", value: "Customizable" }, { label: "Auto-emails", value: "Stage-triggered" }, { label: "Scorecards", value: "Collaborative" }],
     iconName: "Briefcase", mockupType: "default",
     faqs: [
-      { q: "How do automated stage emails work?", a: "WorkSyncPro triggers pre-configured email templates to candidates automatically when they are moved between pipeline stages." },
+      { q: "How do automated stage emails work?", a: "OrbitaHR triggers pre-configured email templates to candidates automatically when they are moved between pipeline stages." },
     ],
   },
   "interview-scheduling": {
@@ -599,7 +599,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     stats: [{ label: "Templates", value: "Unlimited" }, { label: "Signature method", value: "Digital" }, { label: "Acceptance tracking", value: "Real-time" }],
     iconName: "FileText", mockupType: "vault",
     faqs: [
-      { q: "How quickly can I generate an offer letter?", a: "WorkSyncPro auto-populates candidate name, role, salary, and start date from the ATS — a complete offer letter is ready in under 5 minutes." },
+      { q: "How quickly can I generate an offer letter?", a: "OrbitaHR auto-populates candidate name, role, salary, and start date from the ATS — a complete offer letter is ready in under 5 minutes." },
     ],
   },
   "onboarding-tasks": {
@@ -642,7 +642,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     title: "Project Management",
     category: "Productivity",
     headline: "Assign projects, track deadlines, measure completion",
-    description: "Create projects, assign them to teams or individuals, set milestones, and view completion rates across your department — right inside WorkSyncPro.",
+    description: "Create projects, assign them to teams or individuals, set milestones, and view completion rates across your department — right inside OrbitaHR.",
     highlights: [
       { name: "Project Assignment", desc: "Assign projects to employees with deadlines and deliverables." },
       { name: "Milestone Tracking", desc: "Break projects into phases and track each milestone's status." },
@@ -652,7 +652,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     stats: [{ label: "Projects", value: "Unlimited" }, { label: "Milestone depth", value: "Nested" }, { label: "Reporting", value: "Per team" }],
     iconName: "Briefcase", mockupType: "default",
     faqs: [
-      { q: "Can project milestones be nested?", a: "Yes — WorkSyncPro supports nested milestone hierarchies so large projects can be broken into phases, sub-phases, and tasks." },
+      { q: "Can project milestones be nested?", a: "Yes — OrbitaHR supports nested milestone hierarchies so large projects can be broken into phases, sub-phases, and tasks." },
     ],
   },
   "task-management": {
@@ -676,7 +676,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     title: "Internal Messaging",
     category: "Productivity",
     headline: "Direct messages and group channels built into HR",
-    description: "Send direct messages, create department channels, and share files — all within WorkSyncPro. No need for a separate messaging app.",
+    description: "Send direct messages, create department channels, and share files — all within OrbitaHR. No need for a separate messaging app.",
     highlights: [
       { name: "Direct Messages", desc: "One-on-one private conversations between any employees." },
       { name: "Department Channels", desc: "Group channels for teams, departments, or project squads." },
@@ -739,7 +739,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     stats: [{ label: "Built-in metrics", value: "40+" }, { label: "Export formats", value: "CSV, PDF" }, { label: "Audit retention", value: "7 years" }],
     iconName: "BarChart3", mockupType: "default",
     faqs: [
-      { q: "What HR metrics are available out of the box?", a: "WorkSyncPro includes 40+ pre-built metrics covering headcount, turnover rate, absenteeism, average salary, and time-to-hire." },
+      { q: "What HR metrics are available out of the box?", a: "OrbitaHR includes 40+ pre-built metrics covering headcount, turnover rate, absenteeism, average salary, and time-to-hire." },
     ],
   },
   "custom-report-builder": {
@@ -763,7 +763,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     title: "Audit Logs",
     category: "Analytics & Admin",
     headline: "Immutable trail of every system action",
-    description: "Every create, update, and delete action in WorkSyncPro is logged with a timestamp, actor ID, and before/after snapshot — and cannot be altered.",
+    description: "Every create, update, and delete action in OrbitaHR is logged with a timestamp, actor ID, and before/after snapshot — and cannot be altered.",
     highlights: [
       { name: "Immutable Records", desc: "Logs are cryptographically sealed and cannot be edited." },
       { name: "Actor Attribution", desc: "Every action is tied to a specific user with timestamp." },
@@ -773,7 +773,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     stats: [{ label: "Retention", value: "7 years" }, { label: "Tamper-proof", value: "Yes" }, { label: "Export formats", value: "CSV, JSON" }],
     iconName: "Shield", mockupType: "default",
     faqs: [
-      { q: "Can audit logs be tampered with?", a: "No — WorkSyncPro audit logs are cryptographically sealed. No user, including system admins, can alter or delete log entries." },
+      { q: "Can audit logs be tampered with?", a: "No — OrbitaHR audit logs are cryptographically sealed. No user, including system admins, can alter or delete log entries." },
       { q: "How long are audit logs retained?", a: "Audit logs are retained for 7 years by default, meeting most regulatory compliance requirements globally." },
     ],
   },
@@ -781,7 +781,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     title: "System Configuration",
     category: "Analytics & Admin",
     headline: "Role-based access, custom fields, and workflow builder",
-    description: "Fully configure WorkSyncPro for your company structure. Define roles, permissions, custom employee fields, and automated workflow triggers.",
+    description: "Fully configure OrbitaHR for your company structure. Define roles, permissions, custom employee fields, and automated workflow triggers.",
     highlights: [
       { name: "Role & Permission Engine", desc: "Define granular read/write permissions per module per role." },
       { name: "Custom Fields", desc: "Add any additional data fields to employee or payroll records." },
@@ -791,31 +791,31 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     stats: [{ label: "Permission scopes", value: "Module-level" }, { label: "Custom fields", value: "Unlimited" }, { label: "Workflow triggers", value: "Event-based" }],
     iconName: "Settings", mockupType: "default",
     faqs: [
-      { q: "Can I define custom roles and permissions?", a: "Yes — WorkSyncPro's role engine supports granular module-level read/write permission assignments for any number of custom roles." },
+      { q: "Can I define custom roles and permissions?", a: "Yes — OrbitaHR's role engine supports granular module-level read/write permission assignments for any number of custom roles." },
     ],
   },
   "multi-tenancy": {
     title: "Multi-Tenancy",
     category: "Analytics & Admin",
     headline: "Total data isolation between every client",
-    description: "Every company on WorkSyncPro gets a fully isolated database. No shared tables, no shared infrastructure for sensitive data — by architectural design.",
+    description: "Every company on OrbitaHR gets a fully isolated database. No shared tables, no shared infrastructure for sensitive data — by architectural design.",
     highlights: [
       { name: "Database Isolation", desc: "Each tenant has a separate DB — data never crosses boundaries." },
       { name: "Independent Scaling", desc: "Each tenant scales independently without affecting others." },
-      { name: "Custom Subdomain", desc: "Each company accesses WorkSyncPro via their own branded URL." },
+      { name: "Custom Subdomain", desc: "Each company accesses OrbitaHR via their own branded URL." },
     ],
     roi: { label: "Data breach risk from neighbors", value: "Zero" },
     stats: [{ label: "Isolation model", value: "DB-per-tenant" }, { label: "Scaling", value: "Independent" }, { label: "Custom domain", value: "Supported" }],
     iconName: "Globe", mockupType: "default",
     faqs: [
-      { q: "Is my company's data isolated from other customers?", a: "Yes — WorkSyncPro uses a database-per-tenant architecture. Your data is never co-mingled with other customers in any shared table." },
+      { q: "Is my company's data isolated from other customers?", a: "Yes — OrbitaHR uses a database-per-tenant architecture. Your data is never co-mingled with other customers in any shared table." },
     ],
   },
   "webhooks-api": {
     title: "Webhooks & API",
     category: "Analytics & Admin",
     headline: "Connect any external tool via REST API or webhooks",
-    description: "A fully documented REST API and real-time webhook system lets you connect WorkSyncPro to any external tool — accounting software, ERPs, CRMs, and more.",
+    description: "A fully documented REST API and real-time webhook system lets you connect OrbitaHR to any external tool — accounting software, ERPs, CRMs, and more.",
     highlights: [
       { name: "REST API", desc: "Full CRUD access to employees, payroll, and HR data via API." },
       { name: "Real-Time Webhooks", desc: "Push events to external systems on create, update, or delete." },
@@ -825,7 +825,7 @@ export const FEATURES_DATA: Record<string, FeatureDetails> = {
     stats: [{ label: "Endpoints", value: "200+" }, { label: "Webhook events", value: "50+ types" }, { label: "Auth method", value: "API Key + OAuth" }],
     iconName: "Zap", mockupType: "default",
     faqs: [
-      { q: "Is there a public API documentation portal?", a: "Yes — WorkSyncPro provides fully documented REST API references with sandbox access for integration development and testing." },
+      { q: "Is there a public API documentation portal?", a: "Yes — OrbitaHR provides fully documented REST API references with sandbox access for integration development and testing." },
       { q: "What events can trigger webhooks?", a: "Over 50 event types trigger webhooks including employee create/update/delete, payroll run completed, leave approved, and more." },
     ],
   },

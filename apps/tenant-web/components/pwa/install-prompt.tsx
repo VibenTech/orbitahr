@@ -8,7 +8,7 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>
 }
 
-const DISMISSED_KEY = "wsp_install_dismissed"
+const DISMISSED_KEY = "orbitahr_install_dismissed"
 
 export function InstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
@@ -48,7 +48,7 @@ export function InstallPrompt() {
   return (
     <div
       role="dialog"
-      aria-label="Install WorkSyncPro"
+      aria-label="Install OrbitaHR"
       className="fixed bottom-4 left-4 right-4 z-50 sm:left-auto sm:right-4 sm:w-80 rounded-xl border border-border bg-card shadow-xl p-4 animate-in slide-in-from-bottom-4 duration-300"
     >
       <div className="flex items-start gap-3">
@@ -58,7 +58,7 @@ export function InstallPrompt() {
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-foreground">Add to Home Screen</p>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Install WorkSyncPro for fast access and offline check-in support.
+            Install OrbitaHR for fast access and offline check-in support.
           </p>
         </div>
         <button

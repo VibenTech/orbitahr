@@ -12,12 +12,12 @@ import { ErrorBoundary } from "@/components/error-boundary"
 import { I18nProvider } from "@/components/i18n-provider"
 
 export const metadata: Metadata = {
-  title: "WorkSyncPro - Modern HRMS Solution",
+  title: "OrbitaHR - Modern HRMS Solution",
   description:
     "Complete HR management system with employee management, attendance tracking, payroll, and project management.",
-  generator: "WorkSyncPro",
+  generator: "OrbitaHR",
   keywords: ["HRMS", "Human Resources", "Attendance", "Payroll", "Employee Management"],
-  authors: [{ name: "WorkSyncPro Team" }],
+  authors: [{ name: "OrbitaHR Team" }],
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },

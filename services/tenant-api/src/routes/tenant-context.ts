@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { authenticateToken, requireAdmin } from '../middleware/auth';
 import type { Request, Response } from 'express';
 import { masterPrisma } from '../app';
-import { invalidateTenantCache } from '@worksyncpro/shared-middleware';
+import { invalidateTenantCache } from '@orbitahr/shared-middleware';
 
 const router = Router();
 

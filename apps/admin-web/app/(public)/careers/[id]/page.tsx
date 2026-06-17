@@ -121,7 +121,7 @@ export default function JobDetailPage() {
             Application Received!
           </h1>
           <p className="text-lg mb-10" style={{ color: "var(--text-muted)", lineHeight: 1.6 }}>
-            Thank you for your interest in joining WorkSyncPro. Our team will review your profile and get back to you soon.
+            Thank you for your interest in joining OrbitaHR. Our team will review your profile and get back to you soon.
           </p>
           <Link href="/careers" className="btn-primary" style={{ padding: "0.875rem 2.5rem" }}>
             View Other Openings

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────
-# WorkSyncPro — Database Migration Runner
+# OrbitaHR — Database Migration Runner
 #
 # Usage: ./infra/scripts/migrate.sh
 #
-# Optional: WORKSYNCPRO_DIR=/path/to/worksyncpro  (defaults to ~/worksyncpro)
+# Optional: ORBITAHR_DIR=/path/to/orbitahr  (defaults to ~/orbitahr)
 #
 # What it does:
 #   1. Runs `prisma migrate deploy` on the master DB
@@ -17,14 +17,14 @@
 # Prerequisites:
 #   - Infra running: docker compose -f docker-compose.infra.yml up -d
 #   - App images pulled: docker compose pull (or after a deploy)
-#   - /opt/worksyncpro/.env with secrets
+#   - /opt/orbitahr/.env with secrets
 #
 # First time on an existing DB (set up with db push)?
 #   Run baseline.sh first to mark the init migration as applied.
 # ─────────────────────────────────────────────────────────────────
 set -euo pipefail
 
-DEPLOY_DIR="${WORKSYNCPRO_DIR:-${HOME}/worksyncpro}"
+DEPLOY_DIR="${ORBITAHR_DIR:-${HOME}/orbitahr}"
 LOG_FILE="${DEPLOY_DIR}/logs/migrate.log"
 mkdir -p "${DEPLOY_DIR}/logs"
 
@@ -77,7 +77,7 @@ log_tenant_baseline_ok() {
 }
 
 log "════════════════════════════════════════"
-log "WorkSyncPro — Migration Runner"
+log "OrbitaHR — Migration Runner"
 log "════════════════════════════════════════"
 
 cd "${DEPLOY_DIR}"
@@ -85,8 +85,8 @@ cd "${DEPLOY_DIR}"
 # ── Validate prerequisites ────────────────────────────────────────
 [[ -f .env ]] || die ".env not found at ${DEPLOY_DIR}/.env"
 
-docker inspect wsp-master-db --format '{{.State.Status}}' 2>/dev/null | grep -q running \
-  || die "wsp-master-db is not running. Start infra: docker compose -f docker-compose.infra.yml up -d"
+docker inspect orbitahr-master-db --format '{{.State.Status}}' 2>/dev/null | grep -q running \
+  || die "orbitahr-master-db is not running. Start infra: docker compose -f docker-compose.infra.yml up -d"
 
 # Load env vars we need directly
 MASTER_DB_USER="${MASTER_DB_USER:-}"
@@ -99,8 +99,8 @@ set -a
 source .env 2>/dev/null || true
 set +a
 
-MASTER_DB_USER="${MASTER_DB_USER:-wsp}"
-TENANT_DB_USER="${TENANT_DB_USER:-wsp_tenant}"
+MASTER_DB_USER="${MASTER_DB_USER:-orbitahr}"
+TENANT_DB_USER="${TENANT_DB_USER:-orbitahr_tenant}"
 
 # ── Step 1: Master DB migration ───────────────────────────────────
 # Mount migration files from the VPS git checkout so the container always
@@ -117,9 +117,9 @@ docker compose --env-file .env run --rm --no-deps \
 # ── Step 2: Query all tenant DBs (not deleted; includes suspended) ─
 log "Querying tenant databases from master…"
 TENANT_DBS_RAW=$(
-  docker exec wsp-master-db psql \
+  docker exec orbitahr-master-db psql \
     -U "${MASTER_DB_USER}" \
-    -d worksyncpro_master \
+    -d orbitahr_master \
     -t -A \
     -c 'SELECT "dbName" FROM "Tenant" WHERE "deletedAt" IS NULL AND "dbName" IS NOT NULL ORDER BY "createdAt";' \
     2>/dev/null
@@ -154,7 +154,7 @@ for DB_NAME in "${TENANT_DB_LIST[@]}"; do
 
   # DBs provisioned with `db push` have no _prisma_migrations table — baseline them
   # before running migrate deploy so Prisma doesn't reject the non-empty schema.
-  MIGRATION_TABLE=$(docker exec -e PGPASSWORD="${TENANT_DB_PASSWORD}" wsp-tenant-db psql \
+  MIGRATION_TABLE=$(docker exec -e PGPASSWORD="${TENANT_DB_PASSWORD}" orbitahr-tenant-db psql \
     -U "${TENANT_DB_USER}" \
     -d "${DB_NAME}" \
     -tAc "SELECT to_regclass('_prisma_migrations')" 2>/dev/null || echo "")
@@ -182,7 +182,7 @@ for DB_NAME in "${TENANT_DB_LIST[@]}"; do
   # rolled_back_at NULL). Excludes already-rolled-back rows so a previous resolve + new
   # failure doesn't produce duplicate names. Parses results line-by-line — tr -d strips
   # newlines and would concatenate multiple names into one broken string.
-  FAILED_MIGS_RAW=$(docker exec -e PGPASSWORD="${TENANT_DB_PASSWORD}" wsp-tenant-db psql \
+  FAILED_MIGS_RAW=$(docker exec -e PGPASSWORD="${TENANT_DB_PASSWORD}" orbitahr-tenant-db psql \
     -U "${TENANT_DB_USER}" -d "${DB_NAME}" \
     -tAc "SELECT migration_name FROM \"_prisma_migrations\" WHERE finished_at IS NULL AND started_at IS NOT NULL AND rolled_back_at IS NULL" \
     2>/dev/null || echo "")
@@ -212,12 +212,12 @@ for DB_NAME in "${TENANT_DB_LIST[@]}"; do
     # Migrations run as the shared superuser (TENANT_DB_USER), so new tables are owned
     # by that superuser. Re-grant all tables to the per-tenant DB owner so the app user
     # (who owns the database but not the superuser-created tables) retains access.
-    DB_OWNER=$(docker exec -e PGPASSWORD="${TENANT_DB_PASSWORD}" wsp-tenant-db psql \
+    DB_OWNER=$(docker exec -e PGPASSWORD="${TENANT_DB_PASSWORD}" orbitahr-tenant-db psql \
         -U "${TENANT_DB_USER}" -d "${DB_NAME}" \
         -tAc "SELECT pg_catalog.pg_get_userbyid(d.datdba) FROM pg_catalog.pg_database d WHERE d.datname = '${DB_NAME}'" \
         2>/dev/null | tr -d '[:space:]' || echo "")
     if [[ -n "${DB_OWNER}" && "${DB_OWNER}" != "${TENANT_DB_USER}" ]]; then
-      docker exec -e PGPASSWORD="${TENANT_DB_PASSWORD}" wsp-tenant-db psql \
+      docker exec -e PGPASSWORD="${TENANT_DB_PASSWORD}" orbitahr-tenant-db psql \
           -U "${TENANT_DB_USER}" -d "${DB_NAME}" \
           -c "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO \"${DB_OWNER}\"; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO \"${DB_OWNER}\";" \
           >> "${LOG_FILE}" 2>&1 \

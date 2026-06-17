@@ -1,4 +1,4 @@
-const CACHE = 'wsp-shell-v3';
+const CACHE = 'orbitahr-shell-v3';
 const OFFLINE_URL = '/offline';
 
 self.addEventListener('install', (event) => {
@@ -68,7 +68,7 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data?.json() ?? {}; } catch {}
-  const title = data.title ?? 'WorkSyncPro';
+  const title = data.title ?? 'OrbitaHR';
   const body = data.body ?? '';
   const url = data.url ?? '/';
   const options = {
@@ -165,7 +165,7 @@ async function flushPendingLeaves() {
 // Minimal IndexedDB helpers — version 2 adds pending-leaves store
 function openIdb() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open('wsp-offline', 2);
+    const req = indexedDB.open('orbitahr-offline', 2);
     req.onupgradeneeded = (event) => {
       const db = req.result;
       if (!db.objectStoreNames.contains('pending-checkins')) {

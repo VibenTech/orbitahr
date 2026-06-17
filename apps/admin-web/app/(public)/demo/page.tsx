@@ -54,7 +54,7 @@ export default function DemoPage() {
         <div style={{ position:"relative",zIndex:2 }}>
           <Link href="/" style={{ display:"inline-flex",alignItems:"center",gap:"0.5rem",marginBottom:"2.5rem",textDecoration:"none" }}>
             <div style={{ width:"1.75rem",height:"1.75rem",borderRadius:"0.5rem",background:"linear-gradient(135deg, var(--primary), var(--accent-secondary, var(--primary-hover)))",display:"flex",alignItems:"center",justifyContent:"center",fontSize:"0.75rem",fontWeight:700,color:"var(--background)",boxShadow:"0 0 16px var(--primary-glow)" }}>W</div>
-            <span className="font-serif gradient-text" style={{ fontSize:"1rem",fontWeight:700 }}>WorkSyncPro</span>
+            <span className="font-serif gradient-text" style={{ fontSize:"1rem",fontWeight:700 }}>OrbitaHR</span>
           </Link>
 
           <span className="section-badge shimmer-badge" style={{ marginBottom:"1.25rem" }}>
@@ -62,7 +62,7 @@ export default function DemoPage() {
             Book a demo
           </span>
           <h2 className="font-serif" style={{ fontSize:"clamp(1.75rem,3vw,2.5rem)",color:"var(--text-primary)",lineHeight:1.2,marginBottom:"1.25rem" }}>
-            See WorkSyncPro in action — <span className="shimmer-text">live</span>
+            See OrbitaHR in action — <span className="shimmer-text">live</span>
           </h2>
 
           <div style={{ display:"flex",flexDirection:"column",gap:"0.875rem",marginBottom:"2.5rem" }}>

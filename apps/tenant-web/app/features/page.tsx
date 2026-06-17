@@ -15,7 +15,7 @@ export default function FeaturesPage() {
       <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container flex h-16 items-center justify-between">
           <div className="flex items-center">
-            <img src="/logo.png" alt="WorkSyncPro" className="h-8 w-auto" />
+            <img src="/logo.png" alt="OrbitaHR" className="h-8 w-auto" />
           </div>
 
           <nav className="hidden md:flex items-center space-x-6">

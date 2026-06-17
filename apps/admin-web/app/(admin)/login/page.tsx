@@ -51,7 +51,7 @@ export default function LoginPage() {
           <div className="admin-login-logo">
             <Zap size={20} strokeWidth={2.5} />
           </div>
-          <span className="admin-login-logo-name admin-gradient-text">WorkSyncPro</span>
+          <span className="admin-login-logo-name admin-gradient-text">OrbitaHR</span>
           <span className="admin-login-logo-sub">Platform Admin</span>
         </div>
 
@@ -68,7 +68,7 @@ export default function LoginPage() {
               required
               autoComplete="email"
               className="admin-input"
-              placeholder="admin@worksyncpro.com"
+              placeholder="admin@orbitahr.app"
             />
           </div>
 

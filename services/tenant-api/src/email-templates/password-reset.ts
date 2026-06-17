@@ -21,7 +21,7 @@ ${emailTitle('Reset your password')}
 ${emailBody(`
   ${bodyParagraph(`Hi ${safeName},`)}
   ${bodyParagraph(
-    `You requested a password reset for your WorkSyncPro account. Use the button below to choose a new password. This link is valid for <strong>1 hour</strong>.`,
+    `You requested a password reset for your OrbitaHR account. Use the button below to choose a new password. This link is valid for <strong>1 hour</strong>.`,
   )}
   ${
     href
@@ -33,7 +33,7 @@ ${emailBody(`
 `;
 
   return {
-    subject: 'Reset your WorkSyncPro password',
+    subject: 'Reset your OrbitaHR password',
     html: transactionalDocument(inner),
   };
 }

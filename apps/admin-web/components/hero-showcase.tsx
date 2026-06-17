@@ -34,7 +34,7 @@ export function DashboardAppUI({ chartHeights, isInteractive = false }: { chartH
       <div className="hidden md:flex flex-col w-56 border-r p-4 gap-6" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
         <div className="flex items-center gap-2 px-2">
           <div className="w-7 h-7 rounded-lg flex items-center justify-center text-white font-bold text-xs" style={{ background: "var(--primary)", boxShadow: "0 0 10px color-mix(in srgb, var(--primary) 40%, transparent)" }}>W</div>
-          <span className="font-bold text-sm" style={{ color: "var(--text-primary)" }}>WorkSyncPro</span>
+          <span className="font-bold text-sm" style={{ color: "var(--text-primary)" }}>OrbitaHR</span>
         </div>
         <nav className="flex flex-col gap-1">
           {SIDEBAR_ITEMS.map(({ icon: Icon, label }) => {
@@ -384,7 +384,7 @@ export function HeroDashboardShowcase() {
                 <div className="w-3 h-3 rounded-full" style={{ background: "#22c55e" }} />
                 <div className="flex-1 flex justify-center">
                   <div className="px-3 py-1 rounded-md flex items-center justify-center gap-2 text-xs" style={{ background: "color-mix(in srgb, var(--text-primary) 5%, transparent)", color: "var(--text-muted)", width: "240px" }}>
-                    <Lock size={10} /> app.worksyncpro.com
+                    <Lock size={10} /> app.orbitahr.app
                   </div>
                 </div>
                 {/* View Demo Button */}
@@ -426,7 +426,7 @@ export function HeroDashboardShowcase() {
                  <div className="w-3 h-3 rounded-full" style={{ background: "#22c55e" }} />
                </div>
                <div className="px-4 py-1.5 rounded-md flex items-center justify-center gap-2 text-xs" style={{ background: "color-mix(in srgb, var(--text-primary) 5%, transparent)", color: "var(--text-muted)", width: "300px" }}>
-                 <Lock size={12} /> app.worksyncpro.com
+                 <Lock size={12} /> app.orbitahr.app
                </div>
                <div className="flex justify-end w-24">
                  <button 

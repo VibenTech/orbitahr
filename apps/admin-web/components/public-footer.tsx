@@ -53,7 +53,7 @@ export default function PublicFooter() {
                 fontSize: "0.75rem", fontWeight: 700,
               }}>W</div>
               <span style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--text-primary)", fontFamily: "var(--font-sans, system-ui, sans-serif)", letterSpacing: "-0.01em" }}>
-                WorkSyncPro
+                OrbitaHR
               </span>
             </Link>
 
@@ -113,7 +113,7 @@ export default function PublicFooter() {
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-8"
           style={{ borderTop: "1px solid var(--border)" }}>
           <p style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-            © {new Date().getFullYear()} WorkSyncPro, Inc. All rights reserved.
+            © {new Date().getFullYear()} OrbitaHR, Inc. All rights reserved.
           </p>
           <div className="flex items-center gap-5" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
             <span className="flex items-center gap-1.5"><Shield size={11} /> SOC 2 Type II</span>

@@ -1022,7 +1022,7 @@ function BenefitsContent() {
                             const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(rep.formData, null, 2))
                             const downloadAnchor = document.createElement('a')
                             downloadAnchor.setAttribute("href", dataStr)
-                            downloadAnchor.setAttribute("download", `wsp_aca_1094_1095_${rep.year}.json`)
+                            downloadAnchor.setAttribute("download", `orbitahr_aca_1094_1095_${rep.year}.json`)
                             document.body.appendChild(downloadAnchor)
                             downloadAnchor.click()
                             downloadAnchor.remove()
@@ -1407,7 +1407,7 @@ function BenefitsContent() {
                 </div>
                 <div className="p-3 border border-border/80 rounded-xl bg-muted/20 space-y-2 text-xs">
                   <p className="font-bold flex items-center gap-1.5"><PiggyBank className="h-4 w-4 text-primary" /> HSA Employer Match Programs</p>
-                  <p className="text-muted-foreground">WorkSyncPro matches up to $500 per year in HSA deposits for active employees enrolled in High Deductible Health Plans (HDHP).</p>
+                  <p className="text-muted-foreground">OrbitaHR matches up to $500 per year in HSA deposits for active employees enrolled in High Deductible Health Plans (HDHP).</p>
                 </div>
               </CardContent>
             </Card>
@@ -1596,7 +1596,7 @@ function BenefitsContent() {
           <div className="space-y-4 py-3 text-xs border rounded-lg p-4 bg-muted/10 font-mono">
             <p className="font-bold text-sm border-b pb-2 text-primary">Part I: ALE Member Information</p>
             <div className="grid grid-cols-2 gap-3">
-              <p>ALE Member Name: <strong>WorkSyncPro Inc.</strong></p>
+              <p>ALE Member Name: <strong>OrbitaHR Inc.</strong></p>
               <p>EIN: <strong>XX-XXXXXXX</strong></p>
               <p>Full-Time Employee Count: <strong>{viewingAca?.formData?.form1094C_authoritativeTransmittal?.fullTimeEmployeeCount || 0}</strong></p>
               <p>1095-C Forms Attached: <strong>{viewingAca?.formData?.form1094C_authoritativeTransmittal?.totalForm1095CAttached || 0}</strong></p>

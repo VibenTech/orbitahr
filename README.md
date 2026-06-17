@@ -1,4 +1,4 @@
-# WorkSyncPro v1
+# OrbitaHR v1
 
 Multi-tenant HRMS SaaS platform. Each tenant gets an isolated PostgreSQL database. The codebase is a Bun monorepo with separate apps and services deployed via Docker + Caddy.
 
@@ -9,7 +9,7 @@ Multi-tenant HRMS SaaS platform. Each tenant gets an isolated PostgreSQL databas
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │                        Caddy (reverse proxy)                    │
-│  worksyncpro.com  →  platform-web  (marketing site + /demo)     │
+│  orbitahr.app  →  platform-web  (marketing site + /demo)     │
 │  admin.*          →  platform-web  (/login, /dashboard, ...)    │
 │  <slug>.*         →  tenant-web    (HRMS app)                   │
 │  api.<slug>.*     →  tenant-api    (tenant REST API)            │
@@ -36,7 +36,7 @@ Data:
 
 ### Tenant isolation
 
-No `companyId` exists anywhere in the tenant-api or tenant schemas. The **database connection IS the tenant boundary**. Caddy extracts the subdomain (`<slug>.worksyncpro.com`) and sets `X-Tenant-Slug` on every request. The `getTenantDbMiddleware` in `packages/shared-middleware` resolves the Prisma client for that slug and attaches it to `req.db`. Every service method accepts `db: PrismaClient` as its last parameter.
+No `companyId` exists anywhere in the tenant-api or tenant schemas. The **database connection IS the tenant boundary**. Caddy extracts the subdomain (`<slug>.orbitahr.app`) and sets `X-Tenant-Slug` on every request. The `getTenantDbMiddleware` in `packages/shared-middleware` resolves the Prisma client for that slug and attaches it to `req.db`. Every service method accepts `db: PrismaClient` as its last parameter.
 
 ### Public vs. platform API routes
 
@@ -52,7 +52,7 @@ Both live in `services/platform-api` on port 4001:
 ## Monorepo layout
 
 ```
-worksyncpro/
+orbitahr/
   apps/
     tenant-web/        Next.js 14 — HRMS app for tenants
     admin-web/         Next.js 15 — marketing site + platform admin UI
@@ -89,7 +89,7 @@ worksyncpro/
 
 ```bash
 # 1. Clone and enter repo
-git clone <repo> worksyncpro && cd worksyncpro
+git clone <repo> orbitahr && cd orbitahr
 
 # 2. Copy env file and fill in secrets
 cp .env.example .env
@@ -175,7 +175,7 @@ Example (public API hostname differs from tenant-web):
 
 ```bash
 # Root .env (picked up by docker compose for tenant-web) or Kubernetes env
-TENANT_JOB_API_PUBLIC_BASE=https://api.acme.worksyncpro.com
+TENANT_JOB_API_PUBLIC_BASE=https://api.acme.orbitahr.app
 ```
 
 ---
@@ -188,7 +188,7 @@ TENANT_JOB_API_PUBLIC_BASE=https://api.acme.worksyncpro.com
 3. platform-api calls `POST /provision` (provisioning-engine) with the shared secret
 4. provisioning-engine creates a new PostgreSQL database `tenant_<slug>`, runs migrations, seeds an admin user
 5. A `Tenant` record is written to the master DB with the `secretsPath` pointing to the DB credentials
-6. The tenant is immediately reachable at `https://<slug>.worksyncpro.com`
+6. The tenant is immediately reachable at `https://<slug>.orbitahr.app`
 
 ### Demo request flow
 1. Visitor fills the form at `platform-web /demo`
@@ -197,7 +197,7 @@ TENANT_JOB_API_PUBLIC_BASE=https://api.acme.worksyncpro.com
 4. Platform admin reviews and acts on it at `/demo-requests` in the admin dashboard
 
 ### Tenant request lifecycle
-1. `GET/POST https://api.<slug>.worksyncpro.com/...`
+1. `GET/POST https://api.<slug>.orbitahr.app/...`
 2. Caddy sets `X-Tenant-Slug: <slug>` header
 3. `getTenantDbMiddleware` reads the slug, looks up the tenant in master DB, resolves the Prisma client for that tenant's DB
 4. Controller calls `getDb(req)` to get the scoped PrismaClient
@@ -218,8 +218,8 @@ The deploy script does a rolling update — backend services first, then fronten
 
 ```bash
 # On the server
-mkdir -p /opt/worksyncpro
-cd /opt/worksyncpro
+mkdir -p /opt/orbitahr
+cd /opt/orbitahr
 git clone <repo> .
 cp .env.example .env && nano .env   # fill in all secrets
 

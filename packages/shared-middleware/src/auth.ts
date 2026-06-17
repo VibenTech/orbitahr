@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import type { Request, Response, NextFunction } from 'express';
-import type { JwtPayload, PlatformJwtPayload } from '@worksyncpro/shared-types';
+import type { JwtPayload, PlatformJwtPayload } from '@orbitahr/shared-types';
 
 /**
  * Verify a tenant user JWT.

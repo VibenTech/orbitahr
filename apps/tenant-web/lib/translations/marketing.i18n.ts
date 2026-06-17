@@ -1,7 +1,7 @@
 export const marketingI18n = {
   en: {
     nav: {
-      brand_alt: "WorkSyncPro",
+      brand_alt: "OrbitaHR",
       home: "Home",
       features: "Features",
       pricing: "Pricing",
@@ -16,7 +16,7 @@ export const marketingI18n = {
       badge: "Our Story",
       hero_title: "Revolutionizing HR Management",
       hero_description:
-        "We believe that great companies are built by empowering their people. WorkSyncPro was created to simplify HR operations and help organizations focus on what matters most - their team.",
+        "We believe that great companies are built by empowering their people. OrbitaHR was created to simplify HR operations and help organizations focus on what matters most - their team.",
       mission_title: "Our Mission",
       mission_description:
         "To democratize HR technology by providing powerful, intuitive tools that make workforce management accessible to organizations of all sizes. We strive to eliminate administrative burden and enable HR professionals to focus on strategic initiatives that drive business growth.",
@@ -27,7 +27,7 @@ export const marketingI18n = {
       journey_subtitle: "From startup to industry leader",
       beginning_title: "The Beginning (2020)",
       beginning_description:
-        "WorkSyncPro was founded by a team of HR professionals and software engineers who experienced firsthand the challenges of managing workforce operations with outdated tools. We saw an opportunity to create something better - a platform that combines powerful functionality with intuitive design.",
+        "OrbitaHR was founded by a team of HR professionals and software engineers who experienced firsthand the challenges of managing workforce operations with outdated tools. We saw an opportunity to create something better - a platform that combines powerful functionality with intuitive design.",
       beginning_alt: "Company founding",
       growth_title: "Growth & Innovation (2021-2023)",
       growth_description:
@@ -35,7 +35,7 @@ export const marketingI18n = {
       growth_alt: "Platform growth",
       future_title: "The Future (2024 & Beyond)",
       future_description:
-        "Today, WorkSyncPro continues to evolve with cutting-edge features like AI-powered insights, predictive analytics, and seamless integrations. We're building the future of work, one feature at a time, always with our users' success at the center of everything we do.",
+        "Today, OrbitaHR continues to evolve with cutting-edge features like AI-powered insights, predictive analytics, and seamless integrations. We're building the future of work, one feature at a time, always with our users' success at the center of everything we do.",
       future_alt: "Future innovation",
       values_title: "Our Values",
       values_subtitle: "The principles that guide everything we do",
@@ -52,14 +52,14 @@ export const marketingI18n = {
       value_excellence_description:
         "We strive for excellence in every aspect of our platform, from user experience to customer support.",
       cta_title: "Join Our Mission",
-      cta_description: "Be part of the future of HR management. Start your journey with WorkSyncPro today.",
+      cta_description: "Be part of the future of HR management. Start your journey with OrbitaHR today.",
       cta_button: "Get Started Now",
     },
     contact: {
       badge: "Get In Touch",
       hero_title: "Contact Our Team",
       hero_description:
-        "Have questions about WorkSyncPro? We're here to help. Reach out to our team and we'll get back to you within 24 hours.",
+        "Have questions about OrbitaHR? We're here to help. Reach out to our team and we'll get back to you within 24 hours.",
       form_title: "Send us a message",
       form_description: "Fill out the form below and we'll get back to you soon.",
       success_title: "Message sent!",
@@ -82,7 +82,7 @@ export const marketingI18n = {
       sending: "Sending…",
       info_title: "Get in touch",
       info_description:
-        "We're here to help you succeed with WorkSyncPro. Whether you have questions about features, need technical support, or want to discuss enterprise solutions, our team is ready to assist.",
+        "We're here to help you succeed with OrbitaHR. Whether you have questions about features, need technical support, or want to discuss enterprise solutions, our team is ready to assist.",
       email_label: "Email",
       phone_label: "Phone",
       hours_label: "Business Hours",
@@ -96,7 +96,7 @@ export const marketingI18n = {
       faq_subtitle: "Quick answers to common questions",
       faq_1_q: "How quickly can I get started?",
       faq_1_a:
-        "You can sign up and start using WorkSyncPro immediately. Our setup wizard will guide you through the initial configuration in under 10 minutes.",
+        "You can sign up and start using OrbitaHR immediately. Our setup wizard will guide you through the initial configuration in under 10 minutes.",
       faq_2_q: "Do you offer training and onboarding?",
       faq_2_a:
         "Yes! We provide comprehensive onboarding for all new customers, including training sessions, resource materials, and ongoing support to ensure your success.",
@@ -115,8 +115,8 @@ export const marketingI18n = {
         send_failed: "Failed to send message. Please try again.",
         network_error: "Network error. Please try again.",
       },
-      prefill_subject: "WorkSyncPro inquiry — {{plan}} plan",
-      prefill_message: "I'm interested in the {{plan}} plan for WorkSyncPro.\n\n",
+      prefill_subject: "OrbitaHR inquiry — {{plan}} plan",
+      prefill_message: "I'm interested in the {{plan}} plan for OrbitaHR.\n\n",
       plans: { starter: "Starter", professional: "Professional", enterprise: "Enterprise" },
     },
     pricing: {
@@ -175,7 +175,7 @@ export const marketingI18n = {
       faq_3_q: "What payment methods do you accept?",
       faq_3_a: "We accept all major credit cards, PayPal, and bank transfers for Enterprise customers.",
       cta_title: "Ready to Get Started?",
-      cta_description: "Join thousands of companies using WorkSyncPro to streamline their HR operations",
+      cta_description: "Join thousands of companies using OrbitaHR to streamline their HR operations",
       cta_button: "Start Free Trial",
     },
     privacy: {
@@ -271,7 +271,7 @@ export const marketingI18n = {
       s11_intro:
         "If you have any questions about this Privacy Policy or our privacy practices, please contact us:",
       s11_email: "Email:",
-      s11_email_value: "privacy@worksyncpro.com",
+      s11_email_value: "privacy@orbitahr.app",
       s11_address: "Address:",
       s11_address_value: "123 Business St, Tech City, TC 12345",
       s11_phone: "Phone:",
@@ -283,9 +283,9 @@ export const marketingI18n = {
       continue_button: "I Agree - Continue to Signup",
       s1_title: "1. Acceptance of Terms",
       s1_body:
-        'By accessing and using WorkSyncPro ("the Service"), you accept and agree to be bound by the terms and provision of this agreement. If you do not agree to abide by the above, please do not use this service.',
+        'By accessing and using OrbitaHR ("the Service"), you accept and agree to be bound by the terms and provision of this agreement. If you do not agree to abide by the above, please do not use this service.',
       s2_title: "2. Description of Service",
-      s2_intro: "WorkSyncPro is a comprehensive Human Resource Management System (HRMS) that provides:",
+      s2_intro: "OrbitaHR is a comprehensive Human Resource Management System (HRMS) that provides:",
       s2_item_1: "Employee management and directory",
       s2_item_2: "Attendance tracking and time management",
       s2_item_3: "Leave request and approval system",
@@ -313,7 +313,7 @@ export const marketingI18n = {
         "Your privacy is important to us. Our collection and use of personal information is governed by our Privacy Policy, which is incorporated into these Terms by reference. By using the Service, you consent to the collection and use of information as described in our Privacy Policy.",
       s6_title: "6. Intellectual Property Rights",
       s6_body:
-        "The Service and its original content, features, and functionality are and will remain the exclusive property of WorkSyncPro and its licensors. The Service is protected by copyright, trademark, and other laws. Our trademarks and trade dress may not be used in connection with any product or service without our prior written consent.",
+        "The Service and its original content, features, and functionality are and will remain the exclusive property of OrbitaHR and its licensors. The Service is protected by copyright, trademark, and other laws. Our trademarks and trade dress may not be used in connection with any product or service without our prior written consent.",
       s7_title: "7. Payment Terms",
       s7_intro: "If you choose to upgrade to a paid plan:",
       s7_item_1: "Fees are billed in advance on a monthly or annual basis",
@@ -326,7 +326,7 @@ export const marketingI18n = {
         "We strive to maintain high service availability, but we do not guarantee that the Service will be available at all times. We may experience hardware, software, or other problems or need to perform maintenance related to the Service, resulting in interruptions, delays, or errors.",
       s9_title: "9. Limitation of Liability",
       s9_body:
-        "In no event shall WorkSyncPro, nor its directors, employees, partners, agents, suppliers, or affiliates, be liable for any indirect, incidental, special, consequential, or punitive damages, including without limitation, loss of profits, data, use, goodwill, or other intangible losses, resulting from your use of the Service.",
+        "In no event shall OrbitaHR, nor its directors, employees, partners, agents, suppliers, or affiliates, be liable for any indirect, incidental, special, consequential, or punitive damages, including without limitation, loss of profits, data, use, goodwill, or other intangible losses, resulting from your use of the Service.",
       s10_title: "10. Termination",
       s10_body:
         "We may terminate or suspend your account and bar access to the Service immediately, without prior notice or liability, under our sole discretion, for any reason whatsoever and without limitation, including but not limited to a breach of the Terms.",
@@ -335,7 +335,7 @@ export const marketingI18n = {
         "We reserve the right, at our sole discretion, to modify or replace these Terms at any time. If a revision is material, we will provide at least 30 days' notice prior to any new terms taking effect.",
       s12_title: "12. Contact Information",
       s12_intro: "If you have any questions about these Terms of Service, please contact us at:",
-      s12_email: "Email: legal@worksyncpro.com",
+      s12_email: "Email: legal@orbitahr.app",
       s12_address: "Address: 123 Business St, Tech City, TC 12345",
     },
     features: {
@@ -348,13 +348,13 @@ export const marketingI18n = {
       payroll: { title: "Payroll Management", subtitle: "Automated payroll processing with flexible salary structures and compliance management", salary: "Salary Configuration", salaryDesc: "Flexible salary structures with allowances, deductions, and bonus management", automated: "Automated Processing", automatedDesc: "One-click payroll processing with attendance integration and tax calculations", payslip: "Payslip Generation", payslipDesc: "Professional payslips with detailed breakdowns and secure download options" },
       projects: { title: "Project Management", subtitle: "ClickUp-inspired project organization with advanced task tracking and team collaboration", kanban: "Kanban Boards", kanbanDesc: "Visual task management with drag-and-drop functionality and custom workflows", timeline: "Timeline Views", timelineDesc: "Gantt charts and timeline visualization for project planning and tracking", collaboration: "Team Collaboration", collaborationDesc: "Member assignment, progress tracking, and deadline management with notifications" },
       ctaTitle: "Experience All Features Today",
-      ctaSubtitle: "Start your free trial and discover how WorkSyncPro can transform your HR operations",
+      ctaSubtitle: "Start your free trial and discover how OrbitaHR can transform your HR operations",
       startTrial: "Start Free Trial",
     },
   },
   fr: {
     nav: {
-      brand_alt: "WorkSyncPro",
+      brand_alt: "OrbitaHR",
       home: "Accueil",
       features: "Fonctionnalités",
       pricing: "Tarifs",
@@ -369,7 +369,7 @@ export const marketingI18n = {
       badge: "Notre histoire",
       hero_title: "Révolutionner la gestion RH",
       hero_description:
-        "Nous croyons que les grandes entreprises se construisent en valorisant leurs collaborateurs. WorkSyncPro a été créé pour simplifier les opérations RH et aider les organisations à se concentrer sur l'essentiel : leur équipe.",
+        "Nous croyons que les grandes entreprises se construisent en valorisant leurs collaborateurs. OrbitaHR a été créé pour simplifier les opérations RH et aider les organisations à se concentrer sur l'essentiel : leur équipe.",
       mission_title: "Notre mission",
       mission_description:
         "Démocratiser la technologie RH en fournissant des outils puissants et intuitifs qui rendent la gestion des effectifs accessible à toutes les organisations. Nous visons à réduire la charge administrative et à permettre aux professionnels RH de se concentrer sur les initiatives stratégiques.",
@@ -380,7 +380,7 @@ export const marketingI18n = {
       journey_subtitle: "De la startup au leader du secteur",
       beginning_title: "Les débuts (2020)",
       beginning_description:
-        "WorkSyncPro a été fondé par une équipe de professionnels RH et d'ingénieurs logiciels confrontés aux limites des outils obsolètes. Nous avons créé une plateforme alliant puissance fonctionnelle et design intuitif.",
+        "OrbitaHR a été fondé par une équipe de professionnels RH et d'ingénieurs logiciels confrontés aux limites des outils obsolètes. Nous avons créé une plateforme alliant puissance fonctionnelle et design intuitif.",
       beginning_alt: "Fondation de l'entreprise",
       growth_title: "Croissance et innovation (2021-2023)",
       growth_description:
@@ -388,7 +388,7 @@ export const marketingI18n = {
       growth_alt: "Croissance de la plateforme",
       future_title: "L'avenir (2024 et au-delà)",
       future_description:
-        "Aujourd'hui, WorkSyncPro évolue avec l'IA, l'analytique prédictive et des intégrations fluides. Nous construisons le futur du travail, une fonctionnalité à la fois, avec le succès de nos utilisateurs au cœur de nos priorités.",
+        "Aujourd'hui, OrbitaHR évolue avec l'IA, l'analytique prédictive et des intégrations fluides. Nous construisons le futur du travail, une fonctionnalité à la fois, avec le succès de nos utilisateurs au cœur de nos priorités.",
       future_alt: "Innovation future",
       values_title: "Nos valeurs",
       values_subtitle: "Les principes qui guident tout ce que nous faisons",
@@ -405,14 +405,14 @@ export const marketingI18n = {
       value_excellence_description:
         "Nous visons l'excellence dans chaque aspect de notre plateforme, de l'expérience utilisateur au support client.",
       cta_title: "Rejoignez notre mission",
-      cta_description: "Participez à l'avenir de la gestion RH. Commencez avec WorkSyncPro dès aujourd'hui.",
+      cta_description: "Participez à l'avenir de la gestion RH. Commencez avec OrbitaHR dès aujourd'hui.",
       cta_button: "Commencer maintenant",
     },
     contact: {
       badge: "Contactez-nous",
       hero_title: "Contactez notre équipe",
       hero_description:
-        "Des questions sur WorkSyncPro ? Nous sommes là pour vous aider. Contactez-nous et nous vous répondrons sous 24 heures.",
+        "Des questions sur OrbitaHR ? Nous sommes là pour vous aider. Contactez-nous et nous vous répondrons sous 24 heures.",
       form_title: "Envoyez-nous un message",
       form_description: "Remplissez le formulaire ci-dessous et nous vous répondrons bientôt.",
       success_title: "Message envoyé !",
@@ -435,7 +435,7 @@ export const marketingI18n = {
       sending: "Envoi…",
       info_title: "Restons en contact",
       info_description:
-        "Nous vous aidons à réussir avec WorkSyncPro. Questions sur les fonctionnalités, support technique ou solutions entreprise : notre équipe est prête.",
+        "Nous vous aidons à réussir avec OrbitaHR. Questions sur les fonctionnalités, support technique ou solutions entreprise : notre équipe est prête.",
       email_label: "E-mail",
       phone_label: "Téléphone",
       hours_label: "Heures d'ouverture",
@@ -449,7 +449,7 @@ export const marketingI18n = {
       faq_subtitle: "Réponses rapides aux questions courantes",
       faq_1_q: "Combien de temps pour démarrer ?",
       faq_1_a:
-        "Vous pouvez vous inscrire et utiliser WorkSyncPro immédiatement. L'assistant de configuration vous guide en moins de 10 minutes.",
+        "Vous pouvez vous inscrire et utiliser OrbitaHR immédiatement. L'assistant de configuration vous guide en moins de 10 minutes.",
       faq_2_q: "Proposez-vous formation et intégration ?",
       faq_2_a:
         "Oui ! Nous offrons une intégration complète : sessions de formation, ressources et accompagnement continu pour votre réussite.",
@@ -468,8 +468,8 @@ export const marketingI18n = {
         send_failed: "Échec de l'envoi. Veuillez réessayer.",
         network_error: "Erreur réseau. Veuillez réessayer.",
       },
-      prefill_subject: "Demande WorkSyncPro — forfait {{plan}}",
-      prefill_message: "Je suis intéressé par le forfait {{plan}} pour WorkSyncPro.\n\n",
+      prefill_subject: "Demande OrbitaHR — forfait {{plan}}",
+      prefill_message: "Je suis intéressé par le forfait {{plan}} pour OrbitaHR.\n\n",
       plans: { starter: "Starter", professional: "Professional", enterprise: "Enterprise" },
     },
     pricing: {
@@ -529,7 +529,7 @@ export const marketingI18n = {
       faq_3_a: "Cartes bancaires majeures, PayPal et virements pour les clients Enterprise.",
       cta_title: "Prêt à commencer ?",
       cta_description:
-        "Rejoignez des milliers d'entreprises qui utilisent WorkSyncPro pour simplifier leurs opérations RH",
+        "Rejoignez des milliers d'entreprises qui utilisent OrbitaHR pour simplifier leurs opérations RH",
       cta_button: "Essai gratuit",
     },
     privacy: {
@@ -625,7 +625,7 @@ export const marketingI18n = {
       s11_intro:
         "Pour toute question sur cette politique ou nos pratiques de confidentialité, contactez-nous :",
       s11_email: "E-mail :",
-      s11_email_value: "privacy@worksyncpro.com",
+      s11_email_value: "privacy@orbitahr.app",
       s11_address: "Adresse :",
       s11_address_value: "123 Business St, Tech City, TC 12345",
       s11_phone: "Téléphone :",
@@ -637,9 +637,9 @@ export const marketingI18n = {
       continue_button: "J'accepte — Continuer vers l'inscription",
       s1_title: "1. Acceptation des conditions",
       s1_body:
-        'En accédant et en utilisant WorkSyncPro (« le Service »), vous acceptez d\'être lié par les présentes conditions. Si vous n\'acceptez pas ces conditions, n\'utilisez pas le Service.',
+        'En accédant et en utilisant OrbitaHR (« le Service »), vous acceptez d\'être lié par les présentes conditions. Si vous n\'acceptez pas ces conditions, n\'utilisez pas le Service.',
       s2_title: "2. Description du service",
-      s2_intro: "WorkSyncPro est un système de gestion des ressources humaines (SIRH) complet qui propose :",
+      s2_intro: "OrbitaHR est un système de gestion des ressources humaines (SIRH) complet qui propose :",
       s2_item_1: "Gestion et annuaire des employés",
       s2_item_2: "Suivi de présence et gestion du temps",
       s2_item_3: "Demandes et approbations de congés",
@@ -667,7 +667,7 @@ export const marketingI18n = {
         "Votre vie privée est importante. Notre collecte et utilisation des données personnelles sont régies par notre Politique de confidentialité, incorporée aux présentes par référence.",
       s6_title: "6. Propriété intellectuelle",
       s6_body:
-        "Le Service et son contenu original restent la propriété exclusive de WorkSyncPro et de ses concédants, protégés par le droit d'auteur, les marques et autres lois applicables.",
+        "Le Service et son contenu original restent la propriété exclusive de OrbitaHR et de ses concédants, protégés par le droit d'auteur, les marques et autres lois applicables.",
       s7_title: "7. Conditions de paiement",
       s7_intro: "Si vous passez à un forfait payant :",
       s7_item_1: "Les frais sont facturés à l'avance mensuellement ou annuellement",
@@ -680,7 +680,7 @@ export const marketingI18n = {
         "Nous visons une haute disponibilité mais ne garantissons pas un accès ininterrompu. Maintenance, pannes ou problèmes techniques peuvent entraîner interruptions ou erreurs.",
       s9_title: "9. Limitation de responsabilité",
       s9_body:
-        "WorkSyncPro et ses affiliés ne pourront être tenus responsables de dommages indirects, accessoires, spéciaux ou consécutifs résultant de votre utilisation du Service.",
+        "OrbitaHR et ses affiliés ne pourront être tenus responsables de dommages indirects, accessoires, spéciaux ou consécutifs résultant de votre utilisation du Service.",
       s10_title: "10. Résiliation",
       s10_body:
         "Nous pouvons suspendre ou résilier votre compte immédiatement, sans préavis, pour toute raison, notamment en cas de violation des présentes conditions.",
@@ -689,7 +689,7 @@ export const marketingI18n = {
         "Nous pouvons modifier ces conditions à tout moment. En cas de modification importante, nous fournirons un préavis d'au moins 30 jours.",
       s12_title: "12. Coordonnées",
       s12_intro: "Pour toute question sur ces conditions, contactez-nous :",
-      s12_email: "E-mail : legal@worksyncpro.com",
+      s12_email: "E-mail : legal@orbitahr.app",
       s12_address: "Adresse : 123 Business St, Tech City, TC 12345",
     },
     features: {
@@ -708,7 +708,7 @@ export const marketingI18n = {
   },
   es: {
     nav: {
-      brand_alt: "WorkSyncPro",
+      brand_alt: "OrbitaHR",
       home: "Inicio",
       features: "Funciones",
       pricing: "Precios",
@@ -723,7 +723,7 @@ export const marketingI18n = {
       badge: "Nuestra historia",
       hero_title: "Revolucionando la gestión de RRHH",
       hero_description:
-        "Creemos que las grandes empresas se construyen empoderando a su gente. WorkSyncPro se creó para simplificar las operaciones de RRHH y ayudar a las organizaciones a centrarse en lo que más importa: su equipo.",
+        "Creemos que las grandes empresas se construyen empoderando a su gente. OrbitaHR se creó para simplificar las operaciones de RRHH y ayudar a las organizaciones a centrarse en lo que más importa: su equipo.",
       mission_title: "Nuestra misión",
       mission_description:
         "Democratizar la tecnología de RRHH con herramientas potentes e intuitivas que hagan la gestión del personal accesible para organizaciones de todos los tamaños, reduciendo la carga administrativa.",
@@ -734,7 +734,7 @@ export const marketingI18n = {
       journey_subtitle: "De startup a líder del sector",
       beginning_title: "Los inicios (2020)",
       beginning_description:
-        "WorkSyncPro fue fundado por profesionales de RRHH e ingenieros de software que conocían los retos de las herramientas obsoletas. Creamos una plataforma que combina potencia e intuición.",
+        "OrbitaHR fue fundado por profesionales de RRHH e ingenieros de software que conocían los retos de las herramientas obsoletas. Creamos una plataforma que combina potencia e intuición.",
       beginning_alt: "Fundación de la empresa",
       growth_title: "Crecimiento e innovación (2021-2023)",
       growth_description:
@@ -742,7 +742,7 @@ export const marketingI18n = {
       growth_alt: "Crecimiento de la plataforma",
       future_title: "El futuro (2024 y más allá)",
       future_description:
-        "Hoy WorkSyncPro evoluciona con IA, analítica predictiva e integraciones fluidas, siempre con el éxito de nuestros usuarios en el centro.",
+        "Hoy OrbitaHR evoluciona con IA, analítica predictiva e integraciones fluidas, siempre con el éxito de nuestros usuarios en el centro.",
       future_alt: "Innovación futura",
       values_title: "Nuestros valores",
       values_subtitle: "Los principios que guían todo lo que hacemos",
@@ -759,14 +759,14 @@ export const marketingI18n = {
       value_excellence_description:
         "Buscamos la excelencia en cada aspecto de la plataforma, desde la experiencia de usuario hasta el soporte.",
       cta_title: "Únete a nuestra misión",
-      cta_description: "Sé parte del futuro de la gestión de RRHH. Comienza con WorkSyncPro hoy.",
+      cta_description: "Sé parte del futuro de la gestión de RRHH. Comienza con OrbitaHR hoy.",
       cta_button: "Comenzar ahora",
     },
     contact: {
       badge: "Contáctanos",
       hero_title: "Contacta a nuestro equipo",
       hero_description:
-        "¿Preguntas sobre WorkSyncPro? Estamos aquí para ayudarte. Escríbenos y te responderemos en 24 horas.",
+        "¿Preguntas sobre OrbitaHR? Estamos aquí para ayudarte. Escríbenos y te responderemos en 24 horas.",
       form_title: "Envíanos un mensaje",
       form_description: "Completa el formulario y te responderemos pronto.",
       success_title: "¡Mensaje enviado!",
@@ -789,7 +789,7 @@ export const marketingI18n = {
       sending: "Enviando…",
       info_title: "Ponte en contacto",
       info_description:
-        "Te ayudamos a tener éxito con WorkSyncPro. Dudas sobre funciones, soporte técnico o soluciones enterprise: nuestro equipo está listo.",
+        "Te ayudamos a tener éxito con OrbitaHR. Dudas sobre funciones, soporte técnico o soluciones enterprise: nuestro equipo está listo.",
       email_label: "Correo",
       phone_label: "Teléfono",
       hours_label: "Horario comercial",
@@ -803,7 +803,7 @@ export const marketingI18n = {
       faq_subtitle: "Respuestas rápidas a preguntas comunes",
       faq_1_q: "¿Qué tan rápido puedo empezar?",
       faq_1_a:
-        "Puedes registrarte y usar WorkSyncPro de inmediato. El asistente de configuración te guía en menos de 10 minutos.",
+        "Puedes registrarte y usar OrbitaHR de inmediato. El asistente de configuración te guía en menos de 10 minutos.",
       faq_2_q: "¿Ofrecen capacitación e incorporación?",
       faq_2_a:
         "¡Sí! Ofrecemos incorporación completa: sesiones de capacitación, recursos y soporte continuo para tu éxito.",
@@ -822,8 +822,8 @@ export const marketingI18n = {
         send_failed: "No se pudo enviar el mensaje. Inténtalo de nuevo.",
         network_error: "Error de red. Inténtalo de nuevo.",
       },
-      prefill_subject: "Consulta WorkSyncPro — plan {{plan}}",
-      prefill_message: "Estoy interesado en el plan {{plan}} de WorkSyncPro.\n\n",
+      prefill_subject: "Consulta OrbitaHR — plan {{plan}}",
+      prefill_message: "Estoy interesado en el plan {{plan}} de OrbitaHR.\n\n",
       plans: { starter: "Starter", professional: "Professional", enterprise: "Enterprise" },
     },
     pricing: {
@@ -883,7 +883,7 @@ export const marketingI18n = {
       faq_3_a: "Tarjetas principales, PayPal y transferencias bancarias para clientes Enterprise.",
       cta_title: "¿Listo para comenzar?",
       cta_description:
-        "Únete a miles de empresas que usan WorkSyncPro para optimizar sus operaciones de RRHH",
+        "Únete a miles de empresas que usan OrbitaHR para optimizar sus operaciones de RRHH",
       cta_button: "Prueba gratuita",
     },
     privacy: {
@@ -979,7 +979,7 @@ export const marketingI18n = {
       s11_intro:
         "Si tienes preguntas sobre esta política o nuestras prácticas de privacidad, contáctanos:",
       s11_email: "Correo:",
-      s11_email_value: "privacy@worksyncpro.com",
+      s11_email_value: "privacy@orbitahr.app",
       s11_address: "Dirección:",
       s11_address_value: "123 Business St, Tech City, TC 12345",
       s11_phone: "Teléfono:",
@@ -991,9 +991,9 @@ export const marketingI18n = {
       continue_button: "Acepto — Continuar al registro",
       s1_title: "1. Aceptación de los términos",
       s1_body:
-        'Al acceder y usar WorkSyncPro ("el Servicio"), aceptas quedar vinculado por estos términos. Si no estás de acuerdo, no uses el Servicio.',
+        'Al acceder y usar OrbitaHR ("el Servicio"), aceptas quedar vinculado por estos términos. Si no estás de acuerdo, no uses el Servicio.',
       s2_title: "2. Descripción del servicio",
-      s2_intro: "WorkSyncPro es un sistema integral de gestión de recursos humanos (HRMS) que proporciona:",
+      s2_intro: "OrbitaHR es un sistema integral de gestión de recursos humanos (HRMS) que proporciona:",
       s2_item_1: "Gestión y directorio de empleados",
       s2_item_2: "Control de asistencia y gestión del tiempo",
       s2_item_3: "Solicitudes y aprobaciones de licencias",
@@ -1021,7 +1021,7 @@ export const marketingI18n = {
         "Tu privacidad es importante. La recopilación y uso de información personal se rige por nuestra Política de privacidad, incorporada a estos términos por referencia.",
       s6_title: "6. Derechos de propiedad intelectual",
       s6_body:
-        "El Servicio y su contenido original son y seguirán siendo propiedad exclusiva de WorkSyncPro y sus licenciantes, protegidos por leyes de propiedad intelectual.",
+        "El Servicio y su contenido original son y seguirán siendo propiedad exclusiva de OrbitaHR y sus licenciantes, protegidos por leyes de propiedad intelectual.",
       s7_title: "7. Términos de pago",
       s7_intro: "Si eliges un plan de pago:",
       s7_item_1: "Las tarifas se facturan por adelantado mensual o anualmente",
@@ -1034,7 +1034,7 @@ export const marketingI18n = {
         "Buscamos alta disponibilidad pero no garantizamos acceso ininterrumpido. Mantenimiento o fallas pueden causar interrupciones o errores.",
       s9_title: "9. Limitación de responsabilidad",
       s9_body:
-        "WorkSyncPro y sus afiliados no serán responsables por daños indirectos, incidentales, especiales o consecuentes derivados del uso del Servicio.",
+        "OrbitaHR y sus afiliados no serán responsables por daños indirectos, incidentales, especiales o consecuentes derivados del uso del Servicio.",
       s10_title: "10. Terminación",
       s10_body:
         "Podemos suspender o terminar tu cuenta de inmediato, sin previo aviso, por cualquier motivo, incluido incumplimiento de estos términos.",
@@ -1043,7 +1043,7 @@ export const marketingI18n = {
         "Podemos modificar estos términos en cualquier momento. Si el cambio es material, daremos al menos 30 días de aviso.",
       s12_title: "12. Información de contacto",
       s12_intro: "Si tienes preguntas sobre estos términos, contáctanos:",
-      s12_email: "Correo: legal@worksyncpro.com",
+      s12_email: "Correo: legal@orbitahr.app",
       s12_address: "Dirección: 123 Business St, Tech City, TC 12345",
     },
     features: {

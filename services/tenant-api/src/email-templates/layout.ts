@@ -7,7 +7,7 @@ export function transactionalDocument(innerRowsHtml: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="x-ua-compatible" content="ie=edge">
-<title>WorkSyncPro</title>
+<title>OrbitaHR</title>
 </head>
 <body style="margin:0;padding:0;background-color:#f4f4f5;-webkit-font-smoothing:antialiased;">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#f4f4f5;">
@@ -17,7 +17,7 @@ export function transactionalDocument(innerRowsHtml: string): string {
         ${innerRowsHtml}
       </table>
       <p style="margin:20px 0 0;font-family:${FONT_STACK};font-size:12px;line-height:1.5;color:#71717a;text-align:center;">
-        Sent by WorkSyncPro · HR &amp; workforce tools for your team
+        Sent by OrbitaHR · HR &amp; workforce tools for your team
       </p>
     </td>
   </tr>

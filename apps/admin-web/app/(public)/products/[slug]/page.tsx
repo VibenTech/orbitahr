@@ -39,7 +39,7 @@ function ConsoleShell({ children }: { children: React.ReactNode }) {
         <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#febc2e", display: "inline-block" }} />
         <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#28c840", display: "inline-block" }} />
         <span style={{ fontSize: "0.6875rem", color: "var(--text-muted)", fontFamily: "'JetBrains Mono', monospace", marginLeft: "0.5rem", letterSpacing: "0.05em" }}>
-          WorkSyncPro Console
+          OrbitaHR Console
         </span>
       </div>
       <div style={{ padding: "1.5rem" }}>
@@ -603,7 +603,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
             <span className="shimmer-text">{feature.title}</span>
           </h2>
           <p style={{ fontSize: "1.0625rem", color: "var(--text-muted)", lineHeight: 1.75, marginBottom: "2.5rem" }}>
-            Join thousands of companies using WorkSyncPro to run smarter, faster HR. Connect with our team for a tailored product walkthrough.
+            Join thousands of companies using OrbitaHR to run smarter, faster HR. Connect with our team for a tailored product walkthrough.
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.875rem", justifyContent: "center" }}>
             <Link href="/demo" className="btn-primary">

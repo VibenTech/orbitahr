@@ -69,17 +69,17 @@ export function buildPublicJobsIntegrationDoc(tenantApiBaseUrl: string, tenantSl
   /** Abbreviated `data` for catalog sample — live GET /v1 includes full endpoint definitions + embedded samples. */
   const docEnvelopeSample: Record<string, unknown> = {
     version: '1',
-    title: 'WorkSyncPro public job board API',
+    title: 'OrbitaHR public job board API',
     securityRecommendations: [
       'Prefer calling these endpoints from your own backend (Next.js route handler, PHP, etc.) so the apply secret never ships to browsers.',
       'If you must call POST from the browser, treat the apply secret like a password — anyone with it can submit applications until you rotate it.',
-      'Rotate the apply secret from WorkSyncPro → Jobs → Website integration if it may have leaked.',
+      'Rotate the apply secret from OrbitaHR → Jobs → Website integration if it may have leaked.',
       'Only published, active jobs accept applications; unknown job IDs return 404.',
     ],
     authentication: {
       listJobsGet: 'No login. Rate limited per IP and workspace. Send X-Tenant-Slug on every request.',
       applyJobsPost:
-        'Requires the integration secret you generate in WorkSyncPro: Authorization: Bearer <secret> or header X-Job-Board-Apply-Secret.',
+        'Requires the integration secret you generate in OrbitaHR: Authorization: Bearer <secret> or header X-Job-Board-Apply-Secret.',
     },
     requiredHeaders: [
       { name: 'X-Tenant-Slug', description: `Workspace slug (example: ${tenantSlug}). Required for tenant routing.` },
@@ -100,17 +100,17 @@ export function buildPublicJobsIntegrationDoc(tenantApiBaseUrl: string, tenantSl
 
   return {
     version: '1',
-    title: 'WorkSyncPro public job board API',
+    title: 'OrbitaHR public job board API',
     securityRecommendations: [
       'Prefer calling these endpoints from your own backend (Next.js route handler, PHP, etc.) so the apply secret never ships to browsers.',
       'If you must call POST from the browser, treat the apply secret like a password — anyone with it can submit applications until you rotate it.',
-      'Rotate the apply secret from WorkSyncPro → Jobs → Website integration if it may have leaked.',
+      'Rotate the apply secret from OrbitaHR → Jobs → Website integration if it may have leaked.',
       'Only published, active jobs accept applications; unknown job IDs return 404.',
     ],
     authentication: {
       listJobsGet: 'No login. Rate limited per IP and workspace. Send X-Tenant-Slug on every request.',
       applyJobsPost:
-        'Requires the integration secret you generate in WorkSyncPro: Authorization: Bearer <secret> or header X-Job-Board-Apply-Secret.',
+        'Requires the integration secret you generate in OrbitaHR: Authorization: Bearer <secret> or header X-Job-Board-Apply-Secret.',
     },
     requiredHeaders: [
       { name: 'X-Tenant-Slug', description: `Workspace slug (example: ${tenantSlug}). Required for tenant routing.` },

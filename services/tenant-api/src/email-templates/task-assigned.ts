@@ -27,9 +27,9 @@ ${emailPill('Task assignment', 'indigo')}
 ${emailTitle('You were assigned a task')}
 ${emailBody(`
   ${bodyParagraph(`Hi ${safeName},`)}
-  ${bodyParagraph(`You have a new task waiting in WorkSyncPro.`)}
+  ${bodyParagraph(`You have a new task waiting in OrbitaHR.`)}
   ${emailDetailCard(rows)}
-  ${emailMutedNote(`Open WorkSyncPro to view details, comments, and attachments.`)}
+  ${emailMutedNote(`Open OrbitaHR to view details, comments, and attachments.`)}
 `)}
 `;
 

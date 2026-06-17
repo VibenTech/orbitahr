@@ -5,8 +5,8 @@ import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
 import { masterPrisma, redis } from '../index';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
-import { activeUserSeatUsage, getTenantDb, disconnectTenantDb, invalidateTenantCache } from '@worksyncpro/shared-middleware';
-import type { PlatformJwtPayload } from '@worksyncpro/shared-types';
+import { activeUserSeatUsage, getTenantDb, disconnectTenantDb, invalidateTenantCache } from '@orbitahr/shared-middleware';
+import type { PlatformJwtPayload } from '@orbitahr/shared-types';
 import { platformFail, platformOk } from '../utils/platformJson';
 
 const router = Router();

@@ -135,7 +135,7 @@ function HrmsIntegrationDiagram() {
             </div>
           ))}
 
-          {/* Right items — WorkSyncPro modules */}
+          {/* Right items — OrbitaHR modules */}
           {right.map(({ x, y, Icon, label, color }, i) => (
             <div key={`rh-${i}`} style={{
               position: "absolute",
@@ -178,20 +178,20 @@ export default function HomePage() {
 
   const faqs = [
     {
-      q: "How long does it take to set up WorkSyncPro?",
+      q: "How long does it take to set up OrbitaHR?",
       a: "Most teams are fully onboarded in under 48 hours. Our guided setup wizard walks you through importing employee data, configuring payroll rules, and connecting your existing tools. Onboarding specialists are available to help at every step.",
     },
     {
-      q: "Can WorkSyncPro handle multi-location or remote teams?",
-      a: "Absolutely. WorkSyncPro is built for distributed teams — with geofenced clock-ins, timezone-aware scheduling, and per-location payroll compliance rules. Manage teams across multiple offices from a single dashboard.",
+      q: "Can OrbitaHR handle multi-location or remote teams?",
+      a: "Absolutely. OrbitaHR is built for distributed teams — with geofenced clock-ins, timezone-aware scheduling, and per-location payroll compliance rules. Manage teams across multiple offices from a single dashboard.",
     },
     {
       q: "Is my company's data secure and isolated?",
-      a: "Yes. Every company on WorkSyncPro gets its own fully isolated database — your data is never co-mingled with other tenants. We use end-to-end encryption, role-based access controls, and SOC 2-compliant infrastructure.",
+      a: "Yes. Every company on OrbitaHR gets its own fully isolated database — your data is never co-mingled with other tenants. We use end-to-end encryption, role-based access controls, and SOC 2-compliant infrastructure.",
     },
     {
-      q: "Does WorkSyncPro integrate with our existing tools?",
-      a: "WorkSyncPro connects with biometric devices, calendar systems (Google/Outlook), communication tools, and accounting software via webhooks and our open API. Custom integrations are available on enterprise plans.",
+      q: "Does OrbitaHR integrate with our existing tools?",
+      a: "OrbitaHR connects with biometric devices, calendar systems (Google/Outlook), communication tools, and accounting software via webhooks and our open API. Custom integrations are available on enterprise plans.",
     },
     {
       q: "What happens when the free trial ends?",
@@ -343,7 +343,7 @@ export default function HomePage() {
               HR shouldn&apos;t be this hard
             </h2>
             <p style={{ fontSize: "1.0625rem", color: "var(--text-muted)", lineHeight: 1.7 }}>
-              Sound familiar? WorkSyncPro was built to eliminate these daily frustrations.
+              Sound familiar? OrbitaHR was built to eliminate these daily frustrations.
             </p>
           </div>
           <HrmsIntegrationDiagram />
@@ -361,7 +361,7 @@ export default function HomePage() {
               Everything your HR team needs
             </h2>
             <p style={{ fontSize: "1.0625rem", color: "var(--text-muted)", lineHeight: 1.7 }}>
-              Say goodbye to fragmented tools. WorkSyncPro unifies HR, Payroll, Talent, and Operations in one beautifully designed platform.
+              Say goodbye to fragmented tools. OrbitaHR unifies HR, Payroll, Talent, and Operations in one beautifully designed platform.
             </p>
           </div>
 
@@ -595,7 +595,7 @@ export default function HomePage() {
                 HR in your team&apos;s pocket
               </h2>
               <p className="mb-7" style={{ fontSize: "1.0625rem", color: "var(--text-muted)", lineHeight: 1.75 }}>
-                Give employees the power to manage their own HR needs on the go. Installable directly from the browser on any device — no app store needed. The WorkSyncPro PWA cuts admin overhead by 40%.
+                Give employees the power to manage their own HR needs on the go. Installable directly from the browser on any device — no app store needed. The OrbitaHR PWA cuts admin overhead by 40%.
               </p>
               <ul className="flex flex-col gap-5 mb-8">
                 {[
@@ -805,7 +805,7 @@ export default function HomePage() {
           <div className="grid-testimonials gap-5">
             {[
               {
-                quote: "WorkSyncPro replaced 4 separate tools we were juggling. Payroll alone saves us 2 full days every month-end. The mobile app is genuinely loved by our field team.",
+                quote: "OrbitaHR replaced 4 separate tools we were juggling. Payroll alone saves us 2 full days every month-end. The mobile app is genuinely loved by our field team.",
                 name: "Aisha Rahman", role: "Head of HR", company: "BuildCo Pakistan",
                 initials: "AR", color: "var(--primary)",
               },
@@ -854,7 +854,7 @@ export default function HomePage() {
               Works with your existing stack
             </h2>
             <p style={{ fontSize: "1rem", color: "var(--text-muted)", lineHeight: 1.7 }}>
-              Connect WorkSyncPro with the tools your team already uses, including seamless Job Board API integrations for effortless recruitment.
+              Connect OrbitaHR with the tools your team already uses, including seamless Job Board API integrations for effortless recruitment.
             </p>
           </div>
         </div>
@@ -907,7 +907,7 @@ export default function HomePage() {
           <p className="mb-10 mx-auto" style={{
             fontSize: "1.125rem", color: "var(--text-muted)", lineHeight: 1.75, maxWidth: "34rem",
           }}>
-            Join thousands of companies using WorkSyncPro to automate HR, run payroll on time, and give employees a self-service experience they love.
+            Join thousands of companies using OrbitaHR to automate HR, run payroll on time, and give employees a self-service experience they love.
           </p>
 
           <div className="flex flex-col sm:flex-row justify-center items-center gap-4 mb-8">

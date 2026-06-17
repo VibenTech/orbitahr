@@ -3,7 +3,7 @@ import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import { PrismaClient } from '@prisma/master-client';
 import Redis from 'ioredis';
-import { initTenantResolver } from '@worksyncpro/shared-middleware';
+import { initTenantResolver } from '@orbitahr/shared-middleware';
 import { bootstrapPlatformAdmin } from './bootstrap';
 import authRoutes from './routes/auth';
 import demoRequestRoutes from './routes/demoRequests';

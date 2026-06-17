@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────
-# WorkSyncPro — One-Time VPS Infrastructure Setup
+# OrbitaHR — One-Time VPS Infrastructure Setup
 #
 # Run this ONCE when provisioning a new VPS.
 # Safe to re-run — it's idempotent.
 #
 # What it does:
-#   1. Creates ~/worksyncpro and clones the repo
+#   1. Creates ~/orbitahr and clones the repo
 #   2. Checks .env exists (you must place it manually)
 #   3. Starts the infra stack (master-db, tenant-db, redis, backup)
 #   4. Waits for databases to be healthy
@@ -16,14 +16,14 @@
 # ─────────────────────────────────────────────────────────────────
 set -euo pipefail
 
-DEPLOY_DIR="${HOME}/worksyncpro"
-REPO_URL="${REPO_URL:-https://github.com/MuhammadUmerAsif/worksyncpro.git}"
+DEPLOY_DIR="${HOME}/orbitahr"
+REPO_URL="${REPO_URL:-https://github.com/MuhammadUmerAsif/orbitahr.git}"
 
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"; }
 die() { log "ERROR: $*"; exit 1; }
 
 log "════════════════════════════════════════"
-log "WorkSyncPro — Infrastructure Bootstrap"
+log "OrbitaHR — Infrastructure Bootstrap"
 log "════════════════════════════════════════"
 
 # ── Check Docker is installed ─────────────────────────────────────
@@ -49,15 +49,15 @@ if [[ ! -f .env ]]; then
   ┌─────────────────────────────────────────────────────┐
   │  .env file not found!                               │
   │                                                     │
-  │  Create ~/worksyncpro/.env with your secrets:       │
+  │  Create ~/orbitahr/.env with your secrets:       │
   │    MASTER_DB_PASSWORD=...                           │
-  │    MASTER_DB_USER=wsp                               │
+  │    MASTER_DB_USER=orbitahr                               │
   │    TENANT_DB_PASSWORD=...                           │
-  │    TENANT_DB_USER=wsp_tenant                        │
+  │    TENANT_DB_USER=orbitahr_tenant                        │
   │    JWT_SECRET=...                                   │
   │    PLATFORM_JWT_SECRET=...                          │
   │    PROVISIONING_SECRET=...                          │
-  │    GHCR_IMAGE_PREFIX=YOUR_ORG/worksyncpro           │
+  │    GHCR_IMAGE_PREFIX=YOUR_ORG/orbitahr           │
   │                                                     │
   │  Then re-run this script.                           │
   └─────────────────────────────────────────────────────┘
@@ -76,7 +76,7 @@ docker compose -f docker-compose.infra.yml --env-file .env up -d
 # ── Wait for DBs to be healthy ────────────────────────────────────
 log "Waiting for master-db to be healthy…"
 for i in $(seq 1 30); do
-  if docker inspect wsp-master-db --format '{{.State.Health.Status}}' 2>/dev/null | grep -q healthy; then
+  if docker inspect orbitahr-master-db --format '{{.State.Health.Status}}' 2>/dev/null | grep -q healthy; then
     log "master-db is healthy."
     break
   fi
@@ -87,7 +87,7 @@ done
 
 log "Waiting for tenant-db to be healthy…"
 for i in $(seq 1 30); do
-  if docker inspect wsp-tenant-db --format '{{.State.Health.Status}}' 2>/dev/null | grep -q healthy; then
+  if docker inspect orbitahr-tenant-db --format '{{.State.Health.Status}}' 2>/dev/null | grep -q healthy; then
     log "tenant-db is healthy."
     break
   fi
@@ -119,6 +119,6 @@ cat <<'MSG'
   2. Push to main — GitHub Actions will build images and call deploy.sh.
 
   3. Or deploy manually:
-       bash ~/worksyncpro/infra/scripts/deploy.sh
+       bash ~/orbitahr/infra/scripts/deploy.sh
 
 MSG

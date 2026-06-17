@@ -1,10 +1,10 @@
 export const authI18n = {
   en: {
     auth: {
-      common: { brand_alt: "WorkSyncPro", show: "Show", hide: "Hide" },
+      common: { brand_alt: "OrbitaHR", show: "Show", hide: "Hide" },
       login: {
         title: "Welcome back",
-        description: "Sign in to your WorkSyncPro account",
+        description: "Sign in to your OrbitaHR account",
         invite_only: "Access is by invitation only. Contact your administrator.",
         back_home: "← Back to homepage",
         validation: {
@@ -13,7 +13,7 @@ export const authI18n = {
           slug_format: "Slug must be lowercase letters, numbers, or hyphens",
         },
         toast: {
-          success: "Welcome back to WorkSyncPro!",
+          success: "Welcome back to OrbitaHR!",
           invalid_credentials: "Invalid email or password. Please try again.",
           generic_error: "An error occurred during login.",
         },
@@ -35,7 +35,7 @@ export const authI18n = {
       signup: {
         title: "Get started",
         description:
-          "New workspaces are created by your organization. We'll help you get set up when you're ready to roll out WorkSyncPro.",
+          "New workspaces are created by your organization. We'll help you get set up when you're ready to roll out OrbitaHR.",
         selected_plan_prefix: "You selected the",
         selected_plan_suffix: "plan — mention it when you reach out.",
         contact_us: "Contact us",
@@ -77,7 +77,7 @@ export const authI18n = {
         generic_error: "Something went wrong. Please try again.",
         invalid_token: "Invalid or missing invite token.",
         invalid_token_help: "Please use the link from your invitation email.",
-        success_message: "Welcome to WorkSyncPro! Your account is set up. Please log in.",
+        success_message: "Welcome to OrbitaHR! Your account is set up. Please log in.",
         go_to_login: "Go to login",
         first_name_label: "First Name",
         first_name_placeholder: "Jane",
@@ -94,10 +94,10 @@ export const authI18n = {
   },
   fr: {
     auth: {
-      common: { brand_alt: "WorkSyncPro", show: "Afficher", hide: "Masquer" },
+      common: { brand_alt: "OrbitaHR", show: "Afficher", hide: "Masquer" },
       login: {
         title: "Bon retour",
-        description: "Connectez-vous à votre compte WorkSyncPro",
+        description: "Connectez-vous à votre compte OrbitaHR",
         invite_only: "L'accès se fait uniquement sur invitation. Contactez votre administrateur.",
         back_home: "← Retour à l'accueil",
         validation: {
@@ -106,7 +106,7 @@ export const authI18n = {
           slug_format: "Le slug doit contenir des lettres minuscules, chiffres ou tirets",
         },
         toast: {
-          success: "Bon retour sur WorkSyncPro !",
+          success: "Bon retour sur OrbitaHR !",
           invalid_credentials: "E-mail ou mot de passe invalide. Veuillez réessayer.",
           generic_error: "Une erreur est survenue pendant la connexion.",
         },
@@ -128,7 +128,7 @@ export const authI18n = {
       signup: {
         title: "Commencer",
         description:
-          "Les nouveaux espaces de travail sont créés par votre organisation. Nous vous aiderons à vous lancer lorsque vous serez prêt à déployer WorkSyncPro.",
+          "Les nouveaux espaces de travail sont créés par votre organisation. Nous vous aiderons à vous lancer lorsque vous serez prêt à déployer OrbitaHR.",
         selected_plan_prefix: "Vous avez sélectionné le forfait",
         selected_plan_suffix: "— mentionnez-le quand vous nous contactez.",
         contact_us: "Nous contacter",
@@ -170,7 +170,7 @@ export const authI18n = {
         generic_error: "Une erreur s'est produite. Veuillez réessayer.",
         invalid_token: "Jeton d'invitation invalide ou manquant.",
         invalid_token_help: "Veuillez utiliser le lien de votre e-mail d'invitation.",
-        success_message: "Bienvenue sur WorkSyncPro ! Votre compte est prêt. Veuillez vous connecter.",
+        success_message: "Bienvenue sur OrbitaHR ! Votre compte est prêt. Veuillez vous connecter.",
         go_to_login: "Aller à la connexion",
         first_name_label: "Prénom",
         first_name_placeholder: "Jeanne",
@@ -187,10 +187,10 @@ export const authI18n = {
   },
   es: {
     auth: {
-      common: { brand_alt: "WorkSyncPro", show: "Mostrar", hide: "Ocultar" },
+      common: { brand_alt: "OrbitaHR", show: "Mostrar", hide: "Ocultar" },
       login: {
         title: "Bienvenido de nuevo",
-        description: "Inicia sesión en tu cuenta de WorkSyncPro",
+        description: "Inicia sesión en tu cuenta de OrbitaHR",
         invite_only: "El acceso es solo por invitación. Contacta a tu administrador.",
         back_home: "← Volver al inicio",
         validation: {
@@ -199,7 +199,7 @@ export const authI18n = {
           slug_format: "El slug debe tener letras minúsculas, números o guiones",
         },
         toast: {
-          success: "¡Bienvenido de nuevo a WorkSyncPro!",
+          success: "¡Bienvenido de nuevo a OrbitaHR!",
           invalid_credentials: "Correo o contraseña inválidos. Inténtalo de nuevo.",
           generic_error: "Ocurrió un error durante el inicio de sesión.",
         },
@@ -221,7 +221,7 @@ export const authI18n = {
       signup: {
         title: "Comenzar",
         description:
-          "Los nuevos espacios de trabajo los crea tu organización. Te ayudaremos a configurarlo cuando estés listo para implementar WorkSyncPro.",
+          "Los nuevos espacios de trabajo los crea tu organización. Te ayudaremos a configurarlo cuando estés listo para implementar OrbitaHR.",
         selected_plan_prefix: "Seleccionaste el plan",
         selected_plan_suffix: "— menciónalo cuando nos contactes.",
         contact_us: "Contáctanos",
@@ -263,7 +263,7 @@ export const authI18n = {
         generic_error: "Algo salió mal. Inténtalo de nuevo.",
         invalid_token: "Token de invitación inválido o faltante.",
         invalid_token_help: "Usa el enlace de tu correo de invitación.",
-        success_message: "¡Bienvenido a WorkSyncPro! Tu cuenta está lista. Inicia sesión.",
+        success_message: "¡Bienvenido a OrbitaHR! Tu cuenta está lista. Inicia sesión.",
         go_to_login: "Ir a iniciar sesión",
         first_name_label: "Nombre",
         first_name_placeholder: "Juana",

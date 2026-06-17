@@ -3,7 +3,7 @@ export const errorsI18n = {
   en: {
     offline: {
       title: "You are offline",
-      description: "WorkSyncPro cannot reach the server right now. Check your connection and try again. Pending clock-ins will sync automatically when you are back online.",
+      description: "OrbitaHR cannot reach the server right now. Check your connection and try again. Pending clock-ins will sync automatically when you are back online.",
       try_again: "Try again",
       checkin_page: "Check-in page",
       footer: "Previously loaded pages remain available offline.",
@@ -31,7 +31,7 @@ export const errorsI18n = {
   fr: {
     offline: {
       title: "Vous êtes hors ligne",
-      description: "WorkSyncPro ne peut pas joindre le serveur pour le moment. Vérifiez votre connexion et réessayez. Les pointages en attente se synchroniseront automatiquement lorsque vous serez à nouveau en ligne.",
+      description: "OrbitaHR ne peut pas joindre le serveur pour le moment. Vérifiez votre connexion et réessayez. Les pointages en attente se synchroniseront automatiquement lorsque vous serez à nouveau en ligne.",
       try_again: "Réessayer",
       checkin_page: "Page de pointage",
       footer: "Les pages déjà chargées restent disponibles hors ligne.",
@@ -59,7 +59,7 @@ export const errorsI18n = {
   es: {
     offline: {
       title: "Estás sin conexión",
-      description: "WorkSyncPro no puede conectarse al servidor ahora. Revisa tu conexión e inténtalo de nuevo. Los registros pendientes se sincronizarán automáticamente cuando vuelvas a estar en línea.",
+      description: "OrbitaHR no puede conectarse al servidor ahora. Revisa tu conexión e inténtalo de nuevo. Los registros pendientes se sincronizarán automáticamente cuando vuelvas a estar en línea.",
       try_again: "Intentar de nuevo",
       checkin_page: "Página de registro",
       footer: "Las páginas cargadas anteriormente están disponibles sin conexión.",

@@ -1,5 +1,5 @@
 {
-  "name": "@worksyncpro/platform-api",
+  "name": "@orbitahr/platform-api",
   "version": "1.0.1",
   "description": "Platform API Service",
   "private": true,
@@ -9,8 +9,8 @@
     "start": "bun src/index.ts"
   },
   "dependencies": {
-    "@worksyncpro/shared-types": "*",
-    "@worksyncpro/shared-middleware": "*",
+    "@orbitahr/shared-types": "*",
+    "@orbitahr/shared-middleware": "*",
     "@prisma/master-client": "*",
     "@prisma/tenant-client": "*",
     "@prisma/client": "^6.15.0",

@@ -321,7 +321,7 @@ textarea.force-break {
 }
 
 @theme inline {
-  /* Updated font configuration for WorkSyncPro typography */
+  /* Updated font configuration for OrbitaHR typography */
   --font-sans: var(--font-open-sans);
   --font-serif: var(--font-work-sans);
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Monaco, Consolas, "Liberation Mono", "Courier New", monospace;

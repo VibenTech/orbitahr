@@ -528,7 +528,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
                 <Link
                   href="/dashboard"
-                  aria-label="WorkSyncPro — dashboard home"
+                  aria-label="OrbitaHR — dashboard home"
                   className="flex min-w-0 max-w-[min(100%,18rem)] sm:max-w-md items-center gap-2 sm:gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 >
                   {tenantSettings?.logoUrl ? (
@@ -542,9 +542,9 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                   )}
                   <div className="flex min-w-0 flex-col gap-0 leading-tight sm:flex-row sm:items-baseline sm:gap-2">
                     <span className="shrink-0 text-sm font-semibold tracking-tight text-foreground sm:text-base">
-                      WorkSyncPro
+                      OrbitaHR
                     </span>
-                    {brandReady && tenantLabel !== "WorkSyncPro" ? (
+                    {brandReady && tenantLabel !== "OrbitaHR" ? (
                       <span
                         className="truncate text-xs font-medium text-muted-foreground sm:border-l sm:border-border sm:pl-2 sm:text-sm"
                         title={tenantLabel}

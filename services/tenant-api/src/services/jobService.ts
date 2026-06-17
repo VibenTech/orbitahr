@@ -655,7 +655,7 @@ export class JobService {
 
     // Fire-and-forget offer-letter email
     const { emailService } = await import('./emailService')
-    const portalUrl = process.env['TENANT_WEB_URL'] ?? process.env['PLATFORM_WEB_URL'] ?? 'https://app.worksyncpro.com'
+    const portalUrl = process.env['TENANT_WEB_URL'] ?? process.env['PLATFORM_WEB_URL'] ?? 'https://app.orbitahr.app'
     emailService
       .sendOfferLetter(application.candidateEmail, {
         candidateName: application.candidateName,
@@ -667,7 +667,7 @@ export class JobService {
         ),
         joiningDate: new Date(data.joiningDate).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
         expiryDate: new Date(data.expiryDate).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
-        companyName: 'WorkSyncPro',
+        companyName: 'OrbitaHR',
         portalUrl,
       })
       .catch((err) => console.error('[jobService] offer-letter email failed:', err))
@@ -887,7 +887,7 @@ export class JobService {
           application.candidateEmail,
           tempPassword,
           loginUrl,
-          'WorkSyncPro',
+          'OrbitaHR',
         )
         .catch((err) => console.error('[jobService] welcome email failed:', err))
     }

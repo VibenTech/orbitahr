@@ -18,7 +18,7 @@ export function getTenantSlugFromHostname(hostname: string): string | null {
 
 /**
  * Workspace label: resolved slug (same source as `x-tenant-slug`), then subdomain slug,
- * then optional company name from the API, then WorkSyncPro on plain local hosts.
+ * then optional company name from the API, then OrbitaHR on plain local hosts.
  */
 export function getTenantDisplayName(
   hostname: string,
@@ -33,5 +33,5 @@ export function getTenantDisplayName(
   const trimmed = companyName?.trim()
   if (trimmed) return trimmed
 
-  return 'WorkSyncPro'
+  return 'OrbitaHR'
 }

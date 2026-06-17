@@ -127,7 +127,7 @@ export const commonI18n = {
       year_range: "Year must be between 2020 and 2030",
     },
     home: {
-      brand_alt: "WorkSyncPro",
+      brand_alt: "OrbitaHR",
       sign_in_prompt: "Sign in to access your workspace",
       sign_in: "Sign In",
     },
@@ -266,7 +266,7 @@ export const commonI18n = {
       year_range: "L'année doit être entre 2020 and 2030",
     },
     home: {
-      brand_alt: "WorkSyncPro",
+      brand_alt: "OrbitaHR",
       sign_in_prompt: "Connectez-vous pour accéder à votre espace de travail",
       sign_in: "Se connecter",
     },
@@ -405,7 +405,7 @@ export const commonI18n = {
       year_range: "El año debe estar entre 2020 and 2030",
     },
     home: {
-      brand_alt: "WorkSyncPro",
+      brand_alt: "OrbitaHR",
       sign_in_prompt: "Inicia sesión para acceder a tu espacio de trabajo",
       sign_in: "Iniciar sesión",
     },

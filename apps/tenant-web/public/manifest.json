@@ -1,6 +1,6 @@
 {
-  "name": "WorkSyncPro - Modern HRMS Solution",
-  "short_name": "WorkSyncPro",
+  "name": "OrbitaHR - Modern HRMS Solution",
+  "short_name": "OrbitaHR",
   "description": "Complete HR management system with employee management, attendance tracking, payroll, and project management.",
   "id": "/",
   "start_url": "/dashboard",

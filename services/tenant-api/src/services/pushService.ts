@@ -3,7 +3,7 @@ import type { PrismaClient } from '@prisma/tenant-client';
 
 if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
   webpush.setVapidDetails(
-    process.env.VAPID_SUBJECT ?? 'mailto:admin@worksyncpro.com',
+    process.env.VAPID_SUBJECT ?? 'mailto:admin@orbitahr.app',
     process.env.VAPID_PUBLIC_KEY,
     process.env.VAPID_PRIVATE_KEY,
   );

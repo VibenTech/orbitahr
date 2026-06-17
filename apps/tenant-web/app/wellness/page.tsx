@@ -488,7 +488,7 @@ function WellnessContent() {
   // Pre-configured EAP Providers / Hotlines
   const staticEAPResources = [
     {
-      title: "WorkSyncPro EAP Support Hotline",
+      title: "OrbitaHR EAP Support Hotline",
       phone: "1-800-555-WELL (9355)",
       email: "support@eap-workplace.com",
       url: "https://www.eap-helpline.org",

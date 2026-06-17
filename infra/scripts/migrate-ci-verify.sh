@@ -25,7 +25,7 @@ export PGPORT="${PGPORT:-5432}"
 export PGUSER="${PGUSER:-postgres}"
 export PGPASSWORD="${PGPASSWORD:-postgres}"
 
-MASTER_DB="${CI_MASTER_DB:-worksyncpro_ci_master}"
+MASTER_DB="${CI_MASTER_DB:-orbitahr_ci_master}"
 TENANT_A="${CI_TENANT_DB_A:-tenant_ci_a}"
 TENANT_B="${CI_TENANT_DB_B:-tenant_ci_b}"
 

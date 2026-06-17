@@ -13,7 +13,7 @@ import { SITE_NAME } from '@/lib/site-config'
 
 export const metadata: Metadata = {
   title: '404 — Page Not Found',
-  description: 'The page you were looking for could not be found. Browse WorkSyncPro HR platform features, pricing, or contact support.',
+  description: 'The page you were looking for could not be found. Browse OrbitaHR HR platform features, pricing, or contact support.',
   robots: { index: false, follow: true },   /* noindex + follow: pass equity to linked pages */
   alternates: { canonical: undefined },      /* no canonical for 404 */
 }
@@ -22,7 +22,7 @@ const QUICK_LINKS = [
   { href: '/products',  label: 'All HR Features',       desc: 'Browse our full product suite' },
   { href: '/pricing',   label: 'Pricing Plans',          desc: 'Transparent, per-employee pricing' },
   { href: '/demo',      label: 'Book a Demo',            desc: 'See the platform live in 30 min' },
-  { href: '/about',     label: 'About WorkSyncPro',      desc: 'Our story, mission, and team' },
+  { href: '/about',     label: 'About OrbitaHR',      desc: 'Our story, mission, and team' },
   { href: '/contact',   label: 'Contact Support',        desc: 'We reply within one business day' },
 ]
 

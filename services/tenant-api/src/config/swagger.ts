@@ -6,12 +6,12 @@ const options: swaggerJsdoc.Options = {
   definition: {
     openapi: '3.0.0',
     info: {
-      title: 'WorkSyncPro HRMS API',
+      title: 'OrbitaHR HRMS API',
       version: '1.0.0',
       description: 'A comprehensive Human Resource Management System API',
       contact: {
-        name: 'WorkSyncPro Team',
-        email: 'support@worksyncpro.com'
+        name: 'OrbitaHR Team',
+        email: 'support@orbitahr.app'
       },
       license: {
         name: 'MIT',
@@ -24,7 +24,7 @@ const options: swaggerJsdoc.Options = {
         description: 'Development server'
       },
       {
-        url: 'https://api.worksyncpro.com',
+        url: 'https://api.orbitahr.app',
         description: 'Production server'
       }
     ],
@@ -662,7 +662,7 @@ export const setupSwagger = (app: Express) => {
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(specs, {
     explorer: true,
     customCss: '.swagger-ui .topbar { display: none }',
-    customSiteTitle: 'WorkSyncPro API Documentation'
+    customSiteTitle: 'OrbitaHR API Documentation'
   }))
 }
 

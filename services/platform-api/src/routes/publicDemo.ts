@@ -43,7 +43,7 @@ router.post('/', async (req, res) => {
   const notifyEmail = process.env['PLATFORM_NOTIFY_EMAIL'];
   if (notifyEmail) {
     await resend.emails.send({
-      from: `WorkSyncPro <${process.env['RESEND_FROM_EMAIL'] || 'noreply@worksyncpro.com'}>`,
+      from: `OrbitaHR <${process.env['RESEND_FROM_EMAIL'] || 'noreply@orbitahr.app'}>`,
       to: notifyEmail,
       subject: `New demo request from ${companyName}`,
       html: `
@@ -54,19 +54,19 @@ router.post('/', async (req, res) => {
         ${phone ? `<p><strong>Phone:</strong> ${escapeHtml(phone)}</p>` : ''}
         ${companySize ? `<p><strong>Company Size:</strong> ${escapeHtml(companySize)}</p>` : ''}
         ${message ? `<p><strong>Message:</strong> ${escapeHtml(message)}</p>` : ''}
-        <p><a href="https://admin.worksyncpro.com/demo-requests/${escapeHtml(demoRequest.id)}">View in Admin</a></p>
+        <p><a href="https://admin.orbitahr.app/demo-requests/${escapeHtml(demoRequest.id)}">View in Admin</a></p>
       `,
     }).catch(() => null);
   }
 
   await resend.emails.send({
-    from: `WorkSyncPro <${process.env['RESEND_FROM_EMAIL'] || 'noreply@worksyncpro.com'}>`,
+    from: `OrbitaHR <${process.env['RESEND_FROM_EMAIL'] || 'noreply@orbitahr.app'}>`,
     to: email,
     subject: `We received your demo request`,
     html: `
       <h2>Thanks, ${escapeHtml(contactName)}!</h2>
       <p>We've received your demo request for <strong>${escapeHtml(companyName)}</strong> and will be in touch within 1 business day.</p>
-      <p>&#8212; The WorkSyncPro Team</p>
+      <p>&#8212; The OrbitaHR Team</p>
     `,
   }).catch(() => null);
 

@@ -254,7 +254,7 @@ export default function JoinPage() {
             <div className="h-10 w-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-600/20 mb-3">
               <UserPlus className="h-5 w-5" />
             </div>
-            <h1 className="font-serif text-3xl font-bold tracking-tight text-foreground">WorkSyncPro</h1>
+            <h1 className="font-serif text-3xl font-bold tracking-tight text-foreground">OrbitaHR</h1>
             <p className="text-sm text-muted-foreground mt-1">Collaborate securely with your team</p>
           </div>
 

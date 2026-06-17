@@ -1,7 +1,7 @@
-# WorkSyncPro — Claude Instructions
+# OrbitaHR — Claude Instructions
 
 ## Project Overview
-WorkSyncPro is a **multi-tenant SaaS HRMS** built as a Bun monorepo. Each tenant gets an isolated PostgreSQL database — there is no `companyId` anywhere in tenant code. The monorepo contains separate apps and services.
+OrbitaHR is a **multi-tenant SaaS HRMS** built as a Bun monorepo. Each tenant gets an isolated PostgreSQL database — there is no `companyId` anywhere in tenant code. The monorepo contains separate apps and services.
 
 ```
 apps/
@@ -134,7 +134,7 @@ docker compose up -d    # starts all services
 
 **The database connection IS the tenant boundary.** No `companyId` exists on any model.
 
-1. Caddy receives a request for `<slug>.worksyncpro.com`
+1. Caddy receives a request for `<slug>.orbitahr.app`
 2. Sets `X-Tenant-Slug: <slug>` header
 3. `getTenantDbMiddleware` (shared-middleware) reads the slug, looks up the Tenant in master DB, resolves/caches a PrismaClient for that tenant's DB, attaches it to `req.db`
 4. Controllers call `getDb(req)` to get the scoped client
@@ -241,4 +241,4 @@ RESEND_API_KEY                  # Resend email API key
 TENANT_JOB_API_PUBLIC_BASE      # tenant-web runtime — optional HTTPS origin for public job URLs in HR UI snippets
 ```
 
-`.cursor/rules/worksyncpro.mdc` summarizes architecture and Cursor-specific conventions (mirrors much of this file).
+`.cursor/rules/orbitahr.mdc` summarizes architecture and Cursor-specific conventions (mirrors much of this file).

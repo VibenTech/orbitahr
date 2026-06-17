@@ -2,12 +2,12 @@ import type { Metadata } from 'next'
 import { SITE_URL, SITE_NAME } from '@/lib/site-config'
 
 export const metadata: Metadata = {
-  title: 'Careers at WorkSyncPro — Join the HR Tech Revolution',
+  title: 'Careers at OrbitaHR — Join the HR Tech Revolution',
   description:
-    'Explore open roles at WorkSyncPro. We\'re hiring engineers, product designers, customer success managers, and HR specialists. Remote-friendly, equity-included.',
+    'Explore open roles at OrbitaHR. We\'re hiring engineers, product designers, customer success managers, and HR specialists. Remote-friendly, equity-included.',
   keywords: [
-    'WorkSyncPro careers', 'HR tech jobs', 'SaaS startup jobs',
-    'remote HR software jobs', 'product engineer HR startup', 'WorkSyncPro hiring',
+    'OrbitaHR careers', 'HR tech jobs', 'SaaS startup jobs',
+    'remote HR software jobs', 'product engineer HR startup', 'OrbitaHR hiring',
   ],
   alternates: { canonical: `${SITE_URL}/careers` },
   openGraph: {
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
     description: 'Hiring engineers, designers, and HR specialists. Remote-friendly, equity-included.',
     url: `${SITE_URL}/careers`,
     type: 'website',
-    images: [{ url: `${SITE_URL}/og-careers.png`, width: 1200, height: 630, alt: 'Careers at WorkSyncPro' }],
+    images: [{ url: `${SITE_URL}/og-careers.png`, width: 1200, height: 630, alt: 'Careers at OrbitaHR' }],
   },
   twitter: {
     card: 'summary_large_image',
@@ -32,9 +32,9 @@ export default function CareersLayout({ children }: { children: React.ReactNode 
       '@context': 'https://schema.org',
       '@type': 'CollectionPage',
       '@id': `${SITE_URL}/careers`,
-      name: 'WorkSyncPro Careers',
+      name: 'OrbitaHR Careers',
       url: `${SITE_URL}/careers`,
-      description: 'Open roles at WorkSyncPro — engineering, product, customer success, and HR specialists.',
+      description: 'Open roles at OrbitaHR — engineering, product, customer success, and HR specialists.',
       publisher: { '@type': 'Organization', name: SITE_NAME, url: SITE_URL },
       inLanguage: 'en-US',
     },

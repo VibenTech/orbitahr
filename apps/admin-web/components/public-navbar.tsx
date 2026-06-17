@@ -166,7 +166,7 @@ export default function PublicNavbar() {
               boxShadow: "0 0 12px color-mix(in srgb, var(--primary) 40%, transparent)",
             }}>W</div>
             <span style={{ fontSize: "1.0625rem", fontWeight: 700, color: "var(--text-primary)", fontFamily: "var(--font-sans, system-ui, sans-serif)", letterSpacing: "-0.01em" }}>
-              WorkSyncPro
+              OrbitaHR
             </span>
           </Link>
 
@@ -295,7 +295,7 @@ export default function PublicNavbar() {
               fontSize: "0.75rem", fontWeight: 700,
             }}>W</div>
             <span style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--text-primary)", fontFamily: "var(--font-sans, system-ui, sans-serif)", letterSpacing: "-0.01em" }}>
-              WorkSyncPro
+              OrbitaHR
             </span>
           </Link>
           <button

@@ -337,7 +337,7 @@ export function JobsCareerApiPanel() {
                 <AlertDialogTitle>Rotate integration secret?</AlertDialogTitle>
                 <AlertDialogDescription>
                   Sites using the previous secret immediately lose permission to POST applications. Existing candidates in
-                  WorkSyncPro are not deleted.
+                  OrbitaHR are not deleted.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

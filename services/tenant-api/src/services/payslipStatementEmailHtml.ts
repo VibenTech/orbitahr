@@ -74,7 +74,7 @@ export function buildPayslipStatementEmailHtml(params: {
         <body>
           <div class="container">
             <div class="header">
-              <h1>WorkSyncPro</h1>
+              <h1>OrbitaHR</h1>
               <h2>Payroll Statement</h2>
             </div>
             <div class="content">
@@ -135,7 +135,7 @@ export function buildPayslipStatementEmailHtml(params: {
               </p>
 
               <div class="footer">
-                <p>This is an automated message from WorkSyncPro HR Management System.</p>
+                <p>This is an automated message from OrbitaHR HR Management System.</p>
                 <p>Generated on: ${new Date().toLocaleString()}</p>
               </div>
             </div>

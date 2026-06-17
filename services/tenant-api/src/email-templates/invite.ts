@@ -18,10 +18,10 @@ export function renderInviteEmail(firstName: string, inviteUrl: string, expiryDa
 
   const inner = `
 ${emailPill('Invitation', 'indigo')}
-${emailTitle("You're invited to WorkSyncPro")}
+${emailTitle("You're invited to OrbitaHR")}
 ${emailBody(`
   ${bodyParagraph(`Hi ${safeName},`)}
-  ${bodyParagraph(`You've been invited to join your team on WorkSyncPro. Set up your account with the button below. This invitation expires in <strong>${safeDays}</strong> days.`)}
+  ${bodyParagraph(`You've been invited to join your team on OrbitaHR. Set up your account with the button below. This invitation expires in <strong>${safeDays}</strong> days.`)}
   ${
     href
       ? emailPrimaryButton(href, 'Accept invitation')
@@ -32,7 +32,7 @@ ${emailBody(`
 `;
 
   return {
-    subject: 'You have been invited to WorkSyncPro',
+    subject: 'You have been invited to OrbitaHR',
     html: transactionalDocument(inner),
   };
 }
@@ -48,7 +48,7 @@ ${emailPill('Project Invitation', 'indigo')}
 ${emailTitle("You've been invited to collaborate")}
 ${emailBody(`
   ${bodyParagraph(`Hello,`)}
-  ${bodyParagraph(`You've been invited to collaborate on the project <strong>${safeProject}</strong> on WorkSyncPro. Please click the button below to join the project and set up your account. This invitation expires in <strong>${safeDays}</strong> days.`)}
+  ${bodyParagraph(`You've been invited to collaborate on the project <strong>${safeProject}</strong> on OrbitaHR. Please click the button below to join the project and set up your account. This invitation expires in <strong>${safeDays}</strong> days.`)}
   ${
     href
       ? emailPrimaryButton(href, 'Accept Invitation')

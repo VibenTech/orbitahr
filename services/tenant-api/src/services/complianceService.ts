@@ -9,9 +9,9 @@ export class ComplianceService {
     if (count === 0) {
       await db.legalEntity.createMany({
         data: [
-          { name: 'WorkSyncPro US Inc', country: 'United States', currency: 'USD', taxId: '12-3456789', registrationNumber: 'US-987654', address: '100 Pine St, San Francisco, CA, USA' },
-          { name: 'WorkSyncPro UK Ltd', country: 'United Kingdom', currency: 'GBP', taxId: 'GB987654321', registrationNumber: '01234567', address: '15 Bishopgate, London, UK' },
-          { name: 'WorkSyncPro Germany GmbH', country: 'Germany', currency: 'EUR', taxId: 'DE811111111', registrationNumber: 'HRB 12345', address: 'Müllerstraße 45, Berlin, Germany' }
+          { name: 'OrbitaHR US Inc', country: 'United States', currency: 'USD', taxId: '12-3456789', registrationNumber: 'US-987654', address: '100 Pine St, San Francisco, CA, USA' },
+          { name: 'OrbitaHR UK Ltd', country: 'United Kingdom', currency: 'GBP', taxId: 'GB987654321', registrationNumber: '01234567', address: '15 Bishopgate, London, UK' },
+          { name: 'OrbitaHR Germany GmbH', country: 'Germany', currency: 'EUR', taxId: 'DE811111111', registrationNumber: 'HRB 12345', address: 'Müllerstraße 45, Berlin, Germany' }
         ]
       });
     }
@@ -176,7 +176,7 @@ export class ComplianceService {
         data: {
           firstName: 'Anonymized',
           lastName: 'GDPR Deletion',
-          email: `deleted-${id.slice(0, 8)}@worksyncpro.com`,
+          email: `deleted-${id.slice(0, 8)}@orbitahr.app`,
           password: 'GDPR_ANONYMIZED',
           phone: null,
           address: null,

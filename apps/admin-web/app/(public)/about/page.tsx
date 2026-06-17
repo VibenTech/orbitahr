@@ -25,7 +25,7 @@ export default function AboutPage() {
               Built by HR people,<br/><span className="shimmer-text">for HR people.</span>
             </h1>
             <p className="hero-sub" style={{ fontSize:"1.125rem",color:"var(--text-muted)",lineHeight:1.8,marginBottom:"1rem" }}>
-              WorkSyncPro was born out of frustration. After a decade running HR operations at fast-growing companies, our founders were tired of stitching together eight different tools, exporting CSVs, and explaining to leadership why "the system" didn't match reality.
+              OrbitaHR was born out of frustration. After a decade running HR operations at fast-growing companies, our founders were tired of stitching together eight different tools, exporting CSVs, and explaining to leadership why "the system" didn't match reality.
             </p>
             <p className="hero-cta" style={{ fontSize:"1.125rem",color:"var(--text-muted)",lineHeight:1.8 }}>
               We built the platform we always wished existed: one that respected the complexity of people operations while being genuinely delightful to use.
@@ -58,7 +58,7 @@ export default function AboutPage() {
                 {icon:Heart,title:"People-first",desc:"Every design decision starts with the question: does this make life better for the employee?"},
                 {icon:Zap,title:"Relentless craft",desc:"We obsess over details. If something feels clunky, we don't ship it until it sings."},
                 {icon:Shield,title:"Trust by default",desc:"We treat security as a product feature, not a checklist. SOC 2 Type II, always."},
-                {icon:Globe,title:"Built for scale",desc:"From 5 to 50,000 employees, WorkSyncPro grows with you without re-implementation."},
+                {icon:Globe,title:"Built for scale",desc:"From 5 to 50,000 employees, OrbitaHR grows with you without re-implementation."},
               ].map(({icon:Icon,title,desc},i)=>(
                 <div key={i} className={`reveal card-glow sheen lift delay-${i+1}`} style={{ background:"var(--background)",border:"1px solid var(--border)",borderRadius:"1rem",padding:"1.25rem" }}>
                   <div style={{ width:"2.25rem",height:"2.25rem",borderRadius:"0.75rem",background:"var(--primary-glow)",border:"1px solid color-mix(in srgb, var(--primary) 25%, transparent)",display:"flex",alignItems:"center",justifyContent:"center",marginBottom:"0.75rem" }}>
@@ -100,7 +100,7 @@ export default function AboutPage() {
           <div className="reveal" style={{ textAlign:"center",marginBottom:"3rem" }}>
             <span className="section-badge" style={{ marginBottom:"1rem" }}>The team</span>
             <h2 className="font-serif" style={{ fontSize:"clamp(1.75rem,3vw,2.5rem)",color:"var(--text-primary)" }}>
-              Meet the <span className="shimmer-text">people</span> behind WorkSyncPro
+              Meet the <span className="shimmer-text">people</span> behind OrbitaHR
             </h2>
           </div>
           <div className="grid-4col" style={{ gap:"1.25rem" }}>
@@ -108,7 +108,7 @@ export default function AboutPage() {
               {init:"AP",name:"Arjun Patel",title:"Co-founder & CEO",bio:"Former VP People at Stripe. 15 years building HR systems at scale. Believes the best HR tech is the kind employees forget is there."},
               {init:"LP",name:"Lauren Park",title:"Co-founder & CTO",bio:"Ex-Palantir engineer. Led infrastructure teams at 3 unicorns. Obsessed with distributed systems that never go down."},
               {init:"DO",name:"David Osei",title:"VP Product",bio:"Product lead at Workday and Rippling. Has shipped HR software used by 2M+ employees worldwide."},
-              {init:"MS",name:"Maria Santos",title:"VP Customer Success",bio:"Former Head of HR at a 10,000-person retail chain. Joined WorkSyncPro to build the support experience she always wanted."},
+              {init:"MS",name:"Maria Santos",title:"VP Customer Success",bio:"Former Head of HR at a 10,000-person retail chain. Joined OrbitaHR to build the support experience she always wanted."},
             ].map(({init,name,title,bio},i)=>(
               <div key={i} className={`reveal card-glow sheen team-card-tilt delay-${i+1}`} style={{ background:"var(--background)",border:"1px solid var(--border)",borderRadius:"1rem",padding:"1.5rem",cursor:"default" }}>
                 <div style={{ width:"3.5rem",height:"3.5rem",borderRadius:"1rem",background:"var(--primary-glow)",border:"1px solid color-mix(in srgb, var(--primary) 30%, transparent)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:"1.125rem",fontWeight:700,color:"var(--primary)",marginBottom:"1rem" }}>{init}</div>
@@ -133,7 +133,7 @@ export default function AboutPage() {
               "HR doesn't need another tool. It needs a platform that actually understands the work."
             </blockquote>
             <p style={{ fontSize:"clamp(1.125rem,2vw,1.375rem)",color:"var(--text-muted)",lineHeight:1.8,marginBottom:"2.5rem" }}>
-              That conviction drives every product decision at WorkSyncPro. We are relentlessly focused on reducing the cognitive overhead of running a people function — so you can spend more time on what matters: your people.
+              That conviction drives every product decision at OrbitaHR. We are relentlessly focused on reducing the cognitive overhead of running a people function — so you can spend more time on what matters: your people.
             </p>
             <Link href="/demo" className="btn-primary">
               Experience it yourself <ArrowRight size={16}/>

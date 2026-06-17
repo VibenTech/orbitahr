@@ -1133,7 +1133,7 @@ function ComplianceDashboardContent() {
             <div className="space-y-1">
               <Label>{t("compliance.entities.name", "Entity Name")}</Label>
               <Input
-                placeholder="WorkSyncPro EU Ltd"
+                placeholder="OrbitaHR EU Ltd"
                 value={entityName}
                 onChange={(e) => setEntityName(e.target.value)}
               />

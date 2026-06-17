@@ -5,7 +5,7 @@ import rateLimit from 'express-rate-limit';
 import { masterPrisma } from '../index';
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth';
 import { platformOk } from '../utils/platformJson';
-import type { PlatformJwtPayload } from '@worksyncpro/shared-types';
+import type { PlatformJwtPayload } from '@orbitahr/shared-types';
 
 const router = Router();
 

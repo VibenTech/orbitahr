@@ -1,4 +1,4 @@
-// API client for WorkSyncPro backend
+// API client for OrbitaHR backend
 //
 // All requests are made to relative paths and routed through the Next.js BFF
 // proxy at /api/[...path]/route.ts. The proxy injects the auth token (read

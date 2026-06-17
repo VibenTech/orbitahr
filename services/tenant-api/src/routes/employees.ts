@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from 'express';
 import multer from 'multer';
-import { checkUserLimit } from '@worksyncpro/shared-middleware';
+import { checkUserLimit } from '@orbitahr/shared-middleware';
 import { EmployeeController } from '../controllers/employeeController';
 import { authenticateToken, requireAdmin, requireHR, requireRole, requireSelfOrManagerAccess } from '../middleware/auth';
 import { UserRole } from '../types';

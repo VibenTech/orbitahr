@@ -1,4 +1,4 @@
-import { authenticatePlatformJwt } from '@worksyncpro/shared-middleware';
+import { authenticatePlatformJwt } from '@orbitahr/shared-middleware';
 
 /**
  * Platform admin authentication — `Authorization: Bearer <PLATFORM_JWT>`.

@@ -12,7 +12,7 @@ export function redirectToLogin() {
   // Only redirect if we're in the browser
   if (typeof window !== 'undefined') {
     // Clear any existing auth state
-    localStorage.removeItem('worksyncpro-auth');
+    localStorage.removeItem('orbitahr-auth');
     
     // Redirect to login page
     window.location.href = '/login';

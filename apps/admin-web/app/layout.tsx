@@ -60,12 +60,12 @@ export const metadata: Metadata = {
     'employee management system', 'workforce management',
     'applicant tracking system', 'ATS', 'performance management',
     'HR platform', 'HR automation', 'employee self service',
-    'WorkSyncPro',
+    'OrbitaHR',
   ],
 
-  authors: [{ name: 'WorkSyncPro', url: SITE_URL }],
-  creator: 'WorkSyncPro',
-  publisher: 'WorkSyncPro, Inc.',
+  authors: [{ name: 'OrbitaHR', url: SITE_URL }],
+  creator: 'OrbitaHR',
+  publisher: 'OrbitaHR, Inc.',
   alternates: { canonical: SITE_URL },
 
   openGraph: {
@@ -94,7 +94,7 @@ export const metadata: Metadata = {
     googleBot: { index: true, follow: true, 'max-snippet': -1, 'max-image-preview': 'large', 'max-video-preview': -1 },
   },
 
-  applicationName: 'WorkSyncPro',
+  applicationName: 'OrbitaHR',
   category: 'business',
   icons: { icon: '/favicon.ico', shortcut: '/favicon-16x16.png', apple: '/apple-touch-icon.png' },
   verification: { google: GOOGLE_VERIFICATION },
@@ -116,10 +116,10 @@ const ORGANIZATION_SCHEMA = {
   '@context': 'https://schema.org',
   '@type': 'Organization',
   '@id': `${SITE_URL}/#organization`,
-  name: 'WorkSyncPro',
+  name: 'OrbitaHR',
   url: SITE_URL,
   logo: { '@type': 'ImageObject', url: `${SITE_URL}/logo.png`, width: 512, height: 512 },
-  description: 'WorkSyncPro is an all-in-one HR platform providing payroll, attendance, ATS, performance reviews, and analytics for growing teams worldwide.',
+  description: 'OrbitaHR is an all-in-one HR platform providing payroll, attendance, ATS, performance reviews, and analytics for growing teams worldwide.',
   foundingDate: '2020',
   numberOfEmployees: { '@type': 'QuantitativeValue', value: 150 },
   address: {
@@ -132,7 +132,7 @@ const ORGANIZATION_SCHEMA = {
   },
   contactPoint: [
     { '@type': 'ContactPoint', telephone: '+1-415-500-2048', contactType: 'customer support', areaServed: 'Worldwide', availableLanguage: ['English'] },
-    { '@type': 'ContactPoint', contactType: 'sales', email: 'hello@worksyncpro.com', areaServed: 'Worldwide' },
+    { '@type': 'ContactPoint', contactType: 'sales', email: 'hello@orbitahr.app', areaServed: 'Worldwide' },
   ],
   sameAs: Object.values(SOCIAL_PROFILES),
   aggregateRating: { '@type': 'AggregateRating', ratingValue: '4.8', reviewCount: '1247', bestRating: '5', worstRating: '1' },
@@ -143,7 +143,7 @@ const WEBSITE_SCHEMA = {
   '@type': 'WebSite',
   '@id': `${SITE_URL}/#website`,
   url: SITE_URL,
-  name: 'WorkSyncPro',
+  name: 'OrbitaHR',
   description: 'All-in-one HR platform for modern teams',
   publisher: { '@id': `${SITE_URL}/#organization` },
   potentialAction: {

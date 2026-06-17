@@ -17,7 +17,7 @@ COPY services/platform-api/ ./services/platform-api/
 # and pin prisma at the root so Bun hoists it to node_modules/.bin regardless of workspace conflicts
 RUN bun -e "const f='package.json',p=JSON.parse(require('fs').readFileSync(f,'utf8'));delete p.scripts.postinstall;p.dependencies=p.dependencies||{};p.dependencies.prisma='^6.15.0';p.dependencies['@prisma/client']='^6.15.0';require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
 
-# Install from workspace root so @worksyncpro/* and @prisma/* packages resolve locally
+# Install from workspace root so @orbitahr/* and @prisma/* packages resolve locally
 RUN bun install
 
 # Generate both Prisma clients — platform-api shared-middleware needs tenant client for getTenantDb

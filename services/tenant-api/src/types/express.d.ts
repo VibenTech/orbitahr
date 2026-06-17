@@ -1,5 +1,5 @@
 import type { PrismaClient, UserRole } from '@prisma/tenant-client';
-import type { TenantContext } from '@worksyncpro/shared-types';
+import type { TenantContext } from '@orbitahr/shared-types';
 
 declare global {
   namespace Express {

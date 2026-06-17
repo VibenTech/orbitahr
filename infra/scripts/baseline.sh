@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────
-# WorkSyncPro — Migration Baseline Script
+# OrbitaHR — Migration Baseline Script
 #
 # USE CASE: You had databases set up with `prisma db push` (no
 # migration history). You're switching to `prisma migrate deploy`.
@@ -17,15 +17,15 @@
 # ─────────────────────────────────────────────────────────────────
 set -euo pipefail
 
-DEPLOY_DIR="${HOME}/worksyncpro"
+DEPLOY_DIR="${HOME}/orbitahr"
 INIT_MIGRATION="20250101000000_init"
-LOG_FILE="/var/log/worksyncpro-migrate.log"
+LOG_FILE="/var/log/orbitahr-migrate.log"
 
 log()  { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "${LOG_FILE}"; }
 die()  { log "ERROR: $*"; exit 1; }
 
 log "════════════════════════════════════════"
-log "WorkSyncPro — Migration Baseline"
+log "OrbitaHR — Migration Baseline"
 log "Migration: ${INIT_MIGRATION}"
 log "════════════════════════════════════════"
 
@@ -38,11 +38,11 @@ set -a
 source .env 2>/dev/null || true
 set +a
 
-MASTER_DB_USER="${MASTER_DB_USER:-wsp}"
-TENANT_DB_USER="${TENANT_DB_USER:-wsp_tenant}"
+MASTER_DB_USER="${MASTER_DB_USER:-orbitahr}"
+TENANT_DB_USER="${TENANT_DB_USER:-orbitahr_tenant}"
 
-docker inspect wsp-master-db --format '{{.State.Status}}' 2>/dev/null | grep -q running \
-  || die "wsp-master-db not running."
+docker inspect orbitahr-master-db --format '{{.State.Status}}' 2>/dev/null | grep -q running \
+  || die "orbitahr-master-db not running."
 
 # ── Baseline master DB ────────────────────────────────────────────
 log "Baselining master DB..."
@@ -55,9 +55,9 @@ docker compose --env-file .env run --rm --no-deps provisioning-engine \
 
 # ── Baseline each tenant DB ───────────────────────────────────────
 log "Querying active tenants..."
-TENANT_DBS=$(docker exec wsp-master-db psql \
+TENANT_DBS=$(docker exec orbitahr-master-db psql \
   -U "${MASTER_DB_USER}" \
-  -d worksyncpro_master \
+  -d orbitahr_master \
   -t -A \
   -c 'SELECT "dbName" FROM "Tenant" WHERE "isActive" = true ORDER BY "createdAt";' \
   2>/dev/null) || die "Could not query master DB."

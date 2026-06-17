@@ -128,7 +128,7 @@ export function AssetBarcodeModal({ open, onClose, asset }: Props) {
           <div className="flex flex-1 flex-col items-center gap-4 overflow-y-auto px-6 py-5">
           {/* Label preview */}
           <div className="border rounded-lg p-5 bg-white flex flex-col items-center gap-2 w-full shadow-sm">
-            <p className="text-[10px] font-bold tracking-widest text-gray-500 uppercase">WorkSyncPro</p>
+            <p className="text-[10px] font-bold tracking-widest text-gray-500 uppercase">OrbitaHR</p>
             <p className="text-sm font-semibold text-center leading-tight">{asset?.name}</p>
 
             {qrSvg ? (

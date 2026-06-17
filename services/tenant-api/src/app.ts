@@ -5,7 +5,7 @@ import {
     requireActiveTenant,
     requireFeature,
     resolveTenantMiddleware,
-} from '@worksyncpro/shared-middleware';
+} from '@orbitahr/shared-middleware';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
@@ -113,8 +113,7 @@ const tenantMainCorsOptions: Parameters<typeof cors>[0] = {
     if (!origin) return callback(null, true);
     if (extraCorsOrigins.includes(origin)) return callback(null, true);
     const allowed = [
-      /^https?:\/\/[a-z0-9-]+\.worksyncpro\.com$/,
-      /^https?:\/\/[a-z0-9-]+\.worksyncpro\.vibentech\.com$/,
+      /^https?:\/\/[a-z0-9-]+\.orbitahr\.app$/,
       /^http:\/\/localhost:\d+$/,
     ];
     if (allowed.some((r) => r.test(origin))) return callback(null, true);
@@ -155,7 +154,7 @@ app.get('/health', async (_req, res) => {
     await masterPrisma.$queryRaw`SELECT 1`;
     res.status(200).json({
       success: true,
-      message: 'WorkSyncPro Tenant API is running',
+      message: 'OrbitaHR Tenant API is running',
       timestamp: new Date().toISOString(),
       environment: config.nodeEnv,
     });
