@@ -1,6 +1,6 @@
 # /project:review
 
-Review the current changes or specified files for code quality, security, and adherence to WorkSyncPro conventions.
+Review the current changes or specified files for code quality, security, and adherence to OrbitaHR conventions.
 
 ## What to check
 

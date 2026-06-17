@@ -92,7 +92,7 @@ function HrmsIntegrationDiagram() {
 
             {/* Section labels */}
             <text x="142" y="393" textAnchor="middle" fontSize="10" fontWeight="700" fill="#ef4444" letterSpacing="2">BEFORE</text>
-            <text x="752" y="393" textAnchor="middle" fontSize="10" fontWeight="700" fill="#22c55e" letterSpacing="1">WITH WORKSYNCPRO</text>
+            <text x="752" y="393" textAnchor="middle" fontSize="10" fontWeight="700" fill="#22c55e" letterSpacing="1">WITH ORBITAHR</text>
           </svg>
 
           {/* Hub — HTML */}
@@ -106,8 +106,8 @@ function HrmsIntegrationDiagram() {
             color: "white", zIndex: 10,
             boxShadow: "0 8px 32px color-mix(in srgb, var(--primary) 30%, transparent)",
           }}>
-            <span style={{ fontFamily: "Georgia, serif", fontWeight: 800, fontSize: "clamp(14px, 2.5vw, 26px)", lineHeight: 1 }}>W</span>
-            <span style={{ fontSize: "clamp(4px, 0.65vw, 7px)", fontWeight: 700, letterSpacing: "0.12em", marginTop: "3px", opacity: 0.8 }}>WSP</span>
+            <span style={{ fontFamily: "Georgia, serif", fontWeight: 800, fontSize: "clamp(14px, 2.5vw, 26px)", lineHeight: 1 }}>O</span>
+            <span style={{ fontSize: "clamp(4px, 0.65vw, 7px)", fontWeight: 700, letterSpacing: "0.12em", marginTop: "3px", opacity: 0.8 }}>OHR</span>
           </div>
 
           {/* Left items — scattered old tools */}

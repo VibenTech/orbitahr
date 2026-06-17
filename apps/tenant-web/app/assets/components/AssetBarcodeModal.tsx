@@ -86,7 +86,7 @@ export function AssetBarcodeModal({ open, onClose, asset }: Props) {
 </head>
 <body>
   <div class="label">
-    <div class="company">WORKSYNCPRO</div>
+    <div class="company">ORBITAHR</div>
     <div class="asset-name">${safeAssetName}</div>
     <div class="qr">${qrSvg}</div>
     <div class="tag">${safeAssetTag}</div>

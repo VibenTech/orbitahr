@@ -1,4 +1,4 @@
-You are a senior SaaS engineer. We are rebuilding WorkSyncPro from its current
+You are a senior SaaS engineer. We are rebuilding OrbitaHR from its current
 single-tenant codebase into a fully containerized multi-tenant SaaS platform,
 deployed on a VPS using Docker. This is pre-launch — no production data to
 preserve. Breaking changes are allowed.
@@ -22,9 +22,9 @@ CONTAINERS (7 total):
   backup              nightly pg_dump cron
 
 FRONTEND — one Next.js app, three route groups:
-  app/(public)/       worksyncpro.com          marketing + demo form
-  app/(admin)/        admin.worksyncpro.com    super admin dashboard
-  app/(tenant)/       *.worksyncpro.com        all existing HRMS pages
+  app/(public)/       orbitahr.app          marketing + demo form
+  app/(admin)/        admin.orbitahr.app    super admin dashboard
+  app/(tenant)/       *.orbitahr.app        all existing HRMS pages
 
 BACKEND — one Express app, three route namespaces:
   /api/public/*       no auth — demo requests, slug lookup
@@ -58,7 +58,7 @@ PHASE 1 — REPO RESTRUCTURE
 
 Restructure into this layout. Move existing files — do not rewrite logic yet.
 
-worksyncpro/
+orbitahr/
   app/                         Next.js root
     (public)/
       page.tsx                 landing + demo form
@@ -417,7 +417,7 @@ PHASE 4 — SERVER MIDDLEWARE
       If not found: 404 { error: "Workspace not found" }
       If isActive === false: 403 { error: "Workspace is suspended" }
       If trialEndsAt is past AND plan === FREE:
-        402 { error: "Trial expired", upgradeUrl: "worksyncpro.com/#pricing" }
+        402 { error: "Trial expired", upgradeUrl: "orbitahr.app/#pricing" }
       Attaches to req.tenant (full Tenant record)
 
 4F. server/middleware/tenantDb.ts
@@ -537,7 +537,7 @@ STEP 7 — Register tenant in master DB
   masterPrisma.tenant.create({
     data: {
       slug, name,
-      subdomain: `${slug}.worksyncpro.com`,
+      subdomain: `${slug}.orbitahr.app`,
       plan, features, maxUsers,
       dbName, dbUser,
       secretsPath: `/run/secrets/tenants/${slug}.env`,
@@ -551,7 +551,7 @@ STEP 7 — Register tenant in master DB
 
 STEP 8 — Return
   { success: true, tenantId, slug,
-    subdomain: `${slug}.worksyncpro.com`,
+    subdomain: `${slug}.orbitahr.app`,
     adminEmail }
 
 ROLLBACK (call on any step 3-7 failure):
@@ -853,7 +853,7 @@ PHASE 7 — NEXT.JS MIDDLEWARE + FRONTEND
       "Convert to Tenant" button → opens modal
     Convert modal fields:
       Slug (auto-populated from company name, editable)
-        Show preview: {slug}.worksyncpro.com
+        Show preview: {slug}.orbitahr.app
       Plan (select)
       Max users (number, pre-filled from plan)
       Feature flags (checkbox grid, pre-checked from plan)
@@ -1247,15 +1247,15 @@ echo "Backup complete: ${DATE}"
 8H. .env.example
 
 # Domain
-APP_DOMAIN=worksyncpro.com
+APP_DOMAIN=orbitahr.app
 ACME_EMAIL=your@email.com
 
 # Postgres superuser (used by provisioning to create tenant DBs)
-POSTGRES_SUPERUSER=wsp_admin
+POSTGRES_SUPERUSER=orbitahr_admin
 POSTGRES_SUPERUSER_PASSWORD=change_me_strong_password
 
 # Master DB (platform data only)
-MASTER_DATABASE_URL=postgresql://wsp_admin:change_me@postgres:5432/platform_db
+MASTER_DATABASE_URL=postgresql://orbitahr_admin:change_me@postgres:5432/platform_db
 
 # Auth secrets — must be different from each other
 JWT_SECRET=generate_with_openssl_rand_hex_64
@@ -1268,7 +1268,7 @@ PROVISIONING_SECRET=generate_with_openssl_rand_hex_32
 REDIS_PASSWORD=generate_with_openssl_rand_hex_32
 
 # Platform admin bootstrap (first login)
-PLATFORM_ADMIN_EMAIL=admin@worksyncpro.com
+PLATFORM_ADMIN_EMAIL=admin@orbitahr.app
 PLATFORM_ADMIN_PASSWORD=change_me_on_first_login
 
 # Email (Resend)
@@ -1288,7 +1288,7 @@ PHASE 9 — CI/CD
 
 .github/workflows/deploy.yml
 
-name: Deploy WorkSyncPro
+name: Deploy OrbitaHR
 
 on:
   push:
@@ -1361,7 +1361,7 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
-            cd /opt/worksyncpro
+            cd /opt/orbitahr
             git pull origin main
             docker compose pull app api provisioning
             docker compose up -d --no-deps app api provisioning
@@ -1377,7 +1377,7 @@ jobs:
 Required GitHub Secrets:
   SSH_HOST, SSH_USER, SSH_PRIVATE_KEY, APP_DOMAIN
 
-All .env values must be set on the VPS manually at /opt/worksyncpro/.env
+All .env values must be set on the VPS manually at /opt/orbitahr/.env
 
 ════════════════════════════════════════════
 PHASE 10 — DOCUMENTATION
@@ -1412,26 +1412,26 @@ README.md:
 
   Prerequisites:
     VPS with Ubuntu 24, Docker, Docker Compose v2
-    Domain with wildcard DNS: *.worksyncpro.com → VPS IP
+    Domain with wildcard DNS: *.orbitahr.app → VPS IP
     Ports 80 and 443 open
 
   First deploy:
     1. SSH into VPS
-    2. git clone repo to /opt/worksyncpro
+    2. git clone repo to /opt/orbitahr
     3. cp .env.example .env && nano .env  (fill all values)
     4. docker compose up -d
     5. docker compose run --rm api npm run migrate:master
     6. docker compose run --rm api npm run seed:plans
-    7. Visit admin.worksyncpro.com/login
+    7. Visit admin.orbitahr.app/login
        Login with PLATFORM_ADMIN_EMAIL + PLATFORM_ADMIN_PASSWORD
     8. Create first tenant from admin dashboard
-    9. Visit {slug}.worksyncpro.com — login with tenant admin credentials
+    9. Visit {slug}.orbitahr.app — login with tenant admin credentials
 
   Creating a tenant:
-    Go to admin.worksyncpro.com → Tenants → New Tenant
+    Go to admin.orbitahr.app → Tenants → New Tenant
     Fill: name, slug, plan, features, admin email + password
     Provisioning takes ~20 seconds
-    Tenant is immediately accessible at {slug}.worksyncpro.com
+    Tenant is immediately accessible at {slug}.orbitahr.app
 
   Adding a feature flag:
     1. Add feature key to Plan.features arrays in seed-plans.ts

@@ -1,6 +1,6 @@
-# Antigravity Rules — WorkSyncPro
+# Antigravity Rules — OrbitaHR
 
-These rules apply to all agent interactions in the WorkSyncPro codebase.
+These rules apply to all agent interactions in the OrbitaHR codebase.
 
 ## 🚨 Critical rule: Database Changes Always Require Migrations
 

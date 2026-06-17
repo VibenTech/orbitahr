@@ -36,7 +36,7 @@ Auto-invoke when: user mentions "deploy", "production", "release", "Docker build
 
 ## Rollback Plan
 
-- Keep previous Docker image tagged (e.g., `worksyncpro-backend:prev`)
+- Keep previous Docker image tagged (e.g., `orbitahr-backend:prev`)
 - DB rollback: `bunx prisma migrate resolve --rolled-back <name>`
 
 ## Post-Deploy

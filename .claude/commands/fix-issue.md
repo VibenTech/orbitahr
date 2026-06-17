@@ -1,6 +1,6 @@
 # /project:fix-issue
 
-Fix the described issue in WorkSyncPro following project conventions.
+Fix the described issue in OrbitaHR following project conventions.
 
 ## Process
 

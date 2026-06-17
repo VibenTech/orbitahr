@@ -96,10 +96,25 @@ export async function resolveTenantMiddleware(
   res: Response,
   next: NextFunction,
 ): Promise<void> {
-  const slug = req.headers['x-tenant-slug'] as string | undefined;
+  let slug = req.headers['x-tenant-slug'] as string | undefined;
+
+  // Fallback: extract slug from Host header if X-Tenant-Slug is missing
+  if (!slug) {
+    const host = req.headers.host || '';
+    const parts = host.split('.');
+    
+    // Pattern: api.[slug].orbitahr.app or [slug].orbitahr.app
+    if (parts.length >= 3) {
+      if (parts[0] === 'api') {
+        slug = parts[1];
+      } else {
+        slug = parts[0];
+      }
+    }
+  }
 
   if (!slug) {
-    res.status(400).json({ error: 'Missing X-Tenant-Slug header' });
+    res.status(400).json({ error: 'Missing X-Tenant-Slug header and could not extract slug from host' });
     return;
   }
 

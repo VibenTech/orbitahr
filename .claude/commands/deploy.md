@@ -1,6 +1,6 @@
 # /project:deploy
 
-Guide through deploying WorkSyncPro.
+Guide through deploying OrbitaHR.
 
 ## Pre-deployment Checklist
 

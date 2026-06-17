@@ -1,4 +1,4 @@
--- CI/CD migrations run as the shared superuser (wsp_tenant), so tables they create
+-- CI/CD migrations run as the shared superuser (orbitahr_tenant), so tables they create
 -- are owned by that superuser. The per-tenant app user (who owns the database) needs
 -- explicit grants to access those tables.
 --

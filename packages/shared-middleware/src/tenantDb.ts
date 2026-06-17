@@ -27,13 +27,13 @@ function lruEvictIfNeeded(): void {
  * - `NODE_ENV === 'production'` → never use env URL fallback (always require file).
  * - `development` / `test` → allow fallback when TENANT_DEV_DATABASE_URL or
  *   TENANT_DATABASE_URL is set and the secrets file is missing (ENOENT).
- * - Any other NODE_ENV (e.g. unset, staging): only if WORKSYNCPRO_LOCAL_TENANT_DB_FALLBACK=1.
+ * - Any other NODE_ENV (e.g. unset, staging): only if ORBITAHR_LOCAL_TENANT_DB_FALLBACK=1.
  */
 function allowMissingTenantSecretsFileFallback(): boolean {
   const nodeEnv = process.env['NODE_ENV'];
   if (nodeEnv === 'production') return false;
   if (nodeEnv === 'development' || nodeEnv === 'test') return true;
-  return process.env['WORKSYNCPRO_LOCAL_TENANT_DB_FALLBACK'] === '1';
+  return process.env['ORBITAHR_LOCAL_TENANT_DB_FALLBACK'] === '1';
 }
 
 /**
