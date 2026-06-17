@@ -350,17 +350,15 @@ function ComplianceDashboardContent() {
   }, [entitiesMetrics])
 
   return (
-    <div className="space-y-6 pt-2 pb-12">
+    <div className="w-full space-y-6">
       {/* Page Header */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-900 via-purple-900 to-slate-900 p-6 sm:p-8 text-white shadow-xl">
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] opacity-20" />
-        <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-border/60">
           <div className="space-y-2">
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-3">
-              <Globe className="h-8 w-8 text-indigo-400 animate-pulse" />
+            <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+              <Globe className="h-6 w-6 text-primary" />
               {t("compliance.title", "Global Compliance & Entities")}
             </h1>
-            <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
+            <p className="text-sm text-muted-foreground max-w-2xl leading-relaxed">
               {t(
                 "compliance.subtitle",
                 "Manage multiple regional entities, track employee visas, process GDPR erasure requests, and monitor country-specific labor regulations."
@@ -371,7 +369,7 @@ function ComplianceDashboardContent() {
             <div className="flex flex-wrap gap-3">
               <Button
                 onClick={() => setNewEntityOpen(true)}
-                className="bg-indigo-600 hover:bg-indigo-500 text-white font-medium border border-indigo-400/20 shadow-lg"
+                className="font-medium"
               >
                 <Plus className="mr-2 h-4 w-4" />
                 {t("compliance.entities.new_entity", "New Legal Entity")}
@@ -379,25 +377,23 @@ function ComplianceDashboardContent() {
               <Button
                 onClick={() => setAssignOpen(true)}
                 variant="outline"
-                className="bg-slate-800/80 hover:bg-slate-700/80 text-white border-slate-700 shadow-md"
               >
-                <UserCheck className="mr-2 h-4 w-4 text-indigo-400" />
+                <UserCheck className="mr-2 h-4 w-4" />
                 {t("compliance.entities.assign_employee", "Assign Employee")}
               </Button>
             </div>
           )}
-        </div>
       </div>
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Entities Card */}
-        <Card className="relative overflow-hidden border-indigo-100/40 bg-slate-900/5 dark:bg-slate-900/40 backdrop-blur-md hover:shadow-lg transition-all duration-300">
+        <Card className="shadow-sm border-border/60 hover:shadow-md transition-all">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-xs sm:text-sm font-semibold text-slate-500 uppercase tracking-wider">
               {t("compliance.entities.title", "Legal Entities")}
             </CardTitle>
-            <Building2 className="h-5 w-5 text-indigo-500" />
+            <Building2 className="h-5 w-5 text-primary" />
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold tracking-tight">{totalEntities}</div>
@@ -409,7 +405,7 @@ function ComplianceDashboardContent() {
         </Card>
 
         {/* Visas Card */}
-        <Card className="relative overflow-hidden border-indigo-100/40 bg-slate-900/5 dark:bg-slate-900/40 backdrop-blur-md hover:shadow-lg transition-all duration-300">
+        <Card className="shadow-sm border-border/60 hover:shadow-md transition-all">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-xs sm:text-sm font-semibold text-slate-500 uppercase tracking-wider">
               {t("compliance.visas.title", "Visas & Immigration")}
@@ -433,7 +429,7 @@ function ComplianceDashboardContent() {
         </Card>
 
         {/* GDPR Card */}
-        <Card className="relative overflow-hidden border-indigo-100/40 bg-slate-900/5 dark:bg-slate-900/40 backdrop-blur-md hover:shadow-lg transition-all duration-300">
+        <Card className="shadow-sm border-border/60 hover:shadow-md transition-all">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-xs sm:text-sm font-semibold text-slate-500 uppercase tracking-wider">
               {t("compliance.gdpr.title", "GDPR Portal")}
@@ -443,8 +439,8 @@ function ComplianceDashboardContent() {
           <CardContent>
             <div className="text-3xl font-bold tracking-tight">{gdprRequests.length}</div>
             {pendingGdprCount > 0 ? (
-              <div className="text-xs text-indigo-600 dark:text-indigo-400 mt-1 font-semibold flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5 text-indigo-500" />
+              <div className="text-xs text-primary mt-1 font-semibold flex items-center gap-1">
+                <Clock className="h-3.5 w-3.5 text-primary" />
                 {pendingGdprCount} {t("compliance.gdpr.pending", "Pending Requests")}
               </div>
             ) : (
@@ -457,19 +453,19 @@ function ComplianceDashboardContent() {
         </Card>
 
         {/* Rules Card */}
-        <Card className="relative overflow-hidden border-indigo-100/40 bg-slate-900/5 dark:bg-slate-900/40 backdrop-blur-md hover:shadow-lg transition-all duration-300">
+        <Card className="shadow-sm border-border/60 hover:shadow-md transition-all">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-xs sm:text-sm font-semibold text-slate-500 uppercase tracking-wider">
               {t("compliance.rules.title", "Labor Regulations")}
             </CardTitle>
-            <FileCheck className="h-5 w-5 text-purple-500" />
+            <FileCheck className="h-5 w-5 text-primary" />
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold tracking-tight">
               {checklistCompletion.pct}%
             </div>
             <p className="text-xs text-slate-400 mt-1 flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-purple-500" />
+              <span className="h-2 w-2 rounded-full bg-primary" />
               {checklistCompletion.completed}/{checklistCompletion.total} {t("compliance.rules.completed", "rules compliant")}
             </p>
           </CardContent>
@@ -478,7 +474,7 @@ function ComplianceDashboardContent() {
 
       {/* Main Tabs Panel */}
       <Tabs defaultValue="entities" className="space-y-6">
-        <TabsList className="bg-slate-100 dark:bg-slate-800 p-1 rounded-xl flex flex-wrap gap-1 md:w-fit">
+        <TabsList className="bg-muted/60 p-1 rounded-xl flex flex-wrap gap-1 md:w-fit">
           <TabsTrigger value="entities" className="rounded-lg py-2 text-sm font-medium">
             <Building2 className="mr-2 h-4 w-4" />
             {t("compliance.tabs.entities", "Legal Entities")}
@@ -525,7 +521,7 @@ function ComplianceDashboardContent() {
                           <div className="space-y-1">
                             <CardTitle className="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
                               {entity.name}
-                              <Badge className="bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-200">
+                              <Badge className="bg-primary/10 text-primary dark:bg-primary/10 dark:text-primary border-primary/20">
                                 {entity.country}
                               </Badge>
                             </CardTitle>
@@ -534,7 +530,7 @@ function ComplianceDashboardContent() {
                             </CardDescription>
                           </div>
                           <div className="text-right">
-                            <Badge variant="outline" className="text-xs border-indigo-400/40 text-indigo-700 dark:text-indigo-400 font-semibold px-2 py-1 flex items-center gap-1">
+                            <Badge variant="outline" className="text-xs border-primary/30 text-primary font-semibold px-2 py-1 flex items-center gap-1">
                               <Coins className="h-3.5 w-3.5" />
                               {entity.currency}
                             </Badge>
@@ -575,42 +571,39 @@ function ComplianceDashboardContent() {
 
               {/* Multi-Currency Payroll Visualization */}
               <div className="space-y-6">
-                <Card className="bg-gradient-to-br from-indigo-950 to-slate-900 text-white border-0 shadow-lg relative overflow-hidden">
-                  <div className="absolute top-0 right-0 p-4 opacity-10">
-                    <Coins className="h-24 w-24" />
-                  </div>
+                <Card className="shadow-sm border-border/60">
                   <CardHeader>
                     <CardTitle className="text-md font-semibold flex items-center gap-2">
-                      <TrendingUp className="h-4 w-4 text-indigo-400" />
+                      <TrendingUp className="h-4 w-4 text-primary" />
                       Multi-Country Currency Dashboard
                     </CardTitle>
-                    <CardDescription className="text-indigo-200 text-xs">
+                    <CardDescription className="text-xs">
                       Corporate conversions rollup (Corporate Base: USD)
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <div className="space-y-1">
-                      <span className="text-xs text-indigo-300">Estimated Monthly Compensation Total</span>
+                      <span className="text-xs text-muted-foreground">Estimated Monthly Compensation Total</span>
                       <div className="text-3xl font-extrabold tracking-tight">
                         ${totalUSDPayroll.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD
                       </div>
                     </div>
 
-                    <div className="h-px bg-indigo-800/50" />
+                    <div className="h-px bg-border" />
 
                     <div className="space-y-3">
-                      <h4 className="text-xs font-semibold uppercase text-indigo-300 tracking-wider">Entity Financial Rollup</h4>
+                      <h4 className="text-xs font-semibold uppercase text-muted-foreground tracking-wider">Entity Financial Rollup</h4>
                       {entitiesMetrics.map((item) => (
                         <div key={item.id} className="flex justify-between items-center text-xs">
                           <div>
                             <span className="font-medium">{item.name}</span>
-                            <div className="text-[10px] text-indigo-300">{item.headcount} employees</div>
+                            <div className="text-[10px] text-muted-foreground">{item.headcount} employees</div>
                           </div>
                           <div className="text-right">
                             <div className="font-bold">
                               {item.mockPayrollLocal.toLocaleString()} {item.currency}
                             </div>
-                            <div className="text-[10px] text-indigo-400">
+                            <div className="text-[10px] text-muted-foreground">
                               ≈ ${item.mockPayrollUSD.toLocaleString(undefined, { maximumFractionDigits: 0 })} USD
                             </div>
                           </div>
@@ -623,7 +616,7 @@ function ComplianceDashboardContent() {
                 {/* Helpful info */}
                 <Card className="border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30 p-4">
                   <div className="flex gap-3">
-                    <Info className="h-5 w-5 text-indigo-500 shrink-0" />
+                    <Info className="h-5 w-5 text-primary shrink-0" />
                     <div className="space-y-1">
                       <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">Currency Alignment</h4>
                       <p className="text-xs text-slate-500 leading-relaxed">
@@ -815,7 +808,7 @@ function ComplianceDashboardContent() {
                               <TableCell>
                                 <Badge className={
                                   request.status === "COMPLETED" ? "bg-green-50 text-green-700 border-green-200" :
-                                  "bg-indigo-50 text-indigo-700 border-indigo-200"
+                                  "bg-primary/10 text-primary border-primary/20"
                                 }>
                                   {request.status}
                                 </Badge>
@@ -857,10 +850,10 @@ function ComplianceDashboardContent() {
 
             {/* GDPR Self Service Submissions */}
             <div className="space-y-6">
-              <Card className="border-indigo-100 bg-slate-50/50 dark:bg-slate-950/20">
+              <Card className="border-border/60 bg-slate-50/50 dark:bg-slate-950/20">
                 <CardHeader>
                   <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                    <ShieldCheck className="h-4 w-4 text-indigo-500" />
+                    <ShieldCheck className="h-4 w-4 text-primary" />
                     {t("compliance.gdpr.new_request", "Submit GDPR Request")}
                   </CardTitle>
                   <CardDescription className="text-xs">
@@ -1058,10 +1051,10 @@ function ComplianceDashboardContent() {
 
             {/* Tax Form Submission Form */}
             <div className="space-y-6">
-              <Card className="border-indigo-100 bg-slate-50/50 dark:bg-slate-950/20">
+              <Card className="border-border/60 bg-slate-50/50 dark:bg-slate-950/20">
                 <CardHeader>
                   <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                    <Upload className="h-4 w-4 text-indigo-500" />
+                    <Upload className="h-4 w-4 text-primary" />
                     {t("compliance.tax.submit_form", "Submit Tax Form")}
                   </CardTitle>
                   <CardDescription className="text-xs">

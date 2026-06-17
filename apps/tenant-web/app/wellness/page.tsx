@@ -535,14 +535,14 @@ function WellnessContent() {
     : []
 
   return (
-    <div className="flex flex-col space-y-6 p-6 max-w-7xl mx-auto w-full transition-all duration-300">
+    <div className="w-full space-y-6">
       
       {/* Header Panel */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0 pb-4 border-b border-border">
         <div className="space-y-1">
           <div className="flex items-center space-x-2">
-            <Heart className="h-7 w-7 text-rose-500 animate-pulse" />
-            <h1 className="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-rose-500 via-purple-600 to-blue-600 bg-clip-text text-transparent">
+            <Heart className="h-6 w-6 text-primary" />
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
               {t("wellness.title", "Wellness & Engagement")}
             </h1>
           </div>
@@ -578,7 +578,7 @@ function WellnessContent() {
           <div className="lg:col-span-2 space-y-6">
             
             {/* Active Challenges */}
-            <Card className="shadow-md border-border/80 bg-card/60 backdrop-blur-sm">
+            <Card className="shadow-sm border-border/60">
               <CardHeader className="flex flex-row items-center justify-between">
                 <div>
                   <CardTitle className="text-lg font-bold flex items-center gap-2">
@@ -644,7 +644,7 @@ function WellnessContent() {
                           <div className="flex gap-2 mt-auto">
                             {!isJoined ? (
                               <Button
-                                className="w-full text-xs font-semibold h-8 bg-gradient-to-r from-rose-500 to-indigo-500 hover:from-rose-600 hover:to-indigo-600 text-white rounded-lg shadow-sm"
+                                className="w-full text-xs font-semibold h-8 rounded-lg"
                                 onClick={() => handleJoinChallenge(chal.id)}
                               >
                                 {t("wellness.challenges.join", "Join Challenge")}
@@ -680,11 +680,11 @@ function WellnessContent() {
             </Card>
 
             {/* My Personal Goals */}
-            <Card className="shadow-md border-border/80 bg-card/60 backdrop-blur-sm">
+            <Card className="shadow-sm border-border/60">
               <CardHeader className="flex flex-row items-center justify-between">
                 <div>
                   <CardTitle className="text-lg font-bold flex items-center gap-2">
-                    <Activity className="h-5 w-5 text-indigo-500" />
+                    <Activity className="h-5 w-5 text-primary" />
                     {t("wellness.goals.title", "Personal Goals")}
                   </CardTitle>
                   <CardDescription>
@@ -761,7 +761,7 @@ function WellnessContent() {
             </Card>
 
             {/* EAP and Markdown guidelines */}
-            <Card className="shadow-md border-border/80 bg-card/60 backdrop-blur-sm">
+            <Card className="shadow-sm border-border/60">
               <CardHeader>
                 <CardTitle className="text-lg font-bold flex items-center gap-2">
                   <BookOpen className="h-5 w-5 text-blue-500" />
@@ -803,7 +803,7 @@ function WellnessContent() {
                       <Button
                         variant="link"
                         size="sm"
-                        className="text-xs p-0 h-6 font-semibold justify-start text-indigo-500 hover:text-indigo-600 gap-1 mt-4"
+                        className="text-xs p-0 h-6 font-semibold justify-start text-primary hover:text-primary gap-1 mt-4"
                         onClick={() => window.open(res.url, "_blank")}
                       >
                         {t("wellness.eap.externalLink", "Visit Resource Portal")}
@@ -835,10 +835,10 @@ function WellnessContent() {
           <div className="space-y-6">
             
             {/* Active Wellness Surveys */}
-            <Card className="shadow-md border-border/80 bg-card/60 backdrop-blur-sm">
+            <Card className="shadow-sm border-border/60">
               <CardHeader>
                 <CardTitle className="text-lg font-bold flex items-center gap-2">
-                  <FileText className="h-5 w-5 text-purple-500" />
+                  <FileText className="h-5 w-5 text-primary" />
                   {t("wellness.surveys.title", "Wellness Surveys")}
                 </CardTitle>
                 <CardDescription>
@@ -887,7 +887,7 @@ function WellnessContent() {
                           ) : (
                             <Button
                               size="sm"
-                              className="text-xs h-7 rounded-md font-semibold bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white"
+                              className="text-xs h-7 rounded-md font-semibold"
                               onClick={() => handleOpenTakeSurvey(surv)}
                             >
                               {t("wellness.surveys.take", "Take Survey")}
@@ -902,7 +902,7 @@ function WellnessContent() {
             </Card>
 
             {/* Quick tips & encouragement widget */}
-            <Card className="shadow-sm border-border/80 bg-gradient-to-br from-indigo-500/10 via-purple-500/5 to-pink-500/10">
+            <Card className="shadow-sm border-border/60">
               <CardContent className="p-5 space-y-3">
                 <div className="flex items-center space-x-2">
                   <Flame className="h-5 w-5 text-rose-500 animate-bounce" />
@@ -959,13 +959,13 @@ function WellnessContent() {
               </CardContent>
             </Card>
 
-            <Card className="shadow-sm border-border/60 bg-gradient-to-r from-emerald-500/10 to-indigo-500/10 border-emerald-500/20">
+            <Card className="shadow-sm border-border/60">
               <CardContent className="p-4 flex items-center justify-between">
                 <div className="space-y-1">
                   <p className="text-xs text-muted-foreground font-semibold uppercase">{t("wellness.roi.roiPercentage", "Projected ROI")}</p>
                   <p className="text-2xl font-black text-foreground">{roiData?.financials.roiPercent || 0}%</p>
                 </div>
-                <div className="bg-purple-100 dark:bg-purple-950 p-2.5 rounded-lg text-purple-600 dark:text-purple-400">
+                <div className="bg-primary/10 p-2.5 rounded-lg text-primary">
                   <TrendingUp className="h-6 w-6" />
                 </div>
               </CardContent>
@@ -978,7 +978,7 @@ function WellnessContent() {
             <Card className="lg:col-span-2 shadow-md border-border/60">
               <CardHeader>
                 <CardTitle className="text-base font-bold flex items-center gap-2">
-                  <TrendingUp className="h-5 w-5 text-indigo-500" />
+                  <TrendingUp className="h-5 w-5 text-primary" />
                   {t("wellness.roi.title", "Wellness ROI & Analytics")}
                 </CardTitle>
                 <CardDescription>
@@ -1038,7 +1038,7 @@ function WellnessContent() {
                   variant="outline"
                   className="w-full justify-start text-xs font-semibold py-2 rounded-lg"
                 >
-                  <Plus className="h-4 w-4 mr-2 text-indigo-500" />
+                  <Plus className="h-4 w-4 mr-2 text-primary" />
                   Create Fitness Challenge
                 </Button>
                 <Button
@@ -1046,7 +1046,7 @@ function WellnessContent() {
                   variant="outline"
                   className="w-full justify-start text-xs font-semibold py-2 rounded-lg"
                 >
-                  <Plus className="h-4 w-4 mr-2 text-purple-500" />
+                  <Plus className="h-4 w-4 mr-2 text-primary" />
                   Build Wellness Survey
                 </Button>
               </CardContent>
@@ -1058,7 +1058,7 @@ function WellnessContent() {
           <Card className="shadow-md border-border/60">
             <CardHeader>
               <CardTitle className="text-base font-bold flex items-center gap-2">
-                <BookOpen className="h-5 w-5 text-indigo-500" />
+                <BookOpen className="h-5 w-5 text-primary" />
                 {t("wellness.programs.title", "Wellness Programs")}
               </CardTitle>
               <CardDescription>Active campaigns running in the organization.</CardDescription>
@@ -1239,7 +1239,7 @@ function WellnessContent() {
             <Button variant="outline" onClick={() => setLogProgressOpen(false)} className="rounded-lg h-9 text-xs">
               {t("wellness.challenges.close", "Close")}
             </Button>
-            <Button onClick={handleSaveChallengeProgress} disabled={submittingProgress} className="rounded-lg h-9 text-xs bg-indigo-600 hover:bg-indigo-700">
+            <Button onClick={handleSaveChallengeProgress} disabled={submittingProgress} className="rounded-lg h-9 text-xs">
               {submittingProgress ? t("wellness.challenges.submitting", "Submitting...") : "Submit Progress"}
             </Button>
           </DialogFooter>
@@ -1297,7 +1297,7 @@ function WellnessContent() {
                         <TableCell className="text-xs font-semibold">
                           {row.user?.firstName} {row.user?.lastName}
                         </TableCell>
-                        <TableCell className="text-right text-xs font-bold text-indigo-500">
+                        <TableCell className="text-right text-xs font-bold text-primary">
                           {row.progress} {selectedChallenge?.unit}
                         </TableCell>
                       </TableRow>
@@ -1356,7 +1356,7 @@ function WellnessContent() {
             <Button variant="outline" onClick={() => setTakeSurveyOpen(false)} className="rounded-lg h-9 text-xs">
               Cancel
             </Button>
-            <Button onClick={handleSurveySubmit} disabled={submittingSurvey} className="rounded-lg h-9 text-xs bg-gradient-to-r from-purple-500 to-indigo-500 text-white">
+            <Button onClick={handleSurveySubmit} disabled={submittingSurvey} className="rounded-lg h-9 text-xs">
               {submittingSurvey ? "Submitting..." : t("wellness.surveys.submit", "Submit Survey")}
             </Button>
           </DialogFooter>

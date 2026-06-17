@@ -393,12 +393,12 @@ function WorkforceContent() {
   const silos = onaData.filter((item: any) => item.score < 10 && item.sourceDept !== item.targetDept)
 
   return (
-    <div className="space-y-6">
+    <div className="w-full space-y-6">
       {/* ── HEADER ── */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-border/60">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <TrendingUp className="h-6 w-6 text-indigo-500" />
+            <TrendingUp className="h-6 w-6 text-primary" />
             {t("workforce.title")}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
@@ -417,7 +417,7 @@ function WorkforceContent() {
             </Button>
             <Button
               onClick={() => setScenarioOpen(true)}
-              className="bg-indigo-600 text-white hover:bg-indigo-700 text-xs h-9 rounded-lg flex items-center gap-1.5 shadow-md shadow-indigo-500/10"
+              className="text-xs h-9 rounded-lg flex items-center gap-1.5"
             >
               <Plus className="h-4 w-4" />
               {t("workforce.scenarios.create_btn")}
@@ -460,7 +460,7 @@ function WorkforceContent() {
                   <CardContent>
                     <div className="text-2xl font-bold">{orgAnalytics?.totalEmployees ?? 0}</div>
                     <p className="text-[10px] text-muted-foreground flex items-center gap-1 mt-1">
-                      <Users className="h-3 w-3 text-indigo-500" />
+                      <Users className="h-3 w-3 text-primary" />
                       Active workforce staff
                     </p>
                   </CardContent>
@@ -473,7 +473,7 @@ function WorkforceContent() {
                   <CardContent>
                     <div className="text-2xl font-bold">1 : {orgAnalytics?.avgSpanOfControl ?? 0}</div>
                     <p className="text-[10px] text-muted-foreground flex items-center gap-1 mt-1">
-                      <Sparkles className="h-3 w-3 text-indigo-500" />
+                      <Sparkles className="h-3 w-3 text-primary" />
                       Manager-to-individual-contributor ratio
                     </p>
                   </CardContent>
@@ -486,7 +486,7 @@ function WorkforceContent() {
                   <CardContent>
                     <div className="text-2xl font-bold">{orgAnalytics?.maxDepth ?? 0} levels</div>
                     <p className="text-[10px] text-muted-foreground flex items-center gap-1 mt-1">
-                      <Layers className="h-3 w-3 text-indigo-500" />
+                      <Layers className="h-3 w-3 text-primary" />
                       Organization reporting depth
                     </p>
                   </CardContent>
@@ -497,11 +497,11 @@ function WorkforceContent() {
                     <CardTitle className="text-xs text-muted-foreground uppercase">{t("workforce.dashboard.vacancies")}</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold text-indigo-600">
+                    <div className="text-2xl font-bold text-primary">
                       {forecastData?.totals?.vacanciesCount ?? 0}
                     </div>
                     <p className="text-[10px] text-muted-foreground flex items-center gap-1 mt-1">
-                      <Briefcase className="h-3 w-3 text-indigo-500" />
+                      <Briefcase className="h-3 w-3 text-primary" />
                       Planned open recruiting demands
                     </p>
                   </CardContent>
@@ -509,8 +509,8 @@ function WorkforceContent() {
               </div>
             )
           ) : (
-            <Alert className="bg-indigo-500/10 border-indigo-200">
-              <Zap className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+            <Alert className="bg-primary/10 border-primary/20">
+              <Zap className="h-4 w-4 text-primary" />
               <AlertTitle className="text-xs font-bold">Manager Hub View</AlertTitle>
               <AlertDescription className="text-xs text-muted-foreground mt-1">
                 You are viewing workforce budgeting metrics for your scope of management.
@@ -625,7 +625,7 @@ function WorkforceContent() {
                           <TableCell className="text-xs font-semibold">{item.departmentName}</TableCell>
                           <TableCell className="text-xs">{fmt(item.budget)}</TableCell>
                           <TableCell className="text-xs">{fmt(item.actualPayroll)}</TableCell>
-                          <TableCell className="text-xs text-indigo-500">{fmt(item.forecastedCost)}</TableCell>
+                          <TableCell className="text-xs text-primary">{fmt(item.forecastedCost)}</TableCell>
                           <TableCell className="text-xs font-semibold">{fmt(item.totalProjectedSpend)}</TableCell>
                           <TableCell className={`text-xs font-bold ${isOverBudget ? "text-rose-500" : "text-emerald-500"}`}>
                             {fmt(item.remainingBudget)}
@@ -642,7 +642,7 @@ function WorkforceContent() {
                         <TableCell className="text-xs">{t("workforce.dashboard.totals")}</TableCell>
                         <TableCell className="text-xs">{fmt(forecastData.totals.budget)}</TableCell>
                         <TableCell className="text-xs">{fmt(forecastData.totals.actualPayroll)}</TableCell>
-                        <TableCell className="text-xs text-indigo-500">{fmt(forecastData.totals.forecastedCost)}</TableCell>
+                        <TableCell className="text-xs text-primary">{fmt(forecastData.totals.forecastedCost)}</TableCell>
                         <TableCell className="text-xs font-bold">{fmt(forecastData.totals.totalProjectedSpend)}</TableCell>
                         <TableCell className={`text-xs font-bold ${forecastData.totals.remainingBudget < 0 ? "text-rose-500" : "text-emerald-500"}`}>
                           {fmt(forecastData.totals.remainingBudget)}
@@ -699,7 +699,7 @@ function WorkforceContent() {
                       </div>
                       <div>
                         <span className="font-semibold text-muted-foreground">Scenario Target Budget: </span>
-                        <span className="font-bold text-indigo-500">{selectedScenario.budget ? fmt(Number(selectedScenario.budget)) : "Unlimited"}</span>
+                        <span className="font-bold text-primary">{selectedScenario.budget ? fmt(Number(selectedScenario.budget)) : "Unlimited"}</span>
                       </div>
                       <div>
                         <span className="font-semibold text-muted-foreground">Description: </span>
@@ -756,7 +756,7 @@ function WorkforceContent() {
                       variant="outline"
                       className="text-xs h-9 justify-start gap-1.5"
                     >
-                      <Plus className="h-4 w-4 text-indigo-500" />
+                      <Plus className="h-4 w-4 text-primary" />
                       {t("workforce.scenarios.add_dept_btn")}
                     </Button>
                     <Button
@@ -764,7 +764,7 @@ function WorkforceContent() {
                       variant="outline"
                       className="text-xs h-9 justify-start gap-1.5"
                     >
-                      <Plus className="h-4 w-4 text-indigo-500" />
+                      <Plus className="h-4 w-4 text-primary" />
                       {t("workforce.scenarios.add_pos_btn")}
                     </Button>
                   </CardContent>
@@ -777,7 +777,7 @@ function WorkforceContent() {
               <Card className="shadow-sm border-border/60 h-full">
                 <CardHeader>
                   <CardTitle className="text-base font-bold flex items-center gap-2">
-                    <Layers className="h-5 w-5 text-indigo-500" />
+                    <Layers className="h-5 w-5 text-primary" />
                     {t("workforce.scenarios.sandbox_chart")}
                   </CardTitle>
                   <CardDescription>Previewing sandboxed layout. Applied layouts reflect on live org charts immediately.</CardDescription>
@@ -801,7 +801,7 @@ function WorkforceContent() {
                                   <div>
                                     <h4 className="font-bold text-sm text-foreground flex items-center gap-2">
                                       {sd.name}
-                                      <Badge className="bg-indigo-500/10 text-indigo-600 border-indigo-200 text-[9px] py-0">Sandbox Dept</Badge>
+                                      <Badge className="bg-primary/10 text-primary border-primary/20 text-[9px] py-0">Sandbox Dept</Badge>
                                     </h4>
                                     {sd.description && <p className="text-[10px] text-muted-foreground mt-0.5">{sd.description}</p>}
                                     {liveManager && (
@@ -829,7 +829,7 @@ function WorkforceContent() {
                                   )}
                                 </div>
 
-                                <div className="space-y-2 pl-4 border-l border-indigo-500/30">
+                                <div className="space-y-2 pl-4 border-l border-primary/30">
                                   {sd.positions.map((sp: any) => (
                                     <div key={sp.id} className="flex justify-between items-center p-2 rounded bg-background/50 border border-border/40 text-xs">
                                       <div>
@@ -915,7 +915,7 @@ function WorkforceContent() {
             <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-border/40">
               <div>
                 <CardTitle className="text-base font-bold flex items-center gap-2">
-                  <Briefcase className="h-5 w-5 text-indigo-500" />
+                  <Briefcase className="h-5 w-5 text-primary" />
                   {t("workforce.headcounts.header")}
                 </CardTitle>
                 <CardDescription>Forecast and track upcoming hiring demands and link hired employees to headcount records.</CardDescription>
@@ -923,7 +923,7 @@ function WorkforceContent() {
               {isHr && (
                 <Button
                   onClick={() => setHeadcountOpen(true)}
-                  className="bg-indigo-600 text-white hover:bg-indigo-700 text-xs h-9 rounded-lg flex items-center gap-1.5 shadow-sm"
+                  className="text-xs h-9 rounded-lg flex items-center gap-1.5 shadow-sm"
                 >
                   <Plus className="h-4 w-4" />
                   {t("workforce.headcounts.create_btn")}
@@ -960,7 +960,7 @@ function WorkforceContent() {
                           <TableCell className="text-xs">
                             <Badge className={`text-[10px] py-0 ${
                               r.status === "HIRED" ? "bg-emerald-500/10 text-emerald-600 border-emerald-200" :
-                              r.status === "APPROVED" ? "bg-indigo-500/10 text-indigo-600 border-indigo-200" :
+                              r.status === "APPROVED" ? "bg-primary/10 text-primary border-primary/20" :
                               r.status === "RECRUITING" ? "bg-blue-500/10 text-blue-600 border-blue-200" :
                               r.status === "CANCELLED" ? "bg-rose-500/10 text-rose-600 border-rose-200" :
                               "bg-muted text-muted-foreground"
@@ -968,7 +968,7 @@ function WorkforceContent() {
                               {r.status}
                             </Badge>
                           </TableCell>
-                          <TableCell className="text-xs font-semibold text-indigo-600">
+                          <TableCell className="text-xs font-semibold text-primary">
                             {r.hiredUser ? `${r.hiredUser.firstName} ${r.hiredUser.lastName}` : "-"}
                           </TableCell>
                           {isHr && (
@@ -1022,7 +1022,7 @@ function WorkforceContent() {
                 <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-border/40">
                   <div>
                     <CardTitle className="text-base font-bold flex items-center gap-2">
-                      <Target className="h-5 w-5 text-indigo-500" />
+                      <Target className="h-5 w-5 text-primary" />
                       Skills Directory
                     </CardTitle>
                     <CardDescription>Unified directory of organizational skills.</CardDescription>
@@ -1031,7 +1031,7 @@ function WorkforceContent() {
                     <Button
                       size="sm"
                       onClick={() => setSkillOpen(true)}
-                      className="bg-indigo-600 text-white hover:bg-indigo-700 text-xs h-8 rounded-lg"
+                      className="text-xs h-8 rounded-lg"
                     >
                       <Plus className="h-4 w-4" />
                     </Button>
@@ -1048,7 +1048,7 @@ function WorkforceContent() {
                         <div key={s.id} className="flex justify-between items-start p-2.5 rounded-lg border border-border/50 bg-background/50 text-xs hover:bg-background/80 transition-all">
                           <div>
                             <p className="font-bold text-foreground">{s.name}</p>
-                            <Badge className="mt-1 text-[9px] py-0 bg-indigo-500/10 text-indigo-600 border-indigo-200">{s.category}</Badge>
+                            <Badge className="mt-1 text-[9px] py-0 bg-primary/10 text-primary border-primary/20">{s.category}</Badge>
                             {s.description && <p className="text-[10px] text-muted-foreground mt-1 leading-relaxed">{s.description}</p>}
                           </div>
                           {isHr && (
@@ -1082,7 +1082,7 @@ function WorkforceContent() {
               <Card className="shadow-sm border-border/60">
                 <CardHeader>
                   <CardTitle className="text-base font-bold flex items-center gap-2">
-                    <Award className="h-5 w-5 text-indigo-500" />
+                    <Award className="h-5 w-5 text-primary" />
                     {t("workforce.skills.gap_report")}
                   </CardTitle>
                   <CardDescription>Matching employee skill assessments against benchmark position requirements.</CardDescription>
@@ -1158,7 +1158,7 @@ function WorkforceContent() {
             <Card className="lg:col-span-2 shadow-sm border-border/60">
               <CardHeader>
                 <CardTitle className="text-base font-bold flex items-center gap-2">
-                  <Globe className="h-5 w-5 text-indigo-500" />
+                  <Globe className="h-5 w-5 text-primary" />
                   {t("workforce.ona.header")}
                 </CardTitle>
                 <CardDescription>{t("workforce.ona.collaboration_desc")}</CardDescription>
@@ -1245,7 +1245,7 @@ function WorkforceContent() {
             <Card className="shadow-sm border-border/60">
               <CardHeader>
                 <CardTitle className="text-base font-bold flex items-center gap-2">
-                  <ShieldAlert className="h-5 w-5 text-indigo-500" />
+                  <ShieldAlert className="h-5 w-5 text-primary" />
                   {t("workforce.ona.silo_title")}
                 </CardTitle>
                 <CardDescription>Flagging low direct collaboration between departments.</CardDescription>
@@ -1317,7 +1317,7 @@ function WorkforceContent() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setScenarioOpen(false)} className="text-xs h-9 rounded-lg">Cancel</Button>
             <Button
-              className="bg-indigo-600 text-white hover:bg-indigo-700 text-xs h-9 rounded-lg"
+              className="text-xs h-9 rounded-lg"
               disabled={!scenName}
               onClick={() => {
                 createScenario.mutate({
@@ -1392,7 +1392,7 @@ function WorkforceContent() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setBudgetOpen(false)} className="text-xs h-9 rounded-lg">Cancel</Button>
             <Button
-              className="bg-indigo-600 text-white hover:bg-indigo-700 text-xs h-9 rounded-lg"
+              className="text-xs h-9 rounded-lg"
               disabled={!budDeptId || !budAmount}
               onClick={() => {
                 addBudget.mutate({
@@ -1462,7 +1462,7 @@ function WorkforceContent() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setHeadcountOpen(false)} className="text-xs h-9 rounded-lg">Cancel</Button>
             <Button
-              className="bg-indigo-600 text-white hover:bg-indigo-700 text-xs h-9 rounded-lg"
+              className="text-xs h-9 rounded-lg"
               disabled={!hcTitle || !hcDeptId || !hcSalary || !hcDate}
               onClick={() => {
                 addHeadcount.mutate({
@@ -1524,7 +1524,7 @@ function WorkforceContent() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setSkillOpen(false)} className="text-xs h-9 rounded-lg">Cancel</Button>
             <Button
-              className="bg-indigo-600 text-white hover:bg-indigo-700 text-xs h-9 rounded-lg"
+              className="text-xs h-9 rounded-lg"
               disabled={!skName}
               onClick={() => {
                 addGlobalSkill.mutate({
@@ -1598,7 +1598,7 @@ function WorkforceContent() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeptOpen(false)} className="text-xs h-9 rounded-lg">Cancel</Button>
             <Button
-              className="bg-indigo-600 text-white hover:bg-indigo-700 text-xs h-9 rounded-lg"
+              className="text-xs h-9 rounded-lg"
               disabled={!sbDeptName}
               onClick={() => {
                 addSandboxDept.mutate({
@@ -1682,7 +1682,7 @@ function WorkforceContent() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setPosOpen(false)} className="text-xs h-9 rounded-lg">Cancel</Button>
             <Button
-              className="bg-indigo-600 text-white hover:bg-indigo-700 text-xs h-9 rounded-lg"
+              className="text-xs h-9 rounded-lg"
               disabled={!sbPosTitle}
               onClick={() => {
                 addSandboxPos.mutate({
@@ -1726,7 +1726,7 @@ function WorkforceContent() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setLinkHireOpen(false)} className="text-xs h-9 rounded-lg">Cancel</Button>
             <Button
-              className="bg-indigo-600 text-white hover:bg-indigo-700 text-xs h-9 rounded-lg"
+              className="text-xs h-9 rounded-lg"
               disabled={!hiredUserId}
               onClick={() => {
                 linkHire.mutate({
@@ -1781,7 +1781,7 @@ function WorkforceContent() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setEmployeeSkillOpen(false)} className="text-xs h-9 rounded-lg">Cancel</Button>
             <Button
-              className="bg-indigo-600 text-white hover:bg-indigo-700 text-xs h-9 rounded-lg"
+              className="text-xs h-9 rounded-lg"
               disabled={!empSkillId}
               onClick={() => {
                 addEmployeeSkill.mutate({
@@ -1803,9 +1803,7 @@ export default function WorkforcePage() {
   return (
     <ProtectedRoute requiredRole={["ADMIN", "HR", "MANAGER"]}>
       <ClientOnly>
-        <div className="container mx-auto py-6 max-w-7xl">
-          <WorkforceContent />
-        </div>
+        <WorkforceContent />
       </ClientOnly>
     </ProtectedRoute>
   )

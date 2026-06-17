@@ -350,10 +350,10 @@ function SuccessionContent() {
     return (
       <ProtectedRoute>
         <ClientOnly>
-          <div className="flex flex-col space-y-6 p-6 max-w-7xl mx-auto w-full transition-all duration-300">
+          <div className="w-full space-y-6">
             <div className="flex items-center space-x-2 pb-4 border-b border-border">
-              <Target className="h-7 w-7 text-indigo-500" />
-              <h1 className="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-indigo-500 to-purple-600 bg-clip-text text-transparent">
+              <Target className="h-6 w-6 text-primary" />
+              <h1 className="text-2xl font-bold tracking-tight text-foreground">
                 My Leadership Path
               </h1>
             </div>
@@ -367,7 +367,7 @@ function SuccessionContent() {
                 <Card>
                   <CardHeader>
                     <CardTitle className="text-lg font-bold flex items-center gap-2">
-                      <Sparkles className="h-5 w-5 text-indigo-500 animate-pulse" />
+                      <Sparkles className="h-5 w-5 text-primary animate-pulse" />
                       Leadership Pathways
                     </CardTitle>
                     <CardDescription>
@@ -467,14 +467,14 @@ function SuccessionContent() {
   const riskCount = roiData?.summary.successorsAtRiskCount || 0
 
   return (
-    <div className="flex flex-col space-y-6 p-6 max-w-7xl mx-auto w-full transition-all duration-300">
+    <div className="w-full space-y-6">
       
       {/* Page Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0 pb-4 border-b border-border">
         <div className="space-y-1">
           <div className="flex items-center space-x-2">
-            <Target className="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
-            <h1 className="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 bg-clip-text text-transparent">
+            <Target className="h-6 w-6 text-primary" />
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
               {t("succession.title", "Succession & Talent Management")}
             </h1>
           </div>
@@ -526,7 +526,7 @@ function SuccessionContent() {
                   <p className="text-xs text-muted-foreground font-semibold uppercase">{t("succession.dashboard.high_potentials", "High Potentials")}</p>
                   <p className="text-2xl font-black text-foreground">{hipoCount}</p>
                 </div>
-                <div className="bg-purple-100 dark:bg-purple-950 p-2.5 rounded-lg text-purple-600 dark:text-purple-400">
+                <div className="bg-primary/10 p-2.5 rounded-lg text-primary">
                   <Award className="h-6 w-6" />
                 </div>
               </CardContent>
@@ -550,7 +550,7 @@ function SuccessionContent() {
             <Card className="lg:col-span-2 shadow-md border-border/60">
               <CardHeader>
                 <CardTitle className="text-base font-bold flex items-center gap-2">
-                  <DollarSign className="h-5 w-5 text-indigo-500" />
+                  <DollarSign className="h-5 w-5 text-primary" />
                   {t("succession.dashboard.roi_savings", "Projected Succession ROI")}
                 </CardTitle>
                 <CardDescription>
@@ -606,15 +606,15 @@ function SuccessionContent() {
                 </div>
                 <div className="flex items-center justify-between border-b pb-2 text-xs">
                   <span className="text-muted-foreground">High-potential Stars:</span>
-                  <span className="font-semibold text-indigo-500">{hipoCount}</span>
+                  <span className="font-semibold text-primary">{hipoCount}</span>
                 </div>
                 <div className="flex items-center justify-between border-b pb-2 text-xs">
                   <span className="text-muted-foreground">Total Successor Candidates:</span>
                   <span className="font-semibold">{candidates.length}</span>
                 </div>
 
-                <Alert className="mt-4 bg-indigo-500/10 border-indigo-200">
-                  <Award className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                <Alert className="mt-4 bg-primary/10 border-primary/20">
+                  <Award className="h-4 w-4 text-primary" />
                   <AlertTitle className="text-xs font-bold">Turnover Impact Info</AlertTitle>
                   <AlertDescription className="text-[11px] text-muted-foreground leading-relaxed mt-1">
                     An active, structured development pathway reduces executive flight risks by 35% and maintains leadership quality.
@@ -634,7 +634,7 @@ function SuccessionContent() {
               <Card className="shadow-md border-border/60">
                 <CardHeader>
                   <CardTitle className="text-lg font-bold flex items-center gap-2">
-                    <Layers className="h-5 w-5 text-indigo-500" />
+                    <Layers className="h-5 w-5 text-primary" />
                     {t("succession.pipeline.candidates")}
                   </CardTitle>
                   <CardDescription>Critical positions and successor paths.</CardDescription>
@@ -692,7 +692,7 @@ function SuccessionContent() {
                                           {cand.user?.firstName} {cand.user?.lastName}
                                         </span>
                                         <span className="text-muted-foreground ml-2">• Readiness:</span>
-                                        <Badge variant="outline" className="text-[10px] py-0 font-medium text-indigo-500 ml-1 border-indigo-200/60 bg-indigo-500/5">
+                                        <Badge variant="outline" className="text-[10px] py-0 font-medium text-primary ml-1 border-primary/20 bg-primary/10">
                                           {readinessLabels[cand.readiness] || cand.readiness}
                                         </Badge>
                                       </div>
@@ -789,7 +789,7 @@ function SuccessionContent() {
                 </div>
 
                 <Button
-                  className="w-full text-xs font-semibold py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700"
+                  className="w-full text-xs font-semibold py-2 rounded-lg"
                   disabled={!selectedPositionId || !selectedUserId || addCandidate.isPending}
                   onClick={() => addCandidate.mutate()}
                 >
@@ -805,7 +805,7 @@ function SuccessionContent() {
           <Card className="shadow-md border-border/60">
             <CardHeader>
               <CardTitle className="text-lg font-bold flex items-center gap-2">
-                <Layers className="h-5 w-5 text-indigo-500" />
+                <Layers className="h-5 w-5 text-primary" />
                 {t("succession.tabs.nineBox")}
               </CardTitle>
               <CardDescription>
@@ -902,7 +902,7 @@ function SuccessionContent() {
               <Card className="shadow-md border-border/60">
                 <CardHeader>
                   <CardTitle className="text-lg font-bold flex items-center gap-2">
-                    <Target className="h-5 w-5 text-indigo-500" />
+                    <Target className="h-5 w-5 text-primary" />
                     Development Timelines
                   </CardTitle>
                   <CardDescription>Structured goals to support career paths.</CardDescription>
@@ -1050,7 +1050,7 @@ function SuccessionContent() {
                 </div>
 
                 <Button
-                  className="w-full text-xs font-semibold py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700"
+                  className="w-full text-xs font-semibold py-2 rounded-lg"
                   disabled={!planUserId || !planTargetRole || saveDevelopmentPlan.isPending}
                   onClick={() => saveDevelopmentPlan.mutate()}
                 >
@@ -1068,7 +1068,7 @@ function SuccessionContent() {
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-lg font-bold flex items-center gap-2">
-                  <ArrowRightLeft className="h-5 w-5 text-indigo-500" />
+                  <ArrowRightLeft className="h-5 w-5 text-primary" />
                   {t("succession.mobility.title", "Career Mobility Ledger")}
                 </CardTitle>
                 <CardDescription>
@@ -1227,7 +1227,7 @@ function SuccessionContent() {
             <Button variant="outline" onClick={() => setGradeUserOpen(false)} className="rounded-lg h-9 text-xs">
               Cancel
             </Button>
-            <Button onClick={() => saveTalentProfile.mutate()} className="rounded-lg h-9 text-xs bg-indigo-600 text-white">
+            <Button onClick={() => saveTalentProfile.mutate()} className="rounded-lg h-9 text-xs">
               {t("succession.nineBox.save")}
             </Button>
           </DialogFooter>
@@ -1312,7 +1312,7 @@ function SuccessionContent() {
             <Button variant="outline" onClick={() => setLogMobilityOpen(false)} className="rounded-lg h-9 text-xs">
               Cancel
             </Button>
-            <Button onClick={() => saveMobilityEvent.mutate()} className="rounded-lg h-9 text-xs bg-indigo-600 text-white">
+            <Button onClick={() => saveMobilityEvent.mutate()} className="rounded-lg h-9 text-xs">
               Log Event
             </Button>
           </DialogFooter>
