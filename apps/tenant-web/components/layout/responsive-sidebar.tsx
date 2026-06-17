@@ -65,6 +65,7 @@ import {
   UserPlus2,
   Award,
   Gift,
+  Bell,
   ChevronRight,
 } from "lucide-react"
 import { useAuthStore } from "@/lib/stores/auth-store"
@@ -464,9 +465,12 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     Announcements: Megaphone,
     "Audit Log": Shield,
     "Team pulse": HeartPulse,
+    Wellness: HeartPulse,
     Schedules: CalendarClock,
     "My schedule": CalendarClock,
+    "Overtime Approval": CalendarClock,
     Succession: GitBranch,
+    "Workforce Planning": BarChart3,
     "Org chart": Network,
     "Performance reviews": ClipboardList,
     Offboarding: UserX,
@@ -474,9 +478,13 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     Recognition: Award,
     "My Interviews": CalendarCheck,
     Benefits: Gift,
+    Expenses: DollarSign,
+    "Leave Encashment": DollarSign,
+    Compliance: Shield,
     Analytics: BarChart3,
     Timesheet: ClipboardList,
     Disciplinary: Shield,
+    Notifications: Bell,
   }
 
   const navigationItems: NavItem[] = (() => {

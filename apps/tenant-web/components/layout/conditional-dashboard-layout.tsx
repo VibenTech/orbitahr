@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation"
 import { DashboardLayout } from "./responsive-sidebar"
 import { PageTransition } from "@/components/motion/page-transition"
+import { AUTH_ROUTE_ROLES } from "@/lib/role-utils"
 
 interface ConditionalDashboardLayoutProps {
   children: React.ReactNode
@@ -10,45 +11,11 @@ interface ConditionalDashboardLayoutProps {
 
 export function ConditionalDashboardLayout({ children }: ConditionalDashboardLayoutProps) {
   const pathname = usePathname()
+  const dashboardRoutes = Object.keys(AUTH_ROUTE_ROLES)
 
-  const dashboardRoutes = [
-    '/dashboard',
-    '/employees',
-    '/attendance',
-    '/leave',
-    '/payroll',
-    '/jobs',
-    '/projects',
-    '/assets',
-    '/communication',
-    '/dev-test',
-    '/settings',
-    '/profile',
-    '/team',
-    '/org-chart',
-    '/documents',
-    '/analytics',
-    '/performance-reviews',
-    '/announcements',
-    '/notifications',
-    '/audit-logs',
-    '/timesheet',
-    '/pulse',
-    '/succession',
-    '/shifts',
-    '/expenses',
-    '/overtime-approval',
-    '/leave-encashment',
-    '/disciplinary',
-    '/offboarding',
-    '/benefits',
-    '/my-interviews',
-    '/onboarding',
-    '/recognition',
-    '/disciplinary',
-  ]
-
-  const shouldUseDashboardLayout = dashboardRoutes.some((route) => pathname.startsWith(route))
+  const shouldUseDashboardLayout = dashboardRoutes.some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`),
+  )
 
   if (shouldUseDashboardLayout) {
     return (
