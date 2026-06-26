@@ -137,6 +137,11 @@ export default function EmployeeProfilePage() {
   const { data: positions = [], isLoading: positionsLoading } = useEmployeePositionsByDepartment(formData.departmentId)
   const { data: managers = [] } = useEmployeeManagers()
   const { data: currencies = [] } = useCurrencies(true)
+  // Symbol of the employee's selected currency (falls back to their stored ref, then $)
+  const currencySymbol =
+    currencies.find((c) => c.id === formData.currencyId)?.symbol ??
+    employee?.currencyRef?.symbol ??
+    "$"
 
   const timelineItems = useMemo(() => {
     if (!employee) return []
@@ -800,7 +805,7 @@ export default function EmployeeProfilePage() {
                           <CardContent className="p-4 flex items-center justify-between">
                              <div>
                                 <p className="text-[10px] font-black uppercase text-primary/60 tracking-widest">{t('profile.annual_gross')}</p>
-                                <p className="text-2xl font-black text-primary">${(Number(formData.salary) * 12).toLocaleString()}</p>
+                                <p className="text-2xl font-black text-primary">{currencySymbol}{(Number(formData.salary) * 12).toLocaleString()}</p>
                              </div>
                              <TrendingUp className="h-8 w-8 text-primary/20" />
                           </CardContent>
@@ -809,7 +814,7 @@ export default function EmployeeProfilePage() {
                           <CardContent className="p-4 flex items-center justify-between">
                              <div>
                                 <p className="text-[10px] font-black uppercase text-green-600/60 tracking-widest">{t('profile.monthly_net')}</p>
-                                <p className="text-2xl font-black text-green-600">${Number(formData.salary).toLocaleString()}</p>
+                                <p className="text-2xl font-black text-green-600">{currencySymbol}{Number(formData.salary).toLocaleString()}</p>
                              </div>
                              <DollarSign className="h-8 w-8 text-green-200" />
                           </CardContent>
@@ -864,7 +869,7 @@ export default function EmployeeProfilePage() {
                                   ) : (
                                     <>
                                        <span className="flex-1 text-sm font-medium">{a.name}</span>
-                                       <span className="text-sm font-bold">${Number(a.amount).toLocaleString()}</span>
+                                       <span className="text-sm font-bold">{currencySymbol}{Number(a.amount).toLocaleString()}</span>
                                     </>
                                   )}
                                </div>
@@ -893,8 +898,8 @@ export default function EmployeeProfilePage() {
                           {salaryRevisions.map(r => (
                             <TableRow key={r.id}>
                                <TableCell className="text-sm font-medium">{new Date(r.effectiveDate).toLocaleDateString()}</TableCell>
-                               <TableCell className="text-sm">${Number(r.previousSalary).toLocaleString()}</TableCell>
-                               <TableCell className="text-sm font-bold text-primary">${Number(r.newSalary).toLocaleString()}</TableCell>
+                               <TableCell className="text-sm">{currencySymbol}{Number(r.previousSalary).toLocaleString()}</TableCell>
+                               <TableCell className="text-sm font-bold text-primary">{currencySymbol}{Number(r.newSalary).toLocaleString()}</TableCell>
                                <TableCell className="text-sm text-right text-muted-foreground italic truncate max-w-[200px]">{r.reason || '—'}</TableCell>
                             </TableRow>
                           ))}

@@ -174,6 +174,9 @@ export default function NewEmployeePage() {
     }
   }, [currencies, formData.currencyId])
 
+  // Symbol of the currency selected for this employee (falls back to $)
+  const currencySymbol = currencies.find((c) => c.id === formData.currencyId)?.symbol ?? "$"
+
   const totalSteps = 4
   const stepLabels = [
     t("employeesNew.steps.basic"),
@@ -749,11 +752,12 @@ export default function NewEmployeePage() {
                   <div className="flex justify-between items-center">
                     <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.totalSalary")}</span>
                     <span className="text-2xl font-bold">
-                      ${calculateTotalSalary().toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      {currencySymbol}{calculateTotalSalary().toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                   </div>
                   <div className="text-xs text-muted-foreground mt-1">
                     {t("employeesNew.basicLine", {
+                      symbol: currencySymbol,
                       basic: (Number(formData.basicSalary) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
                       allowances: formData.allowances.reduce((sum, allowance) => sum + (Number(allowance.amount) || 0), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
                     })}
@@ -851,11 +855,11 @@ export default function NewEmployeePage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                     <div>
                       <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.basicSalary").replace(" *", ":")}</span>
-                      <p className="font-medium text-lg">${(Number(formData.basicSalary) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                      <p className="font-medium text-lg">{currencySymbol}{(Number(formData.basicSalary) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                     </div>
                     <div>
                       <span className="text-sm font-medium text-muted-foreground">{t("employeesNew.totalSalary")}</span>
-                      <p className="font-medium text-lg text-green-600">${calculateTotalSalary().toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                      <p className="font-medium text-lg text-green-600">{currencySymbol}{calculateTotalSalary().toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                     </div>
                   </div>
                   
@@ -866,7 +870,7 @@ export default function NewEmployeePage() {
                         {formData.allowances.map((allowance) => (
                           <div key={allowance.id} className="flex justify-between items-center py-1">
                             <span className="text-sm">{allowance.name}</span>
-                            <span className="font-medium">${(allowance.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                            <span className="font-medium">{currencySymbol}{(allowance.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                           </div>
                         ))}
                       </div>
