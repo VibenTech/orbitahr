@@ -32,6 +32,7 @@ export interface CreateEmployeeData {
   workingHours?: number;
   basicSalary?: number;
   salary?: number;
+  currencyId?: string;
   allowances?: Array<{ name: string; amount: number }>;
   managerId?: string;
 }
@@ -58,6 +59,7 @@ export interface UpdateEmployeeData {
   workingHours?: number;
   basicSalary?: number;
   salary?: number;
+  currencyId?: string;
   allowances?: Array<{ name: string; amount: number }>;
 }
 
@@ -90,7 +92,9 @@ const USER_SELECT = {
   probationEndDate: true, contractEndDate: true,
   isActive: true, positionId: true,
   employmentType: true, jobType: true, workingHours: true, basicSalary: true, salary: true,
+  currency: true, currencyId: true,
   createdAt: true, updatedAt: true,
+  currencyRef: { select: { id: true, code: true, name: true, symbol: true } },
   department: { select: { id: true, name: true } },
   manager: { select: { id: true, firstName: true, lastName: true, email: true } },
   salaryAllowances: { where: { isActive: true } },
@@ -175,6 +179,9 @@ export class EmployeeService {
       }
     }
 
+    // Resolve the selected currency (keep the `currency` string in sync with the FK)
+    const currencyFields = await this.resolveCurrencyFields(data.currencyId, db);
+
     const user = await db.user.create({
       data: {
         email: data.email,
@@ -185,6 +192,7 @@ export class EmployeeService {
         roleId: roleId,
         departmentId: data.departmentId,
         positionId: data.positionId,
+        ...currencyFields,
 // ... rest of data object
         phone: data.phone,
         address: data.address,
@@ -361,6 +369,12 @@ export class EmployeeService {
       ...(data.salary && { salary: new Prisma.Decimal(data.salary) }),
       ...(data.isActive !== undefined && { isActive: data.isActive }),
     };
+
+    // Keep the `currency` string in sync with the selected currency FK
+    if (data.currencyId !== undefined) {
+      const currencyFields = await this.resolveCurrencyFields(data.currencyId, db);
+      Object.assign(updateData, currencyFields);
+    }
 
     // ── Auto log career mobility if role/department changed ────────────────
     try {
@@ -607,6 +621,21 @@ export class EmployeeService {
       if (cursor === employeeId) return true;
     }
     return false;
+  }
+
+  /**
+   * Resolve the currency FK into the fields persisted on the user.
+   * Returns both `currencyId` and the in-sync `currency` (ISO code) so existing
+   * consumers that read `user.currency` keep working. Invalid/empty ids are a no-op.
+   */
+  private async resolveCurrencyFields(
+    currencyId: string | undefined | null,
+    db: PrismaClient,
+  ): Promise<{ currencyId: string; currency: string } | Record<string, never>> {
+    if (!currencyId) return {};
+    const currency = await db.currency.findUnique({ where: { id: currencyId } });
+    if (!currency) return {};
+    return { currencyId: currency.id, currency: currency.code };
   }
 
   private async createEmployeeLeaveBalances(userId: string, db: PrismaClient): Promise<void> {

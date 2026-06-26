@@ -10,6 +10,49 @@ const masterPrisma = new PrismaClient({
   datasources: { db: { url: process.env['MASTER_DATABASE_URL'] } },
 });
 
+// Canonical currency list seeded into every new tenant DB.
+// Keep in sync with services/tenant-api/src/utils/currencies.ts and the
+// `add_currency_table_and_user_fk` Prisma migration (the authoritative seed).
+const DEFAULT_CURRENCY_CODE = 'USD';
+const CURRENCY_SEED: Array<{ code: string; name: string; symbol: string }> = [
+  { code: 'USD', name: 'US Dollar', symbol: '$' },
+  { code: 'EUR', name: 'Euro', symbol: '€' },
+  { code: 'GBP', name: 'British Pound', symbol: '£' },
+  { code: 'PKR', name: 'Pakistani Rupee', symbol: '₨' },
+  { code: 'INR', name: 'Indian Rupee', symbol: '₹' },
+  { code: 'AED', name: 'UAE Dirham', symbol: 'د.إ' },
+  { code: 'SAR', name: 'Saudi Riyal', symbol: '﷼' },
+  { code: 'CAD', name: 'Canadian Dollar', symbol: 'C$' },
+  { code: 'AUD', name: 'Australian Dollar', symbol: 'A$' },
+  { code: 'JPY', name: 'Japanese Yen', symbol: '¥' },
+  { code: 'CNY', name: 'Chinese Yuan', symbol: '¥' },
+  { code: 'CHF', name: 'Swiss Franc', symbol: 'CHF' },
+  { code: 'SGD', name: 'Singapore Dollar', symbol: 'S$' },
+  { code: 'HKD', name: 'Hong Kong Dollar', symbol: 'HK$' },
+  { code: 'NZD', name: 'New Zealand Dollar', symbol: 'NZ$' },
+  { code: 'ZAR', name: 'South African Rand', symbol: 'R' },
+  { code: 'BRL', name: 'Brazilian Real', symbol: 'R$' },
+  { code: 'MXN', name: 'Mexican Peso', symbol: '$' },
+  { code: 'SEK', name: 'Swedish Krona', symbol: 'kr' },
+  { code: 'NOK', name: 'Norwegian Krone', symbol: 'kr' },
+  { code: 'DKK', name: 'Danish Krone', symbol: 'kr' },
+  { code: 'TRY', name: 'Turkish Lira', symbol: '₺' },
+  { code: 'MYR', name: 'Malaysian Ringgit', symbol: 'RM' },
+  { code: 'IDR', name: 'Indonesian Rupiah', symbol: 'Rp' },
+  { code: 'THB', name: 'Thai Baht', symbol: '฿' },
+  { code: 'PHP', name: 'Philippine Peso', symbol: '₱' },
+  { code: 'BDT', name: 'Bangladeshi Taka', symbol: '৳' },
+  { code: 'LKR', name: 'Sri Lankan Rupee', symbol: 'Rs' },
+  { code: 'EGP', name: 'Egyptian Pound', symbol: 'E£' },
+  { code: 'NGN', name: 'Nigerian Naira', symbol: '₦' },
+  { code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' },
+  { code: 'QAR', name: 'Qatari Riyal', symbol: '﷼' },
+  { code: 'KWD', name: 'Kuwaiti Dinar', symbol: 'د.ك' },
+  { code: 'BHD', name: 'Bahraini Dinar', symbol: '.د.ب' },
+  { code: 'OMR', name: 'Omani Rial', symbol: '﷼' },
+  { code: 'PLN', name: 'Polish Zloty', symbol: 'zł' },
+];
+
 // ─── Utilities ───────────────────────────────────────────
 
 function generateSecurePassword(length: number): string {
@@ -299,6 +342,23 @@ async function seedTenant(
       currency: 'USD',
     },
   });
+
+  // Available currencies (USD enabled + default). Idempotent — safe even though
+  // the Prisma migration already seeds these on STEP 4 migrate deploy.
+  for (const currency of CURRENCY_SEED) {
+    const isDefault = currency.code === DEFAULT_CURRENCY_CODE;
+    await prisma.currency.upsert({
+      where: { code: currency.code },
+      update: { name: currency.name, symbol: currency.symbol },
+      create: {
+        code: currency.code,
+        name: currency.name,
+        symbol: currency.symbol,
+        isEnabled: isDefault,
+        isDefault,
+      },
+    });
+  }
 }
 
 // ─── Deprovision ─────────────────────────────────────────

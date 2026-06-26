@@ -32,6 +32,7 @@ import {
   CalendarDays,
   Briefcase,
   DollarSign,
+  Coins,
   FileText,
   AlertTriangle,
   CheckCircle2,
@@ -63,6 +64,7 @@ import { AttendanceRulesManagement } from "@/components/settings/attendance-rule
 import { LeaveSettings } from "@/components/settings/leave-settings"
 import { RolesManagement } from "@/components/settings/roles-management"
 import { ContractTemplates } from "@/components/settings/contract-templates"
+import { CurrencyManagement } from "@/components/settings/currency-management"
 
 export default function SettingsPage() {
   const { t } = useTranslation()
@@ -238,6 +240,10 @@ export default function SettingsPage() {
                   <TabsTrigger value="contracts" className={settingsTabTriggerClass}>
                     <FileText className="h-4 w-4" />
                     {t('settings.tabs.contract_templates')}
+                  </TabsTrigger>
+                  <TabsTrigger value="currencies" className={settingsTabTriggerClass}>
+                    <Coins className="h-4 w-4" />
+                    {t('settings.tabs.currencies', 'Currencies')}
                   </TabsTrigger>
                 </>
               )}
@@ -565,6 +571,9 @@ export default function SettingsPage() {
                 </TabsContent>
                 <TabsContent value="contracts" className="m-0 focus-visible:outline-none">
                   <ContractTemplates />
+                </TabsContent>
+                <TabsContent value="currencies" className="m-0 focus-visible:outline-none">
+                  <CurrencyManagement />
                 </TabsContent>
               </>
             )}

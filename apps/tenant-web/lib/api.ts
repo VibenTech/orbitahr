@@ -55,6 +55,14 @@ export interface User {
   workingHours?: number;
   basicSalary?: number;
   salary?: number;
+  currency?: string;
+  currencyId?: string | null;
+  currencyRef?: {
+    id: string;
+    code: string;
+    name: string;
+    symbol: string;
+  } | null;
   emergencyContactName?: string;
   emergencyContactPhone?: string;
   emergencyContactRelation?: string;
@@ -131,6 +139,7 @@ export interface RegisterRequest {
   workingHours?: number;
   basicSalary?: number;
   salary?: number;
+  currencyId?: string | null;
   allowances?: Array<{
     name: string;
     amount: number;
@@ -280,6 +289,15 @@ export interface Department {
   _count?: {
     users: number
   }
+}
+
+export interface Currency {
+  id: string
+  code: string
+  name: string
+  symbol: string
+  isEnabled: boolean
+  isDefault: boolean
 }
 
 export interface Space {
@@ -1228,6 +1246,19 @@ class ApiClient {
   async deleteDepartment(id: string): Promise<ApiResponse<any>> {
     return this.request(`/api/departments/${id}`, {
       method: 'DELETE',
+    });
+  }
+
+  // Currency endpoints
+  async getCurrencies(query: { enabled?: boolean } = {}): Promise<ApiResponse<Currency[]>> {
+    const qs = query.enabled ? '?enabled=true' : '';
+    return this.request(`/api/currencies${qs}`);
+  }
+
+  async updateCurrency(id: string, updates: { isEnabled?: boolean; isDefault?: boolean }): Promise<ApiResponse<Currency>> {
+    return this.request(`/api/currencies/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
     });
   }
 

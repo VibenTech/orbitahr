@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -15,6 +15,7 @@ import { ArrowLeft, Save, User, Building, MapPin, Users, ChevronRight, ChevronLe
 import Link from "next/link"
 import { cn } from "@/lib/utils"
 import { useCreateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeeManagers } from "@/lib/hooks/use-employees"
+import { useCurrencies } from "@/lib/hooks/use-currencies"
 import type { UserRole } from "@/lib/role-utils"
 import { getRoleDisplayName } from "@/lib/role-utils"
 import { toast } from "sonner"
@@ -113,6 +114,7 @@ interface FormData {
   // Salary
   basicSalary: number
   salary: number
+  currencyId: string
   allowances: Array<{
     id: string
     name: string
@@ -143,6 +145,7 @@ const initialFormData: FormData = {
   country: "",
   basicSalary: 0,
   salary: 0,
+  currencyId: "",
   allowances: [],
   notes: "",
   password: ""
@@ -161,6 +164,15 @@ export default function NewEmployeePage() {
   const { data: departments = [], isLoading: departmentsLoading } = useEmployeeDepartments()
   const { data: positions = [], isLoading: positionsLoading } = useEmployeePositionsByDepartment(formData.departmentId)
   const { data: managers = [], isLoading: managersLoading } = useEmployeeManagers()
+  const { data: currencies = [], isLoading: currenciesLoading } = useCurrencies(true)
+
+  // Default to the company's default currency once the enabled list loads
+  useEffect(() => {
+    if (!formData.currencyId && currencies.length > 0) {
+      const def = currencies.find((c) => c.isDefault) ?? currencies[0]
+      if (def) setFormData((prev) => ({ ...prev, currencyId: def.id }))
+    }
+  }, [currencies, formData.currencyId])
 
   const totalSteps = 4
   const stepLabels = [
@@ -268,6 +280,7 @@ export default function NewEmployeePage() {
         country: formData.country,
         basicSalary: formData.basicSalary,
         salary: calculateTotalSalary(),
+        currencyId: formData.currencyId || undefined,
         allowances: formData.allowances,
         password: formData.password || undefined,
       }
@@ -636,19 +649,40 @@ export default function NewEmployeePage() {
               <CardDescription>{t("employeesNew.salaryDesc")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              <div className="space-y-2">
-                <Label htmlFor="basicSalary">{t("employeesNew.basicSalary")}</Label>
-                <Input
-                  id="basicSalary"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={formData.basicSalary || ''}
-                  onChange={(e) => handleInputChange('basicSalary', parseFloat(e.target.value) || 0)}
-                  className={errors.basicSalary ? 'border-red-500' : ''}
-                  placeholder={t("employeesNew.basicSalaryPlaceholder")}
-                />
-                {errors.basicSalary && <p className="text-sm text-red-500">{errors.basicSalary}</p>}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="basicSalary">{t("employeesNew.basicSalary")}</Label>
+                  <Input
+                    id="basicSalary"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={formData.basicSalary || ''}
+                    onChange={(e) => handleInputChange('basicSalary', parseFloat(e.target.value) || 0)}
+                    className={errors.basicSalary ? 'border-red-500' : ''}
+                    placeholder={t("employeesNew.basicSalaryPlaceholder")}
+                  />
+                  {errors.basicSalary && <p className="text-sm text-red-500">{errors.basicSalary}</p>}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="currencyId">{t("employeesNew.currency", "Currency")}</Label>
+                  <Select
+                    value={formData.currencyId}
+                    onValueChange={(value) => handleInputChange('currencyId', value)}
+                    disabled={currenciesLoading}
+                  >
+                    <SelectTrigger id="currencyId">
+                      <SelectValue placeholder={t("employeesNew.currencyPlaceholder", "Select currency")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {currencies.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.code} — {c.name} ({c.symbol})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
 
               {/* Allowances */}

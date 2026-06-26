@@ -476,6 +476,7 @@ model User {
   jobType                 JobType?               @default(ONSITE)
   workingHours            Int?                   @default(40)
   currency                String                 @default("USD")
+  currencyId              String?
   basicSalary             Decimal?               @db.Decimal(10, 2)
   salary                  Decimal?               @db.Decimal(10, 2)
   emergencyContactName     String?
@@ -579,13 +580,30 @@ model User {
   subordinates            User[]                 @relation("UserManager")
   position                Position?              @relation(fields: [positionId], references: [id], onDelete: SetNull)
   roleRef                 Role?                  @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  currencyRef             Currency?              @relation(fields: [currencyId], references: [id], onDelete: SetNull)
 
   @@index([departmentId])
   @@index([managerId])
   @@index([positionId])
   @@index([roleId])
   @@index([legalEntityId])
+  @@index([currencyId])
   @@map("users")
+}
+
+/// Per-tenant list of currencies the company can use. Seeded on tenant creation.
+model Currency {
+  id        String   @id @default(uuid())
+  code      String   @unique // ISO 4217, e.g. "USD"
+  name      String // "US Dollar"
+  symbol    String // "$"
+  isEnabled Boolean  @default(false) // selected/available for this company
+  isDefault Boolean  @default(false) // company primary currency
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  users     User[]
+
+  @@map("currencies")
 }
 
 model RefreshToken {

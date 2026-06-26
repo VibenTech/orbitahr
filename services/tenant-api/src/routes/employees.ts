@@ -47,6 +47,7 @@ const validateCreateEmployee = [
     .isIn(['FULL_TIME', 'PART_TIME', 'CONTRACTOR', 'INTERN'])
     .withMessage('Valid employment type is required'),
   body('workingHours').optional().isInt({ min: 1, max: 80 }).withMessage('Working hours must be between 1 and 80'),
+  body('currencyId').optional({ nullable: true, checkFalsy: true }).isUUID().withMessage('currencyId must be a valid UUID'),
   validateRequest
 ];
 
@@ -65,6 +66,7 @@ const validateUpdateEmployee = [
   body('workingHours').optional().isInt({ min: 1, max: 80 }).withMessage('Working hours must be between 1 and 80'),
   body('basicSalary').optional({ nullable: true, checkFalsy: true }).isFloat({ min: 0 }).withMessage('basicSalary must be a non-negative number'),
   body('salary').optional({ nullable: true, checkFalsy: true }).isFloat({ min: 0 }).withMessage('salary must be a non-negative number'),
+  body('currencyId').optional({ nullable: true, checkFalsy: true }).isUUID().withMessage('currencyId must be a valid UUID'),
   body('isActive').optional().isBoolean().withMessage('isActive must be a boolean'),
   body('allowances').optional().isArray().withMessage('Allowances must be an array'),
   body('allowances.*.name').optional().trim().isLength({ min: 1, max: 100 }).withMessage('Allowance name is required and must be less than 100 characters'),

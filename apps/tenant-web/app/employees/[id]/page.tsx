@@ -67,6 +67,7 @@ import Link from "next/link"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
 import { useUser, useInitialize } from "@/lib/stores/auth-store"
 import { useEmployeesRollup, deriveEmployeeOrgStats, useEmployee, useDeleteEmployee, useUpdateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeePositions, useEmployeeManagers } from "@/lib/hooks/use-employees"
+import { useCurrencies } from "@/lib/hooks/use-currencies"
 import { toast } from "sonner"
 import { DetailPageSkeleton, TableSkeleton } from "@/components/ui/skeletons"
 import { apiClient, ApiResponse } from "@/lib/api"
@@ -135,6 +136,7 @@ export default function EmployeeProfilePage() {
   const { data: departments = [] } = useEmployeeDepartments()
   const { data: positions = [], isLoading: positionsLoading } = useEmployeePositionsByDepartment(formData.departmentId)
   const { data: managers = [] } = useEmployeeManagers()
+  const { data: currencies = [] } = useCurrencies(true)
 
   const timelineItems = useMemo(() => {
     if (!employee) return []
@@ -294,6 +296,7 @@ export default function EmployeeProfilePage() {
         country: employee.country || '',
         basicSalary: basicSalary,
         salary: calculatedSalary,
+        currencyId: employee.currencyId || employee.currencyRef?.id || '',
         allowances: allowances,
         notes: employee.notes || '',
         isActive: employee.isActive !== undefined ? employee.isActive : true,
@@ -815,7 +818,31 @@ export default function EmployeeProfilePage() {
 
                     <div className="space-y-6">
                        <DataField label={t('profile.basic_salary')} value={formData.basicSalary} editing={isEditing && canEditSensitive} field="basicSalary" onChange={handleInputChange} type="number" />
-                       
+
+                       <div className="space-y-2">
+                          <Label className="text-xs font-bold uppercase text-muted-foreground tracking-widest">{t('profile.currency', 'Currency')}</Label>
+                          {isEditing && canEditSensitive ? (
+                            <Select value={formData.currencyId || ''} onValueChange={(value) => handleInputChange('currencyId', value)}>
+                              <SelectTrigger>
+                                <SelectValue placeholder={t('profile.select_currency', 'Select currency')} />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {currencies.map((c) => (
+                                  <SelectItem key={c.id} value={c.id}>
+                                    {c.code} — {c.name} ({c.symbol})
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          ) : (
+                            <p className="text-sm font-medium">
+                              {employee.currencyRef
+                                ? `${employee.currencyRef.code} — ${employee.currencyRef.name} (${employee.currencyRef.symbol})`
+                                : (employee.currency || '—')}
+                            </p>
+                          )}
+                       </div>
+
                        <div className="space-y-4">
                           <div className="flex items-center justify-between">
                              <Label className="text-xs font-bold uppercase text-muted-foreground tracking-widest">{t('profile.allowances')}</Label>

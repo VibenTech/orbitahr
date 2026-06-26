@@ -1,11 +1,16 @@
 import { PrismaClient, UserRole } from '@prisma/tenant-client';
 import bcrypt from 'bcryptjs';
 import { AttendanceRulesService } from '../services/attendanceRulesService';
+import { seedCurrencies } from './currencies';
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log('🌱 Starting database seeding...');
+
+  // Seed the company's available currencies (USD enabled + default)
+  await seedCurrencies(prisma);
+  console.log('✅ Currencies seeded');
 
   // Create default attendance rules for the company
   const attendanceRulesService = new AttendanceRulesService();
