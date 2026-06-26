@@ -824,6 +824,26 @@ textarea.force-break {
   overflow: visible !important;
 }
 
+/* Bounded, internally-scrolling variant (e.g. contract template editor):
+   keeps long content from overflowing its box and overlapping siblings. */
+.rich-text-editor.contract-editor {
+  margin-bottom: 0 !important;
+  overflow: hidden !important;
+}
+.rich-text-editor.contract-editor::after {
+  display: none;
+}
+.rich-text-editor.contract-editor .quill {
+  display: flex;
+  flex-direction: column;
+}
+.rich-text-editor.contract-editor .ql-container {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin-bottom: 0 !important;
+}
+
 .rich-text-editor::after {
   content: '';
   display: block;

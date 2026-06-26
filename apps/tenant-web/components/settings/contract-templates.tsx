@@ -15,7 +15,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
-import { FileText, Plus, Edit, Trash2, Save, X, RefreshCw, Clock } from "lucide-react"
+import { FileText, Plus, Edit, Trash2, Save, X, RefreshCw, Clock, Pencil, Eye } from "lucide-react"
 import { useContractTemplates, useCreateContractTemplate, useUpdateContractTemplate, useDeleteContractTemplate } from "@/lib/hooks/use-settings"
 import { toast } from "sonner"
 import { RichTextEditor } from "@/components/ui/rich-text-editor"
@@ -36,6 +36,7 @@ export function ContractTemplates() {
   const { t } = useTranslation()
   const [isSheetOpen, setIsSheetOpen] = useState(false)
   const [editingTemplate, setEditingTemplate] = useState<any>(null)
+  const [showPreview, setShowPreview] = useState(false)
 
   const { data: templates = [], isLoading } = useContractTemplates()
   const createMutation = useCreateContractTemplate()
@@ -61,6 +62,7 @@ export function ContractTemplates() {
       setEditingTemplate(null)
       setFormData({ name: "", content: "", category: DEFAULT_CONTRACT_TYPE })
     }
+    setShowPreview(false)
     setIsSheetOpen(true)
   }
 
@@ -181,18 +183,58 @@ export function ContractTemplates() {
                 </div>
               </div>
 
-              <div className="space-y-2 flex-1 flex flex-col">
-                <Label>{t('settings.contract_templates.label.content')}</Label>
-                <div className="flex-1 min-h-[400px]">
-                  <RichTextEditor
-                    value={formData.content}
-                    onChange={(val) => setFormData(p => ({ ...p, content: val }))}
-                    height="350px"
-                  />
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label>{t('settings.contract_templates.label.content')}</Label>
+                  <div className="inline-flex rounded-md border p-0.5">
+                    <Button
+                      type="button"
+                      variant={showPreview ? "ghost" : "secondary"}
+                      size="sm"
+                      className="h-7 gap-1.5 px-2.5"
+                      onClick={() => setShowPreview(false)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      {t('settings.contract_templates.edit_tab', 'Edit')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={showPreview ? "secondary" : "ghost"}
+                      size="sm"
+                      className="h-7 gap-1.5 px-2.5"
+                      onClick={() => setShowPreview(true)}
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      {t('settings.contract_templates.preview_tab', 'Preview')}
+                    </Button>
+                  </div>
                 </div>
-                <p className="text-[10px] text-muted-foreground mt-12 italic">
+                <p className="text-[10px] text-muted-foreground italic">
                   {t('settings.contract_templates.variables_help')}
                 </p>
+                {showPreview ? (
+                  <div className="h-[380px] overflow-hidden rounded-md border bg-white">
+                    {formData.content.trim() ? (
+                      <iframe
+                        title={t('settings.contract_templates.preview_tab', 'Preview')}
+                        srcDoc={formData.content}
+                        sandbox=""
+                        className="h-full w-full border-0"
+                      />
+                    ) : (
+                      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                        {t('settings.contract_templates.preview_empty', 'Nothing to preview yet — add some content first.')}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <RichTextEditor
+                    className="contract-editor"
+                    value={formData.content}
+                    onChange={(val) => setFormData(p => ({ ...p, content: val }))}
+                    height="380px"
+                  />
+                )}
               </div>
             </div>
 
