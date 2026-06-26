@@ -18,11 +18,8 @@ import {
 import { FileText, Plus, Edit, Trash2, Save, X, RefreshCw, Clock } from "lucide-react"
 import { useContractTemplates, useCreateContractTemplate, useUpdateContractTemplate, useDeleteContractTemplate } from "@/lib/hooks/use-settings"
 import { toast } from "sonner"
-import dynamic from "next/dynamic"
+import { RichTextEditor } from "@/components/ui/rich-text-editor"
 import { useTranslation } from "react-i18next"
-
-const ReactQuill = dynamic(() => import("react-quill"), { ssr: false })
-import "react-quill/dist/quill.snow.css"
 
 // Must match the `type` enum accepted by the tenant-api route validation.
 const CONTRACT_TYPES = [
@@ -187,11 +184,10 @@ export function ContractTemplates() {
               <div className="space-y-2 flex-1 flex flex-col">
                 <Label>{t('settings.contract_templates.label.content')}</Label>
                 <div className="flex-1 min-h-[400px]">
-                  <ReactQuill
-                    theme="snow"
+                  <RichTextEditor
                     value={formData.content}
                     onChange={(val) => setFormData(p => ({ ...p, content: val }))}
-                    className="h-full"
+                    height="350px"
                   />
                 </div>
                 <p className="text-[10px] text-muted-foreground mt-12 italic">

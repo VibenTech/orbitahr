@@ -85,7 +85,7 @@ import {
 import { cn } from "@/lib/utils"
 
 export default function EmployeeProfilePage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const params = useParams()
   const router = useRouter()
   const currentUser = useUser()
@@ -471,7 +471,7 @@ export default function EmployeeProfilePage() {
   if (isLoading) return <DetailPageSkeleton />
   if (error || !employee) return <div className="p-8 text-center text-destructive">{t('profile.load_error')}</div>
 
-  const tenure = employee.hireDate ? calculateTenure(employee.hireDate, t) : 'N/A'
+  const tenure = employee.hireDate ? calculateTenure(employee.hireDate, t, i18n.language) : 'N/A'
 
   return (
     <div className="space-y-6">
@@ -1051,13 +1051,18 @@ function DataField({ label, value, editing, field, onChange, type = "text", erro
   )
 }
 
-function calculateTenure(hireDate: string, t: any) {
+function calculateTenure(hireDate: string, t: any, language?: string) {
   const hire = new Date(hireDate)
   const now = new Date()
   const diffTime = Math.abs(now.getTime() - hire.getTime())
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
   const years = Math.floor(diffDays / 365)
   const months = Math.floor((diffDays % 365) / 30)
-  if (years > 0) return t('profile.tenure_years_months', { years, months }) || `${years} yr${years > 1 ? 's' : ''} ${months} mo${months > 1 ? 's' : ''}`
-  return t('profile.tenure_months', { months }) || `${months} mo${months > 1 ? 's' : ''}`
+  const lang = (language || 'en').split('-')[0]
+  // Plural suffixes for the {{years_plural}}/{{months_plural}} placeholders in the i18n strings.
+  // Years pluralize with "s" in en/fr/es; Spanish months ("mes" → "meses") use "es".
+  const years_plural = years === 1 ? '' : 's'
+  const months_plural = months === 1 ? '' : lang === 'es' ? 'es' : 's'
+  if (years > 0) return t('profile.tenure_years_months', { years, months, years_plural, months_plural })
+  return t('profile.tenure_months', { months, months_plural })
 }
