@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -23,6 +24,17 @@ import { useTranslation } from "react-i18next"
 const ReactQuill = dynamic(() => import("react-quill"), { ssr: false })
 import "react-quill/dist/quill.snow.css"
 
+// Must match the `type` enum accepted by the tenant-api route validation.
+const CONTRACT_TYPES = [
+  { value: "EMPLOYMENT_CONTRACT", label: "Employment Contract" },
+  { value: "OFFER_LETTER", label: "Offer Letter" },
+  { value: "NDA", label: "NDA" },
+  { value: "AMENDMENT", label: "Amendment" },
+  { value: "PROBATION_CONFIRMATION", label: "Probation Confirmation" },
+] as const
+
+const DEFAULT_CONTRACT_TYPE = "EMPLOYMENT_CONTRACT"
+
 export function ContractTemplates() {
   const { t } = useTranslation()
   const [isSheetOpen, setIsSheetOpen] = useState(false)
@@ -36,20 +48,21 @@ export function ContractTemplates() {
   const [formData, setFormData] = useState({
     name: "",
     content: "",
-    category: "employment",
+    category: DEFAULT_CONTRACT_TYPE as string,
   })
 
   const handleOpenSheet = (template?: any) => {
     if (template) {
       setEditingTemplate(template)
+      const type = template.type || template.category
       setFormData({
         name: template.name,
         content: template.body || template.content || "",
-        category: template.type || template.category || "employment",
+        category: CONTRACT_TYPES.some((c) => c.value === type) ? type : DEFAULT_CONTRACT_TYPE,
       })
     } else {
       setEditingTemplate(null)
-      setFormData({ name: "", content: "", category: "employment" })
+      setFormData({ name: "", content: "", category: DEFAULT_CONTRACT_TYPE })
     }
     setIsSheetOpen(true)
   }
@@ -118,7 +131,9 @@ export function ContractTemplates() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className="capitalize">{tpl.type || tpl.category}</Badge>
+                      <Badge variant="outline">
+                        {CONTRACT_TYPES.find((c) => c.value === (tpl.type || tpl.category))?.label || tpl.type || tpl.category}
+                      </Badge>
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       <div className="flex items-center gap-1.5">
@@ -156,7 +171,16 @@ export function ContractTemplates() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="tpl-cat">{t('profile.category')}</Label>
-                  <Input id="tpl-cat" value={formData.category} onChange={(e) => setFormData(p => ({ ...p, category: e.target.value }))} placeholder={t('settings.contract_templates.placeholder.category')} />
+                  <Select value={formData.category} onValueChange={(val) => setFormData(p => ({ ...p, category: val }))}>
+                    <SelectTrigger id="tpl-cat">
+                      <SelectValue placeholder={t('settings.contract_templates.placeholder.category')} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CONTRACT_TYPES.map((type) => (
+                        <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 
