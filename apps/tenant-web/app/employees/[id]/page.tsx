@@ -72,6 +72,9 @@ import {
   ExternalLink,
   KeyRound,
   Copy,
+  Eye,
+  EyeOff,
+  XCircle,
 } from "lucide-react"
 import Link from "next/link"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
@@ -105,6 +108,8 @@ export default function EmployeeProfilePage() {
   const [resetPasswordMode, setResetPasswordMode] = useState<"generate" | "set">("generate")
   const [resetNewPassword, setResetNewPassword] = useState("")
   const [resetConfirmPassword, setResetConfirmPassword] = useState("")
+  const [showResetNewPassword, setShowResetNewPassword] = useState(false)
+  const [showResetConfirmPassword, setShowResetConfirmPassword] = useState(false)
   const [resetPasswordError, setResetPasswordError] = useState("")
   const [isResettingPassword, setIsResettingPassword] = useState(false)
   const [generatedTempPassword, setGeneratedTempPassword] = useState("")
@@ -481,9 +486,17 @@ export default function EmployeeProfilePage() {
     setResetPasswordMode("generate")
     setResetNewPassword("")
     setResetConfirmPassword("")
+    setShowResetNewPassword(false)
+    setShowResetConfirmPassword(false)
     setResetPasswordError("")
     setGeneratedTempPassword("")
   }
+
+  const resetPasswordsMatch = resetNewPassword.length > 0 && resetNewPassword === resetConfirmPassword
+  const resetPasswordsMismatch = resetConfirmPassword.length > 0 && resetNewPassword !== resetConfirmPassword
+  const isResetPasswordSubmitDisabled =
+    isResettingPassword ||
+    (resetPasswordMode === "set" && (resetNewPassword.length < 8 || !resetPasswordsMatch))
 
   const handleResetPassword = async () => {
     if (!employee) return
@@ -1140,27 +1153,59 @@ export default function EmployeeProfilePage() {
                 <>
                   <div className="space-y-2">
                     <Label htmlFor="resetNewPassword">{t('profile.reset_password_new_label')}</Label>
-                    <Input
-                      id="resetNewPassword"
-                      type="password"
-                      required
-                      minLength={8}
-                      value={resetNewPassword}
-                      onChange={(e) => setResetNewPassword(e.target.value)}
-                      disabled={isResettingPassword}
-                    />
+                    <div className="relative">
+                      <Input
+                        id="resetNewPassword"
+                        type={showResetNewPassword ? "text" : "password"}
+                        required
+                        minLength={8}
+                        value={resetNewPassword}
+                        onChange={(e) => setResetNewPassword(e.target.value)}
+                        disabled={isResettingPassword}
+                        className="pr-10"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowResetNewPassword(!showResetNewPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors duration-200 focus:outline-none"
+                        aria-label={showResetNewPassword ? "Hide password" : "Show password"}
+                      >
+                        {showResetNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="resetConfirmPassword">{t('profile.reset_password_confirm_label')}</Label>
-                    <Input
-                      id="resetConfirmPassword"
-                      type="password"
-                      required
-                      minLength={8}
-                      value={resetConfirmPassword}
-                      onChange={(e) => setResetConfirmPassword(e.target.value)}
-                      disabled={isResettingPassword}
-                    />
+                    <div className="relative">
+                      <Input
+                        id="resetConfirmPassword"
+                        type={showResetConfirmPassword ? "text" : "password"}
+                        required
+                        minLength={8}
+                        value={resetConfirmPassword}
+                        onChange={(e) => setResetConfirmPassword(e.target.value)}
+                        disabled={isResettingPassword}
+                        className="pr-10"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowResetConfirmPassword(!showResetConfirmPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors duration-200 focus:outline-none"
+                        aria-label={showResetConfirmPassword ? "Hide password" : "Show password"}
+                      >
+                        {showResetConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    {resetPasswordsMatch && (
+                      <p className="flex items-center gap-1.5 text-sm font-medium text-emerald-600">
+                        <CheckCircle2 className="h-4 w-4" /> {t('profile.reset_password_match')}
+                      </p>
+                    )}
+                    {resetPasswordsMismatch && (
+                      <p className="flex items-center gap-1.5 text-sm font-medium text-destructive">
+                        <XCircle className="h-4 w-4" /> {t('profile.reset_password_mismatch')}
+                      </p>
+                    )}
                   </div>
                 </>
               )}
@@ -1173,7 +1218,7 @@ export default function EmployeeProfilePage() {
                 <Button type="button" variant="outline" onClick={closeResetPasswordModal} disabled={isResettingPassword}>
                   {t('common.cancel')}
                 </Button>
-                <Button type="submit" disabled={isResettingPassword}>
+                <Button type="submit" disabled={isResetPasswordSubmitDisabled}>
                   {isResettingPassword ? (
                     <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
                   ) : (
