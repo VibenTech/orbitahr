@@ -146,6 +146,23 @@ export class AuthController {
     }
   }
 
+  // POST /api/auth/admin-reset-password/:userId (admin/HR)
+  async adminResetPassword(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId } = req.params;
+      const { newPassword } = req.body;
+      const result = await authService.adminResetPassword(userId, newPassword, req.user!.userId, getDb(req));
+      auditService.log(getDb(req), auditService.fromReq(req), 'ADMIN_PASSWORD_RESET', 'Auth', userId).catch((err) => console.warn('[audit] log failed:', err));
+      res.json({
+        success: true,
+        message: result.message,
+        data: result.temporaryPassword ? { temporaryPassword: result.temporaryPassword } : undefined,
+      });
+    } catch (error) {
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to reset password'));
+    }
+  }
+
   // POST /api/auth/verify-token
   async verifyToken(req: Request, res: Response): Promise<void> {
     try {

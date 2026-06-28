@@ -1,5 +1,5 @@
 import { Router, type RequestHandler } from 'express';
-import { body } from 'express-validator';
+import { body, param } from 'express-validator';
 import { checkUserLimit } from '@orbitahr/shared-middleware';
 import { AuthController } from '../controllers/authController';
 import { GuestInviteController } from '../controllers/guestInviteController';
@@ -140,6 +140,28 @@ router.post(
     handleValidationErrors,
   ],
   authController.inviteEmployee,
+);
+
+router.post(
+  '/admin-reset-password/:userId',
+  sensitiveLimiter as unknown as RequestHandler,
+  authenticateToken,
+  requireHR,
+  [
+    param('userId').isUUID().withMessage('Valid user ID is required'),
+    body('newPassword')
+      .optional()
+      .trim()
+      .isLength({
+        min: PASSWORD_POLICY_MIN,
+        max: PASSWORD_POLICY_MAX,
+      })
+      .withMessage(
+        `Password must be ${PASSWORD_POLICY_MIN}–${PASSWORD_POLICY_MAX} characters`,
+      ),
+    handleValidationErrors,
+  ],
+  authController.adminResetPassword,
 );
 
 export default router;

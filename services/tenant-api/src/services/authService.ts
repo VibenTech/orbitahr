@@ -368,6 +368,34 @@ export class AuthService {
     return { message: 'Password updated successfully' };
   }
 
+  // ── Admin-initiated password reset ─────────────────────────────────────────
+
+  async adminResetPassword(
+    targetUserId: string,
+    newPassword: string | undefined,
+    initiatorId: string,
+    db: PrismaClient,
+  ): Promise<{ message: string; temporaryPassword?: string }> {
+    if (targetUserId === initiatorId) {
+      throw new Error('Use the change password option in your own profile instead');
+    }
+
+    const user = await db.user.findUnique({ where: { id: targetUserId }, select: { id: true } });
+    if (!user) throw new Error('Employee not found');
+
+    const generatedPassword = newPassword ? undefined : crypto.randomBytes(16).toString('base64').slice(0, 20);
+    const passwordToSet = newPassword ?? generatedPassword!;
+
+    await db.user.update({
+      where: { id: targetUserId },
+      data: { password: await this.hashPassword(passwordToSet) },
+    });
+    // Force the employee to re-authenticate with the new password on every device.
+    await this.revokeAllUserTokens(targetUserId, db);
+
+    return { message: 'Password reset successfully', temporaryPassword: generatedPassword };
+  }
+
   async verifyToken(token: string, db: PrismaClient): Promise<Omit<JWTPayload, 'permissions'>> {
     const decoded = jwt.verify(token, config.jwtSecret) as JWTPayload;
     const user = await db.user.findUnique({ where: { id: decoded.userId }, select: { isActive: true } });

@@ -545,6 +545,13 @@ class ApiClient {
     return this.request('/api/auth/my-data');
   }
 
+  async adminResetPassword(userId: string, newPassword?: string): Promise<ApiResponse<{ temporaryPassword?: string }>> {
+    return this.request(`/api/auth/admin-reset-password/${userId}`, {
+      method: 'POST',
+      body: JSON.stringify({ newPassword }),
+    });
+  }
+
   async eraseMyData(): Promise<ApiResponse<any>> {
     return this.request('/api/auth/my-data', { method: 'DELETE' });
   }

@@ -20,6 +20,14 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -62,6 +70,8 @@ import {
   Upload,
   Download,
   ExternalLink,
+  KeyRound,
+  Copy,
 } from "lucide-react"
 import Link from "next/link"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
@@ -91,6 +101,13 @@ export default function EmployeeProfilePage() {
   const currentUser = useUser()
   const initializeAuth = useInitialize()
   const [showDeleteModal, setShowDeleteModal] = useState(false)
+  const [showResetPasswordModal, setShowResetPasswordModal] = useState(false)
+  const [resetPasswordMode, setResetPasswordMode] = useState<"generate" | "set">("generate")
+  const [resetNewPassword, setResetNewPassword] = useState("")
+  const [resetConfirmPassword, setResetConfirmPassword] = useState("")
+  const [resetPasswordError, setResetPasswordError] = useState("")
+  const [isResettingPassword, setIsResettingPassword] = useState(false)
+  const [generatedTempPassword, setGeneratedTempPassword] = useState("")
   const [isEditing, setIsEditing] = useState(false)
   const [formData, setFormData] = useState<any>({
     allowances: [],
@@ -459,6 +476,48 @@ export default function EmployeeProfilePage() {
     } catch (error) {}
   }
 
+  const closeResetPasswordModal = () => {
+    setShowResetPasswordModal(false)
+    setResetPasswordMode("generate")
+    setResetNewPassword("")
+    setResetConfirmPassword("")
+    setResetPasswordError("")
+    setGeneratedTempPassword("")
+  }
+
+  const handleResetPassword = async () => {
+    if (!employee) return
+    setResetPasswordError("")
+
+    if (resetPasswordMode === "set" && resetNewPassword !== resetConfirmPassword) {
+      setResetPasswordError(t('profile.reset_password_mismatch'))
+      return
+    }
+
+    setIsResettingPassword(true)
+    try {
+      const res = await apiClient.adminResetPassword(
+        employee.id,
+        resetPasswordMode === "set" ? resetNewPassword : undefined,
+      )
+      if (res.data?.temporaryPassword) {
+        setGeneratedTempPassword(res.data.temporaryPassword)
+      } else {
+        toast.success(t('profile.reset_password_success'))
+        closeResetPasswordModal()
+      }
+    } catch (error) {
+      setResetPasswordError(error instanceof Error ? error.message : t('profile.reset_password_mismatch'))
+    } finally {
+      setIsResettingPassword(false)
+    }
+  }
+
+  const handleCopyTempPassword = async () => {
+    await navigator.clipboard.writeText(generatedTempPassword)
+    toast.success(t('profile.reset_password_copied'))
+  }
+
   const getRoleBadgeColor = (role: string) => {
     switch (role) {
       case 'ADMIN': return 'bg-red-100 text-red-800'
@@ -519,6 +578,11 @@ export default function EmployeeProfilePage() {
                     <Save className="h-4 w-4 mr-2" /> {t('common.save')}
                   </Button>
                 </>
+              )}
+              {isAdminOrHR && !isSelf && !isEditing && (
+                 <Button variant="outline" className="bg-white/10 hover:bg-white/20 border-white/20 text-white font-bold" onClick={() => setShowResetPasswordModal(true)}>
+                   <KeyRound className="h-4 w-4 mr-2" /> {t('profile.reset_password')}
+                 </Button>
               )}
               {isAdminOrHR && !isSelf && (
                  <Button variant="destructive" className="shadow-md" onClick={() => setShowDeleteModal(true)} disabled={isLastAdmin}>
@@ -1026,6 +1090,102 @@ export default function EmployeeProfilePage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={showResetPasswordModal} onOpenChange={(open) => { if (!open) closeResetPasswordModal() }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('profile.reset_password_title')}</DialogTitle>
+            <DialogDescription>{t('profile.reset_password_desc')}</DialogDescription>
+          </DialogHeader>
+
+          {generatedTempPassword ? (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>{t('profile.reset_password_temp_password_label')}</Label>
+                <div className="flex items-center gap-2">
+                  <Input readOnly value={generatedTempPassword} className="font-mono" />
+                  <Button type="button" variant="outline" size="icon" onClick={handleCopyTempPassword}>
+                    <Copy className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button onClick={() => { toast.success(t('profile.reset_password_success')); closeResetPasswordModal() }}>
+                  {t('common.close')}
+                </Button>
+              </DialogFooter>
+            </div>
+          ) : (
+            <form onSubmit={(e) => { e.preventDefault(); handleResetPassword() }} className="space-y-4">
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant={resetPasswordMode === "generate" ? "default" : "outline"}
+                  className="flex-1"
+                  onClick={() => setResetPasswordMode("generate")}
+                >
+                  {t('profile.reset_password_generate')}
+                </Button>
+                <Button
+                  type="button"
+                  variant={resetPasswordMode === "set" ? "default" : "outline"}
+                  className="flex-1"
+                  onClick={() => setResetPasswordMode("set")}
+                >
+                  {t('profile.reset_password_set')}
+                </Button>
+              </div>
+
+              {resetPasswordMode === "set" && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="resetNewPassword">{t('profile.reset_password_new_label')}</Label>
+                    <Input
+                      id="resetNewPassword"
+                      type="password"
+                      required
+                      minLength={8}
+                      value={resetNewPassword}
+                      onChange={(e) => setResetNewPassword(e.target.value)}
+                      disabled={isResettingPassword}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="resetConfirmPassword">{t('profile.reset_password_confirm_label')}</Label>
+                    <Input
+                      id="resetConfirmPassword"
+                      type="password"
+                      required
+                      minLength={8}
+                      value={resetConfirmPassword}
+                      onChange={(e) => setResetConfirmPassword(e.target.value)}
+                      disabled={isResettingPassword}
+                    />
+                  </div>
+                </>
+              )}
+
+              {resetPasswordError && (
+                <p className="text-sm text-destructive">{resetPasswordError}</p>
+              )}
+
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={closeResetPasswordModal} disabled={isResettingPassword}>
+                  {t('common.cancel')}
+                </Button>
+                <Button type="submit" disabled={isResettingPassword}>
+                  {isResettingPassword ? (
+                    <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <KeyRound className="h-4 w-4 mr-2" />
+                  )}
+                  {t('profile.reset_password')}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

@@ -2,7 +2,7 @@ import type { PrismaClient } from '@prisma/tenant-client';
 import type { Request } from 'express';
 
 export type AuditAction =
-  | 'LOGIN' | 'LOGOUT' | 'PASSWORD_RESET_REQUEST' | 'PASSWORD_RESET' | 'INVITE_SENT' | 'INVITE_ACCEPTED'
+  | 'LOGIN' | 'LOGOUT' | 'PASSWORD_RESET_REQUEST' | 'PASSWORD_RESET' | 'ADMIN_PASSWORD_RESET' | 'INVITE_SENT' | 'INVITE_ACCEPTED'
   | 'CREATE' | 'UPDATE' | 'DELETE' | 'DEACTIVATE'
   | 'LEAVE_APPROVE' | 'LEAVE_REJECT' | 'LEAVE_CANCEL'
   | 'PAYROLL_CREATE' | 'PAYROLL_UPDATE' | 'PAYROLL_PROCESS'
