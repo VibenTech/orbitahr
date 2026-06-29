@@ -179,7 +179,7 @@ export function EmployeeDashboard() {
               )}
               <Button variant="ghost" size="sm" asChild>
                 <Link href="/attendance/check-in">
-                  {currentStatus === 'checked_out' ? t('common.view_details') : t('common.full_view')}
+                  {currentStatus === 'checked_out' ? t('attendance.view_details') : t('attendance.full_view')}
                 </Link>
               </Button>
             </div>

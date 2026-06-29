@@ -254,14 +254,13 @@ function SectionHeading({ children, icon }: { children: React.ReactNode; icon?: 
 }
 
 function InfoTile({ icon, label, value }: { icon: React.ReactNode; label: string; value?: string | null }) {
-  if (!value) return null
   return (
     <div className="bg-muted/40 rounded-md px-3 py-2.5 space-y-0.5">
       <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1">
         {icon}
         {label}
       </p>
-      <p className="text-sm font-medium truncate">{value}</p>
+      <p className="text-sm font-medium truncate">{value || '—'}</p>
     </div>
   )
 }
