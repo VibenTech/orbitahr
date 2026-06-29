@@ -18,7 +18,7 @@ type FileCategory = 'avatars' | 'documents' | 'payslips' | 'resumes' | 'logos';
 
 const ALLOWED_MIME_TYPES: Record<FileCategory, string[]> = {
   avatars: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
-  documents: ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  documents: ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/jpeg', 'image/jpg', 'image/png', 'image/webp'],
   payslips: ['application/pdf'],
   resumes: ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
   logos: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],

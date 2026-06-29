@@ -20,7 +20,7 @@ const ALLOWED_MIME: Record<FileCategory, string[]> = {
   avatars:   ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
   documents: ['application/pdf', 'application/msword',
               'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-              'image/jpeg', 'image/png', 'image/webp'],
+              'image/jpeg', 'image/jpg', 'image/png', 'image/webp'],
   payslips:  ['application/pdf'],
   resumes:   ['application/pdf', 'application/msword',
               'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
