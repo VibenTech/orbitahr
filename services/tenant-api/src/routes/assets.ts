@@ -7,7 +7,7 @@
 
 import { Router } from 'express';
 import { query } from 'express-validator';
-import { authenticateToken, requireAdmin, requireHR, requireManagerOrAdmin } from '../middleware/auth';
+import { authenticateToken, requireAdmin, requireHR, requireManagerOrAdmin, requirePermission } from '../middleware/auth';
 import * as assetController from '../controllers/assetController';
 import { looseLimiter } from '../middleware/rateLimiting';
 import { validateRequest } from '../middleware/validation';
@@ -116,7 +116,7 @@ router.get(
  *       200:
  *         description: Asset statistics
  */
-router.get('/stats', requireManagerOrAdmin as any, assetController.getStats);
+router.get('/stats', requirePermission('assets:view') as any, assetController.getStats);
 
 /**
  * @swagger
@@ -182,9 +182,9 @@ router.get('/categories', assetController.getCategories);
  */
 router.get('/:id', assetController.getAsset);
 
-router.post('/', requireHR as any, assetController.createAsset);
-router.put('/:id', requireHR as any, assetController.updateAsset);
-router.delete('/:id', requireAdmin as any, assetController.deleteAsset);
+router.post('/', requirePermission('assets:create') as any, assetController.createAsset);
+router.put('/:id', requirePermission('assets:edit') as any, assetController.updateAsset);
+router.delete('/:id', requirePermission('assets:delete') as any, assetController.deleteAsset);
 
 /**
  * @swagger
@@ -216,7 +216,7 @@ router.delete('/:id', requireAdmin as any, assetController.deleteAsset);
  *       200:
  *         description: Asset assigned
  */
-router.post('/:id/assign', requireManagerOrAdmin as any, assetController.assignAsset);
+router.post('/:id/assign', requirePermission('assets:edit') as any, assetController.assignAsset);
 
 /**
  * @swagger
@@ -236,7 +236,7 @@ router.post('/:id/assign', requireManagerOrAdmin as any, assetController.assignA
  *       200:
  *         description: Asset unassigned
  */
-router.post('/:id/unassign', requireManagerOrAdmin as any, assetController.unassignAsset);
+router.post('/:id/unassign', requirePermission('assets:edit') as any, assetController.unassignAsset);
 
 /**
  * @swagger
@@ -266,6 +266,6 @@ router.post('/:id/unassign', requireManagerOrAdmin as any, assetController.unass
  *       200:
  *         description: History retrieved
  */
-router.get('/:id/history', requireManagerOrAdmin as any, assetController.getAssetHistory);
+router.get('/:id/history', requirePermission('assets:view') as any, assetController.getAssetHistory);
 
 export default router;

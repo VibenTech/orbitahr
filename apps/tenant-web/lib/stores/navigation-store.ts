@@ -1,5 +1,6 @@
 import type { UserRole } from '@/lib/role-utils'
-import { ROLE_NAVIGATION_ITEMS, AUTH_ROUTE_ROLES, toUserRole } from '@/lib/role-utils'
+import { canAccessRoute, toUserRole, getNavigationItemsForRole } from '@/lib/role-utils'
+import { useAuthStore } from './auth-store'
 import {
     BarChart3,
     Briefcase,
@@ -132,16 +133,16 @@ const ICON_MAP: Record<string, any> = {
 
 // Memoized navigation items hook
 export const useNavigationItems = () => {
-  const userRole = useUserRole()
+  const user = useAuthStore((state) => state.user)
+  if (!user) return []
 
-  if (!userRole) return []
+  const role = toUserRole(user.role)
+  const roleItems = getNavigationItemsForRole(role, [], user.permissions)
 
-  const roleItems = ROLE_NAVIGATION_ITEMS[userRole] || []
-
-  const navigationItemsWithIcons = roleItems.map((item) => ({
+  const navigationItemsWithIcons = roleItems.map((item: any) => ({
     ...item,
     icon: ICON_MAP[item.name] || Home,
-    roles: [userRole],
+    roles: [user.role],
   }))
 
   return [BASE_NAVIGATION_ITEM, ...navigationItemsWithIcons]
@@ -151,27 +152,17 @@ export const useNavigationItems = () => {
 const PUBLIC_ROUTES = ["/", "/login", "/signup", "/pricing", "/features", "/about", "/contact"]
 
 // Pure (non-hook) route access check — safe to call outside React render cycles
-export function checkRouteAccess(route: string, role: string | null | undefined): boolean {
-  if (!role) return false
-
-  const canonical = toUserRole(role)
-
-  const allowedRoles = AUTH_ROUTE_ROLES[route]
-  if (allowedRoles) return allowedRoles.includes(canonical)
-
-  for (const [baseRoute, roles] of Object.entries(AUTH_ROUTE_ROLES)) {
-    if (route.startsWith(baseRoute + '/')) return roles.includes(canonical)
-  }
-
-  if (PUBLIC_ROUTES.includes(route)) return true
-
-  return false
+export function checkRouteAccess(
+  route: string,
+  user: { role: string; permissions?: string[] } | null | undefined
+): boolean {
+  return canAccessRoute(user, route)
 }
 
 // Hook that takes route as parameter to avoid function creation in selector
 export const useCanAccessRoute = (route: string) => {
-  const userRole = useUserRole()
-  return checkRouteAccess(route, userRole)
+  const user = useAuthStore((state) => state.user)
+  return checkRouteAccess(route, user)
 }
 export const useDashboardRoute = () => useNavigationStore((state) => {
   const { userRole } = state

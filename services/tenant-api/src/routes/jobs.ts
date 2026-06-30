@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { JobController } from '../controllers/jobController'
-import { authenticateToken, requireAdmin, requireHR } from '../middleware/auth'
+import { authenticateToken, requirePermission } from '../middleware/auth'
 import { validateRequest } from '../middleware/validation'
 import { body, param, query } from 'express-validator'
 
@@ -13,7 +13,7 @@ router.use(authenticateToken)
 // Job CRUD routes
 router.post(
   '/',
-  requireHR,
+  requirePermission('jobs:create'),
   [
     body('title').notEmpty().withMessage('Title is required'),
     body('description').notEmpty().withMessage('Description is required'),
@@ -32,6 +32,7 @@ router.post(
 
 router.get(
   '/',
+  requirePermission('jobs:view'),
   [
     query('status').optional().isIn(['DRAFT', 'PUBLISHED', 'CLOSED', 'CANCELLED']).withMessage('Invalid job status'),
     query('department').optional().isString(),
@@ -43,12 +44,13 @@ router.get(
 )
 
 // Utility routes must be registered before /:id so they are not treated as job IDs.
-router.get('/interviewers/eligible', jobController.getEligibleInterviewers)
-router.get('/stats/overview', jobController.getJobStats)
+router.get('/interviewers/eligible', requirePermission('jobs:view'), jobController.getEligibleInterviewers)
+router.get('/stats/overview', requirePermission('jobs:view'), jobController.getJobStats)
 
 // Collection routes must be registered before /:id so fixed paths are not treated as job IDs.
 router.post(
   '/applications',
+  requirePermission('jobs:edit'),
   [
     body('jobId').isUUID().withMessage('Invalid job ID'),
     body('candidateName').notEmpty().withMessage('Candidate name is required'),
@@ -68,6 +70,7 @@ router.post(
 
 router.put(
   '/applications/:id',
+  requirePermission('jobs:edit'),
   [
     param('id').isUUID().withMessage('Invalid application ID'),
     body('candidateName').optional().notEmpty().withMessage('Candidate name cannot be empty'),
@@ -88,6 +91,7 @@ router.put(
 
 router.post(
   '/interviews',
+  requirePermission('jobs:edit'),
   [
     body('jobId').isUUID().withMessage('Invalid job ID'),
     body('applicationId').isUUID().withMessage('Invalid application ID'),
@@ -110,6 +114,7 @@ router.post(
 
 router.get(
   '/interviews',
+  requirePermission('jobs:view'),
   [
     query('status').optional().isIn(['SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'RESCHEDULED', 'NO_SHOW']).withMessage('Invalid interview status'),
     query('interviewerId').optional().isUUID().withMessage('Invalid interviewer ID'),
@@ -121,6 +126,7 @@ router.get(
 
 router.put(
   '/interviews/:id',
+  requirePermission('jobs:edit'),
   [
     param('id').isUUID().withMessage('Invalid interview ID'),
     body('scheduledDate').optional().isISO8601().withMessage('Valid scheduled date is required'),
@@ -142,6 +148,7 @@ router.put(
 
 router.delete(
   '/interviews/:id',
+  requirePermission('jobs:edit'),
   [
     param('id').isUUID().withMessage('Invalid interview ID'),
   ],
@@ -151,6 +158,7 @@ router.delete(
 
 router.get(
   '/:id',
+  requirePermission('jobs:view'),
   [
     param('id').isUUID().withMessage('Invalid job ID'),
   ],
@@ -160,7 +168,7 @@ router.get(
 
 router.put(
   '/:id',
-  requireHR,
+  requirePermission('jobs:edit'),
   [
     param('id').isUUID().withMessage('Invalid job ID'),
     body('title').optional().notEmpty().withMessage('Title cannot be empty'),
@@ -180,7 +188,7 @@ router.put(
 
 router.delete(
   '/:id',
-  requireAdmin,
+  requirePermission('jobs:delete'),
   [
     param('id').isUUID().withMessage('Invalid job ID'),
   ],
@@ -190,6 +198,7 @@ router.delete(
 
 router.get(
   '/:jobId/applications',
+  requirePermission('jobs:view'),
   [
     param('jobId').isUUID().withMessage('Invalid job ID'),
     query('status').optional().isIn(['APPLIED', 'REVIEWED', 'SHORTLISTED', 'INTERVIEW_SCHEDULED', 'INTERVIEWED', 'OFFERED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN', 'HIRED']).withMessage('Invalid application status'),
@@ -201,6 +210,7 @@ router.get(
 // Offer routes — must come after /applications to avoid route conflicts
 router.get(
   '/applications/:id/offer',
+  requirePermission('jobs:view'),
   [param('id').isUUID().withMessage('Invalid application ID')],
   validateRequest,
   jobController.getOffer
@@ -208,7 +218,7 @@ router.get(
 
 router.post(
   '/applications/:id/offer',
-  requireHR,
+  requirePermission('jobs:edit'),
   [
     param('id').isUUID().withMessage('Invalid application ID'),
     body('salary').isFloat({ min: 0 }).withMessage('Salary must be a positive number'),
@@ -225,7 +235,7 @@ router.post(
 
 router.put(
   '/applications/:id/offer/status',
-  requireHR,
+  requirePermission('jobs:edit'),
   [
     param('id').isUUID().withMessage('Invalid application ID'),
     body('status').isIn(['APPROVED', 'REJECTED', 'ACCEPTED', 'DECLINED']).withMessage('Invalid offer status'),
@@ -238,7 +248,7 @@ router.put(
 // Hire candidate route
 router.post(
   '/applications/:id/hire',
-  requireHR,
+  requirePermission('jobs:edit'),
   [
     param('id').isUUID().withMessage('Invalid application ID'),
     body('joiningDate').isISO8601().withMessage('Valid joining date is required'),

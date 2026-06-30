@@ -50,6 +50,7 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { useEmployeeList, useEmployeeDepartments, useEmployeesRollup, deriveEmployeeOrgStats, useDeleteEmployee } from "@/lib/hooks/use-employees"
 import { getRoleBadgeColor } from "@/lib/role-utils"
 import { TableSkeleton } from "@/components/ui/skeletons"
@@ -59,6 +60,7 @@ import { useTranslation } from "react-i18next"
 export default function EmployeesPage() {
   const { t } = useTranslation()
   const user = useUser()
+  const hasPermission = useHasPermission()
   const [searchTerm, setSearchTerm] = useState("")
   const debouncedSearch = useDebounce(searchTerm, 300)
   const [selectedDepartment, setSelectedDepartment] = useState("all")
@@ -314,12 +316,14 @@ export default function EmployeesPage() {
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <Link href="/employees/new">
-            <Button>
-              <Plus className="mr-2 h-4 w-4" />
-              {t('employees.add_employee', 'Add Employee')}
-            </Button>
-          </Link>
+          {hasPermission('employees:create') && (
+            <Link href="/employees/new">
+              <Button>
+                <Plus className="mr-2 h-4 w-4" />
+                {t('employees.add_employee', 'Add Employee')}
+              </Button>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -499,7 +503,7 @@ export default function EmployeesPage() {
                   ? t('employees.try_adjusting_filters', "Try adjusting your filters to see more results.")
                   : t('employees.get_started_add', "Get started by adding your first employee.")}
               </p>
-              {!searchTerm && selectedDepartment === "all" && selectedRole === "all" && selectedStatus === "all" && (
+              {!searchTerm && selectedDepartment === "all" && selectedRole === "all" && selectedStatus === "all" && hasPermission('employees:create') && (
                 <Link href="/employees/new">
                   <Button>
                     <Plus className="mr-2 h-4 w-4" />
@@ -584,30 +588,32 @@ export default function EmployeesPage() {
                               {t('common.view', 'View')}
                             </Button>
                           </Link>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-destructive hover:text-destructive"
-                            onClick={() => handleDeleteEmployee(employee.id, `${employee.firstName} ${employee.lastName}`)}
-                            disabled={
-                              deleteEmployeeMutation.isPending ||
-                              employee.id === user?.id ||
-                              (employee.role === 'ADMIN' && activeAdminCount <= 1)
-                            }
-                            title={
-                              employee.id === user?.id
-                                ? t('employees.cannot_delete_self', 'You cannot delete your own account')
-                                : employee.role === 'ADMIN' && activeAdminCount <= 1
-                                  ? t('employees.cannot_delete_last_admin', 'Cannot delete the last admin')
-                                  : undefined
-                                }
-                          >
-                            {deleteEmployeeMutation.isPending && employeeToDelete?.id === employee.id ? (
-                              <RefreshCw className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <Trash2 className="h-4 w-4" />
-                            )}
-                          </Button>
+                          {hasPermission('employees:delete') && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-destructive hover:text-destructive"
+                              onClick={() => handleDeleteEmployee(employee.id, `${employee.firstName} ${employee.lastName}`)}
+                              disabled={
+                                deleteEmployeeMutation.isPending ||
+                                employee.id === user?.id ||
+                                (employee.role === 'ADMIN' && activeAdminCount <= 1)
+                              }
+                              title={
+                                employee.id === user?.id
+                                  ? t('employees.cannot_delete_self', 'You cannot delete your own account')
+                                  : employee.role === 'ADMIN' && activeAdminCount <= 1
+                                    ? t('employees.cannot_delete_last_admin', 'Cannot delete the last admin')
+                                    : undefined
+                                  }
+                            >
+                              {deleteEmployeeMutation.isPending && employeeToDelete?.id === employee.id ? (
+                                <RefreshCw className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-3.5 w-3.5" />
+                              )}
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>

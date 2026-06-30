@@ -40,6 +40,7 @@ import {
 } from "lucide-react"
 import { useAssets, useAssetStats, useDeleteAsset, useUnassignAsset } from "@/lib/hooks/use-assets"
 import { useAuthStore } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { CreateEditAssetModal } from "./components/CreateEditAssetModal"
 import { AssignAssetModal } from "./components/AssignAssetModal"
 import { AssetBarcodeModal } from "./components/AssetBarcodeModal"
@@ -75,9 +76,14 @@ const CONDITION_COLORS: Record<string, string> = {
 export default function AssetsPage() {
   const { t } = useTranslation()
   const { user } = useAuthStore()
-  const role = user?.role ?? 'EMPLOYEE'
-  const isAdminOrHR = role === 'ADMIN' || role === 'HR'
-  const canManage = role === 'ADMIN' || role === 'HR' || role === 'MANAGER'
+  const hasPermission = useHasPermission()
+  
+  const canCreate = hasPermission('assets:create')
+  const canEdit = hasPermission('assets:edit')
+  const canDelete = hasPermission('assets:delete')
+  
+  const isAdminOrHR = canCreate || canEdit
+  const canManage = canEdit
 
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 300)
@@ -118,7 +124,7 @@ export default function AssetsPage() {
             {isAdminOrHR ? t("assets.subtitleManage") : t("assets.subtitleView")}
           </p>
         </div>
-        {isAdminOrHR && (
+        {canCreate && (
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4 mr-2" />
             {t("assets.newAsset")}
@@ -279,21 +285,27 @@ export default function AssetsPage() {
                                       {t("assets.unassign")}
                                     </DropdownMenuItem>
                                   )}
-                                  {isAdminOrHR && (
+                                  {(canEdit || canDelete) && (
                                     <>
-                                      <DropdownMenuItem onClick={() => setEditAsset(asset)}>
-                                        <Pencil className="h-4 w-4 mr-2" />
-                                        {t("assets.edit")}
-                                      </DropdownMenuItem>
-                                      <DropdownMenuSeparator />
-                                      <DropdownMenuItem
-                                        variant="destructive"
-                                        onClick={() => setDeleteId(asset.id)}
-                                        disabled={!!asset.assignedToId}
-                                      >
-                                        <Trash2 className="h-4 w-4 mr-2" />
-                                        {t("common.delete")}
-                                      </DropdownMenuItem>
+                                      {canEdit && (
+                                        <DropdownMenuItem onClick={() => setEditAsset(asset)}>
+                                          <Pencil className="h-4 w-4 mr-2" />
+                                          {t("assets.edit")}
+                                        </DropdownMenuItem>
+                                      )}
+                                      {canDelete && (
+                                        <>
+                                          <DropdownMenuSeparator />
+                                          <DropdownMenuItem
+                                            variant="destructive"
+                                            onClick={() => setDeleteId(asset.id)}
+                                            disabled={!!asset.assignedToId}
+                                          >
+                                            <Trash2 className="h-4 w-4 mr-2" />
+                                            {t("common.delete")}
+                                          </DropdownMenuItem>
+                                        </>
+                                      )}
                                     </>
                                   )}
                                 </>

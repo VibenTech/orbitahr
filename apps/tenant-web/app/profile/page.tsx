@@ -301,7 +301,7 @@ export default function EmployeeProfilePage() {
     }
     const updates: Partial<SelfServiceForm> = {}
     for (const k of keys[section] ?? []) {
-      if (form[k] !== (profile[k as keyof typeof profile] || "")) updates[k] = form[k]
+      if (form[k] !== (((profile as any)[k]) || "")) updates[k] = form[k]
     }
     updateMutation.mutate(updates)
   }

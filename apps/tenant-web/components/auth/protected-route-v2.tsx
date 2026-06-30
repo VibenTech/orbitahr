@@ -24,7 +24,7 @@ export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) 
   // Use the auth store's user role directly so we don't depend on the navigation
   // store's userRole (which is set asynchronously and may still be null when this
   // component first renders, causing a spurious redirect to /dashboard).
-  const canAccessRoute = checkRouteAccess(pathname, user?.role)
+  const canAccessRoute = checkRouteAccess(pathname, user)
 
   useEffect(() => {
     if (!isInitialized) return

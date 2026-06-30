@@ -2,7 +2,6 @@
 
 import { useUser, useIsInitialized } from "@/lib/stores/auth-store"
 import { AdminPayrollPanel } from "@/components/payroll/admin-payroll-panel"
-import { HRPayrollPanel } from "@/components/payroll/hr-payroll-panel"
 import { ManagerPayrollPanel } from "@/components/payroll/manager-payroll-panel"
 import { EmployeePayrollPanel } from "@/components/payroll/employee-payroll-panel"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -10,11 +9,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { AlertTriangle, Banknote } from "lucide-react"
 import { ListPageSkeleton } from "@/components/ui/skeletons"
 import { useTranslation } from "react-i18next"
+import { useHasPermission } from "@/components/auth/permission-guard"
 
 export default function PayrollPage() {
   const { t } = useTranslation()
   const user = useUser()
   const isInitialized = useIsInitialized()
+  const hasPermission = useHasPermission()
 
   if (!isInitialized) return <ListPageSkeleton statCount={4} rows={6} cols={5} />
 
@@ -32,33 +33,39 @@ export default function PayrollPage() {
   }
 
   const renderPayrollPanel = () => {
-    switch (user.role) {
-      case 'ADMIN':
-        return <AdminPayrollPanel />
-      case 'HR':
-        return <HRPayrollPanel />
-      case 'MANAGER':
-        return <ManagerPayrollPanel />
-      case 'EMPLOYEE':
-        return <EmployeePayrollPanel />
-      default:
-        return (
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('common.access_denied')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Alert>
-                <AlertTriangle className="h-4 w-4" />
-                <AlertDescription>
-                  {t('payroll.no_permission')}
-                </AlertDescription>
-              </Alert>
-            </CardContent>
-          </Card>
-        )
+    // Admins and users with payroll write permissions see the admin management console
+    if (user.role === "ADMIN" || hasPermission("payroll:create") || hasPermission("payroll:edit") || hasPermission("payroll:delete")) {
+      return <AdminPayrollPanel />
+    } 
+    // Managers with view_team permission see department reports
+    else if (hasPermission("payroll:view_team")) {
+      return <ManagerPayrollPanel />
+    } 
+    // Employees see their own payslips
+    else if (hasPermission("payroll:view_own")) {
+      return <EmployeePayrollPanel />
+    } 
+    // Deny access otherwise
+    else {
+      return (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('common.access_denied')}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Alert>
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription>
+                {t('payroll.no_permission')}
+              </AlertDescription>
+            </Alert>
+          </CardContent>
+        </Card>
+      )
     }
   }
+
+  const showDeleteWarning = user.role === "ADMIN" || hasPermission("payroll:create") || hasPermission("payroll:edit") || hasPermission("payroll:delete")
 
   return (
     <div className="space-y-6 pt-2 pb-12">
@@ -71,7 +78,7 @@ export default function PayrollPage() {
           <p className="text-sm text-muted-foreground mt-0.5">
             {t('payroll.subtitle')}
           </p>
-          {(user.role === "ADMIN" || user.role === "HR") && (
+          {showDeleteWarning && (
             <p className="mt-2 text-sm text-muted-foreground max-w-xl">
               {t('payroll.delete_warning')}
             </p>

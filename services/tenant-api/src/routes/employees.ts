@@ -2,7 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import multer from 'multer';
 import { checkUserLimit } from '@orbitahr/shared-middleware';
 import { EmployeeController } from '../controllers/employeeController';
-import { authenticateToken, requireAdmin, requireHR, requireRole, requireSelfOrManagerAccess } from '../middleware/auth';
+import { authenticateToken, requireAdmin, requireHR, requirePermission, requireRole, requireSelfOrManagerAccess } from '../middleware/auth';
 import { UserRole } from '../types';
 import { body, param, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
@@ -85,7 +85,7 @@ const upload = multer({
 router.post(
   '/import',
   authenticateToken,
-  requireHR as any,
+  requirePermission('employees:create') as any,
   upload.single('file'),
   employeeController.importEmployees,
 );
@@ -260,7 +260,7 @@ const validateEmployeeId = [
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
-router.post('/', authenticateToken, requireHR, blockCreatingAdminEmployee, enforceSeatLimit, validateCreateEmployee, employeeController.createEmployee);
+router.post('/', authenticateToken, requirePermission('employees:create'), blockCreatingAdminEmployee, enforceSeatLimit, validateCreateEmployee, employeeController.createEmployee);
 
 /**
  * @swagger
@@ -334,7 +334,7 @@ router.post('/', authenticateToken, requireHR, blockCreatingAdminEmployee, enfor
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
-router.get('/', authenticateToken, employeeController.getEmployees);
+router.get('/', authenticateToken, requirePermission('employees:view'), employeeController.getEmployees);
 
 /**
  * @swagger
@@ -430,7 +430,7 @@ router.get('/departments', authenticateToken, employeeController.getDepartments)
  *               $ref: '#/components/schemas/Error'
  */
 router.get('/managers', authenticateToken, employeeController.getManagers);
-router.get('/export', authenticateToken, requireHR, employeeController.exportEmployees);
+router.get('/export', authenticateToken, requirePermission('employees:view'), employeeController.exportEmployees);
 
 /**
  * @swagger
@@ -637,7 +637,7 @@ router.get('/:id', authenticateToken, requireSelfOrManagerAccess, validateEmploy
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
-router.put('/:id', authenticateToken, requireHR, validateEmployeeId, validateUpdateEmployee, blockEditingAdminEmployee, blockAdminRoleChange, employeeController.updateEmployee);
+router.put('/:id', authenticateToken, requirePermission('employees:edit'), validateEmployeeId, validateUpdateEmployee, blockEditingAdminEmployee, blockAdminRoleChange, employeeController.updateEmployee);
 
 /**
  * @swagger
@@ -687,7 +687,7 @@ router.put('/:id', authenticateToken, requireHR, validateEmployeeId, validateUpd
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
-router.delete('/:id', authenticateToken, requireHR, validateEmployeeId, blockDeletingAdminEmployee, employeeController.deleteEmployee);
+router.delete('/:id', authenticateToken, requirePermission('employees:delete'), validateEmployeeId, blockDeletingAdminEmployee, employeeController.deleteEmployee);
 
 // ── Salary Allowances ────────────────────────────────────────────────────────
 
@@ -709,10 +709,10 @@ const validateAllowanceUpdate = [
   validateRequest,
 ];
 
-router.get('/:id/allowances', authenticateToken, requireHR, validateEmployeeId, employeeController.getAllowances);
-router.post('/:id/allowances', authenticateToken, requireHR, validateEmployeeId, validateAllowanceBody, employeeController.addAllowance);
-router.put('/:id/allowances/:allowanceId', authenticateToken, requireHR, validateEmployeeId, validateAllowanceId, validateAllowanceUpdate, employeeController.updateAllowance);
-router.delete('/:id/allowances/:allowanceId', authenticateToken, requireHR, validateEmployeeId, validateAllowanceId, employeeController.deleteAllowance);
+router.get('/:id/allowances', authenticateToken, requirePermission('employees:view'), validateEmployeeId, employeeController.getAllowances);
+router.post('/:id/allowances', authenticateToken, requirePermission('employees:edit'), validateEmployeeId, validateAllowanceBody, employeeController.addAllowance);
+router.put('/:id/allowances/:allowanceId', authenticateToken, requirePermission('employees:edit'), validateEmployeeId, validateAllowanceId, validateAllowanceUpdate, employeeController.updateAllowance);
+router.delete('/:id/allowances/:allowanceId', authenticateToken, requirePermission('employees:edit'), validateEmployeeId, validateAllowanceId, employeeController.deleteAllowance);
 
 // ── Bulk operations ──────────────────────────────────────────────────────────
 

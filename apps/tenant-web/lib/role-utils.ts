@@ -92,93 +92,134 @@ export function hasPermission(userPermissions: string[], permission: string): bo
   return userPermissions.includes(permission)
 }
 
-// Filter navigation items for a given role down to those allowed by active feature flags.
-// Pass features=null (not yet loaded) to return all role items unfiltered.
-export function getNavigationItemsForRole(
-  role: UserRole,
-  features: string[] | null,
-): Array<{ name: string; href: string }> {
-  const items = ROLE_NAVIGATION_ITEMS[role] ?? []
-  if (features === null) return items
-  if (role === "ADMIN") return items
-  return items.filter((item) => {
-    const required = NAV_FEATURE_REQUIREMENTS[item.name]
-    return !required || features.includes(required)
-  })
+export interface NavigationItem {
+  name: string
+  href: string
+  permissions: string[]
 }
 
-/** Single source of truth for pathname → allowed roles (also used by navigation-store `checkRouteAccess`). */
-export const AUTH_ROUTE_ROLES: Record<string, UserRole[]> = {
-  "/dashboard": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/dashboard/admin": ["ADMIN"],
-  "/dashboard/manager": ["MANAGER"],
-  "/dashboard/hr": ["HR"],
-  "/dashboard/employee": ["EMPLOYEE"],
-  "/dashboard/employee/my-attendance": ["EMPLOYEE"], // redirects to /attendance
-  "/dashboard/employee/profile": ["EMPLOYEE"],
-  "/employees": ["ADMIN", "HR"],
-  "/attendance": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
-  "/leave": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
-  "/payroll": ["ADMIN", "HR", "EMPLOYEE", "MANAGER"],
-  "/jobs": ["ADMIN", "HR"],
-  "/my-interviews": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
-  "/jobs/api-tester": ["ADMIN"],
-  "/settings": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/profile": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/team": ["MANAGER", "ADMIN", "HR"],
-  "/projects": ["ADMIN", "MANAGER", "EMPLOYEE"],
-  "/timesheet": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/assets": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/communication": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/analytics": ["ADMIN", "HR"],
-  "/performance-reviews": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/pulse": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/succession": ["ADMIN", "HR"],
-  "/workforce": ["ADMIN", "HR", "MANAGER"],
-  "/shifts": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/org-chart": ["ADMIN", "MANAGER", "HR"],
-  "/documents": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/announcements": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/notifications": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/audit-logs": ["ADMIN", "HR"],
-  "/disciplinary": ["ADMIN", "HR"],
-  "/compliance": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
-  "/offboarding": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
-  "/onboarding": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
-  "/recognition": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
-  "/benefits": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
-  "/wellness": ["ADMIN", "HR", "MANAGER", "EMPLOYEE"],
-  "/expenses": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/overtime-approval": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/leave-encashment": ["ADMIN", "MANAGER", "HR", "EMPLOYEE"],
-  "/dev-test": ["ADMIN", "EMPLOYEE"],
-}
+// All navigation items and their required permissions
+export const NAVIGATION_ITEMS: NavigationItem[] = [
+  { name: "Dashboard", href: "/dashboard", permissions: [] }, // accessible to all authenticated
+  { name: "Dev Test", href: "/dev-test", permissions: ["manage_admin_users"] },
+  { name: "Jobs API test", href: "/jobs/api-tester", permissions: ["manage_admin_users"] },
+  { name: "Employees", href: "/employees", permissions: ["employees:view"] },
+  { name: "Team", href: "/team", permissions: ["team:view"] },
+  { name: "Attendance", href: "/attendance", permissions: ["attendance:view_own", "attendance:view_team", "attendance:view_all"] },
+  { name: "Leave Management", href: "/leave", permissions: ["leave:view_own", "leave:view_team", "leave:view_all"] },
+  { name: "Overtime Approval", href: "/overtime-approval", permissions: ["leave:approve", "attendance:approve"] },
+  { name: "Payroll", href: "/payroll", permissions: ["payroll:view_own", "payroll:view_team", "payroll:view_all"] },
+  { name: "My Payroll", href: "/payroll", permissions: ["payroll:view_own"] },
+  { name: "Expenses", href: "/expenses", permissions: ["payroll:view_own", "payroll:view_team", "payroll:view_all"] },
+  { name: "Leave Encashment", href: "/leave-encashment", permissions: ["leave:view_own", "leave:view_team", "leave:view_all"] },
+  { name: "Analytics", href: "/analytics", permissions: ["employees:view"] },
+  { name: "Compliance", href: "/compliance", permissions: ["employees:view"] },
+  { name: "Succession", href: "/succession", permissions: ["employees:view"] },
+  { name: "Workforce Planning", href: "/workforce", permissions: ["employees:view"] },
+  { name: "Performance reviews", href: "/performance-reviews", permissions: ["employees:view"] },
+  { name: "Org chart", href: "/org-chart", permissions: ["team:view"] },
+  { name: "My documents", href: "/documents", permissions: [] },
+  { name: "Jobs", href: "/jobs", permissions: ["jobs:view"] },
+  { name: "My Interviews", href: "/my-interviews", permissions: ["jobs:view"] },
+  { name: "Projects", href: "/projects", permissions: ["projects:view"] },
+  { name: "Timesheet", href: "/timesheet", permissions: ["attendance:view_own", "attendance:view_team", "attendance:view_all"] },
+  { name: "Schedules", href: "/shifts", permissions: ["attendance:view_own", "attendance:view_team", "attendance:view_all"] },
+  { name: "My schedule", href: "/shifts", permissions: ["attendance:view_own"] },
+  { name: "Assets", href: "/assets", permissions: ["assets:view"] },
+  { name: "Communication", href: "/communication", permissions: ["team:view"] },
+  { name: "Announcements", href: "/announcements", permissions: ["team:view"] },
+  { name: "Team pulse", href: "/pulse", permissions: ["team:view"] },
+  { name: "Recognition", href: "/recognition", permissions: ["team:view"] },
+  { name: "Disciplinary", href: "/disciplinary", permissions: ["employees:view"] },
+  { name: "Offboarding", href: "/offboarding", permissions: ["employees:view"] },
+  { name: "Onboarding", href: "/onboarding", permissions: ["employees:view"] },
+  { name: "Benefits", href: "/benefits", permissions: ["employees:view"] },
+  { name: "Wellness", href: "/wellness", permissions: ["team:view"] },
+  { name: "Notifications", href: "/notifications", permissions: [] },
+  { name: "Audit Log", href: "/audit-logs", permissions: ["manage_admin_users"] },
+  { name: "Settings", href: "/settings", permissions: ["settings:manage"] }
+];
 
-export function canAccessRoute(userRole: string, route: string): boolean {
-  const routePermissions = AUTH_ROUTE_ROLES
-  const role = toUserRole(userRole)
+// Single source of truth for pathname → required permissions
+export const AUTH_ROUTE_PERMISSIONS: Record<string, string[]> = {
+  "/employees": ["employees:view"],
+  "/attendance": ["attendance:view_own", "attendance:view_team", "attendance:view_all"],
+  "/leave": ["leave:view_own", "leave:view_team", "leave:view_all"],
+  "/payroll": ["payroll:view_own", "payroll:view_team", "payroll:view_all"],
+  "/jobs": ["jobs:view"],
+  "/assets": ["assets:view"],
+  "/projects": ["projects:view"],
+  "/overtime-approval": ["leave:approve", "attendance:approve"],
+  "/leave-encashment": ["leave:view_own", "leave:view_team", "leave:view_all"],
+  "/shifts": ["attendance:view_own", "attendance:view_team", "attendance:view_all"],
+  "/settings": ["settings:manage"],
+  "/team": ["team:view"],
+  "/compliance": ["employees:view"],
+  "/succession": ["employees:view"],
+  "/workforce": ["employees:view"],
+  "/performance-reviews": ["employees:view"],
+  "/org-chart": ["team:view"],
+  "/disciplinary": ["employees:view"],
+  "/offboarding": ["employees:view"],
+  "/onboarding": ["employees:view"],
+  "/benefits": ["employees:view"],
+  "/wellness": ["team:view"],
+  "/communication": ["team:view"],
+  "/announcements": ["team:view"],
+  "/pulse": ["team:view"],
+  "/recognition": ["team:view"],
+  "/audit-logs": ["manage_admin_users"],
+  "/dev-test": ["manage_admin_users"],
+  "/jobs/api-tester": ["manage_admin_users"],
+};
 
-  // Check exact route match first
-  const allowedRoles = routePermissions[route]
-  if (allowedRoles) {
-    return allowedRoles.includes(role)
+export function canAccessRoute(
+  user: { role: string; permissions?: string[] } | string | null | undefined, 
+  route: string
+): boolean {
+  if (!user) return false;
+  
+  // Backwards compatibility for string roles passed directly
+  let roleStr = "";
+  let userPerms: string[] = [];
+  
+  if (typeof user === "string") {
+    roleStr = user;
+    roleStr = toUserRole(roleStr);
+    userPerms = ROLE_PERMISSIONS[roleStr as UserRole] ?? [];
+  } else {
+    roleStr = toUserRole(user.role);
+    userPerms = user.permissions ?? [];
   }
 
-  // Check if route starts with any allowed parent route (for dynamic routes)
-  for (const [baseRoute, roles] of Object.entries(routePermissions)) {
+  if (roleStr === "ADMIN") return true;
+
+  // Check exact route match first
+  const allowedPerms = AUTH_ROUTE_PERMISSIONS[route];
+  if (allowedPerms) {
+    return allowedPerms.some(p => userPerms.includes(p));
+  }
+
+  // Check if route starts with any allowed parent route
+  for (const [baseRoute, perms] of Object.entries(AUTH_ROUTE_PERMISSIONS)) {
     if (route.startsWith(baseRoute + "/")) {
-      return roles.includes(role)
+      return perms.some(p => userPerms.includes(p));
     }
   }
 
-  // For public routes that don't require authentication
-  const publicRoutes = ["/", "/login", "/signup", "/pricing", "/features", "/about", "/contact"]
+  // For public routes
+  const publicRoutes = ["/", "/login", "/signup", "/pricing", "/features", "/about", "/contact"];
   if (publicRoutes.includes(route)) {
-    return true
+    return true;
   }
 
-  // All other routes require authentication and proper role
-  return false
+  // Fallback for general login routes (profile, dashboard, notifications)
+  const loginOnlyRoutes = ["/dashboard", "/profile", "/settings", "/notifications", "/documents", "/communication"];
+  if (loginOnlyRoutes.some(r => route === r || route.startsWith(r + "/"))) {
+    return true;
+  }
+
+  return false;
 }
 
 // Maps a nav item name to the feature flag that must be enabled for it to appear.
@@ -201,145 +242,26 @@ export const NAV_FEATURE_REQUIREMENTS: Record<string, string> = {
   'Performance reviews': 'performance',
 }
 
-// Navigation items for each role
-export const ROLE_NAVIGATION_ITEMS: Record<UserRole, Array<{
-  name: string
-  href: string
-  icon?: any
-}> > = {
-  ADMIN: [
-    { name: "Dashboard", href: "/dashboard" },
-    { name: "Dev Test", href: "/dev-test" },
-    { name: "Jobs API test", href: "/jobs/api-tester" },
-    { name: "Employees", href: "/employees" },
-    { name: "Team", href: "/team" },
-    { name: "Attendance", href: "/attendance" },
-    { name: "Leave Management", href: "/leave" },
-    { name: "Overtime Approval", href: "/overtime-approval" },
-    { name: "Payroll", href: "/payroll" },
-    { name: "Expenses", href: "/expenses" },
-    { name: "Leave Encashment", href: "/leave-encashment" },
-    { name: "Analytics", href: "/analytics" },
-    { name: "Compliance", href: "/compliance" },
-    { name: "Succession", href: "/succession" },
-    { name: "Workforce Planning", href: "/workforce" },
-    { name: "Performance reviews", href: "/performance-reviews" },
-    { name: "Org chart", href: "/org-chart" },
-    { name: "My documents", href: "/documents" },
-    { name: "Jobs", href: "/jobs" },
-    { name: "My Interviews", href: "/my-interviews" },
-    { name: "Projects", href: "/projects" },
-    { name: "Timesheet", href: "/timesheet" },
-    { name: "Schedules", href: "/shifts" },
-    { name: "Assets", href: "/assets" },
-    { name: "Communication", href: "/communication" },
-    { name: "Announcements", href: "/announcements" },
-    { name: "Team pulse", href: "/pulse" },
-    { name: "Recognition", href: "/recognition" },
-    { name: "Disciplinary", href: "/disciplinary" },
-    { name: "Offboarding", href: "/offboarding" },
-    { name: "Onboarding", href: "/onboarding" },
-    { name: "Benefits", href: "/benefits" },
-    { name: "Wellness", href: "/wellness" },
-    { name: "Notifications", href: "/notifications" },
-    { name: "Audit Log", href: "/audit-logs" },
-    { name: "Settings", href: "/settings" }
-  ],
-  MANAGER: [
-    { name: "Dashboard", href: "/dashboard" },
-    { name: "Team", href: "/team" },
-    { name: "Attendance", href: "/attendance" },
-    { name: "Leave Management", href: "/leave" },
-    { name: "Overtime Approval", href: "/overtime-approval" },
-    { name: "My Payroll", href: "/payroll" },
-    { name: "Expenses", href: "/expenses" },
-    { name: "Compliance", href: "/compliance" },
-    { name: "Leave Encashment", href: "/leave-encashment" },
-    { name: "My Interviews", href: "/my-interviews" },
-    { name: "Performance reviews", href: "/performance-reviews" },
-    { name: "Org chart", href: "/org-chart" },
-    { name: "Workforce Planning", href: "/workforce" },
-    { name: "My documents", href: "/documents" },
-    { name: "Projects", href: "/projects" },
-    { name: "Timesheet", href: "/timesheet" },
-    { name: "My schedule", href: "/shifts" },
-    { name: "Assets", href: "/assets" },
-    { name: "Communication", href: "/communication" },
-    { name: "Announcements", href: "/announcements" },
-    { name: "Team pulse", href: "/pulse" },
-    { name: "Recognition", href: "/recognition" },
-    { name: "Benefits", href: "/benefits" },
-    { name: "Wellness", href: "/wellness" },
-    { name: "Offboarding", href: "/offboarding" },
-    { name: "Onboarding", href: "/onboarding" },
-    { name: "Notifications", href: "/notifications" },
-    { name: "Profile", href: "/profile" },
-    { name: "Settings", href: "/settings" },
-  ],
-  HR: [
-    { name: "Dashboard", href: "/dashboard" },
-    { name: "Employees", href: "/employees" },
-    { name: "Team", href: "/team" },
-    { name: "Attendance", href: "/attendance" },
-    { name: "Leave Management", href: "/leave" },
-    { name: "Overtime Approval", href: "/overtime-approval" },
-    { name: "Payroll", href: "/payroll" },
-    { name: "Expenses", href: "/expenses" },
-    { name: "Leave Encashment", href: "/leave-encashment" },
-    { name: "Analytics", href: "/analytics" },
-    { name: "Compliance", href: "/compliance" },
-    { name: "Succession", href: "/succession" },
-    { name: "Workforce Planning", href: "/workforce" },
-    { name: "Performance reviews", href: "/performance-reviews" },
-    { name: "Org chart", href: "/org-chart" },
-    { name: "My documents", href: "/documents" },
-    { name: "Jobs", href: "/jobs" },
-    { name: "My Interviews", href: "/my-interviews" },
-    { name: "Projects", href: "/projects" },
-    { name: "Assets", href: "/assets" },
-    { name: "Timesheet", href: "/timesheet" },
-    { name: "Schedules", href: "/shifts" },
-    { name: "Communication", href: "/communication" },
-    { name: "Announcements", href: "/announcements" },
-    { name: "Team pulse", href: "/pulse" },
-    { name: "Recognition", href: "/recognition" },
-    { name: "Disciplinary", href: "/disciplinary" },
-    { name: "Offboarding", href: "/offboarding" },
-    { name: "Onboarding", href: "/onboarding" },
-    { name: "Benefits", href: "/benefits" },
-    { name: "Wellness", href: "/wellness" },
-    { name: "Notifications", href: "/notifications" },
-    { name: "Audit Log", href: "/audit-logs" },
-    { name: "Profile", href: "/profile" },
-    { name: "Settings", href: "/settings" },
-  ],
-  EMPLOYEE: [
-    { name: "Dashboard", href: "/dashboard" },
-    { name: "Dev Test", href: "/dev-test" },
-    { name: "My Attendance", href: "/attendance" },
-    { name: "Leave Management", href: "/leave" },
-    { name: "Overtime Approval", href: "/overtime-approval" },
-    { name: "My Payroll", href: "/payroll" },
-    { name: "Expenses", href: "/expenses" },
-    { name: "Compliance", href: "/compliance" },
-    { name: "Leave Encashment", href: "/leave-encashment" },
-    { name: "My Interviews", href: "/my-interviews" },
-    { name: "Performance reviews", href: "/performance-reviews" },
-    { name: "My documents", href: "/documents" },
-    { name: "Projects", href: "/projects" },
-    { name: "Timesheet", href: "/timesheet" },
-    { name: "My schedule", href: "/shifts" },
-    { name: "Assets", href: "/assets" },
-    { name: "Communication", href: "/communication" },
-    { name: "Announcements", href: "/announcements" },
-    { name: "Team pulse", href: "/pulse" },
-    { name: "Recognition", href: "/recognition" },
-    { name: "Benefits", href: "/benefits" },
-    { name: "Wellness", href: "/wellness" },
-    { name: "Offboarding", href: "/offboarding" },
-    { name: "Onboarding", href: "/onboarding" },
-    { name: "Notifications", href: "/notifications" },
-    { name: "Profile", href: "/profile" },
-    { name: "Settings", href: "/settings" }
-  ]
+// Filter navigation items for a user's permissions, feature flags, and role.
+export function getNavigationItemsForRole(
+  role: UserRole,
+  features: string[] | null,
+  userPermissions?: string[],
+): Array<{ name: string; href: string }> {
+  const perms = userPermissions ?? ROLE_PERMISSIONS[role] ?? [];
+  
+  return NAVIGATION_ITEMS.filter((item) => {
+    // 1. Feature flag check
+    const required = NAV_FEATURE_REQUIREMENTS[item.name];
+    if (required && features && !features.includes(required)) {
+      return false;
+    }
+
+    // Admin has access to all items
+    if (role === "ADMIN") return true;
+
+    // 2. Check permission mapping
+    if (item.permissions.length === 0) return true; // accessible to all authenticated users
+    return item.permissions.some(p => perms.includes(p));
+  });
 }

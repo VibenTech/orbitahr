@@ -87,7 +87,7 @@ interface PermissionMatrixProps {
   disabled?: boolean
 }
 
-function PermissionMatrix({ allPermissions, selectedIds, inheritedIds, onChange, disabled }: PermissionMatrixProps) {
+export function PermissionMatrix({ allPermissions, selectedIds, inheritedIds, onChange, disabled }: PermissionMatrixProps) {
   const { t } = useTranslation()
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
   const [search, setSearch] = useState("")

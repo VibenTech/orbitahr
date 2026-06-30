@@ -79,6 +79,7 @@ import {
 import Link from "next/link"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
 import { useUser, useInitialize } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { useEmployeesRollup, deriveEmployeeOrgStats, useEmployee, useDeleteEmployee, useUpdateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeePositions, useEmployeeManagers } from "@/lib/hooks/use-employees"
 import { useCurrencies } from "@/lib/hooks/use-currencies"
 import { toast } from "sonner"
@@ -102,6 +103,7 @@ export default function EmployeeProfilePage() {
   const params = useParams()
   const router = useRouter()
   const currentUser = useUser()
+  const hasPermission = useHasPermission()
   const initializeAuth = useInitialize()
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [showResetPasswordModal, setShowResetPasswordModal] = useState(false)
@@ -585,8 +587,14 @@ export default function EmployeeProfilePage() {
                   variant="secondary"
                   className="font-bold shadow-md"
                   onClick={() => setIsEditing(true)}
-                  disabled={!isSelf && employee?.role === 'ADMIN' && !canManageAdmin}
-                  title={!isSelf && employee?.role === 'ADMIN' && !canManageAdmin ? t('profile.no_permission_edit_admin', 'You do not have permission to edit an Admin') : undefined}
+                  disabled={(!isSelf && !hasPermission('employees:edit')) || (!isSelf && employee?.role === 'ADMIN' && !canManageAdmin)}
+                  title={
+                    !isSelf && !hasPermission('employees:edit')
+                      ? t('profile.no_permission_edit', 'You do not have permission to edit employees')
+                      : !isSelf && employee?.role === 'ADMIN' && !canManageAdmin
+                        ? t('profile.no_permission_edit_admin', 'You do not have permission to edit an Admin')
+                        : undefined
+                  }
                 >
                   <Edit className="h-4 w-4 mr-2" /> {t('profile.edit_profile')}
                 </Button>

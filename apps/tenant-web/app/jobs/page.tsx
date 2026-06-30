@@ -33,6 +33,7 @@ import {
 } from "lucide-react"
 import { useJobs, useJobStats, useDeleteJob } from "@/lib/hooks/use-jobs"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { ListPageSkeleton } from "@/components/ui/skeletons"
 import { toast } from "sonner"
 import { formatDate } from "@/lib/format-date"
@@ -43,6 +44,7 @@ import { useTranslation } from "react-i18next"
 export default function JobsPage() {
   const { t } = useTranslation()
   const user = useUser()
+  const hasPermission = useHasPermission()
   const [searchTerm, setSearchTerm] = useState("")
   const debouncedSearch = useDebounce(searchTerm, 300)
   const [statusFilter, setStatusFilter] = useState("all")
@@ -135,7 +137,7 @@ export default function JobsPage() {
             {t("jobs.list.subtitle")}
           </p>
         </div>
-        {(user?.role === 'ADMIN' || user?.role === 'HR') && (
+        {hasPermission('jobs:create') && (
           <Link href="/jobs/create">
             <Button>
               <Plus className="mr-2 h-4 w-4" />
@@ -319,24 +321,24 @@ export default function JobsPage() {
                                 {t("jobs.list.view")}
                               </Button>
                             </Link>
-                            {(user?.role === 'ADMIN' || user?.role === 'HR') && (
-                              <>
-                                <Link href={`/jobs/${job.id}/edit`}>
-                                  <Button variant="outline" size="sm">
-                                    <Edit className="mr-2 h-3 w-3" />
-                                    {t("jobs.list.edit")}
-                                  </Button>
-                                </Link>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => setJobToDelete({ id: job.id, title: job.title })}
-                                  disabled={deleteJobMutation.isPending}
-                                >
-                                  <Trash2 className="mr-2 h-3 w-3" />
-                                  {t("jobs.list.delete")}
+                            {hasPermission("jobs:edit") && (
+                              <Link href={`/jobs/${job.id}/edit`}>
+                                <Button variant="outline" size="sm">
+                                  <Edit className="mr-2 h-3 w-3" />
+                                  {t("jobs.list.edit")}
                                 </Button>
-                              </>
+                              </Link>
+                            )}
+                            {hasPermission("jobs:delete") && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setJobToDelete({ id: job.id, title: job.title })}
+                                disabled={deleteJobMutation.isPending}
+                              >
+                                <Trash2 className="mr-2 h-3 w-3" />
+                                {t("jobs.list.delete")}
+                              </Button>
                             )}
                           </div>
                         </div>

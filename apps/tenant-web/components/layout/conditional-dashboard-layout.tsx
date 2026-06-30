@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation"
 import { DashboardLayout } from "./responsive-sidebar"
 import { PageTransition } from "@/components/motion/page-transition"
-import { AUTH_ROUTE_ROLES } from "@/lib/role-utils"
+import { AUTH_ROUTE_PERMISSIONS } from "@/lib/role-utils"
 
 interface ConditionalDashboardLayoutProps {
   children: React.ReactNode
@@ -11,7 +11,7 @@ interface ConditionalDashboardLayoutProps {
 
 export function ConditionalDashboardLayout({ children }: ConditionalDashboardLayoutProps) {
   const pathname = usePathname()
-  const dashboardRoutes = Object.keys(AUTH_ROUTE_ROLES)
+  const dashboardRoutes = Object.keys(AUTH_ROUTE_PERMISSIONS)
 
   const shouldUseDashboardLayout = dashboardRoutes.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`),
