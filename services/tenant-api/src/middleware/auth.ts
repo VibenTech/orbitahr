@@ -22,7 +22,8 @@ const FALLBACK_ROLE_PERMISSIONS: Record<UserRole, string[]> = {
     'manage_attendance',
     'manage_projects',
     'manage_jobs',
-    'view_all_departments'
+    'view_all_departments',
+    'manage_admin_users',
   ],
   [UserRole.MANAGER]: [
     'view_team_data',

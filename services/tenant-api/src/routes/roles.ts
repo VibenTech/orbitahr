@@ -93,10 +93,20 @@ router.get('/', authenticateToken, requireAdmin, async (req: Request, res: Respo
  *       200:
  *         description: Permissions listed successfully
  */
+// System permissions that must exist in every tenant DB so admins can assign them to positions/roles.
+const SYSTEM_PERMISSIONS = [
+  { key: 'manage_admin_users', label: 'Manage Admin Users', group: 'employees' },
+] as const;
+
 // GET /api/roles/permissions — list all available permissions grouped (Admin only)
 router.get('/permissions', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
   try {
-    const permissions = await getDb(req).permission.findMany({ orderBy: [{ group: 'asc' }, { label: 'asc' }] });
+    const db = getDb(req);
+    // Upsert system permissions so they always appear in the list even before manual seeding.
+    for (const p of SYSTEM_PERMISSIONS) {
+      await db.permission.upsert({ where: { key: p.key }, create: p, update: { label: p.label, group: p.group } });
+    }
+    const permissions = await db.permission.findMany({ orderBy: [{ group: 'asc' }, { label: 'asc' }] });
     res.json({ success: true, data: permissions });
   } catch (error) {
     res.status(500).json({ success: false, message: publicServerErrorMessage(error, 'Failed to fetch permissions') });

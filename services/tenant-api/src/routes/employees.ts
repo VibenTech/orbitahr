@@ -7,6 +7,64 @@ import { UserRole } from '../types';
 import { body, param, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { getDb } from '../utils/getDb';
+
+const PERM_MANAGE_ADMIN = 'manage_admin_users';
+
+/** Returns true if the requester is ADMIN or holds the manage_admin_users permission. */
+function canManageAdmin(req: Parameters<RequestHandler>[0]): boolean {
+  return req.user?.role === UserRole.ADMIN || (req.userPermissions?.includes(PERM_MANAGE_ADMIN) ?? false);
+}
+
+/** Block creating an employee with role ADMIN unless the requester can manage admins. */
+const blockCreatingAdminEmployee: RequestHandler = (req, res, next) => {
+  if (req.body.role === 'ADMIN' && !canManageAdmin(req)) {
+    res.status(403).json({ success: false, message: 'You do not have permission to create an employee with the ADMIN role.' });
+    return;
+  }
+  next();
+};
+
+/** Block changing a role TO ADMIN (or FROM ADMIN) unless the requester can manage admins. */
+const blockAdminRoleChange: RequestHandler = (req, res, next) => {
+  if (req.body.role === 'ADMIN' && !canManageAdmin(req)) {
+    res.status(403).json({ success: false, message: 'You do not have permission to assign the ADMIN role.' });
+    return;
+  }
+  next();
+};
+
+/** Block editing an employee whose current role is ADMIN unless the requester can manage admins. */
+const blockEditingAdminEmployee: RequestHandler = async (req, res, next) => {
+  if (canManageAdmin(req)) { next(); return; }
+  try {
+    const target = await getDb(req).user.findUnique({ where: { id: req.params['id'] as string }, select: { role: true } });
+    if (target?.role === 'ADMIN') {
+      res.status(403).json({ success: false, message: 'You do not have permission to edit an employee with the ADMIN role.' });
+      return;
+    }
+  } catch {
+    res.status(500).json({ success: false, message: 'Internal server error' });
+    return;
+  }
+  next();
+};
+
+/** Block deleting an employee whose current role is ADMIN unless the requester can manage admins. */
+const blockDeletingAdminEmployee: RequestHandler = async (req, res, next) => {
+  if (canManageAdmin(req)) { next(); return; }
+  try {
+    const target = await getDb(req).user.findUnique({ where: { id: req.params['id'] as string }, select: { role: true } });
+    if (target?.role === 'ADMIN') {
+      res.status(403).json({ success: false, message: 'You do not have permission to delete an employee with the ADMIN role.' });
+      return;
+    }
+  } catch {
+    res.status(500).json({ success: false, message: 'Internal server error' });
+    return;
+  }
+  next();
+};
 
 const router = Router();
 const employeeController = new EmployeeController();
@@ -202,7 +260,7 @@ const validateEmployeeId = [
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
-router.post('/', authenticateToken, requireHR, enforceSeatLimit, validateCreateEmployee, employeeController.createEmployee);
+router.post('/', authenticateToken, requireHR, blockCreatingAdminEmployee, enforceSeatLimit, validateCreateEmployee, employeeController.createEmployee);
 
 /**
  * @swagger
@@ -579,14 +637,7 @@ router.get('/:id', authenticateToken, requireSelfOrManagerAccess, validateEmploy
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
-const requireAdminForRoleChange: RequestHandler = (req, res, next) => {
-  if (req.body.role !== undefined && req.user?.role !== 'ADMIN') {
-    res.status(403).json({ success: false, message: 'Only ADMIN can change employee roles' });
-    return;
-  }
-  next();
-};
-router.put('/:id', authenticateToken, requireHR, validateEmployeeId, validateUpdateEmployee, requireAdminForRoleChange, employeeController.updateEmployee);
+router.put('/:id', authenticateToken, requireHR, validateEmployeeId, validateUpdateEmployee, blockEditingAdminEmployee, blockAdminRoleChange, employeeController.updateEmployee);
 
 /**
  * @swagger
@@ -636,7 +687,7 @@ router.put('/:id', authenticateToken, requireHR, validateEmployeeId, validateUpd
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
-router.delete('/:id', authenticateToken, requireAdmin, validateEmployeeId, employeeController.deleteEmployee);
+router.delete('/:id', authenticateToken, requireHR, validateEmployeeId, blockDeletingAdminEmployee, employeeController.deleteEmployee);
 
 // ── Salary Allowances ────────────────────────────────────────────────────────
 

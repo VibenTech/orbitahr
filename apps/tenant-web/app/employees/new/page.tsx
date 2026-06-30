@@ -18,6 +18,7 @@ import { useCreateEmployee, useEmployeeDepartments, useEmployeePositionsByDepart
 import { useCurrencies } from "@/lib/hooks/use-currencies"
 import type { UserRole } from "@/lib/role-utils"
 import { getRoleDisplayName } from "@/lib/role-utils"
+import { useUser } from "@/lib/stores/auth-store"
 import { toast } from "sonner"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
@@ -154,6 +155,9 @@ const initialFormData: FormData = {
 export default function NewEmployeePage() {
   const { t } = useTranslation()
   const router = useRouter()
+  const currentUser = useUser()
+  const canManageAdmin = currentUser?.role === 'ADMIN' || (currentUser?.permissions?.includes('manage_admin_users') ?? false)
+
   const [currentStep, setCurrentStep] = useState(1)
   const [formData, setFormData] = useState<FormData>(initialFormData)
   const [errors, setErrors] = useState<Partial<Record<keyof FormData, string>>>({})
@@ -522,7 +526,7 @@ export default function NewEmployeePage() {
                       <SelectItem value="EMPLOYEE">{getRoleDisplayName("EMPLOYEE")}</SelectItem>
                       <SelectItem value="MANAGER">{getRoleDisplayName("MANAGER")}</SelectItem>
                       <SelectItem value="HR">{getRoleDisplayName("HR")}</SelectItem>
-                      <SelectItem value="ADMIN">{getRoleDisplayName("ADMIN")}</SelectItem>
+                      {canManageAdmin && <SelectItem value="ADMIN">{getRoleDisplayName("ADMIN")}</SelectItem>}
                     </SelectContent>
                   </Select>
                   {errors.role && <p className="text-sm text-red-500">{errors.role}</p>}

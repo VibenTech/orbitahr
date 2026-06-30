@@ -124,6 +124,7 @@ export default function EmployeeProfilePage() {
   const employeeId = params.id as string
   const isSelf = currentUser?.id === employeeId
   const isAdminOrHR = currentUser?.role === "ADMIN" || currentUser?.role === "HR"
+  const canManageAdmin = currentUser?.role === "ADMIN" || (currentUser?.permissions?.includes('manage_admin_users') ?? false)
   const canEditSensitive = isAdminOrHR
 
   const [salaryRevisions, setSalaryRevisions] = useState<any[]>([])
@@ -580,7 +581,13 @@ export default function EmployeeProfilePage() {
             </div>
             <div className="flex gap-2">
               {!isEditing ? (
-                <Button variant="secondary" className="font-bold shadow-md" onClick={() => setIsEditing(true)}>
+                <Button
+                  variant="secondary"
+                  className="font-bold shadow-md"
+                  onClick={() => setIsEditing(true)}
+                  disabled={!isSelf && employee?.role === 'ADMIN' && !canManageAdmin}
+                  title={!isSelf && employee?.role === 'ADMIN' && !canManageAdmin ? t('profile.no_permission_edit_admin', 'You do not have permission to edit an Admin') : undefined}
+                >
                   <Edit className="h-4 w-4 mr-2" /> {t('profile.edit_profile')}
                 </Button>
               ) : (
@@ -596,7 +603,7 @@ export default function EmployeeProfilePage() {
                    <KeyRound className="h-4 w-4 mr-2" /> {t('profile.reset_password')}
                  </Button>
               )}
-              {isAdminOrHR && !isSelf && (
+              {isAdminOrHR && !isSelf && (employee?.role !== 'ADMIN' || canManageAdmin) && (
                  <Button variant="destructive" className="shadow-md" onClick={() => setShowDeleteModal(true)} disabled={isLastAdmin}>
                    <Trash2 className="h-4 w-4" />
                  </Button>
@@ -744,11 +751,12 @@ export default function EmployeeProfilePage() {
                           </div>
                           <div className="space-y-2">
                              <Label className="text-xs font-bold uppercase text-muted-foreground">{t('employees.role')}</Label>
-                             {isEditing && canEditSensitive && currentUser?.role === 'ADMIN' ? (
+                             {isEditing && canEditSensitive && (currentUser?.role === 'ADMIN' || canManageAdmin) ? (
                                 <Select value={formData.role} onValueChange={(v) => handleInputChange('role', v)}>
                                    <SelectTrigger><SelectValue /></SelectTrigger>
                                    <SelectContent>
-                                      {['ADMIN', 'MANAGER', 'HR', 'EMPLOYEE'].map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+                                      {canManageAdmin && <SelectItem key="ADMIN" value="ADMIN">ADMIN</SelectItem>}
+                                      {['MANAGER', 'HR', 'EMPLOYEE'].map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
                                    </SelectContent>
                                 </Select>
                              ) : (
