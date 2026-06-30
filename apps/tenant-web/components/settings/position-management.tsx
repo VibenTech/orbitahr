@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useMemo } from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -23,6 +22,14 @@ import {
   SheetFooter,
 } from "@/components/ui/sheet"
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
   Plus,
   Search,
   Edit,
@@ -32,6 +39,7 @@ import {
   ChevronRight,
   ShieldCheck,
   RefreshCw,
+  Filter,
 } from "lucide-react"
 import { useCreatePosition, useUpdatePosition, useDeletePosition, usePermissions, usePermissionGroups } from "@/lib/hooks/use-settings"
 import { toast } from "sonner"
@@ -196,6 +204,7 @@ function PermissionMatrix({ allPermissions, selectedIds, inheritedIds, onChange,
 export function PositionManagement({ positions, departments, loading }: { positions: Position[], departments: any[], loading: boolean }) {
   const { t } = useTranslation()
   const [search, setSearch] = useState("")
+  const [departmentFilter, setDepartmentFilter] = useState("all")
   const [isSheetOpen, setIsSheetOpen] = useState(false)
   const [editingPosition, setEditingPosition] = useState<Position | null>(null)
   
@@ -227,11 +236,13 @@ export function PositionManagement({ positions, departments, loading }: { positi
   const deletePosition = useDeletePosition()
 
   const filteredPositions = useMemo(() => {
-    return positions.filter(p => 
-      p.title.toLowerCase().includes(search.toLowerCase()) ||
-      p.description?.toLowerCase().includes(search.toLowerCase())
-    )
-  }, [positions, search])
+    return positions.filter(p => {
+      const matchesSearch = p.title.toLowerCase().includes(search.toLowerCase()) ||
+        p.description?.toLowerCase().includes(search.toLowerCase())
+      const matchesDept = departmentFilter === "all" || p.departmentId === departmentFilter
+      return matchesSearch && matchesDept
+    })
+  }, [positions, search, departmentFilter])
 
   const handleOpenSheet = (pos?: Position) => {
     if (pos) {
@@ -286,95 +297,132 @@ export function PositionManagement({ positions, departments, loading }: { positi
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold">{t('settings.positions.title')}</h2>
-          <div className="relative mt-2">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder={t('settings.positions.search_placeholder')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 h-9 sm:w-64"
-            />
-          </div>
-        </div>
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h2 className="text-xl font-bold">{t('settings.positions.title')}</h2>
         <Button onClick={() => handleOpenSheet()}>
           <Plus className="h-4 w-4 mr-2" />
           {t('settings.positions.add_button')}
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {loading ? (
-          [1, 2, 3].map(i => <Card key={i} className="animate-pulse h-40 bg-muted/50" />)
-        ) : filteredPositions.length === 0 ? (
-          <div className="col-span-full py-12 text-center text-muted-foreground italic border border-dashed rounded-xl bg-muted/20">
-            {t('settings.positions.matrix.no_results')}
-          </div>
-        ) : (
-          filteredPositions.map((pos) => (
-            <Card key={pos.id} className="group overflow-hidden hover:shadow-md transition-all duration-300 border-primary/5">
-              <CardHeader className="pb-3 border-b bg-muted/10">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-1 min-w-0 flex-1">
-                    <h3 className="text-sm font-bold flex items-center gap-2 min-w-0">
+      {/* Filters row */}
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder={t('settings.positions.search_placeholder')}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9 h-9"
+          />
+        </div>
+        <Select value={departmentFilter} onValueChange={setDepartmentFilter}>
+          <SelectTrigger className="h-9 w-full sm:w-52">
+            <Filter className="h-3.5 w-3.5 mr-2 text-muted-foreground shrink-0" />
+            <SelectValue placeholder={t('settings.positions.filter_department', 'All departments')} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t('settings.positions.filter_all', 'All departments')}</SelectItem>
+            {departments.map(d => (
+              <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Table */}
+      <div className="rounded-xl border overflow-hidden">
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-muted/40 hover:bg-muted/40">
+              <TableHead className="text-[10px] font-black uppercase tracking-widest w-[35%]">{t('settings.positions.label.title')}</TableHead>
+              <TableHead className="text-[10px] font-black uppercase tracking-widest">{t('settings.positions.label.department')}</TableHead>
+              <TableHead className="text-[10px] font-black uppercase tracking-widest">{t('employees.status', 'Status')}</TableHead>
+              <TableHead className="text-[10px] font-black uppercase tracking-widest">{t('settings.positions.label.permissions', 'Permissions')}</TableHead>
+              <TableHead className="text-[10px] font-black uppercase tracking-widest text-right">{t('employees.actions', 'Actions')}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              [1, 2, 3, 4].map(i => (
+                <TableRow key={i}>
+                  {[1, 2, 3, 4, 5].map(j => (
+                    <TableCell key={j}><div className="h-4 bg-muted animate-pulse rounded" /></TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : filteredPositions.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={5} className="py-16 text-center text-muted-foreground italic">
+                  {t('settings.positions.matrix.no_results')}
+                </TableCell>
+              </TableRow>
+            ) : (
+              filteredPositions.map((pos) => (
+                <TableRow key={pos.id} className="group hover:bg-muted/30">
+                  <TableCell>
+                    <div className="flex items-center gap-2 min-w-0">
                       <Briefcase className="h-4 w-4 text-primary shrink-0" />
-                      <span className="truncate">{pos.title}</span>
-                    </h3>
-                    <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-[9px] font-bold uppercase tracking-widest h-4 px-1">
-                        {departments.find(d => d.id === pos.departmentId)?.name || t('settings.positions.no_department')}
-                      </Badge>
-                      <Badge variant={pos.isActive ? "default" : "secondary"} className="text-[9px] h-4 font-bold uppercase">
-                        {pos.isActive ? t('common.active') : t('common.inactive')}
-                      </Badge>
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold truncate">{pos.title}</p>
+                        {pos.description && (
+                          <p className="text-xs text-muted-foreground truncate max-w-xs">{pos.description}</p>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex opacity-0 group-hover:opacity-100 transition-opacity">
-                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleOpenSheet(pos)}>
-                      <Edit className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="pt-4 space-y-3">
-                <p className="text-xs text-muted-foreground line-clamp-2 min-h-8">
-                  {pos.description || t('settings.positions.no_description')}
-                </p>
-                {pos.permissionGroups && pos.permissionGroups.length > 0 && (
-                  <div className="flex flex-wrap gap-1 pt-1">
-                    {pos.permissionGroups.map(pg => (
-                      <Badge key={pg.group.id} variant="secondary" className="text-[9px] px-1.5 py-0 h-4.5 font-bold uppercase tracking-wider bg-violet-500/10 text-violet-600 border border-violet-500/20">
-                        {pg.group.name}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-                <div className="flex items-center justify-between pt-2">
-                  <div className="flex items-center gap-1 text-[10px] font-black text-primary uppercase">
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    {t('settings.positions.permissions_count', { count: pos.permissions?.length || 0 })}
-                  </div>
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    className="h-7 text-xs text-destructive hover:bg-destructive/10"
-                    onClick={() => {
-                      if (confirm(t('settings.positions.delete_confirm', { title: pos.title }))) {
-                        deletePosition.mutate(pos.id)
-                      }
-                    }}
-                  >
-                    <Trash2 className="h-3.5 w-3.5 mr-1" />
-                    {t('common.delete')}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))
-        )}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className="text-[10px] font-bold uppercase tracking-wide whitespace-nowrap">
+                      {departments.find(d => d.id === pos.departmentId)?.name || t('settings.positions.no_department')}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={pos.isActive ? "default" : "secondary"} className="text-[10px] font-bold uppercase">
+                      {pos.isActive ? t('common.active') : t('common.inactive')}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-col gap-1">
+                      <span className="flex items-center gap-1 text-[11px] font-bold text-primary">
+                        <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                        {t('settings.positions.permissions_count', { count: pos.permissions?.length || 0 })}
+                      </span>
+                      {pos.permissionGroups && pos.permissionGroups.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {pos.permissionGroups.map(pg => (
+                            <Badge key={pg.group.id} variant="secondary" className="text-[9px] font-bold uppercase bg-violet-500/10 text-violet-600 border border-violet-500/20">
+                              {pg.group.name}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-1">
+                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleOpenSheet(pos)}>
+                        <Edit className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => {
+                          if (confirm(t('settings.positions.delete_confirm', { title: pos.title }))) {
+                            deletePosition.mutate(pos.id)
+                          }
+                        }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
       </div>
 
       <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
