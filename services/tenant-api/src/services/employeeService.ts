@@ -43,8 +43,8 @@ export interface UpdateEmployeeData {
   email?: string;
   role?: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
   roleId?: string;
-  departmentId?: string;
-  positionId?: string;
+  departmentId?: string | null;
+  positionId?: string | null;
   phone?: string;
   address?: string;
   city?: string;
@@ -52,7 +52,7 @@ export interface UpdateEmployeeData {
   dateOfBirth?: string;
   probationEndDate?: string;
   contractEndDate?: string;
-  managerId?: string;
+  managerId?: string | null;
   isActive?: boolean;
   jobType?: 'ONSITE' | 'REMOTE' | 'HYBRID';
   employmentType?: 'FULL_TIME' | 'PART_TIME' | 'CONTRACTOR' | 'INTERN';
@@ -61,6 +61,9 @@ export interface UpdateEmployeeData {
   salary?: number;
   currencyId?: string;
   allowances?: Array<{ name: string; amount: number }>;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  emergencyContactRelation?: string;
 }
 
 export interface EmployeeFilters {
@@ -90,12 +93,14 @@ const USER_SELECT = {
   role: true, avatar: true, phone: true, address: true, city: true, country: true,
   dateOfBirth: true, hireDate: true,
   probationEndDate: true, contractEndDate: true,
-  isActive: true, positionId: true,
+  isActive: true, departmentId: true, positionId: true,
+  emergencyContactName: true, emergencyContactPhone: true, emergencyContactRelation: true,
   employmentType: true, jobType: true, workingHours: true, basicSalary: true, salary: true,
   currency: true, currencyId: true,
   createdAt: true, updatedAt: true,
   currencyRef: { select: { id: true, code: true, name: true, symbol: true } },
   department: { select: { id: true, name: true } },
+  position: { select: { id: true, title: true } },
   manager: { select: { id: true, firstName: true, lastName: true, email: true } },
   salaryAllowances: { where: { isActive: true } },
 };
@@ -352,8 +357,8 @@ export class EmployeeService {
       ...(data.email !== undefined && { email: data.email }),
       ...(roleEnum && { role: roleEnum }),
       ...(roleId && { roleId: roleId }),
-      ...(data.departmentId && { departmentId: data.departmentId }),
-      ...(data.positionId && { positionId: data.positionId }),
+      ...(data.departmentId !== undefined && { departmentId: data.departmentId || null }),
+      ...(data.positionId !== undefined && { positionId: data.positionId || null }),
       ...(data.phone !== undefined && { phone: data.phone }),
       ...(data.address !== undefined && { address: data.address }),
       ...(data.city !== undefined && { city: data.city }),
@@ -361,13 +366,16 @@ export class EmployeeService {
       ...(data.dateOfBirth && { dateOfBirth: new Date(data.dateOfBirth) }),
       ...(data.probationEndDate !== undefined && { probationEndDate: data.probationEndDate ? new Date(data.probationEndDate) : null }),
       ...(data.contractEndDate !== undefined && { contractEndDate: data.contractEndDate ? new Date(data.contractEndDate) : null }),
-      ...(data.managerId && { managerId: data.managerId }),
+      ...(data.managerId !== undefined && { managerId: data.managerId }),
       ...(data.jobType && { jobType: data.jobType }),
       ...(data.employmentType && { employmentType: data.employmentType }),
       ...(data.workingHours && { workingHours: data.workingHours }),
       ...(data.basicSalary && { basicSalary: new Prisma.Decimal(data.basicSalary) }),
       ...(data.salary && { salary: new Prisma.Decimal(data.salary) }),
       ...(data.isActive !== undefined && { isActive: data.isActive }),
+      ...(data.emergencyContactName !== undefined && { emergencyContactName: data.emergencyContactName }),
+      ...(data.emergencyContactPhone !== undefined && { emergencyContactPhone: data.emergencyContactPhone }),
+      ...(data.emergencyContactRelation !== undefined && { emergencyContactRelation: data.emergencyContactRelation }),
     };
 
     // Keep the `currency` string in sync with the selected currency FK

@@ -309,8 +309,8 @@ export default function EmployeeProfilePage() {
         phone: employee.phone || '',
         dateOfBirth: formatDateForInput(employee.dateOfBirth),
         role: employee.role || 'EMPLOYEE',
-        departmentId: employee.departmentId || '',
-        positionId: employee.position?.id || (employee as any).positionId || '',
+        departmentId: employee.department?.id || employee.departmentId || '',
+        positionId: employee.position?.id || employee.positionId || '',
         managerId: employee.manager?.id || 'none',
         hireDate: formatDateForInput(employee.hireDate),
         probationEndDate: formatDateForInput((employee as any).probationEndDate),
@@ -327,9 +327,9 @@ export default function EmployeeProfilePage() {
         allowances: allowances,
         notes: employee.notes || '',
         isActive: employee.isActive !== undefined ? employee.isActive : true,
-        emergencyContactName: (employee as any).emergencyContactName || '',
-        emergencyContactPhone: (employee as any).emergencyContactPhone || '',
-        emergencyContactRelation: (employee as any).emergencyContactRelation || '',
+        emergencyContactName: employee.emergencyContactName || '',
+        emergencyContactPhone: employee.emergencyContactPhone || '',
+        emergencyContactRelation: employee.emergencyContactRelation || '',
       })
     }
   }, [employee])
@@ -450,8 +450,8 @@ export default function EmployeeProfilePage() {
         const sanitizedData = {
           ...formData,
           managerId: formData.managerId === 'none' ? null : formData.managerId,
-          departmentId: formData.departmentId === 'dept-hr' ? null : formData.departmentId,
-          positionId: formData.positionId === 'pos-hr' ? null : formData.positionId,
+          departmentId: formData.departmentId || null,
+          positionId: formData.positionId || null,
         }
         const res: any = await updateEmployeeMutation.mutateAsync({ id: employee.id, updates: sanitizedData })
         if (res.success) {
@@ -717,8 +717,11 @@ export default function EmployeeProfilePage() {
                           <div className="space-y-2">
                              <Label className="text-xs font-bold uppercase text-muted-foreground">{t('employees.department')}</Label>
                              {isEditing && canEditSensitive ? (
-                               <Select value={formData.departmentId} onValueChange={(v) => handleInputChange('departmentId', v)}>
-                                  <SelectTrigger><SelectValue /></SelectTrigger>
+                               <Select value={formData.departmentId || ''} onValueChange={(v) => {
+                                  handleInputChange('departmentId', v)
+                                  handleInputChange('positionId', '')
+                               }}>
+                                  <SelectTrigger><SelectValue placeholder={t('employees.select_department', 'Select department')} /></SelectTrigger>
                                   <SelectContent>
                                      {departments.map((d: any) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
                                   </SelectContent>
