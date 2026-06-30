@@ -453,14 +453,13 @@ export default function EmployeeProfilePage() {
           departmentId: formData.departmentId || null,
           positionId: formData.positionId || null,
         }
-        const res: any = await updateEmployeeMutation.mutateAsync({ id: employee.id, updates: sanitizedData })
-        if (res.success) {
+        try {
+          await updateEmployeeMutation.mutateAsync({ id: employee.id, updates: sanitizedData })
           setIsEditing(false)
-        } else {
-          toast.error(res.message || t('profile.update_failed'))
-          // Re-fetch to sync state if there was a partial failure or DB mismatch
-          rollupQuery.refetch()
+        } catch {
+          // onError in the mutation already shows the error toast
         }
+        return
       }
     } catch (error) {
        toast.error(t('common.unexpected_error'))

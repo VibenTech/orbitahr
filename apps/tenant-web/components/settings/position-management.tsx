@@ -276,13 +276,13 @@ export function PositionManagement({ positions, departments, loading }: { positi
     try {
       if (editingPosition) {
         await updatePositionMutation.mutateAsync({ id: editingPosition.id, updates: payload })
-        toast.success(t('settings.positions.toast.updated'))
       } else {
         await createPosition.mutateAsync(payload)
-        toast.success(t('settings.positions.toast.created'))
       }
       setIsSheetOpen(false)
-    } catch (err) {}
+    } catch (err) {
+      // onError in the mutation already shows the error toast
+    }
   }
 
   return (
@@ -317,11 +317,11 @@ export function PositionManagement({ positions, departments, loading }: { positi
           filteredPositions.map((pos) => (
             <Card key={pos.id} className="group overflow-hidden hover:shadow-md transition-all duration-300 border-primary/5">
               <CardHeader className="pb-3 border-b bg-muted/10">
-                <div className="flex items-start justify-between">
-                  <div className="space-y-1">
-                    <h3 className="text-sm font-bold flex items-center gap-2">
-                      <Briefcase className="h-4 w-4 text-primary" />
-                      {pos.title}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-1 min-w-0 flex-1">
+                    <h3 className="text-sm font-bold flex items-center gap-2 min-w-0">
+                      <Briefcase className="h-4 w-4 text-primary shrink-0" />
+                      <span className="truncate">{pos.title}</span>
                     </h3>
                     <div className="flex items-center gap-2">
                       <Badge variant="outline" className="text-[9px] font-bold uppercase tracking-widest h-4 px-1">
