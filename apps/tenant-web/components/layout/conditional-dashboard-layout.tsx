@@ -11,7 +11,12 @@ interface ConditionalDashboardLayoutProps {
 
 export function ConditionalDashboardLayout({ children }: ConditionalDashboardLayoutProps) {
   const pathname = usePathname()
-  const dashboardRoutes = Object.keys(AUTH_ROUTE_PERMISSIONS)
+  const dashboardRoutes = [
+    "/dashboard",
+    "/profile",
+    "/notifications",
+    ...Object.keys(AUTH_ROUTE_PERMISSIONS)
+  ]
 
   const shouldUseDashboardLayout = dashboardRoutes.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`),
