@@ -6,6 +6,7 @@ export type CommandType =
   | 'CMD_CLEAR_ATTLOG'
   | 'CMD_CLEAR_OPERLOG'
   | 'DATA QUERY ATTLOG'
+  | 'DATA QUERY USERINFO'
   | 'DATA UPDATE USERINFO'
   | 'DATA DELETE USERINFO';
 
@@ -78,6 +79,28 @@ export class DeviceCommandService {
     });
   }
 
+  /**
+   * Acknowledge the most recent SENT command of a given type.
+   * Used for DATA QUERY commands where the device pushes data to /cdata
+   * instead of sending an explicit ACK to /devicecmd.
+   */
+  async acknowledgeDataQueryCommand(
+    deviceId: string,
+    command: string,
+    db: PrismaClient,
+    result = 'Data received from device',
+  ): Promise<void> {
+    const cmd = await db.deviceCommand.findFirst({
+      where: { deviceId, command, status: 'SENT' },
+      orderBy: { sentAt: 'desc' },
+    });
+    if (!cmd) return;
+    await db.deviceCommand.update({
+      where: { id: cmd.id },
+      data: { status: 'ACKNOWLEDGED', ackAt: new Date(), result },
+    });
+  }
+
   async acknowledgeMostRecentSent(deviceId: string, success: boolean, db: PrismaClient): Promise<void> {
     const cmd = await db.deviceCommand.findFirst({
       where: { deviceId, status: 'SENT' },
@@ -139,11 +162,17 @@ export class DeviceCommandService {
       case 'DATA QUERY ATTLOG': {
         const start = params?.['startTime'] as string | undefined;
         const end = params?.['endTime'] as string | undefined;
-        if (start && end) {
-          return `C:${cmd.id}:DATA QUERY ATTLOG StartTime=${start}\tEndTime=${end}`;
-        }
-        return `C:${cmd.id}:DATA QUERY ATTLOG`;
+        // Always include a date range so the device re-sends records.
+        // Default: last 30 days → today. Without StartTime the device may skip
+        // already-pushed records in realtime mode and return nothing.
+        const defaultStart = formatIClockDateTime(new Date(Date.now() - 30 * 24 * 3600_000));
+        const defaultEnd = formatIClockDateTime(new Date());
+        return `C:${cmd.id}:DATA QUERY ATTLOG StartTime=${start ?? defaultStart}\tEndTime=${end ?? defaultEnd}`;
       }
+
+      case 'DATA QUERY USERINFO':
+        return `C:${cmd.id}:DATA QUERY USERINFO`;
+
 
       case 'DATA UPDATE USERINFO': {
         const pin = params?.['pin'] as string | undefined;

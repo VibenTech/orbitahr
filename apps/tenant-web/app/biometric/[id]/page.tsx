@@ -23,6 +23,8 @@ import {
   ArrowLeft, Wifi, WifiOff, RefreshCw, Terminal, Settings,
   Zap, CheckCircle, XCircle, Clock, Copy, Check, ChevronRight,
   Activity, Fingerprint, MapPin, Monitor, Send, Trash2, AlertTriangle,
+  Database, ChevronLeft, LogIn, LogOut, Coffee, Pause, TrendingUp, TrendingDown,
+  User as UserIcon, Link2, Unlink,
 } from "lucide-react"
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -203,13 +205,22 @@ function OverviewTab({ device, onRefresh }: { device: NonNullable<DeviceSettings
 function ConsoleTab({ deviceId }: { deviceId: string }) {
   const [logs, setLogs] = useState<LogEntry[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [autoScroll, setAutoScroll] = useState(true)
   const bottomRef = useRef<HTMLDivElement>(null)
 
   const load = useCallback(async () => {
-    const res = await apiClient.getRecentBiometricLogs({ deviceId, limit: 100 })
-    if (res.success && res.data) setLogs(res.data.slice().reverse())
-    setLoading(false)
+    try {
+      const res = await apiClient.getRecentBiometricLogs({ deviceId, limit: 100 })
+      if (res.success && res.data) {
+        setLogs(res.data.slice().reverse())
+        setError(null)
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load logs')
+    } finally {
+      setLoading(false)
+    }
   }, [deviceId])
 
   useEffect(() => { load() }, [load])
@@ -249,6 +260,14 @@ function ConsoleTab({ deviceId }: { deviceId: string }) {
         {loading ? (
           <div className="flex items-center gap-2 text-zinc-500 mt-2">
             <RefreshCw className="h-3 w-3 animate-spin" /> Loading logs…
+          </div>
+        ) : error ? (
+          <div className="flex flex-col items-start gap-2 mt-2">
+            <p className="text-red-400">{error}</p>
+            <button
+              onClick={load}
+              className="text-xs text-zinc-400 underline hover:text-zinc-200"
+            >Retry</button>
           </div>
         ) : logs.length === 0 ? (
           <p className="text-zinc-500 mt-2">No device requests yet. Waiting for device to connect…</p>
@@ -395,9 +414,10 @@ function CommandsTab({ deviceId }: { deviceId: string }) {
     { value: "CMD_SYNCTIME", label: "Sync Time", description: "Synchronise device clock with server time" },
     { value: "CMD_RESTART", label: "Restart Device", description: "Reboot the device remotely" },
     { value: "DATA QUERY ATTLOG", label: "Download Attendance Logs", description: "Re-fetch all attendance records from device" },
+    { value: "DATA QUERY USERINFO", label: "Download Employee Data", description: "Pull employee records stored on the device" },
     { value: "CMD_CLEAR_ATTLOG", label: "Clear Attendance Logs", description: "Delete attendance logs stored on the device" },
     { value: "CMD_CLEAR_OPERLOG", label: "Clear Operation Logs", description: "Delete operation logs from device memory" },
-    { value: "DATA UPDATE USERINFO", label: "Upload Employees", description: "Push employee list to device" },
+    { value: "DATA UPDATE USERINFO", label: "Upload Employees to Device", description: "Push HRMS employee list to the device" },
   ]
 
   const handleSend = async () => {

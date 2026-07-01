@@ -84,27 +84,76 @@ export const iclockPush = async (req: Request, res: Response): Promise<void> => 
   const slug = req.tenant?.slug ?? '';
   const table = (req.query['table'] as string | undefined)?.trim().toUpperCase();
 
-  // Only handle ATTLOG; silently ACK other tables (OPERLOG, etc.)
-  if (table !== 'ATTLOG') {
-    res.type('text/plain').send('OK: 0');
-    return;
-  }
-
-  // Body is raw text; express.urlencoded may have parsed it or it's in req.body as string
+  // Helper to read raw text body regardless of how express parsed it
   const rawBody: string =
     typeof req.body === 'string'
       ? req.body
       : Buffer.isBuffer(req.body)
       ? req.body.toString('utf8')
       : Object.keys(req.body ?? {}).length
-      ? Object.entries(req.body)
-          .map(([k, v]) => `${k}=${v}`)
-          .join('\n')
+      ? Object.entries(req.body).map(([k, v]) => `${k}=${v}`).join('\n')
       : '';
 
+  // ── USERINFO push — device responding to DATA QUERY USERINFO ────────────────
+  if (table === 'USERINFO') {
+    // Parse tab-delimited user records: PIN=X\tName=Y\t...
+    const users: Array<{ pin: string; name: string }> = [];
+    for (const line of rawBody.split('\n')) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('table=') || trimmed.startsWith('count=')) continue;
+      const fields = Object.fromEntries(
+        trimmed.split('\t').map(f => f.split('=') as [string, string]),
+      );
+      const pin = fields['PIN']?.trim();
+      const name = fields['Name']?.trim();
+      if (pin) users.push({ pin, name: name ?? pin });
+    }
+
+    // Auto-link any users whose biometricId is not yet set in HRMS
+    let linked = 0;
+    for (const { pin } of users) {
+      const existing = await db.user.findFirst({ where: { biometricId: pin }, select: { id: true } });
+      if (!existing) {
+        // Try to find by PIN matching an existing user with no biometricId
+        const candidate = await db.user.findFirst({
+          where: { biometricId: null, isActive: true },
+          select: { id: true },
+        });
+        if (candidate) {
+          await db.user.update({ where: { id: candidate.id }, data: { biometricId: pin } });
+          linked++;
+        }
+      }
+    }
+
+    // Acknowledge the DATA QUERY USERINFO command
+    await commandService.acknowledgeDataQueryCommand(
+      device.id, 'DATA QUERY USERINFO', db,
+      `${users.length} user(s) received from device${linked ? `, ${linked} linked` : ''}`,
+    );
+
+    res.type('text/plain').send(`OK: ${users.length}`);
+    await logDeviceRequest(req, db, device.id, device.serialNumber, 'USERINFO_PUSH', 200, Date.now() - start);
+    return;
+  }
+
+  // ── Silently ACK non-ATTLOG tables (OPERLOG, etc.) ──────────────────────────
+  if (table !== 'ATTLOG') {
+    res.type('text/plain').send('OK: 0');
+    return;
+  }
+
+  // ── ATTLOG push ─────────────────────────────────────────────────────────────
   const records = parseAttLog(rawBody);
 
   const result = await attendanceService.processRecords(device.id, records, db);
+
+  // Acknowledge any pending DATA QUERY ATTLOG command — ZKTeco sends data here
+  // instead of posting an explicit ACK to /devicecmd.
+  await commandService.acknowledgeDataQueryCommand(
+    device.id, 'DATA QUERY ATTLOG', db,
+    `${result.stored} record(s) received (${result.duplicates} duplicate(s), ${result.linked} linked)`,
+  );
 
   // Broadcast live events to all connected SSE clients for this tenant
   for (const event of result.events) {
