@@ -706,21 +706,37 @@ export default function EmployeeProfilePage() {
              <CardHeader className="pb-2">
                <CardTitle className="text-sm font-bold text-muted-foreground uppercase tracking-widest">{t('profile.reporting_to')}</CardTitle>
              </CardHeader>
-             <CardContent>
-                {employee.manager ? (
-                  <div className="flex items-center gap-3">
-                    <Avatar className="h-10 w-10">
-                      <AvatarFallback className="bg-primary/10 text-primary font-bold">{employee.manager.firstName[0]}{employee.manager.lastName[0]}</AvatarFallback>
-                    </Avatar>
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold truncate">{employee.manager.firstName} {employee.manager.lastName}</p>
-                      <p className="text-xs text-muted-foreground truncate">{employee.manager.email}</p>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-xs text-muted-foreground italic">{t('profile.no_manager')}</p>
-                )}
-             </CardContent>
+              <CardContent>
+                 {isEditing && isAdminOrHR ? (
+                   <Select value={formData.managerId || 'none'} onValueChange={(value) => handleInputChange('managerId', value)}>
+                     <SelectTrigger id="managerId" className="w-full">
+                       <SelectValue placeholder={t('profile.select_manager', 'Select Manager')} />
+                     </SelectTrigger>
+                     <SelectContent>
+                       <SelectItem value="none">{t('profile.no_manager', 'None (Top Level)')}</SelectItem>
+                       {managers
+                         .filter((m: any) => m.id !== employee.id)
+                         .map((manager: any) => (
+                           <SelectItem key={manager.id} value={manager.id}>
+                             {manager.firstName} {manager.lastName}
+                           </SelectItem>
+                         ))}
+                     </SelectContent>
+                   </Select>
+                 ) : employee.manager ? (
+                   <div className="flex items-center gap-3">
+                     <Avatar className="h-10 w-10">
+                       <AvatarFallback className="bg-primary/10 text-primary font-bold">{employee.manager.firstName[0]}{employee.manager.lastName[0]}</AvatarFallback>
+                     </Avatar>
+                     <div className="min-w-0">
+                       <p className="text-sm font-bold truncate">{employee.manager.firstName} {employee.manager.lastName}</p>
+                       <p className="text-xs text-muted-foreground truncate">{employee.manager.email}</p>
+                     </div>
+                   </div>
+                 ) : (
+                   <p className="text-xs text-muted-foreground italic">{t('profile.no_manager')}</p>
+                 )}
+              </CardContent>
            </Card>
         </div>
 
