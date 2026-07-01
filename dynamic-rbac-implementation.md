@@ -1,0 +1,262 @@
+# Dynamic RBAC — Implementation Tracker
+
+Design doc: [dynamic-rbac-plan.md](dynamic-rbac-plan.md) (rev 2). That file is the **why**; this file is the **how and what's done**.
+
+## Progress dashboard
+
+| Phase | Title | Status | PR |
+|---|---|---|---|
+| 0 | Scope-resolution design | 🟨 in progress | — |
+| 1 | Granular permission taxonomy + migration | ⬜ not started | — |
+| 2 | Settings backend: groups CRUD, user overrides, guardrails, audit log | ⬜ not started | — |
+| 3 | Route-gate sweep (41 files) | ⬜ not started | — |
+| 4 | Inline role-check sweep (14 services) | ⬜ not started | — |
+| 5a | Settings UI: groups tab + overrides UI | ⬜ not started | — |
+| 5b | Gate ungated action buttons | ⬜ not started | — |
+| 5c | App-wide frontend swap (55 files) | ⬜ not started | — |
+| 6 | Governance decisions sign-off | ⬜ not started | — |
+| 7 | Redis permission cache | ⬜ not started | — |
+| 8 | Legacy enum retirement | ⬜ not started | — |
+| 9 | Final regression pass | ⬜ not started | — |
+
+Status values: `⬜ not started` → `🟨 in progress` → `🔍 in review` → `✅ done`
+
+---
+
+## RULES — read before touching anything
+
+### Rule 1 — This file is the single source of truth for progress
+- Every task below has a checkbox. **Tick the checkbox in the same commit that completes the task.** A task without a ticked box is not done, no matter what the code says.
+- When a phase starts, flip its dashboard row to `🟨 in progress`; when its PR opens, `🔍 in review`; when merged, `✅ done` and record the PR link.
+- If a task is discovered mid-phase (new file found in a sweep, extra dead key, etc.), **add it as a new checkbox** under that phase — never do untracked work.
+- If a decision deviates from the plan, write a one-line `> DEVIATION:` note under the task explaining why.
+
+### Rule 2 — One phase = one branch = one PR
+- Branch naming: `rbac/phase-0-scope`, `rbac/phase-1-taxonomy`, etc.
+- Never combine phases in one PR. Stop after each phase for review before continuing (project working style).
+- Every phase must leave `main` fully working with old + new paths coexisting (design principle 2 in the plan). If a phase can't merge safely on its own, it's scoped wrong — split it.
+
+### Rule 3 — Project rules that apply to every phase (from CLAUDE.md / .claude/rules)
+- **Bun only** — never node/npm/npx/pnpm.
+- **After any code change**: `cd services/tenant-api && bunx tsc --noEmit` and/or `cd apps/tenant-web && bunx tsc --noEmit` for whichever you touched. Never commit red tsc.
+- **Schema changes**: `cd services/tenant-api && bun run db:migrate:new` (named migration, snake_case name), then `bun run db:generate`. Commit migration folder **and** schema together. `prisma db push` is banned. Never run migrations manually against prod — CI (`migrate.yml`) does it.
+- **Before every push**: `find . -name "node_modules" -type d -prune -exec rm -rf {} + 2>/dev/null || true` from repo root.
+- Services take `db: PrismaClient` as **last** parameter; controllers call `getDb(req)`; response shape `{ success, data, message }`; omit `password` via `select`.
+
+### Rule 4 — Skill checkpoints (which skill, when)
+
+| Checkpoint | Skill / command | Applies to phases |
+|---|---|---|
+| After every code change, before commit | `bunx tsc --noEmit` (project rule, not a skill — non-negotiable) | all |
+| Before opening any PR | `/code-review` (medium; use `high` for phases 1, 3, 4) | all |
+| Any phase that touches auth, permissions, tokens, or grant-mutating endpoints | `/security-review` **after** the code is complete, before `/code-review` | 0, 1, 2, 3, 4, 7, 8 |
+| Any phase with UI changes — verify the real interaction in the browser (mandatory anyway for anything touching TanStack hooks, per CLAUDE.md) | `/verify` (or `/run` to launch the app and click through) | 2 (API smoke), 5a, 5b, 5c |
+| After large mechanical sweeps, optional cleanup pass | `/simplify` | 3, 4, 5c |
+| Reviewing the opened PR on GitHub | `/review <PR#>` | all |
+| Backend test suites | `bun test` in `services/tenant-api` (real test DB per testing.md — no mocked Prisma) | 0, 1, 2, 3, 4, 7, 8, 9 |
+
+Order at the end of every phase: **tsc → bun test → /security-review (if listed) → /verify (if UI) → /simplify (optional) → /code-review → open PR → /review**.
+
+---
+
+## Where to start
+
+**Start with Phase 0.** It is the smallest phase, it blocks Phases 1/3/4 (they all consume its decisions), and it forces the one genuinely hard design call (`_team` vs `_department` semantics) before any sweep bakes in an assumption. Expected size: ~1 helper file + tests + one worked example. If Phase 0's decision record survives review, everything after it is largely mechanical.
+
+---
+
+## Phase 0 — Scope-resolution design
+
+**Branch:** `rbac/phase-0-scope` · **Skills:** tsc, `bun test`, `/security-review`, `/code-review`
+
+- [x] **0.1 Decision record.** Add a `## Decisions` section at the bottom of this phase documenting: `_own` = self only; `_team` = direct reports via `managerId` (matches `requireSelfOrManagerAccess`); `_department` = department membership via `departmentId` (matches `requireDepartmentAccess`, gets its own suffix — the two meanings are never collapsed); `_all` = tenant-wide. Get explicit sign-off before 0.2.
+- [ ] **0.2 Implement `services/tenant-api/src/utils/accessScope.ts`.**
+  ```ts
+  type AccessScope =
+    | { kind: 'all' }
+    | { kind: 'team'; userIds: string[] }
+    | { kind: 'department'; departmentId: string }
+    | { kind: 'own'; userId: string };
+
+  async function resolveScope(
+    user: { userId: string; departmentId: string | null; permissions: string[] },
+    module: string, action: string, db: PrismaClient,
+  ): Promise<AccessScope>;
+  ```
+  Resolution: check `<module>:<action>_all` → `_department` → `_team` → `_own` in that order, return the widest granted. No `req`/`res` imports (service-layer rules); `db` last.
+- [ ] **0.3 Helper to translate a scope into a Prisma `where` fragment** (e.g. `scopeToUserFilter(scope): Prisma.UserWhereInput`) so the 14 services in Phase 4 don't each hand-roll it.
+- [ ] **0.4 Unit tests** (`accessScope.test.ts`, real test DB, seeded org tree: 1 admin, 1 dept manager, 2 direct reports, 1 other-dept user). Assert each suffix yields the intended population.
+- [ ] **0.5 Worked example:** convert **one** inline check in `leaveService` (uses already-seeded `leave:approve_team` / `leave:approve_all`) to `resolveScope`. This is the review template for Phase 4 — keep it exemplary.
+- [ ] **0.6 Exit:** tsc green, `bun test` green, `/security-review`, `/code-review`, PR opened, dashboard updated.
+
+## Decisions
+
+### Scope suffix semantics (`_own` / `_team` / `_department` / `_all`)
+
+- **`_own`** — resolves to the acting user only (`{ kind: 'own', userId: actingUser.id }`). Self-service actions: `leave:view_own`, `payroll:view_own`, etc.
+- **`_team`** — resolves to the acting user's **direct reports**: `User.managerId === actingUser.userId`. Matches the existing `requireSelfOrManagerAccess` behavior exactly (that middleware already checks `targetUser.managerId === req.user.userId`). One level deep only — does **not** include reports-of-reports.
+- **`_department`** — resolves to `User.departmentId === actingUser.departmentId`, independent of manager relationship. Matches the existing `requireDepartmentAccess` middleware. Kept as its own suffix, never collapsed into `_team`: a department can contain several managers' direct-report groups plus unassigned members, so "anyone in HR" and "my direct reports" are genuinely different populations and both need to be expressible.
+- **`_all`** — tenant-wide, no row filtering (still bounded by the per-tenant DB connection, which remains the hard isolation boundary).
+
+### Resolution order
+`resolveScope` checks `<module>:<action>_all → _department → _team → _own`, in that order, and returns the **first (widest) match** as a single `AccessScope` — never a union of scopes. A Position holding both `leave:approve_team` and `leave:approve_department` simply resolves to `_department`; callers don't need to reason about combining scopes.
+
+### Explicitly deferred (not silently dropped)
+- **Multi-level hierarchies** (reports-of-reports): out of scope for v1's `_team`. If a tenant needs it later, add a distinct `_team_recursive` kind rather than changing `_team`'s meaning underneath existing grants.
+- **Cross-department teams**: a manager's direct reports may span departments. `_team` filters on `managerId` only and never intersects with the manager's own `departmentId`, so this already works without special-casing.
+- **Deny/negative scoping**: consistent with the plan's "no deny/negative overrides" non-goal — `resolveScope` only ever grants a population, never subtracts from one.
+
+**Signed off by:** Muhammad Umer Asif (2026-07-02)
+
+## Phase 1 — Granular permission taxonomy + migration
+
+**Branch:** `rbac/phase-1-taxonomy` · **Skills:** tsc, `bun test`, `/security-review`, `/code-review high`
+
+- [ ] **1.1 Author the canonical key catalog** in `services/tenant-api/src/permissions/catalog.ts` — single checked-in source listing every key (`<module>:view|view_details|create|edit|delete|export|<feature_action>` per plan) for: employees, attendance, leave, payroll, jobs, projects, assets, roles, settings, offboarding, disciplinary, expenses, compliance, plus `workspace:member`. Sweep route files/controllers to catch modules the plan's list missed; add any as new checkboxes here.
+- [ ] **1.2 Schema changes** in `packages/prisma-tenant/schema.prisma`: add `Role.isSuperAdmin Boolean @default(false)` and `Permission.isDeprecated Boolean @default(false)`.
+- [ ] **1.3 Named migration** (`bun run db:migrate:new` → `granular_permission_taxonomy`), pure idempotent SQL (`ON CONFLICT DO NOTHING` throughout — it replays on every tenant DB):
+  - [ ] insert all new `Permission` rows from the catalog
+  - [ ] mark old coarse keys `isDeprecated = true` (do **not** delete)
+  - [ ] backfill `RolePermission` from coarse→granular expansion
+  - [ ] backfill `PositionPermission` the same way
+  - [ ] backfill `PermissionGroupPermission` the same way
+  - [ ] backfill `UserPermission` the same way (preserve `expiresAt`)
+  - [ ] seed default `PermissionGroup` rows mirroring old coarse keys ("Payroll — full", "Leave — approvals only", …)
+  - [ ] set `isSuperAdmin = true` on the system ADMIN role
+  - [ ] grant `workspace:member` to ADMIN/HR/MANAGER/EMPLOYEE system roles, **not** GUEST
+- [ ] **1.4 `bun run db:generate`**; commit migration + schema together.
+- [ ] **1.5 Compat mapping** `services/tenant-api/src/permissions/permissionCompat.ts`: `{ 'payroll:manage': ['payroll:view', 'payroll:create', ...], ... }`. Update `requirePermission` (and the frontend `can()`) so holding a deprecated key satisfies checks for its granular expansion (dual-grant).
+- [ ] **1.6 Fix R1** in [auth.ts](services/tenant-api/src/middleware/auth.ts): apply `FALLBACK_ROLE_PERMISSIONS` **only when `user.roleId` is null**. Do NOT translate the fallback to granular keys (rescinded in plan rev 2).
+- [ ] **1.7 Re-anchor the super-admin bypass** (transition form): backend `requirePermission` and frontend `useHasPermission()` become `role === 'ADMIN' || roleRef.isSuperAdmin`. Expose `isSuperAdmin` through the login/me payload if not already there.
+- [ ] **1.8 Frontend key fixes:** update `role-utils.ts` `ROLE_PERMISSIONS` to granular keys behind the compat mapping; fix the 4+ dead keys (`employees:delete`, `employees:create`, `jobs:edit`, `jobs:delete` — now real seeded keys). Add newly found dead keys as checkboxes.
+- [ ] **1.9 Verification SQL** (commit under `services/tenant-api/scripts/verify-taxonomy.sql`): (a) every holder of a deprecated key also holds its full granular expansion; (b) `SELECT COUNT(*) FROM users WHERE "roleId" IS NULL` = 0. Run against local dev DB; wire into Phase 9.
+- [ ] **1.10 Integration tests:** compat dual-grant; fallback only fires for `roleId IS NULL`; `isSuperAdmin` bypass; GUEST lacks `workspace:member`.
+- [ ] **1.11 Exit:** tsc both sides, `bun test`, `/security-review`, `/code-review high`, PR, dashboard.
+
+## Phase 2 — Settings backend: groups CRUD, overrides, guardrails, audit log
+
+**Branch:** `rbac/phase-2-settings-backend` · **Skills:** tsc, `bun test`, `/security-review`, `/verify` (API smoke), `/code-review`
+
+- [ ] **2.1 Audit log migration** (`bun run db:migrate:new` → `add_permission_audit_log`): `PermissionAuditLog` (id, actorUserId, action, targetType, targetId, before Json, after Json, createdAt). + `db:generate`.
+- [ ] **2.2 Permission Groups CRUD:** `POST`/`PUT`/`DELETE` in `routes/permissionGroups.ts` (currently GET-only) + `permissionGroupController.ts` + `permissionGroupService.ts` (db-last), express-validator chains, gated `requirePermission('roles:manage')`.
+- [ ] **2.3 UserPermission overrides end-to-end:** `routes/userPermissions.ts` + controller + service — list per user, grant (optional `expiresAt`), revoke. Gated `roles:manage`.
+- [ ] **2.4 Guardrails** (shared service, called by roles/positions/groups/overrides write paths):
+  - [ ] reject any mutation that would elevate the **caller's own** effective permission set (incl. self-targeted `UserPermission`)
+  - [ ] reject edits/deletes on `isSystem` roles at the API layer (today only the UI protects them)
+  - [ ] reject demotion/deactivation of the last `isSuperAdmin` holder
+- [ ] **2.5 Audit writes** on every grant mutation across roles/positions/groups/overrides write paths (actor, target, before/after).
+- [ ] **2.6 Expiry hygiene:** lazy-delete (or scheduled cleanup of) expired `UserPermission` rows; list endpoint returns expiry state.
+- [ ] **2.7 Integration tests:** CRUD happy paths; each guardrail rejection (403); audit row written per mutation; expiry boundary (past vs future `expiresAt`).
+- [ ] **2.8 Exit:** tsc, `bun test`, `/security-review`, `/code-review`, PR, dashboard.
+
+## Phase 3 — Route-gate sweep (41 files)
+
+**Branch:** `rbac/phase-3-route-gates` · **Skills:** tsc, `bun test`, `/security-review`, `/simplify` (optional), `/code-review high`
+
+- [ ] **3.1 Matrix script first:** `services/tenant-api/scripts/dump-route-gates.ts` — walks Express routers, emits `method path → [middleware names]` JSON. Commit baseline snapshot `scripts/route-gates.baseline.json` **before any sweep edits**.
+- [ ] **3.2 Mapping table:** for each of the 41 files, record `old gate → new requirePermission key(s)` as a sub-checklist here (one checkbox per route file; add the file list after running the matrix script). `requireAnyRole` → `requirePermission('workspace:member')`. Every mapping is a deliberate decision — no bulk find-replace.
+- [ ] **3.3 Execute the sweep** file by file, ticking each file's box.
+- [ ] **3.4 Rework `requireDepartmentAccess` / `requireSelfOrManagerAccess`** onto `resolveScope` (Phase 0) — permission + `managerId`/`departmentId` relationship checks; drop the redundant `departmentId` re-query (already on `req.user`).
+- [ ] **3.5 Deprecate old middleware:** JSDoc `@deprecated` on `requireAdmin`/`requireHR`/`requireManager`/`requireManagerOrAdmin`/`requireAttendanceOverview`/`requireAnyRole`/`requireEmployee`; keep exported until Phase 8. No new call sites allowed from here on.
+- [ ] **3.6 Regenerate matrix**, diff against baseline — the diff is the PR's security-review artifact; every changed line must trace to a 3.2 mapping decision.
+- [ ] **3.7 Integration tests:** spot-check ~10 representative routes across privilege levels (ADMIN / custom role with key / custom role without key / GUEST).
+- [ ] **3.8 Exit:** tsc, `bun test`, `/security-review`, `/code-review high` (attach matrix diff), PR, dashboard.
+
+## Phase 4 — Inline role-check sweep (14 services)
+
+**Branch:** `rbac/phase-4-inline-checks` · **Skills:** tsc, `bun test`, `/security-review`, `/simplify` (optional), `/code-review high`
+
+- [ ] **4.1 Triage table first:** list all ~35 occurrences (grep `UserRole\.|role === '`) across jobController, offboardingService, jobService, employeeController, onboardingService, employeeService, communicationService, uploadController, assetController, projectService, leaveService, complianceService, authService, leaveController. Classify each: **GATE** (may user do X → permission check / route-level) or **SCOPE** (which rows → `resolveScope` + `scopeToUserFilter`). Record the table here before rewriting anything; rev 1 conflating these was the plan's biggest correctness risk.
+- [ ] **4.2 Convert GATE occurrences** (one checkbox per file as triaged).
+- [ ] **4.3 Convert SCOPE occurrences** using the Phase 0.5 leaveService example as the template. Scope resolution happens in controller/middleware or via db-last helper — services never import `req`.
+- [ ] **4.4 authService special case:** it *issues* tokens — keep writing the enum claim for now (Phase 8 removes it); only its authorization branches get converted.
+- [ ] **4.5 Integration tests** for the highest-risk conversions (jobController's 11 hits, leave approval scoping).
+- [ ] **4.6 Exit:** tsc, `bun test`, `/security-review`, `/code-review high`, PR, dashboard.
+
+## Phase 5a — Settings UI: groups tab + overrides UI
+
+**Branch:** `rbac/phase-5a-settings-ui` · **Skills:** tsc (tenant-web), `/verify`, `/code-review`
+
+- [ ] **5a.1 Groups tab** in `settings/page.tsx`: create/edit/delete groups, toggle member permissions — mirror `roles-management.tsx` patterns, shadcn/ui, hooks in `lib/hooks/use-settings.ts`.
+- [ ] **5a.2 Overrides UI** on employee profile: list active/expired overrides, grant with `expiresAt` picker, revoke.
+- [ ] **5a.3 Browser verification** (`/verify` or `/run`): create group → attach to position → login as affected user → confirm effective access. If any list is virtualized, test real scrolling (TanStack rule in CLAUDE.md).
+- [ ] **5a.4 Exit:** tsc, `/verify`, `/code-review`, PR, dashboard.
+
+## Phase 5b — Gate ungated action buttons
+
+**Branch:** `rbac/phase-5b-button-gates` · **Skills:** tsc (tenant-web), `/verify`, `/code-review`
+
+Wrap each in `usePermissions().can(...)` / `<PermissionGuard>` with its Phase 1 granular key ("Mark Paid" → `payroll:mark_paid`):
+
+- [ ] `components/attendance/admin-attendance-view.tsx` — Export, Delete Record
+- [ ] `components/attendance/hr-attendance-view.tsx` — Export
+- [ ] `components/attendance/manager-attendance-view.tsx` — Export
+- [ ] `components/attendance/attendance-approvals-panel.tsx` — Approve, Reject
+- [ ] `components/payroll/admin-payroll-panel.tsx` — Create, Export, Generate, Process All, Bulk (Process / Mark Paid / Send Emails), Edit (row), Delete (row)
+- [ ] `components/leave/attendance-approvals-panel.tsx` — Approve, Reject
+- [ ] `components/leave/manager-leave-panel.tsx` — Approve, Reject
+- [ ] `components/leave/admin-leave-panel.tsx` — Export, Bulk Approve, Bulk Reject, Delete (row)
+- [ ] `components/leave/hr-leave-panel.tsx` — Export CSV, Approve/Reject
+- [ ] `components/settings/roles-management.tsx` — Add/Manage/Edit/Delete Role → `roles:manage`
+- [ ] `components/settings/department-management.tsx` — Add/Edit/Delete Department
+- [ ] `app/employees/page.tsx` — Import (`employees:import`), Export (`employees:export`)
+- [ ] **Sweep remaining modules** (jobs, projects, offboarding, disciplinary, expenses, assets, compliance) — the plan's list was a strong start, not exhaustive; add found buttons as checkboxes.
+- [ ] **Browser verification:** login as a limited custom role; confirm gated buttons hidden and backend still 403s direct API calls.
+- [ ] **Exit:** tsc, `/verify`, `/code-review`, PR, dashboard.
+
+## Phase 5c — App-wide frontend swap (55 files)
+
+**Branch:** `rbac/phase-5c-frontend-sweep` · **Skills:** tsc (tenant-web), `/verify`, `/simplify` (optional), `/code-review`
+
+- [ ] **5c.1 Enumerate:** grep `role === '` / `role !== '` across `apps/tenant-web`; paste the file list here as checkboxes (expect ~55).
+- [ ] **5c.2 Convert each file** to `usePermissions().can('key')` / `<PermissionGuard>`, ticking as you go.
+- [ ] **5c.3 Retire `ROLE_PERMISSIONS`** in `role-utils.ts`; keep only cosmetics (display name, badge color) sourced from `Role.label`.
+- [ ] **5c.4 Browser verification** per role archetype (admin / HR-like custom role / manager-like / employee / guest): dashboard, employees, attendance, leave, payroll, settings.
+- [ ] **5c.5 Schedule the compat-removal milestone:** open a tracking issue to remove `permissionCompat.ts` + hard-delete deprecated keys after this ships (executed in Phase 8.3).
+- [ ] **5c.6 Exit:** tsc, `/verify`, `/code-review`, PR, dashboard.
+
+## Phase 6 — Governance decisions sign-off
+
+No branch — this is a written sign-off gate before Phases 7/8. Record decisions here:
+
+- [ ] **6.1** Super-admin bypass anchored on `Role.isSuperAdmin` (done in 1.7) — confirm both backend and frontend read it. Signed off by: ______
+- [ ] **6.2** Delegate `roles:manage`? (Root-equivalent — requires 2.4 guardrails + 2.5 audit live.) Decision: ______
+- [ ] **6.3** `User.role` enum stays display-only until Phase 8. Signed off by: ______
+- [ ] **6.4** Union-only / no-deny model formally adopted for v1. Signed off by: ______
+- [ ] **6.5** Audit log confirmed writing in production (spot-check rows). Signed off by: ______
+
+## Phase 7 — Redis permission cache (ship only if measurement justifies)
+
+**Branch:** `rbac/phase-7-perm-cache` · **Skills:** tsc, `bun test`, `/security-review`, `/code-review`
+
+- [ ] **7.1 Measure first:** p50/p95 of `authenticateToken` middleware under realistic load. If acceptable, mark this phase `✅ done (skipped by measurement)` with numbers, and stop.
+- [ ] **7.2 Cache** effective permission set in Redis keyed `perm:{tenantSlug}:{userId}:{permVersion}`; per-tenant `permVersion` counter bumped by every Phase 2 write path (version-in-key = O(1) tenant-wide invalidation).
+- [ ] **7.3 TTL ~60s** belt-and-braces; cache `expiresAt` timestamps rather than the filtered result so override expiry stays exact.
+- [ ] **7.4 Fail-open to the DB query** on Redis miss/outage — never fail-open to "allow".
+- [ ] **7.5 Tests:** mutation → version bump → fresh perms; Redis-down → auth still works; measure after and record numbers here.
+- [ ] **7.6 Exit:** tsc, `bun test`, `/security-review`, `/code-review`, PR, dashboard.
+
+## Phase 8 — Legacy enum retirement
+
+**Branch:** `rbac/phase-8-enum-retirement` · **Skills:** tsc, `bun test`, `/security-review`, `/code-review high`
+
+**Preconditions (verify, don't assume):** Phases 1–5c in production; `verify-taxonomy.sql` shows zero `roleId IS NULL` on **every** tenant; `isSuperAdmin` bypass live on both sides.
+
+- [ ] **8.1 JWT dual-accept:** stop signing the enum `role` claim in `authService`; relax `isJwtPayloadShape` to accept tokens with or without it. Keep dual-accept ≥ token TTL so no live session hard-breaks.
+- [ ] **8.2 Remove deprecated middleware** (`requireRole` machinery + the seven wrappers) — grep confirms zero call sites first.
+- [ ] **8.3 Remove `permissionCompat.ts`** and hard-delete deprecated `Permission` rows (named migration `remove_deprecated_coarse_permissions`).
+- [ ] **8.4 Drop the enum bypass half:** checks become `roleRef.isSuperAdmin` only, backend + frontend.
+- [ ] **8.5 Final migration** `drop_legacy_user_role_enum`: drop `User.role`; display names now solely from `Role.label`.
+- [ ] **8.6 Exit:** tsc, `bun test`, `/security-review`, `/code-review high`, PR, dashboard.
+
+## Phase 9 — Final regression pass
+
+**Branch:** none (verification) · **Skills:** `bun test`, `/verify`, `/security-review` (final), `/code-review` if fixes needed
+
+- [ ] **9.1** Route-gate matrix regenerated, diff vs baseline fully accounted for.
+- [ ] **9.2** Full `bun test` suite green (accumulated tests from Phases 0–8).
+- [ ] **9.3** `verify-taxonomy.sql` clean on every tenant DB.
+- [ ] **9.4** Manual browser matrix (per 5c.4 archetypes) one final time on a staging tenant.
+- [ ] **9.5** `bunx tsc --noEmit` green in both `services/tenant-api` and `apps/tenant-web`.
+- [ ] **9.6** Final `/security-review` over the cumulative RBAC surface.
+- [ ] **9.7** Flip remaining dashboard rows to ✅; archive this file's status as complete.
