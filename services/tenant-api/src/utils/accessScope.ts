@@ -54,6 +54,24 @@ export async function resolveScope(
   );
 }
 
+/** True if a single target user falls within an already-resolved scope. */
+export function isUserInScope(
+  scope: AccessScope,
+  targetUserId: string,
+  targetDepartmentId: string | null,
+): boolean {
+  switch (scope.kind) {
+    case 'all':
+      return true;
+    case 'department':
+      return scope.departmentId !== null && scope.departmentId === targetDepartmentId;
+    case 'team':
+      return scope.userIds.includes(targetUserId);
+    case 'own':
+      return scope.userId === targetUserId;
+  }
+}
+
 /** Translates a resolved scope into a `User` where-fragment. */
 export function scopeToUserFilter(scope: AccessScope): Prisma.UserWhereInput {
   switch (scope.kind) {

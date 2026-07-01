@@ -1,6 +1,12 @@
 import { describe, it, expect, mock } from 'bun:test';
 import type { PrismaClient } from '@prisma/tenant-client';
-import { resolveScope, scopeToUserFilter, type ScopeSubject } from '../utils/accessScope';
+import {
+  resolveScope,
+  scopeToUserFilter,
+  isUserInScope,
+  type ScopeSubject,
+  type AccessScope,
+} from '../utils/accessScope';
 
 // Mirrors the org tree described in task 0.4: 1 admin, 1 dept manager,
 // 2 direct reports, 1 other-dept user. getManagerScopeUserIds runs two
@@ -127,5 +133,30 @@ describe('scopeToUserFilter', () => {
 
   it('maps _own to a single-id filter', () => {
     expect(scopeToUserFilter({ kind: 'own', userId: 'emp-4' })).toEqual({ id: 'emp-4' });
+  });
+});
+
+describe('isUserInScope', () => {
+  it('_all always matches', () => {
+    expect(isUserInScope({ kind: 'all' }, 'anyone', 'any-dept')).toBe(true);
+  });
+
+  it('_department matches same department only, and never matches a null departmentId', () => {
+    const scope: AccessScope = { kind: 'department', departmentId: 'dept-eng' };
+    expect(isUserInScope(scope, 'u1', 'dept-eng')).toBe(true);
+    expect(isUserInScope(scope, 'u1', 'dept-sales')).toBe(false);
+    expect(isUserInScope({ kind: 'department', departmentId: null }, 'u1', null)).toBe(false);
+  });
+
+  it('_team matches only ids in the resolved population', () => {
+    const scope = { kind: 'team' as const, userIds: ['a', 'b'] };
+    expect(isUserInScope(scope, 'a', null)).toBe(true);
+    expect(isUserInScope(scope, 'z', null)).toBe(false);
+  });
+
+  it('_own matches only the exact user id', () => {
+    const scope = { kind: 'own' as const, userId: 'emp-4' };
+    expect(isUserInScope(scope, 'emp-4', null)).toBe(true);
+    expect(isUserInScope(scope, 'emp-5', null)).toBe(false);
   });
 });

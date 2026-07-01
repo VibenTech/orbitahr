@@ -140,6 +140,52 @@ describe('LeaveService.approveLeaveRequest — manager cannot approve non-direct
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/direct report/i);
   });
+
+  it('still fails identically when approverScope is passed but grants no leave:approve_* key (pre-Phase-1 state, today)', async () => {
+    const db = makeDb({
+      leaveRequest: {
+        ...makeDb().leaveRequest,
+        findFirst: mock(async () =>
+          makeLeaveRequest({ user: { ...makeLeaveRequest().user, managerId: 'other-mgr' } }),
+        ),
+      },
+    });
+    const result = await service.approveLeaveRequest('lr-1', 'mgr-1', 'MANAGER', {}, db, {
+      departmentId: 'dept-eng',
+      permissions: ['leave:view_own'], // no leave:approve_* — resolveScope throws, caught as not-in-scope
+    });
+    expect(result.success).toBe(false);
+    expect(result.message).toMatch(/direct report/i);
+  });
+});
+
+// ── approveLeaveRequest — Phase 0.5 worked example: dynamic scope widens access ─
+
+describe('LeaveService.approveLeaveRequest — dynamic leave:approve_team scope (Phase 0.5 worked example)', () => {
+  it('succeeds for a non-direct manager who holds leave:approve_team covering the employee', async () => {
+    const db = makeDb({
+      leaveRequest: {
+        ...makeDb().leaveRequest,
+        findFirst: mock(async () =>
+          makeLeaveRequest({ user: { ...makeLeaveRequest().user, managerId: 'other-mgr' } }),
+        ),
+        updateMany: mock(async () => ({ count: 1 })),
+      },
+      // getManagerScopeUserIds' two findMany calls: direct reports, then department-headship
+      user: {
+        ...makeDb().user,
+        findMany: mock(async (args: any) =>
+          args?.where?.department?.managerId === 'lead-1' ? [{ id: 'emp-1' }] : [],
+        ),
+      },
+    });
+    const result = await service.approveLeaveRequest('lr-1', 'lead-1', 'MANAGER', {}, db, {
+      departmentId: 'dept-eng',
+      permissions: ['leave:approve_team'],
+    });
+    expect(result.message).not.toMatch(/direct report/i);
+    expect(result.success).toBe(true);
+  }, 10000);
 });
 
 // ── approveLeaveRequest — valid ADMIN approval ─────────────────────────────────

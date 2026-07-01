@@ -9,6 +9,7 @@ import {
   canRejectAtLevel,
   getNextApprovalStatus,
 } from './leaveApprovalFlow';
+import { resolveScope, isUserInScope } from '../utils/accessScope';
 
 const notificationService = new NotificationService();
 
@@ -787,6 +788,37 @@ export class LeaveService {
     return Boolean(found);
   }
 
+  /**
+   * Phase 0.5 worked example (dynamic-rbac-implementation.md) — the review
+   * template for Phase 4's GATE/SCOPE sweep. Resolves the approver's
+   * `leave:approve_*` scope and checks whether the request owner falls
+   * within it. `resolveScope` throws when none of the granular
+   * `_all/_department/_team/_own` keys is held, which is the expected state
+   * for every role today (Phase 1's taxonomy migration hasn't seeded them
+   * yet) — caught here as "not in scope" so this can only ever widen the
+   * existing isActualManager/isDelegate path in approveLeaveRequest, never
+   * narrow it, per design principle 2 (old and new paths coexist).
+   */
+  private async isWithinLeaveApproveScope(
+    approverId: string,
+    approverScope: { departmentId: string | null; permissions: string[] },
+    targetUserId: string,
+    targetDepartmentId: string | null,
+    db: PrismaClient,
+  ): Promise<boolean> {
+    try {
+      const scope = await resolveScope(
+        { userId: approverId, departmentId: approverScope.departmentId, permissions: approverScope.permissions },
+        'leave',
+        'approve',
+        db,
+      );
+      return isUserInScope(scope, targetUserId, targetDepartmentId);
+    } catch {
+      return false;
+    }
+  }
+
   async listDelegations(managerId: string, db: PrismaClient): Promise<ApiResponse<any[]>> {
     const rows = await db.leaveApprovalDelegation.findMany({
       where: { managerId },
@@ -896,7 +928,13 @@ export class LeaveService {
     approverId: string,
     approverRole: string,
     approvalData: ApprovalData,
-    db: PrismaClient
+    db: PrismaClient,
+    /**
+     * Phase 0.5 worked example: the approver's dynamic scope inputs.
+     * Optional so existing callers (and tests) that don't pass it keep the
+     * pre-Phase-1 behavior exactly — see isWithinLeaveApproveScope below.
+     */
+    approverScope?: { departmentId: string | null; permissions: string[] },
   ): Promise<ApiResponse<LeaveRequest>> {
     try {
       const leaveRequest = await db.leaveRequest.findFirst({
@@ -927,10 +965,21 @@ export class LeaveService {
       const effectiveRole = isDelegate ? 'MANAGER' : approverRole;
 
       if (effectiveRole === 'MANAGER' && !isActualManager && !isDelegate) {
-        return {
-          success: false,
-          message: 'Managers can only approve leave for their direct reports',
-        };
+        const inDynamicScope = approverScope
+          ? await this.isWithinLeaveApproveScope(
+              approverId,
+              approverScope,
+              leaveRequest.user.id,
+              leaveRequest.user.departmentId,
+              db,
+            )
+          : false;
+        if (!inDynamicScope) {
+          return {
+            success: false,
+            message: 'Managers can only approve leave for their direct reports',
+          };
+        }
       }
 
       const approvalPolicy = await fetchLeaveApprovalPolicy(db);
