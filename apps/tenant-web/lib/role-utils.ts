@@ -106,6 +106,7 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
   { name: "Employees", href: "/employees", permissions: ["employees:view"] },
   { name: "Team", href: "/team", permissions: ["team:view"] },
   { name: "Attendance", href: "/attendance", permissions: ["attendance:view_own", "attendance:view_team", "attendance:view_all"] },
+  { name: "Biometric", href: "/biometric", permissions: ["attendance:view_all"] },
   { name: "Leave Management", href: "/leave", permissions: ["leave:view_own", "leave:view_team", "leave:view_all"] },
   { name: "Overtime Approval", href: "/overtime-approval", permissions: ["leave:approve", "attendance:approve"] },
   { name: "Payroll", href: "/payroll", permissions: ["payroll:view_own", "payroll:view_team", "payroll:view_all"] },
@@ -144,6 +145,7 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
 export const AUTH_ROUTE_PERMISSIONS: Record<string, string[]> = {
   "/employees": ["employees:view"],
   "/attendance": ["attendance:view_own", "attendance:view_team", "attendance:view_all"],
+  "/biometric": ["attendance:view_all"],
   "/leave": ["leave:view_own", "leave:view_team", "leave:view_all"],
   "/payroll": ["payroll:view_own", "payroll:view_team", "payroll:view_all"],
   "/jobs": ["jobs:view"],
@@ -249,8 +251,8 @@ export function getNavigationItemsForRole(
   userPermissions?: string[],
 ): Array<{ name: string; href: string }> {
   const perms = userPermissions ?? ROLE_PERMISSIONS[role] ?? [];
-  
-  return NAVIGATION_ITEMS.filter((item) => {
+
+  const filtered = NAVIGATION_ITEMS.filter((item) => {
     // 1. Feature flag check
     const required = NAV_FEATURE_REQUIREMENTS[item.name];
     if (required && features && !features.includes(required)) {
@@ -263,5 +265,17 @@ export function getNavigationItemsForRole(
     // 2. Check permission mapping
     if (item.permissions.length === 0) return true; // accessible to all authenticated users
     return item.permissions.some(p => perms.includes(p));
+  });
+
+  // Some items share an href (e.g. "Attendance"/"My Attendance" both point to
+  // /attendance) so role-scoped users only ever see one variant. ADMIN bypasses
+  // the permission check above and would otherwise match both, producing
+  // duplicate hrefs and React key collisions in the sidebar — dedupe, keeping
+  // the first (canonical, non-"My ...") entry per href.
+  const seenHrefs = new Set<string>();
+  return filtered.filter((item) => {
+    if (seenHrefs.has(item.href)) return false;
+    seenHrefs.add(item.href);
+    return true;
   });
 }

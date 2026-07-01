@@ -50,6 +50,45 @@ enum LeaveStatus {
   CANCELLED
 }
 
+enum AttendanceSource {
+  MANUAL
+  BIOMETRIC
+  SYSTEM
+  IMPORT
+}
+
+enum DeviceStatus {
+  ONLINE
+  OFFLINE
+  SYNCING
+}
+
+enum CommandStatus {
+  PENDING
+  SENT
+  ACKNOWLEDGED
+  FAILED
+}
+
+enum BiometricPunchState {
+  CHECK_IN
+  CHECK_OUT
+  BREAK_OUT
+  BREAK_IN
+  OVERTIME_IN
+  OVERTIME_OUT
+  OTHER
+}
+
+enum BiometricVerifyMode {
+  PIN
+  FINGERPRINT
+  PASSWORD
+  BADGE
+  FACE
+  OTHER
+}
+
 enum PayrollStatus {
   PENDING
   PROCESSED
@@ -575,6 +614,9 @@ model User {
   workVisas                  WorkVisa[]
   gdprRequests               GdprRequest[]
   taxForms                   InternationalTaxForm[]
+  // Biometric integration — PIN/employee code on the ZKTeco device
+  biometricId                String?
+  biometricRawRecords        BiometricRawAttendance[]
   department              Department?            @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   manager                 User?                  @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
   subordinates            User[]                 @relation("UserManager")
@@ -588,6 +630,7 @@ model User {
   @@index([roleId])
   @@index([legalEntityId])
   @@index([currencyId])
+  @@index([biometricId])
   @@map("users")
 }
 
@@ -799,11 +842,13 @@ model Attendance {
   checkOutLongitude Float?
   rulesApplied      Json?
   validationNotes   String?
+  source            AttendanceSource @default(MANUAL)
   createdAt         DateTime       @default(now())
   updatedAt         DateTime       @updatedAt
   approver          User?          @relation("AttendanceApprover", fields: [approvedBy], references: [id], onDelete: SetNull)
   user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   overtimeRequest   OvertimeRequest?
+  biometricRaw      BiometricRawAttendance?
 
   @@unique([userId, date])
   @@index([userId])
@@ -812,6 +857,7 @@ model Attendance {
   @@index([date])
   @@index([checkIn])
   @@index([checkOut])
+  @@index([source])
   @@map("attendance")
 }
 
@@ -2415,6 +2461,94 @@ model InternationalTaxForm {
 
   @@index([userId])
   @@map("international_tax_forms")
+}
+
+// ─── Biometric / ZKTeco Integration ─────────────────────────────────────────
+
+model BiometricDevice {
+  id           String        @id @default(uuid())
+  name         String
+  serialNumber String        @unique
+  model        String        @default("ZKTeco SenseFace 2A")
+  location     String?
+  commKeyHash  String        // bcrypt hash of communication key
+  ipAddress    String?
+  firmware     String?
+  pushVersion  String?
+  timezone     Int           @default(8)
+  lastSeen     DateTime?
+  status       DeviceStatus  @default(OFFLINE)
+  isActive     Boolean       @default(true)
+  commands     DeviceCommand[]
+  rawAttendance BiometricRawAttendance[]
+  logs         BiometricDeviceLog[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@map("biometric_devices")
+}
+
+model DeviceCommand {
+  id        String          @id @default(uuid())
+  deviceId  String
+  device    BiometricDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  command   String
+  params    Json?
+  status    CommandStatus   @default(PENDING)
+  sentAt    DateTime?
+  ackAt     DateTime?
+  retries   Int             @default(0)
+  result    String?
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@index([deviceId, status])
+  @@map("device_commands")
+}
+
+model BiometricRawAttendance {
+  id           String              @id @default(uuid())
+  deviceId     String
+  device       BiometricDevice     @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  employeeCode String
+  userId       String?
+  user         User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  timestamp    DateTime
+  punchState   BiometricPunchState
+  verifyMode   BiometricVerifyMode
+  workCode     String?
+  rawPayload   String
+  processed    Boolean             @default(false)
+  attendanceId String?             @unique
+  attendance   Attendance?         @relation(fields: [attendanceId], references: [id], onDelete: SetNull)
+  createdAt    DateTime            @default(now())
+
+  @@unique([deviceId, employeeCode, timestamp])
+  @@index([deviceId])
+  @@index([userId])
+  @@index([processed])
+  @@index([timestamp])
+  @@map("biometric_raw_attendance")
+}
+
+model BiometricDeviceLog {
+  id           String           @id @default(uuid())
+  deviceId     String?
+  device       BiometricDevice? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  serialNumber String?
+  event        String
+  method       String
+  path         String
+  queryParams  Json?
+  rawBody      String?          @db.Text
+  ipAddress    String?
+  responseCode Int?
+  durationMs   Int?
+  createdAt    DateTime         @default(now())
+
+  @@index([deviceId, createdAt])
+  @@index([createdAt])
+  @@map("biometric_device_logs")
 }
 
 

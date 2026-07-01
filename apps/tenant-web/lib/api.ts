@@ -3604,6 +3604,77 @@ class ApiClient {
   async deletePositionSkill(positionId: string, skillId: string): Promise<ApiResponse<void>> {
     return this.request(`/api/workforce/skills/position/${encodeURIComponent(positionId)}/${encodeURIComponent(skillId)}`, { method: 'DELETE' });
   }
+
+  // ── Biometric / ZKTeco ────────────────────────────────────────────────────
+
+  async getBiometricDevices(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/biometric/devices');
+  }
+
+  async getBiometricDevice(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/biometric/devices/${id}`);
+  }
+
+  async registerBiometricDevice(data: {
+    name: string; serialNumber: string; commKey?: string;
+    model?: string; location?: string; timezone?: number;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/biometric/devices', { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  async updateBiometricDevice(id: string, data: Partial<{
+    name: string; location: string; model: string; commKey: string; timezone: number; isActive: boolean;
+  }>): Promise<ApiResponse<any>> {
+    return this.request(`/api/biometric/devices/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+  }
+
+  async deleteBiometricDevice(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/biometric/devices/${id}`, { method: 'DELETE' });
+  }
+
+  async getDeviceSettings(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/biometric/devices/${id}/settings`);
+  }
+
+  async getDeviceLogs(id: string, params: { page?: number; limit?: number } = {}): Promise<ApiResponse<any>> {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString();
+    return this.request(`/api/biometric/devices/${id}/logs${qs ? `?${qs}` : ''}`);
+  }
+
+  async getRecentBiometricLogs(params: { limit?: number; deviceId?: string } = {}): Promise<ApiResponse<any[]>> {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString();
+    return this.request(`/api/biometric/logs${qs ? `?${qs}` : ''}`);
+  }
+
+  async sendDeviceCommand(id: string, command: string, params?: Record<string, unknown>): Promise<ApiResponse<any>> {
+    return this.request(`/api/biometric/devices/${id}/command`, { method: 'POST', body: JSON.stringify({ command, params }) });
+  }
+
+  async getDeviceCommands(id: string, status?: string): Promise<ApiResponse<any>> {
+    const qs = status ? `?status=${status}` : '';
+    return this.request(`/api/biometric/devices/${id}/commands${qs}`);
+  }
+
+  async getBiometricAttendance(params: { page?: number; limit?: number; deviceId?: string; from?: string; to?: string } = {}): Promise<ApiResponse<any>> {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString();
+    return this.request(`/api/biometric/attendance${qs ? `?${qs}` : ''}`);
+  }
+
+  async getUnlinkedBiometricEmployees(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/biometric/employees/unlinked');
+  }
+
+  async linkBiometricEmployee(userId: string, biometricId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/biometric/employees/${userId}/link`, { method: 'PUT', body: JSON.stringify({ biometricId }) });
+  }
+
+  async unlinkBiometricEmployee(userId: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/biometric/employees/${userId}/link`, { method: 'DELETE' });
+  }
+
+  async getOnlineBiometricDevices(): Promise<ApiResponse<any[]>> {
+    return this.request('/api/biometric/devices/online');
+  }
 }
 
 

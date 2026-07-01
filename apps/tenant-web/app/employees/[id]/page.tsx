@@ -81,6 +81,7 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 import { useUser, useInitialize } from "@/lib/stores/auth-store"
 import { useHasPermission } from "@/components/auth/permission-guard"
 import { useEmployeesRollup, deriveEmployeeOrgStats, useEmployee, useDeleteEmployee, useUpdateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeePositions, useEmployeeManagers } from "@/lib/hooks/use-employees"
+import { useUserAttendanceRecords } from "@/lib/hooks/use-attendance"
 import { useCurrencies } from "@/lib/hooks/use-currencies"
 import { toast } from "sonner"
 import { DetailPageSkeleton, TableSkeleton } from "@/components/ui/skeletons"
@@ -650,6 +651,11 @@ export default function EmployeeProfilePage() {
                       <HistoryIcon className="h-4 w-4" /> {t('profile.history')}
                    </TabsTrigger>
                  )}
+                 {isAdminOrHR && (
+                   <TabsTrigger value="attendance" className="w-full justify-start gap-2 h-11 px-4 rounded-lg">
+                      <Clock className="h-4 w-4" /> {t('sidebar.attendance', { ns: 'translation' })}
+                   </TabsTrigger>
+                 )}
               </TabsList>
            </Tabs>
 
@@ -1103,6 +1109,12 @@ export default function EmployeeProfilePage() {
                   </CardContent>
                </Card>
             </TabsContent>
+
+            {isAdminOrHR && (
+              <TabsContent value="attendance" className="mt-0">
+                <EmployeeAttendanceTab employeeId={employeeId} />
+              </TabsContent>
+            )}
           </Tabs>
         </div>
       </div>
@@ -1271,6 +1283,110 @@ function DataField({ label, value, editing, field, onChange, type = "text", erro
         <p className="text-sm font-bold text-foreground truncate">{value || '—'}</p>
       )}
     </div>
+  )
+}
+
+function EmployeeAttendanceTab({ employeeId }: { employeeId: string }) {
+  const { t } = useTranslation()
+  const [dateRange, setDateRange] = useState("month")
+  const [page, setPage] = useState(1)
+
+  const today = new Date()
+  const formatDate = (d: Date) => d.toISOString().split('T')[0]!
+
+  const getRange = () => {
+    switch (dateRange) {
+      case "week": {
+        const s = new Date(today); s.setDate(s.getDate() - 7)
+        return { dateFrom: formatDate(s), dateTo: formatDate(today) }
+      }
+      case "month":
+        return { dateFrom: formatDate(new Date(today.getFullYear(), today.getMonth(), 1)), dateTo: formatDate(today) }
+      case "quarter":
+        return { dateFrom: formatDate(new Date(today.getFullYear(), Math.floor(today.getMonth() / 3) * 3, 1)), dateTo: formatDate(today) }
+      default:
+        return {}
+    }
+  }
+
+  const { data: records, isLoading, refetch } = useUserAttendanceRecords(employeeId, { page, limit: 20, ...getRange() })
+
+  const statusColor: Record<string, string> = {
+    PRESENT: "bg-green-100 text-green-800",
+    LATE: "bg-yellow-100 text-yellow-800",
+    ABSENT: "bg-red-100 text-red-800",
+    HALF_DAY: "bg-blue-100 text-blue-800",
+  }
+
+  const formatTime = (v?: string | null) =>
+    v ? new Date(v).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—"
+
+  return (
+    <Card className="border-0 shadow-md">
+      <CardHeader className="bg-muted/20 border-b flex flex-row items-center justify-between gap-4">
+        <div>
+          <CardTitle className="flex items-center gap-2"><Clock className="h-4 w-4" /> {t('sidebar.attendance', { ns: 'translation' })}</CardTitle>
+          <CardDescription>{t('attendance.records_for_employee', 'Attendance history for this employee')}</CardDescription>
+        </div>
+        <div className="flex items-center gap-2">
+          <Select value={dateRange} onValueChange={(v) => { setDateRange(v); setPage(1) }}>
+            <SelectTrigger className="w-32">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="week">{t('attendance.filters.week', 'Last 7 days')}</SelectItem>
+              <SelectItem value="month">{t('attendance.filters.month', 'This month')}</SelectItem>
+              <SelectItem value="quarter">{t('attendance.filters.quarter', 'This quarter')}</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button variant="outline" size="icon" onClick={() => void refetch()} disabled={isLoading}>
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent className="p-0">
+        {isLoading ? (
+          <div className="py-12 text-center">
+            <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-muted-foreground" />
+            <p className="text-sm text-muted-foreground">{t('common.loading', 'Loading...')}</p>
+          </div>
+        ) : !records?.length ? (
+          <div className="py-12 text-center">
+            <Calendar className="h-10 w-10 mx-auto mb-3 text-muted-foreground opacity-40" />
+            <p className="text-sm text-muted-foreground italic">{t('attendance.no_records', 'No attendance records found')}</p>
+          </div>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/30">
+                <TableHead className="text-[10px] uppercase font-black">{t('common.date', 'Date')}</TableHead>
+                <TableHead className="text-[10px] uppercase font-black">{t('attendance.check_in', 'Check In')}</TableHead>
+                <TableHead className="text-[10px] uppercase font-black">{t('attendance.check_out', 'Check Out')}</TableHead>
+                <TableHead className="text-[10px] uppercase font-black">{t('attendance.status', 'Status')}</TableHead>
+                <TableHead className="text-[10px] uppercase font-black">{t('attendance.source', 'Source')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {records.map((r: any) => (
+                <TableRow key={r.id}>
+                  <TableCell className="text-sm font-medium">
+                    {new Date(r.date).toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
+                  </TableCell>
+                  <TableCell className="text-sm">{formatTime(r.checkIn)}</TableCell>
+                  <TableCell className="text-sm">{formatTime(r.checkOut)}</TableCell>
+                  <TableCell>
+                    <Badge className={`text-[10px] font-bold ${statusColor[r.status] ?? 'bg-muted text-muted-foreground'}`}>
+                      {r.status}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{r.source ?? '—'}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 

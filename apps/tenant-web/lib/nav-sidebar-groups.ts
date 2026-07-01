@@ -85,6 +85,7 @@ const NAME_TO_CATEGORY: Record<string, NavSidebarCategoryId> = {
   Assets: "core-hr",
 
   Attendance: "time-leave",
+  Biometric: "time-leave",
   "My Attendance": "time-leave",
   "Leave Management": "time-leave",
   "Overtime Approval": "time-leave",

@@ -8,6 +8,7 @@ import {
     Clock,
     DollarSign,
     FileText,
+    Fingerprint,
     Folder,
     FolderKanban,
     Gift,
@@ -101,6 +102,7 @@ const BASE_NAVIGATION_ITEM: NavigationItem = {
 const ICON_MAP: Record<string, any> = {
   "Employees": Users,
   "Attendance": Clock,
+  "Biometric": Fingerprint,
   "Leave Management": FileText,
   "Payroll": DollarSign,
   "Jobs": Briefcase,

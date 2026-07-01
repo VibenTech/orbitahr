@@ -18,7 +18,7 @@ import { requestIdMiddleware } from './middleware/requestId';
 import { config } from './config/server';
 import { publicServerErrorMessage } from './utils/publicError';
 import { setupSwagger } from './config/swagger';
-import { generalLimiter } from './middleware/rateLimiting';
+import { generalLimiter, deviceLimiter } from './middleware/rateLimiting';
 
 // Controllers (for cross-controller wiring)
 import { setBroadcast } from './controllers/projectController';
@@ -78,6 +78,8 @@ import benefitsRoutes from './routes/benefits';
 import wellnessRoutes from './routes/wellness';
 import workforceRoutes from './routes/workforce';
 import complianceRoutes from './routes/compliance';
+import iclockDeviceRoutes from './routes/iclockDevice';
+import biometricRoutes from './routes/biometric';
 import { publicJobsDynamicCors, tenantMainCorsWithPublicJobsBypass } from './middleware/publicJobsCors';
 import { usageCounter } from './middleware/usageCounter';
 
@@ -224,6 +226,33 @@ app.use('/api/benefits', benefitsRoutes);
 app.use('/api/wellness', wellnessRoutes);
 app.use('/api/workforce', workforceRoutes);
 app.use('/api/compliance', complianceRoutes);
+
+// ── Biometric / ZKTeco ────────────────────────────────────────────────────────
+// iClock device protocol — device auth only (no JWT); still flows through
+// resolveTenantMiddleware + getTenantDbMiddleware via the /api prefix above.
+app.use('/api/biometric/iclock', deviceLimiter as unknown as express.RequestHandler, iclockDeviceRoutes);
+// Admin panel APIs — JWT + HR role enforced inside the route file.
+app.use('/api/biometric', biometricRoutes);
+
+// ── ZKTeco iClock at /iclock (firmware hardcodes this path — not configurable) ──
+// Production: Caddy resolves tenant from subdomain and sets X-Tenant-Slug.
+// Local dev / ngrok: no subdomain available, so fall back to ICLOCK_TENANT_SLUG env var.
+const iclockSlugFallback: express.RequestHandler = (req, _res, next) => {
+  if (!req.headers['x-tenant-slug'] && config.nodeEnv !== 'production') {
+    const slug = process.env['ICLOCK_TENANT_SLUG'];
+    if (slug) req.headers['x-tenant-slug'] = slug;
+  }
+  next();
+};
+
+app.use(
+  '/iclock',
+  iclockSlugFallback,
+  resolveTenantMiddleware as unknown as express.RequestHandler,
+  getTenantDbMiddleware as unknown as express.RequestHandler,
+  deviceLimiter as unknown as express.RequestHandler,
+  iclockDeviceRoutes,
+);
 
 // Wire project controller broadcast to task SSE
 setBroadcast(broadcastTaskUpdate);

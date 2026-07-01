@@ -1,4 +1,4 @@
-import type { PrismaClient, UserRole } from '@prisma/tenant-client';
+import type { PrismaClient, UserRole, BiometricDevice } from '@prisma/tenant-client';
 import type { TenantContext } from '@orbitahr/shared-types';
 
 declare global {
@@ -17,6 +17,8 @@ declare global {
       };
       db?: PrismaClient;
       tenant?: TenantContext;
+      /** Populated by deviceAuth middleware on iClock routes. */
+      device?: BiometricDevice;
     }
   }
 }

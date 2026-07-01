@@ -70,3 +70,14 @@ export const looseLimiter = rateLimit({
   legacyHeaders: false,
   keyGenerator: (req): string => tenantIpRateLimitKey(req as IncomingMessage),
 });
+
+// ZKTeco device limiter — permissive (devices heartbeat ~every 60 s) but still blocks floods
+export const deviceLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 1800, // 2 req/min × 15 min × headroom
+  message: 'Too many requests from this device',
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req): string => tenantIpRateLimitKey(req as IncomingMessage),
+  skip: () => config.isDevelopment,
+});
