@@ -6,6 +6,16 @@ import { CommunicationService } from '../services/communicationService';
 const communicationService = new CommunicationService();
 
 export class CommunicationController {
+  async getTeammates(req: Request, res: Response) {
+    try {
+      const result = await communicationService.getTeammates(getDb(req));
+      return res.status(200).json(successResponse(result.data, result.message));
+    } catch (error) {
+      console.error('Error in getTeammates:', error);
+      return res.status(500).json(errorResponse('Internal server error'));
+    }
+  }
+
   async listDirectThreads(req: Request, res: Response) {
     try {
       const userId = req.user!.userId;

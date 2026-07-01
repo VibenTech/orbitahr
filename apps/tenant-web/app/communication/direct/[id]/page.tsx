@@ -7,7 +7,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { apiClient } from "@/lib/api"
 import Link from "next/link"
 import { ArrowLeft, Send, MessageCircle, MoreHorizontal, CheckCheck } from "lucide-react"
-import { useEmployees } from "@/lib/hooks/use-employees"
+import { useTeammates } from "@/lib/hooks/use-employees"
 import { ChatMessagesSkeleton } from "@/components/ui/skeletons"
 import { useTranslation } from "react-i18next"
 
@@ -86,7 +86,7 @@ export default function DirectChatPage() {
   // Track if user is near bottom to auto-scroll
   const nearBottomRef = useRef(true)
 
-  const { data: employees = [] } = useEmployees({ limit: 300 })
+  const { data: employees = [] } = useTeammates()
   const otherEmployee = useMemo(() => employees.find((x: any) => x.id === otherUserId), [employees, otherUserId])
   const otherName = otherEmployee
     ? `${(otherEmployee as any).firstName || ""} ${(otherEmployee as any).lastName || ""}`.trim() || (otherEmployee as any).email

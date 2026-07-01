@@ -181,6 +181,22 @@ export function useEmployees(query: {
   })
 }
 
+export function useTeammates() {
+  const { t } = useTranslation();
+  return useQuery({
+    queryKey: ['communication', 'teammates'],
+    queryFn: async () => {
+      const response = await apiClient.getTeammates()
+      if (!response.success) {
+        throw new Error(response.message || t("employees.errors.fetch_failed", "Failed to fetch employees"))
+      }
+      return response.data || []
+    },
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: true,
+  })
+}
+
 // Paginated employee list — returns both the employee array and pagination metadata
 export function useEmployeeList(
   query: {

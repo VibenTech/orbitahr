@@ -13,7 +13,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { canCreateGroup } from "@/lib/communication"
-import { useEmployees } from "@/lib/hooks/use-employees"
+import { useTeammates } from "@/lib/hooks/use-employees"
 import { MessageCircle, Hash, MessagesSquare, Search } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useTranslation } from "react-i18next"
@@ -93,7 +93,7 @@ export default function CommunicationHome() {
   const user = useUser()
   const router = useRouter()
   const [dmOpen, setDmOpen] = useState(false)
-  const { data: allEmployees = [] } = useEmployees({ limit: 200 })
+  const { data: allEmployees = [] } = useTeammates()
   const dmChoices = useMemo(() => allEmployees.filter((e: any) => e.id !== user?.id), [allEmployees, user?.id])
 
   return (

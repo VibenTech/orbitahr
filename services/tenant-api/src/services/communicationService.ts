@@ -26,6 +26,24 @@ export interface CreateGroupData {
 }
 
 export class CommunicationService {
+  async getTeammates(db: PrismaClient): Promise<ApiResponse<any[]>> {
+    const users = await db.user.findMany({
+      where: { isActive: true },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        avatar: true,
+        avatarUrl: true,
+        role: true,
+        department: { select: { name: true } },
+        position: { select: { title: true } },
+      },
+    });
+    return { success: true, message: 'Teammates retrieved', data: users };
+  }
+
   /** Recent DM partners with last message preview and unread counts (for inbox). */
   async listDirectThreads(userId: string, db: PrismaClient): Promise<ApiResponse<any[]>> {
     const recent = await db.message.findMany({

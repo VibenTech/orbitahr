@@ -9,6 +9,8 @@ const communicationController = new CommunicationController();
 
 router.use(authenticateToken);
 
+router.get('/teammates', communicationController.getTeammates.bind(communicationController));
+
 // Direct messages (static paths before :peerId)
 router.get('/messages/direct/threads', communicationController.listDirectThreads.bind(communicationController));
 

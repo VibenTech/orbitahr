@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { ArrowLeft, Hash, Search, Users, Check } from "lucide-react"
-import { useEmployees } from "@/lib/hooks/use-employees"
+import { useTeammates } from "@/lib/hooks/use-employees"
 import { useTranslation } from "react-i18next"
 
 function initials(name: string) {
@@ -29,7 +29,7 @@ export default function NewGroupPage() {
   const [search, setSearch] = useState("")
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  const { data: employees = [] } = useEmployees({ limit: 300 })
+  const { data: employees = [] } = useTeammates()
 
   if (user && !canCreateGroup(user)) {
     return (

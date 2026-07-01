@@ -1183,6 +1183,10 @@ class ApiClient {
     return this.request(`/api/leave/analytics${queryString ? `?${queryString}` : ''}`);
   }
 
+  async getTeammates(): Promise<ApiResponse<User[]>> {
+    return this.request('/api/communication/teammates');
+  }
+
   // Employee endpoints
   async getEmployees(query: PaginationQuery & FilterQuery = {}): Promise<ApiResponse<User[]>> {
     const params = new URLSearchParams();
