@@ -49,6 +49,7 @@ export interface User {
   dateOfBirth?: string;
   hireDate: string;
   isActive: boolean;
+  biometricId?: string | null;
   isOnboarded?: boolean;
   employmentType?: 'FULL_TIME' | 'PART_TIME' | 'CONTRACTOR' | 'INTERN';
   jobType?: 'ONSITE' | 'REMOTE' | 'HYBRID';

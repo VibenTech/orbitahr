@@ -54,6 +54,7 @@ import {
   Trash2,
   DollarSign,
   Clock,
+  Fingerprint,
   Briefcase,
   Home,
   Globe,
@@ -656,6 +657,11 @@ export default function EmployeeProfilePage() {
                       <Clock className="h-4 w-4" /> {t('sidebar.attendance', { ns: 'translation' })}
                    </TabsTrigger>
                  )}
+                 {isAdminOrHR && (
+                   <TabsTrigger value="biometrics" className="w-full justify-start gap-2 h-11 px-4 rounded-lg">
+                      <Fingerprint className="h-4 w-4" /> {t('profile.biometrics', 'Biometrics')}
+                   </TabsTrigger>
+                 )}
               </TabsList>
            </Tabs>
 
@@ -1115,6 +1121,11 @@ export default function EmployeeProfilePage() {
                 <EmployeeAttendanceTab employeeId={employeeId} />
               </TabsContent>
             )}
+            {isAdminOrHR && (
+              <TabsContent value="biometrics" className="mt-0">
+                <EmployeeBiometricsTab employeeId={employeeId} />
+              </TabsContent>
+            )}
           </Tabs>
         </div>
       </div>
@@ -1404,4 +1415,125 @@ function calculateTenure(hireDate: string, t: any, language?: string) {
   const months_plural = months === 1 ? '' : lang === 'es' ? 'es' : 's'
   if (years > 0) return t('profile.tenure_years_months', { years, months, years_plural, months_plural })
   return t('profile.tenure_months', { months, months_plural })
+}
+
+function EmployeeBiometricsTab({ employeeId }: { employeeId: string }) {
+  const { t } = useTranslation()
+  const { data: employee, refetch: refetchEmployee } = useEmployee(employeeId)
+  const [inputPin, setInputPin] = useState("")
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (employee?.biometricId) {
+      setInputPin(employee.biometricId)
+    } else {
+      setInputPin("")
+    }
+  }, [employee])
+
+  const handleLink = async () => {
+    if (!inputPin.trim()) {
+      toast.error(t('biometrics.pin_required', 'Device PIN is required'))
+      return
+    }
+    setSaving(true)
+    try {
+      const res = await apiClient.linkBiometricEmployee(employeeId, inputPin.trim())
+      if (res.success) {
+        toast.success(t('biometrics.link_success', 'Employee linked successfully'))
+        void refetchEmployee()
+      } else {
+        toast.error(res.message || t('biometrics.link_failed', 'Failed to link employee'))
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('common.unexpected_error'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleUnlink = async () => {
+    setSaving(true)
+    try {
+      const res = await apiClient.unlinkBiometricEmployee(employeeId)
+      if (res.success) {
+        toast.success(t('biometrics.unlink_success', 'Employee unlinked successfully'))
+        setInputPin("")
+        void refetchEmployee()
+      } else {
+        toast.error(res.message || t('biometrics.unlink_failed', 'Failed to unlink employee'))
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('common.unexpected_error'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Card className="border-0 shadow-md">
+      <CardHeader className="bg-muted/20 border-b">
+        <CardTitle className="flex items-center gap-2">
+          <Fingerprint className="h-5 w-5 text-primary" />
+          {t('biometrics.title', 'Biometric Device Configuration')}
+        </CardTitle>
+        <CardDescription>
+          {t('biometrics.desc', 'Map this employee to their biometric device user account using their device PIN ID.')}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="p-6 space-y-6">
+        <div className="space-y-4 max-w-md">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold uppercase text-muted-foreground">{t('biometrics.status_label', 'Status')}:</span>
+            {employee?.biometricId ? (
+              <Badge className="bg-green-100 text-green-800 hover:bg-green-100 dark:bg-green-900/30 dark:text-green-400">
+                {t('biometrics.status_linked', 'Linked')}
+              </Badge>
+            ) : (
+              <Badge variant="outline" className="text-muted-foreground border-dashed">
+                {t('biometrics.status_unlinked', 'Not Linked')}
+              </Badge>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="biometric-pin-input" className="text-xs font-bold uppercase text-muted-foreground">
+              {t('biometrics.pin_label', 'Biometric Device PIN (User ID)')}
+            </Label>
+            <div className="flex gap-2">
+              <Input
+                id="biometric-pin-input"
+                type="text"
+                placeholder={t('biometrics.pin_placeholder', 'e.g. 13')}
+                value={inputPin}
+                onChange={(e) => setInputPin(e.target.value)}
+                disabled={saving}
+                className="font-mono text-sm max-w-[200px]"
+              />
+              {employee?.biometricId && inputPin === employee.biometricId ? (
+                <Button
+                  variant="destructive"
+                  onClick={handleUnlink}
+                  disabled={saving}
+                  className="gap-2"
+                >
+                  <UserX className="h-4 w-4" />
+                  {t('biometrics.unlink_btn', 'Unlink')}
+                </Button>
+              ) : (
+                <Button
+                  onClick={handleLink}
+                  disabled={saving || !inputPin.trim()}
+                  className="gap-2"
+                >
+                  <Save className="h-4 w-4" />
+                  {employee?.biometricId ? t('biometrics.update_link_btn', 'Update Link') : t('biometrics.link_btn', 'Link Employee')}
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  )
 }
