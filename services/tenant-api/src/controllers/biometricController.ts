@@ -158,6 +158,40 @@ export const getBiometricAttendance = async (req: Request, res: Response): Promi
 
 // ─── Employee Linking ────────────────────────────────────────────────────────
 
+export const getEnrolledUsers = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const deviceId = req.params['id'] as string;
+
+    const device = await deviceService.getDevice(deviceId, db);
+    if (!device) { ResponseHelper.notFound(res, 'Device not found'); return; }
+
+    const enrolled = await (db as any).biometricEnrolledUser.findMany({
+      where: { deviceId },
+      orderBy: [{ pin: 'asc' }],
+    }) as Array<{ id: string; pin: string; name: string | null; privilege: number; cardNumber: string | null; createdAt: Date; updatedAt: Date }>;
+
+    // Find HRMS users linked to these PINs
+    const pins = enrolled.map(e => e.pin);
+    const linkedUsers = pins.length > 0
+      ? await db.user.findMany({
+          where: { biometricId: { in: pins } },
+          select: { id: true, firstName: true, lastName: true, email: true, avatarUrl: true, biometricId: true, department: { select: { name: true } } },
+        })
+      : [];
+    const linkedMap = new Map(linkedUsers.map(u => [u.biometricId, u]));
+
+    const data = enrolled.map(e => ({
+      ...e,
+      linkedUser: linkedMap.get(e.pin) ?? null,
+    }));
+
+    ResponseHelper.success(res, 'Enrolled users retrieved', data);
+  } catch {
+    ResponseHelper.internalError(res);
+  }
+};
+
 export const getUnlinkedEmployees = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
@@ -248,6 +282,90 @@ export const getDeviceSettings = async (req: Request, res: Response): Promise<vo
         ],
       },
     });
+  } catch {
+    ResponseHelper.internalError(res);
+  }
+};
+
+/**
+ * POST /api/biometric/devices/:id/reprocess-operlog
+ * Re-parses stored OPERLOG rawBody entries from biometric_device_logs and
+ * upserts enrolled user names. Useful to recover data from before the OPERLOG
+ * handler was live, or after a firmware upgrade that retroactively pushes OPERLOG.
+ */
+export const reprocessOperlog = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const db = getDb(req);
+    const deviceId = req.params['id'] as string;
+
+    const device = await deviceService.getDevice(deviceId, db);
+    if (!device) { ResponseHelper.notFound(res, 'Device not found'); return; }
+
+    // Find all stored OPERLOG or PUSH_OPERLOG log entries for this device
+    const logs = await db.biometricDeviceLog.findMany({
+      where: {
+        deviceId,
+        method: 'POST',
+        OR: [
+          { event: 'PUSH_OPERLOG' },
+          { event: { startsWith: 'OPERLOG_PUSH' } },
+        ],
+      },
+      select: { id: true, rawBody: true },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    let upserted = 0;
+    for (const log of logs) {
+      if (!log.rawBody) continue;
+      // rawBody is stored as JSON.stringify(req.body) — recover the original text
+      let text: string;
+      try {
+        text = JSON.parse(log.rawBody) as string;
+        if (typeof text !== 'string') text = String(text);
+      } catch {
+        text = log.rawBody;
+      }
+
+      for (const line of text.split('\n')) {
+        const trimmed = line.trim();
+        if (!trimmed || /^(table|count)=/i.test(trimmed)) continue;
+
+        // Parse tab-delimited fields
+        const f: Record<string, string> = {};
+        for (const seg of trimmed.split('\t')) {
+          const idx = seg.indexOf('=');
+          if (idx === -1) continue;
+          f[seg.slice(0, idx).trim()] = seg.slice(idx + 1).trim();
+        }
+
+        let pin: string | undefined;
+        let name: string | undefined;
+
+        if (trimmed.startsWith('OPLOG ')) {
+          // ZAM70 format: "OPLOG {opType}\t{PIN}\t{datetime}\t..." — no name
+          pin = trimmed.split('\t')[1]?.trim();
+        } else {
+          pin  = f['PIN'] ?? f['UserID'] ?? f['UID'];
+          name = f['Name'] ?? f['UserName'];
+          if (!pin) {
+            const parts = trimmed.split('\t');
+            if (parts.length >= 6) { pin = parts[4]?.trim(); name = parts[5]?.trim(); }
+          }
+        }
+
+        if (!pin || pin === '0') continue;
+
+        await (db as any).biometricEnrolledUser.upsert({
+          where: { deviceId_pin: { deviceId, pin } },
+          create: { deviceId, pin, name: name || `PIN ${pin}` },
+          update: { ...(name ? { name } : {}) },
+        });
+        upserted++;
+      }
+    }
+
+    ResponseHelper.success(res, `Re-processed ${logs.length} log(s), upserted ${upserted} enrolled user(s)`, { logs: logs.length, upserted });
   } catch {
     ResponseHelper.internalError(res);
   }

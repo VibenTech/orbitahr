@@ -19,10 +19,12 @@ import {
   sendCommand,
   listCommands,
   getBiometricAttendance,
+  getEnrolledUsers,
   getUnlinkedEmployees,
   linkEmployee,
   unlinkEmployee,
   getDeviceSettings,
+  reprocessOperlog,
 } from '../controllers/biometricController';
 
 const router = Router();
@@ -82,6 +84,22 @@ router.get(
   getDeviceSettings,
 );
 
+// ─── Re-process stored OPERLOG entries to recover enrolled user names ─────────
+
+router.post(
+  '/devices/:id/reprocess-operlog',
+  [param('id').notEmpty(), validateRequest],
+  reprocessOperlog,
+);
+
+// ─── Enrolled users (device-side enrollment list) ─────────────────────────────
+
+router.get(
+  '/devices/:id/enrolled-users',
+  [param('id').notEmpty(), validateRequest],
+  getEnrolledUsers,
+);
+
 // ─── Device Console / Logs ───────────────────────────────────────────────────
 
 router.get(
@@ -113,7 +131,6 @@ const VALID_COMMANDS = [
   'CMD_CLEAR_ATTLOG',
   'CMD_CLEAR_OPERLOG',
   'DATA QUERY ATTLOG',
-  'DATA QUERY USERINFO',
   'DATA UPDATE USERINFO',
   'DATA DELETE USERINFO',
 ];

@@ -93,7 +93,9 @@ function formatTs(ts: string) {
 
 // ─── Tabs ─────────────────────────────────────────────────────────────────────
 
-function OverviewTab({ device, onRefresh }: { device: NonNullable<DeviceSettings["device"]>; onRefresh: () => void }) {
+// ─── Device Actions (Edit + Delete) — rendered in the page header ─────────────
+
+function DeviceActions({ device, onRefresh }: { device: NonNullable<DeviceSettings["device"]>; onRefresh: () => void }) {
   const { toast } = useToast()
   const router = useRouter()
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -128,30 +130,12 @@ function OverviewTab({ device, onRefresh }: { device: NonNullable<DeviceSettings
   }
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {[
-          { label: "Status", value: <StatusBadge status={device.status} /> },
-          { label: "Last Seen", value: device.lastSeen ? formatTs(device.lastSeen) : "Never" },
-          { label: "IP Address", value: device.ipAddress ?? "—" },
-          { label: "Timezone", value: device.timezone >= 0 ? `UTC+${device.timezone}` : `UTC${device.timezone}` },
-          { label: "Firmware", value: device.firmware ?? "—" },
-          { label: "Push Version", value: device.pushVersion ?? "—" },
-          { label: "Model", value: device.model },
-          { label: "Location", value: device.location ?? "—" },
-        ].map(({ label, value }) => (
-          <Card key={label} className="p-3">
-            <p className="text-xs text-muted-foreground mb-1">{label}</p>
-            <p className="text-sm font-medium">{value}</p>
-          </Card>
-        ))}
-      </div>
-
-      <div className="flex gap-2 pt-2">
-        <Button variant="outline" className="gap-2" onClick={() => setEditOpen(true)}>
+    <>
+      <div className="flex items-center gap-2 shrink-0">
+        <Button variant="outline" size="sm" className="gap-2" onClick={() => setEditOpen(true)}>
           <Settings className="h-4 w-4" />Edit Device
         </Button>
-        <Button variant="destructive" className="gap-2" onClick={() => setDeleteOpen(true)}>
+        <Button variant="destructive" size="sm" className="gap-2" onClick={() => setDeleteOpen(true)}>
           <Trash2 className="h-4 w-4" />Delete
         </Button>
       </div>
@@ -198,6 +182,28 @@ function OverviewTab({ device, onRefresh }: { device: NonNullable<DeviceSettings
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </>
+  )
+}
+
+function OverviewTab({ device }: { device: NonNullable<DeviceSettings["device"]> }) {
+  return (
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      {[
+        { label: "Status", value: <StatusBadge status={device.status} /> },
+        { label: "Last Seen", value: device.lastSeen ? formatTs(device.lastSeen) : "Never" },
+        { label: "IP Address", value: device.ipAddress ?? "—" },
+        { label: "Timezone", value: device.timezone >= 0 ? `UTC+${device.timezone}` : `UTC${device.timezone}` },
+        { label: "Firmware", value: device.firmware ?? "—" },
+        { label: "Push Version", value: device.pushVersion ?? "—" },
+        { label: "Model", value: device.model },
+        { label: "Location", value: device.location ?? "—" },
+      ].map(({ label, value }) => (
+        <Card key={label} className="p-3">
+          <p className="text-xs text-muted-foreground mb-1">{label}</p>
+          <p className="text-sm font-medium">{value}</p>
+        </Card>
+      ))}
     </div>
   )
 }
@@ -413,12 +419,13 @@ function CommandsTab({ deviceId }: { deviceId: string }) {
   const COMMANDS = [
     { value: "CMD_SYNCTIME", label: "Sync Time", description: "Synchronise device clock with server time" },
     { value: "CMD_RESTART", label: "Restart Device", description: "Reboot the device remotely" },
-    { value: "DATA QUERY ATTLOG", label: "Download Attendance Logs", description: "Re-fetch all attendance records from device" },
-    { value: "DATA QUERY USERINFO", label: "Download Employee Data", description: "Pull employee records stored on the device" },
+    { value: "DATA QUERY ATTLOG", label: "Re-download Attendance Logs", description: "Force device to re-send attendance records from the last 30 days" },
     { value: "CMD_CLEAR_ATTLOG", label: "Clear Attendance Logs", description: "Delete attendance logs stored on the device" },
     { value: "CMD_CLEAR_OPERLOG", label: "Clear Operation Logs", description: "Delete operation logs from device memory" },
     { value: "DATA UPDATE USERINFO", label: "Upload Employees to Device", description: "Push HRMS employee list to the device" },
   ]
+
+  const [reimporting, setReimporting] = useState(false)
 
   const handleSend = async () => {
     setSending(true)
@@ -429,6 +436,17 @@ function CommandsTab({ deviceId }: { deviceId: string }) {
       load()
     } else {
       toast({ title: "Failed to send command", description: res.message, variant: "destructive" })
+    }
+  }
+
+  const handleReimport = async () => {
+    setReimporting(true)
+    const res = await apiClient.reprocessDeviceOperlog(deviceId)
+    setReimporting(false)
+    if (res.success) {
+      toast({ title: "Enrolled users imported", description: `Found ${res.data?.logs ?? 0} log(s), imported ${res.data?.upserted ?? 0} user(s). Refresh the Data Log tab to see names.` })
+    } else {
+      toast({ title: "Import failed", description: res.message, variant: "destructive" })
     }
   }
 
@@ -461,9 +479,14 @@ function CommandsTab({ deviceId }: { deviceId: string }) {
               ))}
             </SelectContent>
           </Select>
-          <Button onClick={handleSend} disabled={sending} className="gap-2">
-            <Zap className="h-4 w-4" />{sending ? "Queuing…" : "Send Command"}
-          </Button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button onClick={handleSend} disabled={sending} className="gap-2">
+              <Zap className="h-4 w-4" />{sending ? "Queuing…" : "Send Command"}
+            </Button>
+            <Button variant="outline" onClick={handleReimport} disabled={reimporting} className="gap-2 text-sm">
+              <Database className="h-4 w-4" />{reimporting ? "Importing…" : "Re-import Enrolled Users"}
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
@@ -903,6 +926,8 @@ export default function BiometricDeviceDetailPage() {
             )}
           </div>
         </div>
+        {/* Action buttons — top right */}
+        <DeviceActions device={device} onRefresh={load} />
       </div>
 
       {/* Tabs */}
@@ -921,6 +946,9 @@ export default function BiometricDeviceDetailPage() {
             <TabsTrigger value="settings" className="gap-2">
               <Settings className="h-4 w-4" />Setup Guide
             </TabsTrigger>
+            <TabsTrigger value="enrolled" className="gap-2">
+              <UserIcon className="h-4 w-4" />Enrolled Users
+            </TabsTrigger>
             <TabsTrigger value="commands" className="gap-2">
               <Zap className="h-4 w-4" />Commands
             </TabsTrigger>
@@ -928,7 +956,7 @@ export default function BiometricDeviceDetailPage() {
         </div>
 
         <TabsContent value="overview" className="mt-4">
-          <OverviewTab device={device} onRefresh={load} />
+          <OverviewTab device={device} />
         </TabsContent>
 
         <TabsContent value="datalog" className="mt-4">
@@ -943,10 +971,247 @@ export default function BiometricDeviceDetailPage() {
           <SettingsTab deviceId={deviceId} />
         </TabsContent>
 
+        <TabsContent value="enrolled" className="mt-4">
+          <EnrolledUsersTab deviceId={deviceId} />
+        </TabsContent>
+
         <TabsContent value="commands" className="mt-4">
           <CommandsTab deviceId={deviceId} />
         </TabsContent>
       </Tabs>
+    </div>
+  )
+}
+
+// ─── Enrolled Users Tab ────────────────────────────────────────────────────────
+
+interface EnrolledUser {
+  id: string
+  pin: string
+  name: string | null
+  privilege: number
+  cardNumber: string | null
+  linkedUser: { id: string; firstName: string; lastName: string; email: string; avatarUrl: string | null; department: { name: string } | null; biometricId: string | null } | null
+}
+
+interface HrmsEmployee {
+  id: string
+  firstName: string
+  lastName: string
+  email: string
+  avatarUrl: string | null
+  department: { id: string; name: string } | null
+  biometricId: string | null
+}
+
+function EnrolledUsersTab({ deviceId }: { deviceId: string }) {
+  const { toast } = useToast()
+  const [users, setUsers] = useState<EnrolledUser[]>([])
+  const [employees, setEmployees] = useState<HrmsEmployee[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [linkingPin, setLinkingPin] = useState<string | null>(null)
+  const [selectedEmployee, setSelectedEmployee] = useState<Record<string, string>>({})
+  const [saving, setSaving] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const [enrolledRes, employeeRes] = await Promise.all([
+        apiClient.getDeviceEnrolledUsers(deviceId),
+        apiClient.getUnlinkedBiometricEmployees(),
+      ])
+      if (enrolledRes.success) setUsers(enrolledRes.data ?? [])
+      else setError(enrolledRes.message || 'Failed to load enrolled users')
+      if (employeeRes.success) setEmployees(employeeRes.data ?? [])
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load')
+    } finally {
+      setLoading(false)
+    }
+  }, [deviceId])
+
+  useEffect(() => { load() }, [load])
+
+  const handleLink = async (pin: string) => {
+    const employeeId = selectedEmployee[pin]
+    if (!employeeId) return
+    setSaving(pin)
+    const res = await apiClient.linkBiometricEmployee(employeeId, pin)
+    setSaving(null)
+    if (res.success) {
+      toast({ title: 'Linked', description: `Employee linked to PIN ${pin}` })
+      setLinkingPin(null)
+      load()
+    } else {
+      toast({ title: 'Link failed', description: res.message, variant: 'destructive' })
+    }
+  }
+
+  const handleUnlink = async (userId: string, pin: string) => {
+    setSaving(pin)
+    const res = await apiClient.unlinkBiometricEmployee(userId)
+    setSaving(null)
+    if (res.success) {
+      toast({ title: 'Unlinked', description: `PIN ${pin} unlinked from employee` })
+      load()
+    } else {
+      toast({ title: 'Unlink failed', description: res.message, variant: 'destructive' })
+    }
+  }
+
+  // All employees: unlinked ones + the ones already linked to this device (for display)
+  const allEmployeesForSelect = [
+    ...employees,
+    ...users.filter(u => u.linkedUser).map(u => u.linkedUser as HrmsEmployee),
+  ]
+  const uniqueEmployees = Array.from(new Map(allEmployeesForSelect.map(e => [e.id, e])).values())
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader className="pb-3 flex-row items-center justify-between">
+          <div>
+            <CardTitle className="text-base flex items-center gap-2">
+              <UserIcon className="h-4 w-4" />Device Enrolled Users
+            </CardTitle>
+            <CardDescription className="text-xs mt-0.5">
+              Users stored on the device. Link each PIN to an HRMS employee to track attendance.
+            </CardDescription>
+          </div>
+          <Button variant="outline" size="sm" onClick={load} disabled={loading} className="gap-1 text-xs h-8">
+            <RefreshCw className={`h-3 w-3 ${loading ? 'animate-spin' : ''}`} />Refresh
+          </Button>
+        </CardHeader>
+        <CardContent className="p-0">
+          {loading ? (
+            <div className="divide-y">
+              {[...Array(3)].map((_, i) => (
+                <div key={i} className="flex items-center gap-3 px-4 py-4">
+                  <Skeleton className="h-9 w-9 rounded-full shrink-0" />
+                  <div className="flex-1 space-y-1.5">
+                    <Skeleton className="h-3.5 w-32 rounded" />
+                    <Skeleton className="h-3 w-20 rounded" />
+                  </div>
+                  <Skeleton className="h-8 w-20 rounded" />
+                </div>
+              ))}
+            </div>
+          ) : error ? (
+            <div className="py-10 text-center space-y-2">
+              <XCircle className="h-8 w-8 mx-auto text-muted-foreground opacity-40" />
+              <p className="text-sm text-muted-foreground">{error}</p>
+              <Button variant="outline" size="sm" onClick={load} className="gap-1 text-xs">
+                <RefreshCw className="h-3 w-3" />Retry
+              </Button>
+            </div>
+          ) : users.length === 0 ? (
+            <div className="py-12 text-center">
+              <UserIcon className="h-10 w-10 mx-auto mb-3 text-muted-foreground opacity-30" />
+              <p className="text-sm font-medium text-muted-foreground">No enrolled users found</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Edit a user on the device or click <span className="font-medium">Re-import Enrolled Users</span> in the Console tab.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y">
+              {users.map(u => (
+                <div key={u.id} className="px-4 py-3 flex items-start gap-3 hover:bg-muted/30 transition-colors">
+                  {/* Avatar */}
+                  <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center shrink-0 text-xs font-bold text-foreground/70">
+                    {u.linkedUser
+                      ? `${u.linkedUser.firstName[0]}${u.linkedUser.lastName[0]}`
+                      : u.pin}
+                  </div>
+
+                  {/* PIN + device name + linked employee */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-muted-foreground">
+                        PIN {u.pin}
+                      </span>
+                      {u.name && u.name !== `PIN ${u.pin}` && (
+                        <span className="text-xs text-muted-foreground italic">{u.name}</span>
+                      )}
+                      {u.linkedUser ? (
+                        <span className="inline-flex items-center gap-1 text-xs text-green-600 dark:text-green-400">
+                          <Link2 className="h-3 w-3" />Linked
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                          <Unlink className="h-3 w-3" />Not linked
+                        </span>
+                      )}
+                    </div>
+                    {u.linkedUser && (
+                      <p className="text-sm font-medium mt-0.5">
+                        {u.linkedUser.firstName} {u.linkedUser.lastName}
+                        <span className="text-xs text-muted-foreground font-normal ml-2">{u.linkedUser.email}</span>
+                      </p>
+                    )}
+                    {u.linkedUser?.department && (
+                      <p className="text-xs text-muted-foreground mt-0.5">{u.linkedUser.department.name}</p>
+                    )}
+
+                    {/* Inline link selector */}
+                    {linkingPin === u.pin && !u.linkedUser && (
+                      <div className="mt-2 flex items-center gap-2 flex-wrap">
+                        <Select
+                          value={selectedEmployee[u.pin] ?? ''}
+                          onValueChange={v => setSelectedEmployee(prev => ({ ...prev, [u.pin]: v }))}
+                        >
+                          <SelectTrigger className="h-8 text-xs w-64">
+                            <SelectValue placeholder="Select employee…" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {uniqueEmployees.filter(e => !e.biometricId || e.biometricId === u.pin).map(e => (
+                              <SelectItem key={e.id} value={e.id}>
+                                <div className="flex flex-col">
+                                  <span className="font-medium">{e.firstName} {e.lastName}</span>
+                                  <span className="text-xs text-muted-foreground">{e.email}{e.department ? ` · ${e.department.name}` : ''}</span>
+                                </div>
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Button size="sm" className="h-8 text-xs gap-1"
+                          disabled={!selectedEmployee[u.pin] || saving === u.pin}
+                          onClick={() => handleLink(u.pin)}>
+                          {saving === u.pin ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Link2 className="h-3 w-3" />}
+                          {saving === u.pin ? 'Linking…' : 'Confirm Link'}
+                        </Button>
+                        <Button size="sm" variant="ghost" className="h-8 text-xs"
+                          onClick={() => setLinkingPin(null)}>
+                          Cancel
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Action button */}
+                  <div className="shrink-0">
+                    {u.linkedUser ? (
+                      <Button size="sm" variant="outline" className="h-8 text-xs gap-1 text-red-600 border-red-200 hover:bg-red-50 dark:border-red-800 dark:hover:bg-red-950"
+                        disabled={saving === u.pin}
+                        onClick={() => handleUnlink(u.linkedUser!.id, u.pin)}>
+                        {saving === u.pin ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Unlink className="h-3 w-3" />}
+                        Unlink
+                      </Button>
+                    ) : (
+                      <Button size="sm" variant="outline" className="h-8 text-xs gap-1"
+                        onClick={() => { setLinkingPin(linkingPin === u.pin ? null : u.pin) }}>
+                        <Link2 className="h-3 w-3" />
+                        {linkingPin === u.pin ? 'Cancel' : 'Link'}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }

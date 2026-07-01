@@ -115,6 +115,16 @@ export class DeviceCommandService {
     });
   }
 
+  /** Mark SENT commands older than `maxAgeMs` as FAILED (device ignored them). */
+  async expireStuckCommands(deviceId: string, db: PrismaClient, maxAgeMs = 5 * 60 * 1000): Promise<number> {
+    const cutoff = new Date(Date.now() - maxAgeMs);
+    const result = await db.deviceCommand.updateMany({
+      where: { deviceId, status: 'SENT', sentAt: { lt: cutoff } },
+      data: { status: 'FAILED', result: 'Device did not respond within timeout' },
+    });
+    return result.count;
+  }
+
   async listCommands(
     deviceId: string,
     status: CommandStatus | undefined,

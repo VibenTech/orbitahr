@@ -3675,6 +3675,14 @@ class ApiClient {
   async getOnlineBiometricDevices(): Promise<ApiResponse<any[]>> {
     return this.request('/api/biometric/devices/online');
   }
+
+  async reprocessDeviceOperlog(id: string): Promise<ApiResponse<{ logs: number; upserted: number }>> {
+    return this.request(`/api/biometric/devices/${id}/reprocess-operlog`, { method: 'POST' });
+  }
+
+  async getDeviceEnrolledUsers(id: string): Promise<ApiResponse<any[]>> {
+    return this.request(`/api/biometric/devices/${id}/enrolled-users`);
+  }
 }
 
 

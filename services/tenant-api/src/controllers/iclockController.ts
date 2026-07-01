@@ -34,6 +34,17 @@ function broadcastAttendanceEvent(slug: string, event: ProcessedEvent): void {
   }
 }
 
+// Parse a single tab-delimited ZKTeco field line into key=value pairs
+function parseZkFields(line: string): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const segment of line.split('\t')) {
+    const idx = segment.indexOf('=');
+    if (idx === -1) continue;
+    result[segment.slice(0, idx).trim()] = segment.slice(idx + 1).trim();
+  }
+  return result;
+}
+
 // ─── GET /api/biometric/iclock/cdata ────────────────────────────────────────
 // Device init on boot or reconnect. Also serves as periodic heartbeat.
 export const iclockInit = async (req: Request, res: Response): Promise<void> => {
@@ -48,6 +59,7 @@ export const iclockInit = async (req: Request, res: Response): Promise<void> => 
   const pushVersion = info.match(/pushver=([^,\n]+)/i)?.[1]?.trim();
 
   await deviceService.heartbeat(device.id, extractClientIp(req), db, { firmware, pushVersion });
+  await commandService.expireStuckCommands(device.id, db);
 
   const now = Math.floor(Date.now() / 1000);
   const tz = device.timezone ?? 8;
@@ -94,52 +106,87 @@ export const iclockPush = async (req: Request, res: Response): Promise<void> => 
       ? Object.entries(req.body).map(([k, v]) => `${k}=${v}`).join('\n')
       : '';
 
-  // ── USERINFO push — device responding to DATA QUERY USERINFO ────────────────
-  if (table === 'USERINFO') {
-    // Parse tab-delimited user records: PIN=X\tName=Y\tPrivilege=Z\tCard=W\t...
-    interface RawUser { pin: string; name: string; privilege: number; cardNumber?: string }
-    const users: RawUser[] = [];
+  // ── USERINFO / ENROLLUSER push ───────────────────────────────────────────────
+  if (table === 'USERINFO' || table === 'ENROLLUSER') {
+    let count = 0;
     for (const line of rawBody.split('\n')) {
       const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith('table=') || trimmed.startsWith('count=')) continue;
-      const fields = Object.fromEntries(
-        trimmed.split('\t').filter(f => f.includes('=')).map(f => {
-          const idx = f.indexOf('=');
-          return [f.slice(0, idx), f.slice(idx + 1)] as [string, string];
-        }),
-      );
-      const pin = fields['PIN']?.trim();
+      if (!trimmed || /^(table|count)=/i.test(trimmed)) continue;
+      const f = parseZkFields(trimmed);
+      const pin = f['PIN'];
       if (!pin) continue;
-      users.push({
-        pin,
-        name: fields['Name']?.trim() || pin,
-        privilege: parseInt(fields['Privilege'] ?? '0', 10) || 0,
-        cardNumber: fields['Card']?.trim() || undefined,
-      });
-    }
-
-    // Upsert enrolled users into the biometric_enrolled_users table
-    for (const u of users) {
       await (db as any).biometricEnrolledUser.upsert({
-        where: { deviceId_pin: { deviceId: device.id, pin: u.pin } },
-        create: { deviceId: device.id, pin: u.pin, name: u.name, privilege: u.privilege, cardNumber: u.cardNumber ?? null },
-        update: { name: u.name, privilege: u.privilege, cardNumber: u.cardNumber ?? null },
+        where: { deviceId_pin: { deviceId: device.id, pin } },
+        create: { deviceId: device.id, pin, name: f['Name'] || pin, privilege: parseInt(f['Privilege'] ?? '0', 10) || 0, cardNumber: f['Card'] ?? null },
+        update: { name: f['Name'] || pin, privilege: parseInt(f['Privilege'] ?? '0', 10) || 0, cardNumber: f['Card'] ?? null },
       });
+      count++;
     }
-
-    // Acknowledge the DATA QUERY USERINFO command
-    await commandService.acknowledgeDataQueryCommand(
-      device.id, 'DATA QUERY USERINFO', db,
-      `${users.length} user(s) received from device`,
-    );
-
-    res.type('text/plain').send(`OK: ${users.length}`);
-    await logDeviceRequest(req, db, device.id, device.serialNumber, 'USERINFO_PUSH', 200, Date.now() - start);
+    await commandService.acknowledgeDataQueryCommand(device.id, 'DATA QUERY USERINFO', db, `${count} user(s) received from device`);
+    res.type('text/plain').send(`OK: ${count}`);
+    await logDeviceRequest(req, db, device.id, device.serialNumber, `USERINFO_PUSH(${count})`, 200, Date.now() - start);
     return;
   }
 
-  // ── Silently ACK non-ATTLOG tables (OPERLOG, etc.) ──────────────────────────
+  // ── OPERLOG push — real-time enrollment/edit/delete events ──────────────────
+  // ZAM70 OperType values vary: edit=2/6/7, enroll=1/3/5, delete=3/255 etc.
+  // We don't filter by OperType — any line with a PIN and Name is an enrolled user.
+  // Handles both Key=Value and positional tab-delimited formats.
+  if (table === 'OPERLOG') {
+    console.log('\n──── OPERLOG PUSH ────────────────────────────────');
+    console.log('SN   :', device.serialNumber);
+    console.log('Query:', JSON.stringify(req.query));
+    console.log('Body :\n', JSON.stringify(rawBody));
+    console.log('Lines:', rawBody.split('\n').map((l, i) => `  [${i}] ${JSON.stringify(l)}`).join('\n'));
+    console.log('──────────────────────────────────────────────────\n');
+
+    let enrolled = 0;
+    for (const line of rawBody.split('\n')) {
+      const trimmed = line.trim();
+      if (!trimmed || /^(table|count)=/i.test(trimmed)) continue;
+
+      let pin: string | undefined;
+      let name: string | undefined;
+
+      if (trimmed.startsWith('OPLOG ')) {
+        // ZAM70 format: "OPLOG {opType}\t{PIN}\t{datetime}\t..."
+        // No name is included — store PIN only; name comes from manual HRMS linking.
+        const parts = trimmed.split('\t');
+        pin = parts[1]?.trim();
+      } else {
+        // Key=Value format (other firmware): OperType=X\tPIN=Y\tName=Z\t...
+        const f = parseZkFields(trimmed);
+        pin  = f['PIN'] ?? f['UserID'] ?? f['UID'];
+        name = f['Name'] ?? f['UserName'];
+        // Positional fallback: {opType}\t{datetime}\t{adminId}\t{uid}\t{userId}\t{name}\t...
+        if (!pin) {
+          const parts = trimmed.split('\t');
+          if (parts.length >= 6) { pin = parts[4]?.trim(); name = parts[5]?.trim(); }
+        }
+      }
+
+      if (!pin || pin === '0') continue;
+
+      // Only update name if the device sent one; don't overwrite a manually linked name with the PIN
+      const existing = await (db as any).biometricEnrolledUser.findUnique({
+        where: { deviceId_pin: { deviceId: device.id, pin } },
+        select: { name: true },
+      });
+      await (db as any).biometricEnrolledUser.upsert({
+        where: { deviceId_pin: { deviceId: device.id, pin } },
+        create: { deviceId: device.id, pin, name: name || `PIN ${pin}` },
+        update: { ...(name && name !== existing?.name ? { name } : {}) },
+      });
+      enrolled++;
+    }
+    res.type('text/plain').send('OK: 0');
+    await logDeviceRequest(req, db, device.id, device.serialNumber, `OPERLOG_PUSH(enrolled:${enrolled})`, 200, Date.now() - start);
+    return;
+  }
+
+  // ── ACK all other non-ATTLOG tables and log the table name for debugging ──
   if (table !== 'ATTLOG') {
+    await logDeviceRequest(req, db, device.id, device.serialNumber, `PUSH_${table ?? 'UNKNOWN'}`, 200, Date.now() - start);
     res.type('text/plain').send('OK: 0');
     return;
   }
