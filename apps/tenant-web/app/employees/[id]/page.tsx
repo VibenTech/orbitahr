@@ -56,6 +56,7 @@ import {
   Clock,
   Fingerprint,
   Briefcase,
+  Camera,
   Home,
   Globe,
   CreditCard,

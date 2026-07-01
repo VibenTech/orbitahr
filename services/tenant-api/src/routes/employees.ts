@@ -209,49 +209,6 @@ router.put('/me/profile', authenticateToken, [
   validateRequest
 ], employeeController.updateMyProfile);
 
- * @swagger
-  * /api/employees / { id }:
- * get:
- * summary: Get employee by ID
-  * tags: [Employees]
-    * security:
- * - bearerAuth: []
-  * parameters:
- * - in: path
-  * name: id
-    * required: true
-      * schema:
- * type: string
-  * description: Employee ID
-    * responses:
- * 200:
- * description: Employee retrieved successfully
-  * content:
- * application / json:
- * schema:
- * type: object
-  * properties:
- * success:
- * type: boolean
-  * example: true
-    * message:
- * type: string
-  * example: Employee retrieved successfully
-    * data:
- * $ref: '#/components/schemas/User'
-  * 401:
- * description: Unauthorized
-  * content:
- * application / json:
- * schema:
- * $ref: '#/components/schemas/Error'
-  * 404:
- * description: Employee not found
-  * content:
- * application / json:
- * schema:
- * $ref: '#/components/schemas/Error'
-  */
 router.get(
   '/org-chart',
   authenticateToken,
