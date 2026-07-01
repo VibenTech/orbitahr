@@ -96,40 +96,41 @@ export const iclockPush = async (req: Request, res: Response): Promise<void> => 
 
   // ── USERINFO push — device responding to DATA QUERY USERINFO ────────────────
   if (table === 'USERINFO') {
-    // Parse tab-delimited user records: PIN=X\tName=Y\t...
-    const users: Array<{ pin: string; name: string }> = [];
+    // Parse tab-delimited user records: PIN=X\tName=Y\tPrivilege=Z\tCard=W\t...
+    interface RawUser { pin: string; name: string; privilege: number; cardNumber?: string }
+    const users: RawUser[] = [];
     for (const line of rawBody.split('\n')) {
       const trimmed = line.trim();
       if (!trimmed || trimmed.startsWith('table=') || trimmed.startsWith('count=')) continue;
       const fields = Object.fromEntries(
-        trimmed.split('\t').map(f => f.split('=') as [string, string]),
+        trimmed.split('\t').filter(f => f.includes('=')).map(f => {
+          const idx = f.indexOf('=');
+          return [f.slice(0, idx), f.slice(idx + 1)] as [string, string];
+        }),
       );
       const pin = fields['PIN']?.trim();
-      const name = fields['Name']?.trim();
-      if (pin) users.push({ pin, name: name ?? pin });
+      if (!pin) continue;
+      users.push({
+        pin,
+        name: fields['Name']?.trim() || pin,
+        privilege: parseInt(fields['Privilege'] ?? '0', 10) || 0,
+        cardNumber: fields['Card']?.trim() || undefined,
+      });
     }
 
-    // Auto-link any users whose biometricId is not yet set in HRMS
-    let linked = 0;
-    for (const { pin } of users) {
-      const existing = await db.user.findFirst({ where: { biometricId: pin }, select: { id: true } });
-      if (!existing) {
-        // Try to find by PIN matching an existing user with no biometricId
-        const candidate = await db.user.findFirst({
-          where: { biometricId: null, isActive: true },
-          select: { id: true },
-        });
-        if (candidate) {
-          await db.user.update({ where: { id: candidate.id }, data: { biometricId: pin } });
-          linked++;
-        }
-      }
+    // Upsert enrolled users into the biometric_enrolled_users table
+    for (const u of users) {
+      await (db as any).biometricEnrolledUser.upsert({
+        where: { deviceId_pin: { deviceId: device.id, pin: u.pin } },
+        create: { deviceId: device.id, pin: u.pin, name: u.name, privilege: u.privilege, cardNumber: u.cardNumber ?? null },
+        update: { name: u.name, privilege: u.privilege, cardNumber: u.cardNumber ?? null },
+      });
     }
 
     // Acknowledge the DATA QUERY USERINFO command
     await commandService.acknowledgeDataQueryCommand(
       device.id, 'DATA QUERY USERINFO', db,
-      `${users.length} user(s) received from device${linked ? `, ${linked} linked` : ''}`,
+      `${users.length} user(s) received from device`,
     );
 
     res.type('text/plain').send(`OK: ${users.length}`);

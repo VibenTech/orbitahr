@@ -2479,13 +2479,30 @@ model BiometricDevice {
   lastSeen     DateTime?
   status       DeviceStatus  @default(OFFLINE)
   isActive     Boolean       @default(true)
-  commands     DeviceCommand[]
+  commands      DeviceCommand[]
   rawAttendance BiometricRawAttendance[]
-  logs         BiometricDeviceLog[]
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  enrolledUsers BiometricEnrolledUser[]
+  logs          BiometricDeviceLog[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
   @@map("biometric_devices")
+}
+
+model BiometricEnrolledUser {
+  id         String   @id @default(uuid())
+  deviceId   String
+  device     BiometricDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  pin        String
+  name       String?
+  privilege  Int      @default(0)
+  cardNumber String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([deviceId, pin])
+  @@index([deviceId])
+  @@map("biometric_enrolled_users")
 }
 
 model DeviceCommand {

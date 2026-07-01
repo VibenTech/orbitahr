@@ -298,7 +298,7 @@ export class BiometricAttendanceService {
         : {}),
     };
 
-    const [data, total] = await Promise.all([
+    const [rawData, total] = await Promise.all([
       db.biometricRawAttendance.findMany({
         where,
         orderBy: { timestamp: 'desc' },
@@ -312,6 +312,24 @@ export class BiometricAttendanceService {
       }),
       db.biometricRawAttendance.count({ where }),
     ]);
+
+    // Augment unlinked records with device-side enrolled user name (if downloaded via USERINFO)
+    const unlinkedCodes = [...new Set(rawData.filter(r => !r.userId).map(r => r.employeeCode))];
+    const enrolledMap = new Map<string, string>();
+    if (unlinkedCodes.length > 0 && filters.deviceId) {
+      const enrolled = await (db as any).biometricEnrolledUser.findMany({
+        where: { deviceId: filters.deviceId, pin: { in: unlinkedCodes } },
+        select: { pin: true, name: true },
+      }) as Array<{ pin: string; name: string }>;
+      for (const e of enrolled) enrolledMap.set(e.pin, e.name);
+    }
+
+    const data = rawData.map(r => ({
+      ...r,
+      enrolledUser: !r.userId && enrolledMap.has(r.employeeCode)
+        ? { name: enrolledMap.get(r.employeeCode)! }
+        : null,
+    }));
 
     return {
       data,

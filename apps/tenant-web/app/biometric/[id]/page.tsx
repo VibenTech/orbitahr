@@ -511,6 +511,321 @@ function CommandsTab({ deviceId }: { deviceId: string }) {
   )
 }
 
+// ─── Data Log Tab ─────────────────────────────────────────────────────────────
+
+interface DataLogEntry {
+  id: string
+  employeeCode: string
+  timestamp: string
+  punchState: string
+  verifyMode: string
+  processed: boolean
+  userId: string | null
+  attendanceId: string | null
+  user: { id: string; firstName: string; lastName: string; avatarUrl: string | null } | null
+  attendance: { id: string; checkIn: string | null; checkOut: string | null; status: string } | null
+  enrolledUser: { name: string } | null
+}
+
+const PUNCH_STATE_META: Record<string, { label: string; icon: React.ReactNode; cls: string }> = {
+  CHECK_IN:     { label: "Check In",     icon: <LogIn className="h-3.5 w-3.5" />,      cls: "bg-green-500/10 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800" },
+  CHECK_OUT:    { label: "Check Out",    icon: <LogOut className="h-3.5 w-3.5" />,     cls: "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800" },
+  BREAK_OUT:    { label: "Break Out",    icon: <Coffee className="h-3.5 w-3.5" />,     cls: "bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-200 dark:border-orange-800" },
+  BREAK_IN:     { label: "Break In",     icon: <Coffee className="h-3.5 w-3.5" />,     cls: "bg-yellow-500/10 text-yellow-700 dark:text-yellow-400 border-yellow-200 dark:border-yellow-800" },
+  OVERTIME_IN:  { label: "Overtime In",  icon: <TrendingUp className="h-3.5 w-3.5" />, cls: "bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-200 dark:border-purple-800" },
+  OVERTIME_OUT: { label: "Overtime Out", icon: <TrendingDown className="h-3.5 w-3.5" />, cls: "bg-pink-500/10 text-pink-700 dark:text-pink-400 border-pink-200 dark:border-pink-800" },
+  OTHER:        { label: "Other",        icon: <Pause className="h-3.5 w-3.5" />,      cls: "bg-muted text-muted-foreground" },
+}
+
+const VERIFY_MODE_META: Record<string, { label: string; cls: string }> = {
+  FACE:        { label: "Face",        cls: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400" },
+  FINGERPRINT: { label: "Fingerprint", cls: "bg-teal-500/10 text-teal-700 dark:text-teal-400" },
+  PIN:         { label: "PIN",         cls: "bg-gray-500/10 text-gray-700 dark:text-gray-400" },
+  PASSWORD:    { label: "Password",    cls: "bg-gray-500/10 text-gray-700 dark:text-gray-400" },
+  BADGE:       { label: "Badge",       cls: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-400" },
+  OTHER:       { label: "Other",       cls: "bg-muted text-muted-foreground" },
+}
+
+function DataLogTab({ deviceId }: { deviceId: string }) {
+  const [records, setRecords] = useState<DataLogEntry[]>([])
+  const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 1 })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [page, setPage] = useState(1)
+  const [dateFrom, setDateFrom] = useState("")
+  const [dateTo, setDateTo] = useState("")
+  const [punchFilter, setPunchFilter] = useState("all")
+
+  const load = useCallback(async (p = page) => {
+    setLoading(true)
+    setError(null)
+    try {
+      const params: Record<string, string> = {
+        deviceId,
+        page: String(p),
+        limit: "20",
+      }
+      if (dateFrom) params["from"] = new Date(dateFrom).toISOString()
+      if (dateTo) {
+        const d = new Date(dateTo); d.setHours(23, 59, 59, 999)
+        params["to"] = d.toISOString()
+      }
+      const qs = new URLSearchParams(params).toString()
+      const res = await apiClient.getBiometricAttendance({ deviceId, page: p, limit: 20,
+        ...(dateFrom ? { from: new Date(dateFrom).toISOString() } : {}),
+        ...(dateTo   ? { to: (() => { const d = new Date(dateTo); d.setHours(23,59,59,999); return d.toISOString() })() } : {}),
+      })
+      if (res.success) {
+        const rows: DataLogEntry[] = Array.isArray(res.data) ? res.data : (res.data?.data ?? [])
+        setRecords(rows)
+        if (res.pagination) setPagination({ page: res.pagination.page, total: res.pagination.total, totalPages: res.pagination.totalPages })
+      } else {
+        setError(res.message || "Failed to load data log")
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load data log")
+    } finally {
+      setLoading(false)
+    }
+  }, [deviceId, dateFrom, dateTo, page])
+
+  useEffect(() => { load(1); setPage(1) }, [deviceId, dateFrom, dateTo]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(page) }, [page]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const filteredRecords = punchFilter === "all"
+    ? records
+    : records.filter(r => r.punchState === punchFilter)
+
+  const today = new Date().toISOString().split("T")[0]!
+
+  return (
+    <div className="space-y-4">
+      {/* Filters */}
+      <Card>
+        <CardContent className="pt-4 pb-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="space-y-1 flex-1 min-w-[130px]">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">From</label>
+              <Input type="date" value={dateFrom} max={dateTo || today}
+                onChange={e => setDateFrom(e.target.value)} className="h-8 text-sm" />
+            </div>
+            <div className="space-y-1 flex-1 min-w-[130px]">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">To</label>
+              <Input type="date" value={dateTo} min={dateFrom} max={today}
+                onChange={e => setDateTo(e.target.value)} className="h-8 text-sm" />
+            </div>
+            <div className="space-y-1 flex-1 min-w-[150px]">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Punch Type</label>
+              <Select value={punchFilter} onValueChange={setPunchFilter}>
+                <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All types</SelectItem>
+                  {Object.entries(PUNCH_STATE_META).map(([k, v]) => (
+                    <SelectItem key={k} value={k}>{v.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" className="h-8 gap-1 text-xs"
+                onClick={() => { setDateFrom(""); setDateTo(""); setPunchFilter("all") }}>
+                Clear
+              </Button>
+              <Button size="sm" variant="outline" className="h-8 gap-1 text-xs"
+                onClick={() => load(page)} disabled={loading}>
+                <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />Refresh
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Summary strip */}
+      {!loading && records.length > 0 && (
+        <div className="flex items-center gap-4 px-1 text-xs text-muted-foreground">
+          <span className="font-medium text-foreground">{pagination.total} records</span>
+          {Object.entries(
+            records.reduce((acc, r) => { acc[r.punchState] = (acc[r.punchState] ?? 0) + 1; return acc }, {} as Record<string, number>)
+          ).map(([k, n]) => (
+            <span key={k} className="flex items-center gap-1">
+              <span className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium border ${PUNCH_STATE_META[k]?.cls ?? "bg-muted text-muted-foreground"}`}>
+                {PUNCH_STATE_META[k]?.icon}{PUNCH_STATE_META[k]?.label ?? k}
+              </span>
+              <span>{n}</span>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Table */}
+      <Card>
+        <CardHeader className="pb-2 flex-row items-center justify-between">
+          <div>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Database className="h-4 w-4" />Biometric Data Log
+            </CardTitle>
+            <CardDescription className="text-xs mt-0.5">
+              Raw punch records received from this device
+            </CardDescription>
+          </div>
+          <div className="text-xs text-muted-foreground">
+            Page {pagination.page} of {pagination.totalPages} · {pagination.total} total
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          {loading ? (
+            <div className="space-y-0">
+              {[...Array(5)].map((_, i) => (
+                <div key={i} className="flex items-center gap-3 px-4 py-3 border-b last:border-0">
+                  <Skeleton className="h-8 w-8 rounded-full shrink-0" />
+                  <div className="flex-1 space-y-1.5">
+                    <Skeleton className="h-3.5 w-40 rounded" />
+                    <Skeleton className="h-3 w-28 rounded" />
+                  </div>
+                  <Skeleton className="h-5 w-20 rounded" />
+                  <Skeleton className="h-5 w-16 rounded" />
+                </div>
+              ))}
+            </div>
+          ) : error ? (
+            <div className="py-10 text-center space-y-2">
+              <XCircle className="h-8 w-8 mx-auto text-muted-foreground opacity-40" />
+              <p className="text-sm text-muted-foreground">{error}</p>
+              <Button variant="outline" size="sm" onClick={() => load(page)} className="gap-1 text-xs">
+                <RefreshCw className="h-3 w-3" />Retry
+              </Button>
+            </div>
+          ) : filteredRecords.length === 0 ? (
+            <div className="py-12 text-center">
+              <Database className="h-10 w-10 mx-auto mb-3 text-muted-foreground opacity-30" />
+              <p className="text-sm font-medium text-muted-foreground">No records found</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {dateFrom || dateTo ? "Try adjusting the date range" : "Records will appear as the device pushes attendance data"}
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y">
+              {filteredRecords.map(rec => {
+                const punch = PUNCH_STATE_META[rec.punchState] ?? PUNCH_STATE_META["OTHER"]!
+                const verify = VERIFY_MODE_META[rec.verifyMode] ?? VERIFY_MODE_META["OTHER"]!
+                const ts = new Date(rec.timestamp)
+                return (
+                  <div key={rec.id} className="flex items-center gap-3 px-4 py-3 hover:bg-muted/30 transition-colors">
+                    {/* Avatar / icon */}
+                    <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center shrink-0">
+                      {rec.user ? (
+                        <span className="text-xs font-bold text-foreground">
+                          {rec.user.firstName[0]}{rec.user.lastName[0]}
+                        </span>
+                      ) : rec.enrolledUser ? (
+                        <span className="text-xs font-bold text-foreground/60">
+                          {rec.enrolledUser.name.slice(0, 2).toUpperCase()}
+                        </span>
+                      ) : (
+                        <UserIcon className="h-4 w-4 text-muted-foreground" />
+                      )}
+                    </div>
+
+                    {/* Employee info */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-medium truncate">
+                          {rec.user
+                            ? `${rec.user.firstName} ${rec.user.lastName}`
+                            : rec.enrolledUser
+                            ? <span>{rec.enrolledUser.name} <span className="text-xs font-normal text-muted-foreground">(device only)</span></span>
+                            : <span className="text-muted-foreground italic">Unknown — PIN {rec.employeeCode}</span>
+                          }
+                        </span>
+                        {(rec.user || rec.enrolledUser) && (
+                          <span className="text-xs text-muted-foreground font-mono shrink-0">PIN {rec.employeeCode}</span>
+                        )}
+                        {/* Link status */}
+                        {rec.processed && rec.attendanceId ? (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] text-green-600 dark:text-green-400">
+                            <Link2 className="h-2.5 w-2.5" />Linked
+                          </span>
+                        ) : rec.userId && !rec.attendanceId ? (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] text-yellow-600 dark:text-yellow-400">
+                            <Clock className="h-2.5 w-2.5" />Pending
+                          </span>
+                        ) : !rec.userId ? (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground">
+                            <Unlink className="h-2.5 w-2.5" />No match
+                          </span>
+                        ) : null}
+                      </div>
+                      {/* Date + time */}
+                      <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-2">
+                        <span className="font-medium text-foreground/70">
+                          {ts.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
+                        </span>
+                        <span className="font-mono font-semibold text-foreground">
+                          {ts.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Verify mode */}
+                    <span className={`hidden sm:inline-flex items-center rounded px-2 py-0.5 text-[10px] font-medium ${verify.cls}`}>
+                      {verify.label}
+                    </span>
+
+                    {/* Punch state */}
+                    <span className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium ${punch.cls}`}>
+                      {punch.icon}{punch.label}
+                    </span>
+
+                    {/* Linked attendance info */}
+                    {rec.attendance && (
+                      <div className="hidden lg:flex flex-col items-end text-[10px] text-muted-foreground font-mono shrink-0 w-28">
+                        {rec.attendance.checkIn && (
+                          <span className="text-green-600 dark:text-green-400">
+                            In {new Date(rec.attendance.checkIn).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                          </span>
+                        )}
+                        {rec.attendance.checkOut && (
+                          <span className="text-blue-600 dark:text-blue-400">
+                            Out {new Date(rec.attendance.checkOut).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                          </span>
+                        )}
+                        <Badge variant="outline" className="text-[9px] h-4 mt-0.5 px-1">
+                          {rec.attendance.status}
+                        </Badge>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {/* Pagination */}
+          {pagination.totalPages > 1 && (
+            <div className="flex items-center justify-between px-4 py-3 border-t bg-muted/20">
+              <Button
+                variant="outline" size="sm" className="h-7 gap-1 text-xs"
+                disabled={page <= 1 || loading}
+                onClick={() => { const p = page - 1; setPage(p); load(p) }}>
+                <ChevronLeft className="h-3 w-3" />Prev
+              </Button>
+              <span className="text-xs text-muted-foreground">
+                {((page - 1) * 20) + 1}–{Math.min(page * 20, pagination.total)} of {pagination.total}
+              </span>
+              <Button
+                variant="outline" size="sm" className="h-7 gap-1 text-xs"
+                disabled={page >= pagination.totalPages || loading}
+                onClick={() => { const p = page + 1; setPage(p); load(p) }}>
+                Next<ChevronRight className="h-3 w-3" />
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function BiometricDeviceDetailPage() {
@@ -592,23 +907,32 @@ export default function BiometricDeviceDetailPage() {
 
       {/* Tabs */}
       <Tabs defaultValue="overview">
-        <TabsList className="w-full sm:w-auto">
-          <TabsTrigger value="overview" className="gap-2">
-            <Monitor className="h-4 w-4" />Overview
-          </TabsTrigger>
-          <TabsTrigger value="console" className="gap-2">
-            <Terminal className="h-4 w-4" />Console
-          </TabsTrigger>
-          <TabsTrigger value="settings" className="gap-2">
-            <Settings className="h-4 w-4" />Setup Guide
-          </TabsTrigger>
-          <TabsTrigger value="commands" className="gap-2">
-            <Zap className="h-4 w-4" />Commands
-          </TabsTrigger>
-        </TabsList>
+        <div className="overflow-x-auto pb-1">
+          <TabsList className="w-max min-w-full sm:w-auto">
+            <TabsTrigger value="overview" className="gap-2">
+              <Monitor className="h-4 w-4" />Overview
+            </TabsTrigger>
+            <TabsTrigger value="datalog" className="gap-2">
+              <Database className="h-4 w-4" />Data Log
+            </TabsTrigger>
+            <TabsTrigger value="console" className="gap-2">
+              <Terminal className="h-4 w-4" />Console
+            </TabsTrigger>
+            <TabsTrigger value="settings" className="gap-2">
+              <Settings className="h-4 w-4" />Setup Guide
+            </TabsTrigger>
+            <TabsTrigger value="commands" className="gap-2">
+              <Zap className="h-4 w-4" />Commands
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         <TabsContent value="overview" className="mt-4">
           <OverviewTab device={device} onRefresh={load} />
+        </TabsContent>
+
+        <TabsContent value="datalog" className="mt-4">
+          <DataLogTab deviceId={deviceId} />
         </TabsContent>
 
         <TabsContent value="console" className="mt-4">
