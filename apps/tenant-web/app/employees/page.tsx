@@ -533,7 +533,7 @@ export default function EmployeesPage() {
                       <TableCell>
                         <div className="flex items-center space-x-3">
                           <Avatar className="h-8 w-8">
-                            <AvatarImage src={employee.avatar} alt={`${employee.firstName} ${employee.lastName}`} />
+                            <AvatarImage src={employee.avatarUrl || employee.avatar} alt={`${employee.firstName} ${employee.lastName}`} />
                             <AvatarFallback>
                               {employee.firstName[0]}{employee.lastName[0]}
                             </AvatarFallback>

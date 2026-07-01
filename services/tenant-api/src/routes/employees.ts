@@ -106,6 +106,8 @@ const validateCreateEmployee = [
     .withMessage('Valid employment type is required'),
   body('workingHours').optional().isInt({ min: 1, max: 80 }).withMessage('Working hours must be between 1 and 80'),
   body('currencyId').optional({ nullable: true, checkFalsy: true }).isUUID().withMessage('currencyId must be a valid UUID'),
+  body('biometricId').optional({ nullable: true }).isString().trim().withMessage('biometricId must be a string'),
+  body('avatarUrl').optional({ nullable: true }).isString().trim().withMessage('avatarUrl must be a string'),
   validateRequest
 ];
 
@@ -125,6 +127,8 @@ const validateUpdateEmployee = [
   body('basicSalary').optional({ nullable: true, checkFalsy: true }).isFloat({ min: 0 }).withMessage('basicSalary must be a non-negative number'),
   body('salary').optional({ nullable: true, checkFalsy: true }).isFloat({ min: 0 }).withMessage('salary must be a non-negative number'),
   body('currencyId').optional({ nullable: true, checkFalsy: true }).isUUID().withMessage('currencyId must be a valid UUID'),
+  body('biometricId').optional({ nullable: true }).isString().trim().withMessage('biometricId must be a string'),
+  body('avatarUrl').optional({ nullable: true }).isString().trim().withMessage('avatarUrl must be a string'),
   body('isActive').optional().isBoolean().withMessage('isActive must be a boolean'),
   body('allowances').optional().isArray().withMessage('Allowances must be an array'),
   body('allowances.*.name').optional().trim().isLength({ min: 1, max: 100 }).withMessage('Allowance name is required and must be less than 100 characters'),
@@ -137,245 +141,8 @@ const validateEmployeeId = [
   validateRequest
 ];
 
-/**
- * @swagger
- * /api/employees:
- *   post:
- *     summary: Create a new employee
- *     tags: [Employees]
- *     security:
- *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required: [email, firstName, lastName, role, hireDate]
- *             properties:
- *               email:
- *                 type: string
- *                 format: email
- *                 example: john.doe@company.com
- *               firstName:
- *                 type: string
- *                 example: John
- *               lastName:
- *                 type: string
- *                 example: Doe
- *               role:
- *                 type: string
- *                 enum: [ADMIN, MANAGER, HR, EMPLOYEE]
- *                 example: EMPLOYEE
- *               departmentId:
- *                 type: string
- *                 example: dept-123
- *               positionId:
- *                 type: string
- *                 example: pos-123
- *               phone:
- *                 type: string
- *                 example: +1234567890
- *               address:
- *                 type: string
- *                 example: 123 Main St, City, State
- *               city:
- *                 type: string
- *                 example: New York
- *               country:
- *                 type: string
- *                 example: USA
- *               dateOfBirth:
- *                 type: string
- *                 format: date
- *                 example: 1990-01-01
- *               hireDate:
- *                 type: string
- *                 format: date
- *                 example: 2024-01-01
- *               managerId:
- *                 type: string
- *                 example: manager-123
- *               jobType:
- *                 type: string
- *                 enum: [ONSITE, REMOTE, HYBRID]
- *                 example: ONSITE
- *               workingHours:
- *                 type: integer
- *                 minimum: 1
- *                 maximum: 80
- *                 example: 40
- *               basicSalary:
- *                 type: number
- *                 example: 50000
- *               salary:
- *                 type: number
- *                 example: 55000
- *               allowances:
- *                 type: array
- *                 items:
- *                   type: object
- *                   properties:
- *                     name:
- *                       type: string
- *                       example: Housing Allowance
- *                     amount:
- *                       type: number
- *                       example: 5000
- *               notes:
- *                 type: string
- *                 example: Additional notes about the employee
- *     responses:
- *       201:
- *         description: Employee created successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 message:
- *                   type: string
- *                   example: Employee created successfully
- *                 data:
- *                   $ref: '#/components/schemas/User'
- *       400:
- *         description: Invalid input data
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/Error'
- *       401:
- *         description: Unauthorized
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/Error'
- *       403:
- *         description: Forbidden - HR role required
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/Error'
- */
-router.post('/', authenticateToken, requirePermission('employees:create'), blockCreatingAdminEmployee, enforceSeatLimit, validateCreateEmployee, employeeController.createEmployee);
-
-/**
- * @swagger
- * /api/employees:
- *   get:
- *     summary: Get all employees
- *     tags: [Employees]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: query
- *         name: page
- *         schema:
- *           type: integer
- *           minimum: 1
- *           default: 1
- *         description: Page number
- *       - in: query
- *         name: limit
- *         schema:
- *           type: integer
- *           minimum: 1
- *           maximum: 100
- *           default: 10
- *         description: Number of employees per page
- *       - in: query
- *         name: departmentId
- *         schema:
- *           type: string
- *         description: Filter by department ID
- *       - in: query
- *         name: role
- *         schema:
- *           type: string
- *           enum: [ADMIN, MANAGER, HR, EMPLOYEE]
- *         description: Filter by role
- *       - in: query
- *         name: isActive
- *         schema:
- *           type: boolean
- *         description: Filter by active status
- *       - in: query
- *         name: search
- *         schema:
- *           type: string
- *         description: Search by name, email, or position
- *     responses:
- *       200:
- *         description: Employees retrieved successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 message:
- *                   type: string
- *                   example: Employees retrieved successfully
- *                 data:
- *                   type: array
- *                   items:
- *                     $ref: '#/components/schemas/User'
- *                 pagination:
- *                   $ref: '#/components/schemas/PaginatedResponse/properties/pagination'
- *       401:
- *         description: Unauthorized
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/Error'
- */
 router.get('/', authenticateToken, requirePermission('employees:view'), employeeController.getEmployees);
 
-/**
- * @swagger
- * /api/employees/departments:
- *   get:
- *     summary: Get all departments
- *     tags: [Employees]
- *     security:
- *       - bearerAuth: []
- *     responses:
- *       200:
- *         description: Departments retrieved successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 message:
- *                   type: string
- *                   example: Departments retrieved successfully
- *                 data:
- *                   type: array
- *                   items:
- *                     type: object
- *                     properties:
- *                       id:
- *                         type: string
- *                       name:
- *                         type: string
- *                       description:
- *                         type: string
- *       401:
- *         description: Unauthorized
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/Error'
- */
 router.get('/departments', authenticateToken, employeeController.getDepartments);
 
 /**
@@ -431,16 +198,6 @@ router.get('/departments', authenticateToken, employeeController.getDepartments)
  */
 router.get('/managers', authenticateToken, employeeController.getManagers);
 router.get('/export', authenticateToken, requirePermission('employees:view'), employeeController.exportEmployees);
-
-/**
- * @swagger
- * /api/employees/me/profile:
- *   put:
- *     summary: Update own profile (Self-Service)
- *     tags: [Employees]
- *     security:
- *       - bearerAuth: []
- */
 router.put('/me/profile', authenticateToken, [
   body('phone').optional({ nullable: true, checkFalsy: true }).isString(),
   body('address').optional({ nullable: true, checkFalsy: true }).isString(),
@@ -452,50 +209,49 @@ router.put('/me/profile', authenticateToken, [
   validateRequest
 ], employeeController.updateMyProfile);
 
-/**
  * @swagger
- * /api/employees/{id}:
- *   get:
- *     summary: Get employee by ID
- *     tags: [Employees]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *         description: Employee ID
- *     responses:
- *       200:
- *         description: Employee retrieved successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 message:
- *                   type: string
- *                   example: Employee retrieved successfully
- *                 data:
- *                   $ref: '#/components/schemas/User'
- *       401:
- *         description: Unauthorized
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/Error'
- *       404:
- *         description: Employee not found
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/Error'
- */
+  * /api/employees / { id }:
+ * get:
+ * summary: Get employee by ID
+  * tags: [Employees]
+    * security:
+ * - bearerAuth: []
+  * parameters:
+ * - in: path
+  * name: id
+    * required: true
+      * schema:
+ * type: string
+  * description: Employee ID
+    * responses:
+ * 200:
+ * description: Employee retrieved successfully
+  * content:
+ * application / json:
+ * schema:
+ * type: object
+  * properties:
+ * success:
+ * type: boolean
+  * example: true
+    * message:
+ * type: string
+  * example: Employee retrieved successfully
+    * data:
+ * $ref: '#/components/schemas/User'
+  * 401:
+ * description: Unauthorized
+  * content:
+ * application / json:
+ * schema:
+ * $ref: '#/components/schemas/Error'
+  * 404:
+ * description: Employee not found
+  * content:
+ * application / json:
+ * schema:
+ * $ref: '#/components/schemas/Error'
+  */
 router.get(
   '/org-chart',
   authenticateToken,

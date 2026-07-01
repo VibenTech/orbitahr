@@ -123,6 +123,32 @@ export default function EmployeeProfilePage() {
     allowances: [],
     employmentType: 'FULL_TIME'
   })
+  const [uploadingImage, setUploadingImage] = useState(false)
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    setUploadingImage(true)
+    const loadingToast = toast.loading(t('common.loading', 'Uploading image...'))
+    try {
+      const res = await apiClient.uploadFile(file, {
+        category: 'avatars',
+      })
+      if (!res.success || !res.data?.url) {
+        throw new Error(res.message || t('profile.upload_failed', 'Upload failed'))
+      }
+
+      toast.dismiss(loadingToast)
+      toast.success(t('profile.picture_uploaded', 'Image uploaded successfully'))
+      setFormData((prev: any) => ({ ...prev, avatarUrl: res.data!.url }))
+    } catch (err) {
+      toast.dismiss(loadingToast)
+      toast.error(err instanceof Error ? err.message : t('profile.upload_failed', 'Upload failed'))
+    } finally {
+      setUploadingImage(false)
+    }
+  }
   const [errors, setErrors] = useState<Record<string, string | undefined>>({})
   const [activeTab, setActiveTab] = useState("personal")
 
@@ -336,6 +362,7 @@ export default function EmployeeProfilePage() {
         emergencyContactName: employee.emergencyContactName || '',
         emergencyContactPhone: employee.emergencyContactPhone || '',
         emergencyContactRelation: employee.emergencyContactRelation || '',
+        avatarUrl: employee.avatarUrl || employee.avatar || '',
       })
     }
   }, [employee])
@@ -568,12 +595,20 @@ export default function EmployeeProfilePage() {
       <Card className="overflow-hidden border-0 shadow-lg bg-gradient-to-r from-blue-600 to-indigo-700 text-white">
         <CardContent className="p-6">
           <div className="flex flex-col md:flex-row items-center gap-6">
-            <Avatar className="h-28 w-24 rounded-2xl border-4 border-white/20 shadow-xl">
-              <AvatarImage src={employee.avatar} />
-              <AvatarFallback className="text-2xl bg-white/10 text-white font-bold">
-                {employee.firstName[0]}{employee.lastName[0]}
-              </AvatarFallback>
-            </Avatar>
+            <div className="relative group">
+              <Avatar className="h-28 w-24 rounded-2xl border-4 border-white/20 shadow-xl overflow-hidden">
+                <AvatarImage src={formData.avatarUrl || employee.avatarUrl || employee.avatar || ""} />
+                <AvatarFallback className="text-2xl bg-white/10 text-white font-bold">
+                  {formData.firstName?.[0] || employee.firstName[0]}{formData.lastName?.[0] || employee.lastName[0]}
+                </AvatarFallback>
+              </Avatar>
+              {isEditing && (
+                <label className="absolute inset-0 flex items-center justify-center bg-black/50 text-white rounded-2xl opacity-0 group-hover:opacity-100 cursor-pointer transition-opacity">
+                  <Camera className="h-5 w-5" />
+                  <input type="file" className="hidden" accept="image/*" onChange={handleAvatarUpload} disabled={uploadingImage} />
+                </label>
+              )}
+            </div>
             <div className="flex-1 text-center md:text-left min-w-0">
                <h1 className="text-3xl font-extrabold truncate">{employee.firstName} {employee.lastName}</h1>
                <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 mt-2">

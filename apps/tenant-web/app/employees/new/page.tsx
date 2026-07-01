@@ -11,7 +11,9 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Combobox, ComboboxOption } from "@/components/ui/combobox"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ArrowLeft, Save, User, Building, MapPin, Users, ChevronRight, ChevronLeft, DollarSign, Clock, RefreshCw, Plus, Trash2, Eye, EyeOff } from "lucide-react"
+import { ArrowLeft, Save, User, Building, MapPin, Users, ChevronRight, ChevronLeft, DollarSign, Clock, RefreshCw, Plus, Trash2, Eye, EyeOff, Camera } from "lucide-react"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { apiClient } from "@/lib/api"
 import Link from "next/link"
 import { cn } from "@/lib/utils"
 import { useCreateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeeManagers } from "@/lib/hooks/use-employees"
@@ -125,6 +127,7 @@ interface FormData {
   // Additional
   notes: string
   password: string
+  avatarUrl: string
 }
 
 const initialFormData: FormData = {
@@ -149,7 +152,8 @@ const initialFormData: FormData = {
   currencyId: "",
   allowances: [],
   notes: "",
-  password: ""
+  password: "",
+  avatarUrl: ""
 }
 
 export default function NewEmployeePage() {
@@ -162,6 +166,32 @@ export default function NewEmployeePage() {
   const [formData, setFormData] = useState<FormData>(initialFormData)
   const [errors, setErrors] = useState<Partial<Record<keyof FormData, string>>>({})
   const [showPassword, setShowPassword] = useState(false)
+  const [uploadingImage, setUploadingImage] = useState(false)
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    setUploadingImage(true)
+    const loadingToast = toast.loading(t('common.loading', 'Uploading image...'))
+    try {
+      const res = await apiClient.uploadFile(file, {
+        category: 'avatars',
+      })
+      if (!res.success || !res.data?.url) {
+        throw new Error(res.message || t('profile.upload_failed', 'Upload failed'))
+      }
+
+      toast.dismiss(loadingToast)
+      toast.success(t('profile.picture_uploaded', 'Image uploaded successfully'))
+      handleInputChange('avatarUrl', res.data.url)
+    } catch (err) {
+      toast.dismiss(loadingToast)
+      toast.error(err instanceof Error ? err.message : t('profile.upload_failed', 'Upload failed'))
+    } finally {
+      setUploadingImage(false)
+    }
+  }
 
   // React Query hooks
   const createEmployeeMutation = useCreateEmployee()
@@ -290,6 +320,7 @@ export default function NewEmployeePage() {
         currencyId: formData.currencyId || undefined,
         allowances: formData.allowances,
         password: formData.password || undefined,
+        avatarUrl: formData.avatarUrl || undefined,
       }
 
       await createEmployeeMutation.mutateAsync(employeeData)
@@ -402,6 +433,24 @@ export default function NewEmployeePage() {
               <CardDescription>{t("employeesNew.basicDesc")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              <div className="flex flex-col items-center gap-2 py-2">
+                <div className="relative group">
+                  <Avatar className="h-24 w-24 border shadow-lg rounded-full overflow-hidden">
+                    <AvatarImage src={formData.avatarUrl || ""} alt="Employee Profile" />
+                    <AvatarFallback className="text-xl font-bold bg-muted">
+                      {formData.firstName?.[0] || 'E'}{formData.lastName?.[0] || 'P'}
+                    </AvatarFallback>
+                  </Avatar>
+                  <label className="absolute inset-0 flex items-center justify-center bg-black/50 text-white rounded-full opacity-0 group-hover:opacity-100 cursor-pointer transition-opacity">
+                    <Camera className="h-5 w-5" />
+                    <input type="file" className="hidden" accept="image/*" onChange={handleImageUpload} disabled={uploadingImage} />
+                  </label>
+                </div>
+                <div className="text-center">
+                  <p className="text-sm font-medium">{t("employeesNew.profileImage", "Profile Image")}</p>
+                  <p className="text-xs text-muted-foreground">{t("employeesNew.profileImageDesc", "Optional. Click to upload.")}</p>
+                </div>
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="firstName">{t("employeesNew.firstName")}</Label>

@@ -128,6 +128,7 @@ export interface RegisterRequest {
   role: UserRole;
   departmentId?: string;
   positionId?: string;
+  avatarUrl?: string | null;
   phone?: string;
   address?: string;
   city?: string;

@@ -35,6 +35,8 @@ export interface CreateEmployeeData {
   currencyId?: string;
   allowances?: Array<{ name: string; amount: number }>;
   managerId?: string;
+  biometricId?: string | null;
+  avatarUrl?: string | null;
 }
 
 export interface UpdateEmployeeData {
@@ -64,6 +66,8 @@ export interface UpdateEmployeeData {
   emergencyContactName?: string;
   emergencyContactPhone?: string;
   emergencyContactRelation?: string;
+  biometricId?: string | null;
+  avatarUrl?: string | null;
 }
 
 export interface EmployeeFilters {
@@ -90,7 +94,7 @@ interface DeleteEmployeeActor {
 
 const USER_SELECT = {
   id: true, email: true, firstName: true, lastName: true,
-  role: true, avatar: true, phone: true, address: true, city: true, country: true,
+  role: true, avatar: true, avatarUrl: true, phone: true, address: true, city: true, country: true,
   dateOfBirth: true, hireDate: true,
   probationEndDate: true, contractEndDate: true,
   isActive: true, departmentId: true, positionId: true, biometricId: true,
@@ -214,6 +218,8 @@ export class EmployeeService {
         basicSalary: data.basicSalary ? new Prisma.Decimal(data.basicSalary) : null,
         salary: data.salary ? new Prisma.Decimal(data.salary) : null,
         isActive: true,
+        biometricId: data.biometricId || null,
+        avatarUrl: data.avatarUrl || null,
       } as any,
       select: USER_SELECT,
     }) as any;
@@ -376,6 +382,8 @@ export class EmployeeService {
       ...(data.emergencyContactName !== undefined && { emergencyContactName: data.emergencyContactName }),
       ...(data.emergencyContactPhone !== undefined && { emergencyContactPhone: data.emergencyContactPhone }),
       ...(data.emergencyContactRelation !== undefined && { emergencyContactRelation: data.emergencyContactRelation }),
+      ...(data.biometricId !== undefined && { biometricId: data.biometricId || null }),
+      ...(data.avatarUrl !== undefined && { avatarUrl: data.avatarUrl }),
     };
 
     // Keep the `currency` string in sync with the selected currency FK
