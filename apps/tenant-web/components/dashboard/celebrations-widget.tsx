@@ -26,12 +26,12 @@ function initials(name: string) {
 }
 
 export function CelebrationsWidget() {
-  const { t } = useTranslation("celebrations")
+  const { t } = useTranslation()
   const { data, isLoading } = useQuery({
     queryKey: ["celebrations"],
     queryFn: async () => {
       const r = await apiClient.getUpcomingCelebrations(30)
-      if (!r.success) throw new Error(r.message || t("common.failed", { ns: "translation", defaultValue: "Failed" }))
+      if (!r.success) throw new Error(r.message || t("common.failed", { defaultValue: "Failed" }))
       return r.data as Celebration[]
     },
     staleTime: 1000 * 60 * 10,
@@ -40,9 +40,9 @@ export function CelebrationsWidget() {
   const items = data?.slice(0, 8) ?? []
 
   const getDaysLabel = (d: number) => {
-    if (d === 0) return t("today")
-    if (d === 1) return t("tomorrow")
-    return t("in_days", { count: d })
+    if (d === 0) return t("celebrations.today")
+    if (d === 1) return t("celebrations.tomorrow")
+    return t("celebrations.in_days", { count: d })
   }
 
   return (
@@ -50,7 +50,7 @@ export function CelebrationsWidget() {
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-base">
           <PartyPopper className="h-4 w-4 text-amber-500" />
-          {t("title")}
+          {t("celebrations.title")}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -66,7 +66,7 @@ export function CelebrationsWidget() {
             </div>
           ))
         ) : items.length === 0 ? (
-          <p className="text-sm text-muted-foreground py-4 text-center">{t("no_celebrations")}</p>
+          <p className="text-sm text-muted-foreground py-4 text-center">{t("celebrations.no_celebrations")}</p>
         ) : (
           items.map((item) => (
             <div key={`${item.id}-${item.type}`} className="flex items-center gap-3">
@@ -83,10 +83,10 @@ export function CelebrationsWidget() {
                     <Star className="h-3 w-3 text-amber-500" />
                   )}
                   {item.type === "birthday"
-                    ? t("birthday")
+                    ? t("celebrations.birthday")
                     : item.years
-                    ? t("anniversary", { count: item.years })
-                    : t("work_anniversary")}
+                    ? t("celebrations.anniversary", { count: item.years })
+                    : t("celebrations.work_anniversary")}
                   {item.dept && <span>· {item.dept}</span>}
                 </div>
               </div>

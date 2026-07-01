@@ -93,7 +93,7 @@ const USER_SELECT = {
   role: true, avatar: true, phone: true, address: true, city: true, country: true,
   dateOfBirth: true, hireDate: true,
   probationEndDate: true, contractEndDate: true,
-  isActive: true, departmentId: true, positionId: true,
+  isActive: true, departmentId: true, positionId: true, biometricId: true,
   emergencyContactName: true, emergencyContactPhone: true, emergencyContactRelation: true,
   employmentType: true, jobType: true, workingHours: true, basicSalary: true, salary: true,
   currency: true, currencyId: true,

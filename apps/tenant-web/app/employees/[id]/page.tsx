@@ -89,6 +89,7 @@ import { DetailPageSkeleton, TableSkeleton } from "@/components/ui/skeletons"
 import { apiClient, ApiResponse } from "@/lib/api"
 import { z } from "zod"
 import { useTranslation } from "react-i18next"
+import { useQueryClient } from "@tanstack/react-query"
 import {
   LIMITS,
   requiredText,
@@ -1419,7 +1420,8 @@ function calculateTenure(hireDate: string, t: any, language?: string) {
 
 function EmployeeBiometricsTab({ employeeId }: { employeeId: string }) {
   const { t } = useTranslation()
-  const { data: employee, refetch: refetchEmployee } = useEmployee(employeeId)
+  const queryClient = useQueryClient()
+  const { data: employee } = useEmployee(employeeId)
   const [inputPin, setInputPin] = useState("")
   const [saving, setSaving] = useState(false)
 
@@ -1441,7 +1443,9 @@ function EmployeeBiometricsTab({ employeeId }: { employeeId: string }) {
       const res = await apiClient.linkBiometricEmployee(employeeId, inputPin.trim())
       if (res.success) {
         toast.success(t('biometrics.link_success', 'Employee linked successfully'))
-        void refetchEmployee()
+        void queryClient.invalidateQueries({ queryKey: ['employees', 'detail', employeeId] })
+        void queryClient.invalidateQueries({ queryKey: ['employees', 'list'] })
+        void queryClient.invalidateQueries({ queryKey: ['employees', 'rollup'] })
       } else {
         toast.error(res.message || t('biometrics.link_failed', 'Failed to link employee'))
       }
@@ -1459,7 +1463,9 @@ function EmployeeBiometricsTab({ employeeId }: { employeeId: string }) {
       if (res.success) {
         toast.success(t('biometrics.unlink_success', 'Employee unlinked successfully'))
         setInputPin("")
-        void refetchEmployee()
+        void queryClient.invalidateQueries({ queryKey: ['employees', 'detail', employeeId] })
+        void queryClient.invalidateQueries({ queryKey: ['employees', 'list'] })
+        void queryClient.invalidateQueries({ queryKey: ['employees', 'rollup'] })
       } else {
         toast.error(res.message || t('biometrics.unlink_failed', 'Failed to unlink employee'))
       }

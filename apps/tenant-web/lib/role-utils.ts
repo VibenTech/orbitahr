@@ -173,6 +173,9 @@ export const AUTH_ROUTE_PERMISSIONS: Record<string, string[]> = {
   "/audit-logs": ["manage_admin_users"],
   "/dev-test": ["manage_admin_users"],
   "/jobs/api-tester": ["manage_admin_users"],
+  "/expenses": ["payroll:view_own", "payroll:view_team", "payroll:view_all"],
+  "/analytics": ["employees:view"],
+  "/my-interviews": ["jobs:view"],
 };
 
 export function canAccessRoute(
