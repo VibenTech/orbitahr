@@ -223,24 +223,50 @@ export class BiometricAttendanceService {
         });
 
         if (!attendance) {
+          // 1st punch of the day
+          let checkInVal: Date | null = null;
+          let checkOutVal: Date | null = null;
+
+          if (isIn) {
+            checkInVal = rec.timestamp;
+          } else if (isOut) {
+            checkOutVal = rec.timestamp;
+          } else {
+            // Default fallback for OTHER: first punch of the day is check-in
+            checkInVal = rec.timestamp;
+          }
+
           attendance = await db.attendance.create({
             data: {
               userId,
               date: attendanceDate,
-              checkIn: isIn ? rec.timestamp : null,
-              checkOut: isOut ? rec.timestamp : null,
+              checkIn: checkInVal,
+              checkOut: checkOutVal,
               status: 'PRESENT',
               source: 'BIOMETRIC' as AttendanceSource,
             },
           });
         } else {
+          // Subsequent punch of the day
           const updateData: Record<string, unknown> = {
             source: 'BIOMETRIC' as AttendanceSource,
           };
-          if (isIn && !attendance.checkIn) updateData['checkIn'] = rec.timestamp;
-          if (isOut && (!attendance.checkOut || rec.timestamp > attendance.checkOut)) {
-            updateData['checkOut'] = rec.timestamp;
+
+          if (isIn) {
+            if (!attendance.checkIn) updateData['checkIn'] = rec.timestamp;
+          } else if (isOut) {
+            if (!attendance.checkOut || rec.timestamp > attendance.checkOut) {
+              updateData['checkOut'] = rec.timestamp;
+            }
+          } else {
+            // Default fallback for OTHER:
+            if (!attendance.checkIn) {
+              updateData['checkIn'] = rec.timestamp;
+            } else if (!attendance.checkOut || rec.timestamp > attendance.checkOut) {
+              updateData['checkOut'] = rec.timestamp;
+            }
           }
+
           if (Object.keys(updateData).length > 1) {
             attendance = await db.attendance.update({
               where: { id: attendance.id },
@@ -391,22 +417,48 @@ export class BiometricAttendanceService {
         let attendance = await db.attendance.findFirst({ where: { userId, date: attendanceDate } });
 
         if (!attendance) {
+          // 1st punch of the day
+          let checkInVal: Date | null = null;
+          let checkOutVal: Date | null = null;
+
+          if (isIn) {
+            checkInVal = rec.timestamp;
+          } else if (isOut) {
+            checkOutVal = rec.timestamp;
+          } else {
+            // Default fallback for OTHER: first punch of the day is check-in
+            checkInVal = rec.timestamp;
+          }
+
           attendance = await db.attendance.create({
             data: {
               userId,
               date: attendanceDate,
-              checkIn:  isIn  ? rec.timestamp : null,
-              checkOut: isOut ? rec.timestamp : null,
+              checkIn: checkInVal,
+              checkOut: checkOutVal,
               status: 'PRESENT',
               source: 'BIOMETRIC' as AttendanceSource,
             },
           });
         } else {
+          // Subsequent punch of the day
           const updateData: Record<string, unknown> = { source: 'BIOMETRIC' as AttendanceSource };
-          if (isIn  && !attendance.checkIn) updateData['checkIn'] = rec.timestamp;
-          if (isOut && (!attendance.checkOut || rec.timestamp > attendance.checkOut)) {
-            updateData['checkOut'] = rec.timestamp;
+
+          if (isIn) {
+            if (!attendance.checkIn) updateData['checkIn'] = rec.timestamp;
+          } else if (isOut) {
+            if (!attendance.checkOut || rec.timestamp > attendance.checkOut) {
+              updateData['checkOut'] = rec.timestamp;
+            }
+          } else {
+            // Default fallback for OTHER:
+            if (!attendance.checkIn) {
+              updateData['checkIn'] = rec.timestamp;
+            } else if (!attendance.checkOut || rec.timestamp > attendance.checkOut) {
+              updateData['checkOut'] = rec.timestamp;
+            }
           }
+
           if (Object.keys(updateData).length > 1) {
             attendance = await db.attendance.update({ where: { id: attendance.id }, data: updateData });
           }

@@ -848,7 +848,7 @@ model Attendance {
   approver          User?          @relation("AttendanceApprover", fields: [approvedBy], references: [id], onDelete: SetNull)
   user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   overtimeRequest   OvertimeRequest?
-  biometricRaw      BiometricRawAttendance?
+  biometricRawRecords BiometricRawAttendance[]
 
   @@unique([userId, date])
   @@index([userId])
@@ -2536,7 +2536,7 @@ model BiometricRawAttendance {
   workCode     String?
   rawPayload   String
   processed    Boolean             @default(false)
-  attendanceId String?             @unique
+  attendanceId String?
   attendance   Attendance?         @relation(fields: [attendanceId], references: [id], onDelete: SetNull)
   createdAt    DateTime            @default(now())
 
