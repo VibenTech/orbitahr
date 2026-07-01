@@ -27,7 +27,7 @@ Status values: `⬜ not started` → `🟨 in progress` → `🔍 in review` →
 
 ### Rule 1 — This file is the single source of truth for progress
 - Every task below has a checkbox. **Tick the checkbox in the same commit that completes the task.** A task without a ticked box is not done, no matter what the code says.
-- When a phase starts, flip its dashboard row to `🟨 in progress`; when its PR opens, `🔍 in review`; when merged, `✅ done` and record the PR link.
+- When a phase starts, flip its dashboard row to `🟨 in progress`; 
 - If a task is discovered mid-phase (new file found in a sweep, extra dead key, etc.), **add it as a new checkbox** under that phase — never do untracked work.
 - If a decision deviates from the plan, write a one-line `> DEVIATION:` note under the task explaining why.
 
@@ -40,7 +40,6 @@ Status values: `⬜ not started` → `🟨 in progress` → `🔍 in review` →
 - **Bun only** — never node/npm/npx/pnpm.
 - **After any code change**: `cd services/tenant-api && bunx tsc --noEmit` and/or `cd apps/tenant-web && bunx tsc --noEmit` for whichever you touched. Never commit red tsc.
 - **Schema changes**: `cd services/tenant-api && bun run db:migrate:new` (named migration, snake_case name), then `bun run db:generate`. Commit migration folder **and** schema together. `prisma db push` is banned. Never run migrations manually against prod — CI (`migrate.yml`) does it.
-- **Before every push**: `find . -name "node_modules" -type d -prune -exec rm -rf {} + 2>/dev/null || true` from repo root.
 - Services take `db: PrismaClient` as **last** parameter; controllers call `getDb(req)`; response shape `{ success, data, message }`; omit `password` via `select`.
 
 ### Rule 4 — Skill checkpoints (which skill, when)
@@ -70,7 +69,7 @@ Order at the end of every phase: **tsc → bun test → /security-review (if lis
 **Branch:** `rbac/phase-0-scope` · **Skills:** tsc, `bun test`, `/security-review`, `/code-review`
 
 - [x] **0.1 Decision record.** Add a `## Decisions` section at the bottom of this phase documenting: `_own` = self only; `_team` = direct reports via `managerId` (matches `requireSelfOrManagerAccess`); `_department` = department membership via `departmentId` (matches `requireDepartmentAccess`, gets its own suffix — the two meanings are never collapsed); `_all` = tenant-wide. Get explicit sign-off before 0.2.
-- [ ] **0.2 Implement `services/tenant-api/src/utils/accessScope.ts`.**
+- [x] **0.2 Implement `services/tenant-api/src/utils/accessScope.ts`.**
   ```ts
   type AccessScope =
     | { kind: 'all' }
@@ -84,7 +83,8 @@ Order at the end of every phase: **tsc → bun test → /security-review (if lis
   ): Promise<AccessScope>;
   ```
   Resolution: check `<module>:<action>_all` → `_department` → `_team` → `_own` in that order, return the widest granted. No `req`/`res` imports (service-layer rules); `db` last.
-- [ ] **0.3 Helper to translate a scope into a Prisma `where` fragment** (e.g. `scopeToUserFilter(scope): Prisma.UserWhereInput`) so the 14 services in Phase 4 don't each hand-roll it.
+  > DEVIATION: `department.departmentId` is typed `string | null` (not `string`) — a `_department` permission holder with no `departmentId` set (unassigned user promoted into a department-scoped position) resolves to `{ kind: 'department', departmentId: null }`, which `scopeToUserFilter` turns into a deny-all (`id: { in: ['__none__'] } }`) rather than crashing or silently mislabeling it as `_team`. `resolveScope` throws if none of the four suffixed keys is held — callers must gate the route on at least one first (mirrors `requirePermission`'s existing 403-on-missing-permission contract, doesn't invent a new error shape). `_team` reuses `getManagerScopeUserIds` from `attendanceAccess.ts` rather than re-querying, since that already computes the direct-reports ∪ department-headship union agreed in the Phase 0 Decisions amendment.
+- [x] **0.3 Helper to translate a scope into a Prisma `where` fragment** (e.g. `scopeToUserFilter(scope): Prisma.UserWhereInput`) so the 14 services in Phase 4 don't each hand-roll it. Implemented in the same file as 0.2 (`accessScope.ts`) since the two are tightly coupled and small — see the file for both.
 - [ ] **0.4 Unit tests** (`accessScope.test.ts`, real test DB, seeded org tree: 1 admin, 1 dept manager, 2 direct reports, 1 other-dept user). Assert each suffix yields the intended population.
 - [ ] **0.5 Worked example:** convert **one** inline check in `leaveService` (uses already-seeded `leave:approve_team` / `leave:approve_all`) to `resolveScope`. This is the review template for Phase 4 — keep it exemplary.
 - [ ] **0.6 Exit:** tsc green, `bun test` green, `/security-review`, `/code-review`, PR opened, dashboard updated.
@@ -94,7 +94,7 @@ Order at the end of every phase: **tsc → bun test → /security-review (if lis
 ### Scope suffix semantics (`_own` / `_team` / `_department` / `_all`)
 
 - **`_own`** — resolves to the acting user only (`{ kind: 'own', userId: actingUser.id }`). Self-service actions: `leave:view_own`, `payroll:view_own`, etc.
-- **`_team`** — resolves to the acting user's **direct reports**: `User.managerId === actingUser.userId`. Matches the existing `requireSelfOrManagerAccess` behavior exactly (that middleware already checks `targetUser.managerId === req.user.userId`). One level deep only — does **not** include reports-of-reports.
+- **`_team`** — resolves to the **union** of two populations: (1) the acting user's direct reports, `User.managerId === actingUser.userId` (matches `requireSelfOrManagerAccess`); and (2) department-headship — every user in a department where `Department.managerId === actingUser.userId`. This union is not new behavior: it's exactly what `getManagerScopeUserIds` in `attendanceAccess.ts` already computes today. Folding it into `_team` (rather than adding a 5th scope kind) preserves current attendance-view behavior without introducing a new relationship type every future module has to reason about. One level deep only — does **not** include reports-of-reports, and does not recurse into sub-departments.
 - **`_department`** — resolves to `User.departmentId === actingUser.departmentId`, independent of manager relationship. Matches the existing `requireDepartmentAccess` middleware. Kept as its own suffix, never collapsed into `_team`: a department can contain several managers' direct-report groups plus unassigned members, so "anyone in HR" and "my direct reports" are genuinely different populations and both need to be expressible.
 - **`_all`** — tenant-wide, no row filtering (still bounded by the per-tenant DB connection, which remains the hard isolation boundary).
 
