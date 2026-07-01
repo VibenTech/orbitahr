@@ -92,14 +92,14 @@ ORBITAHR_DIR="${DEPLOY_DIR}" bash infra/scripts/migrate.sh \
 
 # ── Rolling restart ───────────────────────────────────────────────
 log "Restarting backends…"
-docker compose --env-file .env up -d --no-deps \
+docker compose --env-file .env up -d --no-deps --force-recreate \
   provisioning-engine platform-api tenant-api
 
 log "Waiting 20s for backends to become healthy…"
 sleep 20
 
 log "Restarting frontends…"
-docker compose --env-file .env up -d --no-deps \
+docker compose --env-file .env up -d --no-deps --force-recreate \
   platform-web tenant-web
 
 log "Reloading Caddy…"

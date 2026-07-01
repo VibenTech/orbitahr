@@ -17,6 +17,16 @@ export function ServiceWorkerInit() {
     navigator.serviceWorker
       .register("/sw.js", { scope: "/" })
       .catch((err) => console.warn("[SW] registration failed:", err))
+
+    // When the SW activates via skipWaiting()+clients.claim() mid-session,
+    // reload so the new controller serves a consistent page instead of
+    // triggering React hydration errors / "Something went wrong".
+    let refreshing = false
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (refreshing) return
+      refreshing = true
+      window.location.reload()
+    })
   }, [])
   return null
 }
