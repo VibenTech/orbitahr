@@ -205,9 +205,12 @@ export const getUnlinkedEmployees = async (req: Request, res: Response): Promise
 export const linkEmployee = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
+    const userId = req.params['userId'] as string;
     const { biometricId } = req.body;
-    const user = await attendanceService.linkEmployee(req.params['userId'] as string, biometricId, db);
-    ResponseHelper.success(res, 'Employee linked to biometric device', user);
+    const user = await attendanceService.linkEmployee(userId, biometricId, db);
+    // Retroactively process all historical punch records for this PIN
+    const backfilled = await attendanceService.backfillAttendance(userId, biometricId, db);
+    ResponseHelper.success(res, `Employee linked to biometric device (${backfilled} historical record(s) backfilled)`, user);
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Failed to link employee';
     ResponseHelper.error(res, msg);

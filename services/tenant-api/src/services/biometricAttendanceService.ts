@@ -362,6 +362,69 @@ export class BiometricAttendanceService {
     });
   }
 
+  /**
+   * After linking an employee to a biometric PIN, retroactively process all
+   * historical raw attendance records for that PIN so they appear in the
+   * Attendance module immediately (check-in / check-out / status).
+   */
+  async backfillAttendance(userId: string, biometricId: string, db: PrismaClient): Promise<number> {
+    // Find all unprocessed raw records for this PIN
+    const unprocessed = await db.biometricRawAttendance.findMany({
+      where: { employeeCode: biometricId, processed: false },
+      orderBy: { timestamp: 'asc' },
+    });
+
+    // Also update any records that were stored but userId was null
+    await db.biometricRawAttendance.updateMany({
+      where: { employeeCode: biometricId, userId: null },
+      data: { userId },
+    });
+
+    let backfilled = 0;
+
+    for (const rec of unprocessed) {
+      try {
+        const attendanceDate = dayOnly(rec.timestamp);
+        const isIn  = rec.punchState === 'CHECK_IN'  || rec.punchState === 'OVERTIME_IN';
+        const isOut = rec.punchState === 'CHECK_OUT' || rec.punchState === 'OVERTIME_OUT';
+
+        let attendance = await db.attendance.findFirst({ where: { userId, date: attendanceDate } });
+
+        if (!attendance) {
+          attendance = await db.attendance.create({
+            data: {
+              userId,
+              date: attendanceDate,
+              checkIn:  isIn  ? rec.timestamp : null,
+              checkOut: isOut ? rec.timestamp : null,
+              status: 'PRESENT',
+              source: 'BIOMETRIC' as AttendanceSource,
+            },
+          });
+        } else {
+          const updateData: Record<string, unknown> = { source: 'BIOMETRIC' as AttendanceSource };
+          if (isIn  && !attendance.checkIn) updateData['checkIn'] = rec.timestamp;
+          if (isOut && (!attendance.checkOut || rec.timestamp > attendance.checkOut)) {
+            updateData['checkOut'] = rec.timestamp;
+          }
+          if (Object.keys(updateData).length > 1) {
+            attendance = await db.attendance.update({ where: { id: attendance.id }, data: updateData });
+          }
+        }
+
+        await db.biometricRawAttendance.update({
+          where: { id: rec.id },
+          data: { processed: true, attendanceId: attendance.id, userId },
+        });
+        backfilled++;
+      } catch (err) {
+        console.error('[backfillAttendance] error:', err);
+      }
+    }
+
+    return backfilled;
+  }
+
   async unlinkEmployee(userId: string, db: PrismaClient) {
     return db.user.update({
       where: { id: userId },
