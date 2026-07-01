@@ -7,55 +7,7 @@ import { getDb } from '../utils/getDb';
 
 const router = Router();
 
-/**
- * @swagger
- * /api/audit-logs:
- *   get:
- *     summary: Get paginated audit log (Admin and HR)
- *     tags: [AuditLog]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: query
- *         name: entity
- *         schema:
- *           type: string
- *       - in: query
- *         name: action
- *         schema:
- *           type: string
- *       - in: query
- *         name: userId
- *         schema:
- *           type: string
- *       - in: query
- *         name: entityId
- *         schema:
- *           type: string
- *       - in: query
- *         name: startDate
- *         schema:
- *           type: string
- *           format: date
- *       - in: query
- *         name: endDate
- *         schema:
- *           type: string
- *           format: date
- *       - in: query
- *         name: page
- *         schema:
- *           type: integer
- *           default: 1
- *       - in: query
- *         name: limit
- *         schema:
- *           type: integer
- *           default: 50
- *     responses:
- *       200:
- *         description: Audit logs retrieved
- */
+
 const validateAuditLogQuery = [
   query('startDate').optional().isISO8601().withMessage('startDate must be a valid ISO 8601 date'),
   query('endDate').optional().isISO8601().withMessage('endDate must be a valid ISO 8601 date'),

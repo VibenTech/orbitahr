@@ -16,12 +16,7 @@ const validateCreateAttendance = [
   validateRequest,
 ];
 
-/**
- * @swagger
- * tags:
- *   name: Attendance CRUD
- *   description: Basic attendance CRUD operations (Admin/HR only)
- */
+
 
 // Validation middleware
 const validateAttendanceId = [
@@ -40,42 +35,7 @@ const validateUpdateAttendance = [
   validateRequest
 ];
 
-/**
- * @swagger
- * /api/attendance/{id}:
- *   get:
- *     summary: Get attendance record by ID
- *     tags: [Attendance CRUD]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *         description: Attendance ID
- *     responses:
- *       200:
- *         description: Attendance record retrieved successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 message:
- *                   type: string
- *                   example: Attendance retrieved successfully
- *                 data:
- *                   $ref: '#/components/schemas/Attendance'
- *       401:
- *         description: Unauthorized
- *       404:
- *         description: Attendance record not found
- */
+
 // List all attendance records (HR/Admin only)
 router.get('/', authenticateToken, requireHR, attendanceController.getAttendance);
 
@@ -89,106 +49,10 @@ router.post('/users/:userId/check-out', authenticateToken, requireHR, validateUs
 
 router.get('/:id', authenticateToken, validateAttendanceId, attendanceController.getAttendanceById);
 
-/**
- * @swagger
- * /api/attendance/{id}:
- *   put:
- *     summary: Update attendance record
- *     tags: [Attendance CRUD]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *         description: Attendance ID
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             properties:
- *               checkIn:
- *                 type: string
- *                 format: date-time
- *                 example: 2024-01-15T09:00:00Z
- *               checkOut:
- *                 type: string
- *                 format: date-time
- *                 example: 2024-01-15T17:00:00Z
- *               status:
- *                 type: string
- *                 enum: [PRESENT, ABSENT, LATE, HALF_DAY, SICK_LEAVE, VACATION]
- *                 example: PRESENT
- *               notes:
- *                 type: string
- *                 example: Updated notes
- *     responses:
- *       200:
- *         description: Attendance updated successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 message:
- *                   type: string
- *                   example: Attendance updated successfully
- *                 data:
- *                   $ref: '#/components/schemas/Attendance'
- *       400:
- *         description: Invalid input data
- *       401:
- *         description: Unauthorized
- *       403:
- *         description: Forbidden - HR role required
- *       404:
- *         description: Attendance record not found
- */
+
 router.put('/:id', authenticateToken, requireHR, validateAttendanceId, validateUpdateAttendance, attendanceController.updateAttendance);
 
-/**
- * @swagger
- * /api/attendance/{id}:
- *   delete:
- *     summary: Delete attendance record
- *     tags: [Attendance CRUD]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *         description: Attendance ID
- *     responses:
- *       200:
- *         description: Attendance deleted successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 message:
- *                   type: string
- *                   example: Attendance deleted successfully
- *       401:
- *         description: Unauthorized
- *       403:
- *         description: Forbidden - HR role required
- *       404:
- *         description: Attendance record not found
- */
+
 router.delete('/:id', authenticateToken, requireHR, validateAttendanceId, attendanceController.deleteAttendance);
 
 export default router;

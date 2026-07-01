@@ -9,12 +9,7 @@ const router = Router();
 const settingsController = new SettingsController();
 const jobBoardSettingsController = new JobBoardSettingsController();
 
-/**
- * @swagger
- * tags:
- *   name: Settings
- *   description: Settings management endpoints for attendance rules
- */
+
 
 // Validation middleware
 const validateAttendanceRules = [
@@ -46,159 +41,13 @@ const validateLeaveApprovalPolicy = [
   validateRequest,
 ];
 
-/**
- * @swagger
- * /api/settings/attendance-rules:
- *   get:
- *     summary: Get attendance rules
- *     tags: [Settings]
- *     security:
- *       - bearerAuth: []
- *     responses:
- *       200:
- *         description: Attendance rules retrieved successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 message:
- *                   type: string
- *                   example: Attendance rules retrieved successfully
- *                 data:
- *                   $ref: '#/components/schemas/AttendanceRules'
- *       401:
- *         $ref: '#/components/responses/UnauthorizedError'
- *       500:
- *         $ref: '#/components/responses/InternalServerError'
- */
+
 router.get('/attendance-rules', authenticateToken, settingsController.getAttendanceRules);
 
-/**
- * @swagger
- * /api/settings/attendance-rules:
- *   put:
- *     summary: Update attendance rules
- *     tags: [Settings]
- *     security:
- *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             properties:
- *               standardCheckInTime:
- *                 type: string
- *                 format: time
- *                 example: "09:00"
- *               standardCheckOutTime:
- *                 type: string
- *                 format: time
- *                 example: "18:00"
- *               lateThreshold:
- *                 type: string
- *                 format: time
- *                 example: "00:15"
- *               halfDayThreshold:
- *                 type: string
- *                 format: time
- *                 example: "04:00"
- *               workingHoursPerDay:
- *                 type: number
- *                 example: 8
- *               breakDurationMinutes:
- *                 type: integer
- *                 example: 60
- *               gracePeriodMinutes:
- *                 type: integer
- *                 example: 15
- *               maxLateArrivalsPerMonth:
- *                 type: integer
- *                 example: 3
- *               autoMarkAbsentAfterHours:
- *                 type: number
- *                 example: 2
- *               weekendWorking:
- *                 type: boolean
- *                 example: false
- *               holidayWorking:
- *                 type: boolean
- *                 example: false
- *               flexibleTimings:
- *                 type: boolean
- *                 example: true
- *               remoteWorkAllowed:
- *                 type: boolean
- *                 example: true
- *               overtimeThreshold:
- *                 type: number
- *                 example: 8.5
- *               overtimeMultiplier:
- *                 type: number
- *                 example: 1.5
- *     responses:
- *       200:
- *         description: Attendance rules updated successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 message:
- *                   type: string
- *                   example: Attendance rules updated successfully
- *                 data:
- *                   $ref: '#/components/schemas/AttendanceRules'
- *       400:
- *         $ref: '#/components/responses/BadRequestError'
- *       401:
- *         $ref: '#/components/responses/UnauthorizedError'
- *       403:
- *         $ref: '#/components/responses/ForbiddenError'
- *       500:
- *         $ref: '#/components/responses/InternalServerError'
- */
+
 router.put('/attendance-rules', authenticateToken, requireHR, validateAttendanceRules, settingsController.updateAttendanceRules);
 
-/**
- * @swagger
- * /api/settings/attendance-rules/reset:
- *   post:
- *     summary: Reset attendance rules to default
- *     tags: [Settings]
- *     security:
- *       - bearerAuth: []
- *     responses:
- *       200:
- *         description: Attendance rules reset successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 message:
- *                   type: string
- *                   example: Attendance rules reset to default successfully
- *                 data:
- *                   $ref: '#/components/schemas/AttendanceRules'
- *       401:
- *         $ref: '#/components/responses/UnauthorizedError'
- *       403:
- *         $ref: '#/components/responses/ForbiddenError'
- *       500:
- *         $ref: '#/components/responses/InternalServerError'
- */
+
 router.post('/attendance-rules/reset', authenticateToken, requireHR, settingsController.resetAttendanceRules);
 router.get('/leave-approval-policy', authenticateToken, settingsController.getLeaveApprovalPolicy);
 router.put('/leave-approval-policy', authenticateToken, requireHR, validateLeaveApprovalPolicy, settingsController.updateLeaveApprovalPolicy);

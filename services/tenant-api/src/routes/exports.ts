@@ -12,25 +12,7 @@ function getFormat(req: Request): 'csv' | 'pdf' {
   return f === 'pdf' ? 'pdf' : 'csv';
 }
 
-/**
- * @swagger
- * /api/exports/employees:
- *   get:
- *     summary: Export employee list as CSV or PDF (HR/Admin)
- *     tags: [Exports]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: query
- *         name: format
- *         schema:
- *           type: string
- *           enum: [csv, pdf]
- *           default: csv
- *     responses:
- *       200:
- *         description: File download
- */
+
 router.get('/employees', authenticateToken, requireHR as any, async (req: Request, res: Response): Promise<void> => {
   try {
     await exportService.exportEmployees(getFormat(req), res, getDb(req));
@@ -39,37 +21,7 @@ router.get('/employees', authenticateToken, requireHR as any, async (req: Reques
   }
 });
 
-/**
- * @swagger
- * /api/exports/payroll:
- *   get:
- *     summary: Export payroll records as CSV or PDF (HR/Admin)
- *     tags: [Exports]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: query
- *         name: format
- *         schema:
- *           type: string
- *           enum: [csv, pdf]
- *           default: csv
- *       - in: query
- *         name: month
- *         schema:
- *           type: integer
- *       - in: query
- *         name: year
- *         schema:
- *           type: integer
- *       - in: query
- *         name: userId
- *         schema:
- *           type: string
- *     responses:
- *       200:
- *         description: File download
- */
+
 router.get('/payroll', authenticateToken, requireHR as any, async (req: Request, res: Response): Promise<void> => {
   try {
     await exportService.exportPayroll(getFormat(req), res, getDb(req), {
@@ -82,39 +34,7 @@ router.get('/payroll', authenticateToken, requireHR as any, async (req: Request,
   }
 });
 
-/**
- * @swagger
- * /api/exports/attendance:
- *   get:
- *     summary: Export attendance records as CSV or PDF (HR/Admin)
- *     tags: [Exports]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: query
- *         name: format
- *         schema:
- *           type: string
- *           enum: [csv, pdf]
- *           default: csv
- *       - in: query
- *         name: startDate
- *         schema:
- *           type: string
- *           format: date
- *       - in: query
- *         name: endDate
- *         schema:
- *           type: string
- *           format: date
- *       - in: query
- *         name: userId
- *         schema:
- *           type: string
- *     responses:
- *       200:
- *         description: File download
- */
+
 router.get('/attendance', authenticateToken, requireHR as any, async (req: Request, res: Response): Promise<void> => {
   try {
     await exportService.exportAttendance(getFormat(req), res, getDb(req), {
@@ -127,43 +47,7 @@ router.get('/attendance', authenticateToken, requireHR as any, async (req: Reque
   }
 });
 
-/**
- * @swagger
- * /api/exports/leave:
- *   get:
- *     summary: Export leave requests as CSV or PDF (HR/Admin)
- *     tags: [Exports]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: query
- *         name: format
- *         schema:
- *           type: string
- *           enum: [csv, pdf]
- *           default: csv
- *       - in: query
- *         name: startDate
- *         schema:
- *           type: string
- *           format: date
- *       - in: query
- *         name: endDate
- *         schema:
- *           type: string
- *           format: date
- *       - in: query
- *         name: userId
- *         schema:
- *           type: string
- *       - in: query
- *         name: status
- *         schema:
- *           type: string
- *     responses:
- *       200:
- *         description: File download
- */
+
 router.get('/leave', authenticateToken, requireHR as any, async (req: Request, res: Response): Promise<void> => {
   try {
     await exportService.exportLeave(getFormat(req), res, getDb(req), {

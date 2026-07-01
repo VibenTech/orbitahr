@@ -14,12 +14,7 @@ import {
   validateLogin,
 } from '../middleware/validation';
 
-/**
- * @swagger
- * tags:
- *   name: Authentication
- *   description: User authentication and authorization endpoints
- */
+
 
 const router = Router();
 const authController = new AuthController();

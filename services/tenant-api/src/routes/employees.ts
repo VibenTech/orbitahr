@@ -75,12 +75,7 @@ const upload = multer({
   limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
 });
 
-/**
- * @swagger
- * tags:
- *   name: Employees
- *   description: Employee management endpoints
- */
+
 
 router.post(
   '/import',
@@ -145,57 +140,7 @@ router.get('/', authenticateToken, requirePermission('employees:view'), employee
 
 router.get('/departments', authenticateToken, employeeController.getDepartments);
 
-/**
- * @swagger
- * /api/employees/managers:
- *   get:
- *     summary: Get all managers
- *     tags: [Employees]
- *     security:
- *       - bearerAuth: []
- *     responses:
- *       200:
- *         description: Managers retrieved successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 message:
- *                   type: string
- *                   example: Managers retrieved successfully
- *                 data:
- *                   type: array
- *                   items:
- *                     type: object
- *                     properties:
- *                       id:
- *                         type: string
- *                       firstName:
- *                         type: string
- *                       lastName:
- *                         type: string
- *                       email:
- *                         type: string
- *                       role:
- *                         type: string
- *                       department:
- *                         type: object
- *                         properties:
- *                           id:
- *                             type: string
- *                           name:
- *                             type: string
- *       401:
- *         description: Unauthorized
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/Error'
- */
+
 router.get('/managers', authenticateToken, employeeController.getManagers);
 router.get('/export', authenticateToken, requirePermission('employees:view'), employeeController.exportEmployees);
 router.put('/me/profile', authenticateToken, [
@@ -261,145 +206,10 @@ router.get('/upcoming-celebrations', authenticateToken, async (req, res) => {
 
 router.get('/:id', authenticateToken, requireSelfOrManagerAccess, validateEmployeeId, employeeController.getEmployeeById);
 
-/**
- * @swagger
- * /api/employees/{id}:
- *   put:
- *     summary: Update employee
- *     tags: [Employees]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *         description: Employee ID
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             properties:
- *               firstName:
- *                 type: string
- *                 example: John
- *               lastName:
- *                 type: string
- *                 example: Doe
- *               role:
- *                 type: string
- *                 enum: [ADMIN, MANAGER, HR, EMPLOYEE]
- *                 example: EMPLOYEE
- *               departmentId:
- *                 type: string
- *                 example: dept-123
- *               position:
- *                 type: string
- *                 example: Senior Software Developer
- *               phone:
- *                 type: string
- *                 example: +1234567890
- *               address:
- *                 type: string
- *                 example: 123 Main St, City, State
- *               dateOfBirth:
- *                 type: string
- *                 format: date
- *                 example: 1990-01-01
- *               managerId:
- *                 type: string
- *                 example: manager-123
- *               isActive:
- *                 type: boolean
- *                 example: true
- *     responses:
- *       200:
- *         description: Employee updated successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 message:
- *                   type: string
- *                   example: Employee updated successfully
- *                 data:
- *                   $ref: '#/components/schemas/User'
- *       400:
- *         description: Invalid input data
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/Error'
- *       401:
- *         description: Unauthorized
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/Error'
- *       404:
- *         description: Employee not found
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/Error'
- */
+
 router.put('/:id', authenticateToken, requirePermission('employees:edit'), validateEmployeeId, validateUpdateEmployee, blockEditingAdminEmployee, blockAdminRoleChange, employeeController.updateEmployee);
 
-/**
- * @swagger
- * /api/employees/{id}:
- *   delete:
- *     summary: Delete employee (soft delete)
- *     tags: [Employees]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *         description: Employee ID
- *     responses:
- *       200:
- *         description: Employee deleted successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 message:
- *                   type: string
- *                   example: Employee deleted successfully
- *       401:
- *         description: Unauthorized
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/Error'
- *       403:
- *         description: Forbidden - HR role required
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/Error'
- *       404:
- *         description: Employee not found
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/Error'
- */
+
 router.delete('/:id', authenticateToken, requirePermission('employees:delete'), validateEmployeeId, blockDeletingAdminEmployee, employeeController.deleteEmployee);
 
 // ── Salary Allowances ────────────────────────────────────────────────────────
