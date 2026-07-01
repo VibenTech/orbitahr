@@ -186,6 +186,28 @@ describe('LeaveService.approveLeaveRequest — dynamic leave:approve_team scope 
     expect(result.message).not.toMatch(/direct report/i);
     expect(result.success).toBe(true);
   }, 10000);
+
+  it('never grants self-approval via _team scope even though getManagerScopeUserIds includes the approver\'s own id', async () => {
+    const db = makeDb({
+      leaveRequest: {
+        ...makeDb().leaveRequest,
+        // The approver is approving their own leave request.
+        findFirst: mock(async () =>
+          makeLeaveRequest({ id: 'lr-1', user: { ...makeLeaveRequest().user, id: 'lead-1', managerId: 'other-mgr' } }),
+        ),
+      },
+      user: {
+        ...makeDb().user,
+        findMany: mock(async () => [{ id: 'lead-1' }]), // getManagerScopeUserIds always includes self
+      },
+    });
+    const result = await service.approveLeaveRequest('lr-1', 'lead-1', 'MANAGER', {}, db, {
+      departmentId: 'dept-eng',
+      permissions: ['leave:approve_team', 'leave:approve_all'],
+    });
+    expect(result.success).toBe(false);
+    expect(result.message).toMatch(/direct report/i);
+  });
 });
 
 // ── approveLeaveRequest — valid ADMIN approval ─────────────────────────────────

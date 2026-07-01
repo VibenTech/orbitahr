@@ -798,6 +798,15 @@ export class LeaveService {
    * yet) — caught here as "not in scope" so this can only ever widen the
    * existing isActualManager/isDelegate path in approveLeaveRequest, never
    * narrow it, per design principle 2 (old and new paths coexist).
+   *
+   * Self-approval guard: `_team` scope (via `getManagerScopeUserIds`)
+   * intentionally includes the acting user's own id for view-type use
+   * cases (e.g. "my team's attendance including my own row"). That
+   * inclusion is wrong for an approval gate — without this check, a
+   * manager holding `leave:approve_team` could approve their own leave
+   * request at the MANAGER stage, which `isActualManager` already
+   * correctly denies today. Approving one's own request is never in
+   * scope here regardless of what resolveScope returns.
    */
   private async isWithinLeaveApproveScope(
     approverId: string,
@@ -806,6 +815,7 @@ export class LeaveService {
     targetDepartmentId: string | null,
     db: PrismaClient,
   ): Promise<boolean> {
+    if (approverId === targetUserId) return false;
     try {
       const scope = await resolveScope(
         { userId: approverId, departmentId: approverScope.departmentId, permissions: approverScope.permissions },
