@@ -194,6 +194,34 @@ export const iclockPush = async (req: Request, res: Response): Promise<void> => 
   // ── ATTLOG push ─────────────────────────────────────────────────────────────
   const records = parseAttLog(rawBody);
 
+  // Enroll any user punching attendance who is not yet in the enrolled users list
+  const uniquePins = Array.from(new Set(records.map(r => r.employeeCode).filter(Boolean)));
+  if (uniquePins.length > 0) {
+    const existingUsers = await (db as any).biometricEnrolledUser.findMany({
+      where: {
+        deviceId: device.id,
+        pin: { in: uniquePins },
+      },
+      select: { pin: true },
+    });
+    const existingPins = new Set(existingUsers.map((u: any) => u.pin));
+    const missingPins = uniquePins.filter(pin => !existingPins.has(pin));
+
+    for (const pin of missingPins) {
+      try {
+        await (db as any).biometricEnrolledUser.create({
+          data: {
+            deviceId: device.id,
+            pin,
+            name: `PIN ${pin}`,
+          },
+        });
+      } catch (err) {
+        console.error(`Failed to automatically enroll pin ${pin} during ATTLOG push:`, err);
+      }
+    }
+  }
+
   const result = await attendanceService.processRecords(device.id, records, db);
 
   // Acknowledge any pending DATA QUERY ATTLOG command — ZKTeco sends data here
