@@ -72,6 +72,27 @@ export function isUserInScope(
   }
 }
 
+/**
+ * Write/approval-gate variant of `isUserInScope`. `_team` scope is
+ * intentionally self-inclusive (`getManagerScopeUserIds` always seeds the
+ * acting manager's own id) — correct for view-type checks like "my team's
+ * attendance including my own row," but wrong for a write gate: reused
+ * blind, it would let a user approve/reject/delete their own record
+ * whenever `_team` happens to include them. Use this instead of
+ * `isUserInScope` for any approve/reject/delete/mark-paid style gate so the
+ * self-exclusion lives once, here, instead of being re-implemented at each
+ * of Phase 4's ~14 conversion sites.
+ */
+export function isOtherUserInScope(
+  scope: AccessScope,
+  actingUserId: string,
+  targetUserId: string,
+  targetDepartmentId: string | null,
+): boolean {
+  if (actingUserId === targetUserId) return false;
+  return isUserInScope(scope, targetUserId, targetDepartmentId);
+}
+
 /** Translates a resolved scope into a `User` where-fragment. */
 export function scopeToUserFilter(scope: AccessScope): Prisma.UserWhereInput {
   switch (scope.kind) {

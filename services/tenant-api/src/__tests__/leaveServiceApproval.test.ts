@@ -244,7 +244,7 @@ describe('LeaveService.approveLeaveRequest — ADMIN bypass', () => {
         updateMany: mock(async () => ({ count: 1 })),
       },
     });
-    const result = await service.approveLeaveRequest('lr-1', 'admin-1', 'ADMIN', {}, db);
+    const result = await service.approveLeaveRequest('lr-1', 'admin-1', 'ADMIN', {}, undefined, db);
     // ADMIN should not be blocked by "direct reports only" restriction
     expect(result.message).not.toMatch(/direct report/i);
     expect(result.success).toBe(true);
@@ -327,7 +327,7 @@ describe('LeaveService.approveLeaveRequest — already approved request', () => 
         findFirst: mock(async () => makeLeaveRequest({ status: 'APPROVED' })),
       },
     });
-    const result = await service.approveLeaveRequest('lr-1', 'admin-1', 'ADMIN', {}, db);
+    const result = await service.approveLeaveRequest('lr-1', 'admin-1', 'ADMIN', {}, undefined, db);
     // Should fail because policy says no one can approve an APPROVED request
     expect(result.success).toBe(false);
   });

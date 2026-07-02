@@ -9,7 +9,7 @@ import {
   canRejectAtLevel,
   getNextApprovalStatus,
 } from './leaveApprovalFlow';
-import { resolveScope, isUserInScope } from '../utils/accessScope';
+import { resolveScope, isOtherUserInScope } from '../utils/accessScope';
 
 const notificationService = new NotificationService();
 
@@ -799,14 +799,11 @@ export class LeaveService {
    * existing isActualManager/isDelegate path in approveLeaveRequest, never
    * narrow it, per design principle 2 (old and new paths coexist).
    *
-   * Self-approval guard: `_team` scope (via `getManagerScopeUserIds`)
-   * intentionally includes the acting user's own id for view-type use
-   * cases (e.g. "my team's attendance including my own row"). That
-   * inclusion is wrong for an approval gate — without this check, a
-   * manager holding `leave:approve_team` could approve their own leave
-   * request at the MANAGER stage, which `isActualManager` already
-   * correctly denies today. Approving one's own request is never in
-   * scope here regardless of what resolveScope returns.
+   * Self-approval is blocked via `isOtherUserInScope` (accessScope.ts) rather
+   * than a local check here — `_team` scope intentionally includes the
+   * acting user's own id for view-type use cases, and the exclusion needs
+   * to live in one shared place so Phase 4's ~14 other write/approval
+   * conversions get it for free instead of each re-deriving it.
    */
   private async isWithinLeaveApproveScope(
     approverId: string,
@@ -815,7 +812,6 @@ export class LeaveService {
     targetDepartmentId: string | null,
     db: PrismaClient,
   ): Promise<boolean> {
-    if (approverId === targetUserId) return false;
     try {
       const scope = await resolveScope(
         { userId: approverId, departmentId: approverScope.departmentId, permissions: approverScope.permissions },
@@ -823,7 +819,7 @@ export class LeaveService {
         'approve',
         db,
       );
-      return isUserInScope(scope, targetUserId, targetDepartmentId);
+      return isOtherUserInScope(scope, approverId, targetUserId, targetDepartmentId);
     } catch {
       return false;
     }

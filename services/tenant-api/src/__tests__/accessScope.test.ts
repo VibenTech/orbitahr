@@ -4,6 +4,7 @@ import {
   resolveScope,
   scopeToUserFilter,
   isUserInScope,
+  isOtherUserInScope,
   type ScopeSubject,
   type AccessScope,
 } from '../utils/accessScope';
@@ -158,5 +159,25 @@ describe('isUserInScope', () => {
     const scope = { kind: 'own' as const, userId: 'emp-4' };
     expect(isUserInScope(scope, 'emp-4', null)).toBe(true);
     expect(isUserInScope(scope, 'emp-5', null)).toBe(false);
+  });
+});
+
+describe('isOtherUserInScope', () => {
+  it('excludes the acting user even when _team scope self-includes them', () => {
+    // getManagerScopeUserIds always seeds the acting manager's own id into
+    // _team — correct for view scopes, wrong for a write/approval gate.
+    const scope = { kind: 'team' as const, userIds: ['mgr-1', 'report-1'] };
+    expect(isOtherUserInScope(scope, 'mgr-1', 'mgr-1', null)).toBe(false);
+    expect(isOtherUserInScope(scope, 'mgr-1', 'report-1', null)).toBe(true);
+  });
+
+  it('excludes the acting user under _all scope too', () => {
+    expect(isOtherUserInScope({ kind: 'all' }, 'admin-1', 'admin-1', null)).toBe(false);
+    expect(isOtherUserInScope({ kind: 'all' }, 'admin-1', 'someone-else', null)).toBe(true);
+  });
+
+  it('matches isUserInScope for a genuinely different target', () => {
+    const scope: AccessScope = { kind: 'department', departmentId: 'dept-eng' };
+    expect(isOtherUserInScope(scope, 'mgr-1', 'u1', 'dept-eng')).toBe(true);
   });
 });
