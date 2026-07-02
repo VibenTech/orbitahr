@@ -405,10 +405,14 @@ export class LeaveController {
       };
 
       const db = getDb(req);
-      const result = await this.leaveService.approveLeaveRequest(id, approverId, approverRole, approvalData, db, {
-        departmentId: req.user!.departmentId ?? null,
-        permissions: req.user!.permissions,
-      });
+      const result = await this.leaveService.approveLeaveRequest(
+        id,
+        approverId,
+        approverRole,
+        approvalData,
+        { departmentId: req.user!.departmentId ?? null, permissions: req.user!.permissions },
+        db,
+      );
 
       if (result.success) {
         auditService.log(db, auditService.fromReq(req), 'LEAVE_APPROVE', 'LeaveRequest', id).catch((err) => console.warn('[audit] log failed:', err));

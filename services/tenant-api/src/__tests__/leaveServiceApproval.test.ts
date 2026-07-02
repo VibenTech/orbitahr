@@ -136,7 +136,7 @@ describe('LeaveService.approveLeaveRequest — manager cannot approve non-direct
         ),
       },
     });
-    const result = await service.approveLeaveRequest('lr-1', 'mgr-1', 'MANAGER', {}, db);
+    const result = await service.approveLeaveRequest('lr-1', 'mgr-1', 'MANAGER', {}, undefined, db);
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/direct report/i);
   });
@@ -150,10 +150,14 @@ describe('LeaveService.approveLeaveRequest — manager cannot approve non-direct
         ),
       },
     });
-    const result = await service.approveLeaveRequest('lr-1', 'mgr-1', 'MANAGER', {}, db, {
-      departmentId: 'dept-eng',
-      permissions: ['leave:view_own'], // no leave:approve_* — resolveScope throws, caught as not-in-scope
-    });
+    const result = await service.approveLeaveRequest(
+      'lr-1',
+      'mgr-1',
+      'MANAGER',
+      {},
+      { departmentId: 'dept-eng', permissions: ['leave:view_own'] }, // no leave:approve_* — resolveScope throws, caught as not-in-scope
+      db,
+    );
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/direct report/i);
   });
@@ -179,10 +183,14 @@ describe('LeaveService.approveLeaveRequest — dynamic leave:approve_team scope 
         ),
       },
     });
-    const result = await service.approveLeaveRequest('lr-1', 'lead-1', 'MANAGER', {}, db, {
-      departmentId: 'dept-eng',
-      permissions: ['leave:approve_team'],
-    });
+    const result = await service.approveLeaveRequest(
+      'lr-1',
+      'lead-1',
+      'MANAGER',
+      {},
+      { departmentId: 'dept-eng', permissions: ['leave:approve_team'] },
+      db,
+    );
     expect(result.message).not.toMatch(/direct report/i);
     expect(result.success).toBe(true);
   }, 10000);
@@ -201,10 +209,14 @@ describe('LeaveService.approveLeaveRequest — dynamic leave:approve_team scope 
         findMany: mock(async () => [{ id: 'lead-1' }]), // getManagerScopeUserIds always includes self
       },
     });
-    const result = await service.approveLeaveRequest('lr-1', 'lead-1', 'MANAGER', {}, db, {
-      departmentId: 'dept-eng',
-      permissions: ['leave:approve_team', 'leave:approve_all'],
-    });
+    const result = await service.approveLeaveRequest(
+      'lr-1',
+      'lead-1',
+      'MANAGER',
+      {},
+      { departmentId: 'dept-eng', permissions: ['leave:approve_team', 'leave:approve_all'] },
+      db,
+    );
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/direct report/i);
   });

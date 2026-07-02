@@ -938,13 +938,13 @@ export class LeaveService {
     approverId: string,
     approverRole: string,
     approvalData: ApprovalData,
-    db: PrismaClient,
     /**
      * Phase 0.5 worked example: the approver's dynamic scope inputs.
      * Optional so existing callers (and tests) that don't pass it keep the
      * pre-Phase-1 behavior exactly — see isWithinLeaveApproveScope below.
      */
-    approverScope?: { departmentId: string | null; permissions: string[] },
+    approverScope: { departmentId: string | null; permissions: string[] } | undefined,
+    db: PrismaClient,
   ): Promise<ApiResponse<LeaveRequest>> {
     try {
       const leaveRequest = await db.leaveRequest.findFirst({
@@ -1369,7 +1369,15 @@ export class LeaveService {
       }
 
       const settled = await Promise.allSettled(
-        uniqueIds.map((id) => this.approveLeaveRequest(id, approverId, approverRole, approvalData, db))
+        // Bulk approval has its own upfront direct-report-only pre-check above
+        // (line ~1350) that hard-gates the whole batch before reaching this
+        // point — it is a second, separate GATE check that Phase 0.5
+        // deliberately did not convert (see dynamic-rbac-implementation.md
+        // Phase 0.5 deviation note). approverScope stays undefined here so
+        // per-item calls keep today's exact behavior; wiring dynamic scope
+        // into bulk approval requires converting the pre-check too, which is
+        // real Phase 4 sweep work, not a parameter-threading fix.
+        uniqueIds.map((id) => this.approveLeaveRequest(id, approverId, approverRole, approvalData, undefined, db))
       );
 
       const results = [];
