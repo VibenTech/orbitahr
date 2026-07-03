@@ -111,6 +111,7 @@ interface HRLeavePanelProps {}
 export function HRLeavePanel({}: HRLeavePanelProps) {
   const hasPermission = useHasPermission()
   const canApprove = hasPermission(["leave:approve_team", "leave:approve_all"])
+  const canBulkApprove = hasPermission("leave:approve_all")
   const { t } = useTranslation()
   const user = useUser()
   const [searchTerm, setSearchTerm] = useState("")
@@ -754,17 +755,19 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-12">
-                          <input
-                            type="checkbox"
-                            checked={selectedRequests.length === filteredRequests.length}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setSelectedRequests(filteredRequests.map((req: LeaveRequest) => req.id))
-                              } else {
-                                setSelectedRequests([])
-                              }
-                            }}
-                          />
+                          {canBulkApprove && (
+                            <input
+                              type="checkbox"
+                              checked={selectedRequests.length === filteredRequests.length}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedRequests(filteredRequests.map((req: LeaveRequest) => req.id))
+                                } else {
+                                  setSelectedRequests([])
+                                }
+                              }}
+                            />
+                          )}
                         </TableHead>
                         <TableHead>{t('leave.panel.shared.employee')}</TableHead>
                         <TableHead>{t('leave.panel.shared.departments')}</TableHead>
@@ -780,17 +783,19 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                       {filteredRequests.map((request: LeaveRequest) => (
                         <TableRow key={request.id}>
                           <TableCell>
-                            <input
-                              type="checkbox"
-                              checked={selectedRequests.includes(request.id)}
-                              onChange={(e) => {
-                                if (e.target.checked) {
-                                  setSelectedRequests(prev => [...prev, request.id])
-                                } else {
-                                  setSelectedRequests(prev => prev.filter(id => id !== request.id))
-                                }
-                              }}
-                            />
+                            {canBulkApprove && (
+                              <input
+                                type="checkbox"
+                                checked={selectedRequests.includes(request.id)}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setSelectedRequests(prev => [...prev, request.id])
+                                  } else {
+                                    setSelectedRequests(prev => prev.filter(id => id !== request.id))
+                                  }
+                                }}
+                              />
+                            )}
                           </TableCell>
                           <TableCell>
                             <div className="font-medium">

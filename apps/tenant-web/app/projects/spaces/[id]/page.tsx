@@ -470,13 +470,11 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        {hasPermission("projects:edit") && (
-                          <DropdownMenuItem onClick={() => openEditDialog(project)}>
-                            <Edit className="w-4 h-4 mr-2" />
-                            {t("projects.space.menu_edit")}
-                          </DropdownMenuItem>
-                        )}
-                        {hasPermission("projects:edit") && project.status !== "ARCHIVED" && (
+                        <DropdownMenuItem onClick={() => openEditDialog(project)}>
+                          <Edit className="w-4 h-4 mr-2" />
+                          {t("projects.space.menu_edit")}
+                        </DropdownMenuItem>
+                        {project.status !== "ARCHIVED" && (
                           <DropdownMenuItem onClick={() => handleArchiveProject(project)}>
                             <Archive className="w-4 h-4 mr-2" />
                             {t("projects.page.archive")}

@@ -119,6 +119,7 @@ interface AdminLeavePanelProps {}
 
 export function AdminLeavePanel({}: AdminLeavePanelProps) {
   const hasPermission = useHasPermission()
+  const canBulkApprove = hasPermission("leave:approve_all")
   const { t } = useTranslation()
   const user = useUser()
   const [searchTerm, setSearchTerm] = useState("")
@@ -682,18 +683,20 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-12">
-                          <input
-                            type="checkbox"
-                            className="cursor-pointer"
-                            checked={selectedRequests.length === filteredRequests.length}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setSelectedRequests(filteredRequests.map((req: LeaveRequest) => req.id))
-                              } else {
-                                setSelectedRequests([])
-                              }
-                            }}
-                          />
+                          {canBulkApprove && (
+                            <input
+                              type="checkbox"
+                              className="cursor-pointer"
+                              checked={selectedRequests.length === filteredRequests.length}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedRequests(filteredRequests.map((req: LeaveRequest) => req.id))
+                                } else {
+                                  setSelectedRequests([])
+                                }
+                              }}
+                            />
+                          )}
                         </TableHead>
                         <TableHead>{t('leave.panel.shared.employee')}</TableHead>
                         <TableHead>{t('leave.panel.shared.leave_type')}</TableHead>
@@ -708,6 +711,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                       {filteredRequests.map((request: LeaveRequest) => (
                         <TableRow key={request.id}>
                           <TableCell>
+                            {canBulkApprove && (
                             <input
                               type="checkbox"
                               className="cursor-pointer"
@@ -720,6 +724,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                                 }
                               }}
                             />
+                            )}
                           </TableCell>
                           <TableCell>
                             <div className="font-medium">

@@ -89,6 +89,7 @@ interface Payroll {
 
 export function AdminPayrollPanel() {
   const hasPermission = useHasPermission()
+  const canBulkAct = hasPermission(["payroll:edit", "payroll:create"])
   const { t, getMonthName, getStatusBadge, formatCurrency } = usePayrollI18n()
   const { data: settings } = usePayrollSettings()
   const currency = settings?.currency || 'USD'
@@ -616,7 +617,7 @@ export function AdminPayrollPanel() {
               </div>
 
               {/* Bulk Actions */}
-              {selectedPayrolls.length > 0 && (
+              {canBulkAct && selectedPayrolls.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 mb-4 p-3 bg-muted rounded-lg">
                   <span className="text-sm font-medium inline-flex items-center gap-2">
                     {bulkSelectionBusy && (
@@ -655,10 +656,12 @@ export function AdminPayrollPanel() {
                     <TableHeader className="sticky top-0 z-10 bg-background shadow-sm [&_tr]:border-b">
                       <TableRow className="flex w-full min-w-[900px]">
                         <TableHead className="flex w-12 shrink-0 items-center">
-                          <Checkbox
-                            checked={selectedPayrolls.length === filteredPayrolls.length && filteredPayrolls.length > 0}
-                            onCheckedChange={handleSelectAll}
-                          />
+                          {canBulkAct && (
+                            <Checkbox
+                              checked={selectedPayrolls.length === filteredPayrolls.length && filteredPayrolls.length > 0}
+                              onCheckedChange={handleSelectAll}
+                            />
+                          )}
                         </TableHead>
                         <TableHead className="flex min-w-[160px] flex-[1.2] items-center">{t("table.employee")}</TableHead>
                         <TableHead className="flex min-w-[100px] flex-1 items-center">{t("table.department")}</TableHead>
@@ -690,10 +693,12 @@ export function AdminPayrollPanel() {
                             }}
                           >
                             <TableCell className="flex w-12 shrink-0 items-center">
-                              <Checkbox
-                                checked={selectedPayrolls.includes(payroll.id)}
-                                onCheckedChange={(checked) => handleSelectPayroll(payroll.id, checked as boolean)}
-                              />
+                              {canBulkAct && (
+                                <Checkbox
+                                  checked={selectedPayrolls.includes(payroll.id)}
+                                  onCheckedChange={(checked) => handleSelectPayroll(payroll.id, checked as boolean)}
+                                />
+                              )}
                             </TableCell>
                             <TableCell className="flex min-w-[160px] flex-[1.2] items-center">
                               <div>
