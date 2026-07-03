@@ -2,7 +2,7 @@
 
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { authenticateToken, requireAdmin } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { publicServerErrorMessage } from '../utils/publicError';
 import { getDb } from '../utils/getDb';
 import { GuardrailService } from '../services/guardrailService';
@@ -12,7 +12,7 @@ const router = Router();
 
 
 // GET /api/roles — list all roles with their permission keys (Admin only)
-router.get('/', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.get('/', authenticateToken, requirePermission('roles:manage'), async (req: Request, res: Response): Promise<void> => {
   try {
     const roles = await getDb(req).role.findMany({
       orderBy: { createdAt: 'asc' },
@@ -183,7 +183,7 @@ async function seedTenantPermissions(db: any) {
 }
 
 // GET /api/roles/permissions — list all available permissions grouped (Admin only)
-router.get('/permissions', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.get('/permissions', authenticateToken, requirePermission('roles:manage'), async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
     // Run the dynamic seed/sync
@@ -196,7 +196,7 @@ router.get('/permissions', authenticateToken, requireAdmin, async (req: Request,
 });
 
 // POST /api/roles — create a new role (admin only) — Swagger docs on GET /api/roles block above
-router.post('/', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.post('/', authenticateToken, requirePermission('roles:manage'), async (req: Request, res: Response): Promise<void> => {
   try {
     const { name, label, permissionIds = [] } = req.body as {
       name: string;
@@ -286,7 +286,7 @@ router.post('/', authenticateToken, requireAdmin, async (req: Request, res: Resp
 
 
 // PUT /api/roles/:id — update label (system roles can rename label but not name)
-router.put('/:id', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.put('/:id', authenticateToken, requirePermission('roles:manage'), async (req: Request, res: Response): Promise<void> => {
   try {
     const id = req.params['id'] as string;
     const { label, version } = req.body as { label: string; version?: number };
@@ -364,7 +364,7 @@ router.put('/:id', authenticateToken, requireAdmin, async (req: Request, res: Re
 
 
 // PUT /api/roles/:id/permissions — replace full permission set for a role
-router.put('/:id/permissions', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.put('/:id/permissions', authenticateToken, requirePermission('roles:manage'), async (req: Request, res: Response): Promise<void> => {
   try {
     const id = req.params['id'] as string;
     const { permissionIds } = req.body as { permissionIds: string[] };
@@ -452,7 +452,7 @@ router.put('/:id/permissions', authenticateToken, requireAdmin, async (req: Requ
 });
 
 // DELETE /api/roles/:id — only non-system roles can be deleted — Swagger docs on PUT /:id block above
-router.delete('/:id', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.delete('/:id', authenticateToken, requirePermission('roles:manage'), async (req: Request, res: Response): Promise<void> => {
   try {
     const id = req.params['id'] as string;
     const db = getDb(req);

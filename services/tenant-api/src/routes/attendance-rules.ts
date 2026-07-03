@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { SettingsController } from '../controllers/settingsController';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { body } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 
@@ -41,9 +41,9 @@ const validateAttendanceRules = [
 router.get('/', authenticateToken, settingsController.getAttendanceRules);
 
 
-router.put('/', authenticateToken, requireHR, validateAttendanceRules, settingsController.updateAttendanceRules);
+router.put('/', authenticateToken, requirePermission('attendance:manage_rules'), validateAttendanceRules, settingsController.updateAttendanceRules);
 
 
-router.post('/reset', authenticateToken, requireHR, settingsController.resetAttendanceRules);
+router.post('/reset', authenticateToken, requirePermission('attendance:manage_rules'), settingsController.resetAttendanceRules);
 
 export default router;

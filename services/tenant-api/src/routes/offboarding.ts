@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { body, param } from 'express-validator';
-import { authenticateToken, requireEmployee, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { UserRole } from '../types';
 import { validateRequest } from '../middleware/validation';
 import { getDb } from '../utils/getDb';
@@ -17,7 +17,7 @@ router.use(authenticateToken);
 // List: HR/Admin — all; Manager — direct reports; Employee — own process(es).
 router.get(
   '/',
-  requireEmployee,
+  requirePermission('workspace:member'),
   async (req: Request, res: Response): Promise<void> => {
     try {
       const role = req.user!.role;
@@ -67,7 +67,7 @@ router.get(
 
 router.post(
   '/',
-  requireHR,
+  requirePermission('offboarding:create'),
   body('userId').notEmpty(),
   body('reason').notEmpty(),
   body('lastWorkingDate').isISO8601(),
@@ -89,7 +89,7 @@ router.post(
 
 router.patch(
   '/:id/status',
-  requireHR,
+  requirePermission('offboarding:process'),
   param('id').notEmpty(),
   body('status').isIn(['IN_PROGRESS', 'COMPLETED', 'CANCELLED']),
   validateRequest,

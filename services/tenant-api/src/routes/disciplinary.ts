@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { body, param } from 'express-validator';
-import { authenticateToken, requireAdmin, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 import {
   createAction,
@@ -13,13 +13,13 @@ import {
 const router = Router();
 
 // GET /api/disciplinary?userId=&status=&type= — ADMIN, HR
-router.get('/', authenticateToken, requireHR, listActions);
+router.get('/', authenticateToken, requirePermission('disciplinary:view'), listActions);
 
 // GET /api/disciplinary/:id — ADMIN, HR
 router.get(
   '/:id',
   authenticateToken,
-  requireHR,
+  requirePermission('disciplinary:view'),
   param('id').isUUID().withMessage('Invalid disciplinary action ID'),
   validateRequest,
   getAction,
@@ -29,7 +29,7 @@ router.get(
 router.post(
   '/',
   authenticateToken,
-  requireHR,
+  requirePermission('disciplinary:create'),
   body('userId').notEmpty().withMessage('userId is required'),
   body('type').notEmpty().withMessage('type is required'),
   body('severity').notEmpty().withMessage('severity is required'),
@@ -42,7 +42,7 @@ router.post(
 router.put(
   '/:id',
   authenticateToken,
-  requireHR,
+  requirePermission('disciplinary:edit'),
   param('id').isUUID().withMessage('Invalid disciplinary action ID'),
   body('type').optional().notEmpty().withMessage('type must not be empty'),
   body('severity').optional().notEmpty().withMessage('severity must not be empty'),
@@ -56,7 +56,7 @@ router.put(
 router.delete(
   '/:id',
   authenticateToken,
-  requireAdmin,
+  requirePermission('disciplinary:delete'),
   param('id').isUUID().withMessage('Invalid disciplinary action ID'),
   validateRequest,
   deleteAction,

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import {
   createRevision,
   getAllRevisions,
@@ -8,9 +8,9 @@ import {
 
 const router = Router();
 
-// All salary revision endpoints require authentication and at least ADMIN or HR role
-router.get('/', authenticateToken, requireHR, getAllRevisions);
-router.get('/:userId', authenticateToken, requireHR, getRevisionsForUser);
-router.post('/', authenticateToken, requireHR, createRevision);
+// All salary revision endpoints require authentication and dynamic permissions
+router.get('/', authenticateToken, requirePermission('payroll:view_all'), getAllRevisions);
+router.get('/:userId', authenticateToken, requirePermission('payroll:view_all'), getRevisionsForUser);
+router.post('/', authenticateToken, requirePermission('payroll:edit'), createRevision);
 
 export default router;

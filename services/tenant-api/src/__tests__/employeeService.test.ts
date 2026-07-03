@@ -47,6 +47,9 @@ function makeDb(overrides: Record<string, any> = {}) {
     auditLog: {
       create: mock(async () => ({})),
     },
+    role: {
+      findUnique: mock(async () => null),
+    },
   };
   return { ...base, ...overrides } as any;
 }

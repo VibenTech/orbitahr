@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { AttendanceController } from '../controllers/attendanceController';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { body, param } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 
@@ -37,22 +37,22 @@ const validateUpdateAttendance = [
 
 
 // List all attendance records (HR/Admin only)
-router.get('/', authenticateToken, requireHR, attendanceController.getAttendance);
+router.get('/', authenticateToken, requirePermission('attendance:view_all'), attendanceController.getAttendance);
 
 // Create attendance record manually (HR/Admin only)
-router.post('/', authenticateToken, requireHR, validateCreateAttendance, attendanceController.createAttendance);
+router.post('/', authenticateToken, requirePermission('attendance:create'), validateCreateAttendance, attendanceController.createAttendance);
 
 // HR/Admin check-in / check-out on behalf of a user
 const validateUserId = [param('userId').isUUID().withMessage('userId must be a valid UUID'), validateRequest];
-router.post('/users/:userId/check-in', authenticateToken, requireHR, validateUserId, attendanceController.checkInForUser);
-router.post('/users/:userId/check-out', authenticateToken, requireHR, validateUserId, attendanceController.checkOutForUser);
+router.post('/users/:userId/check-in', authenticateToken, requirePermission('attendance:create'), validateUserId, attendanceController.checkInForUser);
+router.post('/users/:userId/check-out', authenticateToken, requirePermission('attendance:create'), validateUserId, attendanceController.checkOutForUser);
 
 router.get('/:id', authenticateToken, validateAttendanceId, attendanceController.getAttendanceById);
 
 
-router.put('/:id', authenticateToken, requireHR, validateAttendanceId, validateUpdateAttendance, attendanceController.updateAttendance);
+router.put('/:id', authenticateToken, requirePermission('attendance:edit'), validateAttendanceId, validateUpdateAttendance, attendanceController.updateAttendance);
 
 
-router.delete('/:id', authenticateToken, requireHR, validateAttendanceId, attendanceController.deleteAttendance);
+router.delete('/:id', authenticateToken, requirePermission('attendance:delete'), validateAttendanceId, attendanceController.deleteAttendance);
 
 export default router;

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import * as exportService from '../services/exportService';
 import { publicServerErrorMessage } from '../utils/publicError';
 import { getDb } from '../utils/getDb';
@@ -13,7 +13,7 @@ function getFormat(req: Request): 'csv' | 'pdf' {
 }
 
 
-router.get('/employees', authenticateToken, requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.get('/employees', authenticateToken, requirePermission('employees:export') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     await exportService.exportEmployees(getFormat(req), res, getDb(req));
   } catch (err) {
@@ -22,7 +22,7 @@ router.get('/employees', authenticateToken, requireHR as any, async (req: Reques
 });
 
 
-router.get('/payroll', authenticateToken, requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.get('/payroll', authenticateToken, requirePermission('payroll:export') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     await exportService.exportPayroll(getFormat(req), res, getDb(req), {
       month: req.query.month ? parseInt(req.query.month as string) : undefined,
@@ -35,7 +35,7 @@ router.get('/payroll', authenticateToken, requireHR as any, async (req: Request,
 });
 
 
-router.get('/attendance', authenticateToken, requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.get('/attendance', authenticateToken, requirePermission('attendance:view_all') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     await exportService.exportAttendance(getFormat(req), res, getDb(req), {
       startDate: req.query.startDate as string | undefined,
@@ -48,7 +48,7 @@ router.get('/attendance', authenticateToken, requireHR as any, async (req: Reque
 });
 
 
-router.get('/leave', authenticateToken, requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.get('/leave', authenticateToken, requirePermission('leave:view_all') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     await exportService.exportLeave(getFormat(req), res, getDb(req), {
       startDate: req.query.startDate as string | undefined,

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { body, param } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { publicServerErrorMessage } from '../utils/publicError';
@@ -42,7 +42,7 @@ router.get('/policies', async (req: Request, res: Response): Promise<void> => {
   }
 });
 
-router.post('/policies', requireHR as any, [
+router.post('/policies', requirePermission('expenses:edit') as any, [
   body('category').notEmpty().withMessage('Category is required'),
   body('maxAmount').isFloat({ min: 0 }).withMessage('maxAmount must be positive'),
   body('requireReceipt').isBoolean(),
@@ -146,7 +146,7 @@ router.get('/sync/settings', async (req: Request, res: Response): Promise<void> 
   }
 });
 
-router.post('/sync/settings', requireHR as any, [
+router.post('/sync/settings', requirePermission('expenses:edit') as any, [
   body('provider').notEmpty().withMessage('Provider is required'),
   body('status').notEmpty().withMessage('Status is required'),
   validateRequest
@@ -316,7 +316,7 @@ router.post('/:id/submit', param('id').notEmpty().withMessage('ID is required'),
   }
 });
 
-router.post('/:id/approve', requireHR as any, [param('id').notEmpty().withMessage('ID is required'), body('notes').optional().isLength({ max: 1000 }).withMessage('notes must not exceed 1000 characters'), validateRequest], async (req: Request, res: Response): Promise<void> => {
+router.post('/:id/approve', requirePermission('expenses:approve') as any, [param('id').notEmpty().withMessage('ID is required'), body('notes').optional().isLength({ max: 1000 }).withMessage('notes must not exceed 1000 characters'), validateRequest], async (req: Request, res: Response): Promise<void> => {
   try {
     const updated = await expenseService.approveClaim(db(req), req.params.id as string, uid(req), req.body.notes ?? null);
     res.json({ success: true, data: updated });
@@ -325,7 +325,7 @@ router.post('/:id/approve', requireHR as any, [param('id').notEmpty().withMessag
   }
 });
 
-router.post('/:id/reject', requireHR as any, [param('id').notEmpty().withMessage('ID is required'), body('notes').optional().isLength({ max: 1000 }).withMessage('notes must not exceed 1000 characters'), validateRequest], async (req: Request, res: Response): Promise<void> => {
+router.post('/:id/reject', requirePermission('expenses:approve') as any, [param('id').notEmpty().withMessage('ID is required'), body('notes').optional().isLength({ max: 1000 }).withMessage('notes must not exceed 1000 characters'), validateRequest], async (req: Request, res: Response): Promise<void> => {
   try {
     const updated = await expenseService.rejectClaim(db(req), req.params.id as string, uid(req), req.body.notes ?? null);
     res.json({ success: true, data: updated });
@@ -334,7 +334,7 @@ router.post('/:id/reject', requireHR as any, [param('id').notEmpty().withMessage
   }
 });
 
-router.post('/:id/mark-paid', requireHR as any, param('id').notEmpty().withMessage('ID is required'), validateRequest, async (req: Request, res: Response): Promise<void> => {
+router.post('/:id/mark-paid', requirePermission('expenses:approve') as any, param('id').notEmpty().withMessage('ID is required'), validateRequest, async (req: Request, res: Response): Promise<void> => {
   try {
     const updated = await expenseService.markPaid(db(req), req.params.id as string);
     res.json({ success: true, data: updated });

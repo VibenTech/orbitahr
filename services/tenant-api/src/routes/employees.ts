@@ -2,7 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import multer from 'multer';
 import { checkUserLimit } from '@orbitahr/shared-middleware';
 import { EmployeeController } from '../controllers/employeeController';
-import { authenticateToken, requireAdmin, requireHR, requirePermission, requireRole, requireSelfOrManagerAccess } from '../middleware/auth';
+import { authenticateToken, requirePermission, requireScopeAccess } from '../middleware/auth';
 import { UserRole } from '../types';
 import { body, param, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
@@ -157,7 +157,7 @@ router.put('/me/profile', authenticateToken, [
 router.get(
   '/org-chart',
   authenticateToken,
-  requireRole([UserRole.ADMIN, UserRole.HR, UserRole.MANAGER]) as unknown as RequestHandler,
+  requirePermission('employees:view') as unknown as RequestHandler,
   employeeController.getOrgChart,
 );
 
@@ -204,7 +204,7 @@ router.get('/upcoming-celebrations', authenticateToken, async (req, res) => {
   }
 });
 
-router.get('/:id', authenticateToken, requireSelfOrManagerAccess, validateEmployeeId, employeeController.getEmployeeById);
+router.get('/:id', authenticateToken, requireScopeAccess('employees', 'view'), validateEmployeeId, employeeController.getEmployeeById);
 
 
 router.put('/:id', authenticateToken, requirePermission('employees:edit'), validateEmployeeId, validateUpdateEmployee, blockEditingAdminEmployee, blockAdminRoleChange, employeeController.updateEmployee);
@@ -242,7 +242,7 @@ router.delete('/:id/allowances/:allowanceId', authenticateToken, requirePermissi
 router.post(
   '/bulk/deactivate',
   authenticateToken,
-  requireAdmin,
+  requirePermission('employees:edit'),
   body('ids').isArray({ min: 1 }).withMessage('ids must be a non-empty array'),
   validateRequest,
   employeeController.bulkDeactivate,

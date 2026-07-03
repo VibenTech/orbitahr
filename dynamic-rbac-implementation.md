@@ -169,8 +169,95 @@ Order at the end of every phase: **tsc → bun test → /security-review (if lis
 
 **Branch:** `rbac/phase-3-route-gates` · **Skills:** tsc, `bun test`, `/security-review`, `/simplify` (optional), `/code-review high`
 
-- [ ] **3.1 Matrix script first:** `services/tenant-api/scripts/dump-route-gates.ts` — walks Express routers, emits `method path → [middleware names]` JSON. Commit baseline snapshot `scripts/route-gates.baseline.json` **before any sweep edits**.
-- [ ] **3.2 Mapping table:** for each of the 41 files, record `old gate → new requirePermission key(s)` as a sub-checklist here (one checkbox per route file; add the file list after running the matrix script). `requireAnyRole` → `requirePermission('workspace:member')`. Every mapping is a deliberate decision — no bulk find-replace.
+- [x] **3.1 Matrix script first:** `services/tenant-api/scripts/dump-route-gates.ts` — walks Express routers, emits `method path → [middleware names]` JSON. Commit baseline snapshot `scripts/route-gates.baseline.json` **before any sweep edits**.
+- [x] **3.2 Mapping table:**
+  - [ ] `src/routes/tenant-context.ts` (`requireAdmin` → `requirePermission('settings:edit')`)
+  - [ ] `src/routes/auth.ts` (
+      `/create-user` `requireHR` → `requirePermission('employees:create')`,
+      `/invite` `requireHR` → `requirePermission('employees:create')`,
+      `/admin-reset-password/:userId` `requireHR` → `requirePermission('employees:edit')`
+    )
+  - [ ] `src/routes/employees.ts` (`requireAdmin` on `/bulk/deactivate` → `requirePermission('employees:edit')`, `requireSelfOrManagerAccess` → `requireScopeAccess('employees', 'view')`)
+  - [ ] `src/routes/attendance-crud.ts` (
+      `GET /` `requireHR` → `requirePermission('attendance:view_all')`,
+      `POST /` `requireHR` → `requirePermission('attendance:create')`,
+      `POST /users/:userId/check-in` `requireHR` → `requirePermission('attendance:create')`,
+      `POST /users/:userId/check-out` `requireHR` → `requirePermission('attendance:create')`,
+      `PUT /:id` `requireHR` → `requirePermission('attendance:edit')`,
+      `DELETE /:id` `requireHR` → `requirePermission('attendance:delete')`
+    )
+  - [ ] `src/routes/attendance-rules.ts` (
+      `PUT /` `requireHR` → `requirePermission('attendance:manage_rules')`,
+      `POST /reset` `requireHR` → `requirePermission('attendance:manage_rules')`
+    )
+  - [ ] `src/routes/enhanced-attendance.ts` (
+      `/rules` `requireHR` → `requirePermission('attendance:manage_rules')`,
+      `requireAttendanceOverview` → `requirePermission('attendance:view_all')`
+    )
+  - [ ] `src/routes/leave.ts` (
+      `DELETE /requests/:id` `requireAdmin` → `requirePermission('leave:delete')`,
+      `POST /bulk/approve` `requireHR` → `requirePermission('leave:approve_all')`,
+      `POST /bulk/reject` `requireHR` → `requirePermission('leave:approve_all')`,
+      `POST /bulk/cancel` `requireHR` → `requirePermission('leave:approve_all')`,
+      `POST /holidays` `requireHR` → `requirePermission('leave:manage_types')`,
+      `PUT /holidays/:id` `requireHR` → `requirePermission('leave:manage_types')`,
+      `DELETE /holidays/:id` `requireHR` → `requirePermission('leave:manage_types')`,
+      `POST /holidays/recurring` `requireHR` → `requirePermission('leave:manage_types')`,
+      `requireSelfOrManagerAccess` → `requireScopeAccess('leave', 'view')`
+    )
+  - [ ] `src/routes/leave-encashment.ts` (
+      `POST /:id/approve` `requireHR` → `requirePermission('leave:approve_all')`,
+      `POST /:id/reject` `requireHR` → `requirePermission('leave:approve_all')`
+    )
+  - [ ] `src/routes/salaryRevision.ts` (
+      `GET /` `requireHR` → `requirePermission('payroll:view_all')`,
+      `GET /:userId` `requireHR` → `requirePermission('payroll:view_all')`,
+      `POST /` `requireHR` → `requirePermission('payroll:edit')`
+    )
+  - [ ] `src/routes/projects.ts` (
+      `POST /` `requireManagerOrAdmin` → `requirePermission('projects:create')`,
+      `DELETE /:id` `requireManagerOrAdmin` → `requirePermission('projects:delete')`
+    )
+  - [ ] `src/routes/roles.ts` (`requireAdmin` → `requirePermission('roles:manage')` for all endpoints)
+  - [ ] `src/routes/settings.ts` (`requireHR` → `requirePermission('settings:edit')` for mutations, `requirePermission('settings:view')` for GET)
+  - [ ] `src/routes/offboarding.ts` (
+      `GET /` `requireEmployee` → `requirePermission('workspace:member')`,
+      `POST /` `requireHR` → `requirePermission('offboarding:create')`,
+      `PATCH /:id/status` `requireHR` → `requirePermission('offboarding:process')`
+    )
+  - [ ] `src/routes/disciplinary.ts` (
+      `GET /` `requireHR` → `requirePermission('disciplinary:view')`,
+      `POST /` `requireHR` → `requirePermission('disciplinary:create')`,
+      `GET /:id` `requireHR` → `requirePermission('disciplinary:view')`,
+      `PUT /:id` `requireHR` → `requirePermission('disciplinary:edit')`,
+      `DELETE /:id` `requireAdmin` → `requirePermission('disciplinary:delete')`
+    )
+  - [ ] `src/routes/expenses.ts` (
+      `POST /policies` `requireHR` → `requirePermission('expenses:edit')`,
+      `POST /sync/settings` `requireHR` → `requirePermission('expenses:edit')`,
+      `POST /:id/approve` `requireHR` → `requirePermission('expenses:approve')`,
+      `POST /:id/reject` `requireHR` → `requirePermission('expenses:approve')`,
+      `POST /:id/mark-paid` `requireHR` → `requirePermission('expenses:approve')`
+    )
+  - [ ] `src/routes/compliance.ts` (
+      `POST /entities` `requireHR` → `requirePermission('compliance:create')`,
+      `POST /employees/:userId/assign-entity` `requireHR` → `requirePermission('compliance:edit')`,
+      `POST /visas` `requireHR` → `requirePermission('compliance:create')`,
+      `PUT /visas/:id` `requireHR` → `requirePermission('compliance:edit')`,
+      `GET /gdpr` `requireHR` → `requirePermission('compliance:view')`,
+      `POST /gdpr/:id/process` `requireHR` → `requirePermission('compliance:edit')`,
+      `POST /rules/:id/toggle` `requireHR` → `requirePermission('compliance:edit')`
+    )
+  - [ ] `src/routes/exports.ts` (
+      `GET /employees` `requireHR` → `requirePermission('employees:export')`,
+      `GET /payroll` `requireHR` → `requirePermission('payroll:export')`,
+      `GET /attendance` `requireHR` → `requirePermission('attendance:view_all')`,
+      `GET /leave` `requireHR` → `requirePermission('leave:view_all')`
+    )
+  - [ ] `src/routes/audit-logs.ts` (
+      `GET /` `requireHR` → `requirePermission('settings:view')`
+    )
+  - [ ] `src/routes/tests.ts` (`requireAnyRole` → `requirePermission('workspace:member')`)
 - [ ] **3.3 Execute the sweep** file by file, ticking each file's box.
 - [ ] **3.4 Rework `requireDepartmentAccess` / `requireSelfOrManagerAccess`** onto `resolveScope` (Phase 0) — permission + `managerId`/`departmentId` relationship checks; drop the redundant `departmentId` re-query (already on `req.user`).
 - [ ] **3.5 Deprecate old middleware:** JSDoc `@deprecated` on `requireAdmin`/`requireHR`/`requireManager`/`requireManagerOrAdmin`/`requireAttendanceOverview`/`requireAnyRole`/`requireEmployee`; keep exported until Phase 8. No new call sites allowed from here on.

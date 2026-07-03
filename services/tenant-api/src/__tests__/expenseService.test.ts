@@ -21,6 +21,9 @@ function makeDb(overrides: Record<string, any> = {}) {
       findMany: mock(async () => [{ amount: 10 }, { amount: 20 }]),
       delete: mock(async () => ({})),
     },
+    expensePolicy: {
+      findMany: mock(async () => []),
+    },
   };
   return { ...base, ...overrides } as any;
 }

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { SettingsController } from '../controllers/settingsController';
 import { JobBoardSettingsController } from '../controllers/jobBoardSettingsController';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { body } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 
@@ -45,25 +45,25 @@ const validateLeaveApprovalPolicy = [
 router.get('/attendance-rules', authenticateToken, settingsController.getAttendanceRules);
 
 
-router.put('/attendance-rules', authenticateToken, requireHR, validateAttendanceRules, settingsController.updateAttendanceRules);
+router.put('/attendance-rules', authenticateToken, requirePermission('settings:edit'), validateAttendanceRules, settingsController.updateAttendanceRules);
 
 
-router.post('/attendance-rules/reset', authenticateToken, requireHR, settingsController.resetAttendanceRules);
+router.post('/attendance-rules/reset', authenticateToken, requirePermission('settings:edit'), settingsController.resetAttendanceRules);
 router.get('/leave-approval-policy', authenticateToken, settingsController.getLeaveApprovalPolicy);
-router.put('/leave-approval-policy', authenticateToken, requireHR, validateLeaveApprovalPolicy, settingsController.updateLeaveApprovalPolicy);
+router.put('/leave-approval-policy', authenticateToken, requirePermission('settings:edit'), validateLeaveApprovalPolicy, settingsController.updateLeaveApprovalPolicy);
 
-router.get('/job-board', authenticateToken, requireHR, jobBoardSettingsController.getStatus);
+router.get('/job-board', authenticateToken, requirePermission('settings:view'), jobBoardSettingsController.getStatus);
 router.put(
   '/job-board/cors-origins',
   authenticateToken,
-  requireHR,
+  requirePermission('settings:edit'),
   [body('origins').isArray().withMessage('origins must be an array'), validateRequest],
   jobBoardSettingsController.updateCorsOrigins,
 );
 router.post(
   '/job-board/rotate-apply-secret',
   authenticateToken,
-  requireHR,
+  requirePermission('settings:edit'),
   jobBoardSettingsController.rotateApplySecret,
 );
 
