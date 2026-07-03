@@ -1420,6 +1420,44 @@ class ApiClient {
     return this.request('/api/permission-groups');
   }
 
+  async createPermissionGroup(data: { name: string; description?: string; permissionIds?: string[] }): Promise<ApiResponse<any>> {
+    return this.request('/api/permission-groups', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updatePermissionGroup(id: string, data: { name?: string; description?: string; permissionIds?: string[] }): Promise<ApiResponse<any>> {
+    return this.request(`/api/permission-groups/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deletePermissionGroup(id: string): Promise<ApiResponse<any>> {
+    return this.request(`/api/permission-groups/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async getUserOverrides(userId: string): Promise<ApiResponse<any[]>> {
+    return this.request(`/api/user-permissions/${userId}`);
+  }
+
+  async grantOverride(data: { userId: string; permissionId: string; expiresAt?: string | null }): Promise<ApiResponse<any>> {
+    return this.request('/api/user-permissions/grant', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async revokeOverride(data: { userId: string; permissionId: string }): Promise<ApiResponse<any>> {
+    return this.request('/api/user-permissions/revoke', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
   // Payroll API methods
   async getPayrolls(query: {
     userId?: string;
