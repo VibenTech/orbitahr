@@ -49,6 +49,7 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useTranslation } from "react-i18next"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { apiClient, type Space } from "@/lib/api"
 import { toast } from "sonner"
 import { z } from "zod"
@@ -128,6 +129,7 @@ const STATUS_COLOR: Record<string, string> = {
 }
 
 export default function SpaceDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const hasPermission = useHasPermission()
   const { t } = useTranslation()
   const { id } = use(params)
 
@@ -468,24 +470,30 @@ export default function SpaceDetailPage({ params }: { params: Promise<{ id: stri
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => openEditDialog(project)}>
-                          <Edit className="w-4 h-4 mr-2" />
-                          {t("projects.space.menu_edit")}
-                        </DropdownMenuItem>
-                        {project.status !== "ARCHIVED" && (
+                        {hasPermission("projects:edit") && (
+                          <DropdownMenuItem onClick={() => openEditDialog(project)}>
+                            <Edit className="w-4 h-4 mr-2" />
+                            {t("projects.space.menu_edit")}
+                          </DropdownMenuItem>
+                        )}
+                        {hasPermission("projects:edit") && project.status !== "ARCHIVED" && (
                           <DropdownMenuItem onClick={() => handleArchiveProject(project)}>
                             <Archive className="w-4 h-4 mr-2" />
                             {t("projects.page.archive")}
                           </DropdownMenuItem>
                         )}
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          className="text-red-600"
-                          onClick={() => setDeletingProject(project)}
-                        >
-                          <Trash2 className="w-4 h-4 mr-2" />
-                          {t("projects.space.menu_delete")}
-                        </DropdownMenuItem>
+                        {hasPermission("projects:delete") && (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              className="text-red-600"
+                              onClick={() => setDeletingProject(project)}
+                            >
+                              <Trash2 className="w-4 h-4 mr-2" />
+                              {t("projects.space.menu_delete")}
+                            </DropdownMenuItem>
+                          </>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>

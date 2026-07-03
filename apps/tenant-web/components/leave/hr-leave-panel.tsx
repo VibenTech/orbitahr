@@ -42,6 +42,7 @@ import { LeaveRequestModal } from "./leave-request-modal"
 import { TableSkeleton } from "@/components/ui/skeletons"
 import Link from "next/link"
 import { useTranslation } from "react-i18next"
+import { useHasPermission } from "@/components/auth/permission-guard"
 
 interface LeaveRequest {
   id: string
@@ -108,6 +109,8 @@ interface LeaveRequest {
 interface HRLeavePanelProps {}
 
 export function HRLeavePanel({}: HRLeavePanelProps) {
+  const hasPermission = useHasPermission()
+  const canApprove = hasPermission(["leave:approve_team", "leave:approve_all"])
   const { t } = useTranslation()
   const user = useUser()
   const [searchTerm, setSearchTerm] = useState("")
@@ -420,10 +423,12 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
           <p className="text-sm text-muted-foreground mt-0.5">{t('leave.panel.hr.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={handleExportCsv}>
-            <Download className="mr-2 h-4 w-4" />
-            {t('leave.panel.shared.export')}
-          </Button>
+          {hasPermission("leave:view_all") && (
+            <Button variant="outline" size="sm" onClick={handleExportCsv}>
+              <Download className="mr-2 h-4 w-4" />
+              {t('leave.panel.shared.export')}
+            </Button>
+          )}
           <Button size="sm" asChild>
             <Link href="/leave/types">
               <UserPlus className="mr-2 h-4 w-4" />
@@ -556,7 +561,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
       </Card>
 
       {/* Bulk Actions */}
-      {selectedRequests.length > 0 && (
+      {hasPermission("leave:approve_all") && selectedRequests.length > 0 && (
         <Card>
           <CardContent className="pt-4">
             <div className="space-y-3">
@@ -886,7 +891,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                           <div className="flex flex-col items-end gap-2">
                             {waitingForManager ? (
                               <Badge className="bg-yellow-100 text-yellow-800">{t('leave.panel.shared.waiting_for_manager', 'Waiting for Manager')}</Badge>
-                            ) : (
+                            ) : canApprove ? (
                               <div className="flex items-center gap-2">
                                 <Button
                                   variant="outline"
@@ -907,7 +912,7 @@ export function HRLeavePanel({}: HRLeavePanelProps) {
                                   {t('leave.panel.shared.reject')}
                                 </Button>
                               </div>
-                            )}
+                            ) : null}
                           </div>
                         </div>
                         {isRejectingThis && (

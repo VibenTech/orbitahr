@@ -51,6 +51,7 @@ import { TableSkeleton } from "@/components/ui/skeletons"
 import { apiClient } from "@/lib/api"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
+import { useHasPermission } from "@/components/auth/permission-guard"
 
 interface LeaveRequest {
   id: string
@@ -117,6 +118,7 @@ interface LeaveRequest {
 interface AdminLeavePanelProps {}
 
 export function AdminLeavePanel({}: AdminLeavePanelProps) {
+  const hasPermission = useHasPermission()
   const { t } = useTranslation()
   const user = useUser()
   const [searchTerm, setSearchTerm] = useState("")
@@ -429,10 +431,12 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
           <p className="text-sm text-muted-foreground mt-0.5">{t('leave.panel.admin.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={handleExport}>
-            <Download className="mr-2 h-4 w-4" />
-            {t('leave.panel.shared.export')}
-          </Button>
+          {hasPermission("leave:view_all") && (
+            <Button variant="outline" size="sm" onClick={handleExport}>
+              <Download className="mr-2 h-4 w-4" />
+              {t('leave.panel.shared.export')}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -528,7 +532,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
       </Card>
 
       {/* Bulk Actions */}
-      {selectedRequests.length > 0 && (
+      {hasPermission("leave:approve_all") && selectedRequests.length > 0 && (
         <Card>
           <CardContent className="pt-4">
             <div className="space-y-3">
@@ -754,14 +758,16 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                               >
                                 <Eye className="h-3 w-3" />
                               </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleDeleteRequest(request.id)}
-                                disabled={deleteLeaveRequestMutation.isPending}
-                              >
-                                <Trash2 className="h-3 w-3" />
-                              </Button>
+                              {hasPermission("leave:delete") && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleDeleteRequest(request.id)}
+                                  disabled={deleteLeaveRequestMutation.isPending}
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </Button>
+                              )}
                             </div>
                           </TableCell>
                         </TableRow>
@@ -823,7 +829,7 @@ export function AdminLeavePanel({}: AdminLeavePanelProps) {
                             {request.status === 'MANAGER_APPROVED' && (
                               <Badge className="bg-blue-100 text-blue-800">{t('leave.panel.shared.waiting_for_hr', 'Waiting for HR')}</Badge>
                             )}
-                            {request.status === 'HR_APPROVED' && (
+                            {request.status === 'HR_APPROVED' && hasPermission(["leave:approve_team", "leave:approve_all"]) && (
                               <div className="flex items-center gap-2">
                                 <Button
                                   variant="outline"

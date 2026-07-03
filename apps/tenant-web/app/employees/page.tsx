@@ -277,44 +277,48 @@ export default function EmployeesPage() {
           <p className="text-sm text-muted-foreground mt-0.5">{t('employees.subtitle', 'Manage your team members and their information')}</p>
         </div>
         <div className="flex items-center gap-2">
-          <div className="relative">
-            <Input
-              type="file"
-              accept=".csv"
-              className="hidden"
-              id="csv-import"
-              onChange={handleImport}
-              disabled={isImporting}
-            />
-            <Button variant="outline" asChild disabled={isImporting}>
-              <label htmlFor="csv-import" className="cursor-pointer flex items-center">
-                {isImporting ? <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-                {t('employees.import', 'Import')}
-              </label>
-            </Button>
-          </div>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline">
-                <Download className="mr-2 h-4 w-4" />
-                {t('employees.export', 'Export')}
-                <ChevronDown className="ml-2 h-4 w-4" />
+          {hasPermission('employees:create') && (
+            <div className="relative">
+              <Input
+                type="file"
+                accept=".csv"
+                className="hidden"
+                id="csv-import"
+                onChange={handleImport}
+                disabled={isImporting}
+              />
+              <Button variant="outline" asChild disabled={isImporting}>
+                <label htmlFor="csv-import" className="cursor-pointer flex items-center">
+                  {isImporting ? <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                  {t('employees.import', 'Import')}
+                </label>
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel>{t('employees.choose_format', 'Choose Format')}</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => handleExport('csv')}>
-                <FileText className="mr-2 h-4 w-4" />
-                {t('employees.export_csv', 'Export as CSV')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => handleExport('pdf')}>
-                <FileJson className="mr-2 h-4 w-4" />
-                {t('employees.export_pdf', 'Export as PDF')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+            </div>
+          )}
+
+          {hasPermission('employees:export') && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                  <Download className="mr-2 h-4 w-4" />
+                  {t('employees.export', 'Export')}
+                  <ChevronDown className="ml-2 h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>{t('employees.choose_format', 'Choose Format')}</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => handleExport('csv')}>
+                  <FileText className="mr-2 h-4 w-4" />
+                  {t('employees.export_csv', 'Export as CSV')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleExport('pdf')}>
+                  <FileJson className="mr-2 h-4 w-4" />
+                  {t('employees.export_pdf', 'Export as PDF')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
 
           {hasPermission('employees:create') && (
             <Link href="/employees/new">

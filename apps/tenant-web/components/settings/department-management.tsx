@@ -39,6 +39,7 @@ import { z } from "zod"
 import { toast } from "sonner"
 import { requiredText, optionalLongText, validateForm, LIMITS } from "@/lib/validation/limits"
 import { useTranslation } from "react-i18next"
+import { useHasPermission } from "@/components/auth/permission-guard"
 
 interface DepartmentManagementProps {
   departments: Department[]
@@ -47,6 +48,8 @@ interface DepartmentManagementProps {
 }
 
 export function DepartmentManagement({ departments, managers, loading }: DepartmentManagementProps) {
+  const hasPermission = useHasPermission()
+  const canManageDepartments = hasPermission("settings:edit")
   const { t } = useTranslation()
   const [isSheetOpen, setIsSheetOpen] = useState(false)
   const [editingDept, setEditingDept] = useState<Department | null>(null)
@@ -135,10 +138,12 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
           <h2 className="text-xl font-bold">{t('settings.departments.title')}</h2>
           <p className="text-sm text-muted-foreground">{t('settings.departments.subtitle')}</p>
         </div>
-        <Button onClick={() => handleOpenSheet()}>
-          <Plus className="h-4 w-4 mr-2" />
-          {t('settings.departments.add_button')}
-        </Button>
+        {canManageDepartments && (
+          <Button onClick={() => handleOpenSheet()}>
+            <Plus className="h-4 w-4 mr-2" />
+            {t('settings.departments.add_button')}
+          </Button>
+        )}
       </div>
 
       <Card>
@@ -197,15 +202,19 @@ export function DepartmentManagement({ departments, managers, loading }: Departm
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleOpenSheet(dept)}>
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10" onClick={() => {
-                          setDeptToDelete(dept)
-                          setShowDeleteDialog(true)
-                        }}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        {canManageDepartments && (
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleOpenSheet(dept)}>
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                        )}
+                        {canManageDepartments && (
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10" onClick={() => {
+                            setDeptToDelete(dept)
+                            setShowDeleteDialog(true)
+                          }}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>

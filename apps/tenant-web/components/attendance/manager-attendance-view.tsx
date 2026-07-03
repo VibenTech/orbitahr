@@ -28,6 +28,7 @@ import { formatLocalYMD, normalizeAttendanceStats } from "@/lib/attendance-ui"
 import { AttendanceApprovalsPanel } from "@/components/attendance/attendance-approvals-panel"
 import { AttendanceQuickLinks } from "@/components/attendance/attendance-quick-links"
 import { AttendanceRecordActions } from "@/components/attendance/attendance-record-actions"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { toast } from "sonner"
 
 interface ManagerAttendanceViewProps {
@@ -41,6 +42,7 @@ interface ManagerAttendanceViewProps {
 }
 
 export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps) {
+  const hasPermission = useHasPermission()
   const { t } = useTranslation("attendance")
   const user = useUser()
   const [activeTab, setActiveTab] = useState("overview")
@@ -206,10 +208,12 @@ export function ManagerAttendanceView({ className }: ManagerAttendanceViewProps)
                 <RefreshCw className={`h-4 w-4 mr-2 ${recordsLoading || statsLoading ? 'animate-spin' : ''}`} />
                 {t("refresh")}
               </Button>
-              <Button onClick={handleExport}>
-                <Download className="h-4 w-4 mr-2" />
-                {t("org_chart.export", { ns: "translation" })}
-              </Button>
+              {hasPermission(["attendance:view_team", "attendance:view_all"]) && (
+                <Button onClick={handleExport}>
+                  <Download className="h-4 w-4 mr-2" />
+                  {t("org_chart.export", { ns: "translation" })}
+                </Button>
+              )}
             </div>
           </div>
         </div>

@@ -35,8 +35,11 @@ import {
 import { PermissionMatrix } from "./position-management"
 import { toast } from "sonner"
 import { useTranslation } from "react-i18next"
+import { useHasPermission } from "@/components/auth/permission-guard"
 
 export function GroupsManagement() {
+  const hasPermission = useHasPermission()
+  const canManageGroups = hasPermission("roles:manage")
   const { t } = useTranslation()
   const [search, setSearch] = useState("")
   const [editingGroup, setEditingGroup] = useState<any>(null)
@@ -130,10 +133,12 @@ export function GroupsManagement() {
             />
           </div>
         </div>
-        <Button onClick={handleAdd} className="sm:self-end">
-          <Plus className="h-4 w-4 mr-2" />
-          {t('settings.groups.add_button', 'Add Group')}
-        </Button>
+        {canManageGroups && (
+          <Button onClick={handleAdd} className="sm:self-end">
+            <Plus className="h-4 w-4 mr-2" />
+            {t('settings.groups.add_button', 'Add Group')}
+          </Button>
+        )}
       </div>
 
       <Card>
@@ -173,18 +178,22 @@ export function GroupsManagement() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1">
-                        <Button variant="ghost" size="sm" className="h-8 gap-2" onClick={() => handleEdit(group)}>
-                          <Edit className="h-3.5 w-3.5" />
-                          {t('common.manage', 'Manage')}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          onClick={() => handleDelete(group)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                        {canManageGroups && (
+                          <Button variant="ghost" size="sm" className="h-8 gap-2" onClick={() => handleEdit(group)}>
+                            <Edit className="h-3.5 w-3.5" />
+                            {t('common.manage', 'Manage')}
+                          </Button>
+                        )}
+                        {canManageGroups && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() => handleDelete(group)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>

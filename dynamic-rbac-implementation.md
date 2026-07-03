@@ -11,8 +11,8 @@ Design doc: [dynamic-rbac-plan.md](dynamic-rbac-plan.md) (rev 2). That file is t
 | 2 | Settings backend: groups CRUD, user overrides, guardrails, audit log | 🔍 in review | — |
 | 3 | Route-gate sweep (41 files) | 🔍 in review | — |
 | 4 | Inline role-check sweep (14 services) | 🔍 in review | — |
-| 5a | Settings UI: groups tab + overrides UI | ⬜ not started | — |
-| 5b | Gate ungated action buttons | ⬜ not started | — |
+| 5a | Settings UI: groups tab + overrides UI | ✅ done | — |
+| 5b | Gate ungated action buttons | 🔍 in review | — |
 | 5c | App-wide frontend swap (55 files) | ⬜ not started | — |
 | 6 | Governance decisions sign-off | ⬜ not started | — |
 | 7 | Redis permission cache | ⬜ not started | — |
@@ -292,21 +292,31 @@ Order at the end of every phase: **tsc → bun test → /security-review (if lis
 
 Wrap each in `usePermissions().can(...)` / `<PermissionGuard>` with its Phase 1 granular key ("Mark Paid" → `payroll:mark_paid`):
 
-- [ ] `components/attendance/admin-attendance-view.tsx` — Export, Delete Record
-- [ ] `components/attendance/hr-attendance-view.tsx` — Export
-- [ ] `components/attendance/manager-attendance-view.tsx` — Export
-- [ ] `components/attendance/attendance-approvals-panel.tsx` — Approve, Reject
-- [ ] `components/payroll/admin-payroll-panel.tsx` — Create, Export, Generate, Process All, Bulk (Process / Mark Paid / Send Emails), Edit (row), Delete (row)
-- [ ] `components/leave/attendance-approvals-panel.tsx` — Approve, Reject
-- [ ] `components/leave/manager-leave-panel.tsx` — Approve, Reject
-- [ ] `components/leave/admin-leave-panel.tsx` — Export, Bulk Approve, Bulk Reject, Delete (row)
-- [ ] `components/leave/hr-leave-panel.tsx` — Export CSV, Approve/Reject
-- [ ] `components/settings/roles-management.tsx` — Add/Manage/Edit/Delete Role → `roles:manage`
-- [ ] `components/settings/department-management.tsx` — Add/Edit/Delete Department
-- [ ] `app/employees/page.tsx` — Import (`employees:import`), Export (`employees:export`)
-- [ ] **Sweep remaining modules** (jobs, projects, offboarding, disciplinary, expenses, assets, compliance) — the plan's list was a strong start, not exhaustive; add found buttons as checkboxes.
-- [ ] **Browser verification:** login as a limited custom role; confirm gated buttons hidden and backend still 403s direct API calls.
-- [ ] **Exit:** tsc, `/verify`, `/code-review`, PR, dashboard.
+> DEVIATION (key-mapping principle): the UI gate for every button mirrors **the key the backend route actually enforces today**, not the finest catalog key. Where they differ, gating the UI on the unenforced finer key would either hide buttons from users the backend allows, or show buttons to users the backend 403s — both dishonest. Divergences are noted per file below; tightening the backend routes onto the finer keys (`payroll:generate/process/mark_paid/send_emails`, `employees:import`, an `attendance:export`/`leave:export` pair, department/spaces route conversion off `requireHR`/`requireManagerOrAdmin`) is a tracked Phase 3-style follow-up, at which point these UI keys flip in lockstep.
+
+- [x] `components/attendance/admin-attendance-view.tsx` — Export → `attendance:view_all` (client-side CSV of view_all-loaded data; no `attendance:export` key exists in the Phase 1 catalog), Delete Record → `attendance:delete`
+- [x] `components/attendance/hr-attendance-view.tsx` — Export → `attendance:view_all`
+- [x] `components/attendance/manager-attendance-view.tsx` — Export → `attendance:view_team | attendance:view_all`
+- [x] `components/attendance/attendance-approvals-panel.tsx` — Approve, Reject (+ notes box) → `attendance:approve_team | attendance:approve_all`
+- [x] `components/payroll/admin-payroll-panel.tsx` — Create/Generate/Process All/Bulk Send Emails → `payroll:create`, Bulk Process/Bulk Mark Paid/Edit (row) → `payroll:edit`, Delete (row) → `payroll:delete`, Export → `payroll:export`
+  > DEVIATION: backend gates generate/process/send-email with `payroll:create` and bulk pay/process with `payroll:edit` (`routes/payroll.ts`); the catalog's finer `payroll:generate/process/mark_paid/send_emails` keys are seeded but enforced nowhere — UI mirrors the enforced keys per the principle above.
+- [x] ~~`components/leave/attendance-approvals-panel.tsx`~~ — file does not exist (plan listed it in error); leave has no separate approvals-panel component — approvals live inside the three leave panels below, and the attendance approvals panel is the `components/attendance/` one above.
+- [x] `components/leave/manager-leave-panel.tsx` — Approve, Reject → `leave:approve_team | leave:approve_all`
+- [x] `components/leave/admin-leave-panel.tsx` — Export → `leave:view_all`, Bulk Approve/Reject bar → `leave:approve_all` (matches `routes/leave.ts` bulk gates), row Approve/Reject → `leave:approve_team | leave:approve_all`, Delete (row) → `leave:delete`
+- [x] `components/leave/hr-leave-panel.tsx` — Export CSV → `leave:view_all`, Bulk bar → `leave:approve_all`, row Approve/Reject → `leave:approve_team | leave:approve_all`
+- [x] `components/settings/roles-management.tsx` — Add/Manage/Delete Role → `roles:manage`
+- [x] `components/settings/department-management.tsx` — Add/Edit/Delete Department → `settings:edit`
+  > DEVIATION: `routes/departments.ts` still gates writes with `requireHR` (Phase 3 leftover — no departments key exists). Under default grants `settings:edit` (via `settings:manage` compat) = exactly the ADMIN+HR population, so the UI matches backend behavior; converting `departments.ts` onto `settings:edit` is part of the follow-up above.
+- [x] `app/employees/page.tsx` — Import → `employees:create` (mirrors backend `POST /employees/import` gate; seeded `employees:import` key unenforced), Export → `employees:export` (matches `GET /api/exports/employees`)
+- [x] **Sweep remaining modules** — findings:
+  - [x] `app/projects/page.tsx` — space card Edit/Archive → `projects:edit`, Delete Space → `projects:delete`, menu trigger → either (was fully ungated). Note: `routes/spaces.ts` still uses `requireManagerOrAdmin` (Phase 3 leftover) — nearest-key mapping, same follow-up.
+  - [x] `app/projects/spaces/[id]/page.tsx` — project card Edit/Archive → `projects:edit`, Delete → `projects:delete` (was fully ungated; backend `DELETE /projects/:id` enforces `projects:delete`).
+  - [x] `components/settings/groups-management.tsx` (new in 5a) — Add/Manage/Delete Group → `roles:manage` (matches `routes/permissionGroups.ts`).
+  - [x] `components/attendance/admin-attendance-view.tsx` + `hr-attendance-view.tsx` — row Edit (`AttendanceRecordActions canEdit`) now `attendance:edit` instead of hardcoded `true` (discovered while gating Export/Delete).
+  - [x] jobs, assets: already key-gated (`jobs:*`, `assets:*` checks present) — no changes needed.
+  - [x] offboarding, disciplinary, expenses, compliance pages: privileged buttons are gated, but via hardcoded `role === 'ADMIN'/'HR'` literals — that is exactly Phase 5c's sweep scope (their files are in the 5c grep set), not "ungated" 5b scope. No 5b action taken.
+- [ ] **Browser verification:** login as a limited custom role; confirm gated buttons hidden and backend still 403s direct API calls. *(left for manual verification alongside review — same arrangement as 5a's browser check)*
+- [ ] **Exit:** tsc ✅ (tenant-web clean), `/verify` pending, `/code-review`, PR, dashboard.
 
 ## Phase 5c — App-wide frontend swap (55 files)
 

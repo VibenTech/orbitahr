@@ -54,6 +54,7 @@ import { PayrollViewModal } from "./payroll-view-modal"
 import { toast } from "sonner"
 import { usePayrollSettings } from "@/lib/hooks/use-payroll-settings"
 import { usePayrollI18n } from "./payroll-i18n-utils"
+import { useHasPermission } from "@/components/auth/permission-guard"
 
 interface Payroll {
   id: string
@@ -87,6 +88,7 @@ interface Payroll {
 }
 
 export function AdminPayrollPanel() {
+  const hasPermission = useHasPermission()
   const { t, getMonthName, getStatusBadge, formatCurrency } = usePayrollI18n()
   const { data: settings } = usePayrollSettings()
   const currency = settings?.currency || 'USD'
@@ -474,10 +476,12 @@ export function AdminPayrollPanel() {
                   />
                 </div>
                 <div className="flex gap-2">
-                  <Button size="sm" onClick={() => setShowCreateModal(true)}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    {t("actions.create")}
-                  </Button>
+                  {hasPermission("payroll:create") && (
+                    <Button size="sm" onClick={() => setShowCreateModal(true)}>
+                      <Plus className="h-4 w-4 mr-2" />
+                      {t("actions.create")}
+                    </Button>
+                  )}
                   <Sheet open={showCreateModal} onOpenChange={(open) => { setShowCreateModal(open); if (!open) setFormErrors({}) }}>
                     <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-2xl">
                       <SheetHeader className="shrink-0 border-b px-6 py-5">
@@ -578,33 +582,37 @@ export function AdminPayrollPanel() {
                       </form>
                     </SheetContent>
                   </Sheet>
-                  <Button variant="outline" size="sm" onClick={handleExport}>
-                    <Download className="h-4 w-4 mr-2" />
-                    {t("actions.export")}
-                  </Button>
+                  {hasPermission("payroll:export") && (
+                    <Button variant="outline" size="sm" onClick={handleExport}>
+                      <Download className="h-4 w-4 mr-2" />
+                      {t("actions.export")}
+                    </Button>
+                  )}
                 </div>
                 
                 {/* Generate and Process Buttons */}
-                <div className="flex items-center gap-2">
-                  <Button 
-                    size="sm" 
-                    onClick={handleGeneratePayrolls}
-                    disabled={generatePayrollsMutation.isPending}
-                    className="bg-green-600 hover:bg-green-700 text-white"
-                  >
-                    <Plus className="h-4 w-4 mr-2" />
-                    {generatePayrollsMutation.isPending ? t("actions.generating") : t("actions.generate")}
-                  </Button>
-                  <Button 
-                    size="sm" 
-                    onClick={handleProcessPayrolls}
-                    disabled={processPayrollsMutation.isPending}
-                    className="bg-blue-600 hover:bg-blue-700 text-white"
-                  >
-                    <CheckSquare className="h-4 w-4 mr-2" />
-                    {processPayrollsMutation.isPending ? t("actions.processing_all") : t("actions.process_all")}
-                  </Button>
-                </div>
+                {hasPermission("payroll:create") && (
+                  <div className="flex items-center gap-2">
+                    <Button 
+                      size="sm" 
+                      onClick={handleGeneratePayrolls}
+                      disabled={generatePayrollsMutation.isPending}
+                      className="bg-green-600 hover:bg-green-700 text-white"
+                    >
+                      <Plus className="h-4 w-4 mr-2" />
+                      {generatePayrollsMutation.isPending ? t("actions.generating") : t("actions.generate")}
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      onClick={handleProcessPayrolls}
+                      disabled={processPayrollsMutation.isPending}
+                      className="bg-blue-600 hover:bg-blue-700 text-white"
+                    >
+                      <CheckSquare className="h-4 w-4 mr-2" />
+                      {processPayrollsMutation.isPending ? t("actions.processing_all") : t("actions.process_all")}
+                    </Button>
+                  </div>
+                )}
               </div>
 
               {/* Bulk Actions */}
@@ -616,18 +624,24 @@ export function AdminPayrollPanel() {
                     )}
                     {t("actions.selected", { count: selectedPayrolls.length })}
                   </span>
-                  <Button size="sm" variant="outline" onClick={handleBulkProcess} disabled={bulkSelectionBusy}>
-                    <CheckSquare className="h-4 w-4 mr-2" />
-                    {bulkProcessMutation.isPending ? t("actions.processing") : t("actions.process_selected")}
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={handleBulkPay} disabled={bulkSelectionBusy}>
-                    <CreditCard className="h-4 w-4 mr-2" />
-                    {bulkPayMutation.isPending ? t("actions.marking_paid") : t("actions.mark_paid")}
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={handleBulkEmail} disabled={bulkSelectionBusy}>
-                    <Mail className="h-4 w-4 mr-2" />
-                    {sendEmailMutation.isPending ? t("actions.sending") : t("actions.send_emails")}
-                  </Button>
+                  {hasPermission("payroll:edit") && (
+                    <Button size="sm" variant="outline" onClick={handleBulkProcess} disabled={bulkSelectionBusy}>
+                      <CheckSquare className="h-4 w-4 mr-2" />
+                      {bulkProcessMutation.isPending ? t("actions.processing") : t("actions.process_selected")}
+                    </Button>
+                  )}
+                  {hasPermission("payroll:edit") && (
+                    <Button size="sm" variant="outline" onClick={handleBulkPay} disabled={bulkSelectionBusy}>
+                      <CreditCard className="h-4 w-4 mr-2" />
+                      {bulkPayMutation.isPending ? t("actions.marking_paid") : t("actions.mark_paid")}
+                    </Button>
+                  )}
+                  {hasPermission("payroll:create") && (
+                    <Button size="sm" variant="outline" onClick={handleBulkEmail} disabled={bulkSelectionBusy}>
+                      <Mail className="h-4 w-4 mr-2" />
+                      {sendEmailMutation.isPending ? t("actions.sending") : t("actions.send_emails")}
+                    </Button>
+                  )}
                 </div>
               )}
 
@@ -707,17 +721,21 @@ export function AdminPayrollPanel() {
                                     <Eye className="h-4 w-4" />
                                   </Button>
                                 </PayrollViewModal>
-                                <Button variant="ghost" size="sm" onClick={() => handleEditPayroll(payroll)}>
-                                  <Edit className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="text-destructive hover:text-destructive"
-                                  onClick={() => setPayrollToDelete(payroll)}
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
+                                {hasPermission("payroll:edit") && (
+                                  <Button variant="ghost" size="sm" onClick={() => handleEditPayroll(payroll)}>
+                                    <Edit className="h-4 w-4" />
+                                  </Button>
+                                )}
+                                {hasPermission("payroll:delete") && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-destructive hover:text-destructive"
+                                    onClick={() => setPayrollToDelete(payroll)}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                )}
                               </div>
                             </TableCell>
                           </TableRow>

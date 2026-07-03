@@ -37,8 +37,11 @@ import {
 import { PermissionMatrix } from "./position-management"
 import { toast } from "sonner"
 import { useTranslation } from "react-i18next"
+import { useHasPermission } from "@/components/auth/permission-guard"
 
 export function RolesManagement() {
+  const hasPermission = useHasPermission()
+  const canManageRoles = hasPermission("roles:manage")
   const { t } = useTranslation()
   const [search, setSearch] = useState("")
   const [editingRole, setEditingRole] = useState<any>(null)
@@ -156,10 +159,12 @@ export function RolesManagement() {
             />
           </div>
         </div>
-        <Button onClick={handleAdd} className="sm:self-end">
-          <Plus className="h-4 w-4 mr-2" />
-          {t('settings.roles.add_button', 'Add Role')}
-        </Button>
+        {canManageRoles && (
+          <Button onClick={handleAdd} className="sm:self-end">
+            <Plus className="h-4 w-4 mr-2" />
+            {t('settings.roles.add_button', 'Add Role')}
+          </Button>
+        )}
       </div>
 
       <div className="bg-blue-50 border border-blue-100 rounded-lg p-4 flex items-start gap-3">
@@ -218,11 +223,13 @@ export function RolesManagement() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1">
-                        <Button variant="ghost" size="sm" className="h-8 gap-2" onClick={() => handleEdit(role)}>
-                          <Edit className="h-3.5 w-3.5" />
-                          {t('settings.roles.manage_role', 'Manage')}
-                        </Button>
-                        {!role.isSystem && (
+                        {canManageRoles && (
+                          <Button variant="ghost" size="sm" className="h-8 gap-2" onClick={() => handleEdit(role)}>
+                            <Edit className="h-3.5 w-3.5" />
+                            {t('settings.roles.manage_role', 'Manage')}
+                          </Button>
+                        )}
+                        {canManageRoles && !role.isSystem && (
                           <Button
                             variant="ghost"
                             size="icon"

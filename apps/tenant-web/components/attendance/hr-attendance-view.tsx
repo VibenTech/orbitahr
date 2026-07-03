@@ -29,6 +29,7 @@ import { formatLocalYMD, normalizeAttendanceStats } from "@/lib/attendance-ui"
 import { AttendanceApprovalsPanel } from "@/components/attendance/attendance-approvals-panel"
 import { AttendanceQuickLinks } from "@/components/attendance/attendance-quick-links"
 import { AttendanceRecordActions } from "@/components/attendance/attendance-record-actions"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { toast } from "sonner"
 
 import { useTranslation } from "react-i18next"
@@ -39,6 +40,7 @@ interface HRAttendanceViewProps {
 
 export function HRAttendanceView({ className }: HRAttendanceViewProps) {
   const { t } = useTranslation("attendance")
+  const hasPermission = useHasPermission()
   const [activeTab, setActiveTab] = useState("overview")
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
@@ -240,10 +242,12 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
                 <RefreshCw className={`h-4 w-4 mr-2 ${recordsLoading || statsLoading ? 'animate-spin' : ''}`} />
                 {t("refresh")}
               </Button>
-              <Button onClick={handleExport}>
-                <Download className="h-4 w-4 mr-2" />
-                {t("org_chart.export", { ns: "translation" })}
-              </Button>
+              {hasPermission("attendance:view_all") && (
+                <Button onClick={handleExport}>
+                  <Download className="h-4 w-4 mr-2" />
+                  {t("org_chart.export", { ns: "translation" })}
+                </Button>
+              )}
             </div>
           </div>
         </div>
@@ -519,7 +523,7 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
                           </div>
                         </div>
                         {getStatusBadge(record.status)}
-                        <AttendanceRecordActions record={record} canEdit />
+                        <AttendanceRecordActions record={record} canEdit={hasPermission("attendance:edit")} />
                       </div>
                     </div>
                   ))}
@@ -702,10 +706,12 @@ export function HRAttendanceView({ className }: HRAttendanceViewProps) {
               <p className="text-sm text-muted-foreground">
                 {t("reports_hint")}
               </p>
-              <Button onClick={handleExport} disabled={filteredRecords.length === 0}>
-                <Download className="h-4 w-4 mr-2" />
-                {t("export_csv", { count: filteredRecords.length })}
-              </Button>
+              {hasPermission("attendance:view_all") && (
+                <Button onClick={handleExport} disabled={filteredRecords.length === 0}>
+                  <Download className="h-4 w-4 mr-2" />
+                  {t("export_csv", { count: filteredRecords.length })}
+                </Button>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
