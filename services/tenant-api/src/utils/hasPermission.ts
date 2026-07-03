@@ -9,7 +9,7 @@ export interface PermissionUser {
   userId: string;
   role: string;
   isSuperAdmin?: boolean;
-  permissions?: string[];
+  permissions: string[];
   departmentId?: string | null;
 }
 
@@ -28,23 +28,5 @@ export interface PermissionUser {
  */
 export function hasPermission(user: PermissionUser, permission: string): boolean {
   if (user.role === UserRole.ADMIN || user.role === 'ADMIN' || user.isSuperAdmin) return true;
-  if (!user.permissions) {
-    if (user.role === 'HR') {
-      return !permission.startsWith('roles:') && !permission.startsWith('settings:');
-    }
-    if (user.role === 'MANAGER') {
-      return [
-        'attendance:view_team', 'attendance:approve_team',
-        'leave:view_team', 'leave:approve_team',
-        'projects:view', 'projects:create', 'projects:edit',
-        'jobs:edit'
-      ].includes(permission);
-    }
-    if (user.role === 'EMPLOYEE') {
-      return [
-        'attendance:view_own', 'leave:view_own', 'payroll:view_own', 'assets:view'
-      ].includes(permission);
-    }
-  }
-  return hasCompatPermission(user.permissions || [], permission);
+  return hasCompatPermission(user.permissions, permission);
 }

@@ -173,7 +173,7 @@ export class OffboardingService {
     });
     if (!task) return { success: false, message: 'Task not found' };
 
-    const isHr = hasPermission(actor, 'offboarding:process');
+    const isHr = hasPermission({ ...actor, permissions: actor.permissions || [] }, 'offboarding:process');
     const isLeavingEmployee = task.process.userId === actor.userId;
     const isAssignee = task.assignedToId === actor.userId;
     const isManagerOfLeaver =
@@ -206,7 +206,7 @@ export class OffboardingService {
     });
     if (!processRow) return { success: false, message: 'Process not found' };
 
-    const isHr = hasPermission(actor, 'offboarding:process');
+    const isHr = hasPermission({ ...actor, permissions: actor.permissions || [] }, 'offboarding:process');
     if (!isHr && processRow.userId !== actor.userId) {
       return { success: false, message: 'Access denied' };
     }

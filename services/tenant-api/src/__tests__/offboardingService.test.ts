@@ -232,7 +232,7 @@ describe('OffboardingService.submitExitInterview — access control', () => {
       'proc-1',
       { responses: { q1: 'Conducted by HR' }, rating: 3 },
       db,
-      { userId: 'hr-user', role: 'HR' as any },
+      { userId: 'hr-user', role: 'HR' as any, permissions: ['offboarding:process'] },
     );
     expect(result.success).toBe(true);
   });
@@ -260,7 +260,7 @@ describe('OffboardingService.submitExitInterview — access control', () => {
       'ghost-proc',
       { responses: { q1: 'test' } },
       db,
-      { userId: 'user-1', role: 'HR' as any },
+      { userId: 'user-1', role: 'HR' as any, permissions: ['offboarding:process'] },
     );
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/not found/i);
@@ -287,7 +287,7 @@ describe('OffboardingService.completeTask', () => {
         update: mock(async ({ data }: any) => ({ id: 'task-1', completedAt: data.completedAt ?? new Date() })),
       },
     });
-    const result = await service.completeTask('task-1', db, { userId: 'hr-user', role: 'HR' as any });
+    const result = await service.completeTask('task-1', db, { userId: 'hr-user', role: 'HR' as any, permissions: ['offboarding:process'] });
     expect(result.success).toBe(true);
     expect(db.offboardingTask.update).toHaveBeenCalledTimes(1);
   });
@@ -299,7 +299,7 @@ describe('OffboardingService.completeTask', () => {
         update: mock(async (d: any) => d),
       },
     });
-    const result = await service.completeTask('ghost-task', db, { userId: 'hr-user', role: 'HR' as any });
+    const result = await service.completeTask('ghost-task', db, { userId: 'hr-user', role: 'HR' as any, permissions: ['offboarding:process'] });
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/not found/i);
   });

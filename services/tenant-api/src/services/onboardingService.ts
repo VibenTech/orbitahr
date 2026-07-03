@@ -196,7 +196,7 @@ export class OnboardingService {
     });
     if (!task) return { success: false, message: 'Task not found' };
 
-    const isHr = hasPermission(actor, 'offboarding:process');
+    const isHr = hasPermission({ ...actor, permissions: actor.permissions || [] }, 'offboarding:process');
     const isEmployee = task.process.userId === actor.userId;
     const isAssignee = task.assignedToId === actor.userId;
     const isManager =
