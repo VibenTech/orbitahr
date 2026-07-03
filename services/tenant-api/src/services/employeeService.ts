@@ -357,6 +357,21 @@ export class EmployeeService {
       }
     }
 
+    // Guardrail check: prevent deactivating or demoting the last active super admin
+    if (data.isActive === false || roleId !== undefined) {
+      const activeWillBe = data.isActive !== undefined ? data.isActive : (existing.isActive ?? true);
+      const { GuardrailService } = require('./guardrailService');
+      const guard = await GuardrailService.checkUserDeactivationOrRoleChange(
+        employeeId,
+        activeWillBe,
+        roleId !== undefined ? roleId : existing.roleId,
+        db
+      );
+      if (!guard.allowed) {
+        return { success: false, message: guard.message || 'Action blocked by guardrails' };
+      }
+    }
+
     const updateData: Prisma.UserUpdateInput = {
       ...(data.firstName !== undefined && { firstName: data.firstName }),
       ...(data.lastName !== undefined && { lastName: data.lastName }),
@@ -437,6 +452,18 @@ export class EmployeeService {
 
     if (actor.userId === employeeId) {
       return { success: false, message: 'You cannot delete your own account.' };
+    }
+
+    // Guardrail Check: prevent deleting the last active super admin
+    const { GuardrailService } = require('./guardrailService');
+    const guard = await GuardrailService.checkUserDeactivationOrRoleChange(
+      employeeId,
+      false, // Deletion deactivates
+      undefined,
+      db
+    );
+    if (!guard.allowed) {
+      return { success: false, message: guard.message || 'Action blocked by guardrails' };
     }
 
     if (actor.role === 'HR' && existing.role === 'ADMIN') {

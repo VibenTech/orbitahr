@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/tenant-client';
 import type { PrismaClient } from '@prisma/tenant-client';
 import type { ApiResponse, PaginatedResponse } from '../types';
+import { GuardrailService } from './guardrailService';
 
 export interface CreatePositionData {
   title: string;
@@ -42,7 +43,17 @@ const POS_INCLUDE = {
 } as const;
 
 export class PositionService {
-  async createPosition(data: CreatePositionData, db: PrismaClient): Promise<ApiResponse<unknown>> {
+  async createPosition(
+    data: CreatePositionData,
+    actor: { userId: string; role: string; isSuperAdmin: boolean; permissions: string[] },
+    db: PrismaClient
+  ): Promise<ApiResponse<unknown>> {
+    // Guardrail Check: Privilege Escalation
+    const guard = await GuardrailService.checkPrivilegeEscalation(actor, data.permissionIds || [], data.permissionGroupIds || [], db);
+    if (!guard.allowed) {
+      return { success: false, message: guard.message || 'Action blocked by guardrails' };
+    }
+
     const existing = await db.position.findFirst({ where: { title: { equals: data.title, mode: 'insensitive' } } });
     if (existing) return { success: false, message: 'Position with this title already exists' };
 
@@ -62,6 +73,27 @@ export class PositionService {
       },
       include: POS_INCLUDE,
     });
+
+    // Write to audit log
+    await db.permissionAuditLog.create({
+      data: {
+        actorUserId: actor.userId,
+        action: 'CREATE_POSITION',
+        targetType: 'POSITION',
+        targetId: position.id,
+        before: Prisma.JsonNull,
+        after: {
+          id: position.id,
+          title: position.title,
+          description: position.description,
+          departmentId: position.departmentId,
+          roleId: position.roleId,
+          permissionIds: data.permissionIds || [],
+          permissionGroupIds: data.permissionGroupIds || [],
+        } as any,
+      },
+    });
+
     return { success: true, message: 'Position created successfully', data: position };
   }
 
@@ -109,8 +141,25 @@ export class PositionService {
     return { success: true, message: 'Position retrieved successfully', data: position };
   }
 
-  async updatePosition(positionId: string, data: UpdatePositionData, db: PrismaClient): Promise<ApiResponse<unknown>> {
-    const existing = await db.position.findUnique({ where: { id: positionId } });
+  async updatePosition(
+    positionId: string,
+    data: UpdatePositionData,
+    actor: { userId: string; role: string; isSuperAdmin: boolean; permissions: string[] },
+    db: PrismaClient
+  ): Promise<ApiResponse<unknown>> {
+    // Guardrail Check: Privilege Escalation
+    const guard = await GuardrailService.checkPrivilegeEscalation(actor, data.permissionIds || [], data.permissionGroupIds || [], db);
+    if (!guard.allowed) {
+      return { success: false, message: guard.message || 'Action blocked by guardrails' };
+    }
+
+    const existing = await db.position.findUnique({
+      where: { id: positionId },
+      include: {
+        permissions: { select: { permissionId: true } },
+        permissionGroups: { select: { groupId: true } },
+      },
+    });
     if (!existing) return { success: false, message: 'Position not found' };
 
     if (data.version !== undefined && existing.version !== data.version) {
@@ -121,6 +170,16 @@ export class PositionService {
       const conflict = await db.position.findFirst({ where: { title: { equals: data.title, mode: 'insensitive' }, id: { not: positionId } } });
       if (conflict) return { success: false, message: 'Position with this title already exists' };
     }
+
+    const beforeState = {
+      id: existing.id,
+      title: existing.title,
+      description: existing.description,
+      departmentId: existing.departmentId,
+      roleId: existing.roleId,
+      permissionIds: existing.permissions.map((p) => p.permissionId),
+      permissionGroupIds: existing.permissionGroups.map((pg) => pg.groupId),
+    };
 
     const baseUpdate: Prisma.PositionUpdateInput = {
       ...(data.title && { title: data.title }),
@@ -154,19 +213,72 @@ export class PositionService {
     }
 
     const updated = await db.position.update({ where: { id: positionId }, data: baseUpdate, include: POS_INCLUDE });
+
+    // Write to audit log
+    await db.permissionAuditLog.create({
+      data: {
+        actorUserId: actor.userId,
+        action: 'UPDATE_POSITION',
+        targetType: 'POSITION',
+        targetId: positionId,
+        before: beforeState as any,
+        after: {
+          id: updated.id,
+          title: updated.title,
+          description: updated.description,
+          departmentId: updated.departmentId,
+          roleId: updated.roleId,
+          permissionIds: data.permissionIds !== undefined ? data.permissionIds : beforeState.permissionIds,
+          permissionGroupIds: data.permissionGroupIds !== undefined ? data.permissionGroupIds : beforeState.permissionGroupIds,
+        } as any,
+      },
+    });
+
     return { success: true, message: 'Position updated successfully', data: updated };
   }
 
-  async deletePosition(positionId: string, db: PrismaClient): Promise<ApiResponse<null>> {
+  async deletePosition(
+    positionId: string,
+    actor: { userId: string; role: string; isSuperAdmin: boolean },
+    db: PrismaClient
+  ): Promise<ApiResponse<null>> {
     const existing = await db.position.findUnique({
       where: { id: positionId },
-      include: { _count: { select: { users: true } } },
+      include: {
+        _count: { select: { users: true } },
+        permissions: { select: { permissionId: true } },
+        permissionGroups: { select: { groupId: true } },
+      },
     });
     if (!existing) return { success: false, message: 'Position not found' };
     if ((existing as any)._count?.users > 0) {
       return { success: false, message: 'Cannot delete position with assigned users. Reassign users first.' };
     }
+
+    const beforeState = {
+      id: existing.id,
+      title: existing.title,
+      description: existing.description,
+      departmentId: existing.departmentId,
+      roleId: existing.roleId,
+      permissionIds: existing.permissions.map((p) => p.permissionId),
+      permissionGroupIds: existing.permissionGroups.map((pg) => pg.groupId),
+    };
+
     await db.position.delete({ where: { id: positionId } });
+
+    // Write to audit log
+    await db.permissionAuditLog.create({
+      data: {
+        actorUserId: actor.userId,
+        action: 'DELETE_POSITION',
+        targetType: 'POSITION',
+        targetId: positionId,
+        before: beforeState as any,
+        after: Prisma.JsonNull,
+      },
+    });
+
     return { success: true, message: 'Position deleted successfully' };
   }
 }

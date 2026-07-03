@@ -35,8 +35,15 @@ export class PositionController {
   createPosition = async (req: Request, res: Response): Promise<void> => {
     try {
       const { title, description, departmentId, roleId, permissionIds, permissionGroupIds } = req.body;
+      const actor = {
+        userId: req.user!.userId,
+        role: req.user!.role,
+        isSuperAdmin: req.user!.isSuperAdmin ?? false,
+        permissions: req.user!.permissions ?? [],
+      };
       const result = await positionService.createPosition(
         { title, description, departmentId, roleId, permissionIds, permissionGroupIds },
+        actor,
         getDb(req),
       );
       res.status(result.success ? 201 : 400).json(
@@ -50,9 +57,16 @@ export class PositionController {
   updatePosition = async (req: Request, res: Response): Promise<void> => {
     try {
       const { title, description, departmentId, roleId, isActive, permissionIds, permissionGroupIds } = req.body;
+      const actor = {
+        userId: req.user!.userId,
+        role: req.user!.role,
+        isSuperAdmin: req.user!.isSuperAdmin ?? false,
+        permissions: req.user!.permissions ?? [],
+      };
       const result = await positionService.updatePosition(
         req.params['id'] as string,
         { title, description, departmentId, roleId, isActive, permissionIds, permissionGroupIds },
+        actor,
         getDb(req),
       );
       res.status(result.success ? 200 : 400).json(
@@ -65,7 +79,12 @@ export class PositionController {
 
   deletePosition = async (req: Request, res: Response): Promise<void> => {
     try {
-      const result = await positionService.deletePosition(req.params['id'] as string, getDb(req));
+      const actor = {
+        userId: req.user!.userId,
+        role: req.user!.role,
+        isSuperAdmin: req.user!.isSuperAdmin ?? false,
+      };
+      const result = await positionService.deletePosition(req.params['id'] as string, actor, getDb(req));
       res.status(result.success ? 200 : 404).json(
         result.success ? successResponse(null, result.message) : errorResponse(result.message),
       );

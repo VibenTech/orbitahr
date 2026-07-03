@@ -2570,4 +2570,21 @@ model BiometricDeviceLog {
   @@map("biometric_device_logs")
 }
 
+model PermissionAuditLog {
+  id           String   @id @default(uuid())
+  actorUserId  String   @map("actor_user_id")
+  action       String
+  targetType   String   @map("target_type")
+  targetId     String   @map("target_id")
+  before       Json?
+  after        Json?
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([actorUserId])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+  @@map("permission_audit_logs")
+}
+
+
 

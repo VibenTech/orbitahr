@@ -8,7 +8,7 @@ Design doc: [dynamic-rbac-plan.md](dynamic-rbac-plan.md) (rev 2). That file is t
 |---|---|---|---|
 | 0 | Scope-resolution design | 🔍 in review | — |
 | 1 | Granular permission taxonomy + migration | 🔍 in review | — |
-| 2 | Settings backend: groups CRUD, user overrides, guardrails, audit log | ⬜ not started | — |
+| 2 | Settings backend: groups CRUD, user overrides, guardrails, audit log | 🔍 in review | — |
 | 3 | Route-gate sweep (41 files) | ⬜ not started | — |
 | 4 | Inline role-check sweep (14 services) | ⬜ not started | — |
 | 5a | Settings UI: groups tab + overrides UI | ⬜ not started | — |
@@ -153,17 +153,17 @@ Order at the end of every phase: **tsc → bun test → /security-review (if lis
 
 **Branch:** `rbac/phase-2-settings-backend` · **Skills:** tsc, `bun test`, `/security-review`, `/verify` (API smoke), `/code-review`
 
-- [ ] **2.1 Audit log migration** (`bun run db:migrate:new` → `add_permission_audit_log`): `PermissionAuditLog` (id, actorUserId, action, targetType, targetId, before Json, after Json, createdAt). + `db:generate`.
-- [ ] **2.2 Permission Groups CRUD:** `POST`/`PUT`/`DELETE` in `routes/permissionGroups.ts` (currently GET-only) + `permissionGroupController.ts` + `permissionGroupService.ts` (db-last), express-validator chains, gated `requirePermission('roles:manage')`.
-- [ ] **2.3 UserPermission overrides end-to-end:** `routes/userPermissions.ts` + controller + service — list per user, grant (optional `expiresAt`), revoke. Gated `roles:manage`.
-- [ ] **2.4 Guardrails** (shared service, called by roles/positions/groups/overrides write paths):
-  - [ ] reject any mutation that would elevate the **caller's own** effective permission set (incl. self-targeted `UserPermission`)
-  - [ ] reject edits/deletes on `isSystem` roles at the API layer (today only the UI protects them)
-  - [ ] reject demotion/deactivation of the last `isSuperAdmin` holder
-- [ ] **2.5 Audit writes** on every grant mutation across roles/positions/groups/overrides write paths (actor, target, before/after).
-- [ ] **2.6 Expiry hygiene:** lazy-delete (or scheduled cleanup of) expired `UserPermission` rows; list endpoint returns expiry state.
-- [ ] **2.7 Integration tests:** CRUD happy paths; each guardrail rejection (403); audit row written per mutation; expiry boundary (past vs future `expiresAt`).
-- [ ] **2.8 Exit:** tsc, `bun test`, `/security-review`, `/code-review`, PR, dashboard.
+- [x] **2.1 Audit log migration** (`bun run db:migrate:new` → `add_permission_audit_log`): `PermissionAuditLog` (id, actorUserId, action, targetType, targetId, before Json, after Json, createdAt). + `db:generate`.
+- [x] **2.2 Permission Groups CRUD:** `POST`/`PUT`/`DELETE` in `routes/permissionGroups.ts` (currently GET-only) + `permissionGroupController.ts` + `permissionGroupService.ts` (db-last), express-validator chains, gated `requirePermission('roles:manage')`.
+- [x] **2.3 UserPermission overrides end-to-end:** `routes/userPermissions.ts` + controller + service — list per user, grant (optional `expiresAt`), revoke. Gated `roles:manage`.
+- [x] **2.4 Guardrails** (shared service, called by roles/positions/groups/overrides write paths):
+  - [x] reject any mutation that would elevate the **caller's own** effective permission set (incl. self-targeted `UserPermission`)
+  - [x] reject edits/deletes on `isSystem` roles at the API layer (today only the UI protects them)
+  - [x] reject demotion/deactivation of the last `isSuperAdmin` holder
+- [x] **2.5 Audit writes** on every grant mutation across roles/positions/groups/overrides write paths (actor, target, before/after).
+- [x] **2.6 Expiry hygiene:** lazy-delete (or scheduled cleanup of) expired `UserPermission` rows; list endpoint returns expiry state.
+- [x] **2.7 Integration tests:** CRUD happy paths; each guardrail rejection (403); audit row written per mutation; expiry boundary (past vs future `expiresAt`).
+- [x] **2.8 Exit:** tsc, `bun test`, `/security-review`, `/code-review`, PR, dashboard.
 
 ## Phase 3 — Route-gate sweep (41 files)
 

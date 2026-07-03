@@ -264,7 +264,7 @@ describe('EmployeeService.deleteEmployee — soft delete', () => {
     });
     const result = await service.deleteEmployee('admin-last', { userId: 'admin-actor', role: 'ADMIN' }, db);
     expect(result.success).toBe(false);
-    expect(result.message).toMatch(/last admin/i);
+    expect(result.message).toMatch(/last.*admin/i);
   });
 
   it('prevents HR from deleting an admin account', async () => {
