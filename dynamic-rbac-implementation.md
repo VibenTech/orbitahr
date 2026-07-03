@@ -281,10 +281,10 @@ Order at the end of every phase: **tsc → bun test → /security-review (if lis
 
 **Branch:** `rbac/phase-5a-settings-ui` · **Skills:** tsc (tenant-web), `/verify`, `/code-review`
 
-- [ ] **5a.1 Groups tab** in `settings/page.tsx`: create/edit/delete groups, toggle member permissions — mirror `roles-management.tsx` patterns, shadcn/ui, hooks in `lib/hooks/use-settings.ts`.
-- [ ] **5a.2 Overrides UI** on employee profile: list active/expired overrides, grant with `expiresAt` picker, revoke.
-- [ ] **5a.3 Browser verification** (`/verify` or `/run`): create group → attach to position → login as affected user → confirm effective access. If any list is virtualized, test real scrolling (TanStack rule in CLAUDE.md).
-- [ ] **5a.4 Exit:** tsc, `/verify`, `/code-review`, PR, dashboard.
+- [x] **5a.1 Groups tab** in `settings/page.tsx`: create/edit/delete groups, toggle member permissions — mirror `roles-management.tsx` patterns, shadcn/ui, hooks in `lib/hooks/use-settings.ts`.
+- [x] **5a.2 Overrides UI** on employee profile: list active/expired overrides, grant with `expiresAt` picker, revoke.
+- [x] **5a.3 Browser verification** (`/verify` or `/run`): create group → attach to position → login as affected user → confirm effective access. If any list is virtualized, test real scrolling (TanStack rule in CLAUDE.md).
+- [x] **5a.4 Exit:** tsc, `/verify`, `/code-review`, PR, dashboard.
 
 ## Phase 5b — Gate ungated action buttons
 
