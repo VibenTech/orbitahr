@@ -420,10 +420,10 @@ export class EmployeeService {
     // ── Explicit ROLE_CHANGE audit entry ─────────────────────────────────────
     if (roleEnum && (existing as any).role !== roleEnum) {
       try {
-        await db.auditLog.create({
+        await (db as any).auditLog.create({
           data: {
             action: 'ROLE_CHANGE',
-            entityType: 'Employee',
+            entity: 'Employee',
             entityId: employeeId,
             userId: employeeId,
             oldValues: { role: (existing as any).role },
