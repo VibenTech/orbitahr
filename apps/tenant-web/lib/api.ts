@@ -38,6 +38,7 @@ export interface User {
   lastName: string;
   role: UserRole;
   permissions: string[];
+  isSuperAdmin?: boolean;
   avatar?: string;
   avatarUrl?: string;
   departmentId?: string;

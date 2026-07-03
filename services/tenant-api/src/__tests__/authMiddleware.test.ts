@@ -159,6 +159,7 @@ describe('authenticateToken — tenant slug isolation', () => {
             isActive: true,
             position: null,
             roleRef: null,
+            userPermissions: [],
           })),
         },
       },

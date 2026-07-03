@@ -40,42 +40,109 @@ export const ROLE_BADGE_COLORS: Record<UserRole, string> = {
   EMPLOYEE: 'bg-gray-100 text-gray-800'
 }
 
+// Role permissions compatibility mapping (dual-grant)
+export const permissionCompat: Record<string, string[]> = {
+  'employees:manage': [
+    'employees:view',
+    'employees:view_details',
+    'employees:create',
+    'employees:edit',
+    'employees:delete',
+    'employees:import',
+    'employees:export',
+  ],
+  'payroll:manage': [
+    'payroll:view_own',
+    'payroll:view_team',
+    'payroll:view_all',
+    'payroll:create',
+    'payroll:edit',
+    'payroll:delete',
+    'payroll:generate',
+    'payroll:process',
+    'payroll:mark_paid',
+    'payroll:send_emails',
+    'payroll:export',
+  ],
+  'jobs:manage': [
+    'jobs:view',
+    'jobs:view_details',
+    'jobs:create',
+    'jobs:edit',
+    'jobs:delete',
+    'jobs:publish',
+  ],
+  'settings:manage': [
+    'settings:view',
+    'settings:edit',
+  ],
+  'projects:manage': [
+    'projects:view',
+    'projects:create',
+    'projects:edit',
+    'projects:delete',
+  ],
+  'assets:manage': [
+    'assets:view',
+    'assets:create',
+    'assets:edit',
+    'assets:delete',
+  ],
+  'roles:manage': [
+    'roles:view',
+    'roles:create',
+    'roles:edit',
+    'roles:delete',
+    'roles:manage',
+  ],
+};
+
 // Role permissions
 export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
   ADMIN: [
-    'manage_users',
-    'manage_company',
-    'view_all_data',
-    'manage_payroll',
-    'manage_attendance',
-    'manage_projects',
-    'manage_jobs',
-    'view_all_departments'
+    'workspace:member',
+    'employees:view', 'employees:view_details', 'employees:create', 'employees:edit', 'employees:delete', 'employees:import', 'employees:export',
+    'attendance:view_own', 'attendance:view_team', 'attendance:view_all', 'attendance:approve_team', 'attendance:approve_all', 'attendance:create', 'attendance:edit', 'attendance:delete', 'attendance:manage_rules',
+    'leave:view_own', 'leave:view_team', 'leave:view_all', 'leave:approve_team', 'leave:approve_all', 'leave:create', 'leave:edit', 'leave:delete', 'leave:manage_types',
+    'payroll:view_own', 'payroll:view_team', 'payroll:view_all', 'payroll:create', 'payroll:edit', 'payroll:delete', 'payroll:generate', 'payroll:process', 'payroll:mark_paid', 'payroll:send_emails', 'payroll:export',
+    'jobs:view', 'jobs:view_details', 'jobs:create', 'jobs:edit', 'jobs:delete', 'jobs:publish',
+    'projects:view', 'projects:create', 'projects:edit', 'projects:delete',
+    'assets:view', 'assets:create', 'assets:edit', 'assets:delete',
+    'roles:view', 'roles:create', 'roles:edit', 'roles:delete', 'roles:manage',
+    'settings:view', 'settings:edit',
+    'offboarding:view', 'offboarding:create', 'offboarding:edit', 'offboarding:delete', 'offboarding:process',
+    'disciplinary:view', 'disciplinary:create', 'disciplinary:edit', 'disciplinary:delete',
+    'expenses:view', 'expenses:create', 'expenses:edit', 'expenses:delete', 'expenses:approve',
+    'compliance:view', 'compliance:create', 'compliance:edit', 'compliance:delete',
+    'team:view'
   ],
   MANAGER: [
-    'view_team_data',
-    'manage_team_attendance',
-    'manage_team_projects',
-    'view_team_payroll',
-    'manage_department_projects',
-    'assign_tasks_to_team'
+    'workspace:member',
+    'attendance:view_own', 'attendance:view_team', 'attendance:approve_team',
+    'leave:view_own', 'leave:view_team', 'leave:approve_team',
+    'payroll:view_own', 'payroll:view_team',
+    'projects:view', 'projects:create', 'projects:edit', 'projects:delete',
+    'assets:view',
+    'team:view'
   ],
   HR: [
-    'manage_employees',
-    'manage_attendance',
-    'manage_payroll',
-    'manage_jobs',
-    'view_hr_analytics',
-    'view_all_projects',
-    'generate_project_reports'
+    'workspace:member',
+    'employees:view', 'employees:view_details', 'employees:create', 'employees:edit', 'employees:delete', 'employees:import', 'employees:export',
+    'attendance:view_own', 'attendance:view_all', 'attendance:approve_all',
+    'leave:view_own', 'leave:view_all', 'leave:approve_all',
+    'payroll:view_own', 'payroll:view_all', 'payroll:create', 'payroll:edit', 'payroll:delete', 'payroll:generate', 'payroll:process', 'payroll:mark_paid', 'payroll:send_emails', 'payroll:export',
+    'jobs:view', 'jobs:view_details', 'jobs:create', 'jobs:edit', 'jobs:delete', 'jobs:publish',
+    'projects:view',
+    'assets:view', 'assets:create', 'assets:edit', 'assets:delete',
+    'team:view'
   ],
   EMPLOYEE: [
-    'view_own_data',
-    'manage_own_attendance',
-    'view_own_payroll',
-    'view_assigned_tasks',
-    'update_task_status',
-    'comment_on_tasks'
+    'workspace:member',
+    'attendance:view_own',
+    'leave:view_own',
+    'payroll:view_own',
+    'projects:view',
+    'assets:view'
   ]
 }
 
@@ -89,7 +156,15 @@ export function getRoleBadgeColor(role: string): string {
 }
 
 export function hasPermission(userPermissions: string[], permission: string): boolean {
-  return userPermissions.includes(permission)
+  if (userPermissions.includes(permission)) return true;
+  
+  for (const userPerm of userPermissions) {
+    const granular = permissionCompat[userPerm];
+    if (granular && granular.includes(permission)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export interface NavigationItem {

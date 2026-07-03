@@ -7,7 +7,7 @@ Design doc: [dynamic-rbac-plan.md](dynamic-rbac-plan.md) (rev 2). That file is t
 | Phase | Title | Status | PR |
 |---|---|---|---|
 | 0 | Scope-resolution design | 🔍 in review | — |
-| 1 | Granular permission taxonomy + migration | ⬜ not started | — |
+| 1 | Granular permission taxonomy + migration | 🔍 in review | — |
 | 2 | Settings backend: groups CRUD, user overrides, guardrails, audit log | ⬜ not started | — |
 | 3 | Route-gate sweep (41 files) | ⬜ not started | — |
 | 4 | Inline role-check sweep (14 services) | ⬜ not started | — |
@@ -128,26 +128,26 @@ Order at the end of every phase: **tsc → bun test → /security-review (if lis
 
 **Branch:** `rbac/phase-1-taxonomy` · **Skills:** tsc, `bun test`, `/security-review`, `/code-review high`
 
-- [ ] **1.1 Author the canonical key catalog** in `services/tenant-api/src/permissions/catalog.ts` — single checked-in source listing every key (`<module>:view|view_details|create|edit|delete|export|<feature_action>` per plan) for: employees, attendance, leave, payroll, jobs, projects, assets, roles, settings, offboarding, disciplinary, expenses, compliance, plus `workspace:member`. Sweep route files/controllers to catch modules the plan's list missed; add any as new checkboxes here.
-- [ ] **1.2 Schema changes** in `packages/prisma-tenant/schema.prisma`: add `Role.isSuperAdmin Boolean @default(false)` and `Permission.isDeprecated Boolean @default(false)`.
-- [ ] **1.3 Named migration** (`bun run db:migrate:new` → `granular_permission_taxonomy`), pure idempotent SQL (`ON CONFLICT DO NOTHING` throughout — it replays on every tenant DB):
-  - [ ] insert all new `Permission` rows from the catalog
-  - [ ] mark old coarse keys `isDeprecated = true` (do **not** delete)
-  - [ ] backfill `RolePermission` from coarse→granular expansion
-  - [ ] backfill `PositionPermission` the same way
-  - [ ] backfill `PermissionGroupPermission` the same way
-  - [ ] backfill `UserPermission` the same way (preserve `expiresAt`)
-  - [ ] seed default `PermissionGroup` rows mirroring old coarse keys ("Payroll — full", "Leave — approvals only", …)
-  - [ ] set `isSuperAdmin = true` on the system ADMIN role
-  - [ ] grant `workspace:member` to ADMIN/HR/MANAGER/EMPLOYEE system roles, **not** GUEST
-- [ ] **1.4 `bun run db:generate`**; commit migration + schema together.
-- [ ] **1.5 Compat mapping** `services/tenant-api/src/permissions/permissionCompat.ts`: `{ 'payroll:manage': ['payroll:view', 'payroll:create', ...], ... }`. Update `requirePermission` (and the frontend `can()`) so holding a deprecated key satisfies checks for its granular expansion (dual-grant).
-- [ ] **1.6 Fix R1** in [auth.ts](services/tenant-api/src/middleware/auth.ts): apply `FALLBACK_ROLE_PERMISSIONS` **only when `user.roleId` is null**. Do NOT translate the fallback to granular keys (rescinded in plan rev 2).
-- [ ] **1.7 Re-anchor the super-admin bypass** (transition form): backend `requirePermission` and frontend `useHasPermission()` become `role === 'ADMIN' || roleRef.isSuperAdmin`. Expose `isSuperAdmin` through the login/me payload if not already there.
-- [ ] **1.8 Frontend key fixes:** update `role-utils.ts` `ROLE_PERMISSIONS` to granular keys behind the compat mapping; fix the 4+ dead keys (`employees:delete`, `employees:create`, `jobs:edit`, `jobs:delete` — now real seeded keys). Add newly found dead keys as checkboxes.
-- [ ] **1.9 Verification SQL** (commit under `services/tenant-api/scripts/verify-taxonomy.sql`): (a) every holder of a deprecated key also holds its full granular expansion; (b) `SELECT COUNT(*) FROM users WHERE "roleId" IS NULL` = 0. Run against local dev DB; wire into Phase 9.
-- [ ] **1.10 Integration tests:** compat dual-grant; fallback only fires for `roleId IS NULL`; `isSuperAdmin` bypass; GUEST lacks `workspace:member`.
-- [ ] **1.11 Exit:** tsc both sides, `bun test`, `/security-review`, `/code-review high`, PR, dashboard.
+- [x] **1.1 Author the canonical key catalog** in `services/tenant-api/src/permissions/catalog.ts` — single checked-in source listing every key (`<module>:view|view_details|create|edit|delete|export|<feature_action>` per plan) for: employees, attendance, leave, payroll, jobs, projects, assets, roles, settings, offboarding, disciplinary, expenses, compliance, plus `workspace:member`. Sweep route files/controllers to catch modules the plan's list missed; add any as new checkboxes here.
+- [x] **1.2 Schema changes** in `packages/prisma-tenant/schema.prisma`: add `Role.isSuperAdmin Boolean @default(false)` and `Permission.isDeprecated Boolean @default(false)`.
+- [x] **1.3 Named migration** (`bun run db:migrate:new` → `granular_permission_taxonomy`), pure idempotent SQL (`ON CONFLICT DO NOTHING` throughout — it replays on every tenant DB):
+  - [x] insert all new `Permission` rows from the catalog
+  - [x] mark old coarse keys `isDeprecated = true` (do **not** delete)
+  - [x] backfill `RolePermission` from coarse→granular expansion
+  - [x] backfill `PositionPermission` the same way
+  - [x] backfill `PermissionGroupPermission` the same way
+  - [x] backfill `UserPermission` the same way (preserve `expiresAt`)
+  - [x] seed default `PermissionGroup` rows mirroring old coarse keys ("Payroll — full", "Leave — approvals only", …)
+  - [x] set `isSuperAdmin = true` on the system ADMIN role
+  - [x] grant `workspace:member` to ADMIN/HR/MANAGER/EMPLOYEE system roles, **not** GUEST
+- [x] **1.4 `bun run db:generate`**; commit migration + schema together.
+- [x] **1.5 Compat mapping** `services/tenant-api/src/permissions/permissionCompat.ts`: `{ 'payroll:manage': ['payroll:view', 'payroll:create', ...], ... }`. Update `requirePermission` (and the frontend `can()`) so holding a deprecated key satisfies checks for its granular expansion (dual-grant).
+- [x] **1.6 Fix R1** in [auth.ts](services/tenant-api/src/middleware/auth.ts): apply `FALLBACK_ROLE_PERMISSIONS` **only when `user.roleId` is null**. Do NOT translate the fallback to granular keys (rescinded in plan rev 2).
+- [x] **1.7 Re-anchor the super-admin bypass** (transition form): backend `requirePermission` and frontend `useHasPermission()` become `role === 'ADMIN' || roleRef.isSuperAdmin`. Expose `isSuperAdmin` through the login/me payload if not already there.
+- [x] **1.8 Frontend key fixes:** update `role-utils.ts` `ROLE_PERMISSIONS` to granular keys behind the compat mapping; fix the 4+ dead keys (`employees:delete`, `employees:create`, `jobs:edit`, `jobs:delete` — now real seeded keys). Add newly found dead keys as checkboxes.
+- [x] **1.9 Verification SQL** (commit under `services/tenant-api/scripts/verify-taxonomy.sql`): (a) every holder of a deprecated key also holds its full granular expansion; (b) `SELECT COUNT(*) FROM users WHERE "roleId" IS NULL` = 0. Run against local dev DB; wire into Phase 9.
+- [x] **1.10 Integration tests:** compat dual-grant; fallback only fires for `roleId IS NULL`; `isSuperAdmin` bypass; GUEST lacks `workspace:member`.
+- [x] **1.11 Exit:** tsc both sides, `bun test`, `/security-review`, `/code-review high`, PR, dashboard.
 
 ## Phase 2 — Settings backend: groups CRUD, overrides, guardrails, audit log
 

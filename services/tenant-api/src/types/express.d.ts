@@ -14,6 +14,7 @@ declare global {
         departmentId?: string | null;
         permissions: string[];
         tenantSlug: string;
+        isSuperAdmin: boolean;
       };
       db?: PrismaClient;
       tenant?: TenantContext;

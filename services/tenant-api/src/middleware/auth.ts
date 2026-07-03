@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config/server';
 import { UserRole, type JWTPayload } from '../types';
 import { getDb } from '../utils/getDb';
+import { hasCompatPermission } from '../permissions/permissionCompat';
 
 // Extend Express Request to carry permissions
 declare global {
@@ -127,6 +128,7 @@ export const authenticateToken = async (
           select: {
             id: true,
             name: true,
+            isSuperAdmin: true,
             permissions: { select: { permission: { select: { key: true } } } },
           },
         },
@@ -150,7 +152,7 @@ export const authenticateToken = async (
     ) ?? [];
     const positionPerms = Array.from(new Set([...positionDirectPerms, ...positionGroupPerms]));
     const rolePerms = user.roleRef?.permissions.map((rp) => rp.permission.key) ?? [];
-    const fallbackPerms = FALLBACK_ROLE_PERMISSIONS[user.role as UserRole] ?? [];
+    const fallbackPerms = !user.roleId ? (FALLBACK_ROLE_PERMISSIONS[user.role as UserRole] ?? []) : [];
 
     const now = new Date();
     const directUserPerms = user.userPermissions
@@ -168,6 +170,7 @@ export const authenticateToken = async (
       departmentId: user.departmentId,
       permissions: allPermissions,
       tenantSlug: decoded.tenantSlug,
+      isSuperAdmin: user.roleRef?.isSuperAdmin ?? false,
     };
     req.userPermissions = allPermissions;
 
@@ -213,11 +216,11 @@ export const requirePermission = (permission: string) =>
       res.status(401).json({ success: false, message: 'Authentication required' });
       return;
     }
-    if (req.user.role === UserRole.ADMIN) {
+    if (req.user.role === UserRole.ADMIN || req.user.isSuperAdmin) {
       next();
       return;
     }
-    if (!req.userPermissions?.includes(permission)) {
+    if (!hasCompatPermission(req.userPermissions || [], permission)) {
       res.status(403).json({ success: false, message: 'Insufficient permissions' });
       return;
     }
