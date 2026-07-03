@@ -4,7 +4,7 @@ import { expenseService } from '../services/expenseService';
 function makeDb(overrides: Record<string, any> = {}) {
   const base = {
     expenseClaim: {
-      findMany: mock(async () => [{ id: 'c1', userId: 'u1' }]),
+      findMany: mock(async () => [{ id: 'c1', userId: 'u1', items: [] }]),
       count: mock(async () => 1),
       findUnique: mock(async () => ({
         id: 'c1',

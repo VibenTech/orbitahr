@@ -417,6 +417,24 @@ export class EmployeeService {
 
     const updated = await db.user.update({ where: { id: employeeId }, data: updateData, select: USER_SELECT });
 
+    // ── Explicit ROLE_CHANGE audit entry ─────────────────────────────────────
+    if (roleEnum && (existing as any).role !== roleEnum) {
+      try {
+        await db.auditLog.create({
+          data: {
+            action: 'ROLE_CHANGE',
+            entityType: 'Employee',
+            entityId: employeeId,
+            userId: employeeId,
+            oldValues: { role: (existing as any).role },
+            newValues: { role: roleEnum },
+          },
+        });
+      } catch (err) {
+        console.warn('[employeeService] ROLE_CHANGE audit failed:', err);
+      }
+    }
+
     // ── Audit Diffing ────────────────────────────────────────────────────────
     try {
       const { oldValues, newValues } = calculateDiff(existing, updateData);
