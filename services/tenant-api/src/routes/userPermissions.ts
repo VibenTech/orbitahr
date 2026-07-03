@@ -7,12 +7,12 @@ const router = Router();
 const controller = new UserPermissionController();
 
 const validateUserId = [
-  param('userId').isUUID().withMessage('userId must be a valid UUID'),
+  param('userId').notEmpty().withMessage('userId must not be empty'),
 ];
 
 const validateGrant = [
-  body('userId').isUUID().withMessage('userId must be a valid UUID'),
-  body('permissionId').isUUID().withMessage('permissionId must be a valid UUID'),
+  body('userId').notEmpty().withMessage('userId must not be empty'),
+  body('permissionId').notEmpty().withMessage('permissionId must not be empty'),
   body('expiresAt')
     .optional({ nullable: true })
     .isISO8601()
@@ -20,8 +20,8 @@ const validateGrant = [
 ];
 
 const validateRevoke = [
-  body('userId').isUUID().withMessage('userId must be a valid UUID'),
-  body('permissionId').isUUID().withMessage('permissionId must be a valid UUID'),
+  body('userId').notEmpty().withMessage('userId must not be empty'),
+  body('permissionId').notEmpty().withMessage('permissionId must not be empty'),
 ];
 
 router.get(
