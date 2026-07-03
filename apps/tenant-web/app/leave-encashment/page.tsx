@@ -22,6 +22,7 @@ const reviewNotesSchema = z.object({
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import {
   apiClient,
   type LeaveEncashment,
@@ -436,12 +437,13 @@ function LeaveBalanceCards({ balances, isLoading }: { balances: LeaveBalance[]; 
 // ── Encashment row ─────────────────────────────────────────────────────────────
 
 interface EncashRowProps {
+  key?: React.Key
   record: LeaveEncashment
   isApprover: boolean
-  onApprove: (id: string, notes: string) => void
-  onReject: (id: string, notes: string) => void
-  onCancel: (id: string) => void
-  actioning: boolean
+  onApprove: (id: string, notes: string) => Promise<void> | void
+  onReject: (id: string, notes: string) => Promise<void> | void
+  onCancel: (id: string) => Promise<void> | void
+  actioning: string | boolean | null
 }
 
 function EncashRow({ record, isApprover, onApprove, onReject, onCancel, actioning }: EncashRowProps) {
@@ -542,7 +544,8 @@ function LeaveEncashmentContent() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL")
   const [sheetOpen, setSheetOpen] = useState(false)
 
-  const isApprover = user?.role === "ADMIN" || user?.role === "HR"
+  const hasPermission = useHasPermission()
+  const isApprover = hasPermission("leave:approve_all")
 
   // Fetch encashment records
   const { data: recordsData, isLoading: recordsLoading } = useQuery({

@@ -97,54 +97,10 @@ export const permissionCompat: Record<string, string[]> = {
   ],
 };
 
-// Role permissions
-export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
-  ADMIN: [
-    'workspace:member',
-    'employees:view', 'employees:view_details', 'employees:create', 'employees:edit', 'employees:delete', 'employees:import', 'employees:export',
-    'attendance:view_own', 'attendance:view_team', 'attendance:view_all', 'attendance:approve_team', 'attendance:approve_all', 'attendance:create', 'attendance:edit', 'attendance:delete', 'attendance:manage_rules',
-    'leave:view_own', 'leave:view_team', 'leave:view_all', 'leave:approve_team', 'leave:approve_all', 'leave:create', 'leave:edit', 'leave:delete', 'leave:manage_types',
-    'payroll:view_own', 'payroll:view_team', 'payroll:view_all', 'payroll:create', 'payroll:edit', 'payroll:delete', 'payroll:generate', 'payroll:process', 'payroll:mark_paid', 'payroll:send_emails', 'payroll:export',
-    'jobs:view', 'jobs:view_details', 'jobs:create', 'jobs:edit', 'jobs:delete', 'jobs:publish',
-    'projects:view', 'projects:create', 'projects:edit', 'projects:delete',
-    'assets:view', 'assets:create', 'assets:edit', 'assets:delete',
-    'roles:view', 'roles:create', 'roles:edit', 'roles:delete', 'roles:manage',
-    'settings:view', 'settings:edit',
-    'offboarding:view', 'offboarding:create', 'offboarding:edit', 'offboarding:delete', 'offboarding:process',
-    'disciplinary:view', 'disciplinary:create', 'disciplinary:edit', 'disciplinary:delete',
-    'expenses:view', 'expenses:create', 'expenses:edit', 'expenses:delete', 'expenses:approve',
-    'compliance:view', 'compliance:create', 'compliance:edit', 'compliance:delete',
-    'team:view'
-  ],
-  MANAGER: [
-    'workspace:member',
-    'attendance:view_own', 'attendance:view_team', 'attendance:approve_team',
-    'leave:view_own', 'leave:view_team', 'leave:approve_team',
-    'payroll:view_own', 'payroll:view_team',
-    'projects:view', 'projects:create', 'projects:edit', 'projects:delete',
-    'assets:view',
-    'team:view'
-  ],
-  HR: [
-    'workspace:member',
-    'employees:view', 'employees:view_details', 'employees:create', 'employees:edit', 'employees:delete', 'employees:import', 'employees:export',
-    'attendance:view_own', 'attendance:view_all', 'attendance:approve_all',
-    'leave:view_own', 'leave:view_all', 'leave:approve_all',
-    'payroll:view_own', 'payroll:view_all', 'payroll:create', 'payroll:edit', 'payroll:delete', 'payroll:generate', 'payroll:process', 'payroll:mark_paid', 'payroll:send_emails', 'payroll:export',
-    'jobs:view', 'jobs:view_details', 'jobs:create', 'jobs:edit', 'jobs:delete', 'jobs:publish',
-    'projects:view',
-    'assets:view', 'assets:create', 'assets:edit', 'assets:delete',
-    'team:view'
-  ],
-  EMPLOYEE: [
-    'workspace:member',
-    'attendance:view_own',
-    'leave:view_own',
-    'payroll:view_own',
-    'projects:view',
-    'assets:view'
-  ]
-}
+// ROLE_PERMISSIONS has been retired. All permission checks now use the
+// dynamically-resolved permission list returned by the /auth/profile endpoint
+// (role-group permissions + position overrides + employee overrides).
+// See: services/tenant-api/src/services/authService.ts getUserProfile()
 
 // Helper functions
 export function getRoleDisplayName(role: string): string {
@@ -254,25 +210,16 @@ export const AUTH_ROUTE_PERMISSIONS: Record<string, string[]> = {
 };
 
 export function canAccessRoute(
-  user: { role: string; permissions?: string[] } | string | null | undefined, 
+  user: { role: string; isSuperAdmin?: boolean; permissions?: string[] } | null | undefined,
   route: string
 ): boolean {
   if (!user) return false;
-  
-  // Backwards compatibility for string roles passed directly
-  let roleStr = "";
-  let userPerms: string[] = [];
-  
-  if (typeof user === "string") {
-    roleStr = user;
-    roleStr = toUserRole(roleStr);
-    userPerms = ROLE_PERMISSIONS[roleStr as UserRole] ?? [];
-  } else {
-    roleStr = toUserRole(user.role);
-    userPerms = user.permissions ?? [];
-  }
 
-  if (roleStr === "ADMIN") return true;
+  const roleStr = toUserRole(user.role);
+  const userPerms: string[] = user.permissions ?? [];
+
+  // Admins and super-admins bypass all route restrictions
+  if (roleStr === "ADMIN" || user.isSuperAdmin) return true;
 
   // Check exact route match first
   const allowedPerms = AUTH_ROUTE_PERMISSIONS[route];
@@ -287,17 +234,13 @@ export function canAccessRoute(
     }
   }
 
-  // For public routes
+  // Public routes — no auth required
   const publicRoutes = ["/", "/login", "/signup", "/pricing", "/features", "/about", "/contact"];
-  if (publicRoutes.includes(route)) {
-    return true;
-  }
+  if (publicRoutes.includes(route)) return true;
 
-  // Fallback for general login routes (profile, dashboard, notifications)
+  // Login-only routes (profile, dashboard, notifications)
   const loginOnlyRoutes = ["/dashboard", "/profile", "/settings", "/notifications", "/documents", "/communication"];
-  if (loginOnlyRoutes.some(r => route === r || route.startsWith(r + "/"))) {
-    return true;
-  }
+  if (loginOnlyRoutes.some(r => route === r || route.startsWith(r + "/"))) return true;
 
   return false;
 }
@@ -328,7 +271,7 @@ export function getNavigationItemsForRole(
   features: string[] | null,
   userPermissions?: string[],
 ): Array<{ name: string; href: string }> {
-  const perms = userPermissions ?? ROLE_PERMISSIONS[role] ?? [];
+  const perms = userPermissions ?? [];
 
   const filtered = NAVIGATION_ITEMS.filter((item) => {
     // 1. Feature flag check

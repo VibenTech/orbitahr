@@ -117,7 +117,7 @@ export default function TestDetailsPage() {
       setTest(data.data)
       
       // Fetch attempts and invitations if admin
-      if (sessionUser?.role === 'ADMIN') {
+      if (sessionUser?.role === 'ADMIN' || sessionUser?.isSuperAdmin) {
         // You would need to implement these endpoints
         // fetchAttempts()
         // fetchInvitations()
@@ -239,7 +239,7 @@ export default function TestDetailsPage() {
     )
   }
 
-  const isAdmin = sessionUser?.role === 'ADMIN'
+  const isAdmin = sessionUser?.role === 'ADMIN' || (sessionUser?.isSuperAdmin ?? false)
 
   return (
     <div className="container mx-auto p-6">

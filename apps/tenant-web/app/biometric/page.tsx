@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -53,6 +54,7 @@ function formatLastSeen(lastSeen: string | null): string {
 
 export default function BiometricPage() {
   const user = useUser()
+  const hasPermission = useHasPermission()
   const router = useRouter()
   const { toast } = useToast()
 
@@ -103,7 +105,7 @@ export default function BiometricPage() {
     }
   }
 
-  if (!user || (user.role !== "ADMIN" && user.role !== "HR")) {
+  if (!user || !hasPermission("attendance:view_all")) {
     return (
       <Card><CardHeader><CardTitle>Access Denied</CardTitle><CardDescription>HR or Admin role required.</CardDescription></CardHeader></Card>
     )

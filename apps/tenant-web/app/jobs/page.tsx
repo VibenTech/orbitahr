@@ -279,7 +279,7 @@ export default function JobsPage() {
                       : t("jobs.list.get_started")
                     }
                   </p>
-                  {(user?.role === 'ADMIN' || user?.role === 'HR') && (
+                  {hasPermission("jobs:edit") && (
                     <Link href="/jobs/create">
                       <Button>
                         <Plus className="mr-2 h-4 w-4" />
@@ -445,7 +445,7 @@ export default function JobsPage() {
                                 {t("jobs.list.view")}
                               </Button>
                             </Link>
-                            {(user?.role === 'ADMIN' || user?.role === 'HR') && (
+                            {hasPermission("jobs:edit") && (
                               <Link href={`/jobs/${job.id}/edit`}>
                                 <Button variant="outline" size="sm">
                                   <Edit className="mr-2 h-3 w-3" />

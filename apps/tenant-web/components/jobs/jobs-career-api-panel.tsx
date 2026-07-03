@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { apiClient } from "@/lib/api"
 import { useTenantFeatures } from "@/hooks/use-feature-flag"
 import { toast } from "sonner"
@@ -36,6 +37,7 @@ const corsOriginsSchema = z
 
 export function JobsCareerApiPanel() {
   const user = useUser()
+  const hasPermission = useHasPermission()
   const { features, isLoaded } = useTenantFeatures()
   const [slug, setSlug] = useState<string | null>(null)
   const [applyConfigured, setApplyConfigured] = useState(false)
@@ -87,12 +89,12 @@ export function JobsCareerApiPanel() {
   }, [])
 
   useEffect(() => {
-    if (user?.role !== "ADMIN" && user?.role !== "HR") return
+    if (!hasPermission("jobs:manage")) return
     if (!isLoaded || !recruitingEnabled) return
     refreshStatus().catch(() => {
       toast.error("Could not load career API settings.")
     })
-  }, [user?.role, isLoaded, recruitingEnabled, refreshStatus])
+  }, [hasPermission, isLoaded, recruitingEnabled, refreshStatus])
 
   async function rotateSecret() {
     try {
@@ -145,7 +147,7 @@ export function JobsCareerApiPanel() {
     }
   }
 
-  if (user?.role !== "ADMIN" && user?.role !== "HR") return null
+  if (!hasPermission("jobs:manage")) return null
 
   if (!isLoaded) return null
 

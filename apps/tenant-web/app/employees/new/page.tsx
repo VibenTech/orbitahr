@@ -160,7 +160,7 @@ export default function NewEmployeePage() {
   const { t } = useTranslation()
   const router = useRouter()
   const currentUser = useUser()
-  const canManageAdmin = currentUser?.role === 'ADMIN' || (currentUser?.permissions?.includes('manage_admin_users') ?? false)
+  const canManageAdmin = currentUser?.role === 'ADMIN' || currentUser?.isSuperAdmin || (currentUser?.permissions?.includes('manage_admin_users') ?? false)
 
   const [currentStep, setCurrentStep] = useState(1)
   const [formData, setFormData] = useState<FormData>(initialFormData)

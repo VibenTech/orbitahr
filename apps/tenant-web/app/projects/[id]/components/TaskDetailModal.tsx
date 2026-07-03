@@ -59,6 +59,7 @@ import { TaskPriorityConfig, useAddComment, useUpdateTask } from "@/lib/hooks/us
 import { cn } from "@/lib/utils"
 import { LIMITS } from "@/lib/validation/limits"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { Switch } from "@/components/ui/switch"
 import { useTranslation } from "react-i18next"
 
@@ -545,7 +546,8 @@ export function TaskDetailModal({
   const updateTask = useUpdateTask(projectId)
   const addComment = useAddComment(projectId)
 
-  const isManagerPlus = user?.role === 'ADMIN' || user?.role === 'HR' || user?.role === 'MANAGER'
+  const hasPermission = useHasPermission()
+  const isManagerPlus = hasPermission("projects:edit")
 
   const [activeTab, setActiveTab] = useState<"subtasks" | "activity">("subtasks")
   const [newComment, setNewComment] = useState("")

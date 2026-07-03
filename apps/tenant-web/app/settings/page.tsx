@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { useDepartments, useManagers, useHolidays, usePositions, useAttendanceRules } from "@/lib/hooks/use-settings"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -150,9 +151,8 @@ export default function SettingsPage() {
 
   if (!user) return null
 
-  const isAdmin = user.role === "ADMIN"
-  const isHR = user.role === "HR"
-  const canManageSystem = isAdmin || isHR
+  const hasPermission = useHasPermission()
+  const canManageSystem = hasPermission("settings:view")
 
   /** Theme mode button styling helper */
   const themeModeButtonClass = (selected: boolean) =>

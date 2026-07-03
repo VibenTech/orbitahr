@@ -39,6 +39,7 @@ import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import {
   ExternalLink,
   File,
@@ -504,9 +505,10 @@ function AddDocumentDialog({
 function DocumentsContent() {
   const { t } = useTranslation()
   const user = useUser()
-  const isAdmin = user?.role === "ADMIN"
-  const isHR = user?.role === "HR"
-  const isHrAdmin = isAdmin || isHR
+  const hasPermission = useHasPermission()
+  const isAdmin = user?.role === "ADMIN" || (user?.isSuperAdmin ?? false)
+  const isHrAdmin = hasPermission("employees:edit")
+  const isHR = isHrAdmin && !isAdmin
   const hasOwnDocs = !isAdmin
 
   const [docs, setDocs] = useState<Doc[]>([])

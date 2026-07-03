@@ -48,6 +48,7 @@ import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { z } from "zod"
 import { LIMITS, requiredText, optionalLongText, validateForm } from "@/lib/validation/limits"
 import {
@@ -361,12 +362,13 @@ function ClaimCard({
   onMarkPaid,
   navigating,
 }: {
+  key?: React.Key
   claim: ExpenseClaim
   isReviewer: boolean
-  onDelete: (claim: ExpenseClaim) => void
-  onApprove: (claim: ExpenseClaim) => void
-  onReject: (claim: ExpenseClaim) => void
-  onMarkPaid: (claim: ExpenseClaim) => void
+  onDelete: (claim: ExpenseClaim) => Promise<void> | void
+  onApprove: (claim: ExpenseClaim) => Promise<void> | void
+  onReject: (claim: ExpenseClaim) => Promise<void> | void
+  onMarkPaid: (claim: ExpenseClaim) => Promise<void> | void
   navigating: string | null
 }) {
   const { t } = useTranslation()
@@ -510,9 +512,10 @@ function ClaimCard({
 function ExpensesContent() {
   const { t } = useTranslation()
   const user = useUser()
+  const hasPermission = useHasPermission()
   const queryClient = useQueryClient()
-  const isReviewer = user?.role === "ADMIN" || user?.role === "HR" || user?.role === "MANAGER"
-  const isHr = user?.role === "ADMIN" || user?.role === "HR"
+  const isReviewer = hasPermission("expenses:approve")
+  const isHr = hasPermission("expenses:edit")
 
   const [activeTab, setActiveTab] = useState<"dashboard" | "claims" | "cards" | "trips" | "settings">("claims")
   const [statusFilter, setStatusFilter] = useState<"ALL" | Status>("ALL")

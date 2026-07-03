@@ -58,6 +58,7 @@ import { ClientOnly } from "@/components/client-only"
 
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { useEmployeesRollup } from "@/lib/hooks/use-employees"
 
 // Currency conversion rate lookup (corporate base: USD)
@@ -76,7 +77,8 @@ function ComplianceDashboardContent() {
   const { t } = useTranslation()
   const user = useUser()
   const queryClient = useQueryClient()
-  const isHROrAdmin = user?.role === "ADMIN" || user?.role === "HR"
+  const hasPermission = useHasPermission()
+  const isHROrAdmin = hasPermission("compliance:view")
 
   // ── 1. Fetching State Queries ──
   const { data: employees = [], isLoading: employeesLoading } = useEmployeesRollup()

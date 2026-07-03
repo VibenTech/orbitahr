@@ -28,6 +28,7 @@ import { useTranslation } from 'react-i18next'
 export default function DevTestPage() {
   const { t } = useTranslation()
   const user = useUser()
+  const isAdmin = user?.role === 'ADMIN' || (user?.isSuperAdmin ?? false)
   const [tests, setTests] = useState<Test[]>([])
   const [attempts, setAttempts] = useState<TestAttempt[]>([])
   const [invitations, setInvitations] = useState<TestInvitation[]>([])
@@ -44,7 +45,7 @@ export default function DevTestPage() {
     try {
       setLoading(true)
       
-      if (user?.role === 'ADMIN') {
+      if (isAdmin) {
         // Fetch tests for admin
         const testsData = await testApi.getAllTests()
         setTests(testsData.data.tests || [])
@@ -125,7 +126,7 @@ export default function DevTestPage() {
             {t("devTest.page.subtitle")}
           </p>
         </div>
-        {user?.role === 'ADMIN' && (
+        {isAdmin && (
           <div className="flex-shrink-0">
             <Button asChild className="w-full sm:w-auto">
               <Link href="/dev-test/create">
@@ -142,7 +143,7 @@ export default function DevTestPage() {
         {/* Desktop Tabs */}
         <TabsList className="hidden sm:grid w-full grid-cols-3">
           <TabsTrigger value="overview">{t("devTest.page.overview")}</TabsTrigger>
-          {user?.role === 'ADMIN' && <TabsTrigger value="tests">{t("devTest.page.my_tests")}</TabsTrigger>}
+          {isAdmin && <TabsTrigger value="tests">{t("devTest.page.my_tests")}</TabsTrigger>}
           <TabsTrigger value="attempts">{t("devTest.page.my_attempts")}</TabsTrigger>
         </TabsList>
 
@@ -154,7 +155,7 @@ export default function DevTestPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="overview">{t("devTest.page.overview")}</SelectItem>
-              {user?.role === 'ADMIN' && <SelectItem value="tests">{t("devTest.page.my_tests")}</SelectItem>}
+              {isAdmin && <SelectItem value="tests">{t("devTest.page.my_tests")}</SelectItem>}
               <SelectItem value="attempts">{t("devTest.page.my_attempts")}</SelectItem>
             </SelectContent>
           </Select>
@@ -274,7 +275,7 @@ export default function DevTestPage() {
           </Card>
         </TabsContent>
 
-        {user?.role === 'ADMIN' && (
+        {isAdmin && (
           <TabsContent value="tests" className="space-y-6">
             <Card>
               <CardHeader>

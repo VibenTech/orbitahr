@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { useEmployees } from "@/lib/hooks/use-employees"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -72,8 +73,9 @@ const NINE_BOX_CELLS = [
 function SuccessionContent() {
   const { t } = useTranslation()
   const user = useUser()
+  const hasPermission = useHasPermission()
   const qc = useQueryClient()
-  const isHr = user?.role === "HR" || user?.role === "ADMIN"
+  const isHr = hasPermission("employees:edit")
   const { data: employees = [] } = useEmployees({ limit: 400 })
 
   // Active sub-tab

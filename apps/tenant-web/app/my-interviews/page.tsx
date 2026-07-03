@@ -518,6 +518,7 @@ function InterviewCard({
   interview,
   onFeedback,
 }: {
+  key?: React.Key
   interview: Interview
   onFeedback: (iv: Interview) => void
 }) {

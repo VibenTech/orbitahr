@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { useEmployees } from "@/lib/hooks/use-employees"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -56,9 +57,10 @@ import {
 function WorkforceContent() {
   const { t } = useTranslation()
   const user = useUser()
+  const hasPermission = useHasPermission()
   const qc = useQueryClient()
-  const isHr = user?.role === "HR" || user?.role === "ADMIN"
-  const isManager = user?.role === "MANAGER"
+  const isHr = hasPermission("employees:edit")
+  const isManager = hasPermission("team:view")
   const { data: employees = [] } = useEmployees({ limit: 400 })
 
   const [activeTab, setActiveTab] = useState("dashboard")

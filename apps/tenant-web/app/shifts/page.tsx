@@ -8,6 +8,7 @@ import { toast } from "sonner"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { apiClient } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -46,9 +47,9 @@ function ShiftsContent() {
   ]
 
   const user = useUser()
+  const hasPermission = useHasPermission()
   const qc = useQueryClient()
-  const role = user?.role ?? "EMPLOYEE"
-  const isHr = role === "ADMIN" || role === "HR"
+  const isHr = hasPermission("attendance:view_team") || hasPermission("attendance:view_all")
   const [weekStart, setWeekStart] = useState(() => weekRangeIsoMonday(new Date()))
   const [scheduleUserId, setScheduleUserId] = useState<string>("")
   const { data: employees = [] } = useEmployees({ limit: 400 })

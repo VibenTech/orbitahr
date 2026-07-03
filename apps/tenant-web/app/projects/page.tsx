@@ -51,6 +51,7 @@ import {
 } from "lucide-react"
 import { PageHeaderSkeleton, CardGridSkeleton } from "@/components/ui/skeletons"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { apiClient, type Space } from "@/lib/api"
@@ -58,7 +59,6 @@ import { toast } from "sonner"
 import { z } from "zod"
 import { LIMITS, requiredText, optionalLongText } from "@/lib/validation/limits"
 import { useTranslation } from "react-i18next"
-import { useHasPermission } from "@/components/auth/permission-guard"
 import { ProjectsSubSidebar } from "./components/ProjectsSubSidebar"
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area } from "recharts"
 import * as LucideIcons from "lucide-react"
@@ -202,7 +202,7 @@ export default function ProjectsPage() {
       .finally(() => setInitialLoad(false))
   }, [statusFilter])
 
-  const isMemberFiltered = user?.role === "EMPLOYEE" || user?.role === "MANAGER"
+  const isMemberFiltered = !hasPermission("projects:manage")
   const activeSpaces = spaces.filter((space) => {
     if (space.isActive === false) return false
     // Non-admin/HR roles only see spaces that contain projects they are a member of
@@ -395,7 +395,7 @@ export default function ProjectsPage() {
                   Manage spaces, folders, budgets, and monitor workspace velocity in real-time.
                 </p>
               </div>
-              {user && (user.role === "ADMIN" || user.role === "MANAGER") && (
+              {hasPermission("projects:create") && (
                 <div className="shrink-0 flex gap-2">
                   <Button onClick={() => setShowCreateProject(true)} size="sm" className="bg-primary hover:bg-primary-hover shadow-sm transition-all rounded-lg text-xs font-semibold">
                     <Plus className="w-3.5 h-3.5 mr-1.5" /> New Project

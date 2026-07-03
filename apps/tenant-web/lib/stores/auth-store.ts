@@ -1,4 +1,4 @@
-import { create } from 'zustand'
+import { create, StateCreator } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { User } from '@/lib/api'
 import { apiClient } from '@/lib/api'
@@ -49,7 +49,7 @@ interface AuthState {
 
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set, get) => ({
+    ((set, get) => ({
       user: null,
       isLoading: false,
       isAuthenticated: false,
@@ -246,7 +246,7 @@ export const useAuthStore = create<AuthState>()(
       setLoading: (loading: boolean) => {
         set({ isLoading: loading })
       },
-    }),
+    })) as StateCreator<AuthState, [], []>,
     {
       name: 'orbitahr-auth',
       storage: createJSONStorage(() => {
@@ -259,7 +259,7 @@ export const useAuthStore = create<AuthState>()(
           removeItem: () => {},
         }
       }),
-      partialize: (state) => ({
+      partialize: (state: AuthState) => ({
         isAuthenticated: state.isAuthenticated,
       }),
       skipHydration: true,
@@ -268,16 +268,16 @@ export const useAuthStore = create<AuthState>()(
 )
 
 // Selectors for better performance
-export const useUser = () => useAuthStore((state) => state.user)
-export const useIsAuthenticated = () => useAuthStore((state) => state.isAuthenticated)
-export const useIsLoading = () => useAuthStore((state) => state.isLoading)
-export const useIsInitialized = () => useAuthStore((state) => state.isInitialized)
-export const useInitError = () => useAuthStore((state) => state.initError)
+export const useUser = () => useAuthStore((state: AuthState) => state.user)
+export const useIsAuthenticated = () => useAuthStore((state: AuthState) => state.isAuthenticated)
+export const useIsLoading = () => useAuthStore((state: AuthState) => state.isLoading)
+export const useIsInitialized = () => useAuthStore((state: AuthState) => state.isInitialized)
+export const useInitError = () => useAuthStore((state: AuthState) => state.initError)
 
-export const useLogin = () => useAuthStore((state) => state.login)
-export const useLogout = () => useAuthStore((state) => state.logout)
-export const useUpdateUser = () => useAuthStore((state) => state.updateUser)
-export const useRefreshPermissions = () => useAuthStore((state) => state.refreshPermissions)
-export const useVerifyToken = () => useAuthStore((state) => state.verifyToken)
-export const useInitialize = () => useAuthStore((state) => state.initialize)
-export const useSetLoading = () => useAuthStore((state) => state.setLoading)
+export const useLogin = () => useAuthStore((state: AuthState) => state.login)
+export const useLogout = () => useAuthStore((state: AuthState) => state.logout)
+export const useUpdateUser = () => useAuthStore((state: AuthState) => state.updateUser)
+export const useRefreshPermissions = () => useAuthStore((state: AuthState) => state.refreshPermissions)
+export const useVerifyToken = () => useAuthStore((state: AuthState) => state.verifyToken)
+export const useInitialize = () => useAuthStore((state: AuthState) => state.initialize)
+export const useSetLoading = () => useAuthStore((state: AuthState) => state.setLoading)

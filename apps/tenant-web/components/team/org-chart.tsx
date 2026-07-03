@@ -25,7 +25,7 @@ const ROLE_I18N_KEY: Record<string, string> = {
   EMPLOYEE: "employee",
 }
 
-function OrgChartNode({ node, level = 0 }: { node: OrgNode; level?: number }) {
+function OrgChartNode({ node, level = 0 }: { key?: React.Key; node: OrgNode; level?: number }) {
   const { t } = useTranslation()
   const [isExpanded, setIsExpanded] = useState(true)
   const hasChildren = node.children.length > 0

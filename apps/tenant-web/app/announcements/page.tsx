@@ -27,6 +27,7 @@ import {
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { apiClient } from "@/lib/api"
 
 import { Button } from "@/components/ui/button"
@@ -138,6 +139,7 @@ function AnnouncementCardSkeleton() {
 // ── Announcement card ─────────────────────────────────────────────────────────
 
 interface AnnouncementCardProps {
+  key?: React.Key
   announcement: Announcement
   canManage: boolean
   onEdit: (a: Announcement) => void
@@ -481,8 +483,9 @@ function AnnouncementSheet({ open, onClose, editing, onSuccess }: AnnouncementSh
 function AnnouncementsContent() {
   const { t } = useTranslation()
   const user = useUser()
+  const hasPermission = useHasPermission()
   const queryClient = useQueryClient()
-  const canManage = user?.role === "ADMIN" || user?.role === "HR"
+  const canManage = hasPermission("employees:edit")
 
   const [sheetOpen, setSheetOpen] = useState(false)
   const [editingAnnouncement, setEditingAnnouncement] = useState<Announcement | null>(null)

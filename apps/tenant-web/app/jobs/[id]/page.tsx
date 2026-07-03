@@ -76,6 +76,7 @@ import {
   type Offer,
 } from "@/lib/hooks/use-jobs"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { DetailPageSkeleton } from "@/components/ui/skeletons"
 import { RichTextHtml } from "@/components/ui/rich-text-html"
 import { toast } from "sonner"
@@ -232,6 +233,7 @@ export default function JobDetailPage() {
   const params = useParams()
   const router = useRouter()
   const user = useUser()
+  const hasPermission = useHasPermission()
   const jobId = params.id as string
 
   const { data: job, isLoading, error } = useJob(jobId)
@@ -301,9 +303,9 @@ export default function JobDetailPage() {
   const [hireSubmitting, setHireSubmitting] = useState(false)
 
   const role = user?.role
-  const canScreenCandidates = role === "ADMIN" || role === "HR" || role === "MANAGER"
-  const canScheduleInterview = role === "ADMIN" || role === "HR"
-  const canModifyInterviewBooking = role === "ADMIN" || role === "HR" || role === "MANAGER"
+  const canScreenCandidates = hasPermission("jobs:edit")
+  const canScheduleInterview = hasPermission("jobs:manage")
+  const canModifyInterviewBooking = hasPermission("jobs:edit")
 
   const filteredApplications = useMemo(() => {
     if (!job) return []
@@ -782,7 +784,7 @@ export default function JobDetailPage() {
           </div>
         </div>
         <div className="flex items-center space-x-2">
-          {(user?.role === 'ADMIN' || user?.role === 'HR') && (
+          {hasPermission("jobs:edit") && (
             <>
               <Link href={`/jobs/${job.id}/edit`}>
                 <Button variant="outline">
@@ -1220,7 +1222,7 @@ export default function JobDetailPage() {
                                     <CheckCircle className="mr-2 h-3 w-3" />
                                     {t("jobs.detail.shortlist")}
                                   </Button>
-                                  {(user?.role === "ADMIN" || user?.role === "HR") &&
+                                                                  {canScheduleInterview &&
                                     (application.status === "INTERVIEWED" || application.status === "SHORTLISTED") &&
                                     !(application as any).offer && (
                                       <Button
@@ -1244,7 +1246,7 @@ export default function JobDetailPage() {
                                         {t("jobs.detail.send_offer")}
                                       </Button>
                                     )}
-                                  {(user?.role === "ADMIN" || user?.role === "HR") &&
+                                                                  {canScheduleInterview &&
                                     (application.status === "OFFERED" || application.status === "ACCEPTED" || application.status === "INTERVIEWED") &&
                                     !application.hiredUserId && (
                                       <Button
@@ -1321,7 +1323,7 @@ export default function JobDetailPage() {
                   <p className="text-muted-foreground mb-6">
                     {t("jobs.detail.shortlist_hint")}
                   </p>
-                  {(user?.role === "ADMIN" || user?.role === "HR") && applicationsList.some(applicationCanScheduleInterview) ? (
+                   {canScheduleInterview && applicationsList.some(applicationCanScheduleInterview) ? (
                     <Button variant="outline" onClick={() => setActiveTab("applications")}>
                       {t("jobs.detail.go_applications")}
                     </Button>
@@ -1386,7 +1388,7 @@ export default function JobDetailPage() {
                                 <Eye className="mr-2 h-3 w-3" />
                                 {t("jobs.detail.view")}
                               </Button>
-                              {interviewRow.status === "COMPLETED" && (canModifyInterviewBooking || user?.role === "ADMIN" || user?.role === "HR") && interviewRow.application ? (
+                              {interviewRow.status === "COMPLETED" && (canModifyInterviewBooking || canScheduleInterview) && interviewRow.application ? (
                                 <Button
                                   variant="default"
                                   size="sm"

@@ -135,7 +135,7 @@ export function PermissionMatrix({ allPermissions, selectedIds, inheritedIds, on
       </div>
 
       <div className="border rounded-lg divide-y bg-background overflow-hidden">
-        {Array.from(groups.entries()).map(([group, perms]) => {
+        {Array.from(groups.entries()).map(([group, perms]: [string, Permission[]]) => {
           const isExpanded = expandedGroups.has(group)
           const selectedCount = perms.filter(p => selectedIds.has(p.id) || inheritedIds.has(p.id)).length
           const allSelected = selectedCount === perms.length

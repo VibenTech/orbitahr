@@ -72,6 +72,7 @@ import {
 } from "@/components/ui/sheet"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { useEmployees } from "@/lib/hooks/use-employees"
 import { CheckCircle2, Clock, ClipboardList, Loader2, Plus, Star, Trash2, Users, Target, Pencil } from "lucide-react"
 import { toast } from "sonner"
@@ -443,7 +444,7 @@ function GoalDialog({
   )
 }
 
-function CycleSummaryCard({ cycle, assignments }: { cycle: any; assignments: any[] }) {
+function CycleSummaryCard({ cycle, assignments }: { key?: React.Key; cycle: any; assignments: any[] }) {
   const cycleAssignments = assignments.filter((a) => a.cycleId === cycle.id || a.cycle?.id === cycle.id)
   const total = cycleAssignments.length
   const completed = cycleAssignments.filter(
@@ -596,8 +597,9 @@ function PeerNominationSection({
 
 function PerformanceContent() {
   const user = useUser()
-  const isHr = user?.role === "HR" || user?.role === "ADMIN"
-  const isManager = user?.role === "MANAGER"
+  const hasPermission = useHasPermission()
+  const isHr = hasPermission("employees:edit")
+  const isManager = hasPermission("team:view")
   const isEmployeeOrManager = !isHr
 
   const [assignments, setAssignments] = useState<any[]>([])

@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { apiClient } from "@/lib/api"
 import { useDebounce } from "@/lib/hooks/use-debounce"
 
@@ -112,6 +113,7 @@ function SkeletonRows() {
 // ── Expandable row ────────────────────────────────────────────────────────────
 
 interface ExpandableRowProps {
+  key?: React.Key
   log: AuditLog
 }
 
@@ -301,7 +303,8 @@ function AccessDenied() {
 function AuditLogsContent() {
   const { t } = useTranslation()
   const user = useUser()
-  const canView = user?.role === "ADMIN" || user?.role === "HR"
+  const hasPermission = useHasPermission()
+  const canView = hasPermission("settings:view")
 
   const [page, setPage] = useState(1)
   const [filters, setFilters] = useState<Filters>({

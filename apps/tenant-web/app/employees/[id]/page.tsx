@@ -156,8 +156,8 @@ export default function EmployeeProfilePage() {
 
   const employeeId = params.id as string
   const isSelf = currentUser?.id === employeeId
-  const isAdminOrHR = currentUser?.role === "ADMIN" || currentUser?.role === "HR"
-  const canManageAdmin = currentUser?.role === "ADMIN" || (currentUser?.permissions?.includes('manage_admin_users') ?? false)
+  const isAdminOrHR = hasPermission("employees:edit")
+  const canManageAdmin = currentUser?.role === "ADMIN" || currentUser?.isSuperAdmin || (currentUser?.permissions?.includes('manage_admin_users') ?? false)
   const canEditSensitive = isAdminOrHR
 
   const [salaryRevisions, setSalaryRevisions] = useState<any[]>([])

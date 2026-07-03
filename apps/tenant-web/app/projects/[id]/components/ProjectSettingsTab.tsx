@@ -77,6 +77,7 @@ function generateId(label: string, existing: string[]): string {
 // ── Inline-editable sortable row ─────────────────────────────────────────────
 
 interface SortableRowProps {
+  key?: React.Key
   id: string
   label: string
   color: string
