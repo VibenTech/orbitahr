@@ -7,6 +7,7 @@ import { getDb } from '../utils/getDb';
 import { UserRole } from '../types';
 import { jsonToCsv } from '../utils/csv';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { hasPermission } from '../utils/hasPermission';
 
 const employeeService = new EmployeeService();
 
@@ -48,10 +49,11 @@ export class EmployeeController {
       };
 
       const actorRole = req.user.role;
+      const canViewAll = hasPermission(req.user, 'employees:view');
 
-      if (actorRole === UserRole.MANAGER) {
+      if (!canViewAll && actorRole === UserRole.MANAGER) {
         filters.managerId = req.user.userId;
-      } else if (actorRole === UserRole.EMPLOYEE) {
+      } else if (!canViewAll && actorRole === UserRole.EMPLOYEE) {
         const me = await db.user.findUnique({
           where: { id: req.user.userId },
           select: { departmentId: true },
@@ -73,7 +75,7 @@ export class EmployeeController {
 
       const result = await employeeService.getEmployees(page, limit, filters, db);
       let rows = result.data;
-      if (actorRole === UserRole.EMPLOYEE && Array.isArray(rows)) {
+      if (!canViewAll && actorRole === UserRole.EMPLOYEE && Array.isArray(rows)) {
         const selfId = req.user.userId;
         rows = rows.map((row: unknown) => {
           const r = row as Record<string, unknown>;

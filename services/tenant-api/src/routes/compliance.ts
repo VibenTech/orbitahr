@@ -5,6 +5,7 @@ import { body, param, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { publicServerErrorMessage } from '../utils/publicError';
 import { complianceService } from '../services/complianceService';
+import { hasPermission } from '../utils/hasPermission';
 
 const router = Router();
 router.use(authenticateToken);
@@ -71,9 +72,11 @@ router.get('/visas', [
     const expiringSoon = req.query.expiringSoon === 'true';
     const filterUserId = req.query.userId as string | undefined;
 
+    const canViewAll = hasPermission(req.user!, 'compliance:view');
+    const targetUserId = canViewAll ? filterUserId : uid(req);
+
     const r = await complianceService.listWorkVisas(db(req), {
-      userId: filterUserId || uid(req),
-      role: role(req),
+      userId: targetUserId,
       expiringSoon
     });
     res.json(r);

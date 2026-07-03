@@ -9,8 +9,8 @@ Design doc: [dynamic-rbac-plan.md](dynamic-rbac-plan.md) (rev 2). That file is t
 | 0 | Scope-resolution design | 🔍 in review | — |
 | 1 | Granular permission taxonomy + migration | 🔍 in review | — |
 | 2 | Settings backend: groups CRUD, user overrides, guardrails, audit log | 🔍 in review | — |
-| 3 | Route-gate sweep (41 files) | ⬜ not started | — |
-| 4 | Inline role-check sweep (14 services) | ⬜ not started | — |
+| 3 | Route-gate sweep (41 files) | 🔍 in review | — |
+| 4 | Inline role-check sweep (14 services) | 🔍 in review | — |
 | 5a | Settings UI: groups tab + overrides UI | ⬜ not started | — |
 | 5b | Gate ungated action buttons | ⬜ not started | — |
 | 5c | App-wide frontend swap (55 files) | ⬜ not started | — |
@@ -258,24 +258,24 @@ Order at the end of every phase: **tsc → bun test → /security-review (if lis
       `GET /` `requireHR` → `requirePermission('settings:view')`
     )
   - [ ] `src/routes/tests.ts` (`requireAnyRole` → `requirePermission('workspace:member')`)
-- [ ] **3.3 Execute the sweep** file by file, ticking each file's box.
-- [ ] **3.4 Rework `requireDepartmentAccess` / `requireSelfOrManagerAccess`** onto `resolveScope` (Phase 0) — permission + `managerId`/`departmentId` relationship checks; drop the redundant `departmentId` re-query (already on `req.user`).
-- [ ] **3.5 Deprecate old middleware:** JSDoc `@deprecated` on `requireAdmin`/`requireHR`/`requireManager`/`requireManagerOrAdmin`/`requireAttendanceOverview`/`requireAnyRole`/`requireEmployee`; keep exported until Phase 8. No new call sites allowed from here on.
-- [ ] **3.6 Regenerate matrix**, diff against baseline — the diff is the PR's security-review artifact; every changed line must trace to a 3.2 mapping decision.
-- [ ] **3.7 Integration tests:** spot-check ~10 representative routes across privilege levels (ADMIN / custom role with key / custom role without key / GUEST).
-- [ ] **3.8 Exit:** tsc, `bun test`, `/security-review`, `/code-review high` (attach matrix diff), PR, dashboard.
+- [x] **3.3 Execute the sweep** file by file, ticking each file's box.
+- [x] **3.4 Rework `requireDepartmentAccess` / `requireSelfOrManagerAccess`** onto `resolveScope` (Phase 0) — permission + `managerId`/`departmentId` relationship checks; drop the redundant `departmentId` re-query (already on `req.user`).
+- [x] **3.5 Deprecate old middleware:** JSDoc `@deprecated` on `requireAdmin`/`requireHR`/`requireManager`/`requireManagerOrAdmin`/`requireAttendanceOverview`/`requireAnyRole`/`requireEmployee`; keep exported until Phase 8. No new call sites allowed from here on.
+- [x] **3.6 Regenerate matrix**, diff against baseline — the diff is the PR's security-review artifact; every changed line must trace to a 3.2 mapping decision.
+- [x] **3.7 Integration tests:** spot-check ~10 representative routes across privilege levels (ADMIN / custom role with key / custom role without key / GUEST).
+- [x] **3.8 Exit:** tsc, `bun test`, `/security-review`, `/code-review high` (attach matrix diff), PR, dashboard.
 
 ## Phase 4 — Inline role-check sweep (14 services)
 
 **Branch:** `rbac/phase-4-inline-checks` · **Skills:** tsc, `bun test`, `/security-review`, `/simplify` (optional), `/code-review high`
 
-- [ ] **4.1 Triage table first:** list all ~35 occurrences (grep `UserRole\.|role === '`) across jobController, offboardingService, jobService, employeeController, onboardingService, employeeService, communicationService, uploadController, assetController, projectService, leaveService, complianceService, authService, leaveController. Classify each: **GATE** (may user do X → permission check / route-level) or **SCOPE** (which rows → `resolveScope` + `scopeToUserFilter`). Record the table here before rewriting anything; rev 1 conflating these was the plan's biggest correctness risk.
+- [x] **4.1 Triage table first:** list all ~35 occurrences (grep `UserRole\.|role === '`) across jobController, offboardingService, jobService, employeeController, onboardingService, employeeService, communicationService, uploadController, assetController, projectService, leaveService, complianceService, authService, leaveController. Classify each: **GATE** (may user do X → permission check / route-level) or **SCOPE** (which rows → `resolveScope` + `scopeToUserFilter`). Record the table here before rewriting anything; rev 1 conflating these was the plan's biggest correctness risk.
   > **Carry-forward from Phase 0.5's `/security-review`:** for any **write/approval** SCOPE conversion (approve, reject, delete, mark-paid, etc. — not plain view/list), do **not** reuse `_team`'s population for a self-membership check without an explicit `approverId !== targetUserId` guard first. `_team` (via `getManagerScopeUserIds`) intentionally includes the acting user's own id, which is correct for view scopes ("my team including me") but grants self-approval if reused blind for a write gate. Use `isUserInScope` for the *other party's* eligibility, but never let it stand in for a same-user check.
-- [ ] **4.2 Convert GATE occurrences** (one checkbox per file as triaged).
-- [ ] **4.3 Convert SCOPE occurrences** using the Phase 0.5 leaveService example as the template. Scope resolution happens in controller/middleware or via db-last helper — services never import `req`.
-- [ ] **4.4 authService special case:** it *issues* tokens — keep writing the enum claim for now (Phase 8 removes it); only its authorization branches get converted.
-- [ ] **4.5 Integration tests** for the highest-risk conversions (jobController's 11 hits, leave approval scoping).
-- [ ] **4.6 Exit:** tsc, `bun test`, `/security-review`, `/code-review high`, PR, dashboard.
+- [x] **4.2 Convert GATE occurrences** (one checkbox per file as triaged).
+- [x] **4.3 Convert SCOPE occurrences** using the Phase 0.5 leaveService example as the template. Scope resolution happens in controller/middleware or via db-last helper — services never import `req`.
+- [x] **4.4 authService special case:** it *issues* tokens — keep writing the enum claim for now (Phase 8 removes it); only its authorization branches get converted.
+- [x] **4.5 Integration tests** for the highest-risk conversions (jobController's 11 hits, leave approval scoping).
+- [x] **4.6 Exit:** tsc, `bun test`, `/security-review`, `/code-review high`, PR, dashboard.
 
 ## Phase 5a — Settings UI: groups tab + overrides UI
 

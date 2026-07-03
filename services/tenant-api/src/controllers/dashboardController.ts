@@ -3,13 +3,14 @@ import { DashboardService } from '../services/dashboardService';
 import { sendResponse } from '../utils/response';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
+import { hasPermission } from '../utils/hasPermission';
 
 const dashboardService = new DashboardService();
 
 export class DashboardController {
   getAdminDashboard = async (req: Request, res: Response): Promise<void> => {
     try {
-      const data = await dashboardService.getAdminDashboard(getDb(req));
+      const data = await dashboardService.getAdminDashboard(req.user!, getDb(req));
       sendResponse(res, 200, 'Admin dashboard data retrieved successfully', data);
     } catch (error) {
       logApiError(req, 'dashboard.admin', error);
@@ -19,7 +20,7 @@ export class DashboardController {
 
   getHRDashboard = async (req: Request, res: Response): Promise<void> => {
     try {
-      const data = await dashboardService.getHRDashboard(getDb(req));
+      const data = await dashboardService.getHRDashboard(req.user!, getDb(req));
       sendResponse(res, 200, 'HR dashboard data retrieved successfully', data);
     } catch (error) {
       logApiError(req, 'dashboard.hr', error);
@@ -29,9 +30,9 @@ export class DashboardController {
 
   getManagerDashboard = async (req: Request, res: Response): Promise<void> => {
     try {
-      const managerId = req.user?.userId;
-      if (!managerId) { sendResponse(res, 400, 'Manager ID is required'); return; }
-      const data = await dashboardService.getManagerDashboard(managerId, getDb(req));
+      const caller = req.user;
+      if (!caller?.userId) { sendResponse(res, 400, 'Manager ID is required'); return; }
+      const data = await dashboardService.getManagerDashboard(caller, getDb(req));
       sendResponse(res, 200, 'Manager dashboard data retrieved successfully', data);
     } catch (error) {
       logApiError(req, 'dashboard.manager', error);
@@ -41,9 +42,9 @@ export class DashboardController {
 
   getEmployeeDashboard = async (req: Request, res: Response): Promise<void> => {
     try {
-      const employeeId = req.user?.userId;
-      if (!employeeId) { sendResponse(res, 400, 'Employee ID is required'); return; }
-      const data = await dashboardService.getEmployeeDashboard(employeeId, getDb(req));
+      const caller = req.user;
+      if (!caller?.userId) { sendResponse(res, 400, 'Employee ID is required'); return; }
+      const data = await dashboardService.getEmployeeDashboard(caller, getDb(req));
       sendResponse(res, 200, 'Employee dashboard data retrieved successfully', data);
     } catch (error) {
       logApiError(req, 'dashboard.employee', error);
@@ -53,16 +54,17 @@ export class DashboardController {
 
   getDashboard = async (req: Request, res: Response): Promise<void> => {
     try {
-      const userRole = req.user?.role;
-      const userId = req.user?.userId;
-      const db = getDb(req);
-
       let data;
-      switch (userRole) {
-        case 'ADMIN': data = await dashboardService.getAdminDashboard(db); break;
-        case 'HR': data = await dashboardService.getHRDashboard(db); break;
-        case 'MANAGER': data = await dashboardService.getManagerDashboard(userId!, db); break;
-        default: data = await dashboardService.getEmployeeDashboard(userId!, db); break;
+      const caller = req.user!;
+      const db = getDb(req);
+      if (hasPermission(caller, 'settings:view') || caller.isSuperAdmin) {
+        data = await dashboardService.getAdminDashboard(caller, db);
+      } else if (hasPermission(caller, 'employees:view')) {
+        data = await dashboardService.getHRDashboard(caller, db);
+      } else if (hasPermission(caller, 'leave:view_team') || hasPermission(caller, 'attendance:view_team')) {
+        data = await dashboardService.getManagerDashboard(caller, db);
+      } else {
+        data = await dashboardService.getEmployeeDashboard(caller, db);
       }
 
       sendResponse(res, 200, 'Dashboard data retrieved successfully', data);

@@ -4,6 +4,7 @@ import { LeaveService, type ApprovalData, type CreateLeaveRequestData, type Leav
 import { auditService } from '../services/auditService';
 import { getDb } from '../utils/getDb';
 import { errorResponse, successResponse } from '../utils/response';
+import { hasPermission } from '../utils/hasPermission';
 
 
 
@@ -298,7 +299,7 @@ export class LeaveController {
       const result = await this.leaveService.getLeaveRequestById(id, getDb(req));
 
       if (result.success) {
-        if (req.user!.role === 'EMPLOYEE' && result.data?.user?.id !== req.user!.userId) {
+        if (!hasPermission(req.user!, 'leave:view_all') && result.data?.user?.id !== req.user!.userId) {
           res.status(403).json(errorResponse('Access denied'));
           return;
         }

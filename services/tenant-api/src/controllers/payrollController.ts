@@ -5,6 +5,7 @@ import { auditService } from '../services/auditService';
 import { successResponse, errorResponse } from '../utils/response';
 import { generatePayslipPdfBuffer } from '../services/payslipPdfService';
 import { logApiError } from '../lib/logger';
+import { hasPermission } from '../utils/hasPermission';
 
 const payrollService = new PayrollService();
 
@@ -361,9 +362,9 @@ export class PayrollController {
 
       const userRole = req.user.role;
 
-      // Only HR and Admin can generate payrolls
-      if (userRole !== 'HR' && userRole !== 'ADMIN') {
-        return res.status(403).json(errorResponse('Access denied. Only HR and Admin can generate payrolls'));
+      // Only users with payroll:edit permission can generate payrolls
+      if (!hasPermission(req.user!, 'payroll:edit')) {
+        return res.status(403).json(errorResponse('Access denied. Insufficient permissions to generate payrolls'));
       }
 
       const result = await payrollService.generatePayrollsForCompany(getDb(req));
@@ -387,9 +388,9 @@ export class PayrollController {
 
       const userRole = req.user.role;
 
-      // Only HR and Admin can process payrolls
-      if (userRole !== 'HR' && userRole !== 'ADMIN') {
-        return res.status(403).json(errorResponse('Access denied. Only HR and Admin can process payrolls'));
+      // Only users with payroll:edit permission can process payrolls
+      if (!hasPermission(req.user!, 'payroll:edit')) {
+        return res.status(403).json(errorResponse('Access denied. Insufficient permissions to process payrolls'));
       }
 
       const result = await payrollService.processPayrollsForCompany(getDb(req));

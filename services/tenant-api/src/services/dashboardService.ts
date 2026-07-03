@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@prisma/tenant-client';
+import { hasPermission, type PermissionUser } from '../utils/hasPermission';
 
 export interface DashboardStats {
   totalEmployees?: number;
@@ -55,7 +56,7 @@ export interface DashboardData {
 }
 
 export class DashboardService {
-  async getAdminDashboard(db: PrismaClient): Promise<DashboardData> {
+  async getAdminDashboard(caller: PermissionUser, db: PrismaClient): Promise<DashboardData> {
     try {
       const totalEmployees = await db.user.count({ where: { isActive: true } });
 
@@ -74,13 +75,13 @@ export class DashboardService {
         newHires,
       };
 
-      return { stats, recentActivities: await this.getRecentActivities('admin', undefined, db) };
+      return { stats, recentActivities: await this.getRecentActivities(caller, db) };
     } catch (error) {
       throw new Error('Failed to fetch admin dashboard data');
     }
   }
 
-  async getHRDashboard(db: PrismaClient): Promise<DashboardData> {
+  async getHRDashboard(caller: PermissionUser, db: PrismaClient): Promise<DashboardData> {
     try {
       const totalEmployees = await db.user.count({ where: { isActive: true } });
       const newHires = await db.user.count({ where: { isActive: true, createdAt: { gte: new Date(new Date().setMonth(new Date().getMonth() - 1)) } } });
@@ -102,10 +103,10 @@ export class DashboardService {
         SELECT u."departmentId",
                COUNT(DISTINCT a."userId")::bigint AS present,
                GROUPING(u."departmentId") AS dept_grouping
-        FROM attendance a
-        INNER JOIN users u ON u.id = a."userId"
-        WHERE a."checkIn" >= ${today} AND a."checkIn" < ${tomorrow}
-        GROUP BY GROUPING SETS ((), (u."departmentId"))
+         FROM attendance a
+         INNER JOIN users u ON u.id = a."userId"
+         WHERE a."checkIn" >= ${today} AND a."checkIn" < ${tomorrow}
+         GROUP BY GROUPING SETS ((), (u."departmentId"))
       `;
 
       let uniqueAttendeesToday = 0;
@@ -161,7 +162,7 @@ export class DashboardService {
 
       return {
         stats,
-        recentActivities: await this.getRecentActivities('hr', undefined, db),
+        recentActivities: await this.getRecentActivities(caller, db),
         additionalData: { departmentStats },
       };
     } catch (error) {
@@ -169,8 +170,9 @@ export class DashboardService {
     }
   }
 
-  async getManagerDashboard(managerId: string, db: PrismaClient): Promise<DashboardData> {
+  async getManagerDashboard(caller: PermissionUser, db: PrismaClient): Promise<DashboardData> {
     try {
+      const managerId = caller.userId;
       const teamMembers = await db.user.findMany({ where: { managerId }, select: { id: true } });
       const teamSize = teamMembers.length;
 
@@ -223,14 +225,15 @@ export class DashboardService {
         teamProductivity, overdueTasks, upcomingDeadlines,
       };
 
-      return { stats, recentActivities: await this.getRecentActivities('manager', managerId, db) };
+      return { stats, recentActivities: await this.getRecentActivities(caller, db) };
     } catch (error) {
       throw new Error('Failed to fetch manager dashboard data');
     }
   }
 
-  async getEmployeeDashboard(employeeId: string, db: PrismaClient): Promise<DashboardData> {
+  async getEmployeeDashboard(caller: PermissionUser, db: PrismaClient): Promise<DashboardData> {
     try {
+      const employeeId = caller.userId;
       const startOfWeek = new Date();
       startOfWeek.setDate(startOfWeek.getDate() - startOfWeek.getDay()); startOfWeek.setHours(0, 0, 0, 0);
       const endOfWeek = new Date(startOfWeek); endOfWeek.setDate(endOfWeek.getDate() + 7);
@@ -289,19 +292,24 @@ export class DashboardService {
         upcomingDeadlines,
       };
 
-      return { stats, recentActivities: await this.getRecentActivities('employee', employeeId, db) };
+      return { stats, recentActivities: await this.getRecentActivities(caller, db) };
     } catch (error) {
       throw new Error('Failed to fetch employee dashboard data');
     }
   }
 
-  private async getRecentActivities(role: string, userId: string | undefined, db: PrismaClient): Promise<DashboardActivity[]> {
+  private async getRecentActivities(caller: PermissionUser, db: PrismaClient): Promise<DashboardActivity[]> {
     try {
       const activities: DashboardActivity[] = [];
 
       const leaveWhere: any = {};
-      if (role === 'manager' && userId) leaveWhere.user = { managerId: userId };
-      if (role === 'employee' && userId) leaveWhere.userId = userId;
+      if (!hasPermission(caller, 'leave:view_all')) {
+        if (hasPermission(caller, 'leave:view_team')) {
+          leaveWhere.user = { managerId: caller.userId };
+        } else {
+          leaveWhere.userId = caller.userId;
+        }
+      }
 
       const recentLeaves = await db.leaveRequest.findMany({
         where: leaveWhere, take: 3, orderBy: { createdAt: 'desc' },
@@ -318,8 +326,13 @@ export class DashboardService {
       }
 
       const attendanceWhere: any = {};
-      if (role === 'manager' && userId) attendanceWhere.user = { managerId: userId };
-      if (role === 'employee' && userId) attendanceWhere.userId = userId;
+      if (!hasPermission(caller, 'attendance:view_all')) {
+        if (hasPermission(caller, 'attendance:view_team')) {
+          attendanceWhere.user = { managerId: caller.userId };
+        } else {
+          attendanceWhere.userId = caller.userId;
+        }
+      }
 
       const recentAttendance = await db.attendance.findMany({
         where: attendanceWhere, take: 2, orderBy: { checkIn: 'desc' },

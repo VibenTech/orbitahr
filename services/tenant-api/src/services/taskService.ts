@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@prisma/tenant-client';
 import type { ApiResponse } from '../types';
 import { NotificationService } from './notificationService';
+import { hasPermission, type PermissionUser } from '../utils/hasPermission';
 
 const notificationService = new NotificationService();
 
@@ -85,7 +86,7 @@ export class TaskService {
   async createTask(
     data: CreateTaskData,
     createdById: string,
-    role: string,
+    caller: PermissionUser,
     db: PrismaClient,
   ): Promise<ApiResponse<unknown>> {
     const project = await db.project.findUnique({ where: { id: data.projectId } });
@@ -113,11 +114,11 @@ export class TaskService {
 
     // Validate all assignees are project members
     if (data.assignedUserIds?.length) {
-      // Role-based validation: Employees can only assign to themselves
-      if (role === 'EMPLOYEE') {
+      // Scope validation: users without projects:edit can only assign to themselves
+      if (!hasPermission(caller, 'projects:edit')) {
         const otherAssignees = data.assignedUserIds.filter(id => id !== createdById);
         if (otherAssignees.length > 0) {
-          return { success: false, message: 'Employees can only assign tasks to themselves' };
+          return { success: false, message: 'Insufficient permissions to assign tasks to others' };
         }
       }
 
@@ -182,7 +183,7 @@ export class TaskService {
     taskId: string,
     data: UpdateTaskData,
     userId: string,
-    role: string,
+    caller: PermissionUser,
     db: PrismaClient,
   ): Promise<ApiResponse<unknown>> {
     const existing = await db.task.findUnique({
@@ -203,7 +204,7 @@ export class TaskService {
     }
 
     // 2. Manager Approval Workflow
-    if (existing.requiresManagerApproval && data.status === 'COMPLETED' && !['MANAGER', 'ADMIN', 'HR'].includes(role)) {
+    if (existing.requiresManagerApproval && data.status === 'COMPLETED' && !hasPermission(caller, 'projects:edit')) {
       return { success: false, message: 'This task requires manager approval to be completed' };
     }
 
@@ -231,11 +232,11 @@ export class TaskService {
 
     // Validate new assignees are project members
     if (data.assignedUserIds !== undefined && data.assignedUserIds.length > 0) {
-      // Role-based validation: Employees can only assign to themselves
-      if (role === 'EMPLOYEE') {
+      // Scope validation: users without projects:edit can only assign to themselves
+      if (!hasPermission(caller, 'projects:edit')) {
         const otherAssignees = data.assignedUserIds.filter(id => id !== userId);
         if (otherAssignees.length > 0) {
-          return { success: false, message: 'Employees can only assign tasks to themselves' };
+          return { success: false, message: 'Insufficient permissions to assign tasks to others' };
         }
       }
 

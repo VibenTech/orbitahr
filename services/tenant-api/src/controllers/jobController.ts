@@ -4,6 +4,7 @@ import type { CreateInterviewDto, CreateJobApplicationDto, CreateJobDto, UpdateI
 import { getDb } from '../utils/getDb';
 import { errorResponse, successResponse } from '../utils/response';
 import { auditService } from '../services/auditService';
+import { hasPermission } from '../utils/hasPermission';
 
 const jobService = new JobService()
 
@@ -13,9 +14,9 @@ export class JobController {
     try {
       const user = req.user!
 
-      // Only Admin and HR can create jobs
-      if (user.role !== 'ADMIN' && user.role !== 'HR') {
-        return res.status(403).json(errorResponse('Only Admin and HR can create jobs'))
+      // Only users with jobs:create permission can create jobs
+      if (!hasPermission(user, 'jobs:create')) {
+        return res.status(403).json(errorResponse('Insufficient permissions to create jobs'))
       }
 
       const jobData: CreateJobDto = {
@@ -81,9 +82,9 @@ export class JobController {
         return res.status(400).json(errorResponse('Job ID is required'))
       }
 
-      // Only Admin and HR can update jobs
-      if (user.role !== 'ADMIN' && user.role !== 'HR') {
-        return res.status(403).json(errorResponse('Only Admin and HR can update jobs'))
+      // Only users with jobs:edit permission can update jobs
+      if (!hasPermission(user, 'jobs:edit')) {
+        return res.status(403).json(errorResponse('Insufficient permissions to update jobs'))
       }
 
       const updateData: UpdateJobDto = req.body
@@ -109,9 +110,9 @@ export class JobController {
         return res.status(400).json(errorResponse('Job ID is required'))
       }
 
-      // Only Admin and HR can delete jobs
-      if (user.role !== 'ADMIN' && user.role !== 'HR') {
-        return res.status(403).json(errorResponse('Only Admin and HR can delete jobs'))
+      // Only users with jobs:delete permission can delete jobs
+      if (!hasPermission(user, 'jobs:delete')) {
+        return res.status(403).json(errorResponse('Insufficient permissions to delete jobs'))
       }
 
       await jobService.deleteJob(id, getDb(req))
@@ -165,9 +166,9 @@ export class JobController {
         return res.status(400).json(errorResponse('Application ID is required'))
       }
 
-      // Only Admin, HR, and Manager can update applications
-      if (user.role !== 'ADMIN' && user.role !== 'HR' && user.role !== 'MANAGER') {
-        return res.status(403).json(errorResponse('Only Admin, HR, and Manager can update applications'))
+      // Only users with jobs:view permission can update applications
+      if (!hasPermission(user, 'jobs:view')) {
+        return res.status(403).json(errorResponse('Insufficient permissions to update applications'))
       }
 
       const updateData: UpdateJobApplicationDto = {
@@ -195,9 +196,9 @@ export class JobController {
     try {
       const user = req.user!
 
-      // Only Admin and HR can schedule interviews
-      if (user.role !== 'ADMIN' && user.role !== 'HR') {
-        return res.status(403).json(errorResponse('Only Admin and HR can schedule interviews'))
+      // Only users with jobs:create permission can schedule interviews
+      if (!hasPermission(user, 'jobs:create')) {
+        return res.status(403).json(errorResponse('Insufficient permissions to schedule interviews'))
       }
 
       const interviewData: CreateInterviewDto = req.body
@@ -214,7 +215,7 @@ export class JobController {
       const user = req.user!
       const { status, interviewerId, jobId } = req.query
 
-      const isPrivileged = user.role === 'ADMIN' || user.role === 'HR'
+      const isPrivileged = hasPermission(user, 'jobs:view')
 
       // Non-privileged users (MANAGER / EMPLOYEE) may only see interviews
       // where they are explicitly set as the interviewer.
@@ -245,7 +246,7 @@ export class JobController {
         return res.status(400).json(errorResponse('Interview ID is required'))
       }
 
-      const isPrivileged = user.role === 'ADMIN' || user.role === 'HR' || user.role === 'MANAGER'
+      const isPrivileged = hasPermission(user, 'jobs:edit')
 
       if (!isPrivileged) {
         // EMPLOYEE may only update an interview they are assigned to as the interviewer,
@@ -297,9 +298,9 @@ export class JobController {
         return res.status(400).json(errorResponse('Interview ID is required'))
       }
 
-      // Only Admin and HR can delete interviews
-      if (user.role !== 'ADMIN' && user.role !== 'HR') {
-        return res.status(403).json(errorResponse('Only Admin and HR can delete interviews'))
+      // Only users with jobs:delete permission can delete interviews
+      if (!hasPermission(user, 'jobs:delete')) {
+        return res.status(403).json(errorResponse('Insufficient permissions to delete interviews'))
       }
 
       await jobService.deleteInterview(id, getDb(req))
@@ -348,8 +349,8 @@ export class JobController {
   async createOffer(req: Request, res: Response) {
     try {
       const user = req.user!
-      if (user.role !== 'ADMIN' && user.role !== 'HR') {
-        return res.status(403).json(errorResponse('Only Admin and HR can create offers'))
+      if (!hasPermission(user, 'jobs:create')) {
+        return res.status(403).json(errorResponse('Insufficient permissions to create offers'))
       }
       const { id } = req.params
       const data: CreateOfferDto = req.body
@@ -365,8 +366,8 @@ export class JobController {
   async updateOfferStatus(req: Request, res: Response) {
     try {
       const user = req.user!
-      if (user.role !== 'ADMIN' && user.role !== 'HR') {
-        return res.status(403).json(errorResponse('Only Admin and HR can update offer status'))
+      if (!hasPermission(user, 'jobs:edit')) {
+        return res.status(403).json(errorResponse('Insufficient permissions to update offer status'))
       }
       const { id } = req.params
       const data: UpdateOfferStatusDto = req.body
@@ -384,8 +385,8 @@ export class JobController {
   async hireCandidate(req: Request, res: Response) {
     try {
       const user = req.user!
-      if (user.role !== 'ADMIN' && user.role !== 'HR') {
-        return res.status(403).json(errorResponse('Only Admin and HR can hire candidates'))
+      if (!hasPermission(user, 'jobs:create')) {
+        return res.status(403).json(errorResponse('Insufficient permissions to hire candidates'))
       }
       const { id } = req.params
       const data: HireCandidateDto = req.body

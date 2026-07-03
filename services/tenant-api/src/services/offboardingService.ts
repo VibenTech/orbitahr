@@ -2,6 +2,7 @@ import { PrismaClient, UserRole } from '@prisma/tenant-client';
 import type { ApiResponse } from '../types';
 import { NotificationService } from './notificationService';
 import { BenefitService } from './benefitService';
+import { hasPermission } from '../utils/hasPermission';
 
 const notificationService = new NotificationService();
 const benefitService = new BenefitService();
@@ -158,7 +159,7 @@ export class OffboardingService {
   async completeTask(
     taskId: string,
     prisma: PrismaClient,
-    actor: { userId: string; role: UserRole },
+    actor: { userId: string; role: UserRole; permissions?: string[]; isSuperAdmin?: boolean },
   ): Promise<ApiResponse<any>> {
     const task = await db(prisma).offboardingTask.findUnique({
       where: { id: taskId },
@@ -172,7 +173,7 @@ export class OffboardingService {
     });
     if (!task) return { success: false, message: 'Task not found' };
 
-    const isHr = actor.role === UserRole.ADMIN || actor.role === UserRole.HR;
+    const isHr = hasPermission(actor, 'offboarding:process');
     const isLeavingEmployee = task.process.userId === actor.userId;
     const isAssignee = task.assignedToId === actor.userId;
     const isManagerOfLeaver =
@@ -192,7 +193,7 @@ export class OffboardingService {
     processId: string,
     data: { responses: Record<string, string>; rating?: number; conductedById?: string },
     prisma: PrismaClient,
-    actor: { userId: string; role: UserRole },
+    actor: { userId: string; role: UserRole; permissions?: string[]; isSuperAdmin?: boolean },
   ): Promise<ApiResponse<any>> {
     const ratingNorm = normalizeRating(data.rating);
     if (data.rating !== undefined && data.rating !== null && ratingNorm === null) {
@@ -205,7 +206,7 @@ export class OffboardingService {
     });
     if (!processRow) return { success: false, message: 'Process not found' };
 
-    const isHr = actor.role === UserRole.ADMIN || actor.role === UserRole.HR;
+    const isHr = hasPermission(actor, 'offboarding:process');
     if (!isHr && processRow.userId !== actor.userId) {
       return { success: false, message: 'Access denied' };
     }
