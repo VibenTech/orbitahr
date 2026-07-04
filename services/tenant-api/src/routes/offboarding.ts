@@ -2,8 +2,8 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { body, param } from 'express-validator';
 import { authenticateToken, requirePermission } from '../middleware/auth';
-import { UserRole } from '../types';
 import { validateRequest } from '../middleware/validation';
+import { hasPermission } from '../utils/hasPermission';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
@@ -20,15 +20,15 @@ router.get(
   requirePermission('workspace:member'),
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const role = req.user!.role;
+      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'offboarding:process');
+      const isManager = hasPermission(req.user!, 'team:view');
       const limitRaw = parseInt(String(req.query['limit'] ?? ''), 10);
       const take = Number.isFinite(limitRaw) ? Math.min(100, limitRaw) : undefined;
-      const r =
-        role === UserRole.ADMIN || role === UserRole.HR
-          ? await svc.list(getDb(req), { take })
-          : role === UserRole.MANAGER
-            ? await svc.listForManager(req.user!.userId, getDb(req), { take })
-            : await svc.listForEmployee(req.user!.userId, getDb(req), { take });
+      const r = isHr
+        ? await svc.list(getDb(req), { take })
+        : isManager
+          ? await svc.listForManager(req.user!.userId, getDb(req), { take })
+          : await svc.listForEmployee(req.user!.userId, getDb(req), { take });
       res.json(successResponse(r.data, r.message));
     } catch (err) {
       logApiError(req, 'offboarding.GET_list', err);
@@ -49,10 +49,9 @@ router.get(
         return;
       }
       const row = r.data as { userId: string; employee: { managerId: string | null } };
-      const isHr = req.user!.role === UserRole.ADMIN || req.user!.role === UserRole.HR;
+      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'offboarding:process');
       const isSelf = row.userId === req.user!.userId;
-      const isManager =
-        req.user!.role === UserRole.MANAGER && row.employee?.managerId === req.user!.userId;
+      const isManager = row.employee?.managerId === req.user!.userId;
       if (!isHr && !isSelf && !isManager) {
         res.status(403).json(errorResponse('Access denied'));
         return;
@@ -112,7 +111,8 @@ router.patch(
     try {
       const r = await svc.completeTask(req.params['taskId'] as string, getDb(req), {
         userId: req.user!.userId,
-        role: req.user!.role,
+        permissions: req.userPermissions,
+        isSuperAdmin: req.user!.isSuperAdmin,
       });
       if (!r.success && r.message === 'Access denied') {
         res.status(403).json(errorResponse(r.message));
@@ -135,12 +135,12 @@ router.post(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const { responses, rating } = req.body;
-      const isHr = req.user!.role === UserRole.ADMIN || req.user!.role === UserRole.HR;
+      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'offboarding:process');
       const r = await svc.submitExitInterview(
         req.params['id'] as string,
         { responses, rating, conductedById: isHr ? req.user!.userId : undefined },
         getDb(req),
-        { userId: req.user!.userId, role: req.user!.role },
+        { userId: req.user!.userId, permissions: req.userPermissions, isSuperAdmin: req.user!.isSuperAdmin },
       );
       if (!r.success) {
         const status = r.message === 'Access denied' ? 403 : r.message === 'Process not found' ? 404 : 400;

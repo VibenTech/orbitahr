@@ -3,7 +3,6 @@ import multer from 'multer';
 import { checkUserLimit } from '@orbitahr/shared-middleware';
 import { EmployeeController } from '../controllers/employeeController';
 import { authenticateToken, requirePermission, requireScopeAccess } from '../middleware/auth';
-import { UserRole } from '../types';
 import { body, param, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { publicServerErrorMessage } from '../utils/publicError';
@@ -11,36 +10,47 @@ import { getDb } from '../utils/getDb';
 
 const PERM_MANAGE_ADMIN = 'manage_admin_users';
 
-/** Returns true if the requester is ADMIN or holds the manage_admin_users permission. */
+/** Returns true if the requester is a Super Admin or holds the manage_admin_users permission. */
 function canManageAdmin(req: Parameters<RequestHandler>[0]): boolean {
-  return req.user?.role === UserRole.ADMIN || (req.userPermissions?.includes(PERM_MANAGE_ADMIN) ?? false);
+  return req.user?.isSuperAdmin === true || (req.userPermissions?.includes(PERM_MANAGE_ADMIN) ?? false);
 }
 
-/** Block creating an employee with role ADMIN unless the requester can manage admins. */
-const blockCreatingAdminEmployee: RequestHandler = (req, res, next) => {
-  if (req.body.role === 'ADMIN' && !canManageAdmin(req)) {
-    res.status(403).json({ success: false, message: 'You do not have permission to create an employee with the ADMIN role.' });
-    return;
+/** Block creating an employee with a Super Admin role unless the requester can manage admins. */
+const blockCreatingAdminEmployee: RequestHandler = async (req, res, next) => {
+  if (req.body.roleId) {
+    const db = getDb(req);
+    const assignedRole = await db.role.findUnique({ where: { id: req.body.roleId } });
+    if (assignedRole?.isSuperAdmin && !canManageAdmin(req)) {
+      res.status(403).json({ success: false, message: 'You do not have permission to create an employee with a Super Admin role.' });
+      return;
+    }
   }
   next();
 };
 
-/** Block changing a role TO ADMIN (or FROM ADMIN) unless the requester can manage admins. */
-const blockAdminRoleChange: RequestHandler = (req, res, next) => {
-  if (req.body.role === 'ADMIN' && !canManageAdmin(req)) {
-    res.status(403).json({ success: false, message: 'You do not have permission to assign the ADMIN role.' });
-    return;
+/** Block changing a role to a Super Admin role unless the requester can manage admins. */
+const blockAdminRoleChange: RequestHandler = async (req, res, next) => {
+  if (req.body.roleId) {
+    const db = getDb(req);
+    const assignedRole = await db.role.findUnique({ where: { id: req.body.roleId } });
+    if (assignedRole?.isSuperAdmin && !canManageAdmin(req)) {
+      res.status(403).json({ success: false, message: 'You do not have permission to assign a Super Admin role.' });
+      return;
+    }
   }
   next();
 };
 
-/** Block editing an employee whose current role is ADMIN unless the requester can manage admins. */
+/** Block editing an employee whose current role is a Super Admin unless the requester can manage admins. */
 const blockEditingAdminEmployee: RequestHandler = async (req, res, next) => {
   if (canManageAdmin(req)) { next(); return; }
   try {
-    const target = await getDb(req).user.findUnique({ where: { id: req.params['id'] as string }, select: { role: true } });
-    if (target?.role === 'ADMIN') {
-      res.status(403).json({ success: false, message: 'You do not have permission to edit an employee with the ADMIN role.' });
+    const target = await getDb(req).user.findUnique({
+      where: { id: req.params['id'] as string },
+      select: { roleRef: { select: { isSuperAdmin: true } } }
+    });
+    if (target?.roleRef?.isSuperAdmin) {
+      res.status(403).json({ success: false, message: 'You do not have permission to edit a Super Admin employee.' });
       return;
     }
   } catch {
@@ -50,13 +60,16 @@ const blockEditingAdminEmployee: RequestHandler = async (req, res, next) => {
   next();
 };
 
-/** Block deleting an employee whose current role is ADMIN unless the requester can manage admins. */
+/** Block deleting an employee whose current role is a Super Admin unless the requester can manage admins. */
 const blockDeletingAdminEmployee: RequestHandler = async (req, res, next) => {
   if (canManageAdmin(req)) { next(); return; }
   try {
-    const target = await getDb(req).user.findUnique({ where: { id: req.params['id'] as string }, select: { role: true } });
-    if (target?.role === 'ADMIN') {
-      res.status(403).json({ success: false, message: 'You do not have permission to delete an employee with the ADMIN role.' });
+    const target = await getDb(req).user.findUnique({
+      where: { id: req.params['id'] as string },
+      select: { roleRef: { select: { isSuperAdmin: true } } }
+    });
+    if (target?.roleRef?.isSuperAdmin) {
+      res.status(403).json({ success: false, message: 'You do not have permission to delete a Super Admin employee.' });
       return;
     }
   } catch {

@@ -159,7 +159,7 @@ export class OffboardingService {
   async completeTask(
     taskId: string,
     prisma: PrismaClient,
-    actor: { userId: string; role: UserRole; permissions?: string[]; isSuperAdmin?: boolean },
+    actor: { userId: string; role?: UserRole; permissions?: string[]; isSuperAdmin?: boolean },
   ): Promise<ApiResponse<any>> {
     const task = await db(prisma).offboardingTask.findUnique({
       where: { id: taskId },
@@ -173,11 +173,10 @@ export class OffboardingService {
     });
     if (!task) return { success: false, message: 'Task not found' };
 
-    const isHr = hasPermission({ ...actor, permissions: actor.permissions || [] }, 'offboarding:process');
+    const isHr = actor.isSuperAdmin || hasPermission({ ...actor, permissions: actor.permissions || [] }, 'offboarding:process');
     const isLeavingEmployee = task.process.userId === actor.userId;
     const isAssignee = task.assignedToId === actor.userId;
-    const isManagerOfLeaver =
-      actor.role === UserRole.MANAGER && task.process.employee.managerId === actor.userId;
+    const isManagerOfLeaver = task.process.employee.managerId === actor.userId;
     if (!isHr && !isLeavingEmployee && !isAssignee && !isManagerOfLeaver) {
       return { success: false, message: 'Access denied' };
     }
@@ -193,7 +192,7 @@ export class OffboardingService {
     processId: string,
     data: { responses: Record<string, string>; rating?: number; conductedById?: string },
     prisma: PrismaClient,
-    actor: { userId: string; role: UserRole; permissions?: string[]; isSuperAdmin?: boolean },
+    actor: { userId: string; role?: UserRole; permissions?: string[]; isSuperAdmin?: boolean },
   ): Promise<ApiResponse<any>> {
     const ratingNorm = normalizeRating(data.rating);
     if (data.rating !== undefined && data.rating !== null && ratingNorm === null) {
@@ -206,7 +205,7 @@ export class OffboardingService {
     });
     if (!processRow) return { success: false, message: 'Process not found' };
 
-    const isHr = hasPermission({ ...actor, permissions: actor.permissions || [] }, 'offboarding:process');
+    const isHr = actor.isSuperAdmin || hasPermission({ ...actor, permissions: actor.permissions || [] }, 'offboarding:process');
     if (!isHr && processRow.userId !== actor.userId) {
       return { success: false, message: 'Access denied' };
     }

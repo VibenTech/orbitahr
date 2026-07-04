@@ -42,7 +42,7 @@ export class UserPermissionService {
 
   async grantOverride(
     data: GrantOverrideData,
-    actor: { userId: string; role: string; isSuperAdmin: boolean; permissions: string[] },
+    actor: { userId: string; role?: string; isSuperAdmin: boolean; permissions: string[] },
     db: PrismaClient
   ): Promise<ApiResponse<unknown>> {
     // 1. Check privilege escalation (assert caller holds target permissionId)
@@ -136,7 +136,7 @@ export class UserPermissionService {
   async revokeOverride(
     userId: string,
     permissionId: string,
-    actor: { userId: string; role: string; isSuperAdmin: boolean },
+    actor: { userId: string; role?: string; isSuperAdmin: boolean },
     db: PrismaClient
   ): Promise<ApiResponse<null>> {
     const existing = await db.userPermission.findUnique({

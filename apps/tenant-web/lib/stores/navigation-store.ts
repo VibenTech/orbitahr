@@ -138,13 +138,12 @@ export const useNavigationItems = () => {
   const user = useAuthStore((state) => state.user)
   if (!user) return []
 
-  const role = toUserRole(user.role)
-  const roleItems = getNavigationItemsForRole(role, [], user.permissions)
+  const roleItems = getNavigationItemsForRole(user.isSuperAdmin === true, [], user.permissions)
 
   const navigationItemsWithIcons = roleItems.map((item: any) => ({
     ...item,
     icon: ICON_MAP[item.name] || Home,
-    roles: [user.role],
+    roles: [user.role || ''],
   }))
 
   return [BASE_NAVIGATION_ITEM, ...navigationItemsWithIcons]

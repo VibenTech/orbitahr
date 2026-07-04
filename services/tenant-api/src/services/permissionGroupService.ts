@@ -88,7 +88,7 @@ export class PermissionGroupService {
 
   async createPermissionGroup(
     data: CreatePermissionGroupData,
-    actor: { userId: string; role: string; isSuperAdmin: boolean; permissions: string[] },
+    actor: { userId: string; role?: string; isSuperAdmin: boolean; permissions: string[] },
     db: PrismaClient
   ): Promise<ApiResponse<unknown>> {
     // 1. Guardrail check (Privilege escalation)
@@ -148,7 +148,7 @@ export class PermissionGroupService {
   async updatePermissionGroup(
     id: string,
     data: UpdatePermissionGroupData,
-    actor: { userId: string; role: string; isSuperAdmin: boolean; permissions: string[] },
+    actor: { userId: string; role?: string; isSuperAdmin: boolean; permissions: string[] },
     db: PrismaClient
   ): Promise<ApiResponse<unknown>> {
     const existing = await db.permissionGroup.findUnique({
@@ -242,7 +242,7 @@ export class PermissionGroupService {
 
   async deletePermissionGroup(
     id: string,
-    actor: { userId: string; role: string; isSuperAdmin: boolean },
+    actor: { userId: string; role?: string; isSuperAdmin: boolean },
     db: PrismaClient
   ): Promise<ApiResponse<null>> {
     const existing = await db.permissionGroup.findUnique({

@@ -96,7 +96,6 @@ export class AuthService {
     const newAccessToken = this.generateToken({
       userId: user.id,
       email: user.email,
-      role: user.role,
       roleId: user.roleRef?.id ?? user.roleId ?? '',
       permissions,
       tenantSlug,
@@ -167,7 +166,6 @@ export class AuthService {
     const token = this.generateToken({
       userId: user.id,
       email: user.email,
-      role: user.role,
       roleId: user.roleRef?.id ?? user.roleId ?? '',
       permissions,
       tenantSlug,
@@ -243,7 +241,7 @@ export class AuthService {
       },
     });
 
-    const token = this.generateToken({ userId: user.id, email: user.email, role: user.role, roleId, permissions, tenantSlug });
+    const token = this.generateToken({ userId: user.id, email: user.email, roleId, permissions, tenantSlug });
     const rawRefreshToken = await this.createRefreshToken(user.id, db);
     return { authResponse: { user: { ...user, permissions, isSuperAdmin: roleRecord?.isSuperAdmin ?? false }, token }, rawRefreshToken };
   }
@@ -568,7 +566,6 @@ export class AuthService {
       const token = this.generateToken({
         userId: user.id,
         email: user.email,
-        role: user.role,
         roleId: user.roleRef?.id ?? user.roleId ?? '',
         permissions,
         tenantSlug,
@@ -652,7 +649,6 @@ export class AuthService {
       const token = this.generateToken({
         userId: user.id,
         email: user.email,
-        role: user.role,
         roleId: '',
         permissions: [],
         tenantSlug,

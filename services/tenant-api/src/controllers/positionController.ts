@@ -37,7 +37,6 @@ export class PositionController {
       const { title, description, departmentId, roleId, permissionIds, permissionGroupIds } = req.body;
       const actor = {
         userId: req.user!.userId,
-        role: req.user!.role,
         isSuperAdmin: req.user!.isSuperAdmin ?? false,
         permissions: req.user!.permissions ?? [],
       };
@@ -59,7 +58,6 @@ export class PositionController {
       const { title, description, departmentId, roleId, isActive, permissionIds, permissionGroupIds } = req.body;
       const actor = {
         userId: req.user!.userId,
-        role: req.user!.role,
         isSuperAdmin: req.user!.isSuperAdmin ?? false,
         permissions: req.user!.permissions ?? [],
       };
@@ -81,7 +79,6 @@ export class PositionController {
     try {
       const actor = {
         userId: req.user!.userId,
-        role: req.user!.role,
         isSuperAdmin: req.user!.isSuperAdmin ?? false,
       };
       const result = await positionService.deletePosition(req.params['id'] as string, actor, getDb(req));

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { body, param } from 'express-validator';
 import { SpaceController } from '../controllers/spaceController';
-import { authenticateToken, requireManagerOrAdmin } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 
 const router = Router();
@@ -30,9 +30,9 @@ const validateId = [
 ];
 
 router.get('/', authenticateToken, spaceController.getSpaces);
-router.post('/', authenticateToken, requireManagerOrAdmin, validateCreate, spaceController.createSpace);
+router.post('/', authenticateToken, requirePermission('projects:create'), validateCreate, spaceController.createSpace);
 router.get('/:id', authenticateToken, validateId, spaceController.getSpaceById);
-router.put('/:id', authenticateToken, requireManagerOrAdmin, validateId, validateUpdate, spaceController.updateSpace);
-router.delete('/:id', authenticateToken, requireManagerOrAdmin, validateId, spaceController.deleteSpace);
+router.put('/:id', authenticateToken, requirePermission('projects:edit'), validateId, validateUpdate, spaceController.updateSpace);
+router.delete('/:id', authenticateToken, requirePermission('projects:delete'), validateId, spaceController.deleteSpace);
 
 export default router;

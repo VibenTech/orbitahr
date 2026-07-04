@@ -53,7 +53,6 @@ export class PermissionGroupController {
       const { name, description, permissionIds } = req.body;
       const actor = {
         userId: req.user!.userId,
-        role: req.user!.role,
         isSuperAdmin: req.user!.isSuperAdmin ?? false,
         permissions: req.user!.permissions ?? [],
       };
@@ -83,7 +82,6 @@ export class PermissionGroupController {
       const { name, description, permissionIds } = req.body;
       const actor = {
         userId: req.user!.userId,
-        role: req.user!.role,
         isSuperAdmin: req.user!.isSuperAdmin ?? false,
         permissions: req.user!.permissions ?? [],
       };
@@ -107,7 +105,6 @@ export class PermissionGroupController {
     try {
       const actor = {
         userId: req.user!.userId,
-        role: req.user!.role,
         isSuperAdmin: req.user!.isSuperAdmin ?? false,
       };
 

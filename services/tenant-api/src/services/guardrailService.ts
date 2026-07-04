@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@prisma/tenant-client';
-import { hasCompatPermission } from '../permissions/permissionCompat';
+
 
 export class GuardrailService {
   /**
@@ -7,12 +7,12 @@ export class GuardrailService {
    * Bypassed if actor has role === 'ADMIN' or isSuperAdmin === true.
    */
   static async checkPrivilegeEscalation(
-    actor: { userId: string; role: string; isSuperAdmin: boolean; permissions: string[] },
+    actor: { userId: string; role?: string; isSuperAdmin: boolean; permissions: string[] },
     targetPermissionIds: string[],
     targetPermissionGroupIds: string[],
     db: PrismaClient
   ): Promise<{ allowed: boolean; message?: string }> {
-    if (actor.role === 'ADMIN' || actor.isSuperAdmin) {
+    if (actor.isSuperAdmin) {
       return { allowed: true };
     }
 
@@ -38,9 +38,9 @@ export class GuardrailService {
     // Deduplicate requested keys
     requestedKeys = Array.from(new Set(requestedKeys));
 
-    // 3. Verify actor possesses every single requested key (using hasCompatPermission helper)
+    // 3. Verify actor possesses every single requested key
     for (const key of requestedKeys) {
-      if (!hasCompatPermission(actor.permissions, key)) {
+      if (!actor.permissions.includes(key)) {
         return {
           allowed: false,
           message: `Privilege escalation: You cannot delegate permission '${key}' because you do not possess it.`
@@ -81,10 +81,7 @@ export class GuardrailService {
       const activeSuperAdmins = await db.user.count({
         where: {
           isActive: true,
-          OR: [
-            { roleRef: { isSuperAdmin: true } },
-            { role: 'ADMIN' }
-          ]
+          roleRef: { isSuperAdmin: true }
         }
       });
 
@@ -124,7 +121,7 @@ export class GuardrailService {
       return { allowed: false, message: 'User not found' };
     }
 
-    const isCurrentlySuperAdmin = targetUser.role === 'ADMIN' || targetUser.roleRef?.isSuperAdmin === true;
+    const isCurrentlySuperAdmin = targetUser.roleRef?.isSuperAdmin === true;
 
     if (!isCurrentlySuperAdmin || !targetUser.isActive) {
       return { allowed: true }; // Not currently an active super admin, no risk of removing the last one
@@ -148,10 +145,7 @@ export class GuardrailService {
       const activeSuperAdmins = await db.user.count({
         where: {
           isActive: true,
-          OR: [
-            { roleRef: { isSuperAdmin: true } },
-            { role: 'ADMIN' }
-          ]
+          roleRef: { isSuperAdmin: true }
         }
       });
 

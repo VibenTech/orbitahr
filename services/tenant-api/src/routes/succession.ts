@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
+import { hasPermission } from '../utils/hasPermission';
 import { body, param, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { publicServerErrorMessage } from '../utils/publicError';
@@ -18,8 +19,7 @@ function uid(req: Request) {
 
 // Helper to check if requester is HR/Admin or if they are fetching their own details
 function isHrOrSelf(req: Request, targetUserId: string): boolean {
-  const role = req.user?.role;
-  return role === 'ADMIN' || role === 'HR' || uid(req) === targetUserId;
+  return req.user!.isSuperAdmin || hasPermission(req.user!, 'employees:edit') || uid(req) === targetUserId;
 }
 
 // ── Succession Candidates ────────────────────────────────────────────────
@@ -38,7 +38,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
 
 router.post(
   '/',
-  requireHR as any,
+  requirePermission('employees:edit') as any,
   [
     body('positionId').isUUID(),
     body('userId').isUUID(),
@@ -87,7 +87,7 @@ router.delete(
 
 router.patch(
   '/positions/:id/criticality',
-  requireHR as any,
+  requirePermission('employees:edit') as any,
   [
     param('id').isUUID(),
     body('isCritical').isBoolean(),
@@ -112,7 +112,7 @@ router.patch(
 
 // ── Talent Profiles & 9-Box Grid ────────────────────────────────────────
 
-router.get('/talent-profiles', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.get('/talent-profiles', requirePermission('employees:edit') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const result = await successionService.listTalentProfiles(db(req));
     res.json(result);
@@ -146,7 +146,7 @@ router.get(
 
 router.post(
   '/talent-profiles/:userId',
-  requireHR as any,
+  requirePermission('employees:edit') as any,
   [
     param('userId').isUUID(),
     body('performance').isIn(['LOW', 'MEDIUM', 'HIGH']),
@@ -184,8 +184,7 @@ router.get(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const targetUserId = (req.query.userId as string) || undefined;
-      const role = req.user?.role;
-      const isHr = role === 'ADMIN' || role === 'HR';
+      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'employees:edit');
 
       if (targetUserId && !isHrOrSelf(req, targetUserId)) {
         res.status(403).json({ success: false, message: 'Forbidden' });
@@ -208,7 +207,7 @@ router.get(
 
 router.post(
   '/development-plans',
-  requireHR as any,
+  requirePermission('employees:edit') as any,
   [
     body('userId').isUUID(),
     body('targetRole').notEmpty().isString(),
@@ -279,7 +278,7 @@ router.patch(
 
 // ── Internal Mobility ────────────────────────────────────────────────────
 
-router.get('/mobility', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.get('/mobility', requirePermission('employees:edit') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const result = await successionService.listMobilityLogs(db(req));
     res.json(result);
@@ -293,7 +292,7 @@ router.get('/mobility', requireHR as any, async (req: Request, res: Response): P
 
 router.post(
   '/mobility',
-  requireHR as any,
+  requirePermission('employees:edit') as any,
   [
     body('userId').isUUID(),
     body('type').isIn(['PROMOTION', 'TRANSFER', 'NEW_HIRE', 'DEMOTION']),
@@ -330,7 +329,7 @@ router.post(
 
 // ── Analytics & ROI ──────────────────────────────────────────────────────
 
-router.get('/analytics/roi', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.get('/analytics/roi', requirePermission('employees:edit') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const result = await successionService.getSuccessionAnalytics(db(req));
     res.json(result);

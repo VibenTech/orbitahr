@@ -489,8 +489,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
   const navigationItems: NavItem[] = (() => {
     if (!user) return []
-    const userRole = toUserRole(user.role)
-    const roleItems = getNavigationItemsForRole(userRole, isLoaded ? features : [], user.permissions)
+    const roleItems = getNavigationItemsForRole(user.isSuperAdmin === true, isLoaded ? features : [], user.permissions)
     return roleItems.map((item) => ({
       ...item,
       label: item.name,

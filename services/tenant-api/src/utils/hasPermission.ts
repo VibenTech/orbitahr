@@ -1,13 +1,10 @@
-import { UserRole } from '../types';
-import { hasCompatPermission } from '../permissions/permissionCompat';
-
 /**
  * Minimal user shape needed for permission checks inside controllers/services.
  * Matches the subset of req.user that is always populated after authenticateToken.
  */
 export interface PermissionUser {
   userId: string;
-  role: string;
+  role?: string;
   isSuperAdmin?: boolean;
   permissions: string[];
   departmentId?: string | null;
@@ -17,9 +14,8 @@ export interface PermissionUser {
  * Synchronous permission check for use **inside** controllers and services.
  *
  * Mirrors the exact same logic as the `requirePermission` middleware:
- *  1. ADMIN role or isSuperAdmin → always granted.
- *  2. Otherwise, check the user's effective permission list (including
- *     compat-mapped coarse→granular expansions).
+ *  1. isSuperAdmin → always granted.
+ *  2. Otherwise, check the user's effective permission list.
  *
  * @example
  * if (!hasPermission(req.user!, 'jobs:create')) {
@@ -27,6 +23,6 @@ export interface PermissionUser {
  * }
  */
 export function hasPermission(user: PermissionUser, permission: string): boolean {
-  if (user.role === UserRole.ADMIN || user.role === 'ADMIN' || user.isSuperAdmin) return true;
-  return hasCompatPermission(user.permissions, permission);
+  if (user.isSuperAdmin) return true;
+  return user.permissions.includes(permission);
 }

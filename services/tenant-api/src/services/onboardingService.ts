@@ -184,7 +184,7 @@ export class OnboardingService {
   async toggleTask(
     taskId: string,
     prisma: PrismaClient,
-    actor: { userId: string; role: UserRole; permissions?: string[]; isSuperAdmin?: boolean },
+    actor: { userId: string; role?: UserRole; permissions?: string[]; isSuperAdmin?: boolean },
   ): Promise<ApiResponse<any>> {
     const task = await db(prisma).onboardingTask.findUnique({
       where: { id: taskId },
@@ -196,11 +196,10 @@ export class OnboardingService {
     });
     if (!task) return { success: false, message: 'Task not found' };
 
-    const isHr = hasPermission({ ...actor, permissions: actor.permissions || [] }, 'offboarding:process');
+    const isHr = actor.isSuperAdmin || hasPermission({ ...actor, permissions: actor.permissions || [] }, 'employees:edit');
     const isEmployee = task.process.userId === actor.userId;
     const isAssignee = task.assignedToId === actor.userId;
-    const isManager =
-      actor.role === UserRole.MANAGER && task.process.employee.managerId === actor.userId;
+    const isManager = task.process.employee.managerId === actor.userId;
 
     if (!isHr && !isEmployee && !isAssignee && !isManager) {
       return { success: false, message: 'Access denied' };

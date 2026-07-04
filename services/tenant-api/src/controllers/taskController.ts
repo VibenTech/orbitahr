@@ -24,7 +24,6 @@ export function broadcastTaskUpdate(projectId: string, event: string, data: unkn
 export class TaskController {
   private async requireProjectAccess(projectId: string, req: Request, res: Response): Promise<boolean> {
     const userId = req.user!.userId;
-    const role = req.user!.role as string;
     if (hasPermission(req.user!, 'projects:view')) return true;
 
     const db = getDb(req);

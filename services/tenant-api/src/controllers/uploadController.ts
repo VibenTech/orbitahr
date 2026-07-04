@@ -202,8 +202,7 @@ export class UploadController {
     }
 
     const userId = req.user?.userId;
-    const role = req.user?.role;
-    if (!userId || !role) {
+    if (!userId) {
       throw new Error('FORBIDDEN: Authentication required');
     }
 

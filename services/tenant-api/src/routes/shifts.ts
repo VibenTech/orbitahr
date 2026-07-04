@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { randomUUID } from 'crypto';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
+import { hasPermission } from '../utils/hasPermission';
 import { body, param, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { publicServerErrorMessage } from '../utils/publicError';
@@ -15,9 +16,7 @@ function db(req: Request) {
 function uid(req: Request) {
   return req.user!.userId;
 }
-function role(req: Request): string {
-  return (req.user as any)?.role ?? 'EMPLOYEE';
-}
+
 
 function parseDay(isoDate: string): Date {
   const parts = isoDate.split('-');
@@ -41,7 +40,7 @@ router.get(
 
       let targetUserId = uid(req);
       const qUser = req.query.userId as string | undefined;
-      if (qUser && ['ADMIN', 'HR'].includes(role(req))) {
+      if (qUser && (req.user!.isSuperAdmin || hasPermission(req.user!, 'attendance:view_all'))) {
         targetUserId = qUser;
       }
 
@@ -61,7 +60,7 @@ router.get(
 
 router.post(
   '/',
-  requireHR as any,
+  requirePermission('attendance:manage_rules') as any,
   [
     body('userId').notEmpty(),
     body('workDate').matches(/^\d{4}-\d{2}-\d{2}$/),
@@ -103,7 +102,7 @@ router.post(
 
 router.delete(
   '/:id',
-  requireHR as any,
+  requirePermission('attendance:manage_rules') as any,
   param('id').notEmpty(),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {

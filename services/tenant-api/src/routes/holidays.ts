@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { body, param } from 'express-validator';
 import { HolidayController } from '../controllers/holidayController';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 
 const router = Router();
@@ -38,15 +38,15 @@ router.get('/upcoming', authenticateToken, holidayController.getUpcomingHolidays
 router.get('/', authenticateToken, holidayController.getHolidays);
 
 
-router.post('/', authenticateToken, requireHR, validateCreateHoliday, holidayController.createHoliday);
+router.post('/', authenticateToken, requirePermission('attendance:manage_rules'), validateCreateHoliday, holidayController.createHoliday);
 
 
 router.get('/:id', authenticateToken, validateHolidayId, holidayController.getHolidayById);
 
 
-router.put('/:id', authenticateToken, requireHR, validateHolidayId, validateUpdateHoliday, holidayController.updateHoliday);
+router.put('/:id', authenticateToken, requirePermission('attendance:manage_rules'), validateHolidayId, validateUpdateHoliday, holidayController.updateHoliday);
 
 
-router.delete('/:id', authenticateToken, requireHR, validateHolidayId, holidayController.deleteHoliday);
+router.delete('/:id', authenticateToken, requirePermission('attendance:manage_rules'), validateHolidayId, holidayController.deleteHoliday);
 
 export default router;

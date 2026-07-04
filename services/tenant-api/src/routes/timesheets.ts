@@ -5,6 +5,7 @@ import { authenticateToken } from '../middleware/auth';
 import { body, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { hasPermission } from '../utils/hasPermission';
 
 const router = Router();
 router.use(authenticateToken);
@@ -64,7 +65,8 @@ router.get('/my', async (req: Request, res: Response): Promise<void> => {
 // GET /api/timesheets/task/:taskId — all entries for a task (MANAGER/HR/ADMIN only)
 router.get('/task/:taskId', async (req: Request, res: Response): Promise<void> => {
   try {
-    if (!['ADMIN', 'HR', 'MANAGER'].includes(req.user!.role)) {
+    const isManagerOrHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'attendance:view_team') || hasPermission(req.user!, 'attendance:view_all');
+    if (!isManagerOrHr) {
       res.status(403).json({ success: false, message: 'Access denied' });
       return;
     }

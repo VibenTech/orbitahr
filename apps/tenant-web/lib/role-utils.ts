@@ -40,87 +40,17 @@ export const ROLE_BADGE_COLORS: Record<UserRole, string> = {
   EMPLOYEE: 'bg-gray-100 text-gray-800'
 }
 
-// Role permissions compatibility mapping (dual-grant)
-export const permissionCompat: Record<string, string[]> = {
-  'employees:manage': [
-    'employees:view',
-    'employees:view_details',
-    'employees:create',
-    'employees:edit',
-    'employees:delete',
-    'employees:import',
-    'employees:export',
-  ],
-  'payroll:manage': [
-    'payroll:view_own',
-    'payroll:view_team',
-    'payroll:view_all',
-    'payroll:create',
-    'payroll:edit',
-    'payroll:delete',
-    'payroll:generate',
-    'payroll:process',
-    'payroll:mark_paid',
-    'payroll:send_emails',
-    'payroll:export',
-  ],
-  'jobs:manage': [
-    'jobs:view',
-    'jobs:view_details',
-    'jobs:create',
-    'jobs:edit',
-    'jobs:delete',
-    'jobs:publish',
-  ],
-  'settings:manage': [
-    'settings:view',
-    'settings:edit',
-  ],
-  'projects:manage': [
-    'projects:view',
-    'projects:create',
-    'projects:edit',
-    'projects:delete',
-  ],
-  'assets:manage': [
-    'assets:view',
-    'assets:create',
-    'assets:edit',
-    'assets:delete',
-  ],
-  'roles:manage': [
-    'roles:view',
-    'roles:create',
-    'roles:edit',
-    'roles:delete',
-    'roles:manage',
-  ],
-};
-
-// ROLE_PERMISSIONS has been retired. All permission checks now use the
-// dynamically-resolved permission list returned by the /auth/profile endpoint
-// (role-group permissions + position overrides + employee overrides).
-// See: services/tenant-api/src/services/authService.ts getUserProfile()
-
 // Helper functions
 export function getRoleDisplayName(role: string): string {
-  return ROLE_DISPLAY_NAMES[toUserRole(role)]
+  return ROLE_DISPLAY_NAMES[toUserRole(role)] || role
 }
 
 export function getRoleBadgeColor(role: string): string {
-  return ROLE_BADGE_COLORS[toUserRole(role)]
+  return ROLE_BADGE_COLORS[toUserRole(role)] || 'bg-gray-100 text-gray-800'
 }
 
 export function hasPermission(userPermissions: string[], permission: string): boolean {
-  if (userPermissions.includes(permission)) return true;
-  
-  for (const userPerm of userPermissions) {
-    const granular = permissionCompat[userPerm];
-    if (granular && granular.includes(permission)) {
-      return true;
-    }
-  }
-  return false;
+  return userPermissions.includes(permission);
 }
 
 export interface NavigationItem {
@@ -210,16 +140,15 @@ export const AUTH_ROUTE_PERMISSIONS: Record<string, string[]> = {
 };
 
 export function canAccessRoute(
-  user: { role: string; isSuperAdmin?: boolean; permissions?: string[] } | null | undefined,
+  user: { role?: string; isSuperAdmin?: boolean; permissions?: string[] } | null | undefined,
   route: string
 ): boolean {
   if (!user) return false;
 
-  const roleStr = toUserRole(user.role);
   const userPerms: string[] = user.permissions ?? [];
 
-  // Admins and super-admins bypass all route restrictions
-  if (roleStr === "ADMIN" || user.isSuperAdmin) return true;
+  // Super-admins bypass all route restrictions
+  if (user.isSuperAdmin) return true;
 
   // Check exact route match first
   const allowedPerms = AUTH_ROUTE_PERMISSIONS[route];
@@ -265,9 +194,9 @@ export const NAV_FEATURE_REQUIREMENTS: Record<string, string> = {
   'Performance reviews': 'performance',
 }
 
-// Filter navigation items for a user's permissions, feature flags, and role.
+// Filter navigation items for a user's permissions, feature flags, and admin status.
 export function getNavigationItemsForRole(
-  role: UserRole,
+  isSuperAdmin: boolean,
   features: string[] | null,
   userPermissions?: string[],
 ): Array<{ name: string; href: string }> {
@@ -280,19 +209,14 @@ export function getNavigationItemsForRole(
       return false;
     }
 
-    // Admin has access to all items
-    if (role === "ADMIN") return true;
+    // SuperAdmin has access to all items
+    if (isSuperAdmin) return true;
 
     // 2. Check permission mapping
     if (item.permissions.length === 0) return true; // accessible to all authenticated users
     return item.permissions.some(p => perms.includes(p));
   });
 
-  // Some items share an href (e.g. "Attendance"/"My Attendance" both point to
-  // /attendance) so role-scoped users only ever see one variant. ADMIN bypasses
-  // the permission check above and would otherwise match both, producing
-  // duplicate hrefs and React key collisions in the sidebar — dedupe, keeping
-  // the first (canonical, non-"My ...") entry per href.
   const seenHrefs = new Set<string>();
   return filtered.filter((item) => {
     if (seenHrefs.has(item.href)) return false;

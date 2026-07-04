@@ -4,10 +4,10 @@ import { body, param } from 'express-validator';
 import { DocumentsController } from '../controllers/hrModulesController';
 import { authenticateToken } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
-import { UserRole } from '../types';
 import { logApiError } from '../lib/logger';
 import { getDb } from '../utils/getDb';
 import { successResponse, errorResponse } from '../utils/response';
+import { hasPermission } from '../utils/hasPermission';
 
 const router = Router();
 const ctrl = new DocumentsController();
@@ -17,7 +17,8 @@ router.use(authenticateToken);
 router.get('/policies', async (req: Request, res: Response): Promise<void> => {
   try {
     const prisma = getDb(req);
-    const role = req.user!.role;
+    const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'employees:view');
+    const isManager = hasPermission(req.user!, 'team:view');
     const uid = req.user!.userId;
 
     const select = {
@@ -35,13 +36,13 @@ router.get('/policies', async (req: Request, res: Response): Promise<void> => {
     const docModel = (prisma as any).employeeDocument;
 
     let docs;
-    if (role === UserRole.ADMIN || role === UserRole.HR) {
+    if (isHr) {
       docs = await docModel.findMany({
         where: { category: 'POLICY' },
         orderBy: { createdAt: 'desc' },
         select,
       });
-    } else if (role === UserRole.MANAGER) {
+    } else if (isManager) {
       docs = await docModel.findMany({
         where: {
           category: 'POLICY',

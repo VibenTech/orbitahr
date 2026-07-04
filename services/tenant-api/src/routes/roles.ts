@@ -214,7 +214,6 @@ router.post('/', authenticateToken, requirePermission('roles:manage'), async (re
     // Guardrail Check: Privilege Escalation
     const actor = {
       userId: req.user!.userId,
-      role: req.user!.role,
       isSuperAdmin: req.user!.isSuperAdmin ?? false,
       permissions: req.user!.permissions ?? [],
     };
@@ -386,7 +385,6 @@ router.put('/:id/permissions', authenticateToken, requirePermission('roles:manag
     // Guardrail Check: Privilege Escalation
     const actor = {
       userId: req.user!.userId,
-      role: req.user!.role,
       isSuperAdmin: req.user!.isSuperAdmin ?? false,
       permissions: req.user!.permissions ?? [],
     };

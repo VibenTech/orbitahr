@@ -4,7 +4,6 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config/server';
 import { UserRole, type JWTPayload } from '../types';
 import { getDb } from '../utils/getDb';
-import { hasCompatPermission } from '../permissions/permissionCompat';
 import { resolveScope, isUserInScope } from '../utils/accessScope';
 
 // Extend Express Request to carry permissions
@@ -62,7 +61,7 @@ function isJwtPayloadShape(raw: unknown): raw is JWTPayload {
   if (typeof o.userId !== 'string' || o.userId.trim() === '') return false;
   if (typeof o.email !== 'string' || o.email.trim() === '') return false;
   if (typeof o.tenantSlug !== 'string' || o.tenantSlug.trim() === '') return false;
-  if (typeof o.role !== 'string' || !Object.values(UserRole).includes(o.role as UserRole)) return false;
+  if (o.role !== undefined && (typeof o.role !== 'string' || !Object.values(UserRole).includes(o.role as UserRole))) return false;
   return true;
 }
 
@@ -153,7 +152,7 @@ export const authenticateToken = async (
     ) ?? [];
     const positionPerms = Array.from(new Set([...positionDirectPerms, ...positionGroupPerms]));
     const rolePerms = user.roleRef?.permissions.map((rp) => rp.permission.key) ?? [];
-    const fallbackPerms = !user.roleId ? (FALLBACK_ROLE_PERMISSIONS[user.role as UserRole] ?? []) : [];
+    const fallbackPerms: string[] = [];
 
     const now = new Date();
     const directUserPerms = user.userPermissions
@@ -166,7 +165,7 @@ export const authenticateToken = async (
     req.user = {
       userId: user.id,
       email: user.email,
-      role: user.role,
+      role: user.roleRef?.name || '',
       roleId: user.roleId ?? user.roleRef?.id ?? '',
       departmentId: user.departmentId,
       permissions: allPermissions,
@@ -185,40 +184,7 @@ export const authenticateToken = async (
   }
 };
 
-/**
- * @deprecated Use requirePermission or requireScopeAccess instead. Keep until Phase 8.
- */
-export const requireRole = (allowedRoles: UserRole[]) =>
-  (req: Request, res: Response, next: NextFunction): void => {
-    if (!req.user) {
-      res.status(401).json({ success: false, message: 'Authentication required' });
-      return;
-    }
-    if (!allowedRoles.includes(req.user.role)) {
-      res.status(403).json({ success: false, message: 'Insufficient permissions' });
-      return;
-    }
-    next();
-  };
 
-/** @deprecated Use requirePermission instead. Keep until Phase 8. */
-export const requireAdmin = requireRole([UserRole.ADMIN]);
-/** @deprecated Use requirePermission instead. Keep until Phase 8. */
-export const requireHR = requireRole([UserRole.ADMIN, UserRole.HR]);
-/** @deprecated Use requirePermission instead. Keep until Phase 8. */
-export const requireManager = requireRole([UserRole.ADMIN, UserRole.MANAGER]);
-/** @deprecated Use requirePermission instead. Keep until Phase 8. */
-export const requireManagerOrAdmin = requireRole([UserRole.ADMIN, UserRole.MANAGER]);
-/** @deprecated Use requirePermission instead. Keep until Phase 8. HR, Manager, or Admin — attendance dashboards and org/team stats. */
-export const requireAttendanceOverview = requireRole([
-  UserRole.ADMIN,
-  UserRole.HR,
-  UserRole.MANAGER,
-]);
-/** @deprecated Use requirePermission instead. Keep until Phase 8. */
-export const requireAnyRole = requireRole([UserRole.ADMIN, UserRole.MANAGER, UserRole.HR, UserRole.EMPLOYEE]);
-/** @deprecated Use requirePermission instead. Keep until Phase 8. */
-export const requireEmployee = requireAnyRole;
 
 export const requirePermission = (permission: string) =>
   (req: Request, res: Response, next: NextFunction): void => {
@@ -226,11 +192,29 @@ export const requirePermission = (permission: string) =>
       res.status(401).json({ success: false, message: 'Authentication required' });
       return;
     }
-    if (req.user.role === UserRole.ADMIN || req.user.isSuperAdmin) {
+    if (req.user.isSuperAdmin) {
       next();
       return;
     }
-    if (!hasCompatPermission(req.userPermissions || [], permission)) {
+    if (!req.userPermissions?.includes(permission)) {
+      res.status(403).json({ success: false, message: 'Insufficient permissions' });
+      return;
+    }
+    next();
+  };
+
+export const requireAnyPermission = (permissions: string[]) =>
+  (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Authentication required' });
+      return;
+    }
+    if (req.user.isSuperAdmin) {
+      next();
+      return;
+    }
+    const hasAny = permissions.some((p) => req.userPermissions?.includes(p));
+    if (!hasAny) {
       res.status(403).json({ success: false, message: 'Insufficient permissions' });
       return;
     }
@@ -253,7 +237,7 @@ export const requireDepartmentAccess = async (
     return;
   }
 
-  if (req.user.role === UserRole.ADMIN || req.user.role === UserRole.HR) { next(); return; }
+  if (req.user.isSuperAdmin || req.user.permissions.includes('settings:edit')) { next(); return; }
 
   const rawDept =
     req.params['departmentId'] ??
@@ -287,19 +271,19 @@ export const requireSelfOrManagerAccess = async (
   }
 
   const targetUserId = (req.params['userId'] ?? req.params['id']) as string | undefined;
-  if (!targetUserId || req.user.userId === targetUserId || req.user.role === UserRole.ADMIN) {
+  if (!targetUserId || req.user.userId === targetUserId || req.user.isSuperAdmin) {
     next(); return;
   }
 
   const db = getDb(req);
 
-  if (req.user.role === UserRole.HR) {
-    // HR can access all users in this tenant
+  if (req.user.permissions.includes('employees:view_details')) {
+    // HR/Admins with employees:view_details can access all users in this tenant
     const exists = await db.user.findUnique({ where: { id: targetUserId }, select: { id: true } });
     if (exists) { next(); return; }
   }
 
-  if (req.user.role === UserRole.MANAGER) {
+  if (req.user.permissions.includes('team:view')) {
     const targetUser = await db.user.findUnique({
       where: { id: targetUserId },
       select: { managerId: true },
@@ -322,7 +306,7 @@ export const requireScopeAccess = (module: string, action: string) => {
       return;
     }
 
-    if (req.user.role === UserRole.ADMIN || req.user.isSuperAdmin) {
+    if (req.user.isSuperAdmin) {
       next();
       return;
     }
@@ -392,7 +376,7 @@ export const requireScopeDepartmentAccess = (module: string, action: string) => 
       return;
     }
 
-    if (req.user.role === UserRole.ADMIN || req.user.isSuperAdmin) {
+    if (req.user.isSuperAdmin) {
       next();
       return;
     }

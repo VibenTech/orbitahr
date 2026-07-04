@@ -2,7 +2,7 @@
 
 import { Router } from 'express';
 import { query } from 'express-validator';
-import { authenticateToken, requireAdmin, requireHR, requireManagerOrAdmin, requirePermission } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import * as assetController from '../controllers/assetController';
 import { looseLimiter } from '../middleware/rateLimiting';
 import { validateRequest } from '../middleware/validation';

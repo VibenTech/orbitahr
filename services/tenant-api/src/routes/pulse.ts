@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { body, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { publicServerErrorMessage } from '../utils/publicError';
@@ -77,7 +77,7 @@ router.post(
 
 router.post(
   '/surveys',
-  requireHR as any,
+  requirePermission('employees:edit') as any,
   [
     body('title').notEmpty().isString().isLength({ max: 200 }),
     body('prompt').optional().isString().isLength({ max: 2000 }),
@@ -105,7 +105,7 @@ router.post(
 
 router.get(
   '/stats',
-  requireHR as any,
+  requirePermission('employees:edit') as any,
   [query('surveyId').optional().isString(), validateRequest],
   async (req: Request, res: Response): Promise<void> => {
     try {

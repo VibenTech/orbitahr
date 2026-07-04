@@ -70,7 +70,8 @@ export class LeaveService {
           id: data.userId,
         },
         include: {
-          manager: true
+          manager: true,
+          roleRef: true,
         }
       });
 
@@ -82,7 +83,7 @@ export class LeaveService {
       }
 
       // Enforce: admin cannot have leave requests
-      if (user.role === 'ADMIN') {
+      if (user.roleRef?.isSuperAdmin) {
         return {
           success: false,
           message: 'Admins do not need to apply for leave'
@@ -193,7 +194,7 @@ export class LeaveService {
             .catch(() => {});
         } else if (firstStage === 'HR' || firstStage === 'ADMIN') {
           const approvers = await db.user.findMany({
-            where: { role: firstStage as any, isActive: true },
+            where: { roleRef: { name: firstStage }, isActive: true },
             select: { id: true },
           });
           for (const a of approvers) {

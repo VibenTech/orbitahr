@@ -45,7 +45,7 @@ const POS_INCLUDE = {
 export class PositionService {
   async createPosition(
     data: CreatePositionData,
-    actor: { userId: string; role: string; isSuperAdmin: boolean; permissions: string[] },
+    actor: { userId: string; role?: string; isSuperAdmin: boolean; permissions: string[] },
     db: PrismaClient
   ): Promise<ApiResponse<unknown>> {
     // Guardrail Check: Privilege Escalation
@@ -144,7 +144,7 @@ export class PositionService {
   async updatePosition(
     positionId: string,
     data: UpdatePositionData,
-    actor: { userId: string; role: string; isSuperAdmin: boolean; permissions: string[] },
+    actor: { userId: string; role?: string; isSuperAdmin: boolean; permissions: string[] },
     db: PrismaClient
   ): Promise<ApiResponse<unknown>> {
     // Guardrail Check: Privilege Escalation
@@ -239,7 +239,7 @@ export class PositionService {
 
   async deletePosition(
     positionId: string,
-    actor: { userId: string; role: string; isSuperAdmin: boolean },
+    actor: { userId: string; role?: string; isSuperAdmin: boolean },
     db: PrismaClient
   ): Promise<ApiResponse<null>> {
     const existing = await db.position.findUnique({

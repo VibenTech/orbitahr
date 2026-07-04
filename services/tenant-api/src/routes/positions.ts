@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { body, param } from 'express-validator';
 import { PositionController } from '../controllers/positionController';
-import { authenticateToken, requireAdmin } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 
 const router = Router();
@@ -49,12 +49,12 @@ router.get('/', authenticateToken, positionController.getPositions);
 router.get('/:id', authenticateToken, validatePositionId, positionController.getPositionById);
 
 
-router.post('/', authenticateToken, requireAdmin, validateCreatePosition, positionController.createPosition);
+router.post('/', authenticateToken, requirePermission('roles:manage'), validateCreatePosition, positionController.createPosition);
 
 
-router.put('/:id', authenticateToken, requireAdmin, validatePositionId, validateUpdatePosition, positionController.updatePosition);
+router.put('/:id', authenticateToken, requirePermission('roles:manage'), validatePositionId, validateUpdatePosition, positionController.updatePosition);
 
 
-router.delete('/:id', authenticateToken, requireAdmin, validatePositionId, positionController.deletePosition);
+router.delete('/:id', authenticateToken, requirePermission('roles:manage'), validatePositionId, positionController.deletePosition);
 
 export default router;

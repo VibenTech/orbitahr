@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { SettingsController } from '../controllers/settingsController';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { body, param, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 
@@ -50,15 +50,15 @@ const validateDepartmentId = [
 router.get('/', authenticateToken, settingsController.getDepartments);
 
 
-router.post('/', authenticateToken, requireHR, validateCreateDepartment, settingsController.createDepartment);
+router.post('/', authenticateToken, requirePermission('settings:edit'), validateCreateDepartment, settingsController.createDepartment);
 
 
 router.get('/:id', authenticateToken, validateDepartmentId, settingsController.getDepartmentById);
 
 
-router.put('/:id', authenticateToken, requireHR, validateDepartmentId, validateUpdateDepartment, settingsController.updateDepartment);
+router.put('/:id', authenticateToken, requirePermission('settings:edit'), validateDepartmentId, validateUpdateDepartment, settingsController.updateDepartment);
 
 
-router.delete('/:id', authenticateToken, requireHR, validateDepartmentId, settingsController.deleteDepartment);
+router.delete('/:id', authenticateToken, requirePermission('settings:edit'), validateDepartmentId, settingsController.deleteDepartment);
 
 export default router;

@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { body, param, query } from 'express-validator';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 import { getDb } from '../utils/getDb';
+import { hasPermission } from '../utils/hasPermission';
 import { successResponse, errorResponse } from '../utils/response';
 import { BenefitService } from '../services/benefitService';
 
@@ -35,7 +36,7 @@ router.get('/plans/me', async (req: Request, res: Response): Promise<void> => {
 // ── Create plan (HR/ADMIN only)
 router.post(
   '/plans',
-  requireHR as any,
+  requirePermission('employees:edit') as any,
   body('name').notEmpty().trim(),
   body('type').isIn([
     'HEALTH',
@@ -63,7 +64,7 @@ router.post(
 // ── Update plan (HR/ADMIN only)
 router.patch(
   '/plans/:id',
-  requireHR as any,
+  requirePermission('employees:edit') as any,
   param('id').notEmpty(),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
@@ -79,7 +80,7 @@ router.patch(
 // ── Delete plan (HR/ADMIN only)
 router.delete(
   '/plans/:id',
-  requireHR as any,
+  requirePermission('employees:edit') as any,
   param('id').notEmpty(),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
@@ -110,8 +111,8 @@ router.post(
         endDate,
         metadata,
       } = req.body;
-      const role = req.user!.role;
-      const userId = (role === 'ADMIN' || role === 'HR') && bodyUserId ? bodyUserId : req.user!.userId;
+      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'employees:edit');
+      const userId = isHr && bodyUserId ? bodyUserId : req.user!.userId;
       const start = startDate ? new Date(startDate) : undefined;
       const end = endDate ? new Date(endDate) : undefined;
 
@@ -136,8 +137,7 @@ router.post(
 // ── List enrollments (HR/ADMIN: all; others: own only)
 router.get('/enrollments', async (req: Request, res: Response): Promise<void> => {
   try {
-    const role = req.user!.role;
-    const isHrAdmin = role === 'ADMIN' || role === 'HR';
+    const isHrAdmin = req.user!.isSuperAdmin || hasPermission(req.user!, 'employees:edit');
     const userId = isHrAdmin ? (req.query['userId'] as string | undefined) : req.user!.userId;
     const r = await svc.listEnrollments(userId, getDb(req));
     res.json(successResponse(r.data, r.message));
@@ -158,7 +158,7 @@ router.get('/open-enrollment', async (req: Request, res: Response): Promise<void
 
 router.post(
   '/open-enrollment',
-  requireHR as any,
+  requirePermission('employees:edit') as any,
   body('name').notEmpty().trim(),
   body('startDate').isISO8601(),
   body('endDate').isISO8601(),
@@ -182,7 +182,7 @@ router.post(
 );
 
 // ── COBRA continuation records (HR/ADMIN only)
-router.get('/cobra', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.get('/cobra', requirePermission('employees:edit') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const r = await svc.listCobraRecords(getDb(req));
     res.json(successResponse(r.data, r.message));
@@ -193,7 +193,7 @@ router.get('/cobra', requireHR as any, async (req: Request, res: Response): Prom
 
 router.patch(
   '/cobra/:id',
-  requireHR as any,
+  requirePermission('employees:edit') as any,
   param('id').notEmpty(),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
@@ -215,7 +215,7 @@ router.patch(
 );
 
 // ── ACA compliance reporting (HR/ADMIN only)
-router.get('/aca', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.get('/aca', requirePermission('employees:edit') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const r = await svc.listAcaReports(getDb(req));
     res.json(successResponse(r.data, r.message));
@@ -226,7 +226,7 @@ router.get('/aca', requireHR as any, async (req: Request, res: Response): Promis
 
 router.post(
   '/aca/generate',
-  requireHR as any,
+  requirePermission('employees:edit') as any,
   body('year').isInt({ min: 2020, max: 2100 }),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
@@ -240,7 +240,7 @@ router.post(
 );
 
 // ── Carrier Integrations (HR/ADMIN only)
-router.get('/carriers', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.get('/carriers', requirePermission('employees:edit') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const r = await svc.listCarrierIntegrations(getDb(req));
     res.json(successResponse(r.data, r.message));
@@ -251,7 +251,7 @@ router.get('/carriers', requireHR as any, async (req: Request, res: Response): P
 
 router.post(
   '/carriers',
-  requireHR as any,
+  requirePermission('employees:edit') as any,
   body('carrierName').notEmpty().trim(),
   body('planType').isIn([
     'HEALTH',
@@ -279,7 +279,7 @@ router.post(
 
 router.post(
   '/carriers/:id/sync',
-  requireHR as any,
+  requirePermission('employees:edit') as any,
   param('id').notEmpty(),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
@@ -293,7 +293,7 @@ router.post(
 );
 
 // ── Cost Analysis Analytics (HR/ADMIN only)
-router.get('/analytics/cost', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.get('/analytics/cost', requirePermission('employees:edit') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const r = await svc.getCostAnalytics(getDb(req));
     res.json(successResponse(r.data, r.message));

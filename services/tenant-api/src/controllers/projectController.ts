@@ -64,7 +64,6 @@ export class ProjectController {
     try {
       const page = parseInt(req.query['page'] as string) || 1;
       const limit = parseInt(req.query['limit'] as string) || 20;
-      const role = req.user!.role;
       const filters = {
         search: typeof req.query['search'] === 'string' ? req.query['search'] : undefined,
         status: typeof req.query['status'] === 'string' ? req.query['status'] : undefined,

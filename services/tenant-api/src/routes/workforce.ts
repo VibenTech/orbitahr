@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { body, param, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { hasPermission } from '../utils/hasPermission';
 import { workforceService } from '../services/workforceService';
 
 const router = Router();
@@ -18,13 +19,12 @@ function uid(req: Request) {
 }
 
 function isHrOrSelf(req: Request, targetUserId: string): boolean {
-  const role = req.user?.role;
-  return role === 'ADMIN' || role === 'HR' || uid(req) === targetUserId;
+  return req.user!.isSuperAdmin || hasPermission(req.user!, 'employees:view_details') || uid(req) === targetUserId;
 }
 
 // ── 1. Org Analytics & ONA ──────────────────────────────────────────────────
 
-router.get('/analytics', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.get('/analytics', requirePermission('employees:view_details') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const result = await workforceService.getOrgAnalytics(db(req));
     res.json(result);
@@ -36,7 +36,7 @@ router.get('/analytics', requireHR as any, async (req: Request, res: Response): 
   }
 });
 
-router.get('/ona', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.get('/ona', requirePermission('employees:view_details') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const result = await workforceService.getCollaborationONA(db(req));
     res.json(result);
@@ -50,7 +50,7 @@ router.get('/ona', requireHR as any, async (req: Request, res: Response): Promis
 
 // ── 2. Scenario Sandbox Planner ──────────────────────────────────────────────
 
-router.get('/scenarios', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.get('/scenarios', requirePermission('employees:view_details') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const result = await workforceService.listScenarios(db(req));
     res.json(result);
@@ -62,7 +62,7 @@ router.get('/scenarios', requireHR as any, async (req: Request, res: Response): 
   }
 });
 
-router.get('/scenarios/:id', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.get('/scenarios/:id', requirePermission('employees:view_details') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
     const result = await workforceService.getScenario(id, db(req));
@@ -81,7 +81,7 @@ router.get('/scenarios/:id', requireHR as any, async (req: Request, res: Respons
 
 router.post(
   '/scenarios',
-  requireHR as any,
+  requirePermission('employees:view_details') as any,
   [
     body('name').isString().trim().notEmpty(),
     body('description').optional().isString().trim(),
@@ -108,7 +108,7 @@ router.post(
 
 router.put(
   '/scenarios/:id',
-  requireHR as any,
+  requirePermission('employees:view_details') as any,
   [
     body('name').optional().isString().trim().notEmpty(),
     body('description').optional().isString().trim(),
@@ -136,7 +136,7 @@ router.put(
   }
 );
 
-router.delete('/scenarios/:id', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.delete('/scenarios/:id', requirePermission('employees:view_details') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
     const result = await workforceService.deleteScenario(id, db(req));
@@ -149,7 +149,7 @@ router.delete('/scenarios/:id', requireHR as any, async (req: Request, res: Resp
   }
 });
 
-router.post('/scenarios/:id/apply', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.post('/scenarios/:id/apply', requirePermission('employees:view_details') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
     const result = await workforceService.applyScenario(id, db(req));
@@ -169,7 +169,7 @@ router.post('/scenarios/:id/apply', requireHR as any, async (req: Request, res: 
 // Scenario Departments
 router.post(
   '/scenarios/:id/departments',
-  requireHR as any,
+  requirePermission('employees:view_details') as any,
   [
     body('name').isString().trim().notEmpty(),
     body('description').optional().isString().trim(),
@@ -200,7 +200,7 @@ router.post(
 
 router.put(
   '/scenarios/:id/departments/:deptId',
-  requireHR as any,
+  requirePermission('employees:view_details') as any,
   [
     body('name').optional().isString().trim().notEmpty(),
     body('description').optional().isString().trim(),
@@ -228,7 +228,7 @@ router.put(
   }
 );
 
-router.delete('/scenarios/:id/departments/:deptId', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.delete('/scenarios/:id/departments/:deptId', requirePermission('employees:view_details') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const deptId = req.params.deptId as string;
     const result = await workforceService.deleteScenarioDepartment(deptId, db(req));
@@ -244,7 +244,7 @@ router.delete('/scenarios/:id/departments/:deptId', requireHR as any, async (req
 // Scenario Positions
 router.post(
   '/scenarios/:id/positions',
-  requireHR as any,
+  requirePermission('employees:view_details') as any,
   [
     body('title').isString().trim().notEmpty(),
     body('description').optional().isString().trim(),
@@ -279,7 +279,7 @@ router.post(
 
 router.put(
   '/scenarios/:id/positions/:posId',
-  requireHR as any,
+  requirePermission('employees:view_details') as any,
   [
     body('title').optional().isString().trim().notEmpty(),
     body('description').optional().isString().trim(),
@@ -309,7 +309,7 @@ router.put(
   }
 );
 
-router.delete('/scenarios/:id/positions/:posId', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.delete('/scenarios/:id/positions/:posId', requirePermission('employees:view_details') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const posId = req.params.posId as string;
     const result = await workforceService.deleteScenarioPosition(posId, db(req));
@@ -324,7 +324,7 @@ router.delete('/scenarios/:id/positions/:posId', requireHR as any, async (req: R
 
 // ── 3. Budgets ──────────────────────────────────────────────────────────────
 
-router.get('/budgets', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.get('/budgets', requirePermission('employees:view_details') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const result = await workforceService.listBudgets(db(req));
     res.json(result);
@@ -338,7 +338,7 @@ router.get('/budgets', requireHR as any, async (req: Request, res: Response): Pr
 
 router.post(
   '/budgets',
-  requireHR as any,
+  requirePermission('employees:view_details') as any,
   [
     body('departmentId').isUUID(),
     body('fiscalYear').isString().trim().notEmpty(),
@@ -369,7 +369,7 @@ router.post(
   }
 );
 
-router.delete('/budgets/:id', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.delete('/budgets/:id', requirePermission('employees:view_details') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
     const result = await workforceService.deleteDepartmentBudget(id, db(req));
@@ -414,7 +414,7 @@ router.get('/headcounts', async (req: Request, res: Response): Promise<void> => 
 
 router.post(
   '/headcounts',
-  requireHR as any,
+  requirePermission('employees:view_details') as any,
   [
     body('departmentId').isUUID(),
     body('title').isString().trim().notEmpty(),
@@ -447,7 +447,7 @@ router.post(
 
 router.put(
   '/headcounts/:id',
-  requireHR as any,
+  requirePermission('employees:view_details') as any,
   [
     body('title').optional().isString().trim().notEmpty(),
     body('salary').optional().isNumeric(),
@@ -479,7 +479,7 @@ router.put(
   }
 );
 
-router.delete('/headcounts/:id', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.delete('/headcounts/:id', requirePermission('employees:view_details') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
     const result = await workforceService.deleteHeadcountRequest(id, db(req));
@@ -508,7 +508,7 @@ router.get('/skills', async (req: Request, res: Response): Promise<void> => {
 
 router.post(
   '/skills',
-  requireHR as any,
+  requirePermission('employees:view_details') as any,
   [
     body('name').isString().trim().notEmpty(),
     body('category').isString().trim().notEmpty(),
@@ -539,7 +539,7 @@ router.post(
 
 router.put(
   '/skills/:id',
-  requireHR as any,
+  requirePermission('employees:view_details') as any,
   [
     body('name').optional().isString().trim().notEmpty(),
     body('category').optional().isString().trim().notEmpty(),
@@ -565,7 +565,7 @@ router.put(
   }
 );
 
-router.delete('/skills/:id', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.delete('/skills/:id', requirePermission('employees:view_details') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
     const result = await workforceService.deleteSkill(id, db(req));
@@ -666,7 +666,7 @@ router.get('/skills/position/:positionId', async (req: Request, res: Response): 
 
 router.post(
   '/skills/position/:positionId',
-  requireHR as any,
+  requirePermission('employees:view_details') as any,
   [
     body('skillId').isUUID(),
     body('minLevel').isInt({ min: 1, max: 5 }),
@@ -690,7 +690,7 @@ router.post(
   }
 );
 
-router.delete('/skills/position/:positionId/:skillId', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.delete('/skills/position/:positionId/:skillId', requirePermission('employees:view_details') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const positionId = req.params.positionId as string;
     const skillId = req.params.skillId as string;

@@ -134,7 +134,7 @@ export const getStats = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
     const user = req.user!;
-    const departmentId = !hasPermission(req.user!, 'assets:view') && req.user!.role === 'MANAGER' ? (req.user!.departmentId ?? undefined) : undefined;
+    const departmentId = !hasPermission(req.user!, 'assets:view') && hasPermission(req.user!, 'team:view') ? (req.user!.departmentId ?? undefined) : undefined;
     const stats = await assetService.getAssetStats(db, departmentId);
     res.json({ success: true, data: stats });
   } catch (err) {

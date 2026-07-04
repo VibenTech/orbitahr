@@ -3,14 +3,15 @@ import type { CreateLeaveTypeData, LeaveTypeFilters, UpdateLeaveTypeData } from 
 import { LeaveTypeService } from '../services/leaveTypeService';
 import { getDb } from '../utils/getDb';
 import { errorResponse, successResponse } from '../utils/response';
+import { hasPermission } from '../utils/hasPermission';
 
 const leaveTypeService = new LeaveTypeService();
 
 export class LeaveTypeController {
   createLeaveType = async (req: Request, res: Response): Promise<void> => {
     try {
-      const userRole = req.user?.role;
-      if (userRole !== 'ADMIN' && userRole !== 'HR') {
+      const isHr = req.user?.isSuperAdmin || hasPermission(req.user!, 'settings:edit');
+      if (!isHr) {
         res.status(403).json(errorResponse('Access denied. Only admin and HR can manage leave types.'));
         return;
       }
@@ -35,8 +36,8 @@ export class LeaveTypeController {
 
   getLeaveTypes = async (req: Request, res: Response): Promise<void> => {
     try {
-      const userRole = req.user?.role;
-      if (userRole !== 'ADMIN' && userRole !== 'HR') {
+      const isHr = req.user?.isSuperAdmin || hasPermission(req.user!, 'settings:edit');
+      if (!isHr) {
         res.status(403).json(errorResponse('Access denied. Only admin and HR can view leave type management.'));
         return;
       }
@@ -57,8 +58,8 @@ export class LeaveTypeController {
 
   getLeaveTypeById = async (req: Request, res: Response): Promise<void> => {
     try {
-      const userRole = req.user?.role;
-      if (userRole !== 'ADMIN' && userRole !== 'HR') {
+      const isHr = req.user?.isSuperAdmin || hasPermission(req.user!, 'settings:edit');
+      if (!isHr) {
         res.status(403).json(errorResponse('Access denied. Only admin and HR can view leave type details.'));
         return;
       }
@@ -74,8 +75,8 @@ export class LeaveTypeController {
 
   updateLeaveType = async (req: Request, res: Response): Promise<void> => {
     try {
-      const userRole = req.user?.role;
-      if (userRole !== 'ADMIN' && userRole !== 'HR') {
+      const isHr = req.user?.isSuperAdmin || hasPermission(req.user!, 'settings:edit');
+      if (!isHr) {
         res.status(403).json(errorResponse('Access denied. Only admin and HR can update leave types.'));
         return;
       }
@@ -100,8 +101,7 @@ export class LeaveTypeController {
 
   deleteLeaveType = async (req: Request, res: Response): Promise<void> => {
     try {
-      const userRole = req.user?.role;
-      if (userRole !== 'ADMIN') {
+      if (!req.user?.isSuperAdmin) {
         res.status(403).json(errorResponse('Access denied. Only admin can delete leave types.'));
         return;
       }
@@ -117,8 +117,8 @@ export class LeaveTypeController {
 
   getLeaveTypeUsageStats = async (req: Request, res: Response): Promise<void> => {
     try {
-      const userRole = req.user?.role;
-      if (userRole !== 'ADMIN' && userRole !== 'HR') {
+      const isHr = req.user?.isSuperAdmin || hasPermission(req.user!, 'settings:edit');
+      if (!isHr) {
         res.status(403).json(errorResponse('Access denied. Only admin and HR can view leave type usage stats.'));
         return;
       }
