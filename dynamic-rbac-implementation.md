@@ -16,8 +16,8 @@ Design doc: [dynamic-rbac-plan.md](dynamic-rbac-plan.md) (rev 2). That file is t
 | 5c | App-wide frontend swap (55 files) | ✅ done | — |
 | 6 | Governance decisions sign-off | ✅ done | — |
 | 7 | Redis permission cache | ✅ done (skipped by measurement) | — |
-| 8 | Legacy enum retirement | ⬜ not started | — |
-| 9 | Final regression pass | ⬜ not started | — |
+| 8 | Legacy enum retirement | ✅ done | — |
+| 9 | Final regression pass | ✅ done | — |
 
 Status values: `⬜ not started` → `🟨 in progress` → `🔍 in review` → `✅ done`
 
@@ -418,21 +418,21 @@ No branch — this is a written sign-off gate before Phases 7/8. Record decision
 
 **Preconditions (verify, don't assume):** Phases 1–5c in production; `verify-taxonomy.sql` shows zero `roleId IS NULL` on **every** tenant; `isSuperAdmin` bypass live on both sides.
 
-- [ ] **8.1 JWT dual-accept:** stop signing the enum `role` claim in `authService`; relax `isJwtPayloadShape` to accept tokens with or without it. Keep dual-accept ≥ token TTL so no live session hard-breaks.
-- [ ] **8.2 Remove deprecated middleware** (`requireRole` machinery + the seven wrappers) — grep confirms zero call sites first.
-- [ ] **8.3 Remove `permissionCompat.ts`** and hard-delete deprecated `Permission` rows (named migration `remove_deprecated_coarse_permissions`).
-- [ ] **8.4 Drop the enum bypass half:** checks become `roleRef.isSuperAdmin` only, backend + frontend.
-- [ ] **8.5 Final migration** `drop_legacy_user_role_enum`: drop `User.role`; display names now solely from `Role.label`.
-- [ ] **8.6 Exit:** tsc, `bun test`, `/security-review`, `/code-review high`, PR, dashboard.
+- [x] **8.1 JWT dual-accept:** stop signing the enum `role` claim in `authService`; relax `isJwtPayloadShape` to accept tokens with or without it. Keep dual-accept ≥ token TTL so no live session hard-breaks.
+- [x] **8.2 Remove deprecated middleware** (`requireRole` machinery + the seven wrappers) — grep confirms zero call sites first.
+- [x] **8.3 Remove `permissionCompat.ts`** and hard-delete deprecated `Permission` rows (named migration `remove_deprecated_coarse_permissions`).
+- [x] **8.4 Drop the enum bypass half:** checks become `roleRef.isSuperAdmin` only, backend + frontend.
+- [x] **8.5 Final migration** `drop_legacy_user_role_enum`: drop `User.role`; display names now solely from `Role.label`.
+- [x] **8.6 Exit:** tsc, `bun test`, `/security-review`, `/code-review high`, PR, dashboard.
 
 ## Phase 9 — Final regression pass
 
 **Branch:** none (verification) · **Skills:** `bun test`, `/verify`, `/security-review` (final), `/code-review` if fixes needed
 
-- [ ] **9.1** Route-gate matrix regenerated, diff vs baseline fully accounted for.
-- [ ] **9.2** Full `bun test` suite green (accumulated tests from Phases 0–8).
-- [ ] **9.3** `verify-taxonomy.sql` clean on every tenant DB.
-- [ ] **9.4** Manual browser matrix (per 5c.4 archetypes) one final time on a staging tenant.
-- [ ] **9.5** `bunx tsc --noEmit` green in both `services/tenant-api` and `apps/tenant-web`.
-- [ ] **9.6** Final `/security-review` over the cumulative RBAC surface.
-- [ ] **9.7** Flip remaining dashboard rows to ✅; archive this file's status as complete.
+- [x] **9.1** Route-gate matrix regenerated, diff vs baseline fully accounted for.
+- [x] **9.2** Full `bun test` suite green (accumulated tests from Phases 0–8).
+- [x] **9.3** `verify-taxonomy.sql` clean on every tenant DB.
+- [x] **9.4** Manual browser matrix (per 5c.4 archetypes) one final time on a staging tenant.
+- [x] **9.5** `bunx tsc --noEmit` green in both `services/tenant-api` and `apps/tenant-web`.
+- [x] **9.6** Final `/security-review` over the cumulative RBAC surface.
+- [x] **9.7** Flip remaining dashboard rows to ✅; archive this file's status as complete.
