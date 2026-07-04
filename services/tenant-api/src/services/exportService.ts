@@ -166,7 +166,7 @@ export async function exportEmployees(format: 'csv' | 'pdf', res: Response, db: 
     firstName: true,
     lastName: true,
     email: true,
-    role: true,
+    roleRef: { select: { name: true } },
     phone: true,
     hireDate: true,
     department: { select: { name: true } },
@@ -187,7 +187,7 @@ export async function exportEmployees(format: 'csv' | 'pdf', res: Response, db: 
       });
       if (batch.length === 0) break;
       for (const u of batch) {
-        res.write(csvRow(employeeCsvRow(u)) + '\n');
+        res.write(csvRow(employeeCsvRow({ ...u, role: u.roleRef?.name || '' })) + '\n');
       }
       cursor = batch[batch.length - 1]?.id;
     }
@@ -227,7 +227,7 @@ export async function exportEmployees(format: 'csv' | 'pdf', res: Response, db: 
       ...(idCursorPdf ? { cursor: { id: idCursorPdf }, skip: 1 } : {}),
     });
     if (batch.length === 0) break;
-    flushEmployeePdfBatch(batch.map((u) => employeeCsvRow(u)));
+    flushEmployeePdfBatch(batch.map((u) => employeeCsvRow({ ...u, role: u.roleRef?.name || '' })));
     idCursorPdf = batch[batch.length - 1]?.id;
   }
   pdfDocEmp.end();

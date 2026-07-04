@@ -95,7 +95,7 @@ interface DeleteEmployeeActor {
 
 const USER_SELECT = {
   id: true, email: true, firstName: true, lastName: true,
-  role: true, avatar: true, avatarUrl: true, phone: true, address: true, city: true, country: true,
+  avatar: true, avatarUrl: true, phone: true, address: true, city: true, country: true,
   dateOfBirth: true, hireDate: true,
   probationEndDate: true, contractEndDate: true,
   isActive: true, departmentId: true, positionId: true, biometricId: true,

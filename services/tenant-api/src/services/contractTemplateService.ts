@@ -116,7 +116,7 @@ export async function generateContract(
       firstName: true,
       lastName: true,
       email: true,
-      role: true,
+      roleRef: { select: { name: true } },
       hireDate: true,
       basicSalary: true,
       department: { select: { name: true } },
@@ -138,7 +138,7 @@ export async function generateContract(
     position: employee.position?.title ?? '',
     department: employee.department?.name ?? '',
     salary: employee.basicSalary != null ? String(employee.basicSalary) : '',
-    role: employee.role ?? '',
+    role: employee.roleRef?.name ?? '',
     startDate,
     today,
   };

@@ -77,7 +77,7 @@ const PROJECT_INCLUDE = {
   createdBy: { select: { id: true, firstName: true, lastName: true, email: true } },
   users: {
     include: {
-      user: { select: { id: true, firstName: true, lastName: true, email: true, role: true } },
+      user: { select: { id: true, firstName: true, lastName: true, email: true, roleRef: { select: { name: true } } } },
     },
   },
   _count: { select: { tasks: true, users: true } },
@@ -94,8 +94,22 @@ function parsePriorities(raw: unknown): TaskPriorityConfig[] {
 }
 
 function enrichProject(p: any) {
+  const users = p.users?.map((pu: any) => {
+    if (pu.user) {
+      return {
+        ...pu,
+        user: {
+          ...pu.user,
+          role: pu.user.roleRef?.name || '',
+        },
+      };
+    }
+    return pu;
+  });
+
   return {
     ...p,
+    users,
     kanbanColumns: parseColumns(p.kanbanColumns),
     taskPriorities: parsePriorities(p.taskPriorities),
   };
@@ -202,7 +216,7 @@ export class ProjectService {
                 firstName: true, 
                 lastName: true, 
                 email: true, 
-                role: true,
+                roleRef: { select: { name: true } },
                 assignedTasks: {
                   where: {
                     task: {

@@ -20,8 +20,26 @@ export interface DepartmentFilters {
   isActive?: boolean;
 }
 
+function mapDepartment(dept: any) {
+  if (!dept) return dept;
+  const mapped = { ...dept };
+  if (mapped.manager) {
+    mapped.manager = {
+      ...mapped.manager,
+      role: mapped.manager.roleRef?.name || '',
+    };
+  }
+  if (mapped.users) {
+    mapped.users = mapped.users.map((u: any) => ({
+      ...u,
+      role: u.roleRef?.name || '',
+    }));
+  }
+  return mapped;
+}
+
 const DEPT_INCLUDE = {
-  manager: { select: { id: true, firstName: true, lastName: true, email: true, role: true } },
+  manager: { select: { id: true, firstName: true, lastName: true, email: true, roleRef: { select: { name: true } } } },
   _count: { select: { users: true } },
 } as const;
 
@@ -34,7 +52,7 @@ export class DepartmentService {
       data: { name: data.name, description: data.description, managerId: data.managerId, isActive: true },
       include: DEPT_INCLUDE as any,
     });
-    return { success: true, message: 'Department created successfully', data: department };
+    return { success: true, message: 'Department created successfully', data: mapDepartment(department) };
   }
 
   async getDepartments(
@@ -62,7 +80,7 @@ export class DepartmentService {
     return {
       success: true,
       message: 'Departments retrieved successfully',
-      data,
+      data: data.map(mapDepartment),
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }
@@ -72,11 +90,11 @@ export class DepartmentService {
       where: { id: departmentId },
       include: {
         ...DEPT_INCLUDE,
-        users: { select: { id: true, firstName: true, lastName: true, email: true, role: true, isActive: true } },
+        users: { select: { id: true, firstName: true, lastName: true, email: true, roleRef: { select: { name: true } }, isActive: true } },
       } as any,
     });
     if (!department) return { success: false, message: 'Department not found' };
-    return { success: true, message: 'Department retrieved successfully', data: department };
+    return { success: true, message: 'Department retrieved successfully', data: mapDepartment(department) };
   }
 
   async updateDepartment(departmentId: string, data: UpdateDepartmentData, db: PrismaClient): Promise<ApiResponse<unknown>> {
@@ -96,7 +114,7 @@ export class DepartmentService {
     };
 
     const updated = await db.department.update({ where: { id: departmentId }, data: updateData, include: DEPT_INCLUDE as any });
-    return { success: true, message: 'Department updated successfully', data: updated };
+    return { success: true, message: 'Department updated successfully', data: mapDepartment(updated) };
   }
 
   async deleteDepartment(departmentId: string, db: PrismaClient): Promise<ApiResponse<null>> {

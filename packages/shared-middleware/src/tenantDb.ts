@@ -73,6 +73,42 @@ function readTenantDatabaseUrl(secretsPath: string): string {
   throw new Error(`DATABASE_URL not found in secrets file: ${secretsPath}`);
 }
 
+async function ensureAdminPermissions(db: PrismaClient): Promise<void> {
+  try {
+    const rolesToCreate = [
+      { name: 'ADMIN', label: 'Admin', isSuperAdmin: true, isSystem: true },
+      { name: 'HR', label: 'HR', isSuperAdmin: false, isSystem: true },
+      { name: 'MANAGER', label: 'Manager', isSuperAdmin: false, isSystem: true },
+      { name: 'EMPLOYEE', label: 'Employee', isSuperAdmin: false, isSystem: true },
+      { name: 'GUEST', label: 'Guest', isSuperAdmin: false, isSystem: true },
+    ];
+
+    for (const r of rolesToCreate) {
+      await db.role.upsert({
+        where: { name: r.name },
+        update: { isSuperAdmin: r.isSuperAdmin, isSystem: r.isSystem },
+        create: { name: r.name, label: r.label, isSuperAdmin: r.isSuperAdmin, isSystem: r.isSystem },
+      });
+    }
+
+    const adminRole = await db.role.findUnique({ where: { name: 'ADMIN' } });
+    if (!adminRole) return;
+
+    const allPermissions = await db.permission.findMany({ select: { id: true } });
+    if (allPermissions.length > 0) {
+      await db.rolePermission.createMany({
+        data: allPermissions.map((p) => ({
+          roleId: adminRole.id,
+          permissionId: p.id,
+        })),
+        skipDuplicates: true,
+      });
+    }
+  } catch (error) {
+    console.error('[tenantDb] Failed to auto-provision ADMIN permissions:', error);
+  }
+}
+
 /**
  * Get or create a PrismaClient for a given tenant slug.
  * Clients are cached in-memory for the lifetime of the process.
@@ -95,6 +131,7 @@ export async function getTenantDb(
   });
 
   await client.$connect();
+  await ensureAdminPermissions(client);
   clientPool.set(slug, client);
   lruEvictIfNeeded();
   return client;

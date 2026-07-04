@@ -134,7 +134,7 @@ export class AuthService {
       where: { email },
       select: {
         id: true, email: true, password: true, firstName: true, lastName: true,
-        role: true, roleId: true, departmentId: true, positionId: true, avatar: true,
+        roleId: true, departmentId: true, positionId: true, avatar: true,
         avatarUrl: true, isActive: true, isOnboarded: true,
         position: {
           select: { permissions: { select: { permission: { select: { key: true } } } } },
@@ -142,6 +142,7 @@ export class AuthService {
         roleRef: {
           select: {
             id: true,
+            name: true,
             isSuperAdmin: true,
             permissions: { select: { permission: { select: { key: true } } } },
           },
@@ -174,7 +175,7 @@ export class AuthService {
 
     const { password: _, position, roleRef, ...userWithoutPassword } = user;
     return {
-      authResponse: { user: { ...userWithoutPassword, permissions, isSuperAdmin: roleRef?.isSuperAdmin ?? false }, token },
+      authResponse: { user: { ...userWithoutPassword, role: roleRef?.name || '', permissions, isSuperAdmin: roleRef?.isSuperAdmin ?? false }, token },
       rawRefreshToken,
     };
   }
@@ -227,7 +228,7 @@ export class AuthService {
 
     const user = await (db as any).user.create({
       data: {
-        email, password: hashedPassword, firstName, lastName, role,
+        email, password: hashedPassword, firstName, lastName,
         roleId: roleId || undefined,
         departmentId, managerId, positionId,
         salary: salary ?? undefined,
@@ -237,13 +238,14 @@ export class AuthService {
       },
       select: {
         id: true, email: true, firstName: true, lastName: true,
-        role: true, departmentId: true, positionId: true, avatar: true, avatarUrl: true,
+        roleRef: { select: { name: true } }, departmentId: true, positionId: true, avatar: true, avatarUrl: true,
       },
     });
 
     const token = this.generateToken({ userId: user.id, email: user.email, roleId, permissions, tenantSlug });
     const rawRefreshToken = await this.createRefreshToken(user.id, db);
-    return { authResponse: { user: { ...user, permissions, isSuperAdmin: roleRecord?.isSuperAdmin ?? false }, token }, rawRefreshToken };
+    const { roleRef, ...restUser } = user;
+    return { authResponse: { user: { ...restUser, role: roleRef?.name || '', permissions, isSuperAdmin: roleRecord?.isSuperAdmin ?? false }, token }, rawRefreshToken };
   }
 
   // ── Profile ────────────────────────────────────────────────────────────────
@@ -253,7 +255,7 @@ export class AuthService {
       where: { id: userId },
       select: {
         id: true, email: true, firstName: true, lastName: true,
-        role: true, roleId: true, avatar: true, avatarUrl: true, phone: true, address: true,
+        roleId: true, avatar: true, avatarUrl: true, phone: true, address: true,
         city: true, country: true,
         dateOfBirth: true, hireDate: true, isActive: true, isOnboarded: true,
         positionId: true, salary: true, employmentType: true, jobType: true, workingHours: true,
@@ -280,6 +282,7 @@ export class AuthService {
     const rolePerms = roleRef?.permissions.map((rp: any) => rp.permission.key) ?? [];
     return {
       ...rest,
+      role: roleRef?.name || '',
       position: position ? { id: position.id, title: position.title } : null,
       permissions: resolvePermissions(positionPerms, rolePerms),
       isSuperAdmin: roleRef?.isSuperAdmin ?? false,
@@ -293,12 +296,12 @@ export class AuthService {
       'bankAccountNumber', 'bankName', 'bankBranchCode',
     ];
     const safeData = Object.fromEntries(Object.entries(updateData).filter(([k]) => allowed.includes(k)));
-    return (db as any).user.update({
+    const user = await (db as any).user.update({
       where: { id: userId },
       data: safeData,
       select: {
         id: true, email: true, firstName: true, lastName: true,
-        role: true, avatar: true, avatarUrl: true, phone: true, address: true,
+        roleRef: { select: { name: true } }, avatar: true, avatarUrl: true, phone: true, address: true,
         city: true, country: true, dateOfBirth: true, positionId: true,
         emergencyContactName: true, emergencyContactPhone: true, emergencyContactRelation: true,
         bankAccountNumber: true, bankName: true, bankBranchCode: true,
@@ -306,6 +309,10 @@ export class AuthService {
         manager: { select: { id: true, firstName: true, lastName: true, email: true } },
       },
     });
+    return {
+      ...user,
+      role: user.roleRef?.name || '',
+    };
   }
 
   async getMyData(userId: string, db: PrismaClient) {
@@ -313,7 +320,7 @@ export class AuthService {
       (db as any).user.findUnique({
         where: { id: userId },
         select: {
-          id: true, email: true, firstName: true, lastName: true, role: true,
+          id: true, email: true, firstName: true, lastName: true, roleRef: { select: { name: true } },
           phone: true, address: true, city: true, country: true, dateOfBirth: true, hireDate: true,
           employmentType: true,
           emergencyContactName: true, emergencyContactPhone: true, emergencyContactRelation: true,
@@ -327,7 +334,8 @@ export class AuthService {
       db.payroll.findMany({ where: { userId }, select: { month: true, year: true, netSalary: true, status: true, payDate: true } }),
       (db as any).employeeDocument.findMany({ where: { userId }, select: { title: true, category: true, createdAt: true } }),
     ]);
-    return { profile: user, attendance, leaveRequests: leaves, payrolls, documents, exportedAt: new Date().toISOString() };
+    const profile = user ? { ...user, role: user.roleRef?.name || '' } : null;
+    return { profile, attendance, leaveRequests: leaves, payrolls, documents, exportedAt: new Date().toISOString() };
   }
 
   async eraseMyData(userId: string, db: PrismaClient) {
@@ -532,7 +540,7 @@ export class AuthService {
       const stored = await (tx as any).inviteToken.findUnique({
         where: { tokenHash },
         include: {
-          user: { select: { id: true, email: true, role: true, roleId: true, firstName: true, isActive: true } },
+          user: { select: { id: true, email: true, roleRef: { select: { name: true } }, roleId: true, firstName: true, isActive: true } },
         },
       });
       if (!stored?.user) {
@@ -550,12 +558,11 @@ export class AuthService {
           email: true,
           firstName: true,
           lastName: true,
-          role: true,
           roleId: true,
           avatar: true,
           avatarUrl: true,
           position: { select: { permissions: { select: { permission: { select: { key: true } } } } } },
-          roleRef: { select: { id: true, permissions: { select: { permission: { select: { key: true } } } } } },
+          roleRef: { select: { id: true, name: true, permissions: { select: { permission: { select: { key: true } } } } } },
         },
       });
 
@@ -572,7 +579,7 @@ export class AuthService {
       });
       const rawRefreshToken = await this.createRefreshToken(user.id, tx as PrismaClient);
       const { position, roleRef, ...rest } = user;
-      return { authResponse: { user: { ...rest, permissions }, token }, rawRefreshToken };
+      return { authResponse: { user: { ...rest, role: roleRef?.name || '', permissions }, token }, rawRefreshToken };
     });
   }
 
@@ -610,6 +617,7 @@ export class AuthService {
         throw new Error('A user with this email address already exists. Please log in and contact the project owner to add you directly.');
       }
 
+      const guestRole = await tx.role.findUnique({ where: { name: 'GUEST' } });
       const user = await (tx as any).user.create({
         data: {
           email: invite.email,
@@ -618,7 +626,7 @@ export class AuthService {
           lastName: lastName || '',
           phone,
           address,
-          role: UserRole.GUEST,
+          roleId: guestRole?.id || null,
           isActive: true,
           isOnboarded: true,
         },
@@ -627,7 +635,7 @@ export class AuthService {
           email: true,
           firstName: true,
           lastName: true,
-          role: true,
+          roleRef: { select: { name: true } },
           roleId: true,
           avatar: true,
           avatarUrl: true,
@@ -660,6 +668,7 @@ export class AuthService {
         authResponse: {
           user: {
             ...user,
+            role: user.roleRef?.name || '',
             permissions: [],
           },
           token,
