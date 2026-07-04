@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { body, param } from 'express-validator';
-import { authenticateToken, requireEmployee, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
+import { hasPermission } from '../utils/hasPermission';
 import { UserRole } from '../types';
 import { validateRequest } from '../middleware/validation';
 import { getDb } from '../utils/getDb';
@@ -17,16 +18,16 @@ router.use(authenticateToken);
 // List: HR/Admin — all; Manager — direct reports; Employee — own process.
 router.get(
   '/',
-  requireEmployee,
+  requirePermission('workspace:member'),
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const role = req.user!.role;
-      const r =
-        role === UserRole.ADMIN || role === UserRole.HR
-          ? await svc.list(getDb(req))
-          : role === UserRole.MANAGER
-            ? await svc.listForManager(req.user!.userId, getDb(req))
-            : await svc.listForEmployee(req.user!.userId, getDb(req));
+      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'employees:create') || hasPermission(req.user!, 'employees:edit');
+      const isManager = hasPermission(req.user!, 'team:view');
+      const r = isHr
+        ? await svc.list(getDb(req))
+        : isManager
+          ? await svc.listForManager(req.user!.userId, getDb(req))
+          : await svc.listForEmployee(req.user!.userId, getDb(req));
       res.json(successResponse(r.data, r.message));
     } catch (err) {
       logApiError(req, 'onboarding.GET_list', err);
@@ -47,10 +48,9 @@ router.get(
         return;
       }
       const row = r.data as { userId: string; employee: { managerId: string | null } };
-      const isHr = req.user!.role === UserRole.ADMIN || req.user!.role === UserRole.HR;
+      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'employees:create') || hasPermission(req.user!, 'employees:edit');
       const isSelf = row.userId === req.user!.userId;
-      const isManager =
-        req.user!.role === UserRole.MANAGER && row.employee?.managerId === req.user!.userId;
+      const isManager = row.employee?.managerId === req.user!.userId;
       if (!isHr && !isSelf && !isManager) {
         res.status(403).json(errorResponse('Access denied'));
         return;
@@ -75,10 +75,9 @@ router.get(
         return;
       }
       const row = r.data as { userId: string; employee: { managerId: string | null } };
-      const isHr = req.user!.role === UserRole.ADMIN || req.user!.role === UserRole.HR;
+      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'employees:create') || hasPermission(req.user!, 'employees:edit');
       const isSelf = row.userId === req.user!.userId;
-      const isManager =
-        req.user!.role === UserRole.MANAGER && row.employee?.managerId === req.user!.userId;
+      const isManager = row.employee?.managerId === req.user!.userId;
       if (!isHr && !isSelf && !isManager) {
         res.status(403).json(errorResponse('Access denied'));
         return;
@@ -93,7 +92,7 @@ router.get(
 
 router.post(
   '/',
-  requireHR,
+  requirePermission('employees:edit'),
   body('userId').notEmpty().withMessage('userId is required'),
   body('startDate').isISO8601().withMessage('startDate must be a valid date'),
   body('targetDate').optional().isISO8601().withMessage('targetDate must be a valid date'),
@@ -123,7 +122,7 @@ router.post(
 
 router.patch(
   '/:id/status',
-  requireHR,
+  requirePermission('employees:edit'),
   param('id').notEmpty(),
   body('status').isIn(['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']).withMessage('Invalid status'),
   validateRequest,

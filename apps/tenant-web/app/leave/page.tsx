@@ -1,6 +1,7 @@
 "use client"
 
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 import { AdminLeavePanel } from "@/components/leave/admin-leave-panel"
@@ -9,12 +10,14 @@ import { HRLeavePanel } from "@/components/leave/hr-leave-panel"
 import { EmployeeLeavePanel } from "@/components/leave/employee-leave-panel"
 import { LeaveTeamCalendar } from "@/components/leave/leave-team-calendar"
 import { ListPageSkeleton } from "@/components/ui/skeletons"
+
 function LeaveContent() {
   const user = useUser()
+  const hasPermission = useHasPermission()
 
   if (!user) return null
 
-  if (user.role === "ADMIN") {
+  if (user.role === "ADMIN" || user.isSuperAdmin) {
     return (
       <>
         <AdminLeavePanel />
@@ -22,18 +25,18 @@ function LeaveContent() {
       </>
     )
   }
-  if (user.role === "MANAGER") {
+  if (hasPermission("leave:approve_all")) {
     return (
       <>
-        <ManagerLeavePanel />
+        <HRLeavePanel />
         <LeaveTeamCalendar />
       </>
     )
   }
-  if (user.role === "HR") {
+  if (hasPermission("leave:approve_team")) {
     return (
       <>
-        <HRLeavePanel />
+        <ManagerLeavePanel />
         <LeaveTeamCalendar />
       </>
     )

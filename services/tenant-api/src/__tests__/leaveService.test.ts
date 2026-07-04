@@ -232,8 +232,8 @@ describe('LeaveService — admin leave guard', () => {
   it('prevents admins from creating leave requests', async () => {
     const db = makeDb({
       user: {
-        findFirst: mock(async () => ({ id: 'admin-1', role: 'ADMIN', manager: null })),
-        findUnique: mock(async () => ({ id: 'admin-1', role: 'ADMIN' })),
+        findFirst: mock(async () => ({ id: 'admin-1', role: 'ADMIN', manager: null, roleRef: { isSuperAdmin: true } })),
+        findUnique: mock(async () => ({ id: 'admin-1', role: 'ADMIN', roleRef: { isSuperAdmin: true } })),
       },
     });
 

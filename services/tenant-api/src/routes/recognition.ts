@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { body, param, query } from 'express-validator';
-import { authenticateToken, requireEmployee, requireHR } from '../middleware/auth';
-import { UserRole } from '../types';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
+import { hasPermission } from '../utils/hasPermission';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { successResponse, errorResponse } from '../utils/response';
@@ -31,7 +31,7 @@ router.use(authenticateToken);
 // GET /api/recognition?limit=&cursor= — public feed, all authenticated users
 router.get(
   '/',
-  requireEmployee,
+  requirePermission('workspace:member'),
   query('limit').optional().isInt({ min: 1, max: 100 }),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
@@ -66,7 +66,7 @@ router.get(
 // GET /api/recognition/me — recognitions the caller received
 router.get(
   '/me',
-  requireEmployee,
+  requirePermission('workspace:member'),
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
@@ -87,13 +87,13 @@ router.get(
 // GET /api/recognition/user/:userId — recognitions a specific user received (HR/Admin or self)
 router.get(
   '/user/:userId',
-  requireEmployee,
+  requirePermission('workspace:member'),
   param('userId').notEmpty(),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
     try {
       const { userId } = req.params as { userId: string };
-      const isHr = req.user!.role === UserRole.ADMIN || req.user!.role === UserRole.HR;
+      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'employees:view');
       const isSelf = req.user!.userId === userId;
       if (!isHr && !isSelf) {
         res.status(403).json(errorResponse('Access denied'));
@@ -117,7 +117,7 @@ router.get(
 // GET /api/recognition/leaderboard — top 10 most-recognised employees (last 30 days)
 router.get(
   '/leaderboard',
-  requireEmployee,
+  requirePermission('workspace:member'),
   async (req: Request, res: Response): Promise<void> => {
     try {
       const db = getDb(req);
@@ -153,7 +153,7 @@ router.get(
 // POST /api/recognition — any employee can give recognition
 router.post(
   '/',
-  requireEmployee,
+  requirePermission('workspace:member'),
   body('toUserId').notEmpty().withMessage('toUserId is required'),
   body('badge').isIn(VALID_BADGES).withMessage('Invalid badge type'),
   body('message').trim().isLength({ min: 5, max: 500 }).withMessage('Message must be 5–500 characters'),
@@ -211,7 +211,7 @@ router.post(
 // DELETE /api/recognition/:id — sender or HR/Admin
 router.delete(
   '/:id',
-  requireEmployee,
+  requirePermission('workspace:member'),
   param('id').notEmpty(),
   validateRequest,
   async (req: Request, res: Response): Promise<void> => {
@@ -225,7 +225,7 @@ router.delete(
         res.status(404).json(errorResponse('Recognition not found'));
         return;
       }
-      const isHr = req.user!.role === UserRole.ADMIN || req.user!.role === UserRole.HR;
+      const isHr = req.user!.isSuperAdmin || hasPermission(req.user!, 'employees:edit');
       const isSender = row.fromUserId === req.user!.userId;
       if (!isHr && !isSender) {
         res.status(403).json(errorResponse('Access denied'));

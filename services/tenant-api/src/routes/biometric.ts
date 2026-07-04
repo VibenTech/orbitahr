@@ -4,7 +4,7 @@
  */
 import { Router } from 'express';
 import { body, param, query } from 'express-validator';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 import { liveAttendanceStream } from '../controllers/iclockController';
 import {
@@ -30,7 +30,7 @@ import {
 const router = Router();
 
 // All routes require auth
-router.use(authenticateToken, requireHR);
+router.use(authenticateToken, requirePermission('attendance:view_all'));
 
 // ─── Devices ─────────────────────────────────────────────────────────────────
 

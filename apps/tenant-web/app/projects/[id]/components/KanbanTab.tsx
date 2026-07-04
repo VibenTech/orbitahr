@@ -171,7 +171,7 @@ function generateColumnId(name: string, existing: string[]): string {
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
-function KanbanCard({ task, onSelect, isDragging, isMoving, taskPriorities }: { task: any; onSelect: (t: any) => void; isDragging: boolean; isMoving: boolean; taskPriorities: TaskPriorityConfig[] }) {
+function KanbanCard({ task, onSelect, isDragging, isMoving, taskPriorities }: { key?: React.Key; task: any; onSelect: (t: any) => void; isDragging: boolean; isMoving: boolean; taskPriorities: TaskPriorityConfig[] }) {
   const { t } = useTranslation()
   const { attributes, listeners, setNodeRef, transform, isDragging: cardDragging } = useDraggable({
     id: task.id,
@@ -265,6 +265,7 @@ function DroppableColumn({ columnId, children }: { columnId: string; children: R
 // ── Sortable Column Wrapper ───────────────────────────────────────────────────
 
 interface SortableColumnProps {
+  key?: React.Key
   col: KanbanColumn
   colColor: string
   colTasks: any[]

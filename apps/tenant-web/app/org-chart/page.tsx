@@ -144,6 +144,7 @@ function OrgTreeNode({
   searchQuery,
   depth = 0,
 }: {
+  key?: React.Key
   node: Node
   deptFilter: string | null
   searchQuery: string

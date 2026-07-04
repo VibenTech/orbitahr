@@ -137,7 +137,7 @@ export class PayrollGenerator {
   ): Promise<void> {
     try {
       const notificationUsers = await db.user.findMany({
-        where: { isActive: true, role: { in: settings.notificationRoles } },
+        where: { isActive: true, roleRef: { name: { in: settings.notificationRoles } } },
         select: { email: true },
       });
 

@@ -80,9 +80,9 @@ export class AuthService {
     const user = await db.user.findUnique({
       where: { id: stored.userId },
       select: {
-        id: true, email: true, role: true, roleId: true, isActive: true,
+        id: true, email: true, roleId: true, isActive: true,
         position: { select: { permissions: { select: { permission: { select: { key: true } } } } } },
-        roleRef: { select: { id: true, permissions: { select: { permission: { select: { key: true } } } } } },
+        roleRef: { select: { id: true, isSuperAdmin: true, permissions: { select: { permission: { select: { key: true } } } } } },
       },
     });
 
@@ -96,7 +96,6 @@ export class AuthService {
     const newAccessToken = this.generateToken({
       userId: user.id,
       email: user.email,
-      role: user.role,
       roleId: user.roleRef?.id ?? user.roleId ?? '',
       permissions,
       tenantSlug,
@@ -143,6 +142,7 @@ export class AuthService {
         roleRef: {
           select: {
             id: true,
+            isSuperAdmin: true,
             permissions: { select: { permission: { select: { key: true } } } },
           },
         },
@@ -166,7 +166,6 @@ export class AuthService {
     const token = this.generateToken({
       userId: user.id,
       email: user.email,
-      role: user.role,
       roleId: user.roleRef?.id ?? user.roleId ?? '',
       permissions,
       tenantSlug,
@@ -175,7 +174,7 @@ export class AuthService {
 
     const { password: _, position, roleRef, ...userWithoutPassword } = user;
     return {
-      authResponse: { user: { ...userWithoutPassword, permissions }, token },
+      authResponse: { user: { ...userWithoutPassword, permissions, isSuperAdmin: roleRef?.isSuperAdmin ?? false }, token },
       rawRefreshToken,
     };
   }
@@ -208,6 +207,7 @@ export class AuthService {
       where: { name: role },
       select: {
         id: true,
+        isSuperAdmin: true,
         permissions: { select: { permission: { select: { key: true } } } },
       },
     });
@@ -241,9 +241,9 @@ export class AuthService {
       },
     });
 
-    const token = this.generateToken({ userId: user.id, email: user.email, role: user.role, roleId, permissions, tenantSlug });
+    const token = this.generateToken({ userId: user.id, email: user.email, roleId, permissions, tenantSlug });
     const rawRefreshToken = await this.createRefreshToken(user.id, db);
-    return { authResponse: { user: { ...user, permissions }, token }, rawRefreshToken };
+    return { authResponse: { user: { ...user, permissions, isSuperAdmin: roleRecord?.isSuperAdmin ?? false }, token }, rawRefreshToken };
   }
 
   // ── Profile ────────────────────────────────────────────────────────────────
@@ -267,7 +267,7 @@ export class AuthService {
         },
         roleRef: {
           select: {
-            id: true, name: true, label: true,
+            id: true, name: true, label: true, isSuperAdmin: true,
             permissions: { select: { permission: { select: { key: true } } } },
           },
         },
@@ -282,6 +282,7 @@ export class AuthService {
       ...rest,
       position: position ? { id: position.id, title: position.title } : null,
       permissions: resolvePermissions(positionPerms, rolePerms),
+      isSuperAdmin: roleRef?.isSuperAdmin ?? false,
     };
   }
 
@@ -565,7 +566,6 @@ export class AuthService {
       const token = this.generateToken({
         userId: user.id,
         email: user.email,
-        role: user.role,
         roleId: user.roleRef?.id ?? user.roleId ?? '',
         permissions,
         tenantSlug,
@@ -649,7 +649,6 @@ export class AuthService {
       const token = this.generateToken({
         userId: user.id,
         email: user.email,
-        role: user.role,
         roleId: '',
         permissions: [],
         tenantSlug,

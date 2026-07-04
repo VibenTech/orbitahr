@@ -40,56 +40,17 @@ export const ROLE_BADGE_COLORS: Record<UserRole, string> = {
   EMPLOYEE: 'bg-gray-100 text-gray-800'
 }
 
-// Role permissions
-export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
-  ADMIN: [
-    'manage_users',
-    'manage_company',
-    'view_all_data',
-    'manage_payroll',
-    'manage_attendance',
-    'manage_projects',
-    'manage_jobs',
-    'view_all_departments'
-  ],
-  MANAGER: [
-    'view_team_data',
-    'manage_team_attendance',
-    'manage_team_projects',
-    'view_team_payroll',
-    'manage_department_projects',
-    'assign_tasks_to_team'
-  ],
-  HR: [
-    'manage_employees',
-    'manage_attendance',
-    'manage_payroll',
-    'manage_jobs',
-    'view_hr_analytics',
-    'view_all_projects',
-    'generate_project_reports'
-  ],
-  EMPLOYEE: [
-    'view_own_data',
-    'manage_own_attendance',
-    'view_own_payroll',
-    'view_assigned_tasks',
-    'update_task_status',
-    'comment_on_tasks'
-  ]
-}
-
 // Helper functions
 export function getRoleDisplayName(role: string): string {
-  return ROLE_DISPLAY_NAMES[toUserRole(role)]
+  return ROLE_DISPLAY_NAMES[toUserRole(role)] || role
 }
 
 export function getRoleBadgeColor(role: string): string {
-  return ROLE_BADGE_COLORS[toUserRole(role)]
+  return ROLE_BADGE_COLORS[toUserRole(role)] || 'bg-gray-100 text-gray-800'
 }
 
 export function hasPermission(userPermissions: string[], permission: string): boolean {
-  return userPermissions.includes(permission)
+  return userPermissions.includes(permission);
 }
 
 export interface NavigationItem {
@@ -179,25 +140,15 @@ export const AUTH_ROUTE_PERMISSIONS: Record<string, string[]> = {
 };
 
 export function canAccessRoute(
-  user: { role: string; permissions?: string[] } | string | null | undefined, 
+  user: { role?: string; isSuperAdmin?: boolean; permissions?: string[] } | null | undefined,
   route: string
 ): boolean {
   if (!user) return false;
-  
-  // Backwards compatibility for string roles passed directly
-  let roleStr = "";
-  let userPerms: string[] = [];
-  
-  if (typeof user === "string") {
-    roleStr = user;
-    roleStr = toUserRole(roleStr);
-    userPerms = ROLE_PERMISSIONS[roleStr as UserRole] ?? [];
-  } else {
-    roleStr = toUserRole(user.role);
-    userPerms = user.permissions ?? [];
-  }
 
-  if (roleStr === "ADMIN") return true;
+  const userPerms: string[] = user.permissions ?? [];
+
+  // Super-admins bypass all route restrictions
+  if (user.isSuperAdmin) return true;
 
   // Check exact route match first
   const allowedPerms = AUTH_ROUTE_PERMISSIONS[route];
@@ -212,17 +163,13 @@ export function canAccessRoute(
     }
   }
 
-  // For public routes
+  // Public routes — no auth required
   const publicRoutes = ["/", "/login", "/signup", "/pricing", "/features", "/about", "/contact"];
-  if (publicRoutes.includes(route)) {
-    return true;
-  }
+  if (publicRoutes.includes(route)) return true;
 
-  // Fallback for general login routes (profile, dashboard, notifications)
+  // Login-only routes (profile, dashboard, notifications)
   const loginOnlyRoutes = ["/dashboard", "/profile", "/settings", "/notifications", "/documents", "/communication"];
-  if (loginOnlyRoutes.some(r => route === r || route.startsWith(r + "/"))) {
-    return true;
-  }
+  if (loginOnlyRoutes.some(r => route === r || route.startsWith(r + "/"))) return true;
 
   return false;
 }
@@ -247,13 +194,13 @@ export const NAV_FEATURE_REQUIREMENTS: Record<string, string> = {
   'Performance reviews': 'performance',
 }
 
-// Filter navigation items for a user's permissions, feature flags, and role.
+// Filter navigation items for a user's permissions, feature flags, and admin status.
 export function getNavigationItemsForRole(
-  role: UserRole,
+  isSuperAdmin: boolean,
   features: string[] | null,
   userPermissions?: string[],
 ): Array<{ name: string; href: string }> {
-  const perms = userPermissions ?? ROLE_PERMISSIONS[role] ?? [];
+  const perms = userPermissions ?? [];
 
   const filtered = NAVIGATION_ITEMS.filter((item) => {
     // 1. Feature flag check
@@ -262,19 +209,14 @@ export function getNavigationItemsForRole(
       return false;
     }
 
-    // Admin has access to all items
-    if (role === "ADMIN") return true;
+    // SuperAdmin has access to all items
+    if (isSuperAdmin) return true;
 
     // 2. Check permission mapping
     if (item.permissions.length === 0) return true; // accessible to all authenticated users
     return item.permissions.some(p => perms.includes(p));
   });
 
-  // Some items share an href (e.g. "Attendance"/"My Attendance" both point to
-  // /attendance) so role-scoped users only ever see one variant. ADMIN bypasses
-  // the permission check above and would otherwise match both, producing
-  // duplicate hrefs and React key collisions in the sidebar — dedupe, keeping
-  // the first (canonical, non-"My ...") entry per href.
   const seenHrefs = new Set<string>();
   return filtered.filter((item) => {
     if (seenHrefs.has(item.href)) return false;

@@ -5,6 +5,7 @@ import { auditService } from '../services/auditService';
 import { successResponse, errorResponse } from '../utils/response';
 import { generatePayslipPdfBuffer } from '../services/payslipPdfService';
 import { logApiError } from '../lib/logger';
+import { hasPermission } from '../utils/hasPermission';
 
 const payrollService = new PayrollService();
 
@@ -46,7 +47,7 @@ export class PayrollController {
 
   async getPayrolls(req: Request, res: Response) {
     try {
-      if (!req.user?.userId || !req.user?.role) {
+      if (!req.user?.userId) {
         return res.status(401).json(errorResponse('Authentication required', undefined, req));
       }
 
@@ -85,7 +86,6 @@ export class PayrollController {
       const safeLimit = parsedLimit !== undefined && parsedLimit > 0 ? parsedLimit : 10;
 
       // Role-based access control
-      const userRole = req.user?.role;
       const currentUserId = req.user?.userId;
 
       let filters: any = {
@@ -96,21 +96,22 @@ export class PayrollController {
         managerId: sanitizeFilterString(managerId)
       };
 
-      // Managers can only see their team's payroll
-      if (userRole === 'MANAGER') {
-        filters.managerId = currentUserId;
-        delete filters.departmentId;
-      }
-      // Employees can only see their own payroll
-      else if (userRole === 'EMPLOYEE') {
-        filters.userId = currentUserId;
-      }
-      // HR and Admin can see all payrolls
-      else if (userRole === 'HR' || userRole === 'ADMIN') {
+      const isSuper = req.user?.isSuperAdmin || hasPermission(req.user!, 'payroll:view_all');
+      const isManager = hasPermission(req.user!, 'payroll:view_team');
+      const isEmployee = hasPermission(req.user!, 'payroll:view_own');
+
+      if (isSuper) {
         const sanitizedUserId = sanitizeFilterString(userId);
         if (sanitizedUserId) {
           filters.userId = sanitizedUserId;
         }
+      } else if (isManager) {
+        filters.managerId = currentUserId;
+        delete filters.departmentId;
+      } else if (isEmployee) {
+        filters.userId = currentUserId;
+      } else {
+        return res.status(403).json(errorResponse('Access denied', undefined, req));
       }
 
       const result = await payrollService.getPayrolls(
@@ -134,7 +135,6 @@ export class PayrollController {
   async getPayrollById(req: Request, res: Response) {
     try {
       const id = req.params['id'] as string;
-      const userRole = req.user?.role;
       const currentUserId = req.user?.userId;
 
       if (!id) {
@@ -151,18 +151,22 @@ export class PayrollController {
       // result.data is Payroll base type; service includes user relation at runtime
       const payrollData = result.data as any;
 
-      if (userRole === 'HR' || userRole === 'ADMIN') {
+      const isSuper = req.user?.isSuperAdmin || hasPermission(req.user!, 'payroll:view_all');
+      const isManager = hasPermission(req.user!, 'payroll:view_team');
+      const isEmployee = hasPermission(req.user!, 'payroll:view_own');
+
+      if (isSuper) {
         return res.status(200).json(successResponse(result.data, result.message));
       }
 
-      if (userRole === 'EMPLOYEE') {
+      if (isEmployee) {
         if (payrollData.userId !== currentUserId) {
           return res.status(403).json(errorResponse('Access denied'));
         }
         return res.status(200).json(successResponse(result.data, result.message));
       }
 
-      if (userRole === 'MANAGER') {
+      if (isManager) {
         if (payrollData.user?.managerId !== currentUserId) {
           return res.status(403).json(errorResponse('Access denied'));
         }
@@ -179,10 +183,8 @@ export class PayrollController {
   async updatePayroll(req: Request, res: Response) {
     try {
       const id = req.params['id'] as string;
-      const userRole = req.user?.role;
-
       // Only HR and Admin can update payrolls
-      if (userRole !== 'HR' && userRole !== 'ADMIN') {
+      if (!req.user?.isSuperAdmin && !hasPermission(req.user!, 'payroll:edit')) {
         return res.status(403).json(errorResponse('Access denied. Only HR and Admin can update payrolls'));
       }
 
@@ -223,10 +225,8 @@ export class PayrollController {
   async deletePayroll(req: Request, res: Response) {
     try {
       const id = req.params['id'] as string;
-      const userRole = req.user?.role;
-
       // Only HR and Admin can delete payrolls
-      if (userRole !== 'HR' && userRole !== 'ADMIN') {
+      if (!req.user?.isSuperAdmin && !hasPermission(req.user!, 'payroll:delete')) {
         return res.status(403).json(errorResponse('Access denied. Only HR and Admin can delete payrolls'));
       }
       if (!id) {
@@ -248,10 +248,8 @@ export class PayrollController {
 
   async getPayrollStats(req: Request, res: Response) {
     try {
-      const userRole = req.user?.role;
-
       // Only HR and Admin can view payroll statistics
-      if (userRole !== 'HR' && userRole !== 'ADMIN') {
+      if (!req.user?.isSuperAdmin && !hasPermission(req.user!, 'payroll:view_all')) {
         return res.status(403).json(errorResponse('Access denied. Only HR and Admin can view payroll statistics'));
       }
 
@@ -272,10 +270,8 @@ export class PayrollController {
 
   async bulkProcessPayrolls(req: Request, res: Response) {
     try {
-      const userRole = req.user?.role;
-
       // Only HR and Admin can process payrolls
-      if (userRole !== 'HR' && userRole !== 'ADMIN') {
+      if (!req.user?.isSuperAdmin && !hasPermission(req.user!, 'payroll:process')) {
         return res.status(403).json(errorResponse('Access denied. Only HR and Admin can process payrolls'));
       }
 
@@ -300,10 +296,8 @@ export class PayrollController {
 
   async bulkPayPayrolls(req: Request, res: Response) {
     try {
-      const userRole = req.user?.role;
-
       // Only HR and Admin can mark payrolls as paid
-      if (userRole !== 'HR' && userRole !== 'ADMIN') {
+      if (!req.user?.isSuperAdmin && !hasPermission(req.user!, 'payroll:mark_paid')) {
         return res.status(403).json(errorResponse('Access denied. Only HR and Admin can mark payrolls as paid'));
       }
 
@@ -328,10 +322,8 @@ export class PayrollController {
 
   async sendPayrollEmail(req: Request, res: Response) {
     try {
-      const userRole = req.user?.role;
-
       // Only HR and Admin can send payroll emails
-      if (userRole !== 'HR' && userRole !== 'ADMIN') {
+      if (!req.user?.isSuperAdmin && !hasPermission(req.user!, 'payroll:send_emails')) {
         return res.status(403).json(errorResponse('Access denied. Only HR and Admin can send payroll emails'));
       }
 
@@ -355,15 +347,9 @@ export class PayrollController {
 
   async generatePayrolls(req: Request, res: Response) {
     try {
-      if (!req.user?.userId || !req.user?.role) {
-        return res.status(401).json(errorResponse('Authentication required', undefined, req));
-      }
-
-      const userRole = req.user.role;
-
-      // Only HR and Admin can generate payrolls
-      if (userRole !== 'HR' && userRole !== 'ADMIN') {
-        return res.status(403).json(errorResponse('Access denied. Only HR and Admin can generate payrolls'));
+      // Only users with payroll:edit permission can generate payrolls
+      if (!hasPermission(req.user!, 'payroll:edit')) {
+        return res.status(403).json(errorResponse('Access denied. Insufficient permissions to generate payrolls'));
       }
 
       const result = await payrollService.generatePayrollsForCompany(getDb(req));
@@ -381,15 +367,9 @@ export class PayrollController {
 
   async processPayrolls(req: Request, res: Response) {
     try {
-      if (!req.user?.userId || !req.user?.role) {
-        return res.status(401).json(errorResponse('Authentication required', undefined, req));
-      }
-
-      const userRole = req.user.role;
-
-      // Only HR and Admin can process payrolls
-      if (userRole !== 'HR' && userRole !== 'ADMIN') {
-        return res.status(403).json(errorResponse('Access denied. Only HR and Admin can process payrolls'));
+      // Only users with payroll:edit permission can process payrolls
+      if (!hasPermission(req.user!, 'payroll:edit')) {
+        return res.status(403).json(errorResponse('Access denied. Insufficient permissions to process payrolls'));
       }
 
       const result = await payrollService.processPayrollsForCompany(getDb(req));
@@ -407,12 +387,11 @@ export class PayrollController {
 
   async downloadPayslip(req: Request, res: Response) {
     try {
-      if (!req.user?.userId || !req.user?.role) {
+      if (!req.user?.userId) {
         return res.status(401).json(errorResponse('Authentication required', undefined, req));
       }
 
       const id = req.params['id'] as string;
-      const userRole = req.user?.role;
       const currentUserId = req.user?.userId;
 
       const result = await payrollService.getPayrollById(id, getDb(req));
@@ -427,11 +406,20 @@ export class PayrollController {
         return res.status(400).json(errorResponse('Payroll user data not found'));
       }
 
-      if (userRole === 'EMPLOYEE' && payroll.userId !== currentUserId) {
-        return res.status(403).json(errorResponse('Access denied'));
-      }
-      if (userRole === 'MANAGER' && payroll.user?.managerId !== currentUserId) {
-        return res.status(403).json(errorResponse('Access denied'));
+      const isSuper = req.user?.isSuperAdmin || hasPermission(req.user!, 'payroll:view_all');
+      const isManager = hasPermission(req.user!, 'payroll:view_team');
+      const isEmployee = hasPermission(req.user!, 'payroll:view_own');
+
+      if (!isSuper) {
+        if (isEmployee && payroll.userId !== currentUserId) {
+          return res.status(403).json(errorResponse('Access denied'));
+        }
+        if (isManager && payroll.user?.managerId !== currentUserId) {
+          return res.status(403).json(errorResponse('Access denied'));
+        }
+        if (!isEmployee && !isManager) {
+          return res.status(403).json(errorResponse('Access denied'));
+        }
       }
 
       const db = getDb(req);

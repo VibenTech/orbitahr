@@ -51,6 +51,7 @@ import {
 } from "lucide-react"
 import { PageHeaderSkeleton, CardGridSkeleton } from "@/components/ui/skeletons"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { apiClient, type Space } from "@/lib/api"
@@ -153,6 +154,7 @@ interface Project {
 export default function ProjectsPage() {
   const { t } = useTranslation()
   const user = useUser()
+  const hasPermission = useHasPermission()
   const router = useRouter()
   
   // Dashboard & creation states
@@ -200,7 +202,7 @@ export default function ProjectsPage() {
       .finally(() => setInitialLoad(false))
   }, [statusFilter])
 
-  const isMemberFiltered = user?.role === "EMPLOYEE" || user?.role === "MANAGER"
+  const isMemberFiltered = !hasPermission("projects:manage")
   const activeSpaces = spaces.filter((space) => {
     if (space.isActive === false) return false
     // Non-admin/HR roles only see spaces that contain projects they are a member of
@@ -393,7 +395,7 @@ export default function ProjectsPage() {
                   Manage spaces, folders, budgets, and monitor workspace velocity in real-time.
                 </p>
               </div>
-              {user && (user.role === "ADMIN" || user.role === "MANAGER") && (
+              {hasPermission("projects:create") && (
                 <div className="shrink-0 flex gap-2">
                   <Button onClick={() => setShowCreateProject(true)} size="sm" className="bg-primary hover:bg-primary-hover shadow-sm transition-all rounded-lg text-xs font-semibold">
                     <Plus className="w-3.5 h-3.5 mr-1.5" /> New Project
@@ -572,6 +574,7 @@ export default function ProjectsPage() {
                               <SpaceIcon name={space.icon} color={space.color} className="w-5 h-5 animate-pulse" />
                             </div>
                             <div className="flex items-center gap-2 shrink-0 ml-2" onClick={(e) => e.stopPropagation()}>
+                              {hasPermission(["projects:edit", "projects:delete"]) && (
                               <DropdownMenu modal={false}>
                                 <DropdownMenuTrigger asChild>
                                   <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
@@ -579,21 +582,30 @@ export default function ProjectsPage() {
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end" className="text-xs">
-                                  <DropdownMenuItem onClick={(e) => handleEditSpace(space, e)}>
-                                    <Edit className="w-3.5 h-3.5 mr-2" />
-                                    Edit Space
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem onClick={(e) => handleArchiveSpace(space, e)}>
-                                    <Archive className="w-3.5 h-3.5 mr-2" />
-                                    Archive Space
-                                  </DropdownMenuItem>
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem className="text-red-600" onClick={(e) => handleDeleteSpace(space, e)}>
-                                    <Trash2 className="w-3.5 h-3.5 mr-2" />
-                                    Delete Space
-                                  </DropdownMenuItem>
+                                  {hasPermission("projects:edit") && (
+                                    <DropdownMenuItem onClick={(e) => handleEditSpace(space, e)}>
+                                      <Edit className="w-3.5 h-3.5 mr-2" />
+                                      Edit Space
+                                    </DropdownMenuItem>
+                                  )}
+                                  {hasPermission("projects:edit") && (
+                                    <DropdownMenuItem onClick={(e) => handleArchiveSpace(space, e)}>
+                                      <Archive className="w-3.5 h-3.5 mr-2" />
+                                      Archive Space
+                                    </DropdownMenuItem>
+                                  )}
+                                  {hasPermission("projects:delete") && (
+                                    <>
+                                      <DropdownMenuSeparator />
+                                      <DropdownMenuItem className="text-red-600" onClick={(e) => handleDeleteSpace(space, e)}>
+                                        <Trash2 className="w-3.5 h-3.5 mr-2" />
+                                        Delete Space
+                                      </DropdownMenuItem>
+                                    </>
+                                  )}
                                 </DropdownMenuContent>
                               </DropdownMenu>
+                              )}
                             </div>
                           </div>
                           <div className="min-w-0 mt-2">

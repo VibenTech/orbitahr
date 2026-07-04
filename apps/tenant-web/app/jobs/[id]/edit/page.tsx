@@ -13,6 +13,7 @@ import { DatePickerField } from "@/components/ui/date-picker"
 import { ArrowLeft, Save, Eye } from "lucide-react"
 import { useJob, useUpdateJob } from "@/lib/hooks/use-jobs"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { BrandSpinner } from "@/components/ui/brand-spinner"
 import { PageHeaderSkeleton, FormSkeleton } from "@/components/ui/skeletons"
 import { toast } from "sonner"
@@ -53,6 +54,7 @@ export default function EditJobPage() {
   const jobId = params.id as string
 
   const { data: job, isLoading } = useJob(jobId)
+  const hasPermission = useHasPermission()
   const updateJobMutation = useUpdateJob()
 
   const [formData, setFormData] = useState({
@@ -157,7 +159,7 @@ export default function EditJobPage() {
     )
   }
 
-  if (!user || (user.role !== 'ADMIN' && user.role !== 'HR')) {
+  if (!user || !hasPermission("jobs:edit")) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center space-y-4">

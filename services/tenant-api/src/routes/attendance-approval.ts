@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { AttendanceApprovalController } from '../controllers/attendanceApprovalController';
-import { authenticateToken, requireAttendanceOverview } from '../middleware/auth';
+import { authenticateToken, requireAnyPermission } from '../middleware/auth';
 import { body, param } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { escapeFreeTextOptional } from '../utils/sanitizeText';
@@ -12,14 +12,14 @@ const approvalController = new AttendanceApprovalController();
 router.use(authenticateToken);
 
 // Get pending approvals — HR / Admin / Manager (scoped in service)
-router.get('/pending', requireAttendanceOverview, approvalController.getPendingApprovals);
+router.get('/pending', requireAnyPermission(['attendance:view_team', 'attendance:view_all']), approvalController.getPendingApprovals);
 
 // Get approval statistics — HR / Admin / Manager (scoped in service)
-router.get('/stats', requireAttendanceOverview, approvalController.getApprovalStats);
+router.get('/stats', requireAnyPermission(['attendance:view_team', 'attendance:view_all']), approvalController.getApprovalStats);
 
 // Get attendances by approval status
 router.get('/status/:status',
-  requireAttendanceOverview,
+  requireAnyPermission(['attendance:view_team', 'attendance:view_all']),
   param('status').isIn(['PENDING', 'APPROVED', 'REJECTED']).withMessage('Invalid approval status'),
   validateRequest,
   approvalController.getAttendancesByStatus

@@ -2,15 +2,17 @@
 
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { authenticateToken, requireAdmin } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { publicServerErrorMessage } from '../utils/publicError';
 import { getDb } from '../utils/getDb';
+import { GuardrailService } from '../services/guardrailService';
+import { Prisma } from '@prisma/tenant-client';
 
 const router = Router();
 
 
 // GET /api/roles — list all roles with their permission keys (Admin only)
-router.get('/', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.get('/', authenticateToken, requirePermission('roles:manage'), async (req: Request, res: Response): Promise<void> => {
   try {
     const roles = await getDb(req).role.findMany({
       orderBy: { createdAt: 'asc' },
@@ -181,7 +183,7 @@ async function seedTenantPermissions(db: any) {
 }
 
 // GET /api/roles/permissions — list all available permissions grouped (Admin only)
-router.get('/permissions', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.get('/permissions', authenticateToken, requirePermission('roles:manage'), async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
     // Run the dynamic seed/sync
@@ -194,7 +196,7 @@ router.get('/permissions', authenticateToken, requireAdmin, async (req: Request,
 });
 
 // POST /api/roles — create a new role (admin only) — Swagger docs on GET /api/roles block above
-router.post('/', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.post('/', authenticateToken, requirePermission('roles:manage'), async (req: Request, res: Response): Promise<void> => {
   try {
     const { name, label, permissionIds = [] } = req.body as {
       name: string;
@@ -207,15 +209,29 @@ router.post('/', authenticateToken, requireAdmin, async (req: Request, res: Resp
       return;
     }
 
+    const db = getDb(req);
+
+    // Guardrail Check: Privilege Escalation
+    const actor = {
+      userId: req.user!.userId,
+      isSuperAdmin: req.user!.isSuperAdmin ?? false,
+      permissions: req.user!.permissions ?? [],
+    };
+    const escalationCheck = await GuardrailService.checkPrivilegeEscalation(actor, permissionIds, [], db);
+    if (!escalationCheck.allowed) {
+      res.status(403).json({ success: false, message: escalationCheck.message });
+      return;
+    }
+
     const normalized = name.trim().toUpperCase().replace(/\s+/g, '_');
 
-    const existing = await getDb(req).role.findUnique({ where: { name: normalized } });
+    const existing = await db.role.findUnique({ where: { name: normalized } });
     if (existing) {
       res.status(409).json({ success: false, message: 'A role with this name already exists' });
       return;
     }
 
-    const role = await getDb(req).role.create({
+    const role = await db.role.create({
       data: {
         name: normalized,
         label: label.trim(),
@@ -228,6 +244,25 @@ router.post('/', authenticateToken, requireAdmin, async (req: Request, res: Resp
         permissions: {
           include: { permission: { select: { id: true, key: true, label: true, group: true } } },
         },
+      },
+    });
+
+    // Write to audit log
+    const formatted = {
+      id: role.id,
+      name: role.name,
+      label: role.label,
+      isSystem: role.isSystem,
+      permissions: role.permissions.map((rp) => rp.permission),
+    };
+    await db.permissionAuditLog.create({
+      data: {
+        actorUserId: actor.userId,
+        action: 'CREATE_ROLE',
+        targetType: 'ROLE',
+        targetId: role.id,
+        before: Prisma.JsonNull,
+        after: formatted as any,
       },
     });
 
@@ -250,7 +285,7 @@ router.post('/', authenticateToken, requireAdmin, async (req: Request, res: Resp
 
 
 // PUT /api/roles/:id — update label (system roles can rename label but not name)
-router.put('/:id', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.put('/:id', authenticateToken, requirePermission('roles:manage'), async (req: Request, res: Response): Promise<void> => {
   try {
     const id = req.params['id'] as string;
     const { label, version } = req.body as { label: string; version?: number };
@@ -261,7 +296,15 @@ router.put('/:id', authenticateToken, requireAdmin, async (req: Request, res: Re
     }
 
     const db = getDb(req);
-    const existing = await db.role.findUnique({ where: { id }, select: { version: true } });
+
+    // Guardrail Check: System roles are read-only
+    const mutationCheck = await GuardrailService.checkRoleMutation(id, 'UPDATE', null, db);
+    if (!mutationCheck.allowed) {
+      res.status(403).json({ success: false, message: mutationCheck.message });
+      return;
+    }
+
+    const existing = await db.role.findUnique({ where: { id }, select: { version: true, label: true } });
     if (!existing) {
       res.status(404).json({ success: false, message: 'Role not found' });
       return;
@@ -287,6 +330,18 @@ router.put('/:id', authenticateToken, requireAdmin, async (req: Request, res: Re
       },
     }) as any;
 
+    // Write to audit log
+    await db.permissionAuditLog.create({
+      data: {
+        actorUserId: req.user!.userId,
+        action: 'UPDATE_ROLE',
+        targetType: 'ROLE',
+        targetId: id,
+        before: { label: existing.label } as any,
+        after: { label: role.label } as any,
+      },
+    });
+
     res.json({
       success: true,
       message: 'Role updated successfully',
@@ -308,7 +363,7 @@ router.put('/:id', authenticateToken, requireAdmin, async (req: Request, res: Re
 
 
 // PUT /api/roles/:id/permissions — replace full permission set for a role
-router.put('/:id/permissions', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.put('/:id/permissions', authenticateToken, requirePermission('roles:manage'), async (req: Request, res: Response): Promise<void> => {
   try {
     const id = req.params['id'] as string;
     const { permissionIds } = req.body as { permissionIds: string[] };
@@ -319,6 +374,30 @@ router.put('/:id/permissions', authenticateToken, requireAdmin, async (req: Requ
     }
 
     const db = getDb(req);
+
+    // Guardrail Check: System roles are read-only
+    const mutationCheck = await GuardrailService.checkRoleMutation(id, 'UPDATE', null, db);
+    if (!mutationCheck.allowed) {
+      res.status(403).json({ success: false, message: mutationCheck.message });
+      return;
+    }
+
+    // Guardrail Check: Privilege Escalation
+    const actor = {
+      userId: req.user!.userId,
+      isSuperAdmin: req.user!.isSuperAdmin ?? false,
+      permissions: req.user!.permissions ?? [],
+    };
+    const escalationCheck = await GuardrailService.checkPrivilegeEscalation(actor, permissionIds, [], db);
+    if (!escalationCheck.allowed) {
+      res.status(403).json({ success: false, message: escalationCheck.message });
+      return;
+    }
+
+    const beforeState = await db.rolePermission.findMany({
+      where: { roleId: id },
+      select: { permissionId: true },
+    });
 
     // Replace atomically
     await db.$transaction([
@@ -340,6 +419,18 @@ router.put('/:id/permissions', authenticateToken, requireAdmin, async (req: Requ
       },
     }) as any;
 
+    // Write to audit log
+    await db.permissionAuditLog.create({
+      data: {
+        actorUserId: actor.userId,
+        action: 'UPDATE_ROLE_PERMISSIONS',
+        targetType: 'ROLE',
+        targetId: id,
+        before: { permissionIds: beforeState.map(p => p.permissionId) } as any,
+        after: { permissionIds } as any,
+      },
+    });
+
     res.json({
       success: true,
       message: 'Permissions updated successfully',
@@ -359,13 +450,20 @@ router.put('/:id/permissions', authenticateToken, requireAdmin, async (req: Requ
 });
 
 // DELETE /api/roles/:id — only non-system roles can be deleted — Swagger docs on PUT /:id block above
-router.delete('/:id', authenticateToken, requireAdmin, async (req: Request, res: Response): Promise<void> => {
+router.delete('/:id', authenticateToken, requirePermission('roles:manage'), async (req: Request, res: Response): Promise<void> => {
   try {
     const id = req.params['id'] as string;
     const db = getDb(req);
 
+    // Guardrail Check: System roles cannot be deleted
+    const mutationCheck = await GuardrailService.checkRoleMutation(id, 'DELETE', null, db);
+    if (!mutationCheck.allowed) {
+      res.status(403).json({ success: false, message: mutationCheck.message });
+      return;
+    }
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const role = await db.role.findUnique({ where: { id }, select: { isSystem: true, _count: { select: { users: true } } } }) as any;
+    const role = await db.role.findUnique({ where: { id }, select: { name: true, label: true, isSystem: true, _count: { select: { users: true } } } }) as any;
     if (!role) {
       res.status(404).json({ success: false, message: 'Role not found' });
       return;
@@ -385,7 +483,25 @@ router.delete('/:id', authenticateToken, requireAdmin, async (req: Request, res:
       return;
     }
 
+    const beforeState = {
+      id,
+      name: role.name,
+      label: role.label,
+    };
+
     await db.role.delete({ where: { id } });
+
+    // Write to audit log
+    await db.permissionAuditLog.create({
+      data: {
+        actorUserId: req.user!.userId,
+        action: 'DELETE_ROLE',
+        targetType: 'ROLE',
+        targetId: id,
+        before: beforeState as any,
+        after: Prisma.JsonNull,
+      },
+    });
     res.json({ success: true, message: 'Role deleted successfully' });
   } catch (error) {
     res.status(500).json({ success: false, message: publicServerErrorMessage(error, 'Failed to delete role') });

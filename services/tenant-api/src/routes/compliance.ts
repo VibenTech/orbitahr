@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { body, param, query } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { publicServerErrorMessage } from '../utils/publicError';
 import { complianceService } from '../services/complianceService';
+import { hasPermission } from '../utils/hasPermission';
 
 const router = Router();
 router.use(authenticateToken);
@@ -30,7 +31,7 @@ router.get('/entities', async (req: Request, res: Response): Promise<void> => {
   }
 });
 
-router.post('/entities', requireHR as any, [
+router.post('/entities', requirePermission('compliance:create') as any, [
   body('name').notEmpty().withMessage('Name is required'),
   body('country').notEmpty().withMessage('Country is required'),
   body('currency').notEmpty().withMessage('Currency is required'),
@@ -47,7 +48,7 @@ router.post('/entities', requireHR as any, [
   }
 });
 
-router.post('/employees/:userId/assign-entity', requireHR as any, [
+router.post('/employees/:userId/assign-entity', requirePermission('compliance:edit') as any, [
   param('userId').notEmpty().withMessage('User ID is required'),
   body('legalEntityId').optional({ nullable: true }).isString(),
   validateRequest
@@ -71,9 +72,11 @@ router.get('/visas', [
     const expiringSoon = req.query.expiringSoon === 'true';
     const filterUserId = req.query.userId as string | undefined;
 
+    const canViewAll = hasPermission(req.user!, 'compliance:view');
+    const targetUserId = canViewAll ? filterUserId : uid(req);
+
     const r = await complianceService.listWorkVisas(db(req), {
-      userId: filterUserId || uid(req),
-      role: role(req),
+      userId: targetUserId,
       expiringSoon
     });
     res.json(r);
@@ -82,7 +85,7 @@ router.get('/visas', [
   }
 });
 
-router.post('/visas', requireHR as any, [
+router.post('/visas', requirePermission('compliance:create') as any, [
   body('userId').notEmpty().withMessage('User ID is required'),
   body('visaType').notEmpty().withMessage('Visa type is required'),
   body('visaNumber').notEmpty().withMessage('Visa number is required'),
@@ -110,7 +113,7 @@ router.post('/visas', requireHR as any, [
   }
 });
 
-router.put('/visas/:id', requireHR as any, [
+router.put('/visas/:id', requirePermission('compliance:edit') as any, [
   param('id').notEmpty().withMessage('ID is required'),
   body('visaType').optional().isString(),
   body('visaNumber').optional().isString(),
@@ -136,7 +139,7 @@ router.put('/visas/:id', requireHR as any, [
 
 // ── 3. GDPR Compliance Requests ──
 
-router.get('/gdpr', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.get('/gdpr', requirePermission('compliance:view') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const r = await complianceService.listGdprRequests(db(req));
     res.json(r);
@@ -161,7 +164,7 @@ router.post('/gdpr', [
   }
 });
 
-router.post('/gdpr/:id/process', requireHR as any, param('id').notEmpty(), validateRequest, async (req: Request, res: Response): Promise<void> => {
+router.post('/gdpr/:id/process', requirePermission('compliance:edit') as any, param('id').notEmpty(), validateRequest, async (req: Request, res: Response): Promise<void> => {
   try {
     const r = await complianceService.processGdprRequest(db(req), req.params.id as string);
     res.json(r);
@@ -184,7 +187,7 @@ router.get('/rules', [
   }
 });
 
-router.post('/rules/:id/toggle', requireHR as any, param('id').notEmpty(), validateRequest, async (req: Request, res: Response): Promise<void> => {
+router.post('/rules/:id/toggle', requirePermission('compliance:edit') as any, param('id').notEmpty(), validateRequest, async (req: Request, res: Response): Promise<void> => {
   try {
     const r = await complianceService.toggleComplianceRule(db(req), req.params.id as string);
     res.json(r);

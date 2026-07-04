@@ -6,6 +6,7 @@ import { publicServerErrorMessage } from '../utils/publicError';
 import { getDb } from '../utils/getDb';
 import { logApiError } from '../lib/logger';
 import { config } from '../config/server';
+import { hasPermission } from '../utils/hasPermission';
 
 function paramString(v: string | string[] | undefined): string | undefined {
   if (v === undefined) return undefined;
@@ -201,8 +202,7 @@ export class UploadController {
     }
 
     const userId = req.user?.userId;
-    const role = req.user?.role;
-    if (!userId || !role) {
+    if (!userId) {
       throw new Error('FORBIDDEN: Authentication required');
     }
 
@@ -224,7 +224,7 @@ export class UploadController {
       if (!row) {
         throw new Error('Payroll record not found');
       }
-      if (row.userId !== userId && role !== 'HR' && role !== 'ADMIN') {
+      if (row.userId !== userId && !hasPermission(req.user!, 'payroll:edit')) {
         throw new Error('FORBIDDEN: You cannot attach a payslip to this payroll record');
       }
       await db_.payroll.update({ where: { id: entityId }, data: { payslipUrl: url } });
@@ -232,7 +232,7 @@ export class UploadController {
     }
 
     if (entityType === 'application' && category === 'resumes') {
-      if (role !== 'HR' && role !== 'ADMIN') {
+      if (!hasPermission(req.user!, 'jobs:edit')) {
         throw new Error('FORBIDDEN: Only HR or Admin can attach a resume to an application');
       }
       await db_.jobApplication.update({ where: { id: entityId }, data: { resumeUrl: url } });

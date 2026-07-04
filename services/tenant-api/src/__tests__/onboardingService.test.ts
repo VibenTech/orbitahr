@@ -162,7 +162,7 @@ describe('OnboardingService.toggleTask — mark task completed', () => {
         count: mock(async () => 0),
       },
     });
-    const result = await service.toggleTask('ghost-task', db, { userId: 'user-1', role: 'HR' as any });
+    const result = await service.toggleTask('ghost-task', db, { userId: 'user-1', role: 'HR' as any, permissions: ['offboarding:process'] });
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/not found/i);
   });

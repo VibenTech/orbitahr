@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { body } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { publicServerErrorMessage } from '../utils/publicError';
@@ -75,7 +75,7 @@ router.post('/', [
 });
 
 // POST /api/leave-encashments/:id/approve — HR/Admin
-router.post('/:id/approve', requireHR as any, [body('reviewNotes').optional().isString(), validateRequest], async (req: Request, res: Response): Promise<void> => {
+router.post('/:id/approve', requirePermission('leave:approve_all') as any, [body('reviewNotes').optional().isString(), validateRequest], async (req: Request, res: Response): Promise<void> => {
   try {
     const encashment = await db(req).leaveEncashment.findUnique({ where: { id: req.params.id } });
     if (!encashment) { res.status(404).json({ success: false, message: 'Not found' }); return; }
@@ -100,7 +100,7 @@ router.post('/:id/approve', requireHR as any, [body('reviewNotes').optional().is
 });
 
 // POST /api/leave-encashments/:id/reject — HR/Admin
-router.post('/:id/reject', requireHR as any, [body('reviewNotes').optional().isString(), validateRequest], async (req: Request, res: Response): Promise<void> => {
+router.post('/:id/reject', requirePermission('leave:approve_all') as any, [body('reviewNotes').optional().isString(), validateRequest], async (req: Request, res: Response): Promise<void> => {
   try {
     const updated = await db(req).leaveEncashment.update({
       where: { id: req.params.id },

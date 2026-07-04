@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { useDepartments, useManagers, useHolidays, usePositions, useAttendanceRules } from "@/lib/hooks/use-settings"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -45,6 +46,7 @@ import {
   Check,
   Eye,
   EyeOff,
+  FolderOpen,
 } from "lucide-react"
 
 import { apiClient } from "@/lib/api"
@@ -65,6 +67,7 @@ import { LeaveSettings } from "@/components/settings/leave-settings"
 import { RolesManagement } from "@/components/settings/roles-management"
 import { ContractTemplates } from "@/components/settings/contract-templates"
 import { CurrencyManagement } from "@/components/settings/currency-management"
+import { GroupsManagement } from "@/components/settings/groups-management"
 
 export default function SettingsPage() {
   const { t } = useTranslation()
@@ -148,9 +151,8 @@ export default function SettingsPage() {
 
   if (!user) return null
 
-  const isAdmin = user.role === "ADMIN"
-  const isHR = user.role === "HR"
-  const canManageSystem = isAdmin || isHR
+  const hasPermission = useHasPermission()
+  const canManageSystem = hasPermission("settings:view")
 
   /** Theme mode button styling helper */
   const themeModeButtonClass = (selected: boolean) =>
@@ -236,6 +238,10 @@ export default function SettingsPage() {
                   <TabsTrigger value="roles" className={settingsTabTriggerClass}>
                     <ShieldCheck className="h-4 w-4" />
                     {t('settings.tabs.roles_permissions')}
+                  </TabsTrigger>
+                  <TabsTrigger value="groups" className={settingsTabTriggerClass}>
+                    <FolderOpen className="h-4 w-4" />
+                    {t('settings.tabs.permission_groups', 'Permission Groups')}
                   </TabsTrigger>
                   <TabsTrigger value="contracts" className={settingsTabTriggerClass}>
                     <FileText className="h-4 w-4" />
@@ -566,8 +572,11 @@ export default function SettingsPage() {
                 <TabsContent value="leaves" className="m-0 focus-visible:outline-none">
                   <LeaveSettings />
                 </TabsContent>
-                <TabsContent value="roles" className="m-0 focus-visible:outline-none">
+                 <TabsContent value="roles" className="m-0 focus-visible:outline-none">
                   <RolesManagement />
+                </TabsContent>
+                <TabsContent value="groups" className="m-0 focus-visible:outline-none">
+                  <GroupsManagement />
                 </TabsContent>
                 <TabsContent value="contracts" className="m-0 focus-visible:outline-none">
                   <ContractTemplates />

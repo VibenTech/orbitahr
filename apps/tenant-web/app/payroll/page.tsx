@@ -33,8 +33,8 @@ export default function PayrollPage() {
   }
 
   const renderPayrollPanel = () => {
-    // Admins and users with payroll write permissions see the admin management console
-    if (user.role === "ADMIN" || hasPermission("payroll:create") || hasPermission("payroll:edit") || hasPermission("payroll:delete")) {
+    // Users with payroll write permissions see the admin management console (Admins automatically bypass via hasPermission)
+    if (hasPermission("payroll:create") || hasPermission("payroll:edit") || hasPermission("payroll:delete")) {
       return <AdminPayrollPanel />
     } 
     // Managers with view_team permission see department reports
@@ -65,7 +65,7 @@ export default function PayrollPage() {
     }
   }
 
-  const showDeleteWarning = user.role === "ADMIN" || hasPermission("payroll:create") || hasPermission("payroll:edit") || hasPermission("payroll:delete")
+  const showDeleteWarning = hasPermission("payroll:create") || hasPermission("payroll:edit") || hasPermission("payroll:delete")
 
   return (
     <div className="space-y-6 pt-2 pb-12">

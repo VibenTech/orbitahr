@@ -14,6 +14,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Calendar, Clock, Mail, Settings, DollarSign, Users, AlertTriangle, CheckCircle } from 'lucide-react';
 import { usePayrollSettings, useUpdatePayrollSettings, useNextPayrollDate } from '@/lib/hooks/use-payroll-settings';
 import { useUser } from '@/lib/stores/auth-store';
+import { useHasPermission } from '@/components/auth/permission-guard';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { LIMITS, optionalLongText, validateForm } from '@/lib/validation/limits';
@@ -57,6 +58,7 @@ const payrollSettingsSchema = z.object({
 export function PayrollSettings() {
   const { t } = useTranslation();
   const user = useUser();
+  const hasPermission = useHasPermission();
   const { data: settings, isLoading: settingsLoading } = usePayrollSettings();
   const { data: nextPayrollData, isLoading: nextPayrollLoading } = useNextPayrollDate();
   const updateSettingsMutation = useUpdatePayrollSettings();
@@ -160,7 +162,7 @@ export function PayrollSettings() {
     );
   }
 
-  if (!user || (user.role !== 'ADMIN' && user.role !== 'HR')) {
+  if (!hasPermission('settings:edit')) {
     return (
       <Card>
         <CardHeader>

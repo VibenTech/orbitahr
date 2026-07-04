@@ -37,6 +37,7 @@ import { LeaveRequestModal } from "./leave-request-modal"
 import { LeaveDelegationCard } from "./leave-delegation-card"
 import { TableSkeleton } from "@/components/ui/skeletons"
 import { useTranslation } from "react-i18next"
+import { useHasPermission } from "@/components/auth/permission-guard"
 
 interface LeaveRequest {
   id: string
@@ -102,6 +103,8 @@ interface LeaveRequest {
 interface ManagerLeavePanelProps {}
 
 export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
+  const hasPermission = useHasPermission()
+  const canApprove = hasPermission(["leave:approve_team", "leave:approve_all"])
   const { t } = useTranslation()
   const user = useUser()
   const [searchTerm, setSearchTerm] = useState("")
@@ -495,6 +498,7 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
                               {request.reason}
                             </div>
                           </div>
+                          {canApprove && (
                           <div className="flex items-center space-x-2">
                             <Button 
                               variant="outline" 
@@ -559,6 +563,7 @@ export function ManagerLeavePanel({}: ManagerLeavePanelProps) {
                               </DialogContent>
                             </Dialog>
                           </div>
+                          )}
                         </div>
                       </CardContent>
                     </Card>

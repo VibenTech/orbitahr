@@ -3,6 +3,8 @@ import { PayrollSettingsService } from '../services/payrollSettingsService';
 import { successResponse, errorResponse } from '../utils/response';
 import { getDb } from '../utils/getDb';
 
+import { hasPermission } from '../utils/hasPermission';
+
 const payrollSettingsService = new PayrollSettingsService();
 
 export class PayrollSettingsController {
@@ -19,8 +21,7 @@ export class PayrollSettingsController {
 
   updatePayrollSettings = async (req: Request, res: Response): Promise<void> => {
     try {
-      const userRole = req.user?.role;
-      if (userRole !== 'HR' && userRole !== 'ADMIN') {
+      if (!req.user?.isSuperAdmin && !hasPermission(req.user!, 'payroll:edit')) {
         res.status(403).json(errorResponse('Access denied. Only HR and Admin can update payroll settings'));
         return;
       }

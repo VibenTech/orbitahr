@@ -25,6 +25,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { apiClient } from "@/lib/api"
 import { useProjectTasks, useTaskStream } from "@/lib/hooks/use-tasks"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { ArrowLeft, Calendar, Edit, FolderOpen, Loader2, Target, Trash2, UserPlus, Users, Sparkles, Activity, LayoutDashboard, ListTodo, Table, Kanban, Clock, Layers, Network, Settings } from "lucide-react"
@@ -87,7 +88,8 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const router = useRouter()
   const queryClient = useQueryClient()
   const currentUser = useUser()
-  const canManageColumns = currentUser?.role === "ADMIN" || currentUser?.role === "MANAGER" || currentUser?.role === "HR"
+  const hasPermission = useHasPermission()
+  const canManageColumns = hasPermission("projects:edit")
   const [selectedView, setSelectedView] = useState("overview")
   const [aiOpen, setAiOpen] = useState(false)
 

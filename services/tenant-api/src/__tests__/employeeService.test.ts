@@ -47,6 +47,9 @@ function makeDb(overrides: Record<string, any> = {}) {
     auditLog: {
       create: mock(async () => ({})),
     },
+    role: {
+      findUnique: mock(async () => null),
+    },
   };
   return { ...base, ...overrides } as any;
 }
@@ -218,7 +221,7 @@ describe('EmployeeService.updateEmployee — happy path', () => {
 
 describe('EmployeeService.deleteEmployee — soft delete', () => {
   it('marks employee as inactive and returns success', async () => {
-    const existingEmployee = { id: 'emp-1', email: 'emp@example.com', role: 'EMPLOYEE', isActive: true };
+    const existingEmployee = { id: 'emp-1', email: 'emp@example.com', role: 'EMPLOYEE', isActive: true, roleRef: { isSuperAdmin: false } };
     const db = makeDb({
       user: {
         ...makeDb().user,
@@ -227,7 +230,7 @@ describe('EmployeeService.deleteEmployee — soft delete', () => {
         count: mock(async () => 2),
       },
     });
-    const result = await service.deleteEmployee('emp-1', { userId: 'admin-1', role: 'ADMIN' }, db);
+    const result = await service.deleteEmployee('emp-1', { userId: 'admin-1', role: 'ADMIN', isSuperAdmin: true }, db);
     expect(result.success).toBe(true);
     const updateCall = db.user.update.mock.calls[0][0];
     expect(updateCall.data.isActive).toBe(false);
@@ -235,26 +238,26 @@ describe('EmployeeService.deleteEmployee — soft delete', () => {
 
   it('returns failure when employee does not exist', async () => {
     const db = makeDb();
-    const result = await service.deleteEmployee('ghost-emp', { userId: 'admin-1', role: 'ADMIN' }, db);
+    const result = await service.deleteEmployee('ghost-emp', { userId: 'admin-1', role: 'ADMIN', isSuperAdmin: true }, db);
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/not found/i);
   });
 
   it('prevents admin from deleting their own account', async () => {
-    const existingEmployee = { id: 'admin-1', email: 'admin@example.com', role: 'ADMIN', isActive: true };
+    const existingEmployee = { id: 'admin-1', email: 'admin@example.com', role: 'ADMIN', isActive: true, roleRef: { isSuperAdmin: true } };
     const db = makeDb({
       user: {
         ...makeDb().user,
         findUnique: mock(async () => existingEmployee),
       },
     });
-    const result = await service.deleteEmployee('admin-1', { userId: 'admin-1', role: 'ADMIN' }, db);
+    const result = await service.deleteEmployee('admin-1', { userId: 'admin-1', role: 'ADMIN', isSuperAdmin: true }, db);
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/cannot delete your own/i);
   });
 
   it('prevents deletion of the last remaining admin', async () => {
-    const lastAdmin = { id: 'admin-last', email: 'admin@example.com', role: 'ADMIN', isActive: true };
+    const lastAdmin = { id: 'admin-last', email: 'admin@example.com', role: 'ADMIN', isActive: true, roleRef: { isSuperAdmin: true } };
     const db = makeDb({
       user: {
         ...makeDb().user,
@@ -262,13 +265,13 @@ describe('EmployeeService.deleteEmployee — soft delete', () => {
         count: mock(async () => 1), // only 1 admin left
       },
     });
-    const result = await service.deleteEmployee('admin-last', { userId: 'admin-actor', role: 'ADMIN' }, db);
+    const result = await service.deleteEmployee('admin-last', { userId: 'admin-actor', role: 'ADMIN', isSuperAdmin: true }, db);
     expect(result.success).toBe(false);
-    expect(result.message).toMatch(/last admin/i);
+    expect(result.message).toMatch(/last.*admin/i);
   });
 
   it('prevents HR from deleting an admin account', async () => {
-    const adminEmployee = { id: 'admin-2', email: 'admin2@example.com', role: 'ADMIN', isActive: true };
+    const adminEmployee = { id: 'admin-2', email: 'admin2@example.com', role: 'ADMIN', isActive: true, roleRef: { isSuperAdmin: true } };
     const db = makeDb({
       user: {
         ...makeDb().user,
@@ -276,9 +279,9 @@ describe('EmployeeService.deleteEmployee — soft delete', () => {
         count: mock(async () => 2),
       },
     });
-    const result = await service.deleteEmployee('admin-2', { userId: 'hr-user', role: 'HR' }, db);
+    const result = await service.deleteEmployee('admin-2', { userId: 'hr-user', role: 'HR', isSuperAdmin: false }, db);
     expect(result.success).toBe(false);
-    expect(result.message).toMatch(/HR.*cannot delete admin/i);
+    expect(result.message).toMatch(/non-admin.*cannot delete.*admin/i);
   });
 });
 

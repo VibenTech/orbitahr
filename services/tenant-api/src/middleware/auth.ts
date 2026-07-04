@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config/server';
 import { UserRole, type JWTPayload } from '../types';
 import { getDb } from '../utils/getDb';
+import { resolveScope, isUserInScope } from '../utils/accessScope';
 
 // Extend Express Request to carry permissions
 declare global {
@@ -60,7 +61,7 @@ function isJwtPayloadShape(raw: unknown): raw is JWTPayload {
   if (typeof o.userId !== 'string' || o.userId.trim() === '') return false;
   if (typeof o.email !== 'string' || o.email.trim() === '') return false;
   if (typeof o.tenantSlug !== 'string' || o.tenantSlug.trim() === '') return false;
-  if (typeof o.role !== 'string' || !Object.values(UserRole).includes(o.role as UserRole)) return false;
+  if (o.role !== undefined && (typeof o.role !== 'string' || !Object.values(UserRole).includes(o.role as UserRole))) return false;
   return true;
 }
 
@@ -105,7 +106,6 @@ export const authenticateToken = async (
       select: {
         id: true,
         email: true,
-        role: true,
         roleId: true,
         departmentId: true,
         isActive: true,
@@ -127,6 +127,7 @@ export const authenticateToken = async (
           select: {
             id: true,
             name: true,
+            isSuperAdmin: true,
             permissions: { select: { permission: { select: { key: true } } } },
           },
         },
@@ -150,7 +151,7 @@ export const authenticateToken = async (
     ) ?? [];
     const positionPerms = Array.from(new Set([...positionDirectPerms, ...positionGroupPerms]));
     const rolePerms = user.roleRef?.permissions.map((rp) => rp.permission.key) ?? [];
-    const fallbackPerms = FALLBACK_ROLE_PERMISSIONS[user.role as UserRole] ?? [];
+    const fallbackPerms: string[] = [];
 
     const now = new Date();
     const directUserPerms = user.userPermissions
@@ -163,11 +164,12 @@ export const authenticateToken = async (
     req.user = {
       userId: user.id,
       email: user.email,
-      role: user.role,
+      role: (user.roleRef?.name as UserRole) || undefined,
       roleId: user.roleId ?? user.roleRef?.id ?? '',
       departmentId: user.departmentId,
       permissions: allPermissions,
       tenantSlug: decoded.tenantSlug,
+      isSuperAdmin: user.roleRef?.isSuperAdmin ?? false,
     };
     req.userPermissions = allPermissions;
 
@@ -181,31 +183,7 @@ export const authenticateToken = async (
   }
 };
 
-export const requireRole = (allowedRoles: UserRole[]) =>
-  (req: Request, res: Response, next: NextFunction): void => {
-    if (!req.user) {
-      res.status(401).json({ success: false, message: 'Authentication required' });
-      return;
-    }
-    if (!allowedRoles.includes(req.user.role)) {
-      res.status(403).json({ success: false, message: 'Insufficient permissions' });
-      return;
-    }
-    next();
-  };
 
-export const requireAdmin = requireRole([UserRole.ADMIN]);
-export const requireHR = requireRole([UserRole.ADMIN, UserRole.HR]);
-export const requireManager = requireRole([UserRole.ADMIN, UserRole.MANAGER]);
-export const requireManagerOrAdmin = requireRole([UserRole.ADMIN, UserRole.MANAGER]);
-/** HR, Manager, or Admin — attendance dashboards and org/team stats. */
-export const requireAttendanceOverview = requireRole([
-  UserRole.ADMIN,
-  UserRole.HR,
-  UserRole.MANAGER,
-]);
-export const requireAnyRole = requireRole([UserRole.ADMIN, UserRole.MANAGER, UserRole.HR, UserRole.EMPLOYEE]);
-export const requireEmployee = requireAnyRole;
 
 export const requirePermission = (permission: string) =>
   (req: Request, res: Response, next: NextFunction): void => {
@@ -213,7 +191,7 @@ export const requirePermission = (permission: string) =>
       res.status(401).json({ success: false, message: 'Authentication required' });
       return;
     }
-    if (req.user.role === UserRole.ADMIN) {
+    if (req.user.isSuperAdmin) {
       next();
       return;
     }
@@ -224,9 +202,30 @@ export const requirePermission = (permission: string) =>
     next();
   };
 
+export const requireAnyPermission = (permissions: string[]) =>
+  (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Authentication required' });
+      return;
+    }
+    if (req.user.isSuperAdmin) {
+      next();
+      return;
+    }
+    const hasAny = permissions.some((p) => req.userPermissions?.includes(p));
+    if (!hasAny) {
+      res.status(403).json({ success: false, message: 'Insufficient permissions' });
+      return;
+    }
+    next();
+  };
+
 // Tenant isolation is enforced by per-tenant DB connection (see getTenantDbMiddleware).
 // Do not add a no-op "company" check — use requireSelfOrManagerAccess / requireHR / etc.
 
+/**
+ * @deprecated Reworked onto resolveScope. Use requireScopeDepartmentAccess instead. Keep until Phase 8.
+ */
 export const requireDepartmentAccess = async (
   req: Request,
   res: Response,
@@ -237,7 +236,7 @@ export const requireDepartmentAccess = async (
     return;
   }
 
-  if (req.user.role === UserRole.ADMIN || req.user.role === UserRole.HR) { next(); return; }
+  if (req.user.isSuperAdmin || req.user.permissions.includes('settings:edit')) { next(); return; }
 
   const rawDept =
     req.params['departmentId'] ??
@@ -249,18 +248,17 @@ export const requireDepartmentAccess = async (
     return;
   }
 
-  const db = getDb(req);
-  const user = await db.user.findUnique({
-    where: { id: req.user.userId },
-    select: { departmentId: true },
-  });
-  if (user?.departmentId !== departmentId.trim()) {
+  // Rework: Use the cached req.user.departmentId directly, avoiding redundant DB query.
+  if (req.user.departmentId !== departmentId.trim()) {
     res.status(403).json({ success: false, message: 'Access denied: Different department' });
     return;
   }
   next();
 };
 
+/**
+ * @deprecated Reworked onto resolveScope. Use requireScopeAccess instead. Keep until Phase 8.
+ */
 export const requireSelfOrManagerAccess = async (
   req: Request,
   res: Response,
@@ -272,19 +270,19 @@ export const requireSelfOrManagerAccess = async (
   }
 
   const targetUserId = (req.params['userId'] ?? req.params['id']) as string | undefined;
-  if (!targetUserId || req.user.userId === targetUserId || req.user.role === UserRole.ADMIN) {
+  if (!targetUserId || req.user.userId === targetUserId || req.user.isSuperAdmin) {
     next(); return;
   }
 
   const db = getDb(req);
 
-  if (req.user.role === UserRole.HR) {
-    // HR can access all users in this tenant
+  if (req.user.permissions.includes('employees:view_details')) {
+    // HR/Admins with employees:view_details can access all users in this tenant
     const exists = await db.user.findUnique({ where: { id: targetUserId }, select: { id: true } });
     if (exists) { next(); return; }
   }
 
-  if (req.user.role === UserRole.MANAGER) {
+  if (req.user.permissions.includes('team:view')) {
     const targetUser = await db.user.findUnique({
       where: { id: targetUserId },
       select: { managerId: true },
@@ -294,3 +292,135 @@ export const requireSelfOrManagerAccess = async (
 
   res.status(403).json({ success: false, message: 'Access denied: Insufficient permissions' });
 };
+
+/**
+ * Dynamic permission and scope check for a target user ID parameter.
+ * Resolves the widest scope for the user for `<module>:<action>` and validates
+ * if the target user falls within that scope.
+ */
+export const requireScopeAccess = (module: string, action: string) => {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Authentication required' });
+      return;
+    }
+
+    if (req.user.isSuperAdmin) {
+      next();
+      return;
+    }
+
+    const targetUserId = (req.params['userId'] ?? req.params['id']) as string | undefined;
+
+    // Self checks or requests with no target user parameter are automatically allowed
+    // if the user holds at least one scope level for the permission.
+    if (!targetUserId || req.user.userId === targetUserId) {
+      const hasAnyScope = req.user.permissions.some(p =>
+        p === `${module}:${action}_own` ||
+        p === `${module}:${action}_team` ||
+        p === `${module}:${action}_department` ||
+        p === `${module}:${action}_all`
+      );
+      if (hasAnyScope) {
+        next();
+      } else {
+        res.status(403).json({ success: false, message: 'Insufficient permissions' });
+      }
+      return;
+    }
+
+    try {
+      const db = getDb(req);
+      const scope = await resolveScope(
+        {
+          userId: req.user.userId,
+          departmentId: req.user.departmentId ?? null,
+          permissions: req.user.permissions,
+        },
+        module,
+        action,
+        db
+      );
+
+      const targetUser = await db.user.findUnique({
+        where: { id: targetUserId },
+        select: { departmentId: true },
+      });
+
+      if (!targetUser) {
+        res.status(404).json({ success: false, message: 'Target user not found' });
+        return;
+      }
+
+      if (isUserInScope(scope, targetUserId, targetUser.departmentId)) {
+        next();
+      } else {
+        res.status(403).json({ success: false, message: 'Access denied: Target user out of scope' });
+      }
+    } catch (error) {
+      res.status(403).json({ success: false, message: 'Access denied: Insufficient scope' });
+    }
+  };
+};
+
+/**
+ * Dynamic permission and scope check for department-based routes.
+ * Resolves the scope for the user for `<module>:<action>` and validates
+ * if the request's department ID falls within that scope.
+ */
+export const requireScopeDepartmentAccess = (module: string, action: string) => {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Authentication required' });
+      return;
+    }
+
+    if (req.user.isSuperAdmin) {
+      next();
+      return;
+    }
+
+    const rawDept = req.params['departmentId'] ?? req.body?.departmentId ?? req.query?.departmentId;
+    const departmentId = Array.isArray(rawDept) ? rawDept[0] : rawDept;
+    if (typeof departmentId !== 'string' || !departmentId.trim()) {
+      res.status(400).json({ success: false, message: 'Department ID is required' });
+      return;
+    }
+
+    try {
+      const db = getDb(req);
+      const scope = await resolveScope(
+        {
+          userId: req.user.userId,
+          departmentId: req.user.departmentId ?? null,
+          permissions: req.user.permissions,
+        },
+        module,
+        action,
+        db
+      );
+
+      let allowed = false;
+      const targetDeptId = departmentId.trim();
+
+      if (scope.kind === 'all') {
+        allowed = true;
+      } else if (scope.kind === 'department') {
+        allowed = scope.departmentId === targetDeptId;
+      } else if (scope.kind === 'team') {
+        allowed = req.user.departmentId === targetDeptId;
+      } else if (scope.kind === 'own') {
+        allowed = req.user.departmentId === targetDeptId;
+      }
+
+      if (allowed) {
+        next();
+      } else {
+        res.status(403).json({ success: false, message: 'Access denied: Department out of scope' });
+      }
+    } catch (error) {
+      res.status(403).json({ success: false, message: 'Access denied: Insufficient scope' });
+    }
+  };
+};
+

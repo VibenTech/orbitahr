@@ -18,8 +18,7 @@ export class CurrencyController {
 
   updateCurrency = async (req: Request, res: Response): Promise<void> => {
     try {
-      const userRole = req.user?.role;
-      if (userRole !== 'ADMIN') {
+      if (!req.user?.isSuperAdmin) {
         res.status(403).json(errorResponse('Access denied. Only admins can manage currencies.'));
         return;
       }

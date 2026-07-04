@@ -22,6 +22,7 @@ import {
 } from "lucide-react"
 import { useApproveLeaveRequest, useRejectLeaveRequest, leaveKeys } from "@/lib/hooks/use-leave"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { apiClient } from "@/lib/api"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
@@ -104,6 +105,7 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
   const [isRejecting, setIsRejecting] = useState(false)
 
   const user = useUser()
+  const hasPermission = useHasPermission()
   const queryClient = useQueryClient()
   const approveMutation = useApproveLeaveRequest()
   const rejectMutation = useRejectLeaveRequest()
@@ -203,11 +205,11 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
     // Sequential approval flow
     switch (leaveRequest.status) {
       case 'PENDING':
-        return hasAssignedManager ? user.role === 'MANAGER' : user.role === 'HR'
+        return hasAssignedManager ? hasPermission('leave:approve_team') : hasPermission('leave:approve_all')
       case 'MANAGER_APPROVED':
-        return user.role === 'HR' // Only HR can approve after manager
+        return hasPermission('leave:approve_all') // Only HR/Admin can approve after manager
       case 'HR_APPROVED':
-        return requiresAdminApproval ? user.role === 'ADMIN' : false
+        return requiresAdminApproval ? (user.role === 'ADMIN' || user.isSuperAdmin) : false
       default:
         return false
     }
@@ -219,11 +221,11 @@ export function LeaveRequestModal({ isOpen, onClose, leaveRequest }: LeaveReques
     // Strict sequential rejection — each role can only reject at their own stage
     switch (leaveRequest.status) {
       case 'PENDING':
-        return hasAssignedManager ? user.role === 'MANAGER' : user.role === 'HR'
+        return hasAssignedManager ? hasPermission('leave:approve_team') : hasPermission('leave:approve_all')
       case 'MANAGER_APPROVED':
-        return user.role === 'HR'
+        return hasPermission('leave:approve_all')
       case 'HR_APPROVED':
-        return requiresAdminApproval ? user.role === 'ADMIN' : false
+        return requiresAdminApproval ? (user.role === 'ADMIN' || user.isSuperAdmin) : false
       default:
         return false
     }

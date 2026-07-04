@@ -64,7 +64,7 @@ export class AttendanceService {
               firstName: true,
               lastName: true,
               email: true,
-              role: true,
+              roleRef: { select: { name: true } },
               department: {
                 select: {
                   id: true,
@@ -135,7 +135,7 @@ export class AttendanceService {
                 firstName: true,
                 lastName: true,
                 email: true,
-                role: true,
+                roleRef: { select: { name: true } },
                 department: {
                   select: {
                     id: true,
@@ -195,7 +195,7 @@ export class AttendanceService {
               firstName: true,
               lastName: true,
               email: true,
-              role: true,
+              roleRef: { select: { name: true } },
               department: {
                 select: {
                   id: true,
@@ -267,7 +267,7 @@ export class AttendanceService {
               firstName: true,
               lastName: true,
               email: true,
-              role: true,
+              roleRef: { select: { name: true } },
               department: {
                 select: {
                   id: true,
@@ -387,7 +387,7 @@ export class AttendanceService {
                   firstName: true,
                   lastName: true,
                   email: true,
-                  role: true,
+                  roleRef: { select: { name: true } },
                   department: {
                     select: {
                       id: true,
@@ -420,7 +420,7 @@ export class AttendanceService {
                   firstName: true,
                   lastName: true,
                   email: true,
-                  role: true,
+                  roleRef: { select: { name: true } },
                   department: {
                     select: {
                       id: true,
@@ -497,7 +497,7 @@ export class AttendanceService {
               firstName: true,
               lastName: true,
               email: true,
-              role: true,
+              roleRef: { select: { name: true } },
               department: {
                 select: {
                   id: true,
@@ -541,7 +541,7 @@ export class AttendanceService {
               firstName: true,
               lastName: true,
               email: true,
-              role: true,
+              roleRef: { select: { name: true } },
               department: {
                 select: {
                   id: true,

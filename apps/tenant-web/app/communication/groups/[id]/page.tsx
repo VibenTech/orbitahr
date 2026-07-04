@@ -39,7 +39,7 @@ function channelIcon(type: string) {
 
 // ── Group message bubble ───────────────────────────────────────────────────────
 
-function GroupBubble({ msg, isOwn, showSender }: { msg: any; isOwn: boolean; showSender: boolean }) {
+function GroupBubble({ msg, isOwn, showSender }: { key?: React.Key; msg: any; isOwn: boolean; showSender: boolean }) {
   const senderName = msg.sender ? `${msg.sender.firstName} ${msg.sender.lastName}`.trim() : "Unknown"
   return (
     <div className={`flex gap-3 ${isOwn ? "flex-row-reverse" : "flex-row"}`}>

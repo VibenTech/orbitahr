@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { toast } from "sonner"
 import { z } from "zod"
 import { LIMITS, requiredText, optionalLongText, validateForm } from "@/lib/validation/limits"
@@ -355,8 +356,9 @@ function ProcessDetail({
 function OffboardingContent() {
   const { t } = useTranslation()
   const user = useUser()
-  const isHrAdmin = user?.role === "ADMIN" || user?.role === "HR"
-  const isManager = user?.role === "MANAGER"
+  const hasPermission = useHasPermission()
+  const isHrAdmin = hasPermission("offboarding:process")
+  const isManager = hasPermission("employees:view_details") && !isHrAdmin
 
   const [processes, setProcesses] = useState<OffboardingProcess[]>([])
   const [loading, setLoading] = useState(true)

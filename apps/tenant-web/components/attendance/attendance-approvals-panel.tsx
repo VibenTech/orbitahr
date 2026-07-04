@@ -13,6 +13,7 @@ import {
   useApproveAttendance,
   useRejectAttendance,
 } from "@/lib/hooks/use-approval"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import Link from "next/link"
 
 function formatTime(value?: string | null) {
@@ -26,6 +27,8 @@ function formatTime(value?: string | null) {
 
 export function AttendanceApprovalsPanel() {
   const { t } = useTranslation("attendance")
+  const hasPermission = useHasPermission()
+  const canApprove = hasPermission(["attendance:approve_team", "attendance:approve_all"])
   const { data: pending = [], isLoading, refetch, isFetching } = usePendingApprovals()
   const { data: approvalStats } = useApprovalStats()
   const manualOtPending = approvalStats?.manualOvertimePending ?? 0
@@ -110,33 +113,37 @@ export function AttendanceApprovalsPanel() {
                       <Badge className="bg-amber-100 text-amber-900">{t("approvals.pending")}</Badge>
                     </div>
                   </div>
-                  <Textarea
-                    placeholder={t("approvals.notes_placeholder")}
-                    rows={2}
-                    value={notesById[record.id] ?? ""}
-                    onChange={(e) =>
-                      setNotesById((prev) => ({ ...prev, [record.id]: e.target.value }))
-                    }
-                  />
-                  <div className="flex gap-2 justify-end">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={rejectMutation.isPending}
-                      onClick={() => handleReject(record.id)}
-                    >
-                      <XCircle className="h-4 w-4 mr-1" />
-                      {t("reject")}
-                    </Button>
-                    <Button
-                      size="sm"
-                      disabled={approveMutation.isPending}
-                      onClick={() => handleApprove(record.id)}
-                    >
-                      <CheckCircle className="h-4 w-4 mr-1" />
-                      {t("approve")}
-                    </Button>
-                  </div>
+                  {canApprove && (
+                    <Textarea
+                      placeholder={t("approvals.notes_placeholder")}
+                      rows={2}
+                      value={notesById[record.id] ?? ""}
+                      onChange={(e) =>
+                        setNotesById((prev) => ({ ...prev, [record.id]: e.target.value }))
+                      }
+                    />
+                  )}
+                  {canApprove && (
+                    <div className="flex gap-2 justify-end">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={rejectMutation.isPending}
+                        onClick={() => handleReject(record.id)}
+                      >
+                        <XCircle className="h-4 w-4 mr-1" />
+                        {t("reject")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        disabled={approveMutation.isPending}
+                        onClick={() => handleApprove(record.id)}
+                      >
+                        <CheckCircle className="h-4 w-4 mr-1" />
+                        {t("approve")}
+                      </Button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

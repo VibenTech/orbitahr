@@ -5,6 +5,7 @@ import { z } from "zod"
 import { LIMITS, requiredText, validateForm } from "@/lib/validation/limits"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { toast } from "sonner"
 
 const giveRecognitionSchema = z.object({
@@ -73,9 +74,10 @@ function RecognitionCard({
   canDelete,
   onDelete,
 }: {
+  key?: React.Key
   item: any
   canDelete: boolean
-  onDelete: (id: string) => void
+  onDelete: (id: string) => Promise<void> | void
 }) {
   const { t } = useTranslation()
   const badge = getBadge(item.badge)
@@ -123,7 +125,8 @@ function RecognitionCard({
 function RecognitionContent() {
   const { t } = useTranslation()
   const user = useUser()
-  const isHrAdmin = user?.role === "ADMIN" || user?.role === "HR"
+  const hasPermission = useHasPermission()
+  const isHrAdmin = hasPermission("employees:edit")
 
   const [feed, setFeed] = useState<any[]>([])
   const [leaderboard, setLeaderboard] = useState<any[]>([])

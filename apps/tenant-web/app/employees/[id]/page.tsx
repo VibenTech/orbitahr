@@ -82,6 +82,7 @@ import Link from "next/link"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
 import { useUser, useInitialize } from "@/lib/stores/auth-store"
 import { useHasPermission } from "@/components/auth/permission-guard"
+import { EmployeeOverridesTab } from "@/components/employees/overrides-tab"
 import { useEmployeesRollup, deriveEmployeeOrgStats, useEmployee, useDeleteEmployee, useUpdateEmployee, useEmployeeDepartments, useEmployeePositionsByDepartment, useEmployeePositions, useEmployeeManagers } from "@/lib/hooks/use-employees"
 import { useUserAttendanceRecords } from "@/lib/hooks/use-attendance"
 import { useCurrencies } from "@/lib/hooks/use-currencies"
@@ -155,8 +156,8 @@ export default function EmployeeProfilePage() {
 
   const employeeId = params.id as string
   const isSelf = currentUser?.id === employeeId
-  const isAdminOrHR = currentUser?.role === "ADMIN" || currentUser?.role === "HR"
-  const canManageAdmin = currentUser?.role === "ADMIN" || (currentUser?.permissions?.includes('manage_admin_users') ?? false)
+  const isAdminOrHR = hasPermission("employees:edit")
+  const canManageAdmin = currentUser?.role === "ADMIN" || currentUser?.isSuperAdmin || (currentUser?.permissions?.includes('manage_admin_users') ?? false)
   const canEditSensitive = isAdminOrHR
 
   const [salaryRevisions, setSalaryRevisions] = useState<any[]>([])
@@ -699,6 +700,11 @@ export default function EmployeeProfilePage() {
                       <Fingerprint className="h-4 w-4" /> {t('profile.biometrics', 'Biometrics')}
                    </TabsTrigger>
                  )}
+                 {isAdminOrHR && (
+                   <TabsTrigger value="overrides" className="w-full justify-start gap-2 h-11 px-4 rounded-lg">
+                      <KeyRound className="h-4 w-4" /> {t('profile.permissions_overrides', 'Permission Overrides')}
+                   </TabsTrigger>
+                 )}
               </TabsList>
            </Tabs>
 
@@ -1177,6 +1183,11 @@ export default function EmployeeProfilePage() {
             {isAdminOrHR && (
               <TabsContent value="biometrics" className="mt-0">
                 <EmployeeBiometricsTab employeeId={employeeId} />
+              </TabsContent>
+            )}
+            {isAdminOrHR && (
+              <TabsContent value="overrides" className="mt-0">
+                <EmployeeOverridesTab employeeId={employeeId} />
               </TabsContent>
             )}
           </Tabs>

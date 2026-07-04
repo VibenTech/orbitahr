@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { LeaveController } from '../controllers/leaveController';
-import { authenticateToken, requireHR, requireAdmin, requireSelfOrManagerAccess } from '../middleware/auth';
+import { authenticateToken, requirePermission, requireScopeAccess } from '../middleware/auth';
 import { body, param, query } from 'express-validator';
 import { idempotencyResponseCache } from '../middleware/idempotency';
 import { validateRequest } from '../middleware/validation';
@@ -140,7 +140,7 @@ router.get('/requests/:id', authenticateToken, validateLeaveRequestId, leaveCont
 
 
 router.put('/requests/:id', authenticateToken, validateLeaveRequestId, validateUpdateLeaveRequest, leaveController.updateLeaveRequest);
-router.delete('/requests/:id', authenticateToken, requireAdmin, validateLeaveRequestId, leaveController.deleteLeaveRequest);
+router.delete('/requests/:id', authenticateToken, requirePermission('leave:delete'), validateLeaveRequestId, leaveController.deleteLeaveRequest);
 
 
 router.post('/requests/:id/cancel', authenticateToken, validateLeaveRequestId, leaveController.cancelLeaveRequest);
@@ -158,7 +158,7 @@ router.get('/stats', authenticateToken, leaveController.getLeaveStats);
 
 // Leave Types and Balances
 router.get('/types', authenticateToken, leaveController.getLeaveTypes);
-router.get('/balances/:userId', authenticateToken, requireSelfOrManagerAccess, leaveController.getLeaveBalances);
+router.get('/balances/:userId', authenticateToken, requireScopeAccess('leave', 'view'), leaveController.getLeaveBalances);
 
 // Manager approval delegation (a manager designates an acting approver)
 router.get('/delegations', authenticateToken, leaveController.listDelegations);
@@ -174,14 +174,14 @@ router.post(
 router.delete('/delegations/:id', authenticateToken, param('id').isUUID().withMessage('Delegation ID must be a valid UUID'), validateRequest, leaveController.deleteDelegation);
 
 // Bulk approve/reject/cancel leave requests — HR/Admin only
-router.post('/bulk/approve', authenticateToken, requireHR, leaveController.bulkApproveLeaveRequests);
-router.post('/bulk/reject', authenticateToken, requireHR, leaveController.bulkRejectLeaveRequests);
-router.post('/bulk/cancel', authenticateToken, requireHR, leaveController.bulkCancelLeaveRequests);
+router.post('/bulk/approve', authenticateToken, requirePermission('leave:approve_all'), leaveController.bulkApproveLeaveRequests);
+router.post('/bulk/reject', authenticateToken, requirePermission('leave:approve_all'), leaveController.bulkRejectLeaveRequests);
+router.post('/bulk/cancel', authenticateToken, requirePermission('leave:approve_all'), leaveController.bulkCancelLeaveRequests);
 
 // Public Holiday Management Routes
 
 
-router.post('/holidays', authenticateToken, requireHR, validateCreateHoliday, leaveController.createHoliday);
+router.post('/holidays', authenticateToken, requirePermission('leave:manage_types'), validateCreateHoliday, leaveController.createHoliday);
 
 
 router.get('/holidays', authenticateToken, query('year').optional().isInt({ min: 2000, max: 2100 }).withMessage('year must be a valid year'), validateRequest, leaveController.getHolidays);
@@ -193,12 +193,12 @@ router.get('/holidays/upcoming', authenticateToken, leaveController.getUpcomingH
 router.get('/holidays/:id', authenticateToken, validateHolidayId, leaveController.getHolidayById);
 
 
-router.put('/holidays/:id', authenticateToken, requireHR, validateHolidayId, validateUpdateHoliday, leaveController.updateHoliday);
+router.put('/holidays/:id', authenticateToken, requirePermission('leave:manage_types'), validateHolidayId, validateUpdateHoliday, leaveController.updateHoliday);
 
 
-router.delete('/holidays/:id', authenticateToken, requireHR, validateHolidayId, leaveController.deleteHoliday);
+router.delete('/holidays/:id', authenticateToken, requirePermission('leave:manage_types'), validateHolidayId, leaveController.deleteHoliday);
 
 
-router.post('/holidays/recurring', authenticateToken, requireHR, leaveController.createRecurringHolidays);
+router.post('/holidays/recurring', authenticateToken, requirePermission('leave:manage_types'), leaveController.createRecurringHolidays);
 
 export default router;

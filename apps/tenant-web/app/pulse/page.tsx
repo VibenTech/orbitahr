@@ -9,6 +9,7 @@ import { Activity, BarChart3, Send, Sparkles } from "lucide-react"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { apiClient } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -22,14 +23,11 @@ import { Progress } from "@/components/ui/progress"
 const DEFAULT_NPS_PROMPT =
   "How likely are you to recommend this organization as a place to work? (0 = not at all, 10 = extremely likely)"
 
-function isHrRole(role: string | undefined) {
-  return role === "ADMIN" || role === "HR"
-}
-
 function PulseContent() {
   const { t } = useTranslation()
   const user = useUser()
-  const hr = isHrRole(user?.role)
+  const hasPermission = useHasPermission()
+  const hr = hasPermission("employees:edit")
   const qc = useQueryClient()
   const [selectedScore, setSelectedScore] = useState<number | null>(null)
   const [comment, setComment] = useState("")

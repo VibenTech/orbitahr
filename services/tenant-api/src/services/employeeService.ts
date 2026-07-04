@@ -89,7 +89,8 @@ export interface OrgChartNode {
 
 interface DeleteEmployeeActor {
   userId: string;
-  role: 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE';
+  role?: string;
+  isSuperAdmin?: boolean;
 }
 
 const USER_SELECT = {
@@ -107,6 +108,7 @@ const USER_SELECT = {
   position: { select: { id: true, title: true } },
   manager: { select: { id: true, firstName: true, lastName: true, email: true } },
   salaryAllowances: { where: { isActive: true } },
+  roleRef: { select: { id: true, name: true, label: true, isSuperAdmin: true } },
 };
 
 function calculateDiff(oldObj: any, newObj: any): { oldValues: any; newValues: any } {
@@ -285,7 +287,11 @@ export class EmployeeService {
       }
     }
 
-    return { success: true, message: 'Employee created successfully', data: user };
+    const formatted = {
+      ...user,
+      role: (user as any).roleRef?.name || (user as any).role || '',
+    };
+    return { success: true, message: 'Employee created successfully', data: formatted };
   }
 
   async getEmployees(
@@ -314,10 +320,15 @@ export class EmployeeService {
       db.user.count({ where }),
     ]);
 
+    const formatted = data.map((user: any) => ({
+      ...user,
+      role: user.roleRef?.name || user.role || '',
+    }));
+
     return {
       success: true,
       message: 'Employees retrieved successfully',
-      data,
+      data: formatted,
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }
@@ -325,7 +336,11 @@ export class EmployeeService {
   async getEmployeeById(employeeId: string, db: PrismaClient): Promise<ApiResponse<unknown>> {
     const employee = await db.user.findUnique({ where: { id: employeeId }, select: USER_SELECT });
     if (!employee) return { success: false, message: 'Employee not found' };
-    return { success: true, message: 'Employee retrieved successfully', data: employee };
+    const formatted = {
+      ...employee,
+      role: (employee as any).roleRef?.name || (employee as any).role || '',
+    };
+    return { success: true, message: 'Employee retrieved successfully', data: formatted };
   }
 
   async updateEmployee(employeeId: string, data: UpdateEmployeeData, db: PrismaClient): Promise<ApiResponse<unknown>> {
@@ -354,6 +369,21 @@ export class EmployeeService {
       const roleModel = await db.role.findUnique({ where: { name: roleEnum } });
       if (roleModel) {
         roleId = roleModel.id;
+      }
+    }
+
+    // Guardrail check: prevent deactivating or demoting the last active super admin
+    if (data.isActive === false || roleId !== undefined) {
+      const activeWillBe = data.isActive !== undefined ? data.isActive : (existing.isActive ?? true);
+      const { GuardrailService } = require('./guardrailService');
+      const guard = await GuardrailService.checkUserDeactivationOrRoleChange(
+        employeeId,
+        activeWillBe,
+        roleId !== undefined ? roleId : existing.roleId,
+        db
+      );
+      if (!guard.allowed) {
+        return { success: false, message: guard.message || 'Action blocked by guardrails' };
       }
     }
 
@@ -402,6 +432,24 @@ export class EmployeeService {
 
     const updated = await db.user.update({ where: { id: employeeId }, data: updateData, select: USER_SELECT });
 
+    // ── Explicit ROLE_CHANGE audit entry ─────────────────────────────────────
+    if (roleEnum && (existing as any).role !== roleEnum) {
+      try {
+        await (db as any).auditLog.create({
+          data: {
+            action: 'ROLE_CHANGE',
+            entity: 'Employee',
+            entityId: employeeId,
+            userId: employeeId,
+            oldValues: { role: (existing as any).role },
+            newValues: { role: roleEnum },
+          },
+        });
+      } catch (err) {
+        console.warn('[employeeService] ROLE_CHANGE audit failed:', err);
+      }
+    }
+
     // ── Audit Diffing ────────────────────────────────────────────────────────
     try {
       const { oldValues, newValues } = calculateDiff(existing, updateData);
@@ -428,23 +476,43 @@ export class EmployeeService {
       }
     }
 
-    return { success: true, message: 'Employee updated successfully', data: updated };
+    const formatted = {
+      ...updated,
+      role: (updated as any).roleRef?.name || (updated as any).role || '',
+    };
+
+    return { success: true, message: 'Employee updated successfully', data: formatted };
   }
 
   async deleteEmployee(employeeId: string, actor: DeleteEmployeeActor, db: PrismaClient): Promise<ApiResponse<null>> {
-    const existing = await db.user.findUnique({ where: { id: employeeId } });
+    const existing = await db.user.findUnique({
+      where: { id: employeeId },
+      include: { roleRef: { select: { isSuperAdmin: true } } }
+    });
     if (!existing) return { success: false, message: 'Employee not found' };
 
     if (actor.userId === employeeId) {
       return { success: false, message: 'You cannot delete your own account.' };
     }
 
-    if (actor.role === 'HR' && existing.role === 'ADMIN') {
-      return { success: false, message: 'HR users cannot delete admin accounts.' };
+    // Guardrail Check: prevent deleting the last active super admin
+    const { GuardrailService } = require('./guardrailService');
+    const guard = await GuardrailService.checkUserDeactivationOrRoleChange(
+      employeeId,
+      false, // Deletion deactivates
+      undefined,
+      db
+    );
+    if (!guard.allowed) {
+      return { success: false, message: guard.message || 'Action blocked by guardrails' };
     }
 
-    if (existing.role === 'ADMIN') {
-      const adminCount = await db.user.count({ where: { role: 'ADMIN', isActive: true } });
+    if (!actor.isSuperAdmin && existing.roleRef?.isSuperAdmin) {
+      return { success: false, message: 'Non-admin users cannot delete super admin accounts.' };
+    }
+
+    if (existing.roleRef?.isSuperAdmin) {
+      const adminCount = await db.user.count({ where: { roleRef: { isSuperAdmin: true }, isActive: true } });
       if (adminCount <= 1) {
         return { success: false, message: 'Cannot delete the last admin. At least one admin must remain.' };
       }
@@ -520,13 +588,16 @@ export class EmployeeService {
         const tempPassword = randomBytes(8).toString('hex');
         const hashedPassword = await bcrypt.hash(tempPassword, 10);
 
+        const targetRoleName = ['ADMIN', 'MANAGER', 'HR', 'EMPLOYEE'].includes(role) ? role : 'EMPLOYEE';
+        const roleRecord = await db.role.findUnique({ where: { name: targetRoleName } });
+
         await db.user.create({
           data: {
             email,
             password: hashedPassword,
             firstName,
             lastName,
-            role: ['ADMIN', 'MANAGER', 'HR', 'EMPLOYEE'].includes(role) ? role : 'EMPLOYEE',
+            roleId: roleRecord?.id || null,
             departmentId,
             positionId,
             hireDate,
@@ -566,15 +637,34 @@ export class EmployeeService {
 
   async getManagers(db: PrismaClient): Promise<ApiResponse<unknown[]>> {
     const managers = await db.user.findMany({
-      where: { role: { in: ['ADMIN', 'MANAGER', 'HR'] }, isActive: true },
+      where: {
+        roleRef: {
+          name: {
+            in: ['ADMIN', 'MANAGER', 'HR'],
+          },
+        },
+        isActive: true,
+      },
       select: {
-        id: true, firstName: true, lastName: true, email: true, role: true,
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        roleRef: {
+          select: {
+            name: true,
+          },
+        },
         department: { select: { id: true, name: true } },
       },
-      orderBy: [{ role: 'asc' }, { firstName: 'asc' }],
+      orderBy: [{ roleRef: { name: 'asc' } }, { firstName: 'asc' }],
       take: EmployeeService.MANAGER_LIST_MAX,
     });
-    return { success: true, message: 'Managers retrieved successfully', data: managers };
+    const formatted = managers.map((user: any) => ({
+      ...user,
+      role: user.roleRef?.name || '',
+    }));
+    return { success: true, message: 'Managers retrieved successfully', data: formatted };
   }
 
   async getEmployeeAllowances(userId: string, db: PrismaClient): Promise<ApiResponse<unknown[]>> {

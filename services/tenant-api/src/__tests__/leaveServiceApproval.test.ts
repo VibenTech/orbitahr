@@ -136,7 +136,87 @@ describe('LeaveService.approveLeaveRequest — manager cannot approve non-direct
         ),
       },
     });
-    const result = await service.approveLeaveRequest('lr-1', 'mgr-1', 'MANAGER', {}, db);
+    const result = await service.approveLeaveRequest('lr-1', 'mgr-1', 'MANAGER', {}, undefined, db);
+    expect(result.success).toBe(false);
+    expect(result.message).toMatch(/direct report/i);
+  });
+
+  it('still fails identically when approverScope is passed but grants no leave:approve_* key (pre-Phase-1 state, today)', async () => {
+    const db = makeDb({
+      leaveRequest: {
+        ...makeDb().leaveRequest,
+        findFirst: mock(async () =>
+          makeLeaveRequest({ user: { ...makeLeaveRequest().user, managerId: 'other-mgr' } }),
+        ),
+      },
+    });
+    const result = await service.approveLeaveRequest(
+      'lr-1',
+      'mgr-1',
+      'MANAGER',
+      {},
+      { departmentId: 'dept-eng', permissions: ['leave:view_own'] }, // no leave:approve_* — resolveScope throws, caught as not-in-scope
+      db,
+    );
+    expect(result.success).toBe(false);
+    expect(result.message).toMatch(/direct report/i);
+  });
+});
+
+// ── approveLeaveRequest — Phase 0.5 worked example: dynamic scope widens access ─
+
+describe('LeaveService.approveLeaveRequest — dynamic leave:approve_team scope (Phase 0.5 worked example)', () => {
+  it('succeeds for a non-direct manager who holds leave:approve_team covering the employee', async () => {
+    const db = makeDb({
+      leaveRequest: {
+        ...makeDb().leaveRequest,
+        findFirst: mock(async () =>
+          makeLeaveRequest({ user: { ...makeLeaveRequest().user, managerId: 'other-mgr' } }),
+        ),
+        updateMany: mock(async () => ({ count: 1 })),
+      },
+      // getManagerScopeUserIds' two findMany calls: direct reports, then department-headship
+      user: {
+        ...makeDb().user,
+        findMany: mock(async (args: any) =>
+          args?.where?.department?.managerId === 'lead-1' ? [{ id: 'emp-1' }] : [],
+        ),
+      },
+    });
+    const result = await service.approveLeaveRequest(
+      'lr-1',
+      'lead-1',
+      'MANAGER',
+      {},
+      { departmentId: 'dept-eng', permissions: ['leave:approve_team'] },
+      db,
+    );
+    expect(result.message).not.toMatch(/direct report/i);
+    expect(result.success).toBe(true);
+  }, 10000);
+
+  it('never grants self-approval via _team scope even though getManagerScopeUserIds includes the approver\'s own id', async () => {
+    const db = makeDb({
+      leaveRequest: {
+        ...makeDb().leaveRequest,
+        // The approver is approving their own leave request.
+        findFirst: mock(async () =>
+          makeLeaveRequest({ id: 'lr-1', user: { ...makeLeaveRequest().user, id: 'lead-1', managerId: 'other-mgr' } }),
+        ),
+      },
+      user: {
+        ...makeDb().user,
+        findMany: mock(async () => [{ id: 'lead-1' }]), // getManagerScopeUserIds always includes self
+      },
+    });
+    const result = await service.approveLeaveRequest(
+      'lr-1',
+      'lead-1',
+      'MANAGER',
+      {},
+      { departmentId: 'dept-eng', permissions: ['leave:approve_team', 'leave:approve_all'] },
+      db,
+    );
     expect(result.success).toBe(false);
     expect(result.message).toMatch(/direct report/i);
   });
@@ -164,7 +244,7 @@ describe('LeaveService.approveLeaveRequest — ADMIN bypass', () => {
         updateMany: mock(async () => ({ count: 1 })),
       },
     });
-    const result = await service.approveLeaveRequest('lr-1', 'admin-1', 'ADMIN', {}, db);
+    const result = await service.approveLeaveRequest('lr-1', 'admin-1', 'ADMIN', {}, undefined, db);
     // ADMIN should not be blocked by "direct reports only" restriction
     expect(result.message).not.toMatch(/direct report/i);
     expect(result.success).toBe(true);
@@ -247,7 +327,7 @@ describe('LeaveService.approveLeaveRequest — already approved request', () => 
         findFirst: mock(async () => makeLeaveRequest({ status: 'APPROVED' })),
       },
     });
-    const result = await service.approveLeaveRequest('lr-1', 'admin-1', 'ADMIN', {}, db);
+    const result = await service.approveLeaveRequest('lr-1', 'admin-1', 'ADMIN', {}, undefined, db);
     // Should fail because policy says no one can approve an APPROVED request
     expect(result.success).toBe(false);
   });

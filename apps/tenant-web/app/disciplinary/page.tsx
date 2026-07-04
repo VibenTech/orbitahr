@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { toast } from "sonner"
 import { z } from "zod"
 import { LIMITS, requiredText, optionalLongText, validateForm } from "@/lib/validation/limits"
@@ -96,8 +97,9 @@ function formatDate(dateString: string): string {
 export default function DisciplinaryPage() {
   const { t } = useTranslation()
   const currentUser = useUser()
-  const isAdminOrHR = currentUser?.role === "ADMIN" || currentUser?.role === "HR"
-  const isAdmin = currentUser?.role === "ADMIN"
+  const hasPermission = useHasPermission()
+  const isAdminOrHR = hasPermission("disciplinary:view")
+  const isAdmin = hasPermission("disciplinary:delete")
 
   const [actions, setActions] = useState<any[]>([])
   const [employees, setEmployees] = useState<any[]>([])

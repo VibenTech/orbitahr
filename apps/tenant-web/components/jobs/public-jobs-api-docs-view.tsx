@@ -27,6 +27,7 @@ import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { useTenantFeatures } from "@/hooks/use-feature-flag"
 import { cn } from "@/lib/utils"
 import { useTranslation } from "react-i18next"
@@ -326,7 +327,7 @@ function ExampleTabs({ endpoint }: { endpoint: PublicJobsIntegrationEndpoint }) 
   )
 }
 
-function EndpointCard({ ep, doc }: { ep: PublicJobsIntegrationEndpoint; doc: PublicJobsIntegrationEnvelope }) {
+function EndpointCard({ ep, doc }: { key?: React.Key; ep: PublicJobsIntegrationEndpoint; doc: PublicJobsIntegrationEnvelope }) {
   const headerRows = headersForEndpoint(ep, doc.requiredHeaders)
   const { pathRows, bodyOrQueryRows } = splitSchemaFields(ep)
   const showPathTable = pathRows.length > 0
@@ -535,8 +536,9 @@ export function PublicJobsApiDocsView() {
   const [loadState, setLoadState] = useState<"idle" | "loading" | "error">("idle")
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
+  const hasPermission = useHasPermission()
   const recruitingEnabled = features.includes("recruitment")
-  const allowed = user?.role === "ADMIN" || user?.role === "HR"
+  const allowed = hasPermission("jobs:manage")
 
   const load = useCallback(async () => {
     setLoadState("loading")

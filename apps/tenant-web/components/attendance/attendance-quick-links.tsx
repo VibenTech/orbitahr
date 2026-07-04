@@ -5,12 +5,14 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { CalendarDays, Clock, ShieldCheck } from "lucide-react"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 
 /** Cross-links from attendance to related modules (shifts, overtime, clock). */
 export function AttendanceQuickLinks({ showClockIn = false }: { showClockIn?: boolean }) {
   const { t } = useTranslation("attendance")
   const user = useUser()
-  const isEmployee = user?.role === "EMPLOYEE"
+  const hasPermission = useHasPermission()
+  const isEmployee = !hasPermission("attendance:view_team") && !hasPermission("attendance:view_all")
 
   return (
     <div className="flex flex-wrap gap-2">

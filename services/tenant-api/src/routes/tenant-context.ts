@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticateToken, requireAdmin } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import type { Request, Response } from 'express';
 import { masterPrisma } from '../app';
 import { invalidateTenantCache } from '@orbitahr/shared-middleware';
@@ -32,7 +32,7 @@ router.get('/settings', authenticateToken, (req: Request, res: Response) => {
 
 // PUT /api/tenant/settings
 // Updates company settings (name and logoUrl) in the master database.
-router.put('/settings', authenticateToken, requireAdmin, async (req: Request, res: Response) => {
+router.put('/settings', authenticateToken, requirePermission('settings:edit'), async (req: Request, res: Response) => {
   try {
     if (!req.tenant?.slug) {
       res.status(404).json({ success: false, message: 'Tenant context not found' });

@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react"
 import { useTranslation } from "react-i18next"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -174,7 +175,8 @@ function fmtMoney(amount: number) {
 function BenefitsContent() {
   const { t } = useTranslation("benefits")
   const user = useUser()
-  const isHrAdmin = user?.role === "ADMIN" || user?.role === "HR"
+  const hasPermission = useHasPermission()
+  const isHrAdmin = hasPermission("employees:edit")
 
   // Base Employee state
   const [myPlans, setMyPlans] = useState<BenefitPlan[]>([])

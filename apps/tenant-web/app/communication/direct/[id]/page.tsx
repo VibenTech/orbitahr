@@ -33,7 +33,7 @@ function fmtDay(iso: string, t: (key: string) => string) {
 
 // ── Bubble ────────────────────────────────────────────────────────────────────
 
-function Bubble({ msg, isOwn, peerName, showSender }: { msg: any; isOwn: boolean; peerName: string; showSender: boolean }) {
+function Bubble({ msg, isOwn, peerName, showSender }: { key?: React.Key; msg: any; isOwn: boolean; peerName: string; showSender: boolean }) {
   return (
     <div className={`flex gap-3 ${isOwn ? "flex-row-reverse" : "flex-row"}`}>
       <div className="flex-shrink-0 self-end">

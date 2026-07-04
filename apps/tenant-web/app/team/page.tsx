@@ -13,6 +13,7 @@ import { useTeamMembers, useEmployees, useEmployeeManagers } from "@/lib/hooks/u
 import { useTeamLeaveRequests } from "@/lib/hooks/use-leave"
 import { ListPageSkeleton, TableSkeleton } from "@/components/ui/skeletons"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { ClientOnly } from "@/components/client-only"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { OrgChart } from "@/components/team/org-chart"
@@ -22,10 +23,11 @@ import { useTranslation } from "react-i18next"
 function TeamContent() {
   const { t } = useTranslation()
   const user = useUser()
+  const hasPermission = useHasPermission()
   const [searchTerm, setSearchTerm] = useState("")
   const [selectedAssigneeId, setSelectedAssigneeId] = useState("me")
-  const isManager = user?.role === "MANAGER"
-  const isAdminOrHR = user?.role === "ADMIN" || user?.role === "HR"
+  const isManager = hasPermission("team:view")
+  const isAdminOrHR = hasPermission("employees:view")
   const canSelectAssignee = isAdminOrHR
   const assigneeId = selectedAssigneeId === "me" ? user?.id : selectedAssigneeId
 

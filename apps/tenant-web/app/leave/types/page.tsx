@@ -2,6 +2,7 @@
 
 import { LeaveSettings } from "@/components/settings/leave-settings"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ShieldAlert } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -9,7 +10,8 @@ import { useTranslation } from "react-i18next"
 export default function LeaveTypesPage() {
   const { t } = useTranslation()
   const user = useUser()
-  const canManageLeaveTypes = user?.role === "ADMIN" || user?.role === "HR"
+  const hasPermission = useHasPermission()
+  const canManageLeaveTypes = hasPermission("settings:edit")
 
   if (!canManageLeaveTypes) {
     return (

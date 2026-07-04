@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { body, param } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { publicServerErrorMessage } from '../utils/publicError';
@@ -58,7 +58,7 @@ router.get('/', authenticateToken, async (req: Request, res: Response): Promise<
 });
 
 // POST /api/announcements — HR/Admin only
-router.post('/', authenticateToken, requireHR as any, validateAnnouncement, async (req: Request, res: Response): Promise<void> => {
+router.post('/', authenticateToken, requirePermission('settings:edit') as any, validateAnnouncement, async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req) as any;
     const { title, content, isPinned = false, targetRole, expiresAt } = req.body;
@@ -94,7 +94,7 @@ router.post('/', authenticateToken, requireHR as any, validateAnnouncement, asyn
 });
 
 // PUT /api/announcements/:id — HR/Admin only
-router.put('/:id', authenticateToken, requireHR as any, [param('id').isUUID(), ...validateAnnouncement], async (req: Request, res: Response): Promise<void> => {
+router.put('/:id', authenticateToken, requirePermission('settings:edit') as any, [param('id').isUUID(), ...validateAnnouncement], async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req) as any;
     const { title, content, isPinned, targetRole, expiresAt } = req.body;
@@ -114,7 +114,7 @@ router.put('/:id', authenticateToken, requireHR as any, [param('id').isUUID(), .
 });
 
 // DELETE /api/announcements/:id — HR/Admin only
-router.delete('/:id', authenticateToken, requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.delete('/:id', authenticateToken, requirePermission('settings:edit') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req) as any;
     await db.announcement.delete({ where: { id: req.params.id } });

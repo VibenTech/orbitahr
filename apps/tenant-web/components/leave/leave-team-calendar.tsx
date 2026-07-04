@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { useEmployees } from "@/lib/hooks/use-employees"
 import { useTranslation } from "react-i18next"
 
@@ -39,7 +40,8 @@ type CalEvent = {
 export function LeaveTeamCalendar() {
   const { t } = useTranslation()
   const user = useUser()
-  const isHrOrAdmin = user?.role === "HR" || user?.role === "ADMIN"
+  const hasPermission = useHasPermission()
+  const isHrOrAdmin = hasPermission("leave:view_all")
   const [cursor, setCursor] = useState(() => startOfMonth(new Date()))
   const [events, setEvents] = useState<CalEvent[]>([])
   const [err, setErr] = useState<string | null>(null)

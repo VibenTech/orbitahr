@@ -1,4 +1,5 @@
-import { JobStatus, ApplicationStatus, InterviewStatus, UserRole } from '@prisma/tenant-client'
+import { JobStatus, ApplicationStatus, InterviewStatus } from '@prisma/tenant-client'
+import { UserRole } from '../types'
 import type { PrismaClient } from '@prisma/tenant-client'
 import type { CreateJobDto, UpdateJobDto, CreateJobApplicationDto, UpdateJobApplicationDto, CreateInterviewDto, UpdateInterviewDto, CreateOfferDto, UpdateOfferStatusDto, HireCandidateDto } from '../types'
 import { JobNotAcceptingApplicationsError } from '../errors/scopeErrors'
@@ -387,7 +388,7 @@ export class JobService {
       include: {
         job: { select: { id: true, title: true, department: true } },
         application: { select: { id: true, candidateName: true, candidateEmail: true, status: true } },
-        interviewerUser: { select: { id: true, firstName: true, lastName: true, email: true, role: true } },
+        interviewerUser: { select: { id: true, firstName: true, lastName: true, email: true, roleRef: { select: { name: true } } } },
       },
     });
 
@@ -459,7 +460,7 @@ export class JobService {
             firstName: true,
             lastName: true,
             email: true,
-            role: true,
+            roleRef: { select: { name: true } },
           },
         },
       },
@@ -481,7 +482,7 @@ export class JobService {
           select: { id: true, candidateName: true, candidateEmail: true, status: true },
         },
         interviewerUser: {
-          select: { id: true, firstName: true, lastName: true, email: true, role: true },
+          select: { id: true, firstName: true, lastName: true, email: true, roleRef: { select: { name: true } } },
         },
       },
     })
@@ -519,10 +520,12 @@ export class JobService {
 
   // Get eligible interviewers (Manager, Admin, HR)
   async getEligibleInterviewers(db: PrismaClient) {
-    return await db.user.findMany({
+    const data = await db.user.findMany({
       where: {
-        role: {
-          in: [UserRole.MANAGER, UserRole.ADMIN, UserRole.HR],
+        roleRef: {
+          name: {
+            in: ['ADMIN', 'MANAGER', 'HR'],
+          },
         },
         isActive: true,
       },
@@ -531,7 +534,11 @@ export class JobService {
         firstName: true,
         lastName: true,
         email: true,
-        role: true,
+        roleRef: {
+          select: {
+            name: true,
+          },
+        },
         department: {
           select: {
             id: true,
@@ -540,10 +547,15 @@ export class JobService {
         },
       },
       orderBy: [
-        { role: 'asc' },
+        { roleRef: { name: 'asc' } },
         { firstName: 'asc' },
       ],
-    })
+    });
+
+    return data.map((user: any) => ({
+      ...user,
+      role: user.roleRef?.name || '',
+    }));
   }
 
   // Get job statistics
@@ -773,8 +785,7 @@ export class JobService {
           password: hashed,
           firstName: application.candidateName.split(' ')[0] ?? application.candidateName,
           lastName: application.candidateName.split(' ').slice(1).join(' ') || 'N/A',
-          role: UserRole.EMPLOYEE,
-          roleId: roleRecord?.id ?? null,
+           roleId: roleRecord?.id ?? null,
           departmentId: data.departmentId ?? null,
           positionId: data.positionId ?? null,
           managerId: data.managerId ?? null,
@@ -803,8 +814,7 @@ export class JobService {
           password: hashed,
           firstName: application.candidateName.split(' ')[0] ?? application.candidateName,
           lastName: application.candidateName.split(' ').slice(1).join(' ') || 'N/A',
-          role: UserRole.EMPLOYEE,
-          roleId: roleRecord?.id ?? null,
+           roleId: roleRecord?.id ?? null,
           departmentId: data.departmentId ?? null,
           positionId: data.positionId ?? null,
           managerId: data.managerId ?? null,

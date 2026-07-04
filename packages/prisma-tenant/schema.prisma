@@ -18,13 +18,7 @@ datasource db {
 
 // ─── Enums ──────────────────────────────────────────────
 
-enum UserRole {
-  ADMIN
-  MANAGER
-  HR
-  EMPLOYEE
-  GUEST
-}
+
 
 enum ApprovalStatus {
   PENDING
@@ -372,6 +366,7 @@ model Role {
   name        String               @unique
   label       String
   isSystem    Boolean              @default(false)
+  isSuperAdmin Boolean             @default(false)
   version     Int                  @default(1)
   createdAt   DateTime             @default(now())
   updatedAt   DateTime             @updatedAt
@@ -387,6 +382,7 @@ model Permission {
   key       String               @unique
   label     String
   group     String
+  isDeprecated Boolean           @default(false)
   roles     RolePermission[]
   positions PositionPermission[]
   permissionGroups PermissionGroupPermission[]
@@ -494,7 +490,6 @@ model User {
   password                String
   firstName               String
   lastName                String
-  role                    UserRole               @default(EMPLOYEE)
   roleId                  String?
   avatar                  String?
   phone                   String?
@@ -2567,5 +2562,22 @@ model BiometricDeviceLog {
   @@index([createdAt])
   @@map("biometric_device_logs")
 }
+
+model PermissionAuditLog {
+  id           String   @id @default(uuid())
+  actorUserId  String   @map("actor_user_id")
+  action       String
+  targetType   String   @map("target_type")
+  targetId     String   @map("target_id")
+  before       Json?
+  after        Json?
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([actorUserId])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+  @@map("permission_audit_logs")
+}
+
 
 

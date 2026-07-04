@@ -43,6 +43,7 @@ import {
   CreditCard,
 } from "lucide-react"
 import { useUser, useAuthStore } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { toast } from "sonner"
 import { apiClient } from "@/lib/api"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
@@ -116,6 +117,8 @@ export default function EmployeeProfilePage() {
     logoUrl: optionalText(t('profile.logo_url') || "Logo URL", LIMITS.URL),
   })
 
+  const hasPermission = useHasPermission()
+
   const { data: profile, isLoading, error, refetch } = useQuery({
     queryKey: ["profile"],
     queryFn: async () => {
@@ -132,7 +135,7 @@ export default function EmployeeProfilePage() {
       if (!res.success) throw new Error(res.message || t('profile.load_error'))
       return res.data
     },
-    enabled: profile?.role === "ADMIN",
+    enabled: hasPermission("settings:edit"),
   })
 
   useEffect(() => {
@@ -364,11 +367,11 @@ export default function EmployeeProfilePage() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <div className="overflow-x-auto pb-1">
-          <TabsList className={`grid w-full min-w-0 ${profile?.role === "ADMIN" ? "grid-cols-5" : "grid-cols-4"}`}>
+          <TabsList className={`grid w-full min-w-0 ${hasPermission("settings:edit") ? "grid-cols-5" : "grid-cols-4"}`}>
             <TabsTrigger value="personal"><User className="h-4 w-4 mr-1.5 hidden sm:inline" />{t('profile.personal')}</TabsTrigger>
             <TabsTrigger value="emergency"><HeartHandshake className="h-4 w-4 mr-1.5 hidden sm:inline" />{t('profile.emergency')}</TabsTrigger>
             <TabsTrigger value="bank"><Landmark className="h-4 w-4 mr-1.5 hidden sm:inline" />{t('profile.bank')}</TabsTrigger>
-            {profile?.role === "ADMIN" && (
+            {hasPermission("settings:edit") && (
               <TabsTrigger value="company"><Building className="h-4 w-4 mr-1.5 hidden sm:inline" />{t('profile.company')}</TabsTrigger>
             )}
             <TabsTrigger value="privacy"><Shield className="h-4 w-4 mr-1.5 hidden sm:inline" />{t('profile.privacy')}</TabsTrigger>
@@ -527,7 +530,7 @@ export default function EmployeeProfilePage() {
         </TabsContent>
 
         {/* ── Company Tab (Admin only) ───────────────────────── */}
-        {profile?.role === "ADMIN" && (
+        {hasPermission("settings:edit") && (
           <TabsContent value="company">
             <Card className="overflow-hidden transition-all duration-300 hover:shadow-lg border-primary/10">
               <CardHeader className="flex flex-row items-center justify-between pb-3 bg-gradient-to-r from-primary/5 to-transparent">

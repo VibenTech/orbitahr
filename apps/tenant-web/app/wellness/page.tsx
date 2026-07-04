@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react"
 import { useTranslation } from "react-i18next"
 import { apiClient } from "@/lib/api"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -102,7 +103,8 @@ function MarkdownRenderer({ content }: { content: string }) {
 function WellnessContent() {
   const { t } = useTranslation()
   const user = useUser()
-  const isHrAdmin = user?.role === "ADMIN" || user?.role === "HR"
+  const hasPermission = useHasPermission()
+  const isHrAdmin = hasPermission("employees:edit")
 
   // Active Tab
   const [activeMainTab, setActiveMainTab] = useState("employee")

@@ -58,6 +58,7 @@ export interface JwtPayload {
   departmentId?: string | null;
   permissions: string[];
   tenantSlug: string;
+  isSuperAdmin?: boolean;
 }
 
 // JWT payload for platform super admins

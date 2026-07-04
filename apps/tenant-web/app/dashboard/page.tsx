@@ -20,7 +20,7 @@ function DashboardContent() {
   }
 
   // Admins always see the admin dashboard configuration console
-  if (user.role === 'ADMIN') {
+  if (user.role === 'ADMIN' || user.isSuperAdmin) {
     return <AdminDashboard />
   }
 

@@ -17,9 +17,16 @@ export class ComplianceService {
     }
     const entities = await db.legalEntity.findMany({
       orderBy: { name: 'asc' },
-      include: { users: { select: { id: true, firstName: true, lastName: true, role: true } } }
+      include: { users: { select: { id: true, firstName: true, lastName: true, roleRef: { select: { name: true } } } } }
     });
-    return { success: true, message: 'Legal entities retrieved', data: entities };
+    const formatted = entities.map((entity: any) => ({
+      ...entity,
+      users: entity.users.map((u: any) => ({
+        ...u,
+        role: u.roleRef?.name || '',
+      })),
+    }));
+    return { success: true, message: 'Legal entities retrieved', data: formatted };
   }
 
   async createLegalEntity(
@@ -64,12 +71,10 @@ export class ComplianceService {
 
   async listWorkVisas(
     db: PrismaClient,
-    params: { userId?: string; role?: string; expiringSoon?: boolean }
+    params: { userId?: string; expiringSoon?: boolean }
   ): Promise<ApiResponse<any[]>> {
     const where: Record<string, any> = {};
-    if (params.role === 'EMPLOYEE' && params.userId) {
-      where.userId = params.userId;
-    } else if (params.userId) {
+    if (params.userId) {
       where.userId = params.userId;
     }
 

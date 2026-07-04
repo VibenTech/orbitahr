@@ -1,0 +1,4640 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/analytics/export",
+    "gates": [
+      "bound "
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/analytics/summary",
+    "gates": [
+      "bound "
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/analytics/workforce",
+    "gates": [
+      "bound "
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/announcements",
+    "gates": [
+      "authenticateToken"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/announcements",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/announcements/:id",
+    "gates": [
+      "authenticateToken"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/announcements/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/assets",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "listAssets"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/assets",
+    "gates": [
+      "createAsset"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/assets/:id",
+    "gates": [
+      "deleteAsset"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/assets/:id",
+    "gates": [
+      "getAsset"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/assets/:id",
+    "gates": [
+      "updateAsset"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/assets/:id/assign",
+    "gates": [
+      "assignAsset"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/assets/:id/history",
+    "gates": [
+      "getAssetHistory"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/assets/:id/unassign",
+    "gates": [
+      "unassignAsset"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/assets/categories",
+    "gates": [
+      "getCategories"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/assets/public/tag/:assetTag",
+    "gates": [
+      "getAssetPublic"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/assets/stats",
+    "gates": [
+      "getStats"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/attendance",
+    "gates": [
+      "authenticateToken",
+      "getAttendance"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/attendance",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "createAttendance"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/attendance-rules",
+    "gates": [
+      "authenticateToken",
+      "getAttendanceRules"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/attendance-rules",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateAttendanceRules"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/attendance-rules/reset",
+    "gates": [
+      "authenticateToken",
+      "resetAttendanceRules"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/attendance/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "deleteAttendance"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/attendance/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "getAttendanceById"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/attendance/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateAttendance"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/attendance/approval/:attendanceId/approve",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "approveAttendance"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/attendance/approval/:attendanceId/reject",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "rejectAttendance"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/attendance/approval/bulk/approve",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bulkApprove"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/attendance/approval/bulk/reject",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bulkReject"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/attendance/approval/pending",
+    "gates": [
+      "getPendingApprovals"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/attendance/approval/stats",
+    "gates": [
+      "getApprovalStats"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/attendance/approval/status/:status",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "getAttendancesByStatus"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/attendance/enhanced/break/end",
+    "gates": [
+      "endBreak"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/attendance/enhanced/break/start",
+    "gates": [
+      "startBreak"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/attendance/enhanced/check-in",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "checkIn"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/attendance/enhanced/check-out",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "checkOut"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/attendance/enhanced/overtime-calculation",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "getOvertimeCalculation"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/attendance/enhanced/records",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "getAttendanceRecords"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/attendance/enhanced/rules",
+    "gates": [
+      "getAttendanceRules"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/attendance/enhanced/rules",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateAttendanceRules"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/attendance/enhanced/stats",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "getAttendanceStats"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/attendance/enhanced/summary",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "getAttendanceSummary"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/attendance/enhanced/today",
+    "gates": [
+      "getTodayAttendance"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/attendance/users/:userId/check-in",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "checkInForUser"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/attendance/users/:userId/check-out",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "checkOutForUser"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/audit-logs",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/accept-guest-invite",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "acceptGuestInvite"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/accept-invite",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "acceptInvite"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/admin-reset-password/:userId",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "adminResetPassword"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/change-password",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "changePassword"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/create-user",
+    "gates": [
+      "authenticateToken",
+      "checkUserLimit",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "createUser"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/forgot-password",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "forgotPassword"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/invite",
+    "gates": [
+      "authenticateToken",
+      "checkUserLimit",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "inviteEmployee"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/login",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "login"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/logout",
+    "gates": [
+      "authenticateToken",
+      "logout"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/auth/my-data",
+    "gates": [
+      "authenticateToken",
+      "eraseMyData"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/my-data",
+    "gates": [
+      "authenticateToken",
+      "getMyData"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/profile",
+    "gates": [
+      "authenticateToken",
+      "getProfile"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/auth/profile",
+    "gates": [
+      "authenticateToken",
+      "updateProfile"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/refresh",
+    "gates": [
+      "refresh"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/reset-password",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "resetPassword"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/verify-token",
+    "gates": [
+      "authenticateToken",
+      "verifyToken"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/benefits/aca",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/benefits/aca/generate",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/benefits/analytics/cost",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/benefits/carriers",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/benefits/carriers",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/benefits/carriers/:id/sync",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/benefits/cobra",
+    "gates": []
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/benefits/cobra/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/benefits/enroll",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/benefits/enrollments",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/benefits/open-enrollment",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/benefits/open-enrollment",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/benefits/plans",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/benefits/plans",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/benefits/plans/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/benefits/plans/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/benefits/plans/me",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/biometric/attendance",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "getBiometricAttendance"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/biometric/devices",
+    "gates": [
+      "listDevices"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/biometric/devices",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "registerDevice"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/biometric/devices/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "deleteDevice"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/biometric/devices/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "getDevice"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/biometric/devices/:id",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateDevice"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/biometric/devices/:id/command",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "sendCommand"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/biometric/devices/:id/commands",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "listCommands"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/biometric/devices/:id/enrolled-users",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "getEnrolledUsers"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/biometric/devices/:id/logs",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "getDeviceLogs"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/biometric/devices/:id/reprocess-operlog",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "reprocessOperlog"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/biometric/devices/:id/settings",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "getDeviceSettings"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/biometric/devices/online",
+    "gates": [
+      "getOnlineDevices"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/biometric/employees/:userId/link",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "unlinkEmployee"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/biometric/employees/:userId/link",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "linkEmployee"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/biometric/employees/unlinked",
+    "gates": [
+      "getUnlinkedEmployees"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/biometric/iclock/cdata",
+    "gates": [
+      "iclockInit"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/biometric/iclock/cdata",
+    "gates": [
+      "iclockPush"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/biometric/iclock/devicecmd",
+    "gates": [
+      "iclockDeviceCmd"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/biometric/iclock/getrequest",
+    "gates": [
+      "iclockGetRequest"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/biometric/live",
+    "gates": [
+      "liveAttendanceStream"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/biometric/logs",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "getRecentLogs"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/communication/groups",
+    "gates": [
+      "bound getGroups"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/communication/groups",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bound createGroup"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/communication/groups/:groupId",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "bound getGroup"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/communication/groups/:groupId/members",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bound addGroupMember"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/communication/groups/:groupId/members/:userId",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bound removeGroupMember"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/communication/groups/:groupId/messages",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bound getGroupMessages"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/communication/groups/:groupId/read",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "bound markGroupChannelRead"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/communication/groups/channel/department/:departmentId",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "bound ensureDepartmentChannel"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/communication/groups/channel/project/:projectId",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "bound ensureProjectChannel"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/communication/messages",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bound sendMessage"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/communication/messages/:messageId/read",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "bound markAsRead"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/communication/messages/direct/:peerId",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bound getDirectMessages"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/communication/messages/direct/read",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "bound markDirectThreadRead"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/communication/messages/direct/threads",
+    "gates": [
+      "bound listDirectThreads"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/communication/teammates",
+    "gates": [
+      "bound getTeammates"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/compliance/employees/:userId/assign-entity",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/compliance/entities",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/compliance/entities",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/compliance/gdpr",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/compliance/gdpr",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/compliance/gdpr/:id/process",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/compliance/rules",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/compliance/rules/:id/toggle",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/compliance/tax-forms",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/compliance/tax-forms",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/compliance/visas",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/compliance/visas",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/compliance/visas/:id",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/contracts",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/contracts",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/contracts/:id",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/contracts/:id",
+    "gates": []
+  },
+  {
+    "method": "PUT",
+    "path": "/api/contracts/:id",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/contracts/:templateId/generate/:employeeId",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/currencies",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "getCurrencies"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/currencies/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateCurrency"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/dashboard",
+    "gates": [
+      "authenticateToken",
+      "getDashboard"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/dashboard/admin",
+    "gates": [
+      "authenticateToken",
+      "getAdminDashboard"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/dashboard/employee",
+    "gates": [
+      "authenticateToken",
+      "getEmployeeDashboard"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/dashboard/hr",
+    "gates": [
+      "authenticateToken",
+      "getHRDashboard"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/dashboard/manager",
+    "gates": [
+      "authenticateToken",
+      "getManagerDashboard"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/departments",
+    "gates": [
+      "authenticateToken",
+      "getDepartments"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/departments",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "createDepartment"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/departments/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "deleteDepartment"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/departments/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "getDepartmentById"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/departments/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateDepartment"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/disciplinary",
+    "gates": [
+      "authenticateToken",
+      "listActions"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/disciplinary",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "createAction"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/disciplinary/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "deleteAction"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/disciplinary/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "getAction"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/disciplinary/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateAction"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/documents",
+    "gates": [
+      "bound "
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/documents",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bound "
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/documents/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "bound "
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/documents/policies",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/employees",
+    "gates": [
+      "authenticateToken",
+      "getEmployees"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/employees/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "blockDeletingAdminEmployee",
+      "deleteEmployee"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/employees/:id",
+    "gates": [
+      "authenticateToken",
+      "requireSelfOrManagerAccess",
+      "middleware",
+      "handleValidationErrors",
+      "getEmployeeById"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/employees/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "blockEditingAdminEmployee",
+      "blockAdminRoleChange",
+      "updateEmployee"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/employees/:id/allowances",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "getAllowances"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/employees/:id/allowances",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "addAllowance"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/employees/:id/allowances/:allowanceId",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "middleware",
+      "handleValidationErrors",
+      "deleteAllowance"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/employees/:id/allowances/:allowanceId",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "middleware",
+      "handleValidationErrors",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateAllowance"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/employees/bulk/deactivate",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "bulkDeactivate"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/employees/departments",
+    "gates": [
+      "authenticateToken",
+      "getDepartments"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/employees/export",
+    "gates": [
+      "authenticateToken",
+      "exportEmployees"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/employees/import",
+    "gates": [
+      "authenticateToken",
+      "multerMiddleware",
+      "importEmployees"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/employees/managers",
+    "gates": [
+      "authenticateToken",
+      "getManagers"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/employees/me/profile",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateMyProfile"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/employees/org-chart",
+    "gates": [
+      "authenticateToken",
+      "getOrgChart"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/employees/upcoming-celebrations",
+    "gates": [
+      "authenticateToken"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/expenses",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/expenses",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/expenses/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/expenses/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/expenses/:id/approve",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/expenses/:id/items",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/expenses/:id/items/:itemId",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/expenses/:id/link-transaction",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/expenses/:id/mark-paid",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/expenses/:id/reject",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/expenses/:id/submit",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/expenses/analytics",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/expenses/cards",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/expenses/cards/:cardId/transactions",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/expenses/ocr",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/expenses/per-diem/tiers",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/expenses/policies",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/expenses/policies",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/expenses/sync/settings",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/expenses/sync/settings",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/expenses/sync/trigger",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/expenses/trips",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/expenses/trips",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/exports/attendance",
+    "gates": [
+      "authenticateToken"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/exports/employees",
+    "gates": [
+      "authenticateToken"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/exports/leave",
+    "gates": [
+      "authenticateToken"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/exports/payroll",
+    "gates": [
+      "authenticateToken"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/holidays",
+    "gates": [
+      "authenticateToken",
+      "getHolidays"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/holidays",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "createHoliday"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/holidays/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "deleteHoliday"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/holidays/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "getHolidayById"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/holidays/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateHoliday"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/holidays/upcoming",
+    "gates": [
+      "authenticateToken",
+      "getUpcomingHolidays"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/jobs",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "getJobs"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/jobs",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "createJob"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/jobs/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "deleteJob"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/jobs/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "getJobById"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/jobs/:id",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateJob"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/jobs/:jobId/applications",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "getJobApplications"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/jobs/applications",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "createJobApplication"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/jobs/applications/:id",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateJobApplication"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/jobs/applications/:id/hire",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "hireCandidate"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/jobs/applications/:id/offer",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "getOffer"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/jobs/applications/:id/offer",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "createOffer"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/jobs/applications/:id/offer/status",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateOfferStatus"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/jobs/interviewers/eligible",
+    "gates": [
+      "getEligibleInterviewers"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/jobs/interviews",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "getInterviews"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/jobs/interviews",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "createInterview"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/jobs/interviews/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "deleteInterview"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/jobs/interviews/:id",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateInterview"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/jobs/stats/overview",
+    "gates": [
+      "getJobStats"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/leave-encashments",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/leave-encashments",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/leave-encashments/:id",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/leave-encashments/:id/approve",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/leave-encashments/:id/reject",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/leave-types",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "getLeaveTypes"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/leave-types",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "createLeaveType"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/leave-types/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "deleteLeaveType"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/leave-types/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "getLeaveTypeById"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/leave-types/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateLeaveType"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/leave-types/usage-stats",
+    "gates": [
+      "authenticateToken",
+      "getLeaveTypeUsageStats"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/leave/balances/:userId",
+    "gates": [
+      "authenticateToken",
+      "requireSelfOrManagerAccess",
+      "getLeaveBalances"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/leave/bulk/approve",
+    "gates": [
+      "authenticateToken",
+      "bulkApproveLeaveRequests"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/leave/bulk/cancel",
+    "gates": [
+      "authenticateToken",
+      "bulkCancelLeaveRequests"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/leave/bulk/reject",
+    "gates": [
+      "authenticateToken",
+      "bulkRejectLeaveRequests"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/leave/calendar",
+    "gates": [
+      "authenticateToken",
+      "getLeaveCalendar"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/leave/delegations",
+    "gates": [
+      "authenticateToken",
+      "listDelegations"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/leave/delegations",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "createDelegation"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/leave/delegations/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "deleteDelegation"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/leave/holidays",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "getHolidays"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/leave/holidays",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "createHoliday"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/leave/holidays/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "deleteHoliday"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/leave/holidays/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "getHolidayById"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/leave/holidays/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateHoliday"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/leave/holidays/recurring",
+    "gates": [
+      "authenticateToken",
+      "createRecurringHolidays"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/leave/holidays/upcoming",
+    "gates": [
+      "authenticateToken",
+      "getUpcomingHolidays"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/leave/requests",
+    "gates": [
+      "authenticateToken",
+      "getLeaveRequests"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/leave/requests",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "createLeaveRequest"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/leave/requests/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "deleteLeaveRequest"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/leave/requests/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "getLeaveRequestById"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/leave/requests/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateLeaveRequest"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/leave/requests/:id/approve",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "middleware",
+      "handleValidationErrors",
+      "approveLeaveRequest"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/leave/requests/:id/cancel",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "cancelLeaveRequest"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/leave/requests/:id/reject",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "middleware",
+      "handleValidationErrors",
+      "rejectLeaveRequest"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/leave/requests/team/:managerId",
+    "gates": [
+      "authenticateToken"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/leave/requests/user/:userId",
+    "gates": [
+      "authenticateToken"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/leave/stats",
+    "gates": [
+      "authenticateToken",
+      "getLeaveStats"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/leave/types",
+    "gates": [
+      "authenticateToken",
+      "getLeaveTypes"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/managers",
+    "gates": [
+      "authenticateToken",
+      "getManagers"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/notifications",
+    "gates": [
+      "authenticateToken",
+      "list"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/notifications/:id",
+    "gates": [
+      "authenticateToken",
+      "remove"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/notifications/:id/read",
+    "gates": [
+      "authenticateToken",
+      "markRead"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/notifications/read-all",
+    "gates": [
+      "authenticateToken",
+      "markAllRead"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/notifications/stream",
+    "gates": [
+      "authenticateToken",
+      "stream"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/notifications/subscribe",
+    "gates": [
+      "authenticateToken",
+      "unsubscribe"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/notifications/subscribe",
+    "gates": [
+      "authenticateToken",
+      "subscribe"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/notifications/unread-count",
+    "gates": [
+      "authenticateToken",
+      "unreadCount"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/notifications/vapid-key",
+    "gates": [
+      "authenticateToken",
+      "vapidKey"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/offboarding",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/offboarding",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/offboarding/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/offboarding/:id/exit-interview",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/offboarding/:id/status",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/offboarding/tasks/:taskId/toggle",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/onboarding",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/onboarding",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/onboarding/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/onboarding/:id/status",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/onboarding/employee/:userId",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/onboarding/tasks/:taskId/toggle",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/overtime",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/overtime/:id/approve",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/overtime/:id/reject",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/overtime/requests",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/overtime/requests/:id",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/overtime/stats",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/payroll",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bound getPayrolls"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/payroll",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bound createPayroll"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/payroll-settings",
+    "gates": [
+      "bound "
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/payroll-settings",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bound "
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/payroll-settings/check-generation",
+    "gates": [
+      "bound "
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/payroll-settings/next-payroll-date",
+    "gates": [
+      "bound "
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/payroll/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "bound deletePayroll"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/payroll/:id",
+    "gates": [
+      "bound getPayrollById"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/payroll/:id",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bound updatePayroll"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/payroll/:id/payslip",
+    "gates": [
+      "bound downloadPayslip"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/payroll/:id/send-email",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "bound sendPayrollEmail"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/payroll/bulk/pay",
+    "gates": [
+      "bound bulkPayPayrolls"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/payroll/bulk/process",
+    "gates": [
+      "bound bulkProcessPayrolls"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/payroll/generate",
+    "gates": [
+      "bound generatePayrolls"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/payroll/process",
+    "gates": [
+      "bound processPayrolls"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/payroll/stats",
+    "gates": [
+      "bound getPayrollStats"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/performance/assignments",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bound "
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/performance/assignments/me",
+    "gates": [
+      "bound "
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/performance/cycles",
+    "gates": [
+      "bound "
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/performance/cycles",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bound "
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/performance/cycles/:cycleId/assignments",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "bound "
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/performance/cycles/:cycleId/seed/:subjectUserId",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bound "
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/performance/cycles/:cycleId/subjects/:subjectUserId/summary",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bound "
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/performance/cycles/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "bound "
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/performance/goals",
+    "gates": [
+      "bound "
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/performance/goals",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bound "
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/performance/goals/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "bound "
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/performance/goals/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "bound "
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/performance/peer-nominations",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bound "
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/performance/rating-scales",
+    "gates": [
+      "bound "
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/performance/rating-scales",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bound "
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/performance/responses/:assignmentId",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "bound "
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/permission-groups",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "getPermissionGroups"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/permission-groups",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "createPermissionGroup"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/permission-groups/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "deletePermissionGroup"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/permission-groups/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "getPermissionGroupById"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/permission-groups/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "updatePermissionGroup"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/positions",
+    "gates": [
+      "authenticateToken",
+      "getPositions"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/positions",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "createPosition"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/positions/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "deletePosition"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/positions/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "getPositionById"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/positions/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updatePosition"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/projects",
+    "gates": [
+      "authenticateToken",
+      "getProjects"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/projects",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "createProject"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/projects/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "deleteProject"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/projects/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "getProjectById"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/projects/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateProject"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/projects/:id/invite-guest",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "inviteGuest"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/projects/:id/invites/:inviteId",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "revokeInvite"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/projects/:id/kanban-columns",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "updateKanbanColumns"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/projects/:id/members",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "addProjectMember"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/projects/:id/members/:userId",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "middleware",
+      "handleValidationErrors",
+      "removeProjectMember"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/projects/:id/task-priorities",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "updateTaskPriorities"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/projects/my-tasks",
+    "gates": [
+      "authenticateToken",
+      "getMyTasks"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/public/jobs/v1",
+    "gates": [
+      "getDocumentation"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/public/jobs/v1/applications",
+    "gates": [
+      "maybeResumeUpload",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "requireJobBoardApplySecret",
+      "submitApplication"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/public/jobs/v1/listings",
+    "gates": [
+      "listPublished"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/public/jobs/v1/listings/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors",
+      "getPublishedById"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/pulse/current",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/pulse/respond",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/pulse/stats",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/pulse/surveys",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/recognition",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/recognition",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/recognition/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/recognition/leaderboard",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/recognition/me",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/recognition/user/:userId",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/roles",
+    "gates": [
+      "authenticateToken"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/roles",
+    "gates": [
+      "authenticateToken"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/roles/:id",
+    "gates": [
+      "authenticateToken"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/roles/:id",
+    "gates": [
+      "authenticateToken"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/roles/:id/permissions",
+    "gates": [
+      "authenticateToken"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/roles/permissions",
+    "gates": [
+      "authenticateToken"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/salary-revisions",
+    "gates": [
+      "authenticateToken",
+      "getAllRevisions"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/salary-revisions",
+    "gates": [
+      "authenticateToken",
+      "createRevision"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/salary-revisions/:userId",
+    "gates": [
+      "authenticateToken",
+      "getRevisionsForUser"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/settings/attendance-rules",
+    "gates": [
+      "authenticateToken",
+      "getAttendanceRules"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/settings/attendance-rules",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateAttendanceRules"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/settings/attendance-rules/reset",
+    "gates": [
+      "authenticateToken",
+      "resetAttendanceRules"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/settings/job-board",
+    "gates": [
+      "authenticateToken",
+      "getStatus"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/settings/job-board/cors-origins",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "updateCorsOrigins"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/settings/job-board/rotate-apply-secret",
+    "gates": [
+      "authenticateToken",
+      "rotateApplySecret"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/settings/leave-approval-policy",
+    "gates": [
+      "authenticateToken",
+      "getLeaveApprovalPolicy"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/settings/leave-approval-policy",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateLeaveApprovalPolicy"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/shifts",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/shifts",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/shifts/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/spaces",
+    "gates": [
+      "authenticateToken",
+      "getSpaces"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/spaces",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "createSpace"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/spaces/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "deleteSpace"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/spaces/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "getSpaceById"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/spaces/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateSpace"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/succession",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/succession",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/succession/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/succession/analytics/roi",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/succession/development-plans",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/succession/development-plans",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/succession/development-plans/:id/steps/:stepId",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/succession/mobility",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/succession/mobility",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/succession/positions/:id/criticality",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/succession/talent-profiles",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/succession/talent-profiles/:userId",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/succession/talent-profiles/:userId",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/tasks",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "createTask"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/tasks/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "deleteTask"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/tasks/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "getTaskById"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/tasks/:id",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "updateTask"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/tasks/:id/comments",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "addComment"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/tasks/:id/comments/:commentId",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "deleteComment"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/tasks/bulk",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "bulkDelete"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/tasks/bulk/move",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bulkMoveTasks"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/tasks/bulk/status",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bulkUpdateStatus"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/tasks/project/:projectId",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "getTasksByProject"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/tasks/project/:projectId/stream",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "handleValidationErrors",
+      "streamProjectTasks"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/tenant/features",
+    "gates": [
+      "authenticateToken"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/tenant/settings",
+    "gates": [
+      "authenticateToken"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/tenant/settings",
+    "gates": [
+      "authenticateToken"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/tests",
+    "gates": [
+      "authenticateToken",
+      "getAllTests"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/tests",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "createTest"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/tests/:id",
+    "gates": [
+      "authenticateToken",
+      "deleteTest"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/tests/:id",
+    "gates": [
+      "authenticateToken",
+      "getTestById"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/tests/:id",
+    "gates": [
+      "authenticateToken",
+      "updateTest"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/tests/:testId/invite",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "inviteUser"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/tests/:testId/questions",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "addQuestion"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/tests/:testId/questions/:questionId",
+    "gates": [
+      "authenticateToken",
+      "deleteQuestion"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/tests/:testId/questions/:questionId",
+    "gates": [
+      "authenticateToken",
+      "updateQuestion"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/tests/:testId/start",
+    "gates": [
+      "authenticateToken",
+      "startTest"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/tests/:testId/submit",
+    "gates": [
+      "authenticateToken",
+      "submitTest"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/tests/:testId/submit-answer",
+    "gates": [
+      "authenticateToken",
+      "submitAnswer"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/tests/attempts",
+    "gates": [
+      "authenticateToken",
+      "getUserAttempts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/tests/attempts/:attemptId",
+    "gates": [
+      "authenticateToken",
+      "getAttemptDetails"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/tests/invitations",
+    "gates": [
+      "authenticateToken",
+      "getUserInvitations"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/tests/invitations/:invitationId/accept",
+    "gates": [
+      "authenticateToken",
+      "acceptInvitation"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/tests/invitations/:invitationId/decline",
+    "gates": [
+      "authenticateToken",
+      "declineInvitation"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/timesheets",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/timesheets/:id",
+    "gates": []
+  },
+  {
+    "method": "PUT",
+    "path": "/api/timesheets/:id",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/timesheets/my",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/timesheets/task/:taskId",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/timesheets/week",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/uploads",
+    "gates": [
+      "authenticateToken",
+      "multerMiddleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors",
+      "bound upload"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/uploads/presign",
+    "gates": [
+      "authenticateToken",
+      "bound presign"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/uploads/tenants/:slug/:category/:filename",
+    "gates": [
+      "bound serveFile"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/user-permissions/:userId",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "getUserOverrides"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/user-permissions/grant",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "middleware",
+      "grantOverride"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/user-permissions/revoke",
+    "gates": [
+      "authenticateToken",
+      "middleware",
+      "middleware",
+      "revokeOverride"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/wellness/analytics/roi",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/wellness/challenges",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/wellness/challenges",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/wellness/challenges/:id/join",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/wellness/challenges/:id/leaderboard",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/wellness/challenges/:id/progress",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/wellness/challenges/user",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/wellness/goals",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/wellness/goals",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/wellness/goals/:id",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/wellness/programs",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/wellness/programs",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/wellness/programs/:id",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/wellness/programs/:id",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/wellness/surveys",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/wellness/surveys",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/wellness/surveys/:id/analytics",
+    "gates": [
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/wellness/surveys/:id/respond",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/wellness/surveys/user",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/workforce/analytics",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/workforce/budgets",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/workforce/budgets",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/workforce/budgets/:id",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/workforce/forecast",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/workforce/headcounts",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/workforce/headcounts",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/workforce/headcounts/:id",
+    "gates": []
+  },
+  {
+    "method": "PUT",
+    "path": "/api/workforce/headcounts/:id",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workforce/ona",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/workforce/scenarios",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/workforce/scenarios",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/workforce/scenarios/:id",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/workforce/scenarios/:id",
+    "gates": []
+  },
+  {
+    "method": "PUT",
+    "path": "/api/workforce/scenarios/:id",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/workforce/scenarios/:id/apply",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/workforce/scenarios/:id/departments",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/workforce/scenarios/:id/departments/:deptId",
+    "gates": []
+  },
+  {
+    "method": "PUT",
+    "path": "/api/workforce/scenarios/:id/departments/:deptId",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/workforce/scenarios/:id/positions",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/workforce/scenarios/:id/positions/:posId",
+    "gates": []
+  },
+  {
+    "method": "PUT",
+    "path": "/api/workforce/scenarios/:id/positions/:posId",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workforce/skills",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/workforce/skills",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/workforce/skills/:id",
+    "gates": []
+  },
+  {
+    "method": "PUT",
+    "path": "/api/workforce/skills/:id",
+    "gates": [
+      "middleware",
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/workforce/skills/employee/:userId",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/workforce/skills/employee/:userId",
+    "gates": []
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/workforce/skills/employee/:userId/:skillId",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/workforce/skills/gap-analysis",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/workforce/skills/position/:positionId",
+    "gates": []
+  },
+  {
+    "method": "POST",
+    "path": "/api/workforce/skills/position/:positionId",
+    "gates": [
+      "middleware",
+      "middleware",
+      "handleValidationErrors"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/workforce/skills/position/:positionId/:skillId",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/health",
+    "gates": []
+  },
+  {
+    "method": "GET",
+    "path": "/iclock/cdata",
+    "gates": [
+      "iclockInit"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/iclock/cdata",
+    "gates": [
+      "iclockPush"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/iclock/devicecmd",
+    "gates": [
+      "iclockDeviceCmd"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/iclock/getrequest",
+    "gates": [
+      "iclockGetRequest"
+    ]
+  }
+]

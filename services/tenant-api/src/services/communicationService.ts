@@ -36,12 +36,16 @@ export class CommunicationService {
         email: true,
         avatar: true,
         avatarUrl: true,
-        role: true,
+        roleRef: { select: { name: true } },
         department: { select: { name: true } },
         position: { select: { title: true } },
       },
     });
-    return { success: true, message: 'Teammates retrieved', data: users };
+    const formatted = users.map((u: any) => ({
+      ...u,
+      role: u.roleRef?.name || '',
+    }));
+    return { success: true, message: 'Teammates retrieved', data: formatted };
   }
 
   /** Recent DM partners with last message preview and unread counts (for inbox). */

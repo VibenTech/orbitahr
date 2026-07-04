@@ -9,6 +9,7 @@ import {
   canRejectAtLevel,
   getNextApprovalStatus,
 } from './leaveApprovalFlow';
+import { resolveScope, isOtherUserInScope } from '../utils/accessScope';
 
 const notificationService = new NotificationService();
 
@@ -69,7 +70,8 @@ export class LeaveService {
           id: data.userId,
         },
         include: {
-          manager: true
+          manager: true,
+          roleRef: true,
         }
       });
 
@@ -81,7 +83,7 @@ export class LeaveService {
       }
 
       // Enforce: admin cannot have leave requests
-      if (user.role === 'ADMIN') {
+      if (user.roleRef?.isSuperAdmin) {
         return {
           success: false,
           message: 'Admins do not need to apply for leave'
@@ -164,7 +166,7 @@ export class LeaveService {
               firstName: true,
               lastName: true,
               email: true,
-              role: true,
+              roleRef: { select: { name: true } },
               manager: {
                 select: {
                   id: true,
@@ -192,7 +194,7 @@ export class LeaveService {
             .catch(() => {});
         } else if (firstStage === 'HR' || firstStage === 'ADMIN') {
           const approvers = await db.user.findMany({
-            where: { role: firstStage as any, isActive: true },
+            where: { roleRef: { name: firstStage }, isActive: true },
             select: { id: true },
           });
           for (const a of approvers) {
@@ -269,7 +271,7 @@ export class LeaveService {
                 firstName: true,
                 lastName: true,
                 email: true,
-                role: true,
+                roleRef: { select: { name: true } },
                 managerId: true,
                 department: {
                   select: {
@@ -343,7 +345,10 @@ export class LeaveService {
       // Transform data to match frontend expectations
       const transformedData = data.map(request => ({
         ...request,
-        employee: request.user, // Map user to employee
+        employee: request.user ? {
+          ...request.user,
+          role: request.user.roleRef?.name || '',
+        } : undefined, // Map user to employee
         employeeId: request.userId // Add employeeId field
       }));
 
@@ -493,7 +498,7 @@ export class LeaveService {
               firstName: true,
               lastName: true,
               email: true,
-              role: true,
+              roleRef: { select: { name: true } },
               managerId: true,
               department: {
                 select: {
@@ -562,7 +567,10 @@ export class LeaveService {
       // Transform data to match frontend expectations
       const transformedData = {
         ...leaveRequest,
-        employee: leaveRequest.user, // Map user to employee
+        employee: leaveRequest.user ? {
+          ...leaveRequest.user,
+          role: leaveRequest.user.roleRef?.name || '',
+        } : undefined, // Map user to employee
         employeeId: leaveRequest.userId // Add employeeId field
       };
 
@@ -677,7 +685,7 @@ export class LeaveService {
               firstName: true,
               lastName: true,
               email: true,
-              role: true
+              roleRef: { select: { name: true } }
             }
           }
         }
@@ -785,6 +793,43 @@ export class LeaveService {
       select: { id: true },
     });
     return Boolean(found);
+  }
+
+  /**
+   * Phase 0.5 worked example (dynamic-rbac-implementation.md) — the review
+   * template for Phase 4's GATE/SCOPE sweep. Resolves the approver's
+   * `leave:approve_*` scope and checks whether the request owner falls
+   * within it. `resolveScope` throws when none of the granular
+   * `_all/_department/_team/_own` keys is held, which is the expected state
+   * for every role today (Phase 1's taxonomy migration hasn't seeded them
+   * yet) — caught here as "not in scope" so this can only ever widen the
+   * existing isActualManager/isDelegate path in approveLeaveRequest, never
+   * narrow it, per design principle 2 (old and new paths coexist).
+   *
+   * Self-approval is blocked via `isOtherUserInScope` (accessScope.ts) rather
+   * than a local check here — `_team` scope intentionally includes the
+   * acting user's own id for view-type use cases, and the exclusion needs
+   * to live in one shared place so Phase 4's ~14 other write/approval
+   * conversions get it for free instead of each re-deriving it.
+   */
+  private async isWithinLeaveApproveScope(
+    approverId: string,
+    approverScope: { departmentId: string | null; permissions: string[] },
+    targetUserId: string,
+    targetDepartmentId: string | null,
+    db: PrismaClient,
+  ): Promise<boolean> {
+    try {
+      const scope = await resolveScope(
+        { userId: approverId, departmentId: approverScope.departmentId, permissions: approverScope.permissions },
+        'leave',
+        'approve',
+        db,
+      );
+      return isOtherUserInScope(scope, approverId, targetUserId, targetDepartmentId);
+    } catch {
+      return false;
+    }
   }
 
   async listDelegations(managerId: string, db: PrismaClient): Promise<ApiResponse<any[]>> {
@@ -896,7 +941,13 @@ export class LeaveService {
     approverId: string,
     approverRole: string,
     approvalData: ApprovalData,
-    db: PrismaClient
+    /**
+     * Phase 0.5 worked example: the approver's dynamic scope inputs.
+     * Optional so existing callers (and tests) that don't pass it keep the
+     * pre-Phase-1 behavior exactly — see isWithinLeaveApproveScope below.
+     */
+    approverScope: { departmentId: string | null; permissions: string[] } | undefined,
+    db: PrismaClient,
   ): Promise<ApiResponse<LeaveRequest>> {
     try {
       const leaveRequest = await db.leaveRequest.findFirst({
@@ -927,10 +978,21 @@ export class LeaveService {
       const effectiveRole = isDelegate ? 'MANAGER' : approverRole;
 
       if (effectiveRole === 'MANAGER' && !isActualManager && !isDelegate) {
-        return {
-          success: false,
-          message: 'Managers can only approve leave for their direct reports',
-        };
+        const inDynamicScope = approverScope
+          ? await this.isWithinLeaveApproveScope(
+              approverId,
+              approverScope,
+              leaveRequest.user.id,
+              leaveRequest.user.departmentId,
+              db,
+            )
+          : false;
+        if (!inDynamicScope) {
+          return {
+            success: false,
+            message: 'Managers can only approve leave for their direct reports',
+          };
+        }
       }
 
       const approvalPolicy = await fetchLeaveApprovalPolicy(db);
@@ -992,7 +1054,7 @@ export class LeaveService {
           where: { id: leaveRequestId },
           include: {
             user: {
-              select: { id: true, firstName: true, lastName: true, email: true, role: true },
+              select: { id: true, firstName: true, lastName: true, email: true, roleRef: { select: { name: true } } },
             },
             managerApprover: {
               select: { id: true, firstName: true, lastName: true, email: true },
@@ -1160,7 +1222,7 @@ export class LeaveService {
                 firstName: true,
                 lastName: true,
                 email: true,
-                role: true
+                roleRef: { select: { name: true } }
               }
             },
             rejector: {
@@ -1310,7 +1372,15 @@ export class LeaveService {
       }
 
       const settled = await Promise.allSettled(
-        uniqueIds.map((id) => this.approveLeaveRequest(id, approverId, approverRole, approvalData, db))
+        // Bulk approval has its own upfront direct-report-only pre-check above
+        // (line ~1350) that hard-gates the whole batch before reaching this
+        // point — it is a second, separate GATE check that Phase 0.5
+        // deliberately did not convert (see dynamic-rbac-implementation.md
+        // Phase 0.5 deviation note). approverScope stays undefined here so
+        // per-item calls keep today's exact behavior; wiring dynamic scope
+        // into bulk approval requires converting the pre-check too, which is
+        // real Phase 4 sweep work, not a parameter-threading fix.
+        uniqueIds.map((id) => this.approveLeaveRequest(id, approverId, approverRole, approvalData, undefined, db))
       );
 
       const results = [];

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { body, param } from 'express-validator';
 import { ProjectController } from '../controllers/projectController';
 import { GuestInviteController } from '../controllers/guestInviteController';
-import { authenticateToken, requireManagerOrAdmin } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { requireProjectAccess } from '../middleware/projectAuth';
 import { validateRequest } from '../middleware/validation';
 
@@ -51,7 +51,7 @@ const validateMemberId = [
 
 router.get('/my-tasks', authenticateToken, projectController.getMyTasks);
 router.get('/', authenticateToken, projectController.getProjects);
-router.post('/', authenticateToken, requireManagerOrAdmin, validateCreate, projectController.createProject);
+router.post('/', authenticateToken, requirePermission('projects:create'), validateCreate, projectController.createProject);
 router.get('/:id', authenticateToken, validateId, requireProjectAccess('VIEWER'), projectController.getProjectById);
 router.put('/:id', authenticateToken, requireProjectAccess('OWNER'), validateId, validateUpdate, projectController.updateProject);
 router.patch('/:id/kanban-columns', authenticateToken, requireProjectAccess('OWNER'), validateId, projectController.updateKanbanColumns);
@@ -60,6 +60,6 @@ router.post('/:id/members', authenticateToken, requireProjectAccess('OWNER'), va
 router.post('/:id/invite-guest', authenticateToken, requireProjectAccess('OWNER'), validateId, guestInviteController.inviteGuest);
 router.delete('/:id/invites/:inviteId', authenticateToken, requireProjectAccess('OWNER'), validateId, guestInviteController.revokeInvite);
 router.delete('/:id/members/:userId', authenticateToken, requireProjectAccess('OWNER'), validateId, validateMemberId, projectController.removeProjectMember);
-router.delete('/:id', authenticateToken, requireManagerOrAdmin, validateId, projectController.deleteProject);
+router.delete('/:id', authenticateToken, requirePermission('projects:delete'), validateId, projectController.deleteProject);
 
 export default router;

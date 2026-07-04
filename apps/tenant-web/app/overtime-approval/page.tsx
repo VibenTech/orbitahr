@@ -22,6 +22,7 @@ const overtimeRequestSchema = z.object({
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
 import { ClientOnly } from "@/components/client-only"
 import { useUser } from "@/lib/stores/auth-store"
+import { useHasPermission } from "@/components/auth/permission-guard"
 import { apiClient, type OvertimeRecord } from "@/lib/api"
 
 import { Badge } from "@/components/ui/badge"
@@ -382,12 +383,13 @@ function RejectDialog({ record, onConfirm, isPending }: RejectDialogProps) {
 // ── Table row ────────────────────────────────────────────────────────────────
 
 interface RowProps {
+  key?: React.Key
   record: OvertimeRecord
   isApprover: boolean
   currentUserId?: string
-  onApprove: (id: string) => void
-  onReject: (id: string, notes: string) => void
-  onCancel: (id: string) => void
+  onApprove: (id: string) => Promise<void> | void
+  onReject: (id: string, notes: string) => Promise<void> | void
+  onCancel: (id: string) => Promise<void> | void
   actioning: boolean
 }
 
@@ -486,7 +488,8 @@ function OvertimeApprovalContent() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL")
   const [sheetOpen, setSheetOpen] = useState(false)
 
-  const isApprover = user?.role === "ADMIN" || user?.role === "HR" || user?.role === "MANAGER"
+  const hasPermission = useHasPermission()
+  const isApprover = hasPermission("leave:approve_team") || hasPermission("leave:approve_all") || hasPermission("attendance:approve_team") || hasPermission("attendance:approve_all")
 
   const { data: statsData } = useQuery({
     queryKey: ["overtime-stats"],

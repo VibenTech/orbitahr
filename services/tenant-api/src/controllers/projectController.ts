@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { ProjectService } from '../services/projectService';
 import { getDb } from '../utils/getDb';
 import { publicServerErrorMessage } from '../utils/publicError';
+import { hasPermission } from '../utils/hasPermission';
 
 const projectService = new ProjectService();
 
@@ -63,13 +64,12 @@ export class ProjectController {
     try {
       const page = parseInt(req.query['page'] as string) || 1;
       const limit = parseInt(req.query['limit'] as string) || 20;
-      const role = req.user!.role;
       const filters = {
         search: typeof req.query['search'] === 'string' ? req.query['search'] : undefined,
         status: typeof req.query['status'] === 'string' ? req.query['status'] : undefined,
         departmentId: typeof req.query['departmentId'] === 'string' ? req.query['departmentId'] : undefined,
-        // Employees, managers, and guests only see projects they are members of; ADMIN/HR see all
-        userId: (role === 'EMPLOYEE' || role === 'MANAGER' || role === 'GUEST') ? req.user!.userId : undefined,
+        // Users without projects:view permission only see projects they are members of
+        userId: !hasPermission(req.user!, 'projects:view') ? req.user!.userId : undefined,
       };
       const result = await projectService.getProjects(page, limit, filters, getDb(req));
       res.json(result);

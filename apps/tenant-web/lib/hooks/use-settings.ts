@@ -29,6 +29,7 @@ export const settingsKeys = {
   contractTemplates: () => [...settingsKeys.all, 'contractTemplates'] as const,
   leaveTypes: () => [...settingsKeys.all, 'leaveTypes'] as const,
   leaveApprovalPolicy: () => [...settingsKeys.all, 'leaveApprovalPolicy'] as const,
+  overrides: (userId: string) => [...settingsKeys.all, 'overrides', userId] as const,
 }
 
 /** Leave type row for settings UI (allowance = maxDaysPerYear). */
@@ -501,6 +502,65 @@ export function usePermissionGroups() {
   })
 }
 
+export function useCreatePermissionGroup() {
+  const queryClient = useQueryClient()
+  const { t } = useTranslation()
+  return useMutation({
+    mutationFn: async (data: { name: string; description?: string; permissionIds?: string[] }) => {
+      const response = await apiClient.createPermissionGroup(data)
+      if (!response.success) throw new Error(response.message || t('settings.toast.createPermissionGroupError', 'Failed to create permission group'))
+      return response.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: settingsKeys.permissionGroups() })
+      toast.success(t('settings.toast.createPermissionGroupSuccess', 'Permission group created successfully!'))
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || t('settings.toast.createPermissionGroupError', 'Failed to create permission group'))
+    },
+  })
+}
+
+export function useUpdatePermissionGroup() {
+  const queryClient = useQueryClient()
+  const { t } = useTranslation()
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: { name?: string; description?: string; permissionIds?: string[] } }) => {
+      const response = await apiClient.updatePermissionGroup(id, data)
+      if (!response.success) throw new Error(response.message || t('settings.toast.updatePermissionGroupError', 'Failed to update permission group'))
+      return response.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: settingsKeys.permissionGroups() })
+      queryClient.invalidateQueries({ queryKey: settingsKeys.positions() })
+      toast.success(t('settings.toast.updatePermissionGroupSuccess', 'Permission group updated successfully!'))
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || t('settings.toast.updatePermissionGroupError', 'Failed to update permission group'))
+    },
+  })
+}
+
+export function useDeletePermissionGroup() {
+  const queryClient = useQueryClient()
+  const { t } = useTranslation()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const response = await apiClient.deletePermissionGroup(id)
+      if (!response.success) throw new Error(response.message || t('settings.toast.deletePermissionGroupError', 'Failed to delete permission group'))
+      return response.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: settingsKeys.permissionGroups() })
+      queryClient.invalidateQueries({ queryKey: settingsKeys.positions() })
+      toast.success(t('settings.toast.deletePermissionGroupSuccess', 'Permission group deleted successfully!'))
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || t('settings.toast.deletePermissionGroupError', 'Failed to delete permission group'))
+    },
+  })
+}
+
 export function useCreateRole() {
   const queryClient = useQueryClient()
   const { t } = useTranslation()
@@ -767,6 +827,57 @@ export function useUpdateLeaveApprovalPolicy() {
     },
     onError: (error: Error) => {
       toast.error(error.message || t('settings.toast.updateLeaveApprovalPolicyError', 'Failed to update leave approval policy'))
+    },
+  })
+}
+
+export function useUserOverrides(userId: string) {
+  const { t } = useTranslation()
+  return useQuery({
+    queryKey: settingsKeys.overrides(userId),
+    queryFn: async () => {
+      const response = await apiClient.getUserOverrides(userId)
+      if (!response.success) throw new Error(response.message || t('settings.toast.fetchOverridesError', 'Failed to fetch overrides'))
+      return response.data || []
+    },
+    enabled: !!userId,
+  })
+}
+
+export function useGrantOverride() {
+  const queryClient = useQueryClient()
+  const { t } = useTranslation()
+  return useMutation({
+    mutationFn: async (data: { userId: string; permissionId: string; expiresAt?: string | null }) => {
+      const response = await apiClient.grantOverride(data)
+      if (!response.success) throw new Error(response.message || t('settings.toast.grantOverrideError', 'Failed to grant override'))
+      return response.data
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: settingsKeys.overrides(variables.userId) })
+      toast.success(t('settings.toast.grantOverrideSuccess', 'Override granted successfully!'))
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || t('settings.toast.grantOverrideError', 'Failed to grant override'))
+    },
+  })
+}
+
+export function useRevokeOverride() {
+  const queryClient = useQueryClient()
+  const { t } = useTranslation()
+  return useMutation({
+    mutationFn: async (data: { userId: string; permissionId: string }) => {
+      const response = await apiClient.revokeOverride(data)
+      if (!response.success) throw new Error(response.message || t('settings.toast.revokeOverrideError', 'Failed to revoke override'))
+      return response.data
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: settingsKeys.overrides(variables.userId) })
+      toast.success(t('settings.toast.revokeOverrideSuccess', 'Override revoked successfully!'))
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || t('settings.toast.revokeOverrideError', 'Failed to revoke override'))
     },
   })
 }

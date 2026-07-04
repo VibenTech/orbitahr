@@ -3,7 +3,7 @@ import type { RequestHandler } from 'express';
 import { body, param } from 'express-validator';
 import { requireFeature } from '@orbitahr/shared-middleware';
 import { PerformanceReviewController } from '../controllers/hrModulesController';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 
 const router = Router();
@@ -15,7 +15,7 @@ router.use(requireFeature('performance') as unknown as RequestHandler);
 router.get('/cycles', ctrl.listCycles.bind(ctrl));
 router.get(
   '/cycles/:cycleId/assignments',
-  requireHR as unknown as RequestHandler,
+  requirePermission('employees:edit') as unknown as RequestHandler,
   param('cycleId').notEmpty(),
   validateRequest,
   ctrl.listCycleAssignments.bind(ctrl),
@@ -44,7 +44,7 @@ router.delete('/goals/:id', param('id').isUUID().withMessage('id must be a valid
 
 router.post(
   '/assignments',
-  requireHR as unknown as RequestHandler,
+  requirePermission('employees:edit') as unknown as RequestHandler,
   body('cycleId').notEmpty(),
   body('subjectUserId').notEmpty(),
   body('reviewerUserId').notEmpty(),
@@ -58,7 +58,7 @@ router.post(
   param('cycleId').notEmpty(),
   param('subjectUserId').notEmpty(),
   validateRequest,
-  requireHR as unknown as RequestHandler,
+  requirePermission('employees:edit') as unknown as RequestHandler,
   ctrl.seedAssignments.bind(ctrl),
 );
 
@@ -77,10 +77,10 @@ router.post(
   ctrl.submitResponse.bind(ctrl),
 );
 
-router.get('/rating-scales', requireHR as unknown as RequestHandler, ctrl.listScales.bind(ctrl));
+router.get('/rating-scales', requirePermission('employees:edit') as unknown as RequestHandler, ctrl.listScales.bind(ctrl));
 router.post(
   '/rating-scales',
-  requireHR as unknown as RequestHandler,
+  requirePermission('employees:edit') as unknown as RequestHandler,
   body('name').notEmpty().trim(),
   body('levels').notEmpty(),
   validateRequest,
@@ -89,7 +89,7 @@ router.post(
 
 router.post(
   '/cycles',
-  requireHR as unknown as RequestHandler,
+  requirePermission('employees:edit') as unknown as RequestHandler,
   body('name').notEmpty().trim(),
   body('startsAt').isISO8601(),
   body('endsAt').isISO8601(),
@@ -99,7 +99,7 @@ router.post(
 
 router.patch(
   '/cycles/:id',
-  requireHR as unknown as RequestHandler,
+  requirePermission('employees:edit') as unknown as RequestHandler,
   param('id').isUUID().withMessage('id must be a valid UUID'),
   validateRequest,
   ctrl.updateCycle.bind(ctrl),

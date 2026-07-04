@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { body, param } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { publicServerErrorMessage } from '../utils/publicError';
@@ -32,7 +32,7 @@ router.get('/programs', async (req: Request, res: Response): Promise<void> => {
 
 router.post(
   '/programs',
-  requireHR as any,
+  requirePermission('employees:edit') as any,
   [
     body('title').notEmpty().isString().isLength({ max: 200 }),
     body('description').optional().isString(),
@@ -65,7 +65,7 @@ router.post(
 
 router.patch(
   '/programs/:id',
-  requireHR as any,
+  requirePermission('employees:edit') as any,
   [
     param('id').isUUID(),
     body('title').optional().isString().isLength({ max: 200 }),
@@ -101,7 +101,7 @@ router.patch(
 
 router.delete(
   '/programs/:id',
-  requireHR as any,
+  requirePermission('employees:edit') as any,
   [param('id').isUUID(), validateRequest],
   async (req: Request, res: Response): Promise<void> => {
     try {
@@ -144,7 +144,7 @@ router.get('/challenges/user', async (req: Request, res: Response): Promise<void
 
 router.post(
   '/challenges',
-  requireHR as any,
+  requirePermission('employees:edit') as any,
   [
     body('programId').isUUID(),
     body('title').notEmpty().isString().isLength({ max: 200 }),
@@ -323,7 +323,7 @@ router.patch(
 
 // ── Wellness Surveys ────────────────────────────────────────────────────
 
-router.get('/surveys', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.get('/surveys', requirePermission('employees:edit') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const result = await wellnessService.listSurveys(db(req));
     res.json(result);
@@ -349,7 +349,7 @@ router.get('/surveys/user', async (req: Request, res: Response): Promise<void> =
 
 router.post(
   '/surveys',
-  requireHR as any,
+  requirePermission('employees:edit') as any,
   [
     body('title').notEmpty().isString().isLength({ max: 200 }),
     body('description').optional().isString(),
@@ -418,7 +418,7 @@ router.post(
 
 router.get(
   '/surveys/:id/analytics',
-  requireHR as any,
+  requirePermission('employees:edit') as any,
   [param('id').isUUID(), validateRequest],
   async (req: Request, res: Response): Promise<void> => {
     try {
@@ -439,7 +439,7 @@ router.get(
 
 // ── Wellness ROI Analysis ──────────────────────────────────────────────
 
-router.get('/analytics/roi', requireHR as any, async (req: Request, res: Response): Promise<void> => {
+router.get('/analytics/roi', requirePermission('employees:edit') as any, async (req: Request, res: Response): Promise<void> => {
   try {
     const result = await wellnessService.getWellnessRoi(db(req));
     res.json(result);

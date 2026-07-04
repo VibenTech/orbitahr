@@ -3,7 +3,7 @@ import { body, param } from 'express-validator';
 import { checkUserLimit } from '@orbitahr/shared-middleware';
 import { AuthController } from '../controllers/authController';
 import { GuestInviteController } from '../controllers/guestInviteController';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { authLimiter, sensitiveLimiter } from '../middleware/rateLimiting';
 import {
   handleValidationErrors,
@@ -115,7 +115,7 @@ router.post(
   '/create-user',
   sensitiveLimiter as unknown as RequestHandler,
   authenticateToken,
-  requireHR,
+  requirePermission('employees:create'),
   enforceSeatLimit,
   validateCreateUser,
   authController.createUser,
@@ -125,7 +125,7 @@ router.post(
   '/invite',
   sensitiveLimiter as unknown as RequestHandler,
   authenticateToken,
-  requireHR,
+  requirePermission('employees:create'),
   enforceSeatLimit,
   [
     body('email').isEmail().normalizeEmail(),
@@ -141,7 +141,7 @@ router.post(
   '/admin-reset-password/:userId',
   sensitiveLimiter as unknown as RequestHandler,
   authenticateToken,
-  requireHR,
+  requirePermission('employees:edit'),
   [
     param('userId').isUUID().withMessage('Valid user ID is required'),
     body('newPassword')

@@ -2,6 +2,7 @@
 
 import React from "react"
 import { useUser } from "@/lib/stores/auth-store"
+import { hasPermission } from "@/lib/role-utils"
 
 /**
  * Hook to check if the current logged-in user has specific permissions.
@@ -12,10 +13,10 @@ export function useHasPermission() {
   
   return (permissions: string | string[]) => {
     if (!user) return false
-    if (user.role === "ADMIN") return true
+    if (user.role === "ADMIN" || user.isSuperAdmin) return true
     
     const required = Array.isArray(permissions) ? permissions : [permissions]
-    return required.some(p => user.permissions?.includes(p))
+    return required.some(p => hasPermission(user.permissions ?? [], p))
   }
 }
 

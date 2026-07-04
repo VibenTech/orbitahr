@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { authenticateToken, requireHR } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { query, validationResult } from 'express-validator';
 import { publicServerErrorMessage } from '../utils/publicError';
 import { getDb } from '../utils/getDb';
@@ -15,7 +15,7 @@ const validateAuditLogQuery = [
   query('limit').optional().isInt({ min: 1, max: 100 }).withMessage('limit must be between 1 and 100'),
 ];
 
-router.get('/', authenticateToken, requireHR as any, validateAuditLogQuery, async (req: Request, res: Response): Promise<void> => {
+router.get('/', authenticateToken, requirePermission('settings:view') as any, validateAuditLogQuery, async (req: Request, res: Response): Promise<void> => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
     res.status(400).json({ success: false, message: 'Validation error', errors: errors.array() });

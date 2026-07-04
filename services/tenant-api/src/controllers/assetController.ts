@@ -3,6 +3,7 @@ import * as assetService from '../services/assetService';
 import { auditService } from '../services/auditService';
 import { getDb } from '../utils/getDb';
 import { publicHttpErrorMessage, publicServerErrorMessage } from '../utils/publicError';
+import { hasPermission } from '../utils/hasPermission';
 
 export const listAssets = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -16,9 +17,8 @@ export const listAssets = async (req: Request, res: Response): Promise<void> => 
       limit: req.query['limit'] ? parseInt(req.query['limit'] as string) : 20,
     };
 
-    const role = req.user!.role;
-    // Employees can only see their own assigned assets
-    if (role === 'EMPLOYEE') {
+    // Users without assets:view permission (e.g. plain employees) can only see their own assigned assets
+    if (!hasPermission(req.user!, 'assets:view')) {
       filters.assignedToId = req.user!.userId;
     }
 
@@ -34,8 +34,8 @@ export const getAsset = async (req: Request, res: Response): Promise<void> => {
     const db = getDb(req);
     const asset = await assetService.getAsset(req.params['id'] as string, db);
 
-    // Employees can only view assets assigned to them
-    if (req.user!.role === 'EMPLOYEE' && asset.assignedToId !== req.user!.userId) {
+    // Users without assets:view permission can only view assets assigned to them
+    if (!hasPermission(req.user!, 'assets:view') && asset.assignedToId !== req.user!.userId) {
       res.status(403).json({ success: false, message: 'Access denied' });
       return;
     }
@@ -134,7 +134,7 @@ export const getStats = async (req: Request, res: Response): Promise<void> => {
   try {
     const db = getDb(req);
     const user = req.user!;
-    const departmentId = user.role === 'MANAGER' ? (user.departmentId ?? undefined) : undefined;
+    const departmentId = !hasPermission(req.user!, 'assets:view') && hasPermission(req.user!, 'team:view') ? (req.user!.departmentId ?? undefined) : undefined;
     const stats = await assetService.getAssetStats(db, departmentId);
     res.json({ success: true, data: stats });
   } catch (err) {

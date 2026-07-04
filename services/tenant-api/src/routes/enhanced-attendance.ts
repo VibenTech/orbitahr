@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { body, query, param } from 'express-validator';
 import { EnhancedAttendanceController } from '../controllers/enhancedAttendanceController';
-import { authenticateToken, requireHR, requireAttendanceOverview } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 
 const router = Router();
@@ -70,13 +70,13 @@ router.get('/stats', [
   query('startDate').optional().isISO8601(),
   query('endDate').optional().isISO8601(),
   validateRequest
-], requireAttendanceOverview, attendanceController.getAttendanceStats);
+], requirePermission('attendance:view_all'), attendanceController.getAttendanceStats);
 
 // Get attendance rules
 router.get('/rules', attendanceController.getAttendanceRules);
 
 // Update attendance rules (HR/Admin only)
-router.put('/rules', requireHR, [
+router.put('/rules', requirePermission('attendance:manage_rules'), [
   body('standardCheckInTime').optional().isString().matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/),
   body('standardCheckOutTime').optional().isString().matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/),
   body('lateThreshold').optional().isString(),

@@ -4,6 +4,7 @@ import { LeaveService, type ApprovalData, type CreateLeaveRequestData, type Leav
 import { auditService } from '../services/auditService';
 import { getDb } from '../utils/getDb';
 import { errorResponse, successResponse } from '../utils/response';
+import { hasPermission } from '../utils/hasPermission';
 
 
 
@@ -20,10 +21,9 @@ export class LeaveController {
   createLeaveRequest = async (req: Request, res: Response): Promise<void> => {
     try {
       const userId = req.user!.userId;
-      const userRole = req.user!.role as string;
 
       // Admins do not apply for leave for themselves
-      if (userRole === 'ADMIN') {
+      if (req.user!.isSuperAdmin) {
         const targetUserId = req.body.userId || userId;
         if (targetUserId === userId) {
           res.status(400).json(errorResponse('Admins do not need to apply for leave'));
@@ -56,7 +56,9 @@ export class LeaveController {
         leaveTypeId = leaveType.id;
       }
 
-      const isPrivileged = ['HR', 'ADMIN', 'MANAGER'].includes(userRole);
+      const isSuper = req.user!.isSuperAdmin || hasPermission(req.user!, 'leave:view_all');
+      const isManager = hasPermission(req.user!, 'leave:view_team');
+      const isPrivileged = isSuper || isManager;
       const targetUserId = isPrivileged ? (req.body.userId || userId) : userId;
       const targetUser = await getDb(req).user.findUnique({
         where: { id: targetUserId },
@@ -68,7 +70,7 @@ export class LeaveController {
       }
 
       // Managers may only file leave on behalf of their own direct reports.
-      if (userRole === 'MANAGER' && targetUserId !== userId && targetUser.managerId !== userId) {
+      if (!isSuper && isManager && targetUserId !== userId && targetUser.managerId !== userId) {
         res.status(403).json(errorResponse('Managers can only create leave requests for their direct reports'));
         return;
       }
@@ -106,13 +108,15 @@ export class LeaveController {
       const page = parseInt(req.query.page as string) || 1;
       const limit = parseInt(req.query.limit as string) || 10;
       
-      // Scope by role: EMPLOYEE sees only their own; MANAGER is restricted to
-      // their direct reports; HR/ADMIN may filter freely.
-      const requesterRole = req.user!.role as string;
+      // Scope by permission: Users with leave:view_all see all; leave:view_team are restricted
+      // to their direct reports; otherwise, they see only their own.
       const requesterId = req.user!.userId;
+      const isSuper = req.user!.isSuperAdmin || hasPermission(req.user!, 'leave:view_all');
+      const isManager = hasPermission(req.user!, 'leave:view_team');
+      
       const filters: LeaveFilters = {
-        userId: requesterRole === 'EMPLOYEE' ? requesterId : req.query.userId as string,
-        managerId: requesterRole === 'MANAGER' ? requesterId : req.query.managerId as string,
+        userId: isSuper ? req.query.userId as string : (isManager ? req.query.userId as string : requesterId),
+        managerId: isManager ? requesterId : (isSuper ? req.query.managerId as string : undefined),
         leaveTypeId: req.query.leaveType as any,
         status: req.query.status as any,
         dateFrom: req.query.dateFrom ? new Date(req.query.dateFrom as string) : undefined,
@@ -151,10 +155,10 @@ export class LeaveController {
     try {
       const { userId } = req.params as { userId: string };
       const requesterId = req.user!.userId;
-      const requesterRole = req.user!.role as string;
+      const isSuperOrManager = req.user!.isSuperAdmin || hasPermission(req.user!, 'leave:view_all') || hasPermission(req.user!, 'leave:view_team');
 
       // Employees can only view their own balance
-      if (requesterRole === 'EMPLOYEE' && userId !== requesterId) {
+      if (!isSuperOrManager && userId !== requesterId) {
         res.status(403).json(errorResponse('Access denied'));
         return;
       }
@@ -298,7 +302,7 @@ export class LeaveController {
       const result = await this.leaveService.getLeaveRequestById(id, getDb(req));
 
       if (result.success) {
-        if (req.user!.role === 'EMPLOYEE' && result.data?.user?.id !== req.user!.userId) {
+        if (!hasPermission(req.user!, 'leave:view_all') && result.data?.user?.id !== req.user!.userId) {
           res.status(403).json(errorResponse('Access denied'));
           return;
         }
@@ -405,7 +409,14 @@ export class LeaveController {
       };
 
       const db = getDb(req);
-      const result = await this.leaveService.approveLeaveRequest(id, approverId, approverRole, approvalData, db);
+      const result = await this.leaveService.approveLeaveRequest(
+        id,
+        approverId,
+        approverRole,
+        approvalData,
+        { departmentId: req.user!.departmentId ?? null, permissions: req.user!.permissions },
+        db,
+      );
 
       if (result.success) {
         auditService.log(db, auditService.fromReq(req), 'LEAVE_APPROVE', 'LeaveRequest', id).catch((err) => console.warn('[audit] log failed:', err));

@@ -117,7 +117,7 @@ export class PayrollService {
               firstName: true,
               lastName: true,
               email: true,
-              role: true,
+              roleRef: { select: { name: true } },
               department: {
                 select: {
                   id: true,
@@ -222,7 +222,7 @@ export class PayrollService {
                 firstName: true,
                 lastName: true,
                 email: true,
-                role: true,
+                roleRef: { select: { name: true } },
                 department: {
                   select: {
                     id: true,
@@ -293,7 +293,7 @@ export class PayrollService {
               firstName: true,
               lastName: true,
               email: true,
-              role: true,
+              roleRef: { select: { name: true } },
               managerId: true,
               department: {
                 select: {
@@ -431,7 +431,7 @@ export class PayrollService {
               firstName: true,
               lastName: true,
               email: true,
-              role: true,
+              roleRef: { select: { name: true } },
               department: {
                 select: {
                   id: true,
@@ -802,7 +802,7 @@ export class PayrollService {
 
       const employeeWhere = {
         isActive: true,
-        role: { not: 'ADMIN' as const },
+        roleRef: { isSuperAdmin: false },
         employmentType: { not: 'CONTRACTOR' as const },
       };
 
