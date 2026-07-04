@@ -110,8 +110,7 @@ describe('GuardrailService — Last active super-admin protections', () => {
       user: {
         findUnique: mock(async () => ({
           isActive: true,
-          role: 'ADMIN',
-          roleRef: null,
+          roleRef: { isSuperAdmin: true },
         })),
         count: mock(async () => 2), // 2 active super admins exist
       },
@@ -126,8 +125,7 @@ describe('GuardrailService — Last active super-admin protections', () => {
       user: {
         findUnique: mock(async () => ({
           isActive: true,
-          role: 'ADMIN',
-          roleRef: null,
+          roleRef: { isSuperAdmin: true },
         })),
         count: mock(async () => 1), // Only 1 active super admin exists
       },

@@ -166,7 +166,7 @@ export class LeaveService {
               firstName: true,
               lastName: true,
               email: true,
-              role: true,
+              roleRef: { select: { name: true } },
               manager: {
                 select: {
                   id: true,
@@ -271,7 +271,7 @@ export class LeaveService {
                 firstName: true,
                 lastName: true,
                 email: true,
-                role: true,
+                roleRef: { select: { name: true } },
                 managerId: true,
                 department: {
                   select: {
@@ -345,7 +345,10 @@ export class LeaveService {
       // Transform data to match frontend expectations
       const transformedData = data.map(request => ({
         ...request,
-        employee: request.user, // Map user to employee
+        employee: request.user ? {
+          ...request.user,
+          role: request.user.roleRef?.name || '',
+        } : undefined, // Map user to employee
         employeeId: request.userId // Add employeeId field
       }));
 
@@ -495,7 +498,7 @@ export class LeaveService {
               firstName: true,
               lastName: true,
               email: true,
-              role: true,
+              roleRef: { select: { name: true } },
               managerId: true,
               department: {
                 select: {
@@ -564,7 +567,10 @@ export class LeaveService {
       // Transform data to match frontend expectations
       const transformedData = {
         ...leaveRequest,
-        employee: leaveRequest.user, // Map user to employee
+        employee: leaveRequest.user ? {
+          ...leaveRequest.user,
+          role: leaveRequest.user.roleRef?.name || '',
+        } : undefined, // Map user to employee
         employeeId: leaveRequest.userId // Add employeeId field
       };
 
@@ -679,7 +685,7 @@ export class LeaveService {
               firstName: true,
               lastName: true,
               email: true,
-              role: true
+              roleRef: { select: { name: true } }
             }
           }
         }
@@ -1048,7 +1054,7 @@ export class LeaveService {
           where: { id: leaveRequestId },
           include: {
             user: {
-              select: { id: true, firstName: true, lastName: true, email: true, role: true },
+              select: { id: true, firstName: true, lastName: true, email: true, roleRef: { select: { name: true } } },
             },
             managerApprover: {
               select: { id: true, firstName: true, lastName: true, email: true },
@@ -1216,7 +1222,7 @@ export class LeaveService {
                 firstName: true,
                 lastName: true,
                 email: true,
-                role: true
+                roleRef: { select: { name: true } }
               }
             },
             rejector: {

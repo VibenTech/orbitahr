@@ -80,7 +80,7 @@ export class AuthService {
     const user = await db.user.findUnique({
       where: { id: stored.userId },
       select: {
-        id: true, email: true, role: true, roleId: true, isActive: true,
+        id: true, email: true, roleId: true, isActive: true,
         position: { select: { permissions: { select: { permission: { select: { key: true } } } } } },
         roleRef: { select: { id: true, isSuperAdmin: true, permissions: { select: { permission: { select: { key: true } } } } } },
       },

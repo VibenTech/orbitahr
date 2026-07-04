@@ -56,7 +56,9 @@ export class LeaveController {
         leaveTypeId = leaveType.id;
       }
 
-      const isPrivileged = ['HR', 'ADMIN', 'MANAGER'].includes(userRole);
+      const isSuper = req.user!.isSuperAdmin || hasPermission(req.user!, 'leave:view_all');
+      const isManager = hasPermission(req.user!, 'leave:view_team');
+      const isPrivileged = isSuper || isManager;
       const targetUserId = isPrivileged ? (req.body.userId || userId) : userId;
       const targetUser = await getDb(req).user.findUnique({
         where: { id: targetUserId },
@@ -68,7 +70,7 @@ export class LeaveController {
       }
 
       // Managers may only file leave on behalf of their own direct reports.
-      if (userRole === 'MANAGER' && targetUserId !== userId && targetUser.managerId !== userId) {
+      if (!isSuper && isManager && targetUserId !== userId && targetUser.managerId !== userId) {
         res.status(403).json(errorResponse('Managers can only create leave requests for their direct reports'));
         return;
       }

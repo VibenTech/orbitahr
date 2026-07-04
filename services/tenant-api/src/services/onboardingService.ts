@@ -1,5 +1,5 @@
-import { PrismaClient, UserRole } from '@prisma/tenant-client';
-import type { ApiResponse } from '../types';
+import { PrismaClient } from '@prisma/tenant-client';
+import { type ApiResponse, UserRole } from '../types';
 import { NotificationService } from './notificationService';
 import { hasPermission } from '../utils/hasPermission';
 

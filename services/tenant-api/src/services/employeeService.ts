@@ -588,13 +588,16 @@ export class EmployeeService {
         const tempPassword = randomBytes(8).toString('hex');
         const hashedPassword = await bcrypt.hash(tempPassword, 10);
 
+        const targetRoleName = ['ADMIN', 'MANAGER', 'HR', 'EMPLOYEE'].includes(role) ? role : 'EMPLOYEE';
+        const roleRecord = await db.role.findUnique({ where: { name: targetRoleName } });
+
         await db.user.create({
           data: {
             email,
             password: hashedPassword,
             firstName,
             lastName,
-            role: ['ADMIN', 'MANAGER', 'HR', 'EMPLOYEE'].includes(role) ? role : 'EMPLOYEE',
+            roleId: roleRecord?.id || null,
             departmentId,
             positionId,
             hireDate,
@@ -634,15 +637,34 @@ export class EmployeeService {
 
   async getManagers(db: PrismaClient): Promise<ApiResponse<unknown[]>> {
     const managers = await db.user.findMany({
-      where: { role: { in: ['ADMIN', 'MANAGER', 'HR'] }, isActive: true },
+      where: {
+        roleRef: {
+          name: {
+            in: ['ADMIN', 'MANAGER', 'HR'],
+          },
+        },
+        isActive: true,
+      },
       select: {
-        id: true, firstName: true, lastName: true, email: true, role: true,
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        roleRef: {
+          select: {
+            name: true,
+          },
+        },
         department: { select: { id: true, name: true } },
       },
-      orderBy: [{ role: 'asc' }, { firstName: 'asc' }],
+      orderBy: [{ roleRef: { name: 'asc' } }, { firstName: 'asc' }],
       take: EmployeeService.MANAGER_LIST_MAX,
     });
-    return { success: true, message: 'Managers retrieved successfully', data: managers };
+    const formatted = managers.map((user: any) => ({
+      ...user,
+      role: user.roleRef?.name || '',
+    }));
+    return { success: true, message: 'Managers retrieved successfully', data: formatted };
   }
 
   async getEmployeeAllowances(userId: string, db: PrismaClient): Promise<ApiResponse<unknown[]>> {

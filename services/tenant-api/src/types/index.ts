@@ -1,5 +1,4 @@
 import {
-  UserRole,
   AttendanceStatus,
   LeaveStatus,
   PayrollStatus,
@@ -13,13 +12,21 @@ import {
   InterviewStatus,
   InterviewRecommendation,
 } from '@prisma/tenant-client';
+
+export type UserRole = 'ADMIN' | 'MANAGER' | 'HR' | 'EMPLOYEE' | 'GUEST';
+export const UserRole = {
+  ADMIN: 'ADMIN',
+  MANAGER: 'MANAGER',
+  HR: 'HR',
+  EMPLOYEE: 'EMPLOYEE',
+  GUEST: 'GUEST',
+} as const;
 import type { PrismaClient } from '@prisma/tenant-client';
 import type { ApiResponse, PaginatedResponse, TenantContext } from '@orbitahr/shared-types';
 export type { ApiResponse, PaginatedResponse };
 
 // Re-export Prisma enums
 export {
-  UserRole,
   AttendanceStatus,
   LeaveStatus,
   PayrollStatus,

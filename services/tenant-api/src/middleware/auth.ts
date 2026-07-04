@@ -106,7 +106,6 @@ export const authenticateToken = async (
       select: {
         id: true,
         email: true,
-        role: true,
         roleId: true,
         departmentId: true,
         isActive: true,
@@ -165,7 +164,7 @@ export const authenticateToken = async (
     req.user = {
       userId: user.id,
       email: user.email,
-      role: user.roleRef?.name || '',
+      role: (user.roleRef?.name as UserRole) || undefined,
       roleId: user.roleId ?? user.roleRef?.id ?? '',
       departmentId: user.departmentId,
       permissions: allPermissions,

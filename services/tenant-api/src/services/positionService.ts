@@ -134,11 +134,18 @@ export class PositionService {
       where: { id: positionId },
       include: {
         ...POS_INCLUDE,
-        users: { select: { id: true, firstName: true, lastName: true, email: true, role: true, isActive: true } },
+        users: { select: { id: true, firstName: true, lastName: true, email: true, roleRef: { select: { name: true } }, isActive: true } },
       },
     });
     if (!position) return { success: false, message: 'Position not found' };
-    return { success: true, message: 'Position retrieved successfully', data: position };
+    const formatted = {
+      ...position,
+      users: position.users.map((u: any) => ({
+        ...u,
+        role: u.roleRef?.name || '',
+      })),
+    };
+    return { success: true, message: 'Position retrieved successfully', data: formatted };
   }
 
   async updatePosition(

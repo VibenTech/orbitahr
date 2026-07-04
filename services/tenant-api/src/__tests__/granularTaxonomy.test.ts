@@ -2,7 +2,6 @@ import { describe, it, expect, mock } from 'bun:test';
 import jwt from 'jsonwebtoken';
 import { config } from '../config/server';
 import { authenticateToken, requirePermission } from '../middleware/auth';
-import { UserRole } from '../types';
 
 function makeRes() {
   const res: Record<string, unknown> = {
@@ -25,11 +24,11 @@ function makeRes() {
   };
 }
 
-describe('authenticateToken — fallback permissions suppression', () => {
-  it('suppresses fallback permissions if roleId is present', async () => {
+describe('authenticateToken — permissions loading', () => {
+  it('loads permissions from roleRef', async () => {
     const uid = 'user-123';
     const token = jwt.sign(
-      { userId: uid, email: 'user@example.com', role: 'HR', tenantSlug: 'acme' },
+      { userId: uid, email: 'user@example.com', tenantSlug: 'acme' },
       config.jwtSecret,
     );
 
@@ -40,8 +39,7 @@ describe('authenticateToken — fallback permissions suppression', () => {
           findUnique: mock(async () => ({
             id: uid,
             email: 'user@example.com',
-            role: 'HR',
-            roleId: 'hr-role-id', // Has roleId, so fallbacks should NOT apply
+            roleId: 'hr-role-id',
             departmentId: null,
             isActive: true,
             position: null,
@@ -65,96 +63,36 @@ describe('authenticateToken — fallback permissions suppression', () => {
     await authenticateToken(req, res as any, next);
 
     expect(next).toHaveBeenCalledTimes(1);
-    expect(req.userPermissions).toBeDefined();
-    // Should NOT contain fallback HR permissions (like manage_employees or manage_payroll)
-    expect(req.userPermissions).not.toContain('manage_payroll');
-    expect(req.userPermissions).toContain('employees:view');
-  });
-
-  it('applies fallback permissions if roleId is null/missing', async () => {
-    const uid = 'user-fallback';
-    const token = jwt.sign(
-      { userId: uid, email: 'user@example.com', role: 'HR', tenantSlug: 'acme' },
-      config.jwtSecret,
-    );
-
-    const req = {
-      headers: { authorization: `Bearer ${token}`, 'x-tenant-slug': 'acme' },
-      db: {
-        user: {
-          findUnique: mock(async () => ({
-            id: uid,
-            email: 'user@example.com',
-            role: 'HR',
-            roleId: null, // roleId is null, fallbacks MUST apply
-            departmentId: null,
-            isActive: true,
-            position: null,
-            roleRef: null,
-            userPermissions: [],
-          })),
-        },
-      },
-    } as any;
-
-    const res = makeRes();
-    const next = mock(() => {});
-
-    await authenticateToken(req, res as any, next);
-
-    expect(next).toHaveBeenCalledTimes(1);
-    expect(req.userPermissions).toBeDefined();
-    // Fallback permissions for HR include manage_payroll and manage_employees
-    expect(req.userPermissions).toContain('manage_payroll');
-    expect(req.userPermissions).toContain('manage_employees');
+    expect(req.user).toBeDefined();
+    expect(req.user.permissions).toContain('employees:view');
   });
 });
 
-describe('requirePermission — super-admin bypass & dual-grant compat', () => {
+describe('requirePermission — super-admin bypass', () => {
   it('allows access if user has isSuperAdmin flag set to true', async () => {
     const next = mock(() => {});
     const res = makeRes();
     const req = {
       user: {
         userId: 'admin-1',
-        role: 'HR', // Non-ADMIN legacy role, but isSuperAdmin is true
         isSuperAdmin: true,
-      },
-      userPermissions: []
+        permissions: [],
+      }
     } as any;
 
     requirePermission('some:restricted_permission')(req, res as any, next);
     expect(next).toHaveBeenCalledTimes(1);
   });
 
-  it('allows access via compat mapping (coarse permission satisfies granular check)', () => {
-    const next = mock(() => {});
-    const res = makeRes();
-    const req = {
-      user: {
-        userId: 'employee-1',
-        role: 'EMPLOYEE',
-        isSuperAdmin: false,
-      },
-      userPermissions: ['payroll:manage'] // Deprecated coarse permission
-    } as any;
-
-    // Checking for granular permission under payroll:manage
-    requirePermission('payroll:view_all')(req, res as any, next);
-    expect(next).toHaveBeenCalledTimes(1);
-    expect(res.statusCode).toBe(200);
-  });
-
-  it('denies access if user lacks granular permission and compat parent is missing', () => {
+  it('denies access if user lacks granular permission', () => {
     const next = mock(() => {});
     const res = makeRes();
     const req = {
       user: {
         userId: 'employee-2',
-        role: 'EMPLOYEE',
         isSuperAdmin: false,
-      },
-      userPermissions: ['employees:view'] // Has employee view, but no payroll
+        permissions: ['employees:view'],
+      }
     } as any;
 
     requirePermission('payroll:view_all')(req, res as any, next);

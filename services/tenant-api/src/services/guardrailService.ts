@@ -112,7 +112,6 @@ export class GuardrailService {
       where: { id: targetUserId },
       select: {
         isActive: true,
-        role: true,
         roleRef: { select: { isSuperAdmin: true } }
       }
     });

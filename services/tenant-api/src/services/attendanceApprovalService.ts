@@ -1,4 +1,5 @@
-import type { Prisma, PrismaClient, ApprovalStatus, UserRole } from '@prisma/tenant-client'
+import type { Prisma, PrismaClient, ApprovalStatus } from '@prisma/tenant-client'
+import { UserRole } from '../types'
 import { ManagerScopeError } from '../errors/scopeErrors'
 import { getManagerScopeUserIds } from '../utils/attendanceAccess'
 

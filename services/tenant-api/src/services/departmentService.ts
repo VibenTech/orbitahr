@@ -129,10 +129,31 @@ export class DepartmentService {
 
   async getDepartmentManagers(db: PrismaClient): Promise<ApiResponse<unknown[]>> {
     const managers = await db.user.findMany({
-      where: { role: { in: ['ADMIN', 'MANAGER', 'HR'] }, isActive: true },
-      select: { id: true, firstName: true, lastName: true, email: true, role: true },
-      orderBy: [{ role: 'asc' }, { firstName: 'asc' }],
+      where: {
+        roleRef: {
+          name: {
+            in: ['ADMIN', 'MANAGER', 'HR'],
+          },
+        },
+        isActive: true,
+      },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        roleRef: {
+          select: {
+            name: true,
+          },
+        },
+      },
+      orderBy: [{ roleRef: { name: 'asc' } }, { firstName: 'asc' }],
     });
-    return { success: true, message: 'Department managers retrieved successfully', data: managers };
+    const formatted = managers.map((user: any) => ({
+      ...user,
+      role: user.roleRef?.name || '',
+    }));
+    return { success: true, message: 'Department managers retrieved successfully', data: formatted };
   }
 }

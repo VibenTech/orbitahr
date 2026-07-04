@@ -1,4 +1,4 @@
-import { PrismaClient, UserRole } from '@prisma/tenant-client';
+import { PrismaClient } from '@prisma/tenant-client';
 import bcrypt from 'bcryptjs';
 import { AttendanceRulesService } from '../services/attendanceRulesService';
 import { seedCurrencies } from './currencies';
@@ -140,7 +140,6 @@ async function main() {
         password: hashedPassword,
         firstName: 'John',
         lastName: 'Admin',
-        role: UserRole.ADMIN,
         roleId: roleIdByName['ADMIN'],
         departmentId: departments[0].id, // IT
         positionId: positions[0].id, // System Administrator
@@ -158,7 +157,6 @@ async function main() {
         password: hashedPassword,
         firstName: 'Sarah',
         lastName: 'Manager',
-        role: UserRole.MANAGER,
         roleId: roleIdByName['MANAGER'],
         departmentId: departments[2].id, // Sales
         positionId: positions[1].id, // Sales Manager
@@ -176,7 +174,6 @@ async function main() {
         password: hashedPassword,
         firstName: 'Emily',
         lastName: 'HR',
-        role: UserRole.HR,
         roleId: roleIdByName['HR'],
         departmentId: departments[1].id, // HR
         positionId: positions[2].id, // HR Specialist
@@ -194,7 +191,6 @@ async function main() {
         password: hashedPassword,
         firstName: 'Mike',
         lastName: 'Employee',
-        role: UserRole.EMPLOYEE,
         roleId: roleIdByName['EMPLOYEE'],
         departmentId: departments[0].id, // IT
         positionId: positions[3].id, // Software Developer
