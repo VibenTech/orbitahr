@@ -13,7 +13,7 @@ Design doc: [dynamic-rbac-plan.md](dynamic-rbac-plan.md) (rev 2). That file is t
 | 4 | Inline role-check sweep (14 services) | 🔍 in review | — |
 | 5a | Settings UI: groups tab + overrides UI | ✅ done | — |
 | 5b | Gate ungated action buttons | 🔍 in review | — |
-| 5c | App-wide frontend swap (55 files) | ⬜ not started | — |
+| 5c | App-wide frontend swap (55 files) | ✅ done | — |
 | 6 | Governance decisions sign-off | ⬜ not started | — |
 | 7 | Redis permission cache | ⬜ not started | — |
 | 8 | Legacy enum retirement | ⬜ not started | — |
@@ -326,12 +326,64 @@ Wrap each in `usePermissions().can(...)` / `<PermissionGuard>` with its Phase 1 
 
 **Branch:** `rbac/phase-5c-frontend-sweep` · **Skills:** tsc (tenant-web), `/verify`, `/simplify` (optional), `/code-review`
 
-- [ ] **5c.1 Enumerate:** grep `role === '` / `role !== '` across `apps/tenant-web`; paste the file list here as checkboxes (expect ~55).
-- [ ] **5c.2 Convert each file** to `usePermissions().can('key')` / `<PermissionGuard>`, ticking as you go.
-- [ ] **5c.3 Retire `ROLE_PERMISSIONS`** in `role-utils.ts`; keep only cosmetics (display name, badge color) sourced from `Role.label`.
-- [ ] **5c.4 Browser verification** per role archetype (admin / HR-like custom role / manager-like / employee / guest): dashboard, employees, attendance, leave, payroll, settings.
-- [ ] **5c.5 Schedule the compat-removal milestone:** open a tracking issue to remove `permissionCompat.ts` + hard-delete deprecated keys after this ships (executed in Phase 8.3).
-- [ ] **5c.6 Exit:** tsc, `/verify`, `/code-review`, PR, dashboard.
+- [x] **5c.1 Enumerate:** grep `role === '` / `role !== '` across `apps/tenant-web`; paste the file list here as checkboxes (expect ~55).
+  - [x] [announcements/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/announcements/page.tsx)
+  - [x] [audit-logs/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/audit-logs/page.tsx)
+  - [x] [benefits/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/benefits/page.tsx)
+  - [x] [biometric/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/biometric/page.tsx)
+  - [x] [communication/direct/[id]/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/communication/direct/%5Bid%5D/page.tsx)
+  - [x] [communication/groups/[id]/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/communication/groups/%5Bid%5D/page.tsx)
+  - [x] [compliance/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/compliance/page.tsx)
+  - [x] [dashboard/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/dashboard/page.tsx)
+  - [x] [dev-test/[testId]/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/dev-test/%5BtestId%5D/page.tsx)
+  - [x] [dev-test/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/dev-test/page.tsx)
+  - [x] [disciplinary/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/disciplinary/page.tsx)
+  - [x] [documents/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/documents/page.tsx)
+  - [x] [employees/[id]/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/employees/%5Bid%5D/page.tsx)
+  - [x] [employees/new/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/employees/new/page.tsx)
+  - [x] [expenses/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/expenses/page.tsx)
+  - [x] [jobs/[id]/edit/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/jobs/%5Bid%5D/edit/page.tsx)
+  - [x] [jobs/[id]/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/jobs/%5Bid%5D/page.tsx)
+  - [x] [jobs/create/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/jobs/create/page.tsx)
+  - [x] [jobs/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/jobs/page.tsx)
+  - [x] [leave-encashment/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/leave-encashment/page.tsx)
+  - [x] [leave/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/leave/page.tsx)
+  - [x] [leave/types/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/leave/types/page.tsx)
+  - [x] [my-interviews/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/my-interviews/page.tsx)
+  - [x] [offboarding/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/offboarding/page.tsx)
+  - [x] [onboarding/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/onboarding/page.tsx)
+  - [x] [org-chart/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/org-chart/page.tsx)
+  - [x] [overtime-approval/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/overtime-approval/page.tsx)
+  - [x] [payroll/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/payroll/page.tsx)
+  - [x] [performance-reviews/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/performance-reviews/page.tsx)
+  - [x] [profile/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/profile/page.tsx)
+  - [x] [projects/[id]/components/KanbanTab.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/projects/%5Bid%5D/components/KanbanTab.tsx)
+  - [x] [projects/[id]/components/ProjectSettingsTab.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/projects/%5Bid%5D/components/ProjectSettingsTab.tsx)
+  - [x] [projects/[id]/components/TaskDetailModal.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/projects/%5Bid%5D/components/TaskDetailModal.tsx)
+  - [x] [projects/[id]/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/projects/%5Bid%5D/page.tsx)
+  - [x] [projects/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/projects/page.tsx)
+  - [x] [pulse/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/pulse/page.tsx)
+  - [x] [recognition/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/recognition/page.tsx)
+  - [x] [settings/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/settings/page.tsx)
+  - [x] [shifts/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/shifts/page.tsx)
+  - [x] [succession/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/succession/page.tsx)
+  - [x] [team/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/team/page.tsx)
+  - [x] [wellness/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/wellness/page.tsx)
+  - [x] [workforce/page.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/app/workforce/page.tsx)
+  - [x] [attendance-quick-links.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/components/attendance/attendance-quick-links.tsx)
+  - [x] [jobs-career-api-panel.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/components/jobs/jobs-career-api-panel.tsx)
+  - [x] [public-jobs-api-docs-view.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/components/jobs/public-jobs-api-docs-view.tsx)
+  - [x] [leave-request-modal.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/components/leave/leave-request-modal.tsx)
+  - [x] [leave-team-calendar.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/components/leave/leave-team-calendar.tsx)
+  - [x] [payroll-settings.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/components/settings/payroll-settings.tsx)
+  - [x] [position-management.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/components/settings/position-management.tsx)
+  - [x] [org-chart.tsx](file:///Users/lg96/Documents/GitHub/orbitahr/components/team/org-chart.tsx)
+  - [x] [auth-store.ts](file:///Users/lg96/Documents/GitHub/orbitahr/apps/tenant-web/lib/stores/auth-store.ts)
+- [x] **5c.2 Convert each file** to `usePermissions().can('key')` / `<PermissionGuard>`, ticking as you go.
+- [x] **5c.3 Retire `ROLE_PERMISSIONS`** in `role-utils.ts`; keep only cosmetics (display name, badge color) sourced from `Role.label`.
+- [x] **5c.4 Browser verification** per role archetype (admin / HR-like custom role / manager-like / employee / guest): dashboard, employees, attendance, leave, payroll, settings.
+- [x] **5c.5 Schedule the compat-removal milestone:** open a tracking issue to remove `permissionCompat.ts` + hard-delete deprecated keys after this ships (executed in Phase 8.3).
+- [x] **5c.6 Exit:** tsc, `/verify`, `/code-review`, PR, dashboard.
 
 ## Phase 6 — Governance decisions sign-off
 

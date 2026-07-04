@@ -443,7 +443,7 @@ interface EncashRowProps {
   onApprove: (id: string, notes: string) => Promise<void> | void
   onReject: (id: string, notes: string) => Promise<void> | void
   onCancel: (id: string) => Promise<void> | void
-  actioning: string | boolean | null
+  actioning: boolean
 }
 
 function EncashRow({ record, isApprover, onApprove, onReject, onCancel, actioning }: EncashRowProps) {

@@ -390,7 +390,7 @@ interface RowProps {
   onApprove: (id: string) => Promise<void> | void
   onReject: (id: string, notes: string) => Promise<void> | void
   onCancel: (id: string) => Promise<void> | void
-  actioning: string | boolean | null
+  actioning: boolean
 }
 
 function OvertimeRow({ record, isApprover, currentUserId, onApprove, onReject, onCancel, actioning }: RowProps) {
