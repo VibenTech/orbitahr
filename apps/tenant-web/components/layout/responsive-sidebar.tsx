@@ -66,6 +66,7 @@ import {
   Award,
   Gift,
   Bell,
+  FileText,
   ChevronRight,
 } from "lucide-react"
 import { useAuthStore } from "@/lib/stores/auth-store"
@@ -457,6 +458,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     Assets: Package,
     Communication: MessageSquare,
     "My documents": Vault,
+    "Company Policies": FileText,
     "Dev Test": ClipboardCheck,
     "Jobs API test": FlaskConical,
     Settings: Settings,

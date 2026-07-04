@@ -82,6 +82,7 @@ const NAME_TO_CATEGORY: Record<string, NavSidebarCategoryId> = {
   Team: "core-hr",
   "Org chart": "core-hr",
   "My documents": "core-hr",
+  "Company Policies": "core-hr",
   Assets: "core-hr",
 
   Attendance: "time-leave",

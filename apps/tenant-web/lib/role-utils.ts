@@ -81,6 +81,7 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
   { name: "Performance reviews", href: "/performance-reviews", permissions: ["employees:view"] },
   { name: "Org chart", href: "/org-chart", permissions: ["team:view"] },
   { name: "My documents", href: "/documents", permissions: [] },
+  { name: "Company Policies", href: "/documents", permissions: [] },
   { name: "Jobs", href: "/jobs", permissions: ["jobs:view"] },
   { name: "My Interviews", href: "/my-interviews", permissions: ["jobs:view"] },
   { name: "Projects", href: "/projects", permissions: ["projects:view"] },
@@ -137,6 +138,7 @@ export const AUTH_ROUTE_PERMISSIONS: Record<string, string[]> = {
   "/expenses": ["payroll:view_own", "payroll:view_team", "payroll:view_all"],
   "/analytics": ["employees:view"],
   "/my-interviews": ["jobs:view"],
+  "/documents": [],
 };
 
 export function canAccessRoute(

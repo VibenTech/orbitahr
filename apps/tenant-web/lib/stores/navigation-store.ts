@@ -115,6 +115,7 @@ const ICON_MAP: Record<string, any> = {
   "Performance reviews": Target,
   "Org chart": Network,
   "My documents": Folder,
+  "Company Policies": FileText,
   "My Attendance": Clock,
   "My Payroll": DollarSign,
   "Profile": User,
