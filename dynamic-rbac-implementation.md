@@ -6,13 +6,13 @@ Design doc: [dynamic-rbac-plan.md](dynamic-rbac-plan.md) (rev 2). That file is t
 
 | Phase | Title | Status | PR |
 |---|---|---|---|
-| 0 | Scope-resolution design | 🔍 in review | — |
-| 1 | Granular permission taxonomy + migration | 🔍 in review | — |
-| 2 | Settings backend: groups CRUD, user overrides, guardrails, audit log | 🔍 in review | — |
-| 3 | Route-gate sweep (41 files) | 🔍 in review | — |
-| 4 | Inline role-check sweep (14 services) | 🔍 in review | — |
+| 0 | Scope-resolution design | ✅ done | — |
+| 1 | Granular permission taxonomy + migration | ✅ done | — |
+| 2 | Settings backend: groups CRUD, user overrides, guardrails, audit log | ✅ done | — |
+| 3 | Route-gate sweep (41 files) | ✅ done | — |
+| 4 | Inline role-check sweep (14 services) | ✅ done | — |
 | 5a | Settings UI: groups tab + overrides UI | ✅ done | — |
-| 5b | Gate ungated action buttons | 🔍 in review | — |
+| 5b | Gate ungated action buttons | ✅ done | — |
 | 5c | App-wide frontend swap (55 files) | ✅ done | — |
 | 6 | Governance decisions sign-off | ✅ done | — |
 | 7 | Redis permission cache | ✅ done (skipped by measurement) | — |
