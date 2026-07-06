@@ -273,13 +273,14 @@ router.post('/:id/admin-user', async (req: Request, res: Response, next: NextFun
     }
 
     const hashed = await bcrypt.hash(password, 12);
+    const roleRecord = await db.role.findUnique({ where: { name: 'ADMIN' }, select: { id: true } });
     const user = await db.user.create({
       data: {
         email: trimmedEmail,
         password: hashed,
         firstName: (typeof firstName === 'string' && firstName.trim()) ? firstName.trim() : 'Admin',
         lastName: (typeof lastName === 'string' && lastName.trim()) ? lastName.trim() : 'User',
-        role: 'ADMIN',
+        roleId: roleRecord?.id || null,
         isActive: true,
       },
       select: {
@@ -287,13 +288,21 @@ router.post('/:id/admin-user', async (req: Request, res: Response, next: NextFun
         email: true,
         firstName: true,
         lastName: true,
-        role: true,
+        roleRef: { select: { name: true } },
       },
     });
 
+    const formattedUser = {
+      id: user.id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      role: user.roleRef?.name || '',
+    };
+
     await masterPrisma.tenant.update({
       where: { id: tenant.id },
-      data: { adminEmail: user.email },
+      data: { adminEmail: formattedUser.email },
     });
     await invalidateTenantCache(tenant.slug);
 
@@ -303,12 +312,12 @@ router.post('/:id/admin-user', async (req: Request, res: Response, next: NextFun
       event: 'platform_admin_user_created',
       actor,
       targetTenant: tenant.slug,
-      newUserEmail: user.email,
-      newUserRole: user.role,
+      newUserEmail: formattedUser.email,
+      newUserRole: formattedUser.role,
       timestamp: new Date().toISOString(),
     }));
 
-    platformOk(res, { user, adminEmail: user.email }, 201);
+    platformOk(res, { user: formattedUser, adminEmail: formattedUser.email }, 201);
   } catch (err) {
     next(err);
   }
@@ -331,7 +340,7 @@ router.post('/:id/reset-password', async (req: Request, res: Response, next: Nex
     }
 
     const db = await getTenantDb(tenant.slug, tenant.secretsPath);
-    const adminUser = await db.user.findFirst({ where: { role: 'ADMIN', isActive: true } });
+    const adminUser = await db.user.findFirst({ where: { roleRef: { name: 'ADMIN' }, isActive: true } });
     if (!adminUser) { platformFail(res, 404, 'No admin user found in tenant'); return; }
 
     const hashed = await bcrypt.hash(newPassword, 12);
@@ -354,7 +363,10 @@ router.post('/:id/impersonate', impersonateLimiter, async (req: Request, res: Re
     }
 
     const db = await getTenantDb(tenant.slug, tenant.secretsPath);
-    const adminUser = await db.user.findFirst({ where: { role: 'ADMIN', isActive: true } });
+    const adminUser = await db.user.findFirst({
+      where: { roleRef: { name: 'ADMIN' }, isActive: true },
+      select: { id: true, email: true, roleRef: { select: { name: true } } }
+    });
     if (!adminUser) { platformFail(res, 404, 'No admin user found in tenant'); return; }
 
     const impersonator = (req.platformAdmin as PlatformJwtPayload).email;
@@ -362,7 +374,7 @@ router.post('/:id/impersonate', impersonateLimiter, async (req: Request, res: Re
       {
         userId: adminUser.id,
         email: adminUser.email,
-        role: adminUser.role,
+        role: adminUser.roleRef?.name || '',
         tenantSlug: tenant.slug,
         impersonatedBy: impersonator,
         isImpersonated: true,
