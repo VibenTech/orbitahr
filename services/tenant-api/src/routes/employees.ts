@@ -150,6 +150,15 @@ const validateEmployeeId = [
 ];
 
 router.get('/', authenticateToken, requirePermission('employees:view'), employeeController.getEmployees);
+router.post(
+  '/',
+  authenticateToken,
+  requirePermission('employees:create') as any,
+  enforceSeatLimit,
+  validateCreateEmployee,
+  blockCreatingAdminEmployee,
+  employeeController.createEmployee,
+);
 
 router.get('/departments', authenticateToken, employeeController.getDepartments);
 
