@@ -474,7 +474,6 @@ export class AuthService {
         password: await this.hashPassword(tempPassword),
         firstName: data.firstName,
         lastName: data.lastName,
-        role: data.role as UserRole,
         roleId: roleRecord?.id ?? undefined,
         departmentId: data.departmentId,
         managerId: data.managerId,

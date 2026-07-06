@@ -26,7 +26,8 @@ export class EmployeeController {
         result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
       );
     } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
+      console.error('[EmployeeController] Error in createEmployee:', err);
+      res.status(500).json(errorResponse(err instanceof Error ? err.message : 'Internal server error'));
     }
   };
 

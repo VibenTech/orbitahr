@@ -199,7 +199,6 @@ export class EmployeeService {
         password: hashedPassword,
         firstName: data.firstName,
         lastName: data.lastName,
-        role: roleEnum,
         roleId: roleId,
         departmentId: data.departmentId,
         positionId: data.positionId,
@@ -303,7 +302,7 @@ export class EmployeeService {
     const where: Prisma.UserWhereInput = {
       isActive: filters.isActive !== undefined ? filters.isActive : true,
       ...(filters.departmentId && { departmentId: filters.departmentId }),
-      ...(filters.role && { role: filters.role as never }),
+      ...(filters.role && { roleRef: { name: filters.role } }),
       ...(filters.managerId && { managerId: filters.managerId }),
       ...(filters.search && {
         OR: [
@@ -391,7 +390,6 @@ export class EmployeeService {
       ...(data.firstName !== undefined && { firstName: data.firstName }),
       ...(data.lastName !== undefined && { lastName: data.lastName }),
       ...(data.email !== undefined && { email: data.email }),
-      ...(roleEnum && { role: roleEnum }),
       ...(roleId && { roleId: roleId }),
       ...(data.departmentId !== undefined && { departmentId: data.departmentId || null }),
       ...(data.positionId !== undefined && { positionId: data.positionId || null }),
@@ -433,7 +431,9 @@ export class EmployeeService {
     const updated = await db.user.update({ where: { id: employeeId }, data: updateData, select: USER_SELECT });
 
     // ── Explicit ROLE_CHANGE audit entry ─────────────────────────────────────
-    if (roleEnum && (existing as any).role !== roleEnum) {
+    const oldRoleModel = existing.roleId ? await db.role.findUnique({ where: { id: existing.roleId } }) : null;
+    const oldRoleName = oldRoleModel?.name || (existing as any).role || '';
+    if (roleEnum && oldRoleName !== roleEnum) {
       try {
         await (db as any).auditLog.create({
           data: {
@@ -441,7 +441,7 @@ export class EmployeeService {
             entity: 'Employee',
             entityId: employeeId,
             userId: employeeId,
-            oldValues: { role: (existing as any).role },
+            oldValues: { role: oldRoleName },
             newValues: { role: roleEnum },
           },
         });
