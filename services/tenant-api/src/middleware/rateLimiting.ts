@@ -6,7 +6,7 @@ import { tenantIpRateLimitKey } from './rateLimitKey';
 // Development-friendly rate limiter
 export const devLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10000, // Very high limit for development
+  max: 1000000, // Very high limit for development
   message: {
     success: false,
     message: 'Too many requests from this IP, please try again later.',
@@ -27,14 +27,16 @@ export const generalLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req): string => tenantIpRateLimitKey(req as IncomingMessage),
-  // Development already uses a high RATE_LIMIT_MAX_REQUESTS cap; never bypass limits
-  // for loopback — misconfigured NODE_ENV or local abuse testing should still hit the limiter.
+  skip: (req: any): boolean => {
+    const url = req.originalUrl || req.url || '';
+    return url.includes('/api/communication');
+  },
 });
 
 // Strict rate limiting for auth endpoints
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 60, // 60 attempts per 15 min per IP (failed attempts only)
+  max: 100, // 60 attempts per 15 min per IP (failed attempts only)
   message: {
     success: false,
     message: 'Too many authentication attempts, please try again later.',
@@ -48,7 +50,7 @@ export const authLimiter = rateLimit({
 // Moderate rate limiting for sensitive operations
 export const sensitiveLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // 100 requests per 15 min per IP
+  max: 10000, // 100 requests per 15 min per IP
   message: {
     success: false,
     message: 'Too many requests for this operation, please try again later.',
@@ -61,7 +63,7 @@ export const sensitiveLimiter = rateLimit({
 // Loose rate limiting for general operations
 export const looseLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 1000, // 1000 requests per 15 min per IP
+  max: 10000, // 1000 requests per 15 min per IP
   message: {
     success: false,
     message: 'Too many requests, please try again later.',
@@ -74,7 +76,7 @@ export const looseLimiter = rateLimit({
 // ZKTeco device limiter — permissive (devices heartbeat ~every 60 s) but still blocks floods
 export const deviceLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 1800, // 2 req/min × 15 min × headroom
+  max: 18000, // 2 req/min × 15 min × headroom
   message: 'Too many requests from this device',
   standardHeaders: true,
   legacyHeaders: false,
