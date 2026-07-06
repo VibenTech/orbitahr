@@ -23,7 +23,10 @@ export const complianceI18n = {
         assign_employee: "Assign Employee",
         assign_employee_title: "Assign Employee to Legal Entity",
         select_entity: "Select Legal Entity",
-        no_employees: "No employees assigned to this entity yet."
+        no_employees: "No employees assigned to this entity yet.",
+        active_count: "Active registered entities",
+        no_entities: "No Legal Entities Registered",
+        get_started: "Add your first legal entity to manage local entities and multi-currency payroll."
       },
       visas: {
         title: "Immigration & Work Visas",
@@ -37,7 +40,8 @@ export const complianceI18n = {
         expiring_soon: "Expiring Soon",
         alert_90_days: "Expires in less than 90 days!",
         document: "Visa Document",
-        no_visas: "No work visas currently tracked."
+        no_visas: "No work visas currently tracked.",
+        compliant: "All visas up to date"
       },
       gdpr: {
         title: "GDPR Compliance Portal",
@@ -51,7 +55,9 @@ export const complianceI18n = {
         export: "Export Personal Data (PORTABILITY)",
         access: "Access Information Details (ACCESS)",
         delete_warning: "Scrubbing this record is permanent and anonymizes all employee details.",
-        no_requests: "No GDPR requests logged."
+        no_requests: "No GDPR requests logged.",
+        pending: "Pending Requests",
+        no_action: "Zero pending actions"
       },
       rules: {
         title: "Local Labor Compliance Rules",
@@ -104,7 +110,10 @@ export const complianceI18n = {
         assign_employee: "Assigner Employé",
         assign_employee_title: "Assigner un Employé à une Entité Légale",
         select_entity: "Sélectionner l'Entité",
-        no_employees: "Aucun employé assigné à cette entité pour le moment."
+        no_employees: "Aucun employé assigné à cette entité pour le moment.",
+        active_count: "Entités enregistrées actives",
+        no_entities: "Aucune Entité Légale Enregistrée",
+        get_started: "Ajoutez votre première entité légale pour gérer les entités locales et la paie multi-devises."
       },
       visas: {
         title: "Immigration & Visas de Travail",
@@ -118,7 +127,8 @@ export const complianceI18n = {
         expiring_soon: "Expire Bientôt",
         alert_90_days: "Expire dans moins de 90 jours !",
         document: "Document du Visa",
-        no_visas: "Aucun visa de travail suivi."
+        no_visas: "Aucun visa de travail suivi.",
+        compliant: "Tous les visas sont à jour"
       },
       gdpr: {
         title: "Portail de Conformité GDPR",
@@ -132,7 +142,9 @@ export const complianceI18n = {
         export: "Exporter les données (PORTABILITÉ)",
         access: "Accès aux informations (ACCÈS)",
         delete_warning: "La suppression de cet enregistrement est permanente et anonymise les détails.",
-        no_requests: "Aucune demande GDPR enregistrée."
+        no_requests: "Aucune demande GDPR enregistrée.",
+        pending: "Demandes en Attente",
+        no_action: "Aucune action en attente"
       },
       rules: {
         title: "Régles de Conformité Locale",
@@ -185,7 +197,10 @@ export const complianceI18n = {
         assign_employee: "Asignar Empleado",
         assign_employee_title: "Asignar Empleado a Entidad Legal",
         select_entity: "Seleccionar Entidad",
-        no_employees: "No hay empleados asignados a esta entidad todavía."
+        no_employees: "No hay empleados asignados a esta entidad todavía.",
+        active_count: "Entidades registradas activas",
+        no_entities: "No Hay Entidades Legales Registradas",
+        get_started: "Agregue su primera entidad legal para administrar entidades locales y nóminas multi-moneda."
       },
       visas: {
         title: "Inmigración y Visas de Trabajo",
@@ -199,7 +214,8 @@ export const complianceI18n = {
         expiring_soon: "Expira Pronto",
         alert_90_days: "¡Expira en menos de 90 días!",
         document: "Documento de la Visa",
-        no_visas: "No se realiza seguimiento de visas de trabajo."
+        no_visas: "No se realiza seguimiento de visas de trabajo.",
+        compliant: "Todos los visas al día"
       },
       gdpr: {
         title: "Portal de Cumplimiento GDPR",
@@ -213,7 +229,9 @@ export const complianceI18n = {
         export: "Exportar Datos Personales (PORTABILIDAD)",
         access: "Acceso a la Información (ACCESO)",
         delete_warning: "La eliminación de este registro es permanente y anonimiza todos los detalles.",
-        no_requests: "No hay solicitudes GDPR registradas."
+        no_requests: "No hay solicitudes GDPR registradas.",
+        pending: "Solicitudes Pendientes",
+        no_action: "Cero acciones pendientes"
       },
       rules: {
         title: "Reglas de Cumplimiento Laboral Local",

@@ -19,6 +19,7 @@ export const shiftsI18n = {
       labelPlaceholder: "e.g. Morning Shift, On-call...",
       saveShift: "Save Shift",
       toast: { saved: "Shift saved", saveFailed: "Failed to save shift" },
+      pickDateAndEmployee: "Pick date and employee",
     },
   },
   fr: {
@@ -41,6 +42,7 @@ export const shiftsI18n = {
       labelPlaceholder: "ex. Équipe du matin, Astreinte...",
       saveShift: "Enregistrer la rotation",
       toast: { saved: "Rotation enregistrée", saveFailed: "Échec de l'enregistrement" },
+      pickDateAndEmployee: "Sélectionnez une date et un employé",
     },
   },
   es: {
@@ -63,6 +65,7 @@ export const shiftsI18n = {
       labelPlaceholder: "ej. Turno mañana, De guardia...",
       saveShift: "Guardar turno",
       toast: { saved: "Turno guardado", saveFailed: "Error al guardar" },
+      pickDateAndEmployee: "Seleccione fecha y empleado",
     },
   },
 } as const;

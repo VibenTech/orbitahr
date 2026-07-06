@@ -351,6 +351,13 @@ export const marketingI18n = {
       ctaSubtitle: "Start your free trial and discover how OrbitaHR can transform your HR operations",
       startTrial: "Start Free Trial",
     },
+    offline: {
+      title: "You are offline",
+      description: "It looks like you've lost connection. Please check your network and try again.",
+      try_again: "Try Again",
+      checkin_page: "Go to Check-In",
+      footer: "Attendance data logged offline will sync when you are back online."
+    },
   },
   fr: {
     nav: {
@@ -705,6 +712,13 @@ export const marketingI18n = {
       ctaSubtitle: "Essai gratuit et transformez vos opérations RH",
       startTrial: "Essai gratuit",
     },
+    offline: {
+      title: "Vous êtes hors ligne",
+      description: "Il semble que vous ayez perdu la connexion. Veuillez vérifier votre réseau et réessayer.",
+      try_again: "Réessayer",
+      checkin_page: "Aller au Pointage",
+      footer: "Les données de présence enregistrées hors ligne seront synchronisées dès votre retour en ligne."
+    },
   },
   es: {
     nav: {
@@ -1058,6 +1072,13 @@ export const marketingI18n = {
       ctaTitle: "Prueba todas las funciones hoy",
       ctaSubtitle: "Empieza tu prueba gratuita y transforma tus operaciones de RRHH",
       startTrial: "Prueba gratuita",
+    },
+    offline: {
+      title: "Estás desconectado",
+      description: "Parece que has perdido la conexión. Por favor, comprueba tu red e inténtalo de nuevo.",
+      try_again: "Intentar de nuevo",
+      checkin_page: "Ir a Registro",
+      footer: "Los datos de asistencia registrados sin conexión se sincronizarán cuando vuelvas a estar en línea."
     },
   },
 } as const;

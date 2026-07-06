@@ -137,7 +137,7 @@ export function LeaveSettings() {
                     <TableRow key={type.id}>
                       <TableCell className="font-bold">{type.name}</TableCell>
                       <TableCell>
-                        <Badge variant="secondary">{type.allowance} {t('team.days')}</Badge>
+                        <Badge variant="secondary">{t('team.days', { count: type.allowance })}</Badge>
                       </TableCell>
                       <TableCell>
                         <Badge variant={type.isActive ? "default" : "secondary"}>{type.isActive ? t('common.active') : t('common.inactive')}</Badge>
@@ -226,14 +226,14 @@ export function LeaveSettings() {
       </div>
 
       <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
-        <SheetContent className="sm:max-w-md">
-          <SheetHeader>
+        <SheetContent className="sm:max-w-md flex flex-col gap-0 p-0">
+          <SheetHeader className="px-6 py-5 border-b shrink-0">
             <SheetTitle>{editingType ? t('settings.leave_types.edit_title') : t('settings.leave_types.add_title')}</SheetTitle>
             <SheetDescription>{editingType ? t('settings.leave_types.edit_desc') : t('settings.leave_types.add_desc')}</SheetDescription>
           </SheetHeader>
 
-          <form onSubmit={handleSubmitType} className="space-y-6 pt-6">
-            <div className="space-y-4">
+          <form onSubmit={handleSubmitType} className="flex-1 flex flex-col min-h-0">
+            <div className="flex-1 overflow-y-auto px-6 py-6 space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="type-name">{t('settings.leave_types.label.name')}</Label>
                 <Input id="type-name" value={formData.name} onChange={(e) => setFormData(p => ({ ...p, name: e.target.value }))} required />
@@ -250,7 +250,7 @@ export function LeaveSettings() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-3 pt-6 border-t">
+            <div className="flex justify-end gap-3 px-6 py-4 border-t shrink-0">
               <Button type="button" variant="outline" onClick={() => setIsSheetOpen(false)}>{t('common.cancel')}</Button>
               <Button type="submit" disabled={createType.isPending || updateType.isPending}>
                 {(createType.isPending || updateType.isPending) && <RefreshCw className="h-4 w-4 mr-2 animate-spin" />}

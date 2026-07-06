@@ -1217,7 +1217,7 @@ export default function EmployeeProfilePage() {
           </DialogHeader>
 
           {generatedTempPassword ? (
-            <div className="space-y-4">
+            <div className="flex flex-col gap-5 pt-2">
               <div className="space-y-2">
                 <Label>{t('profile.reset_password_temp_password_label')}</Label>
                 <div className="flex items-center gap-2">
@@ -1234,8 +1234,8 @@ export default function EmployeeProfilePage() {
               </DialogFooter>
             </div>
           ) : (
-            <form onSubmit={(e) => { e.preventDefault(); handleResetPassword() }} className="space-y-4">
-              <div className="flex gap-2">
+            <form onSubmit={(e) => { e.preventDefault(); handleResetPassword() }} className="flex flex-col gap-5 pt-2">
+              <div className="flex flex-col sm:flex-row gap-3">
                 <Button
                   type="button"
                   variant={resetPasswordMode === "generate" ? "default" : "outline"}

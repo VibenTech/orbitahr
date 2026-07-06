@@ -33,6 +33,7 @@ export const documentsI18n = {
       hint: "PDF, Word, or images — up to 10 MB.",
       save_failed: "Save failed",
       upload_failed: "Upload failed",
+      failed_load: "Failed to load documents",
       toast: {
         deleted: "Document deleted",
         failed_delete: "Failed to delete document",
@@ -73,6 +74,7 @@ export const documentsI18n = {
       hint: "PDF, Word ou images — jusqu'à 10 Mo.",
       save_failed: "Échec de l'enregistrement",
       upload_failed: "Échec du téléchargement",
+      failed_load: "Échec du chargement des documents",
       toast: {
         deleted: "Document supprimé",
         failed_delete: "Échec de la suppression du document",
@@ -113,6 +115,7 @@ export const documentsI18n = {
       hint: "PDF, Word o imágenes: hasta 10 MB.",
       save_failed: "Error al guardar",
       upload_failed: "Error al subir",
+      failed_load: "Error al cargar los documentos",
       toast: {
         deleted: "Documento eliminado",
         failed_delete: "Error al eliminar el documento",
