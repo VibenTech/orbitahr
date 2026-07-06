@@ -284,7 +284,7 @@ async function seedTenant(
       password: passwordHash,
       firstName: 'Admin',
       lastName: 'User',
-      role: 'ADMIN',
+      roleId: '20000000-0000-0000-0000-000000000001',
       isActive: true,
     },
   });
