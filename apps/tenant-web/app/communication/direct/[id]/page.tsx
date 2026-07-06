@@ -1,15 +1,18 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState, useCallback } from "react"
-import { useParams } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import { useUser } from "@/lib/stores/auth-store"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { apiClient } from "@/lib/api"
 import Link from "next/link"
-import { ArrowLeft, Send, MessageCircle, MoreHorizontal, CheckCheck } from "lucide-react"
+import { ArrowLeft, Send, MessageCircle, MoreHorizontal, CheckCheck, Trash2 } from "lucide-react"
 import { useTeammates } from "@/lib/hooks/use-employees"
 import { ChatMessagesSkeleton } from "@/components/ui/skeletons"
 import { useTranslation } from "react-i18next"
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import { DeleteConfirmationModal } from "@/components/ui/delete-confirmation-modal"
+import { useHasPermission } from "@/components/auth/permission-guard"
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -70,6 +73,10 @@ export default function DirectChatPage() {
   const params = useParams<{ id: string }>()
   const otherUserId = params.id
   const user = useUser()
+  const router = useRouter()
+  const hasPermission = useHasPermission()
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   const [text, setText] = useState("")
   const [messages, setMessages] = useState<any[]>([])
@@ -185,6 +192,27 @@ export default function DirectChatPage() {
       .finally(() => setIsSending(false))
   }
 
+  const onDeleteChat = () => {
+    if (!otherUserId || isDeleting) return
+    setIsDeleting(true)
+    setErr(null)
+    apiClient.deleteDirectChat(otherUserId)
+      .then((r) => {
+        if (r.success) {
+          setDeleteOpen(false)
+          // Notify sidebar to refresh thread list
+          window.dispatchEvent(new Event('comm:message-sent'))
+          router.push("/communication")
+        } else {
+          setErr(r.message || t("communication.direct.delete_failed", { defaultValue: "Failed to delete chat" }))
+        }
+      })
+      .catch((e) => {
+        setErr(e?.message || t("communication.direct.delete_failed", { defaultValue: "Failed to delete chat" }))
+      })
+      .finally(() => setIsDeleting(false))
+  }
+
   const messagesByDay = useMemo(() => {
     const map: { date: string; messages: any[] }[] = []
     for (const m of messages) {
@@ -217,9 +245,22 @@ export default function DirectChatPage() {
             <p className="text-xs text-emerald-600 dark:text-emerald-400">{t("communication.direct.active_now")}</p>
           </div>
         </div>
-        <button className="h-8 w-8 rounded-lg flex items-center justify-center hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
-          <MoreHorizontal className="h-4 w-4" />
-        </button>
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <button className="h-8 w-8 rounded-lg flex items-center justify-center hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
+              <MoreHorizontal className="h-4 w-4" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              onClick={() => setDeleteOpen(true)}
+              className="text-destructive focus:text-destructive focus:bg-destructive/10"
+            >
+              <Trash2 className="h-4 w-4 mr-2" />
+              {t("communication.direct.delete_chat", { defaultValue: "Delete Chat" })}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </header>
 
       {/* Messages */}
@@ -302,6 +343,15 @@ export default function DirectChatPage() {
           {t("communication.direct.enter_send")}
         </p>
       </div>
+      <DeleteConfirmationModal
+        isOpen={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={onDeleteChat}
+        title={t("communication.direct.delete_chat_title", { defaultValue: "Delete Chat" })}
+        description={t("communication.direct.delete_chat_description", { defaultValue: "Are you sure you want to delete this conversation? This will permanently delete all messages in this chat." })}
+        itemName={otherName}
+        isLoading={isDeleting}
+      />
     </div>
   )
 }

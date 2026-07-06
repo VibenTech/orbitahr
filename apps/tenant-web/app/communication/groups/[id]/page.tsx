@@ -7,9 +7,18 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { apiClient } from "@/lib/api"
 import Link from "next/link"
-import { ArrowLeft, Send, Users, MoreHorizontal, CheckCheck } from "lucide-react"
+import { ArrowLeft, Send, Users, MoreHorizontal, CheckCheck, Trash2, Pencil, Settings2 } from "lucide-react"
 import { ChatMessagesSkeleton } from "@/components/ui/skeletons"
 import { useTranslation } from "react-i18next"
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import { DeleteConfirmationModal } from "@/components/ui/delete-confirmation-modal"
+import { useHasPermission } from "@/components/auth/permission-guard"
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter } from "@/components/ui/sheet"
+import { Label } from "@/components/ui/label"
+import { Input } from "@/components/ui/input"
+import { Switch } from "@/components/ui/switch"
+import { Button } from "@/components/ui/button"
+import { toast } from "sonner"
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -113,12 +122,21 @@ export default function GroupChatPage() {
   const groupId = params.id
   const user = useUser()
 
+  const router = useRouter()
+  const hasPermission = useHasPermission()
   const [text, setText] = useState("")
   const [group, setGroup] = useState<any>(null)
   const [messages, setMessages] = useState<any[]>([])
   const [err, setErr] = useState<string | null>(null)
   const [initialLoading, setInitialLoading] = useState(true)
   const [showMembers, setShowMembers] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [editName, setEditName] = useState("")
+  const [editDescription, setEditDescription] = useState("")
+  const [editOnlyAdminsCanPost, setEditOnlyAdminsCanPost] = useState(false)
 
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const lastMsgIdRef = useRef<string | null>(null)
@@ -139,7 +157,12 @@ export default function GroupChatPage() {
   const loadGroup = useCallback(() => {
     if (!groupId) return
     void apiClient.getCommunicationGroup(groupId).then((r) => {
-      if (r.success && r.data) setGroup(r.data)
+      if (r.success && r.data) {
+        setGroup(r.data)
+        setEditName(r.data.name || "")
+        setEditDescription(r.data.description || "")
+        setEditOnlyAdminsCanPost(!!r.data.onlyAdminsCanPost)
+      }
     })
   }, [groupId])
 
@@ -214,6 +237,50 @@ export default function GroupChatPage() {
       })
   }
 
+  const onUpdateGroup = () => {
+    if (!groupId || !editName.trim() || isSaving) return
+    setIsSaving(true)
+    apiClient.updateCommunicationGroup(groupId, {
+      name: editName.trim(),
+      description: editDescription.trim() || undefined,
+      onlyAdminsCanPost: editOnlyAdminsCanPost
+    })
+      .then((r) => {
+        if (r.success) {
+          toast.success(t("communication.groups.update_success", { defaultValue: "Channel updated successfully" }))
+          setEditOpen(false)
+          loadGroup()
+          window.dispatchEvent(new Event('comm:message-sent'))
+        } else {
+          toast.error(r.message || t("communication.groups.update_failed", { defaultValue: "Failed to update channel" }))
+        }
+      })
+      .catch((e) => {
+        toast.error(e?.message || t("communication.groups.update_failed", { defaultValue: "Failed to update channel" }))
+      })
+      .finally(() => setIsSaving(false))
+  }
+
+  const onDeleteGroup = () => {
+    if (!groupId || isDeleting) return
+    setIsDeleting(true)
+    apiClient.deleteCommunicationGroup(groupId)
+      .then((r) => {
+        if (r.success) {
+          toast.success(t("communication.groups.delete_success", { defaultValue: "Channel deleted successfully" }))
+          setDeleteOpen(false)
+          window.dispatchEvent(new Event('comm:message-sent'))
+          router.push("/communication")
+        } else {
+          toast.error(r.message || t("communication.groups.delete_failed", { defaultValue: "Failed to delete channel" }))
+        }
+      })
+      .catch((e) => {
+        toast.error(e?.message || t("communication.groups.delete_failed", { defaultValue: "Failed to delete channel" }))
+      })
+      .finally(() => setIsDeleting(false))
+  }
+
   const messagesByDay = useMemo(() => {
     const map: { date: string; messages: any[] }[] = []
     for (const m of messages) {
@@ -230,6 +297,12 @@ export default function GroupChatPage() {
     group?.channelType === "DEPARTMENT" ? t("communication.groups.department_channel")
       : group?.channelType === "PROJECT" ? t("communication.groups.project_channel")
       : t("communication.groups.group_channel")
+
+  const myMemberRecord = useMemo(() => {
+    return (group?.members ?? []).find((m: any) => m.userId === user?.id)
+  }, [group, user])
+  const isGroupAdmin = myMemberRecord?.role === "admin" || user?.role === "ADMIN" || user?.isSuperAdmin
+  const cannotPost = group?.onlyAdminsCanPost && !isGroupAdmin
 
   return (
     <div className="flex flex-1 min-h-0 min-w-0">
@@ -264,9 +337,28 @@ export default function GroupChatPage() {
               <Users className="h-4 w-4" />
               <span className="hidden sm:inline">{t("communication.groups.members")}</span>
             </button>
-            <button className="h-8 w-8 rounded-lg flex items-center justify-center hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
-              <MoreHorizontal className="h-4 w-4" />
-            </button>
+            {isGroupAdmin && (
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <button className="h-8 w-8 rounded-lg flex items-center justify-center hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
+                    <MoreHorizontal className="h-4 w-4" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => setEditOpen(true)}>
+                    <Pencil className="h-4 w-4 mr-2" />
+                    {t("communication.groups.edit_channel", { defaultValue: "Edit Channel" })}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setDeleteOpen(true)}
+                    className="text-destructive focus:text-destructive focus:bg-destructive/10"
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    {t("communication.groups.delete_channel", { defaultValue: "Delete Channel" })}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
         </header>
 
@@ -322,22 +414,23 @@ export default function GroupChatPage() {
           <div className="flex items-end gap-3 bg-muted border border-border rounded-xl px-4 py-3 focus-within:border-ring transition-all">
             <textarea
               rows={1}
-              placeholder={t("communication.groups.message_placeholder", { name: channelTitle })}
+              placeholder={cannotPost ? t("communication.groups.only_admins_can_post_placeholder", { defaultValue: "Only admins can send messages to this channel" }) : t("communication.groups.message_placeholder", { name: channelTitle })}
               value={text}
+              disabled={cannotPost}
               onChange={(e) => {
                 setText(e.target.value)
                 e.target.style.height = "auto"
                 e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px"
               }}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); onSend() }
+                if (e.key === "Enter" && !e.shiftKey && !cannotPost) { e.preventDefault(); onSend() }
               }}
-              className="flex-1 bg-transparent resize-none text-sm text-foreground placeholder:text-muted-foreground focus:outline-none leading-relaxed max-h-32 overflow-y-auto"
+              className="flex-1 bg-transparent resize-none text-sm text-foreground placeholder:text-muted-foreground focus:outline-none leading-relaxed max-h-32 overflow-y-auto disabled:opacity-50"
               style={{ minHeight: "20px" }}
             />
             <button
               onClick={onSend}
-              disabled={!text.trim()}
+              disabled={cannotPost || !text.trim()}
               className="h-8 w-8 flex-shrink-0 rounded-lg bg-primary hover:bg-primary/90 disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center transition-all"
             >
               <Send className="h-4 w-4 text-primary-foreground" />
@@ -351,6 +444,77 @@ export default function GroupChatPage() {
 
       {/* Members panel */}
       {showMembers && group && <MembersPanel group={group} t={t} />}
+
+      <DeleteConfirmationModal
+        isOpen={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={onDeleteGroup}
+        title={t("communication.groups.delete_channel_title", { defaultValue: "Delete Channel" })}
+        description={t("communication.groups.delete_channel_description", { defaultValue: "Are you sure you want to delete this channel? This will permanently remove the channel and delete all messages." })}
+        itemName={channelTitle}
+        isLoading={isDeleting}
+      />
+
+      <Sheet open={editOpen} onOpenChange={setEditOpen}>
+        <SheetContent className="sm:max-w-[440px]">
+          <SheetHeader>
+            <SheetTitle className="flex items-center gap-2">
+              <Settings2 className="h-5 w-5 text-primary" />
+              {t("communication.groups.edit_channel_title", { defaultValue: "Channel Settings" })}
+            </SheetTitle>
+            <SheetDescription>
+              {t("communication.groups.edit_channel_description", { defaultValue: "Customize your channel's information and posting permissions." })}
+            </SheetDescription>
+          </SheetHeader>
+          <div className="space-y-6 py-6">
+            <div className="space-y-2">
+              <Label htmlFor="channelName" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                {t("communication.groups.channel_name_label", { defaultValue: "Channel Name" })}
+              </Label>
+              <Input
+                id="channelName"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder={t("communication.groups.name_placeholder", { defaultValue: "e.g., General Announcements" })}
+                className="col-span-3"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="channelDesc" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                {t("communication.groups.description_label", { defaultValue: "Description" })}
+              </Label>
+              <textarea
+                id="channelDesc"
+                rows={3}
+                value={editDescription}
+                onChange={(e) => setEditDescription(e.target.value)}
+                placeholder={t("communication.groups.description_placeholder", { defaultValue: "What is this channel about?" })}
+                className="w-full flex min-h-[80px] rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+              />
+            </div>
+            <div className="flex items-center justify-between rounded-lg border p-4 bg-muted/30">
+              <div className="space-y-0.5 pr-4">
+                <Label className="text-sm font-medium">{t("communication.groups.only_admins_can_post_label", { defaultValue: "Only Admins Can Post" })}</Label>
+                <p className="text-xs text-muted-foreground">
+                  {t("communication.groups.only_admins_can_post_description", { defaultValue: "If enabled, only group administrators can send messages to this channel." })}
+                </p>
+              </div>
+              <Switch
+                checked={editOnlyAdminsCanPost}
+                onCheckedChange={setEditOnlyAdminsCanPost}
+              />
+            </div>
+          </div>
+          <SheetFooter className="gap-2 sm:gap-0 mt-4">
+            <Button variant="outline" onClick={() => setEditOpen(false)}>
+              {t("communication.groups.cancel", { defaultValue: "Cancel" })}
+            </Button>
+            <Button onClick={onUpdateGroup} disabled={!editName.trim() || isSaving}>
+              {isSaving ? t("communication.groups.saving", { defaultValue: "Saving..." }) : t("communication.groups.save", { defaultValue: "Save Changes" })}
+            </Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }

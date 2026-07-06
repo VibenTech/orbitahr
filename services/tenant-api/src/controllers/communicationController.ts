@@ -224,4 +224,52 @@ export class CommunicationController {
       return res.status(500).json(errorResponse('Internal server error'));
     }
   }
+
+  async deleteDirectChat(req: Request, res: Response) {
+    try {
+      const userId = req.user!.userId;
+      const peerId = req.params['peerId'] as string;
+      const result = await communicationService.deleteDirectChat(userId, peerId, getDb(req));
+      if (!result.success) return res.status(400).json(errorResponse(result.message));
+      return res.status(200).json(successResponse(result.data, result.message));
+    } catch (error) {
+      console.error('Error in deleteDirectChat:', error);
+      return res.status(500).json(errorResponse('Internal server error'));
+    }
+  }
+
+  async updateGroup(req: Request, res: Response) {
+    try {
+      const actorId = req.user!.userId;
+      const groupId = req.params['groupId'] as string;
+      const { name, description, onlyAdminsCanPost } = req.body;
+      const userPermissions = req.userPermissions || [];
+      const result = await communicationService.updateGroup(
+        groupId,
+        actorId,
+        { name, description, onlyAdminsCanPost },
+        userPermissions,
+        getDb(req),
+      );
+      if (!result.success) return res.status(403).json(errorResponse(result.message));
+      return res.status(200).json(successResponse(result.data, result.message));
+    } catch (error) {
+      console.error('Error in updateGroup:', error);
+      return res.status(500).json(errorResponse('Internal server error'));
+    }
+  }
+
+  async deleteGroup(req: Request, res: Response) {
+    try {
+      const actorId = req.user!.userId;
+      const groupId = req.params['groupId'] as string;
+      const userPermissions = req.userPermissions || [];
+      const result = await communicationService.deleteGroup(groupId, actorId, userPermissions, getDb(req));
+      if (!result.success) return res.status(403).json(errorResponse(result.message));
+      return res.status(200).json(successResponse(result.data, result.message));
+    } catch (error) {
+      console.error('Error in deleteGroup:', error);
+      return res.status(500).json(errorResponse('Internal server error'));
+    }
+  }
 }

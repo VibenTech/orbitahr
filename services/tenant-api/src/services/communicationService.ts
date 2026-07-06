@@ -183,11 +183,21 @@ export class CommunicationService {
     }
 
     if (data.groupId) {
+      const group = await db.group.findUnique({
+        where: { id: data.groupId },
+        select: { onlyAdminsCanPost: true },
+      });
+      if (!group) {
+        return { success: false, message: 'Group not found' };
+      }
       const membership = await db.groupMember.findUnique({
         where: { groupId_userId: { groupId: data.groupId, userId: data.senderId } },
       });
       if (!membership) {
         return { success: false, message: 'You are not a member of this group' };
+      }
+      if ((group as any).onlyAdminsCanPost && membership.role !== 'admin') {
+        return { success: false, message: 'Only admins can send messages to this channel.' };
       }
     }
 
@@ -720,5 +730,80 @@ export class CommunicationService {
       include: { members: { include: { user: { select: { id: true, firstName: true, lastName: true, avatar: true } } } } },
     });
     return { success: true, message: 'Project channel ready', data: refreshed };
+  }
+
+  async deleteDirectChat(userId: string, peerId: string, db: PrismaClient): Promise<ApiResponse<null>> {
+    await db.message.deleteMany({
+      where: {
+        groupId: null,
+        OR: [
+          { senderId: userId, receiverId: peerId },
+          { senderId: peerId, receiverId: userId },
+        ],
+      },
+    });
+    return { success: true, message: 'Direct chat deleted successfully', data: null };
+  }
+
+  async updateGroup(
+    groupId: string,
+    actorId: string,
+    data: { name?: string; description?: string; onlyAdminsCanPost?: boolean },
+    userPermissions: string[],
+    db: PrismaClient,
+  ): Promise<ApiResponse<any>> {
+    const group = await db.group.findUnique({
+      where: { id: groupId },
+    });
+    if (!group) {
+      return { success: false, message: 'Group not found' };
+    }
+
+    const membership = await db.groupMember.findUnique({
+      where: { groupId_userId: { groupId, userId: actorId } },
+    });
+    const isAdmin = membership?.role === 'admin' || userPermissions.includes('communication:channel:edit');
+    if (!isAdmin) {
+      return { success: false, message: 'Only channel admins can edit channel settings' };
+    }
+
+    const updated = await db.group.update({
+      where: { id: groupId },
+      data: {
+        ...(data.name && { name: data.name }),
+        ...(data.description !== undefined && { description: data.description }),
+        ...(data.onlyAdminsCanPost !== undefined && { onlyAdminsCanPost: data.onlyAdminsCanPost }),
+      },
+      include: {
+        members: {
+          include: { user: { select: { id: true, firstName: true, lastName: true, avatar: true } } },
+        },
+      },
+    });
+
+    return { success: true, message: 'Channel updated successfully', data: updated };
+  }
+
+  async deleteGroup(groupId: string, actorId: string, userPermissions: string[], db: PrismaClient): Promise<ApiResponse<null>> {
+    const group = await db.group.findUnique({
+      where: { id: groupId },
+    });
+    if (!group) {
+      return { success: false, message: 'Group not found' };
+    }
+
+    const membership = await db.groupMember.findUnique({
+      where: { groupId_userId: { groupId, userId: actorId } },
+    });
+    const isAdmin = membership?.role === 'admin' || userPermissions.includes('communication:channel:delete');
+    if (!isAdmin) {
+      return { success: false, message: 'Only channel admins can delete this channel' };
+    }
+
+    await db.group.delete({
+      where: { id: groupId },
+    });
+
+    return { success: true, message: 'Channel deleted successfully', data: null };
   }
 }

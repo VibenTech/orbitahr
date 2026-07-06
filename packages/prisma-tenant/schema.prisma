@@ -1443,6 +1443,7 @@ model Group {
   channelType  String       @default("CUSTOM")
   departmentId String?
   projectId    String?
+  onlyAdminsCanPost Boolean @default(false) @map("only_admins_can_post")
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
   members      GroupMember[]

@@ -2417,6 +2417,25 @@ class ApiClient {
     });
   }
 
+  async deleteDirectChat(peerId: string): Promise<ApiResponse<null>> {
+    return this.request(`/api/communication/messages/direct/${encodeURIComponent(peerId)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async updateCommunicationGroup(groupId: string, body: { name?: string; description?: string; onlyAdminsCanPost?: boolean }): Promise<ApiResponse<any>> {
+    return this.request(`/api/communication/groups/${encodeURIComponent(groupId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    });
+  }
+
+  async deleteCommunicationGroup(groupId: string): Promise<ApiResponse<null>> {
+    return this.request(`/api/communication/groups/${encodeURIComponent(groupId)}`, {
+      method: 'DELETE',
+    });
+  }
+
   async ensureDepartmentChannel(departmentId: string): Promise<ApiResponse<any>> {
     return this.request(`/api/communication/groups/channel/department/${encodeURIComponent(departmentId)}`, {
       method: 'POST',

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { body, param, query } from 'express-validator';
 import { CommunicationController } from '../controllers/communicationController';
-import { authenticateToken } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { validateRequest } from '../middleware/validation';
 
 const router = Router();
@@ -109,6 +109,31 @@ router.delete(
   param('userId').notEmpty().withMessage('User ID is required'),
   validateRequest,
   communicationController.removeGroupMember.bind(communicationController),
+);
+
+router.delete(
+  '/messages/direct/:peerId',
+  requirePermission('communication:chat:delete') as any,
+  param('peerId').notEmpty().withMessage('Peer user ID is required'),
+  validateRequest,
+  communicationController.deleteDirectChat.bind(communicationController),
+);
+
+router.put(
+  '/groups/:groupId',
+  param('groupId').notEmpty().withMessage('Group ID is required'),
+  body('name').optional().trim().isLength({ min: 1, max: 100 }),
+  body('description').optional().trim().isLength({ max: 500 }),
+  body('onlyAdminsCanPost').optional().isBoolean(),
+  validateRequest,
+  communicationController.updateGroup.bind(communicationController),
+);
+
+router.delete(
+  '/groups/:groupId',
+  param('groupId').notEmpty().withMessage('Group ID is required'),
+  validateRequest,
+  communicationController.deleteGroup.bind(communicationController),
 );
 
 export default router;
