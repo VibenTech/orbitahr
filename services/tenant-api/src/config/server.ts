@@ -62,9 +62,29 @@ export const config = {
   // CORS
   frontendUrl: process.env.CORS_ORIGIN || 'http://localhost:3000',
   
-  // Rate Limiting
+  // Rate Limiting (SEC-006 rev 2) — authenticated traffic is limited per USER,
+  // anonymous traffic per tenant+IP. Per-IP ceilings must tolerate a whole
+  // office sharing one NAT address.
   rateLimitWindowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '900000'),
-  rateLimitMaxRequests: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || (process.env.NODE_ENV === 'development' ? '10000' : '500')),
+  // Per authenticated user per window (~3.3 req/s sustained — generous for a
+  // human + chat/notification polling, still stops runaway loops)
+  rateLimitMaxPerUser: parseInt(
+    process.env.RATE_LIMIT_MAX_PER_USER || (process.env.NODE_ENV === 'development' ? '100000' : '3000'),
+  ),
+  // Per tenant+IP per window for ANONYMOUS requests only (login, public endpoints).
+  // RATE_LIMIT_MAX_REQUESTS honored as a legacy fallback.
+  rateLimitMaxPerIp: parseInt(
+    process.env.RATE_LIMIT_MAX_PER_IP ||
+      process.env.RATE_LIMIT_MAX_REQUESTS ||
+      (process.env.NODE_ENV === 'development' ? '100000' : '2000'),
+  ),
+  // Failed auth attempts per tenant+IP+account per 15 min (brute-force guard)
+  authRateLimitMaxPerAccount: parseInt(process.env.AUTH_RATE_LIMIT_MAX_PER_ACCOUNT || '15'),
+  // Failed auth attempts per tenant+IP per 15 min (credential-stuffing ceiling;
+  // sized for shared office NAT)
+  authRateLimitMaxPerIp: parseInt(process.env.AUTH_RATE_LIMIT_MAX_PER_IP || '300'),
+  // Sensitive operations (user creation, invites, admin resets) per acting user per 15 min
+  rateLimitSensitiveMax: parseInt(process.env.RATE_LIMIT_SENSITIVE_MAX || '300'),
   
   // File uploads (multer routes; documented in repo root `.env.example` — `MAX_UPLOAD_FILE_SIZE_BYTES`)
   maxUploadFileSizeBytes: Number.parseInt(

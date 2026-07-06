@@ -453,6 +453,14 @@ export default function GroupChatPage() {
         description={t("communication.groups.delete_channel_description", { defaultValue: "Are you sure you want to delete this channel? This will permanently remove the channel and delete all messages." })}
         itemName={channelTitle}
         isLoading={isDeleting}
+        warningText={t("communication.groups.delete_channel_warning", { defaultValue: "This action cannot be undone." })}
+        actionText={
+          <span>
+            {t("communication.groups.delete_channel_action_text_prefix", { defaultValue: "You are about to permanently delete the channel " })}
+            <strong>{channelTitle}</strong>.
+          </span>
+        }
+        confirmButtonText={t("communication.groups.delete_channel_button", { defaultValue: "Delete Channel" })}
       />
 
       <Sheet open={editOpen} onOpenChange={setEditOpen}>

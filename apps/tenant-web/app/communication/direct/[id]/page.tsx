@@ -351,6 +351,14 @@ export default function DirectChatPage() {
         description={t("communication.direct.delete_chat_description", { defaultValue: "Are you sure you want to delete this conversation? This will permanently delete all messages in this chat." })}
         itemName={otherName}
         isLoading={isDeleting}
+        warningText={t("communication.direct.delete_chat_warning", { defaultValue: "This action cannot be undone." })}
+        actionText={
+          <span>
+            {t("communication.direct.delete_chat_action_text_prefix", { defaultValue: "You are about to delete all messages in this conversation with " })}
+            <strong>{otherName}</strong>.
+          </span>
+        }
+        confirmButtonText={t("communication.direct.delete_chat_button", { defaultValue: "Delete Chat" })}
       />
     </div>
   )

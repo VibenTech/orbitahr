@@ -20,6 +20,9 @@ interface DeleteConfirmationModalProps {
   description: string
   itemName: string
   isLoading?: boolean
+  warningText?: string
+  actionText?: React.ReactNode
+  confirmButtonText?: string
 }
 
 export function DeleteConfirmationModal({
@@ -30,6 +33,9 @@ export function DeleteConfirmationModal({
   description,
   itemName,
   isLoading = false,
+  warningText = "This action cannot be undone.",
+  actionText,
+  confirmButtonText = "Delete Record"
 }: DeleteConfirmationModalProps) {
   return (
     <AlertDialog
@@ -56,9 +62,13 @@ export function DeleteConfirmationModal({
             <div className="flex items-start gap-3">
               <Trash2 className="mt-0.5 h-5 w-5 shrink-0 text-red-600" aria-hidden />
               <div>
-                <p className="text-sm font-medium text-red-800">This action cannot be undone.</p>
+                <p className="text-sm font-medium text-red-800">{warningText}</p>
                 <p className="mt-1 text-sm text-red-700">
-                  You are about to delete the attendance record for <strong>{itemName}</strong>.
+                  {actionText || (
+                    <>
+                      You are about to delete the attendance record for <strong>{itemName}</strong>.
+                    </>
+                  )}
                 </p>
               </div>
             </div>
@@ -84,7 +94,7 @@ export function DeleteConfirmationModal({
             ) : (
               <>
                 <Trash2 className="mr-2 h-4 w-4" aria-hidden />
-                Delete Record
+                {confirmButtonText}
               </>
             )}
           </Button>
