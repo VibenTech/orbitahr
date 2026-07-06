@@ -61,8 +61,8 @@ export class PositionService {
       data: {
         title: data.title,
         description: data.description,
-        departmentId: data.departmentId ?? null,
-        roleId: data.roleId ?? null,
+        departmentId: data.departmentId ? data.departmentId : null,
+        roleId: data.roleId ? data.roleId : null,
         isActive: true,
         permissions: {
           create: (data.permissionIds ?? []).map((permissionId) => ({ permissionId })),
@@ -191,8 +191,8 @@ export class PositionService {
     const baseUpdate: Prisma.PositionUpdateInput = {
       ...(data.title && { title: data.title }),
       ...(data.description !== undefined && { description: data.description }),
-      ...(data.departmentId !== undefined && { departmentId: data.departmentId }),
-      ...(data.roleId !== undefined && { roleId: data.roleId }),
+      ...(data.departmentId !== undefined && { departmentId: data.departmentId ? data.departmentId : null }),
+      ...(data.roleId !== undefined && { roleId: data.roleId ? data.roleId : null }),
       ...(data.isActive !== undefined && { isActive: data.isActive }),
       version: { increment: 1 },
     };

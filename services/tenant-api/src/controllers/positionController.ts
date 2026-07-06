@@ -71,7 +71,8 @@ export class PositionController {
         result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
       );
     } catch (error) {
-      res.status(500).json(errorResponse('Failed to update position'));
+      console.error('[PositionController] Error in updatePosition:', error);
+      res.status(500).json(errorResponse(error instanceof Error ? error.message : 'Failed to update position'));
     }
   };
 
