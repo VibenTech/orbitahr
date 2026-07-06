@@ -96,7 +96,7 @@ export default function AssetsPage() {
     page,
     limit: 15,
   })
-  const { data: statsData } = useAssetStats()
+  const { data: statsData } = useAssetStats({ enabled: hasPermission('assets:view') })
   const deleteAsset = useDeleteAsset()
   const unassign = useUnassignAsset()
 

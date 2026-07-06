@@ -36,10 +36,11 @@ export function useAsset(id: string) {
   })
 }
 
-export function useAssetStats() {
+export function useAssetStats(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: assetKeys.stats(),
     queryFn: () => apiClient.getAssetStats(),
+    ...options,
   })
 }
 
