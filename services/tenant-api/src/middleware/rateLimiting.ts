@@ -36,8 +36,12 @@ export const generalLimiter = rateLimit({
   keyGenerator: (req): string => userOrIpRateLimitKey(req as IncomingMessage),
   store: createRateLimitStore('general'),
   // CORS preflights carry no Authorization header and would pile into the
-  // shared anonymous IP bucket — never count them.
-  skip: (req): boolean => req.method === 'OPTIONS',
+  // shared anonymous IP bucket — never count them. Skip communication endpoints to avoid polling blocks.
+  skip: (req): boolean => {
+    if (req.method === 'OPTIONS') return true;
+    const url = req.originalUrl || req.url || '';
+    return url.includes('/api/communication');
+  },
 });
 
 // Strict limiting for auth endpoints — two tiers, both counting FAILED attempts only:

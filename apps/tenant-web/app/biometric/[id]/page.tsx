@@ -519,8 +519,8 @@ function CommandsTab({ deviceId }: { deviceId: string }) {
                   </div>
                   <Badge variant={
                     cmd.status === "ACKNOWLEDGED" ? "default" :
-                    cmd.status === "FAILED" ? "destructive" :
-                    cmd.status === "SENT" ? "secondary" : "outline"
+                      cmd.status === "FAILED" ? "destructive" :
+                        cmd.status === "SENT" ? "secondary" : "outline"
                   } className="shrink-0 text-xs">
                     {cmd.status}
                   </Badge>
@@ -551,25 +551,25 @@ interface DataLogEntry {
 }
 
 const PUNCH_STATE_META: Record<string, { label: string; icon: React.ReactNode; cls: string }> = {
-  CHECK_IN:     { label: "Check In",     icon: <LogIn className="h-3.5 w-3.5" />,      cls: "bg-green-500/10 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800" },
-  CHECK_OUT:    { label: "Check Out",    icon: <LogOut className="h-3.5 w-3.5" />,     cls: "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800" },
-  BREAK_OUT:    { label: "Break Out",    icon: <Coffee className="h-3.5 w-3.5" />,     cls: "bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-200 dark:border-orange-800" },
-  BREAK_IN:     { label: "Break In",     icon: <Coffee className="h-3.5 w-3.5" />,     cls: "bg-yellow-500/10 text-yellow-700 dark:text-yellow-400 border-yellow-200 dark:border-yellow-800" },
-  OVERTIME_IN:  { label: "Overtime In",  icon: <TrendingUp className="h-3.5 w-3.5" />, cls: "bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-200 dark:border-purple-800" },
+  CHECK_IN: { label: "Check In", icon: <LogIn className="h-3.5 w-3.5" />, cls: "bg-green-500/10 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800" },
+  CHECK_OUT: { label: "Check Out", icon: <LogOut className="h-3.5 w-3.5" />, cls: "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800" },
+  BREAK_OUT: { label: "Break Out", icon: <Coffee className="h-3.5 w-3.5" />, cls: "bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-200 dark:border-orange-800" },
+  BREAK_IN: { label: "Break In", icon: <Coffee className="h-3.5 w-3.5" />, cls: "bg-yellow-500/10 text-yellow-700 dark:text-yellow-400 border-yellow-200 dark:border-yellow-800" },
+  OVERTIME_IN: { label: "Overtime In", icon: <TrendingUp className="h-3.5 w-3.5" />, cls: "bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-200 dark:border-purple-800" },
   OVERTIME_OUT: { label: "Overtime Out", icon: <TrendingDown className="h-3.5 w-3.5" />, cls: "bg-pink-500/10 text-pink-700 dark:text-pink-400 border-pink-200 dark:border-pink-800" },
-  OTHER:        { label: "Other",        icon: <Pause className="h-3.5 w-3.5" />,      cls: "bg-muted text-muted-foreground" },
+  OTHER: { label: "Other", icon: <Pause className="h-3.5 w-3.5" />, cls: "bg-muted text-muted-foreground" },
 }
 
 const VERIFY_MODE_META: Record<string, { label: string; cls: string }> = {
-  FACE:        { label: "Face",        cls: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400" },
+  FACE: { label: "Face", cls: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400" },
   FINGERPRINT: { label: "Fingerprint", cls: "bg-teal-500/10 text-teal-700 dark:text-teal-400" },
-  PIN:         { label: "PIN",         cls: "bg-gray-500/10 text-gray-700 dark:text-gray-400" },
-  PASSWORD:    { label: "Password",    cls: "bg-gray-500/10 text-gray-700 dark:text-gray-400" },
-  BADGE:       { label: "Badge",       cls: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-400" },
-  OTHER:       { label: "Other",       cls: "bg-muted text-muted-foreground" },
+  PIN: { label: "PIN", cls: "bg-gray-500/10 text-gray-700 dark:text-gray-400" },
+  PASSWORD: { label: "Password", cls: "bg-gray-500/10 text-gray-700 dark:text-gray-400" },
+  BADGE: { label: "Badge", cls: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-400" },
+  OTHER: { label: "Other", cls: "bg-muted text-muted-foreground" },
 }
 
-function DataLogTab({ deviceId }: { deviceId: string }) {
+function DataLogTab({ deviceId, deviceTimezone = 5 }: { deviceId: string; deviceTimezone?: number }) {
   const [records, setRecords] = useState<DataLogEntry[]>([])
   const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 1 })
   const [loading, setLoading] = useState(true)
@@ -578,6 +578,33 @@ function DataLogTab({ deviceId }: { deviceId: string }) {
   const [dateFrom, setDateFrom] = useState("")
   const [dateTo, setDateTo] = useState("")
   const [punchFilter, setPunchFilter] = useState("all")
+
+  const formatTzDate = (dateStr: string) => {
+    if (!dateStr) return "—"
+    const d = new Date(dateStr)
+    const localMs = d.getTime() + deviceTimezone * 60 * 60 * 1000
+    const localDate = new Date(localMs)
+    return localDate.toLocaleDateString("en-US", {
+      timeZone: "UTC",
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      year: "numeric"
+    })
+  }
+
+  const formatTzTime = (dateStr: string, withSeconds = true) => {
+    if (!dateStr) return "—"
+    const d = new Date(dateStr)
+    const localMs = d.getTime() + deviceTimezone * 60 * 60 * 1000
+    const localDate = new Date(localMs)
+    return localDate.toLocaleTimeString("en-US", {
+      timeZone: "UTC",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: withSeconds ? "2-digit" : undefined
+    })
+  }
 
   const load = useCallback(async (p = page) => {
     setLoading(true)
@@ -594,9 +621,10 @@ function DataLogTab({ deviceId }: { deviceId: string }) {
         params["to"] = d.toISOString()
       }
       const qs = new URLSearchParams(params).toString()
-      const res = await apiClient.getBiometricAttendance({ deviceId, page: p, limit: 20,
+      const res = await apiClient.getBiometricAttendance({
+        deviceId, page: p, limit: 20,
         ...(dateFrom ? { from: new Date(dateFrom).toISOString() } : {}),
-        ...(dateTo   ? { to: (() => { const d = new Date(dateTo); d.setHours(23,59,59,999); return d.toISOString() })() } : {}),
+        ...(dateTo ? { to: (() => { const d = new Date(dateTo); d.setHours(23, 59, 59, 999); return d.toISOString() })() } : {}),
       })
       if (res.success) {
         const rows: DataLogEntry[] = Array.isArray(res.data) ? res.data : (res.data?.data ?? [])
@@ -731,7 +759,6 @@ function DataLogTab({ deviceId }: { deviceId: string }) {
               {filteredRecords.map(rec => {
                 const punch = PUNCH_STATE_META[rec.punchState] ?? PUNCH_STATE_META["OTHER"]!
                 const verify = VERIFY_MODE_META[rec.verifyMode] ?? VERIFY_MODE_META["OTHER"]!
-                const ts = new Date(rec.timestamp)
                 return (
                   <div key={rec.id} className="flex items-center gap-3 px-4 py-3 hover:bg-muted/30 transition-colors">
                     {/* Avatar / icon */}
@@ -756,8 +783,8 @@ function DataLogTab({ deviceId }: { deviceId: string }) {
                           {rec.user
                             ? `${rec.user.firstName} ${rec.user.lastName}`
                             : rec.enrolledUser
-                            ? <span>{rec.enrolledUser.name} <span className="text-xs font-normal text-muted-foreground">(device only)</span></span>
-                            : <span className="text-muted-foreground italic">Unknown — PIN {rec.employeeCode}</span>
+                              ? <span>{rec.enrolledUser.name} <span className="text-xs font-normal text-muted-foreground">(device only)</span></span>
+                              : <span className="text-muted-foreground italic">Unknown — PIN {rec.employeeCode}</span>
                           }
                         </span>
                         {(rec.user || rec.enrolledUser) && (
@@ -781,10 +808,10 @@ function DataLogTab({ deviceId }: { deviceId: string }) {
                       {/* Date + time */}
                       <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-2">
                         <span className="font-medium text-foreground/70">
-                          {ts.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
+                          {formatTzDate(rec.timestamp)}
                         </span>
                         <span className="font-mono font-semibold text-foreground">
-                          {ts.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                          {formatTzTime(rec.timestamp)}
                         </span>
                       </div>
                     </div>
@@ -804,12 +831,12 @@ function DataLogTab({ deviceId }: { deviceId: string }) {
                       <div className="hidden lg:flex flex-col items-end text-[10px] text-muted-foreground font-mono shrink-0 w-28">
                         {rec.attendance.checkIn && (
                           <span className="text-green-600 dark:text-green-400">
-                            In {new Date(rec.attendance.checkIn).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                            In {formatTzTime(rec.attendance.checkIn, false)}
                           </span>
                         )}
                         {rec.attendance.checkOut && (
                           <span className="text-blue-600 dark:text-blue-400">
-                            Out {new Date(rec.attendance.checkOut).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                            Out {formatTzTime(rec.attendance.checkOut, false)}
                           </span>
                         )}
                         <Badge variant="outline" className="text-[9px] h-4 mt-0.5 px-1">
@@ -960,7 +987,7 @@ export default function BiometricDeviceDetailPage() {
         </TabsContent>
 
         <TabsContent value="datalog" className="mt-4">
-          <DataLogTab deviceId={deviceId} />
+          <DataLogTab deviceId={deviceId} deviceTimezone={device.timezone} />
         </TabsContent>
 
         <TabsContent value="console" className="mt-4">

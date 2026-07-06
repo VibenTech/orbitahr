@@ -30,7 +30,7 @@ export interface ProcessedAttendanceResult {
  * punchState: 0=CHECK_IN 1=CHECK_OUT 2=BREAK_OUT 3=BREAK_IN 4=OVERTIME_IN 5=OVERTIME_OUT
  * verifyMode: 0=PIN 1=FINGERPRINT 2=PASSWORD 3=BADGE 10/11/15=FACE (15 on ZAM70 Ver3.x)
  */
-export function parseAttLog(body: string): RawAttendanceRecord[] {
+export function parseAttLog(body: string, timezoneOffset: number = 5): RawAttendanceRecord[] {
   const records: RawAttendanceRecord[] = [];
 
   for (const line of body.split('\n')) {
@@ -43,7 +43,7 @@ export function parseAttLog(body: string): RawAttendanceRecord[] {
     const [pin, datetimeStr, stateRaw, verifyRaw, workCode] = parts;
     if (!pin || !datetimeStr || !stateRaw) continue;
 
-    const timestamp = parseIClockDate(datetimeStr.trim());
+    const timestamp = parseIClockDate(datetimeStr.trim(), timezoneOffset);
     if (!timestamp) continue;
 
     records.push({
@@ -59,13 +59,19 @@ export function parseAttLog(body: string): RawAttendanceRecord[] {
   return records;
 }
 
-function parseIClockDate(s: string): Date | null {
+function parseIClockDate(s: string, timezoneOffset: number = 5): Date | null {
   // Expected: "YYYY-MM-DD HH:mm:ss"
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})$/);
   if (!m) return null;
   const [, y, mo, d, h, mi, sec] = m;
-  const dt = new Date(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(sec));
-  return isNaN(dt.getTime()) ? null : dt;
+
+  // Construct a Date object as UTC representing the clock-face reading of the device
+  const utcMs = Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(sec));
+  if (isNaN(utcMs)) return null;
+
+  // Subtract the timezoneOffset hours to obtain the true UTC time
+  const dt = new Date(utcMs - timezoneOffset * 60 * 60 * 1000);
+  return dt;
 }
 
 function mapPunchState(raw: string): BiometricPunchState {
@@ -76,22 +82,22 @@ function mapPunchState(raw: string): BiometricPunchState {
     case '3': return 'BREAK_IN';
     case '4': return 'OVERTIME_IN';
     case '5': return 'OVERTIME_OUT';
-    default:  return 'OTHER';
+    default: return 'OTHER';
   }
 }
 
 function mapVerifyMode(raw: string): BiometricVerifyMode {
   switch (raw) {
-    case '0':  return 'PIN';
-    case '1':  return 'FINGERPRINT';
-    case '2':  return 'PASSWORD';
-    case '3':  return 'BADGE';
+    case '0': return 'PIN';
+    case '1': return 'FINGERPRINT';
+    case '2': return 'PASSWORD';
+    case '3': return 'BADGE';
     // Face recognition — ZAM70/SenseFace firmware (Ver3.x) reports 15;
     // older iClock SDK used 10; 11 = Face+PIN
     case '10':
     case '11':
     case '15': return 'FACE';
-    default:   return 'OTHER';
+    default: return 'OTHER';
   }
 }
 
@@ -144,6 +150,12 @@ export class BiometricAttendanceService {
     records: RawAttendanceRecord[],
     db: PrismaClient,
   ): Promise<ProcessedAttendanceResult & { events: ProcessedEvent[] }> {
+    const device = await db.biometricDevice.findUnique({
+      where: { id: deviceId },
+      select: { timezone: true },
+    });
+    const tz = device?.timezone ?? 8;
+
     let stored = 0;
     let duplicates = 0;
     let linked = 0;
@@ -213,7 +225,7 @@ export class BiometricAttendanceService {
       linked++;
 
       // --- Upsert Attendance row ---
-      const attendanceDate = dayOnly(rec.timestamp);
+      const attendanceDate = dayOnly(rec.timestamp, tz);
       const isIn = rec.punchState === 'CHECK_IN' || rec.punchState === 'OVERTIME_IN';
       const isOut = rec.punchState === 'CHECK_OUT' || rec.punchState === 'OVERTIME_OUT';
 
@@ -332,7 +344,7 @@ export class BiometricAttendanceService {
         take: limit,
         include: {
           user: { select: { id: true, firstName: true, lastName: true, avatarUrl: true } },
-          device: { select: { id: true, name: true, serialNumber: true } },
+          device: { select: { id: true, name: true, serialNumber: true, timezone: true } },
           attendance: { select: { id: true, checkIn: true, checkOut: true, status: true } },
         },
       }),
@@ -406,12 +418,20 @@ export class BiometricAttendanceService {
       data: { userId },
     });
 
+    const deviceIds = [...new Set(unprocessed.map(r => r.deviceId))];
+    const devices = await db.biometricDevice.findMany({
+      where: { id: { in: deviceIds } },
+      select: { id: true, timezone: true },
+    });
+    const deviceTzMap = new Map(devices.map(d => [d.id, d.timezone]));
+
     let backfilled = 0;
 
     for (const rec of unprocessed) {
       try {
-        const attendanceDate = dayOnly(rec.timestamp);
-        const isIn  = rec.punchState === 'CHECK_IN'  || rec.punchState === 'OVERTIME_IN';
+        const tz = deviceTzMap.get(rec.deviceId) ?? 8;
+        const attendanceDate = dayOnly(rec.timestamp, tz);
+        const isIn = rec.punchState === 'CHECK_IN' || rec.punchState === 'OVERTIME_IN';
         const isOut = rec.punchState === 'CHECK_OUT' || rec.punchState === 'OVERTIME_OUT';
 
         let attendance = await db.attendance.findFirst({ where: { userId, date: attendanceDate } });
@@ -497,6 +517,9 @@ export interface ProcessedEvent {
   deviceId: string;
 }
 
-function dayOnly(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+function dayOnly(d: Date, timezoneOffset: number = 5): Date {
+  // Adjust UTC date to device local time representation
+  const local = new Date(d.getTime() + timezoneOffset * 60 * 60 * 1000);
+  // Return a new Date representing the start of the day in that local time (at UTC 00:00)
+  return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()));
 }

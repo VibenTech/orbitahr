@@ -163,7 +163,7 @@ export default function GroupChatPage() {
         setEditDescription(r.data.description || "")
         setEditOnlyAdminsCanPost(!!r.data.onlyAdminsCanPost)
       }
-    })
+    }).catch(() => null) // swallow network/rate-limit errors — page stays usable
   }, [groupId])
 
   const loadMessages = useCallback((isInitial = false) => {

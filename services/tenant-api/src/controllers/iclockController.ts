@@ -192,7 +192,7 @@ export const iclockPush = async (req: Request, res: Response): Promise<void> => 
   }
 
   // ── ATTLOG push ─────────────────────────────────────────────────────────────
-  const records = parseAttLog(rawBody);
+  const records = parseAttLog(rawBody, device.timezone);
 
   // Enroll any user punching attendance who is not yet in the enrolled users list
   const uniquePins = Array.from(new Set(records.map(r => r.employeeCode).filter(Boolean)));

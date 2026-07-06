@@ -188,7 +188,9 @@ export function useTeammates() {
     queryFn: async () => {
       const response = await apiClient.getTeammates()
       if (!response.success) {
-        throw new Error(response.message || t("employees.errors.fetch_failed", "Failed to fetch employees"))
+        // Return empty array rather than throwing — a failed teammates fetch
+        // should NOT crash the whole communication page into the error boundary
+        return []
       }
       return response.data || []
     },
