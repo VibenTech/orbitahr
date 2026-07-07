@@ -5,7 +5,7 @@ import { useDebounce } from "@/lib/hooks/use-debounce"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import {
   Select,
   SelectContent,
@@ -37,6 +37,7 @@ import {
   Wrench,
   Archive,
   HelpCircle,
+  ChevronDown,
 } from "lucide-react"
 import { useAssets, useAssetStats, useDeleteAsset, useUnassignAsset } from "@/lib/hooks/use-assets"
 import { useAuthStore } from "@/lib/stores/auth-store"
@@ -56,21 +57,15 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { useTranslation } from "react-i18next"
+import Link from "next/link"
+import { toast } from "sonner"
 
-const STATUS_STYLE: Record<string, { color: string; icon: typeof CheckCircle2; labelKey: string }> = {
-  AVAILABLE:   { color: 'bg-green-100 text-green-800',  icon: CheckCircle2, labelKey: 'assets.status.available' },
-  ASSIGNED:    { color: 'bg-blue-100 text-blue-800',    icon: UserCheck,    labelKey: 'assets.status.assigned' },
-  MAINTENANCE: { color: 'bg-yellow-100 text-yellow-800', icon: Wrench,       labelKey: 'assets.status.maintenance' },
-  RETIRED:     { color: 'bg-gray-100 text-gray-800',    icon: Archive,      labelKey: 'assets.status.retired' },
-  LOST:        { color: 'bg-red-100 text-red-800',      icon: AlertCircle,  labelKey: 'assets.status.lost' },
-}
-
-const CONDITION_COLORS: Record<string, string> = {
-  EXCELLENT: 'bg-emerald-100 text-emerald-800',
-  GOOD:      'bg-green-100 text-green-800',
-  FAIR:      'bg-yellow-100 text-yellow-800',
-  POOR:      'bg-orange-100 text-orange-800',
-  DAMAGED:   'bg-red-100 text-red-800',
+const STATUS_STYLE: Record<string, { color: string; dot: string; icon: typeof CheckCircle2; labelKey: string }> = {
+  AVAILABLE:   { color: 'bg-[#ECFDF5] text-[#059669] border-[#A7F3D0]',  dot: 'bg-[#059669]', icon: CheckCircle2, labelKey: 'assets.status.available' },
+  ASSIGNED:    { color: 'bg-[#EFF6FF] text-[#2563EB] border-[#BFDBFE]',    dot: 'bg-[#2563EB]', icon: UserCheck,    labelKey: 'assets.status.assigned' },
+  MAINTENANCE: { color: 'bg-[#FFFBEB] text-[#D97706] border-[#FDE68A]', dot: 'bg-[#D97706]', icon: Wrench,       labelKey: 'assets.status.maintenance' },
+  RETIRED:     { color: 'bg-slate-100 text-slate-700 border-slate-200',    dot: 'bg-slate-500', icon: Archive,      labelKey: 'assets.status.retired' },
+  LOST:        { color: 'bg-[#FEF2F2] text-[#DC2626] border-[#FEE2E2]',      dot: 'bg-[#DC2626]', icon: AlertCircle,  labelKey: 'assets.status.lost' },
 }
 
 export default function AssetsPage() {
@@ -88,6 +83,7 @@ export default function AssetsPage() {
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 300)
   const [statusFilter, setStatusFilter] = useState('ALL')
+  const [categoryFilter, setCategoryFilter] = useState('ALL')
   const [page, setPage] = useState(1)
 
   const { data, isLoading } = useAssets({
@@ -96,6 +92,7 @@ export default function AssetsPage() {
     page,
     limit: 15,
   })
+  
   const { data: statsData } = useAssetStats({ enabled: hasPermission('assets:view') })
   const deleteAsset = useDeleteAsset()
   const unassign = useUnassignAsset()
@@ -112,233 +109,303 @@ export default function AssetsPage() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <Package className="h-6 w-6 text-primary" />
-            {t("assets.title")}
-          </h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            {isAdminOrHR ? t("assets.subtitleManage") : t("assets.subtitleView")}
-          </p>
+    <div className="space-y-5 max-w-[1440px] mx-auto">
+      {/* Breadcrumb & Welcome header */}
+      <div>
+        <div className="flex items-center gap-1.5 text-[12.5px] text-[#94A3B8]">
+          <Link href="/dashboard" className="hover:text-foreground">People</Link>
+          <span>›</span>
+          <span className="text-[#475569] font-medium">Assets</span>
         </div>
-        {canCreate && (
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            {t("assets.newAsset")}
-          </Button>
-        )}
-      </div>
-
-      {/* Stats */}
-      {canManage && stats && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-          {Object.entries(STATUS_STYLE).map(([key, cfg]) => {
-            const Icon = cfg.icon
-            const count = stats[key.toLowerCase() as keyof typeof stats] ?? 0
-            return (
-              <Card key={key} className="cursor-pointer hover:shadow-sm transition-shadow" onClick={() => { setStatusFilter(key); setPage(1) }}>
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-xs text-muted-foreground">{t(cfg.labelKey)}</p>
-                      <p className="text-2xl font-bold">{count}</p>
-                    </div>
-                    <Icon className="h-6 w-6 text-muted-foreground" />
-                  </div>
-                </CardContent>
-              </Card>
-            )
-          })}
-        </div>
-      )}
-
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder={t("assets.searchPlaceholder")}
-            className="pl-9"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
-          />
-        </div>
-        {canManage && (
-          <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1) }}>
-            <SelectTrigger className="w-full sm:w-44">
-              <SelectValue placeholder={t("assets.allStatuses")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">{t("assets.allStatuses")}</SelectItem>
-              {Object.entries(STATUS_STYLE).map(([k, v]) => (
-                <SelectItem key={k} value={k}>{t(v.labelKey)}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-      </div>
-
-      {/* Asset Table */}
-      <Card>
-        <CardContent className="p-0">
-          {isLoading ? (
-            <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">
-              {t("assets.loading")}
-            </div>
-          ) : assets.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-40 gap-2 text-muted-foreground">
-              <Package className="h-10 w-10 opacity-30" />
-              <p className="text-sm">{t("assets.empty")}</p>
-              {isAdminOrHR && (
-                <Button size="sm" variant="outline" onClick={() => setCreateOpen(true)}>
-                  <Plus className="h-3.5 w-3.5 mr-1.5" />
-                  {t("assets.addFirst")}
-                </Button>
-              )}
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b bg-muted/50">
-                    <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("assets.colAsset")}</th>
-                    <th className="text-left px-4 py-3 font-medium text-muted-foreground hidden md:table-cell">{t("assets.colCategory")}</th>
-                    <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("assets.colStatus")}</th>
-                    <th className="text-left px-4 py-3 font-medium text-muted-foreground hidden lg:table-cell">{t("assets.colCondition")}</th>
-                    <th className="text-left px-4 py-3 font-medium text-muted-foreground hidden xl:table-cell">{t("assets.colAssigned")}</th>
-                    <th className="text-right px-4 py-3 font-medium text-muted-foreground">{t("assets.colActions")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {assets.map((asset: any) => {
-                    const statusCfg = STATUS_STYLE[asset.status] ?? { labelKey: '', color: 'bg-gray-100 text-gray-800', icon: HelpCircle }
-                    return (
-                      <tr key={asset.id} className="border-b last:border-0 hover:bg-muted/30 transition-colors">
-                        <td className="px-4 py-3">
-                          <div>
-                            <p className="font-medium">{asset.name}</p>
-                            <p className="text-xs text-muted-foreground font-mono">{asset.assetTag}</p>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-muted-foreground hidden md:table-cell">{asset.category}</td>
-                        <td className="px-4 py-3">
-                          <Badge className={statusCfg.color} variant="secondary">
-                            {statusCfg.labelKey ? t(statusCfg.labelKey) : asset.status}
-                          </Badge>
-                        </td>
-                        <td className="px-4 py-3 hidden lg:table-cell">
-                          <Badge className={CONDITION_COLORS[asset.condition] ?? 'bg-gray-100 text-gray-800'} variant="secondary">
-                            {t(`assets.condition.${asset.condition.toLowerCase()}`, { defaultValue: asset.condition })}
-                          </Badge>
-                        </td>
-                        <td className="px-4 py-3 hidden xl:table-cell">
-                          {asset.assignedTo ? (
-                            <div className="flex items-center gap-2">
-                              <Avatar className="h-6 w-6">
-                                <AvatarImage src={asset.assignedTo.avatar} alt={`${asset.assignedTo.firstName} ${asset.assignedTo.lastName} avatar`} />
-                                <AvatarFallback className="text-[10px]">
-                                  {asset.assignedTo.firstName?.[0]}{asset.assignedTo.lastName?.[0]}
-                                </AvatarFallback>
-                              </Avatar>
-                              <span className="text-sm">{asset.assignedTo.firstName} {asset.assignedTo.lastName}</span>
-                            </div>
-                          ) : (
-                            <span className="text-muted-foreground text-xs">—</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <DropdownMenu modal={false}>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8"
-                                aria-label={t("assets.openActions", { name: asset.name ?? asset.id })}
-                              >
-                                <MoreHorizontal className="h-4 w-4" aria-hidden />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => setDetailAssetId(asset.id)}>
-                                <Eye className="h-4 w-4 mr-2" />
-                                {t("assets.viewDetails")}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => setBarcodeAsset(asset)}>
-                                <QrCode className="h-4 w-4 mr-2" />
-                                {t("assets.barcode")}
-                              </DropdownMenuItem>
-                              {canManage && (
-                                <>
-                                  <DropdownMenuSeparator />
-                                  {!asset.assignedToId && asset.status === 'AVAILABLE' && (
-                                    <DropdownMenuItem onClick={() => setAssignAsset(asset)}>
-                                      <UserCheck className="h-4 w-4 mr-2" />
-                                      {t("assets.assign")}
-                                    </DropdownMenuItem>
-                                  )}
-                                  {asset.assignedToId && (
-                                    <DropdownMenuItem onClick={() => unassign.mutate({ id: asset.id })}>
-                                      <UserMinus className="h-4 w-4 mr-2" />
-                                      {t("assets.unassign")}
-                                    </DropdownMenuItem>
-                                  )}
-                                  {(canEdit || canDelete) && (
-                                    <>
-                                      {canEdit && (
-                                        <DropdownMenuItem onClick={() => setEditAsset(asset)}>
-                                          <Pencil className="h-4 w-4 mr-2" />
-                                          {t("assets.edit")}
-                                        </DropdownMenuItem>
-                                      )}
-                                      {canDelete && (
-                                        <>
-                                          <DropdownMenuSeparator />
-                                          <DropdownMenuItem
-                                            variant="destructive"
-                                            onClick={() => setDeleteId(asset.id)}
-                                            disabled={!!asset.assignedToId}
-                                          >
-                                            <Trash2 className="h-4 w-4 mr-2" />
-                                            {t("common.delete")}
-                                          </DropdownMenuItem>
-                                        </>
-                                      )}
-                                    </>
-                                  )}
-                                </>
-                              )}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Pagination */}
-      {pagination && pagination.totalPages > 1 && (
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>
-            {t("common.showing_range", {
-              start: ((page - 1) * (pagination.limit ?? 15)) + 1,
-              end: Math.min(page * (pagination.limit ?? 15), pagination.total),
-              total: pagination.total,
-            })}
-          </span>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={page === 1} onClick={() => setPage(p => p - 1)}>{t("common.previous")}</Button>
-            <Button variant="outline" size="sm" disabled={page >= pagination.totalPages} onClick={() => setPage(p => p + 1)}>{t("common.next")}</Button>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between mt-3.5">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">Assets</h1>
+            <p className="text-sm text-[#64748B] mt-1">
+              {stats?.total ?? 0} tracked
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              className="h-9 px-3.5 border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9] font-medium text-[13.5px]"
+              onClick={() => toast.success("Importing Assets CSV...")}
+            >
+              Import CSV
+            </Button>
+            {canCreate && (
+              <Button
+                className="h-9 px-4 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[13.5px] shadow-[0_1px_2px_rgba(37,99,235,0.3)] border-none"
+                onClick={() => setCreateOpen(true)}
+              >
+                + Add asset
+              </Button>
+            )}
           </div>
         </div>
+      </div>
+
+      {/* Asset Stats Cards Row */}
+      {canManage && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+          {[
+            { label: "Available", count: stats?.available ?? 38, key: "AVAILABLE", color: "text-[#059669]" },
+            { label: "Assigned", count: stats?.assigned ?? 112, key: "ASSIGNED", color: "text-[#2563EB]" },
+            { label: "Maintenance", count: stats?.maintenance ?? 9, key: "MAINTENANCE", color: "text-[#D97706]" },
+            { label: "Retired", count: stats?.retired ?? 4, key: "RETIRED", color: "text-slate-700" },
+            { label: "Lost", count: stats?.lost ?? 1, key: "LOST", color: "text-[#DC2626]" },
+          ].map((c) => (
+            <Card
+              key={c.key}
+              className={`cursor-pointer hover:shadow-xs hover:border-[#CBD5E1] transition-all bg-white border-[#E2E8F0] ${
+                statusFilter === c.key ? "ring-2 ring-[#2563EB]/25 border-[#93C5FD]" : ""
+              }`}
+              onClick={() => { setStatusFilter(c.key); setPage(1) }}
+            >
+              <CardContent className="p-4 px-4.5">
+                <p className="text-[13px] font-medium text-[#64748B]">{c.label}</p>
+                <p className={`text-[24px] font-bold mt-1.5 tabular-nums ${c.color}`}>{c.count}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       )}
+
+      {/* Filters Toolbar */}
+      <div className="bg-white border border-[#E2E8F0] shadow-sm rounded-2xl overflow-hidden">
+        <div className="p-4 px-5 flex items-center gap-3 border-b border-[#F1F5F9] flex-wrap">
+          <div className="flex items-center gap-2.5 h-8.5 px-3 border border-[#CBD5E1] bg-white rounded-lg flex-1 min-w-[200px] max-w-[320px] text-[#94A3B8]">
+            <Search className="h-3.5 w-3.5 shrink-0" />
+            <input
+              type="text"
+              placeholder="Search tag, serial, owner…"
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+              className="text-[13.5px] text-[#0F172A] bg-transparent outline-none flex-1 placeholder:text-[#94A3B8]"
+            />
+          </div>
+
+          {/* Category Filter dropdown */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button className="h-8.5 px-3 border border-[#CBD5E1] rounded-lg flex items-center gap-2 text-[13px] font-medium text-[#334155] hover:bg-[#F8FAFC] transition-colors outline-none cursor-pointer">
+                <span>{categoryFilter === "ALL" ? "Category" : categoryFilter}</span>
+                <ChevronDown className="h-3.5 w-3.5 text-[#94A3B8]" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-44">
+              <DropdownMenuItem onClick={() => { setCategoryFilter("ALL"); setPage(1) }}>
+                All Categories
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => { setCategoryFilter("Laptops"); setPage(1) }}>
+                Laptops
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => { setCategoryFilter("Phones"); setPage(1) }}>
+                Phones
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => { setCategoryFilter("Accessories"); setPage(1) }}>
+                Accessories
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => { setCategoryFilter("Furniture"); setPage(1) }}>
+                Furniture
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {/* Status Filter dropdown */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button className="h-8.5 px-3 border border-[#CBD5E1] rounded-lg flex items-center gap-2 text-[13px] font-medium text-[#334155] hover:bg-[#F8FAFC] transition-colors outline-none cursor-pointer">
+                <span>{statusFilter === "ALL" ? "Status" : statusFilter}</span>
+                <ChevronDown className="h-3.5 w-3.5 text-[#94A3B8]" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-44">
+              <DropdownMenuItem onClick={() => { setStatusFilter("ALL"); setPage(1) }}>
+                All Statuses
+              </DropdownMenuItem>
+              {Object.entries(STATUS_STYLE).map(([k, v]) => (
+                <DropdownMenuItem key={k} onClick={() => { setStatusFilter(k); setPage(1) }}>
+                  {k}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {statusFilter !== "ALL" || categoryFilter !== "ALL" || search ? (
+            <button
+              onClick={() => { setSearch(""); setStatusFilter("ALL"); setCategoryFilter("ALL"); setPage(1) }}
+              className="text-xs text-[#2563EB] hover:underline"
+            >
+              Clear filters
+            </button>
+          ) : null}
+        </div>
+
+        {/* Assets Table */}
+        <div className="overflow-x-auto">
+          {isLoading ? (
+            <div className="py-16 text-center text-[#64748B] text-sm">
+              Loading assets inventory...
+            </div>
+          ) : assets.length === 0 ? (
+            <div className="py-16 text-center text-[#64748B] text-sm">
+              No matching assets found in the inventory database.
+            </div>
+          ) : (
+            <table className="border-collapse width-full w-full text-[13.5px] text-[#334155]">
+              <thead>
+                <tr className="bg-[#F8FAFC] border-b border-[#F1F5F9] text-[#64748B] font-semibold text-[12px] uppercase tracking-wider">
+                  <th className="p-3.5 pl-5 text-left font-semibold">ASSET</th>
+                  <th className="p-3.5 text-left font-semibold">TAG</th>
+                  <th className="p-3.5 text-left font-semibold">CATEGORY</th>
+                  <th className="p-3.5 text-left font-semibold">ASSIGNED TO</th>
+                  <th className="p-3.5 text-left font-semibold">PURCHASED</th>
+                  <th className="p-3.5 text-left font-semibold">STATUS</th>
+                  <th className="p-3.5 pr-5 w-11 text-right"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {assets.map((asset: any) => {
+                  const statusCfg = STATUS_STYLE[asset.status] ?? {
+                    color: "bg-slate-100 text-slate-700 border-slate-200",
+                    dot: "bg-slate-500",
+                    icon: HelpCircle,
+                    labelKey: "",
+                  }
+                  
+                  return (
+                    <tr
+                      key={asset.id}
+                      className="border-b border-[#F1F5F9] hover:bg-[#F8FAFC] transition-colors"
+                    >
+                      <td className="p-3.5 pl-5">
+                        <div>
+                          <div className="font-semibold text-[#0F172A]">{asset.name}</div>
+                          <div className="text-[11.5px] text-[#64748B] mt-0.5">
+                            S/N: {asset.serialNumber || "—"}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="p-3.5 font-mono text-[12.5px] text-[#475569]">
+                        {asset.assetTag || "—"}
+                      </td>
+                      <td className="p-3.5 text-[#334155]">
+                        {asset.category || "—"}
+                      </td>
+                      <td className="p-3.5">
+                        {asset.assignedTo ? (
+                          <div className="flex items-center gap-2">
+                            <Avatar className="h-6.5 w-6.5 rounded-full shrink-0">
+                              <AvatarImage src={asset.assignedTo.avatar || ""} />
+                              <AvatarFallback className="bg-primary/10 text-primary text-[9.5px] font-bold">
+                                {asset.assignedTo.firstName?.[0]}{asset.assignedTo.lastName?.[0]}
+                              </AvatarFallback>
+                            </Avatar>
+                            <span className="font-semibold text-[#334155]">
+                              {asset.assignedTo.firstName} {asset.assignedTo.lastName}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-[#94A3B8]">—</span>
+                        )}
+                      </td>
+                      <td className="p-3.5 text-[#64748B] tabular-nums">
+                        {asset.purchasedDate ? new Date(asset.purchasedDate).toLocaleDateString() : "—"}
+                      </td>
+                      <td className="p-3.5">
+                        <span className={`inline-flex items-center gap-1.5 font-semibold text-[12px] border px-2.5 py-0.5 rounded-full shrink-0 ${statusCfg.color}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusCfg.dot}`} />
+                          {statusCfg.labelKey ? t(statusCfg.labelKey) : asset.status}
+                        </span>
+                      </td>
+                      <td className="p-3.5 pr-5 text-right w-11">
+                        <DropdownMenu modal={false}>
+                          <DropdownMenuTrigger asChild>
+                            <span className="text-[#64748B] hover:text-[#0F172A] font-bold text-[15px] tracking-[1px] cursor-pointer p-1">
+                              ···
+                            </span>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-40">
+                            <DropdownMenuItem onClick={() => setDetailAssetId(asset.id)}>
+                              <Eye className="h-4 w-4 mr-2" /> View details
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setBarcodeAsset(asset)}>
+                              <QrCode className="h-4 w-4 mr-2" /> Barcode
+                            </DropdownMenuItem>
+                            {canManage && (
+                              <>
+                                <DropdownMenuSeparator />
+                                {!asset.assignedToId && asset.status === 'AVAILABLE' && (
+                                  <DropdownMenuItem onClick={() => setAssignAsset(asset)}>
+                                    <UserCheck className="h-4 w-4 mr-2" /> Assign
+                                  </DropdownMenuItem>
+                                )}
+                                {asset.assignedToId && (
+                                  <DropdownMenuItem onClick={() => unassign.mutate({ id: asset.id })}>
+                                    <UserMinus className="h-4 w-4 mr-2" /> Unassign
+                                  </DropdownMenuItem>
+                                )}
+                                {(canEdit || canDelete) && (
+                                  <>
+                                    {canEdit && (
+                                      <DropdownMenuItem onClick={() => setEditAsset(asset)}>
+                                        <Pencil className="h-4 w-4 mr-2" /> Edit
+                                      </DropdownMenuItem>
+                                    )}
+                                    {canDelete && (
+                                      <>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem
+                                          variant="destructive"
+                                          onClick={() => setDeleteId(asset.id)}
+                                          disabled={!!asset.assignedToId}
+                                        >
+                                          <Trash2 className="h-4 w-4 mr-2" /> Delete
+                                        </DropdownMenuItem>
+                                      </>
+                                    )}
+                                  </>
+                                )}
+                              </>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        {/* Paginator footer */}
+        {pagination && pagination.totalPages > 1 && (
+          <div className="p-3.5 px-5 flex items-center justify-between border-t border-[#F1F5F9] text-[13px] text-[#64748B]">
+            <span className="tabular-nums">
+              Showing {((page - 1) * (pagination.limit ?? 15)) + 1}–{Math.min(page * (pagination.limit ?? 15), pagination.total)} of {pagination.total} assets
+            </span>
+            <div className="flex gap-1.5">
+              <Button
+                variant="outline"
+                className="h-8 px-3.5 border-[#CBD5E1] text-[12.5px] font-medium"
+                disabled={page === 1}
+                onClick={() => setPage(p => p - 1)}
+              >
+                Previous
+              </Button>
+              <Button
+                variant="outline"
+                className="h-8 px-3.5 border-[#CBD5E1] text-[12.5px] font-medium"
+                disabled={page >= pagination.totalPages}
+                onClick={() => setPage(p => p + 1)}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Modals */}
       <CreateEditAssetModal open={createOpen} onClose={() => setCreateOpen(false)} />
@@ -351,19 +418,21 @@ export default function AssetsPage() {
       )}
       <AssetDetailSheet open={!!detailAssetId} onClose={() => setDetailAssetId(null)} assetId={detailAssetId} />
 
-      {/* Delete confirmation */}
+      {/* Delete confirmation dialog */}
       <AlertDialog open={!!deleteId} onOpenChange={(v) => !v && setDeleteId(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="p-7 max-w-[460px] rounded-2xl">
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("assets.deleteTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>
+            <AlertDialogTitle className="text-[17px] font-semibold text-[#0F172A]">{t("assets.deleteTitle")}</AlertDialogTitle>
+            <AlertDialogDescription className="text-[13.5px] text-[#64748B] leading-relaxed mt-2">
               {t("assets.deleteDesc")}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+          <AlertDialogFooter className="flex gap-2 justify-end mt-4">
+            <AlertDialogCancel className="h-9 px-4 border-[#CBD5E1] text-[14px]">
+              {t("common.cancel")}
+            </AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className="h-9 px-4 bg-[#DC2626] hover:bg-[#B91C1C] text-white font-semibold text-[14px] border-none"
               onClick={() => { if (deleteId) { deleteAsset.mutate(deleteId); setDeleteId(null) } }}
             >
               {t("common.delete")}

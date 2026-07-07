@@ -263,6 +263,34 @@ export function useUpdateAttendanceRecord() {
   })
 }
 
+export function useCreateAttendanceRecord() {
+  const queryClient = useQueryClient()
+  const { t } = useTranslation()
+  
+  return useMutation({
+    mutationFn: async (data: {
+      userId: string;
+      date: string;
+      checkIn?: string;
+      checkOut?: string;
+      status?: string;
+    }) => {
+      const response = await apiClient.createAttendanceRecord(data)
+      if (!response.success) {
+        throw new Error(response.message || t("attendance.failed_create", "Failed to create attendance record"))
+      }
+      return response.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: attendanceKeys.all })
+      toast.success(t("attendance.toast.create_success", "Attendance record created successfully!"))
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || t("attendance.failed_create", "Failed to create attendance record"))
+    },
+  })
+}
+
 // Delete Attendance Record
 export function useDeleteAttendanceRecord() {
   const queryClient = useQueryClient()

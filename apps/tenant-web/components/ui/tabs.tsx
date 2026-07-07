@@ -2,8 +2,43 @@
 
 import * as React from "react"
 import * as TabsPrimitive from "@radix-ui/react-tabs"
+import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
+
+const TabsContext = React.createContext<{ variant: "underline" | "pill" }>({
+  variant: "underline",
+})
+
+const tabsListVariants = cva(
+  "inline-flex items-center w-full",
+  {
+    variants: {
+      variant: {
+        underline: "border-b border-border gap-1 bg-transparent h-auto p-0 rounded-none overflow-x-auto scrollbar-none",
+        pill: "bg-secondary text-muted-foreground inline-flex h-9 items-center justify-start rounded-lg p-[3px] w-fit",
+      },
+    },
+    defaultVariants: {
+      variant: "underline",
+    },
+  }
+)
+
+const tabsTriggerVariants = cva(
+  "cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#93C5FD] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  {
+    variants: {
+      variant: {
+        underline: "h-10 px-4 py-2 border-b-2 border-transparent text-muted-foreground hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary font-semibold rounded-none",
+        pill: "h-[calc(100%-1px)] px-3.5 py-1.5 rounded-md text-muted-foreground hover:text-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm data-[state=active]:font-semibold",
+      },
+    },
+    defaultVariants: {
+      variant: "underline",
+    },
+  }
+)
 
 function Tabs({
   className,
@@ -12,45 +47,46 @@ function Tabs({
   return (
     <TabsPrimitive.Root
       data-slot="tabs"
-      className={cn("flex flex-col gap-2", className)}
+      className={cn("flex flex-col gap-4", className)}
       {...props}
     />
   )
 }
 
-function TabsList({
-  className,
-  ...props
-}: React.ComponentProps<typeof TabsPrimitive.List>) {
+interface TabsListProps
+  extends React.ComponentProps<typeof TabsPrimitive.List>,
+    VariantProps<typeof tabsListVariants> {}
+
+const TabsList = React.forwardRef<
+  React.ElementRef<typeof TabsPrimitive.List>,
+  TabsListProps
+>(({ className, variant = "underline", ...props }, ref) => {
   return (
-    <TabsPrimitive.List
-      data-slot="tabs-list"
-      className={cn(
-        "bg-muted text-muted-foreground inline-flex h-9 w-fit items-center justify-center rounded-lg p-[3px]",
-        className
-      )}
-      {...props}
-    />
+    <TabsContext.Provider value={{ variant: variant || "underline" }}>
+      <TabsPrimitive.List
+        ref={ref}
+        className={cn(tabsListVariants({ variant }), className)}
+        {...props}
+      />
+    </TabsContext.Provider>
   )
-}
+})
+TabsList.displayName = TabsPrimitive.List.displayName
 
-function TabsTrigger({
-  className,
-  ...props
-}: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
+const TabsTrigger = React.forwardRef<
+  React.ElementRef<typeof TabsPrimitive.Trigger>,
+  React.ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger>
+>(({ className, ...props }, ref) => {
+  const { variant } = React.useContext(TabsContext)
   return (
     <TabsPrimitive.Trigger
-      data-slot="tabs-trigger"
-      className={cn(
-        "cursor-pointer inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap transition-[color,background-color,box-shadow] focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:outline-ring focus-visible:ring-[3px] focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        "text-primary/55 hover:bg-primary/8 hover:text-primary/80 dark:text-primary/45 dark:hover:bg-primary/12 dark:hover:text-primary/75",
-        "data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm data-[state=active]:hover:bg-primary data-[state=active]:hover:text-primary-foreground",
-        className
-      )}
+      ref={ref}
+      className={cn(tabsTriggerVariants({ variant }), className)}
       {...props}
     />
   )
-}
+})
+TabsTrigger.displayName = TabsPrimitive.Trigger.displayName
 
 function TabsContent({
   className,
@@ -66,3 +102,4 @@ function TabsContent({
 }
 
 export { Tabs, TabsList, TabsTrigger, TabsContent }
+export type { TabsListProps }

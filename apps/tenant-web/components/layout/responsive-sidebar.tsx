@@ -8,6 +8,15 @@ import Link from "next/link"
 import { useRouter, usePathname } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { cn } from "@/lib/utils"
+import {
+  CommandDialog,
+  CommandInput,
+  CommandList,
+  CommandEmpty,
+  CommandGroup,
+  CommandItem,
+} from "@/components/ui/command"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -139,182 +148,94 @@ function DashboardSidebarNav({
     if (isMobile) setOpenMobile(false)
   }
 
-  const renderCollapsedGroup = (group: NavGroup) => {
-    const CategoryIcon = group.icon
-    const groupActive = group.items.some((i) => isNavActive(i.href))
+  const isCollapsed = state === "collapsed"
 
-    const collapsedIconStyle = {
-      background: group.colorMix,
-      color: group.color,
-    } as const
-
-    if (group.items.length === 1) {
-      const sole = group.items[0]
-      const translatedLabel = t(sidebarItemI18nKey(sole.name), sole.label)
-      return (
-        <SidebarMenuItem key={group.categoryId}>
-          <SidebarMenuButton
-            asChild
-            isActive={isNavActive(sole.href)}
-            tooltip={translatedLabel}
-            className="justify-center [&>svg]:size-4"
-            style={collapsedIconStyle}
-          >
-            <Link href={sole.href} onClick={closeMobile} aria-label={translatedLabel}>
-              <CategoryIcon />
-            </Link>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      )
-    }
-
-    const translatedGroupLabel = t(sidebarCategoryI18nKey(group.categoryId), group.label)
-
-    return (
-      <SidebarMenuItem key={group.categoryId}>
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <SidebarMenuButton
-              tooltip={translatedGroupLabel}
-              isActive={groupActive}
-              className="justify-center [&>svg]:size-4"
-              style={collapsedIconStyle}
-              aria-label={translatedGroupLabel}
-            >
-              <CategoryIcon />
-            </SidebarMenuButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent side="right" align="start" className="min-w-48">
-            <DropdownMenuLabel>{translatedGroupLabel}</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {group.items.map((item) => {
-              const ItemIcon = item.icon
-              const translatedItemLabel = t(sidebarItemI18nKey(item.name), item.label)
-              return (
-                <DropdownMenuItem key={item.href} asChild>
-                  <Link
-                    href={item.href}
-                    onClick={closeMobile}
-                    className="flex items-center gap-3"
-                  >
-                    <ItemIcon className="h-4 w-4 shrink-0" />
-                    <span>{translatedItemLabel}</span>
-                  </Link>
-                </DropdownMenuItem>
-              )
-            })}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </SidebarMenuItem>
-    )
-  }
-
-  if (!isMobile && state === "collapsed") {
-    return (
-      <SidebarContent className="gap-3 overflow-x-hidden py-3 group-data-[collapsible=icon]:items-center">
-        <SidebarMenu className="gap-2 group-data-[collapsible=icon]:px-0">
-          {grouped.map((group) => renderCollapsedGroup(group))}
-        </SidebarMenu>
-      </SidebarContent>
-    )
+  const categoryHeaders: Record<string, string> = {
+    "core-hr": "PEOPLE",
+    "time-leave": "TIME & LEAVE",
+    "payroll": "PAY & BENEFITS",
+    "talent": "TALENT & PERFORMANCE",
+    "recruitment": "RECRUITMENT",
+    "productivity": "PRODUCTIVITY",
+    "analytics": "MORE",
   }
 
   return (
-    <SidebarContent className="gap-0 overflow-x-hidden py-2">
-      {grouped.map((group, index) => {
-        const CategoryIcon = group.icon
-        const translatedGroupLabel = t(sidebarCategoryI18nKey(group.categoryId), group.label)
+    <SidebarContent className="gap-4 overflow-x-hidden py-3 px-2">
+      {/* PINNED Category Header */}
+      {!isCollapsed && (
+        <div className="px-2.5 py-1.5 flex items-center justify-between text-[11px] font-bold text-[#94A3B8] tracking-[0.06em] uppercase">
+          <span>PINNED</span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="cursor-pointer hover:stroke-foreground transition-colors">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </div>
+      )}
 
-        if (group.items.length === 1) {
-          const sole = group.items[0]
-          const translatedSoleLabel = t(sidebarItemI18nKey(sole.name), sole.label)
-          return (
-            <div key={group.categoryId}>
-              {index > 0 && (
-                <div className="mx-3 my-1.5 h-px bg-sidebar-border/50 group-data-[collapsible=icon]:hidden" />
-              )}
-              <SidebarMenu className="min-w-0 px-2">
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={isNavActive(sole.href)}
-                    tooltip={translatedSoleLabel}
-                  >
-                    <Link
-                      href={sole.href}
-                      onClick={closeMobile}
-                      className="flex min-w-0 w-full items-center gap-3"
-                    >
-                      <CategoryIconBadge
-                        icon={CategoryIcon}
-                        color={group.color}
-                        colorMix={group.colorMix}
-                      />
-                      <span className="min-w-0 flex-1 truncate">{translatedSoleLabel}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              </SidebarMenu>
-            </div>
-          )
-        }
+      {grouped.map((group) => {
+        const headerText = categoryHeaders[group.categoryId] || group.label.toUpperCase()
 
         return (
-          <div key={group.categoryId}>
-            {index > 0 && (
-              <div className="mx-3 my-1.5 h-px bg-sidebar-border/50 group-data-[collapsible=icon]:hidden" />
+          <div key={group.categoryId} className="flex flex-col gap-0.5">
+            {/* Category header */}
+            {!isCollapsed && (
+              <div className="px-2.5 py-1.5 text-[11px] font-bold text-[#94A3B8] tracking-[0.06em] uppercase">
+                {headerText}
+              </div>
             )}
-            <SidebarMenu className="min-w-0 px-2">
-              <Collapsible
-                asChild
-                className="group/collapsible"
-                defaultOpen={group.items.some((i) => isNavActive(i.href))}
-              >
-                <SidebarMenuItem>
-                  <CollapsibleTrigger asChild>
-                    <SidebarMenuButton className="min-w-0 gap-3 text-sidebar-foreground/90 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0">
-                      <CategoryIconBadge
-                        icon={CategoryIcon}
-                        color={group.color}
-                        colorMix={group.colorMix}
-                      />
-                      <span className="min-w-0 flex-1 truncate text-left font-medium group-data-[collapsible=icon]:hidden">
-                        {translatedGroupLabel}
+
+            {/* List of items in category */}
+            <div className="flex flex-col gap-0.5">
+              {group.items.map((item) => {
+                const ItemIcon = item.icon
+                const active = isNavActive(item.href)
+                const translatedLabel = t(sidebarItemI18nKey(item.name), item.label)
+
+                // Render queue badges matching design document (Payroll has 2, Leave has 4)
+                let badgeCount = 0
+                if (item.name === "Payroll" || item.name === "My Payroll") badgeCount = 2
+                if (item.name === "Leave Management" || item.name === "Leave") badgeCount = 4
+
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={closeMobile}
+                    className={cn(
+                      "flex items-center gap-2.5 p-2 rounded-lg text-[13.5px] font-medium transition-colors cursor-pointer relative",
+                      active
+                        ? "bg-[#EFF6FF] text-[#1D4ED8] font-semibold dark:bg-primary/10 dark:text-[#60A5FA]"
+                        : "text-[#334155] dark:text-[#8CA0BE] hover:bg-[#F1F5F9] dark:hover:bg-[#131C2E]",
+                      isCollapsed ? "justify-center px-0 py-2.5" : "px-2.5"
+                    )}
+                    title={isCollapsed ? translatedLabel : undefined}
+                  >
+                    {/* Active Left Indicator Bar */}
+                    {active && !isCollapsed && (
+                      <span className="absolute left-[-10px] top-1.5 bottom-1.5 w-[3px] rounded-r bg-[#2563EB]" />
+                    )}
+
+                    {/* Icon */}
+                    <ItemIcon
+                      className={cn(
+                        "h-4 w-4 shrink-0 transition-colors",
+                        active ? "text-[#1D4ED8] dark:text-[#60A5FA]" : "text-[#64748B] dark:text-[#8CA0BE]"
+                      )}
+                    />
+
+                    {/* Label */}
+                    {!isCollapsed && <span className="truncate">{translatedLabel}</span>}
+
+                    {/* Badge count (queues) */}
+                    {badgeCount > 0 && !isCollapsed && (
+                      <span className="ml-auto text-[11px] font-bold text-[#B45309] dark:text-[#FBBF24] bg-[#FFFBEB] dark:bg-[#FFFBEB]/10 border border-[#FDE68A] dark:border-[#FDE68A]/20 px-1.5 rounded-full tabular-nums">
+                        {badgeCount}
                       </span>
-                      <ChevronRight className="ml-auto size-4 shrink-0 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90 group-data-[collapsible=icon]:hidden" />
-                    </SidebarMenuButton>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent className="pt-1 group-data-[collapsible=icon]:hidden">
-                    <SidebarMenuSub className="mx-0 gap-1.5 border-none px-0 py-1">
-                      {group.items.map((item) => {
-                        const ItemIcon = item.icon
-                        const translatedItemLabel = t(sidebarItemI18nKey(item.name), item.label)
-                        return (
-                          <SidebarMenuSubItem key={item.href}>
-                            <SidebarMenuSubButton
-                              asChild
-                              isActive={isNavActive(item.href)}
-                              className="h-8 max-w-full gap-2"
-                            >
-                              <Link
-                                href={item.href}
-                                onClick={closeMobile}
-                                className="flex min-w-0 w-full items-center gap-2"
-                              >
-                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg">
-                                  <ItemIcon className="h-4 w-4" />
-                                </span>
-                                <span className="min-w-0 flex-1 truncate">{translatedItemLabel}</span>
-                              </Link>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                        )
-                      })}
-                    </SidebarMenuSub>
-                  </CollapsibleContent>
-                </SidebarMenuItem>
-              </Collapsible>
-            </SidebarMenu>
+                    )}
+                  </Link>
+                )
+              })}
+            </div>
           </div>
         )
       })}
@@ -385,6 +306,57 @@ function SidebarMobileAccount() {
   )
 }
 
+function SidebarDesktopFooter() {
+  const { isMobile, state, toggleSidebar } = useSidebar()
+
+  if (isMobile) return null
+
+  const isCollapsed = state === "collapsed"
+
+  return (
+    <SidebarFooter className="p-2 gap-2 mt-auto">
+      {/* Orbit AI Card (only when expanded) */}
+      {!isCollapsed && (
+        <div className="mx-1 p-3 rounded-xl bg-gradient-to-br from-[#EFF6FF] to-white border border-[#BFDBFE] flex gap-2.5 items-start cursor-pointer hover:border-[#93C5FD] transition-colors">
+          <div className="w-[26px] h-[26px] rounded-lg bg-primary flex items-center justify-center flex-none">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 3l1.9 5.7L19.6 10l-5.7 1.9L12 17.6l-1.9-5.7L4.4 10l5.7-1.9z" />
+            </svg>
+          </div>
+          <div>
+            <div className="font-semibold text-[12.5px] text-[#1D4ED8] leading-tight">Orbit AI</div>
+            <div className="text-[11px] text-muted-foreground leading-normal mt-1">7 approvals can be auto-cleared. Review?</div>
+          </div>
+        </div>
+      )}
+
+      {/* Collapse Toggle */}
+      <button
+        onClick={toggleSidebar}
+        className={cn(
+          "flex items-center gap-2.5 p-2 rounded-lg text-muted-foreground hover:text-foreground text-[12.5px] transition-colors cursor-pointer w-full mt-1",
+          isCollapsed ? "justify-center" : "px-2.5"
+        )}
+      >
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={cn("transition-transform duration-200", isCollapsed && "rotate-180")}
+        >
+          <path d="M11 17l-5-5 5-5M18 17l-5-5 5-5" />
+        </svg>
+        {!isCollapsed && <span>Collapse</span>}
+      </button>
+    </SidebarFooter>
+  )
+}
+
 export function DashboardLayout({ children }: DashboardLayoutProps) {
   const router = useRouter()
   const pathname = usePathname()
@@ -396,6 +368,18 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const [brandReady, setBrandReady] = useState(false)
   const [tenantSettings, setTenantSettings] = useState<{ name: string; logoUrl: string | null } | null>(null)
   const { t } = useTranslation()
+  const [searchOpen, setSearchOpen] = useState(false)
+
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault()
+        setSearchOpen((open) => !open)
+      }
+    }
+    document.addEventListener("keydown", down)
+    return () => document.removeEventListener("keydown", down)
+  }, [])
 
   useLayoutEffect(() => {
     setClientHostname(window.location.hostname)
@@ -530,71 +514,80 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           className="flex flex-1 flex-col min-h-0 w-full gap-0"
         >
           {/* Top bar */}
-          <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 flex-shrink-0">
-            <div className="flex h-16 items-center justify-between px-4 lg:px-6">
-              <div className="flex items-center gap-2">
+          <header className="sticky top-0 z-50 w-full h-14 border-b border-[#E2E8F0] dark:border-[#24304A] bg-[#FFFFFF] dark:bg-[#131C2E] flex-shrink-0 flex items-center px-4">
+            <div className="flex w-full items-center justify-between">
+              {/* Left Logo block */}
+              <div className="flex items-center gap-4">
                 <DashboardHeaderSidebarToggle className="shrink-0" />
 
                 <Link
                   href="/dashboard"
                   aria-label="OrbitaHR — dashboard home"
-                  className="flex min-w-0 max-w-[min(100%,18rem)] sm:max-w-md items-center gap-2 sm:gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  className="flex items-center gap-2 rounded-md outline-none"
                 >
-                  {tenantSettings?.logoUrl ? (
-                    <img
-                      src={tenantSettings.logoUrl}
-                      alt="Logo"
-                      className="h-6 w-auto max-w-[2.5rem] shrink-0 object-contain"
-                    />
-                  ) : (
-                    <img src="/logo.png" alt="Logo" className="h-6 w-auto shrink-0" />
-                  )}
-                  <div className="flex min-w-0 flex-col gap-0 leading-tight sm:flex-row sm:items-baseline sm:gap-2">
-                    <span className="shrink-0 text-sm font-semibold tracking-tight text-foreground sm:text-base">
-                      OrbitaHR
-                    </span>
-                    {brandReady && tenantLabel !== "OrbitaHR" ? (
-                      <span
-                        className="truncate text-xs font-medium text-muted-foreground sm:border-l sm:border-border sm:pl-2 sm:text-sm"
-                        title={tenantLabel}
-                      >
-                        {tenantLabel}
-                      </span>
-                    ) : null}
-                  </div>
+                  <svg width="22" height="22" viewBox="0 0 26 26" fill="none" className="text-primary">
+                    <circle cx="13" cy="13" r="5" fill="currentColor"></circle>
+                    <ellipse cx="13" cy="13" rx="11" ry="4.5" stroke="currentColor" strokeWidth="1.6" transform="rotate(-24 13 13)" className="opacity-70"></ellipse>
+                  </svg>
+                  <span className="text-base font-bold tracking-tight text-foreground sm:text-base leading-none">
+                    Orbita<span className="text-primary">HR</span>
+                  </span>
                 </Link>
               </div>
-  
+
+              {/* Search jump bar (Center) */}
+              <div
+                onClick={() => setSearchOpen(true)}
+                className="hidden md:flex items-center gap-2.5 h-9 px-3 border border-[#E2E8F0] dark:border-[#24304A] bg-[#F8FAFC] dark:bg-[#0B1120] rounded-[9px] w-[340px] text-[#94A3B8] cursor-pointer hover:border-[#CBD5E1] dark:hover:border-border transition-colors"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="shrink-0">
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="M21 21l-4.35-4.35" />
+                </svg>
+                <span className="text-[13.5px] flex-1 text-left">Search or jump to…</span>
+                <kbd className="text-[11px] border border-[#E2E8F0] dark:border-[#24304A] bg-background px-1.5 py-0.5 rounded-[5px] font-mono text-[#64748B] dark:text-[#8CA0BE] leading-none shrink-0">
+                  ⌘K
+                </kbd>
+              </div>
+
+              {/* Right Side buttons */}
               <div className="flex items-center gap-3">
+                {/* Orbit AI Badge */}
+                <div
+                  className="h-[34px] px-3.5 rounded-[9px] bg-[#EFF6FF] dark:bg-primary/10 border border-[#BFDBFE] dark:border-primary/20 flex items-center gap-2 text-[#1D4ED8] dark:text-[#60A5FA] text-xs font-semibold cursor-pointer hover:bg-[#DBEAFE] dark:hover:bg-primary/20 transition-colors shrink-0"
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+                    <path d="M12 3l1.9 5.7L19.6 10l-5.7 1.9L12 17.6l-1.9-5.7L4.4 10l5.7-1.9z" />
+                  </svg>
+                  <span>Orbit AI</span>
+                </div>
+
+                {/* Notifications & Language/Mode selectors */}
                 <LanguageSwitcher />
                 <ModeToggle />
                 <NotificationsPopover />
-  
+
+                {/* Profile dropblock */}
                 <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      className="group hidden lg:flex h-auto items-center gap-3 rounded-lg p-2 transition-colors hover:bg-muted data-[state=open]:bg-muted"
+                    <button
+                      className="flex items-center gap-2.5 h-[38px] pl-3 pr-1.5 rounded-[9px] border border-transparent hover:bg-[#F1F5F9] dark:hover:bg-[#131C2E] cursor-pointer transition-colors outline-none"
                     >
-                      <div className="text-right">
-                        <p className="text-sm font-medium text-foreground transition-colors group-hover:text-primary group-data-[state=open]:text-primary">
-                          {user?.firstName} {user?.lastName}
-                        </p>
-                        <p className="text-xs font-medium capitalize text-muted-foreground transition-colors group-hover:text-primary group-data-[state=open]:text-primary">
-                          {user?.role}
-                        </p>
+                      <div className="text-right hidden sm:block">
+                        <div className="text-[12.5px] font-semibold text-foreground leading-tight">
+                          {tenantLabel}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground leading-tight mt-0.5 capitalize">
+                          {user?.role?.toLowerCase()} · {user?.firstName} {user?.lastName?.[0]}.
+                        </div>
                       </div>
-                      <Avatar className="h-8 w-8 ring-offset-background transition-[box-shadow] group-hover:ring-2 group-hover:ring-primary/30 group-data-[state=open]:ring-2 group-data-[state=open]:ring-primary/30">
-                        <AvatarImage
-                          src={user?.avatarUrl || user?.avatar || "/placeholder.svg"}
-                          alt={user ? `${user.firstName} ${user.lastName} avatar` : "User avatar"}
-                        />
-                        <AvatarFallback>
-                          {user?.firstName?.[0]}
-                          {user?.lastName?.[0]}
-                        </AvatarFallback>
-                      </Avatar>
-                    </Button>
+                      <div className="w-[30px] h-[30px] rounded-full bg-[#DBEAFE] dark:bg-primary/20 text-[#1D4ED8] dark:text-[#60A5FA] text-[11px] font-bold flex items-center justify-center shrink-0">
+                        {user?.firstName?.[0]}{user?.lastName?.[0]}
+                      </div>
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+                        <path d="M6 9l6 6 6-6" />
+                      </svg>
+                    </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-56">
                     <DropdownMenuLabel>{t("common.my_account")}</DropdownMenuLabel>
@@ -629,29 +622,9 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
               collapsible="icon"
               className="z-40 overflow-x-hidden md:top-16 md:h-[calc(100vh-4rem)] md:!bottom-auto"
             >
-              <SidebarHeader
-                className="mb-1 border-b border-sidebar-border px-2 py-4 group-data-[collapsible=icon]:p-2"
-                title={tenantLabel}
-              >
-                <div className="flex items-center gap-2 min-w-0 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-                  {tenantSettings?.logoUrl ? (
-                    <img
-                      src={tenantSettings.logoUrl}
-                      alt="Company Logo"
-                      className="h-9 w-9 shrink-0 rounded-lg object-contain bg-sidebar-accent"
-                    />
-                  ) : (
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-accent-foreground text-sm font-bold leading-none">
-                      {tenantLabel.charAt(0).toUpperCase()}
-                    </div>
-                  )}
-                  <p className="text-sm font-semibold text-sidebar-foreground truncate group-data-[collapsible=icon]:hidden">
-                    {tenantLabel}
-                  </p>
-                </div>
-              </SidebarHeader>
-
               <DashboardSidebarNav grouped={groupedNav} isNavActive={isNavActive} />
+
+              <SidebarDesktopFooter />
 
               <SidebarMobileAccount />
             </Sidebar>
@@ -671,6 +644,31 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             </SidebarInset>
           </div>
         </SidebarProvider>
+
+        <CommandDialog open={searchOpen} onOpenChange={setSearchOpen}>
+          <CommandInput placeholder="Type a command or search..." />
+          <CommandList>
+            <CommandEmpty>No results found.</CommandEmpty>
+            <CommandGroup heading="Suggestions">
+              {navigationItems.map((item) => {
+                const ItemIcon = item.icon
+                return (
+                  <CommandItem
+                    key={item.href}
+                    value={item.label}
+                    onSelect={() => {
+                      setSearchOpen(false)
+                      router.push(item.href)
+                    }}
+                  >
+                    <ItemIcon className="mr-2 h-4 w-4" />
+                    <span>{item.label}</span>
+                  </CommandItem>
+                )
+              })}
+            </CommandGroup>
+          </CommandList>
+        </CommandDialog>
 
         <OfflineBanner />
       </div>

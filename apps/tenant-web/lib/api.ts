@@ -936,6 +936,19 @@ class ApiClient {
     });
   }
 
+  async createAttendanceRecord(data: {
+    userId: string;
+    date: string;
+    checkIn?: string;
+    checkOut?: string;
+    status?: string;
+  }): Promise<ApiResponse<any>> {
+    return this.request('/api/attendance', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
   async deleteAttendanceRecord(id: string): Promise<ApiResponse<any>> {
     return this.request(`/api/attendance/${id}`, {
       method: 'DELETE',

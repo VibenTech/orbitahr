@@ -35,29 +35,11 @@ router.get('/policies', async (req: Request, res: Response): Promise<void> => {
 
     const docModel = (prisma as any).employeeDocument;
 
-    let docs;
-    if (isHr) {
-      docs = await docModel.findMany({
-        where: { category: 'POLICY' },
-        orderBy: { createdAt: 'desc' },
-        select,
-      });
-    } else if (isManager) {
-      docs = await docModel.findMany({
-        where: {
-          category: 'POLICY',
-          OR: [{ userId: uid }, { user: { managerId: uid } }],
-        },
-        orderBy: { createdAt: 'desc' },
-        select,
-      });
-    } else {
-      docs = await docModel.findMany({
-        where: { category: 'POLICY', userId: uid },
-        orderBy: { createdAt: 'desc' },
-        select,
-      });
-    }
+    const docs = await docModel.findMany({
+      where: { category: 'POLICY' },
+      orderBy: { createdAt: 'desc' },
+      select,
+    });
     res.json(successResponse(docs, 'Policy documents retrieved'));
   } catch (err) {
     logApiError(req, 'documents.GET_policies', err);

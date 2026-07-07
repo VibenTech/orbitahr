@@ -30,6 +30,12 @@ export interface DashboardStats {
   pendingTasks?: number;
   completedTasks?: number;
   performanceScore?: number;
+  visaRenewals?: number;
+  contractEnds?: number;
+  onLeaveToday?: number;
+  lateToday?: number;
+  onsiteToday?: number;
+  remoteToday?: number;
 }
 
 export interface DashboardActivity {
@@ -63,6 +69,8 @@ export class DashboardService {
       const today = new Date(); today.setHours(0, 0, 0, 0);
       const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
       const oneMonthAgo = new Date(); oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
+      const sixtyDaysFromNow = new Date(today); sixtyDaysFromNow.setDate(sixtyDaysFromNow.getDate() + 60);
+      const thirtyDaysFromNow = new Date(today); thirtyDaysFromNow.setDate(thirtyDaysFromNow.getDate() + 30);
 
       const todayAttendance = await db.attendance.count({ where: { checkIn: { gte: today, lt: tomorrow } } });
       const pendingRequests = await db.leaveRequest.count({ where: { status: 'PENDING' } });
@@ -70,9 +78,36 @@ export class DashboardService {
       const totalDepartments = await db.department.count();
       const newHires = await db.user.count({ where: { isActive: true, createdAt: { gte: oneMonthAgo } } });
 
+      const visaRenewals = await db.workVisa.count({ where: { expiryDate: { gte: today, lt: sixtyDaysFromNow } } });
+      const contractEnds = await db.user.count({ where: { isActive: true, contractEndDate: { gte: today, lt: thirtyDaysFromNow } } });
+
+      // Determine attendance details
+      const onsiteToday = await db.attendance.count({ where: { checkIn: { gte: today, lt: tomorrow }, isRemote: false } });
+      const remoteToday = await db.attendance.count({ where: { checkIn: { gte: today, lt: tomorrow }, isRemote: true } });
+      const lateToday = await db.attendance.count({ where: { checkIn: { gte: today, lt: tomorrow }, isLate: true } });
+
+      // Count approved leave requests covering today
+      const approvedLeavesToday = await db.leaveRequest.count({
+        where: {
+          status: 'APPROVED',
+          startDate: { lte: today },
+          endDate: { gte: today },
+        }
+      });
+
       const stats: DashboardStats = {
-        totalEmployees, todayAttendance, pendingRequests, activeProjects, totalDepartments,
+        totalEmployees,
+        todayAttendance,
+        pendingRequests,
+        activeProjects,
+        totalDepartments,
         newHires,
+        visaRenewals,
+        contractEnds,
+        onsiteToday,
+        remoteToday,
+        lateToday,
+        onLeaveToday: approvedLeavesToday,
       };
 
       return { stats, recentActivities: await this.getRecentActivities(caller, db) };

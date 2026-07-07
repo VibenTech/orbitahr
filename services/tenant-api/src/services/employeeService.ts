@@ -76,6 +76,7 @@ export interface EmployeeFilters {
   isActive?: boolean;
   search?: string;
   managerId?: string;
+  status?: string;
 }
 
 export interface OrgChartNode {
@@ -313,21 +314,52 @@ export class EmployeeService {
       }),
     };
 
-    const skip = (page - 1) * limit;
-    const [data, total] = await Promise.all([
-      db.user.findMany({ where, select: USER_SELECT, orderBy: { createdAt: 'desc' }, skip, take: limit }),
-      db.user.count({ where }),
-    ]);
+    // Query all matching employees first to compute status-based filtering accurately
+    const rawData = await db.user.findMany({
+      where,
+      select: USER_SELECT,
+      orderBy: { createdAt: 'desc' }
+    });
 
-    const formatted = data.map((user: any) => ({
-      ...user,
-      role: user.roleRef?.name || user.role || '',
-    }));
+    const today = new Date();
+    const approvedLeaves = await db.leaveRequest.findMany({
+      where: {
+        userId: { in: rawData.map((u: any) => u.id) },
+        status: 'APPROVED',
+        startDate: { lte: today },
+        endDate: { gte: today },
+      },
+      select: { userId: true },
+    });
+    const onLeaveUserIds = new Set(approvedLeaves.map((l) => l.userId));
+
+    let formatted = rawData.map((user: any) => {
+      let status = 'ACTIVE';
+      if (onLeaveUserIds.has(user.id)) {
+        status = 'ON_LEAVE';
+      } else if (user.contractEndDate && new Date(user.contractEndDate).getTime() < today.getTime() + 30 * 24 * 60 * 60 * 1000) {
+        status = 'NOTICE';
+      }
+      return {
+        ...user,
+        role: user.roleRef?.name || user.role || '',
+        status,
+      };
+    });
+
+    // Apply status filter in-memory if specified
+    if (filters.status) {
+      const targetStatus = filters.status.toUpperCase();
+      formatted = formatted.filter((emp: any) => emp.status === targetStatus);
+    }
+
+    const total = formatted.length;
+    const paginatedData = formatted.slice((page - 1) * limit, page * limit);
 
     return {
       success: true,
       message: 'Employees retrieved successfully',
-      data: formatted,
+      data: paginatedData,
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }

@@ -486,6 +486,73 @@ async function main() {
 
   console.log('✅ Employee leave balances created for all users');
 
+  // Seed policy documents (global) and employee vault documents
+  const adminUser = users[0];
+  const hrUser = users[2];
+  const employeeUser = users[3];
+
+  await prisma.employeeDocument.createMany({
+    data: [
+      {
+        userId: adminUser.id,
+        category: 'POLICY',
+        title: 'Employee handbook.pdf',
+        fileUrl: '/mock-files/handbook.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 1548231,
+        uploadedById: adminUser.id,
+      },
+      {
+        userId: adminUser.id,
+        category: 'POLICY',
+        title: 'Parental leave policy.pdf',
+        fileUrl: '/mock-files/parental-leave.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 421045,
+        uploadedById: hrUser.id,
+      },
+      {
+        userId: adminUser.id,
+        category: 'POLICY',
+        title: 'Expense policy.pdf',
+        fileUrl: '/mock-files/expense-policy.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 815234,
+        uploadedById: adminUser.id,
+      },
+      {
+        userId: adminUser.id,
+        category: 'POLICY',
+        title: 'Code of conduct.pdf',
+        fileUrl: '/mock-files/code-of-conduct.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 1205342,
+        uploadedById: adminUser.id,
+      },
+      // Vault documents for employee@orbitahr.app
+      {
+        userId: employeeUser.id,
+        category: 'OFFER_LETTER',
+        title: 'Offer Letter - Mike Employee.pdf',
+        fileUrl: '/mock-files/offer-letter.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 254812,
+        uploadedById: hrUser.id,
+      },
+      {
+        userId: employeeUser.id,
+        category: 'NDA',
+        title: 'Signed NDA.pdf',
+        fileUrl: '/mock-files/nda.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 120532,
+        uploadedById: employeeUser.id,
+      },
+    ],
+    skipDuplicates: true,
+  });
+  console.log('✅ Employee documents seeded');
+
   console.log('🎉 Database seeding completed successfully!');
   if (process.env['NODE_ENV'] !== 'production') {
     console.log('\n📋 Demo Accounts:');

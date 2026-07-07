@@ -47,6 +47,7 @@ export class EmployeeController {
         isActive: req.query['isActive'] !== undefined ? req.query['isActive'] === 'true' : undefined,
         search: req.query['search'] as string | undefined,
         managerId: req.query['managerId'] as string | undefined,
+        status: req.query['status'] as string | undefined,
       };
 
       const canViewAll = hasPermission(req.user, 'employees:view');

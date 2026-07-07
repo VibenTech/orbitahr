@@ -296,6 +296,13 @@ export class AuthService {
       'bankAccountNumber', 'bankName', 'bankBranchCode',
     ];
     const safeData = Object.fromEntries(Object.entries(updateData).filter(([k]) => allowed.includes(k)));
+    if ('dateOfBirth' in safeData) {
+      if (safeData.dateOfBirth) {
+        safeData.dateOfBirth = new Date(safeData.dateOfBirth as string);
+      } else {
+        safeData.dateOfBirth = null;
+      }
+    }
     const user = await (db as any).user.update({
       where: { id: userId },
       data: safeData,

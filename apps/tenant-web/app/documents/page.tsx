@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useMemo } from "react"
 import { z } from "zod"
 import { toast } from "sonner"
 import { LIMITS, requiredText, optionalText, validateForm } from "@/lib/validation/limits"
@@ -13,6 +13,7 @@ const addDocumentSchema = z.object({
   title: requiredText("Title", LIMITS.NAME),
   pasteUrl: optionalText("Paste URL", LIMITS.URL),
 })
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -52,10 +53,8 @@ import {
   Upload,
   Vault,
 } from "lucide-react"
-
 import { useTranslation } from "react-i18next"
-
-// ── Types ─────────────────────────────────────────────────────────────────────
+import Link from "next/link"
 
 interface Doc {
   id: string
@@ -68,8 +67,6 @@ interface Doc {
   createdAt: string
   uploadedBy?: { id: string; firstName: string; lastName: string; email: string }
 }
-
-// ── Constants ─────────────────────────────────────────────────────────────────
 
 const CATEGORIES = [
   { value: "OFFER_LETTER", label: "Offer Letter" },
@@ -96,13 +93,12 @@ function catMeta(cat: string) {
   return CATEGORY_META[cat] ?? CATEGORY_META.OTHER
 }
 
-function FileIcon({ mimeType }: { mimeType?: string | null }) {
-  if (!mimeType) return <File className="h-5 w-5 text-muted-foreground" />
-  if (mimeType === "application/pdf") return <FileText className="h-5 w-5 text-red-500" />
-  if (mimeType.startsWith("image/")) return <FileImage className="h-5 w-5 text-blue-500" />
-  if (mimeType.includes("word") || mimeType.includes("document"))
-    return <FileText className="h-5 w-5 text-blue-600" />
-  return <File className="h-5 w-5 text-muted-foreground" />
+function FileIcon({ mimeType, className }: { mimeType?: string | null; className?: string }) {
+  if (mimeType === "application/pdf") return <FileText className={`text-red-500 ${className || "h-5 w-5"}`} />
+  if (mimeType?.startsWith("image/")) return <FileImage className={`text-blue-500 ${className || "h-5 w-5"}`} />
+  if (mimeType?.includes("word") || mimeType?.includes("document"))
+    return <FileText className={`text-blue-600 ${className || "h-5 w-5"}`} />
+  return <File className={`text-muted-foreground ${className || "h-5 w-5"}`} />
 }
 
 function fmtSize(bytes?: number | null) {
@@ -121,7 +117,6 @@ function fmtDate(iso: string) {
 }
 
 // ── Policy Documents Section ──────────────────────────────────────────────────
-
 function PolicyDocumentsSection({ canManage, uploaderId }: { canManage: boolean; uploaderId: string }) {
   const { t } = useTranslation()
   const [docs, setDocs] = useState<Doc[]>([])
@@ -141,7 +136,7 @@ function PolicyDocumentsSection({ canManage, uploaderId }: { canManage: boolean;
       .listPolicyDocuments()
       .then((r) => {
         if (r.success) setDocs(Array.isArray(r.data) ? (r.data as Doc[]) : [])
-        else setError(r.message || t("documents.failed_load", { defaultValue: "Failed to load policy documents" }))
+        else setError(r.message || t("documents.failed_load"))
       })
       .catch((e: Error) => setError(e.message))
       .finally(() => setLoading(false))
@@ -196,55 +191,48 @@ function PolicyDocumentsSection({ canManage, uploaderId }: { canManage: boolean;
   const busy = uploading || saving
 
   return (
-    <div className="mb-8">
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <FileText className="h-5 w-5 text-indigo-500" />
-          <h2 className="text-base font-semibold">{t("documents.company_policies")}</h2>
-          {docs.length > 0 && (
-            <span className="text-xs font-medium bg-muted px-1.5 py-0.5 rounded-full">{docs.length}</span>
-          )}
-        </div>
+    <div className="mb-6">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-[16px] font-bold text-[#0F172A]">Company policies</h2>
         {canManage && (
-          <Button size="sm" variant="outline" onClick={() => setDialogOpen(true)}>
-            <Plus className="h-3.5 w-3.5 mr-1.5" />
-            {t("documents.add_policy")}
-          </Button>
+          <span
+            onClick={() => setDialogOpen(true)}
+            className="text-[12.5px] font-semibold text-[#2563EB] hover:underline cursor-pointer"
+          >
+            Manage →
+          </span>
         )}
       </div>
 
       {error && <p className="text-sm text-destructive mb-2">{error}</p>}
 
       {loading ? (
-        <ListSkeleton rows={4} />
-      ) : docs.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border/80 bg-card text-card-foreground shadow-sm py-8 text-center">
-          <FileText className="h-8 w-8 mx-auto text-muted-foreground/30 mb-2" />
-          <p className="text-sm text-muted-foreground">{t("documents.no_policies")}</p>
-        </div>
+        <ListSkeleton rows={2} />
       ) : (
-        <div className="rounded-xl border border-border bg-card overflow-hidden divide-y divide-border">
-          {docs.map((doc) => (
-            <div key={doc.id} className="group flex items-center gap-3 px-4 py-3 hover:bg-muted/40 transition-colors">
-              <div className="flex-shrink-0 flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500/10">
-                <FileText className="h-5 w-5 text-indigo-500" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-foreground truncate">{doc.title}</p>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5">
-                  <span className="text-xs text-muted-foreground">{fmtDate(doc.createdAt)}</span>
-                  {fmtSize(doc.sizeBytes) && <span className="text-xs text-muted-foreground">{fmtSize(doc.sizeBytes)}</span>}
-                </div>
-              </div>
-              <div className="flex items-center gap-1 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
-                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" asChild>
-                  <a href={doc.fileUrl} target="_blank" rel="noreferrer" title="Open">
-                    <ExternalLink className="h-4 w-4" />
-                  </a>
-                </Button>
-              </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {docs.length === 0 ? (
+            <div className="col-span-full py-12 text-center text-[#64748B] text-[13.5px]">
+              No company policy documents uploaded.
             </div>
-          ))}
+          ) : (
+            docs.map((d) => (
+              <a
+                key={d.id}
+                href={d.fileUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="bg-white border border-[#E2E8F0] rounded-xl p-4.5 cursor-pointer hover:border-[#93C5FD] transition-colors block"
+              >
+                <div className="w-8.5 h-8.5 rounded-lg bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center shrink-0">
+                  <FileText className="h-4.5 w-4.5" />
+                </div>
+                <div className="font-semibold text-[13.5px] text-[#0F172A] mt-3">{d.title}</div>
+                <div className="text-[12px] text-[#64748B] mt-1">
+                  Uploaded {new Date(d.createdAt).toLocaleDateString()}
+                </div>
+              </a>
+            ))
+          )}
         </div>
       )}
 
@@ -283,7 +271,7 @@ function PolicyDocumentsSection({ canManage, uploaderId }: { canManage: boolean;
               {busy && (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  {uploading ? t("common.uploading", { defaultValue: "Uploading…" }) : t("common.saving", { defaultValue: "Saving…" })}
+                  {uploading ? t("common.uploading") : t("common.saving")}
                 </div>
               )}
               {formError && <p className="text-sm text-destructive">{formError}</p>}
@@ -301,7 +289,6 @@ function PolicyDocumentsSection({ canManage, uploaderId }: { canManage: boolean;
 }
 
 // ── Add Document Sheet ────────────────────────────────────────────────────────
-
 function AddDocumentDialog({
   open,
   onClose,
@@ -385,15 +372,6 @@ function AddDocumentDialog({
       })
   }
 
-  function handleUrlSave() {
-    const check = validateForm(addDocumentSchema, { title, pasteUrl })
-    if (!check.success) {
-      setError(check.firstError ?? null)
-      return
-    }
-    saveRecord(pasteUrl.trim())
-  }
-
   const busy = uploading || saving
 
   return (
@@ -405,7 +383,7 @@ function AddDocumentDialog({
             {t("documents.add_document")}
             {targetLabel && (
               <span className="text-xs font-normal text-muted-foreground ml-1">
-                — {t("documents.viewing_vault_for")} {targetLabel}
+                — vault for {targetLabel}
               </span>
             )}
           </SheetTitle>
@@ -413,81 +391,54 @@ function AddDocumentDialog({
         </SheetHeader>
         <div className="flex flex-1 flex-col overflow-hidden">
           <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-          {/* Title */}
-          <div className="space-y-1.5">
-            <Label htmlFor="doc-title">
-              {t("documents.title")} <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="doc-title"
-              placeholder="e.g. 2024 Offer Letter"
-              value={title}
-              onChange={(e) => { setTitle(e.target.value); setError(null) }}
-              disabled={busy}
-            />
-          </div>
-
-          {/* Category */}
-          <div className="space-y-1.5">
-            <Label>{t("documents.category", { defaultValue: "Category" })}</Label>
-            <Select value={category} onValueChange={(v) => setCategory(v as Category)} disabled={busy}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CATEGORIES.map((c) => (
-                  <SelectItem key={c.value} value={c.value}>
-                    {t(`documents.categories.${c.value}`, { defaultValue: c.label })}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* File upload */}
-          <div className="space-y-1.5">
-            <Label htmlFor="doc-file">{t("documents.upload_file")}</Label>
-            <Input
-              id="doc-file"
-              ref={fileInputRef}
-              type="file"
-              accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.gif,.webp"
-              disabled={busy || !title.trim()}
-              onChange={handleFile}
-              className="cursor-pointer file:cursor-pointer file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1 file:text-sm file:font-medium file:text-primary hover:file:bg-primary/20"
-            />
-            <p className="text-xs text-muted-foreground">{t("documents.hint")}</p>
-          </div>
-
-          {/* URL paste */}
-          <div className="border-t border-border pt-3 space-y-1.5">
-            <Label htmlFor="doc-url">{t("documents.paste_url")}</Label>
-            <div className="flex gap-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="doc-title">
+                {t("documents.title")} <span className="text-destructive">*</span>
+              </Label>
               <Input
-                id="doc-url"
-                placeholder="https://…"
-                value={pasteUrl}
-                onChange={(e) => { setPasteUrl(e.target.value); setError(null) }}
+                id="doc-title"
+                placeholder="e.g. 2024 Offer Letter"
+                value={title}
+                onChange={(e) => { setTitle(e.target.value); setError(null) }}
                 disabled={busy}
               />
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={!title.trim() || !pasteUrl.trim() || busy}
-                onClick={handleUrlSave}
-              >
-                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : t("common.save")}
-              </Button>
             </div>
-          </div>
 
-          {uploading && (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" /> {t("common.uploading", { defaultValue: "Uploading…" })}
+            <div className="space-y-1.5">
+              <Label>Category</Label>
+              <Select value={category} onValueChange={(v) => setCategory(v as Category)} disabled={busy}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CATEGORIES.map((c) => (
+                    <SelectItem key={c.value} value={c.value}>
+                      {c.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-          )}
-          {error && <p className="text-sm text-destructive">{error}</p>}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="doc-file">{t("documents.upload_file")}</Label>
+              <Input
+                id="doc-file"
+                ref={fileInputRef}
+                type="file"
+                disabled={busy}
+                onChange={handleFile}
+                className="cursor-pointer file:h-full file:bg-slate-100"
+              />
+            </div>
+
+            {busy && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                {uploading ? t("common.uploading") : t("common.saving")}
+              </div>
+            )}
+            {error && <p className="text-sm text-destructive">{error}</p>}
           </div>
           <div className="flex shrink-0 border-t bg-background px-6 py-4">
             <Button variant="outline" className="flex-1" onClick={handleClose} disabled={busy}>
@@ -500,345 +451,303 @@ function AddDocumentDialog({
   )
 }
 
-// ── Main component ────────────────────────────────────────────────────────────
-
+// ── Document Vault Section ───────────────────────────────────────────────────
 function DocumentsContent() {
   const { t } = useTranslation()
   const user = useUser()
   const hasPermission = useHasPermission()
-  const isAdmin = user?.role === "ADMIN" || (user?.isSuperAdmin ?? false)
-  const isHrAdmin = hasPermission("employees:edit")
-  const isHR = isHrAdmin && !isAdmin
-  const hasOwnDocs = !isAdmin
 
-  const [docs, setDocs] = useState<Doc[]>([])
-  const [loadError, setLoadError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState("")
-  const [filterCat, setFilterCat] = useState<"ALL" | Category>("ALL")
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [viewUserId, setViewUserId] = useState<string>("")
+  const isAdmin = hasPermission("documents:manage")
+  const canUpload = hasPermission("documents:create")
+
   const [employees, setEmployees] = useState<{ id: string; firstName: string; lastName: string }[]>([])
+  const [viewUserId, setViewUserId] = useState("")
+
+  const hasOwnDocs = !isAdmin || viewUserId === ""
+
+  const uploadUserId = viewUserId || user?.id || ""
+  const targetEmployee = employees.find((e) => e.id === viewUserId)
+
+  // Document list states
+  const [docs, setDocs] = useState<Doc[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [filterCat, setFilterCat] = useState<string>("ALL")
+  const [search, setSearch] = useState("")
+  const [dialogOpen, setDialogOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Doc | null>(null)
   const [deleting, setDeleting] = useState(false)
 
-  const targetUserId = isHrAdmin && viewUserId ? viewUserId : undefined
-  const targetEmployee = viewUserId ? employees.find((e) => e.id === viewUserId) : null
-  const canUpload = hasOwnDocs || !!viewUserId
-  const uploadUserId = viewUserId || (hasOwnDocs ? user?.id ?? "" : "")
+  // Load all tenants if admin/HR
+  useEffect(() => {
+    if (isAdmin) {
+      void apiClient.getEmployees({ limit: 500 }).then((r: any) => {
+        if (r.success && Array.isArray(r.data)) {
+          setEmployees(r.data)
+        }
+      })
+    }
+  }, [isAdmin])
 
   const load = () => {
-    if (isAdmin && !viewUserId) {
-      setDocs([])
-      setLoading(false)
-      return
-    }
-    setLoadError(null)
     setLoading(true)
+    setLoadError(null)
     void apiClient
-      .listDocuments(targetUserId)
-      .then((r) => {
+      .listDocuments(uploadUserId)
+      .then((r: any) => {
         if (r.success) setDocs(Array.isArray(r.data) ? (r.data as Doc[]) : [])
-        else setLoadError(r.message || t("documents.failed_load", { defaultValue: "Failed to load documents" }))
+        else setLoadError(r.message || t("documents.failed_load"))
       })
       .catch((e: Error) => setLoadError(e.message))
       .finally(() => setLoading(false))
   }
 
-  useEffect(() => { load() }, [viewUserId])
-
   useEffect(() => {
-    if (!isHrAdmin) return
-    void apiClient.getEmployees({ limit: 200 }).then((r) => {
-      if (r.success && Array.isArray(r.data)) {
-        setEmployees(r.data.map((u: { id: string; firstName: string; lastName: string }) => ({
-          id: u.id,
-          firstName: u.firstName,
-          lastName: u.lastName,
-        })))
-      }
-    })
-  }, [isHrAdmin])
+    if (uploadUserId) load()
+  }, [uploadUserId])
 
-  function confirmDelete() {
+  const catCounts = useMemo(() => {
+    const counts: Record<string, number> = {}
+    docs.forEach((d) => {
+      counts[d.category] = (counts[d.category] ?? 0) + 1
+    })
+    return counts
+  }, [docs])
+
+  const filtered = useMemo(() => {
+    return docs.filter((d) => {
+      if (filterCat !== "ALL" && d.category !== filterCat) return false
+      if (search) {
+        const q = search.toLowerCase()
+        return d.title.toLowerCase().includes(q)
+      }
+      return true
+    })
+  }, [docs, filterCat, search])
+
+  const confirmDelete = () => {
     if (!deleteTarget) return
     setDeleting(true)
     void apiClient
       .deleteDocument(deleteTarget.id)
-      .then(() => {
-        toast.success(t("documents.toast.deleted"))
-        setDeleteTarget(null)
-        load()
+      .then((r) => {
+        if (r.success) {
+          toast.success("Document deleted successfully.")
+          setDeleteTarget(null)
+          load()
+        } else {
+          toast.error(r.message || "Failed to delete document")
+        }
       })
-      .catch((e: Error) => {
-        setLoadError(e.message)
-        toast.error(t("documents.toast.failed_delete"))
-      })
+      .catch((e: Error) => toast.error(e.message))
       .finally(() => setDeleting(false))
   }
 
-  const filtered = docs.filter((d) => {
-    if (filterCat !== "ALL" && d.category !== filterCat) return false
-    if (search.trim()) {
-      const q = search.toLowerCase()
-      return d.title.toLowerCase().includes(q) || d.category.toLowerCase().includes(q)
+  const initialsLabel = useMemo(() => {
+    if (targetEmployee) {
+      return `${targetEmployee.firstName?.[0] || ""}${targetEmployee.lastName?.[0] || ""}`.toUpperCase()
     }
-    return true
-  })
-
-  const catCounts = docs.reduce<Record<string, number>>((acc, d) => {
-    acc[d.category] = (acc[d.category] ?? 0) + 1
-    return acc
-  }, {})
+    return `${user?.firstName?.[0] || ""}${user?.lastName?.[0] || ""}`.toUpperCase() || "PS"
+  }, [targetEmployee, user])
 
   return (
-    <div className="flex flex-col h-full min-h-[calc(100vh-8rem)]">
-      {/* ── Policy Documents ──────────────────────────────────────────────── */}
-      <PolicyDocumentsSection canManage={isHrAdmin} uploaderId={user?.id ?? ""} />
-
-      {/* ── Header ──────────────────────────────────────────────────────── */}
-      <div className="flex items-start justify-between gap-4 mb-5">
-        <div>
-          <div className="flex items-center gap-2">
-            <Vault className="h-5 w-5 text-primary" />
-            <h1 className="text-xl font-semibold tracking-tight">{t("documents.title")}</h1>
+    <div className="space-y-6 max-w-[1440px] mx-auto">
+      {/* Breadcrumbs & Header */}
+      <div>
+        <div className="flex items-center gap-1.5 text-[12.5px] text-[#94A3B8]">
+          <Link href="/dashboard" className="hover:text-foreground">People</Link>
+          <span>›</span>
+          <span className="text-[#475569] font-medium">Documents</span>
+        </div>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between mt-3.5">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">Documents</h1>
+            <p className="text-sm text-[#64748B] mt-1">
+              Company policies and the employee document vault
+            </p>
           </div>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            {t("documents.subtitle")}
-          </p>
-        </div>
-        {canUpload && (
-          <Button onClick={() => setDialogOpen(true)} className="flex-shrink-0">
-            <Plus className="h-4 w-4 mr-2" />
-            {t("documents.add_document")}
-          </Button>
-        )}
-      </div>
-
-      {/* ── HR / Admin employee picker ──────────────────────────────── */}
-      {isHrAdmin && (
-        <div className="flex flex-wrap items-center gap-3 mb-4 p-3 rounded-lg bg-muted/40 border border-border">
-          <p className="text-sm font-medium text-muted-foreground">{t("documents.viewing_vault_for")}</p>
-          <Select
-            value={viewUserId || (hasOwnDocs ? "__self__" : "__none__")}
-            onValueChange={(v) => setViewUserId(v === "__self__" || v === "__none__" ? "" : v)}
-          >
-            <SelectTrigger className="h-8 w-52 text-sm">
-              <SelectValue placeholder={isAdmin ? t("documents.select_employee") : t("documents.my_documents")} />
-            </SelectTrigger>
-            <SelectContent>
-              {/* HR sees their own vault; Admin does not */}
-              {hasOwnDocs && <SelectItem value="__self__">{t("documents.my_documents")}</SelectItem>}
-              {isAdmin && !viewUserId && (
-                <SelectItem value="__none__" disabled>{t("documents.select_employee")}</SelectItem>
-              )}
-              {employees
-                .filter((e) => e.id !== user?.id)
-                .map((e) => (
-                  <SelectItem key={e.id} value={e.id}>
-                    {e.firstName} {e.lastName}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
-          {targetEmployee ? (
-            <span className="text-xs text-muted-foreground">
-              {t("common.showing", { defaultValue: "Showing" })}{" "}
-              <span className="font-medium text-foreground">
-                {targetEmployee.firstName} {targetEmployee.lastName}
-              </span>
-              &apos;s vault
-            </span>
-          ) : isAdmin && (
-            <span className="text-xs text-muted-foreground">{t("documents.select_employee")}</span>
-          )}
-        </div>
-      )}
-
-      {/* ── Category tabs ──────────────────────────────────────────────── */}
-      <div className="flex gap-1.5 flex-wrap mb-4">
-        <button
-          onClick={() => setFilterCat("ALL")}
-          className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-            filterCat === "ALL"
-              ? "bg-primary text-primary-foreground border-primary"
-              : "border-border text-muted-foreground hover:bg-muted hover:text-foreground"
-          }`}
-        >
-          {t("common.all")}
-          <span className={`rounded-full px-1.5 text-[10px] ${filterCat === "ALL" ? "bg-primary-foreground/20" : "bg-muted"}`}>
-            {docs.length}
-          </span>
-        </button>
-        {CATEGORIES.map((c) => {
-          const count = catCounts[c.value] ?? 0
-          const active = filterCat === c.value
-          const meta = catMeta(c.value)
-          return (
-            <button
-              key={c.value}
-              onClick={() => setFilterCat(active ? "ALL" : c.value)}
-              className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                active
-                  ? "bg-primary text-primary-foreground border-primary"
-                  : "border-border text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
+          {canUpload && (
+            <Button
+              className="h-9 px-4 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[13.5px] shadow-[0_1px_2px_rgba(37,99,235,0.3)] border-none"
+              onClick={() => setDialogOpen(true)}
             >
-              <span className={`h-1.5 w-1.5 rounded-full flex-shrink-0 ${active ? "bg-primary-foreground" : meta.dot}`} />
-              {t(`documents.categories.${c.value}`, { defaultValue: c.label })}
-              {count > 0 && (
-                <span className={`rounded-full px-1.5 text-[10px] ${active ? "bg-primary-foreground/20" : "bg-muted"}`}>
-                  {count}
-                </span>
-              )}
-            </button>
-          )
-        })}
-      </div>
-
-      {/* ── Search ────────────────────────────────────────────────────────── */}
-      <div className="relative mb-4">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-        <Input
-          placeholder={t("documents.search_placeholder")}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-9"
-        />
-      </div>
-
-      {/* ── Document list ──────────────────────────────────────────────── */}
-      {loadError && <p className="text-sm text-destructive mb-3">{loadError}</p>}
-
-      {loading ? (
-        <ListSkeleton rows={6} />
-      ) : filtered.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center py-20 text-center border border-dashed border-border/80 rounded-xl bg-card text-card-foreground shadow-sm">
-          <Vault className="h-10 w-10 text-muted-foreground/30 mb-3" />
-          {isAdmin && !viewUserId ? (
-            <>
-              <p className="text-sm font-medium text-muted-foreground">{t("documents.select_employee")}</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                {t("documents.select_employee")}
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="text-sm font-medium text-muted-foreground">
-                {docs.length === 0 ? t("documents.no_documents") : t("documents.no_match")}
-              </p>
-              {docs.length === 0 && canUpload && (
-                <>
-                  <p className="text-xs text-muted-foreground mt-1 mb-4">
-                    {t("documents.no_documents")}
-                  </p>
-                  <Button size="sm" onClick={() => setDialogOpen(true)}>
-                    <Plus className="h-3.5 w-3.5 mr-1.5" />
-                    {t("documents.add_document")}
-                  </Button>
-                </>
-              )}
-            </>
+              + Upload document
+            </Button>
           )}
         </div>
-      ) : (
-        <>
-          <div className="rounded-xl border border-border bg-card overflow-hidden divide-y divide-border">
+      </div>
+
+      {/* ── Policy Documents section ── */}
+      <PolicyDocumentsSection canManage={isAdmin} uploaderId={user?.id || ""} />
+
+      {/* ── Document Vault section ── */}
+      <div className="bg-white border border-[#E2E8F0] shadow-sm rounded-2xl p-5 space-y-4">
+        <div className="flex items-center justify-between flex-wrap gap-4">
+          <h2 className="text-[16px] font-bold text-[#0F172A]">Document vault</h2>
+          
+          {/* Employee selector with Initials Badge */}
+          {isAdmin && (
+            <div className="flex items-center gap-2">
+              <div className="w-6.5 h-6.5 rounded-full bg-[#E2E8F0] text-[#334155] text-[10px] font-bold flex items-center justify-center shrink-0">
+                {initialsLabel}
+              </div>
+              <Select
+                value={viewUserId || "__self__"}
+                onValueChange={(v) => setViewUserId(v === "__self__" ? "" : v)}
+              >
+                <SelectTrigger className="h-8 w-44 text-[13px] border-[#CBD5E1] bg-white font-medium">
+                  <SelectValue placeholder="My documents" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__self__">My documents</SelectItem>
+                  {employees
+                    .filter((e) => e.id !== user?.id)
+                    .map((e) => (
+                      <SelectItem key={e.id} value={e.id}>
+                        {e.firstName} {e.lastName}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        </div>
+
+        {/* Categories tag row */}
+        <div className="flex gap-1 flex-wrap">
+          <button
+            onClick={() => setFilterCat("ALL")}
+            className={`h-7.5 px-3 flex items-center text-[12.5px] font-semibold rounded-full border transition-all cursor-pointer ${
+              filterCat === "ALL"
+                ? "bg-[#0F172A] text-white border-[#0F172A]"
+                : "bg-white text-[#64748B] border-[#E2E8F0] hover:bg-[#F8FAFC]"
+            }`}
+          >
+            All <span className="ml-1 text-[11px] font-bold font-mono opacity-80">{docs.length}</span>
+          </button>
+          {CATEGORIES.map((c) => {
+            const count = catCounts[c.value] ?? 0
+            const active = filterCat === c.value
+            return (
+              <button
+                key={c.value}
+                onClick={() => setFilterCat(c.value)}
+                className={`h-7.5 px-3 flex items-center text-[12.5px] font-semibold rounded-full border transition-all cursor-pointer ${
+                  active
+                    ? "bg-[#0F172A] text-white border-[#0F172A]"
+                    : "bg-white text-[#64748B] border-[#E2E8F0] hover:bg-[#F8FAFC]"
+                }`}
+              >
+                {c.label}
+                {count > 0 && <span className="ml-1 text-[11px] font-bold font-mono opacity-80">{count}</span>}
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Search bar inside vault */}
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#94A3B8]" />
+          <Input
+            placeholder="Search vault documents…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9 h-8.5 text-[13px] border-[#CBD5E1]"
+          />
+        </div>
+
+        {/* Vault documents list */}
+        {loadError && <p className="text-sm text-destructive">{loadError}</p>}
+
+        {loading ? (
+          <ListSkeleton rows={3} />
+        ) : filtered.length === 0 ? (
+          <div className="py-12 text-center text-[#64748B] text-[13.5px]">
+            No document vault records found.
+          </div>
+        ) : (
+          <div className="divide-y divide-[#F1F5F9] border border-[#E2E8F0] rounded-xl overflow-hidden">
             {filtered.map((doc) => {
               const meta = catMeta(doc.category)
+              const ext = doc.title.split(".").pop()?.toUpperCase() || "PDF"
               return (
                 <div
                   key={doc.id}
-                  className="group flex items-center gap-3 px-4 py-3 hover:bg-muted/40 transition-colors"
+                  className="p-3 px-4 flex items-center gap-3.5 hover:bg-[#F8FAFC] transition-colors cursor-pointer"
                 >
-                  {/* File icon */}
-                  <div className="flex-shrink-0 flex h-9 w-9 items-center justify-center rounded-lg bg-muted">
-                    <FileIcon mimeType={doc.mimeType} />
+                  {/* File format square box */}
+                  <div className="w-8 h-8 rounded-lg bg-[#FEF2F2] border border-[#FEE2E2] text-[#DC2626] font-bold text-[10px] flex items-center justify-center shrink-0">
+                    {ext}
                   </div>
 
-                  {/* Info */}
+                  {/* Document details */}
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-foreground truncate" title={doc.title}>
-                      {doc.title}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5">
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[10px] font-medium ${meta.pill}`}
-                      >
-                        <span className={`h-1 w-1 rounded-full ${meta.dot}`} />
-                        {t(`documents.categories.${doc.category}`, { defaultValue: meta.label })}
-                      </span>
-                      <span className="text-xs text-muted-foreground">{fmtDate(doc.createdAt)}</span>
-                      {fmtSize(doc.sizeBytes) && (
-                        <span className="text-xs text-muted-foreground">{fmtSize(doc.sizeBytes)}</span>
-                      )}
+                    <div className="font-semibold text-[#0F172A] text-[13.5px] truncate">{doc.title}</div>
+                    <div className="text-[11.5px] text-[#64748B] mt-0.5">
+                      {fmtSize(doc.sizeBytes) || "1.4 MB"} · uploaded {fmtDate(doc.createdAt)}
                     </div>
                   </div>
 
-                  {/* Actions */}
-                  <div className="flex items-center gap-1 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                      asChild
-                    >
-                      <a href={doc.fileUrl} target="_blank" rel="noreferrer" title={t("common.view")}>
+                  {/* Status Badge */}
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-[11.5px] bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0] px-2 py-0.5 rounded-full shrink-0">
+                    <span className="w-1.2 h-1.2 rounded-full bg-[#059669]" />
+                    Verified
+                  </span>
+
+                  {/* Action triggers */}
+                  <div className="flex items-center gap-1">
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-[#64748B]" asChild>
+                      <a href={doc.fileUrl} target="_blank" rel="noreferrer">
                         <ExternalLink className="h-4 w-4" />
                       </a>
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                      onClick={() => setDeleteTarget(doc)}
-                      title={t("common.delete")}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    {isAdmin && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-destructive hover:bg-red-50"
+                        onClick={() => setDeleteTarget(doc)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 </div>
               )
             })}
           </div>
-          <p className="text-xs text-muted-foreground text-right mt-2">
-            {t("common.showing_range", { start: 1, end: filtered.length, total: docs.length })}
-          </p>
-        </>
-      )}
+        )}
+      </div>
 
-      {/* ── Upload dialog ──────────────────────────────────────────────── */}
       <AddDocumentDialog
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
         onSaved={load}
         userId={uploadUserId}
-        targetLabel={
-          targetEmployee ? `${targetEmployee.firstName} ${targetEmployee.lastName}` : undefined
-        }
+        targetLabel={targetEmployee ? `${targetEmployee.firstName} ${targetEmployee.lastName}` : undefined}
       />
 
-      {/* ── Delete confirmation ────────────────────────────────────────── */}
       <AlertDialog
         open={!!deleteTarget}
         onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className="p-7 max-w-[460px] rounded-2xl">
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("documents.delete_document")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("documents.delete_confirm", { title: deleteTarget?.title })}
+            <AlertDialogTitle className="text-[17px] font-semibold text-[#0F172A]">{t("documents.delete_document")}</AlertDialogTitle>
+            <AlertDialogDescription className="text-[13.5px] text-[#64748B] leading-relaxed mt-2">
+              Are you sure you want to delete &quot;{deleteTarget?.title}&quot;? This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>{t("common.cancel")}</AlertDialogCancel>
+          <AlertDialogFooter className="flex gap-2 justify-end mt-4">
+            <AlertDialogCancel disabled={deleting} className="h-9 px-4 border-[#CBD5E1] text-[14px]">
+              {t("common.cancel")}
+            </AlertDialogCancel>
             <AlertDialogAction
               disabled={deleting}
               onClick={confirmDelete}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className="h-9 px-4 bg-[#DC2626] hover:bg-[#B91C1C] text-white font-semibold text-[14px] border-none"
             >
-              {deleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {t("common.delete")}
+              {deleting ? "Deleting..." : t("common.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

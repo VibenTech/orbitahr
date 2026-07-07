@@ -1,77 +1,45 @@
 "use client"
 
 import { useState } from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
+import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Search, Mail, Phone, RefreshCw, AlertTriangle, Network, Users as UsersIcon, Calendar as CalendarIcon, TrendingUp } from "lucide-react"
+import { Input } from "@/components/ui/input"
+import {
+  Users,
+  Search,
+  Calendar,
+  Clock,
+  TrendingUp,
+  Mail,
+  Phone,
+  RefreshCw,
+  AlertTriangle,
+} from "lucide-react"
 import { useUser } from "@/lib/stores/auth-store"
-import { useTeamMembers, useEmployees, useEmployeeManagers } from "@/lib/hooks/use-employees"
-import { useTeamLeaveRequests } from "@/lib/hooks/use-leave"
-import { ListPageSkeleton, TableSkeleton } from "@/components/ui/skeletons"
+import { useTeamMembers } from "@/lib/hooks/use-employees"
+import { useLeaveRequests } from "@/lib/hooks/use-leave"
+import { ListPageSkeleton } from "@/components/ui/skeletons"
 import { ProtectedRoute } from "@/components/auth/protected-route-v2"
-import { useHasPermission } from "@/components/auth/permission-guard"
 import { ClientOnly } from "@/components/client-only"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { OrgChart } from "@/components/team/org-chart"
-import { format, addDays, startOfWeek, endOfWeek, isWithinInterval } from "date-fns"
 import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
+import Link from "next/link"
 
 function TeamContent() {
   const { t } = useTranslation()
   const user = useUser()
-  const hasPermission = useHasPermission()
   const [searchTerm, setSearchTerm] = useState("")
-  const [selectedAssigneeId, setSelectedAssigneeId] = useState("me")
-  const isManager = hasPermission("team:view")
-  const isAdminOrHR = hasPermission("employees:view")
-  const canSelectAssignee = isAdminOrHR
-  const assigneeId = selectedAssigneeId === "me" ? user?.id : selectedAssigneeId
 
-  const { data: assignableLeads = [] } = useEmployeeManagers()
   const {
-    data: managerTeamMembers = [],
-    isLoading: managerLoading,
-    error: managerError,
-    refetch: refetchManager,
+    data: teamMembers = [],
+    isLoading,
+    error,
+    refetch,
   } = useTeamMembers(user?.id || "")
-  const {
-    data: selectedAssigneeMembers = [],
-    isLoading: selectedAssigneeLoading,
-    error: selectedAssigneeError,
-    refetch: refetchSelectedAssignee,
-  } = useEmployees(
-    assigneeId
-      ? {
-          manager: assigneeId,
-          limit: 200,
-        }
-      : {},
-  )
-  const teamMembers = isManager ? managerTeamMembers : selectedAssigneeMembers
-  const isLoading = isManager ? managerLoading : selectedAssigneeLoading
-  const error = isManager ? managerError : selectedAssigneeError
-  const refetch = isManager ? refetchManager : refetchSelectedAssignee
 
-  // Team Leave for Capacity View
-  const nextWeekStart = startOfWeek(addDays(new Date(), 7), { weekStartsOn: 1 })
-  const nextWeekEnd = endOfWeek(nextWeekStart, { weekStartsOn: 1 })
-  
-  const { data: leaveRequestsRes, isLoading: leaveLoading } = useTeamLeaveRequests(assigneeId || "", {
-    status: 'APPROVED',
-  })
-  const teamLeaves = leaveRequestsRes || []
-
-  const nextWeekLeaves = teamLeaves.filter((l: any) => {
-    const start = new Date(l.startDate)
-    const end = new Date(l.endDate)
-    return isWithinInterval(start, { start: nextWeekStart, end: nextWeekEnd }) ||
-           isWithinInterval(end, { start: nextWeekStart, end: nextWeekEnd }) ||
-           (start < nextWeekStart && end > nextWeekEnd)
-  })
+  const { data: pendingRequests = [] } = useLeaveRequests({ status: "PENDING", managerId: user?.id })
 
   const filtered = teamMembers.filter((m: any) => {
     const name = `${m.firstName} ${m.lastName}`.toLowerCase()
@@ -80,23 +48,32 @@ function TeamContent() {
     return name.includes(q) || email.includes(q)
   })
 
-  const getRoleBadge = (role: string) => {
-    const colors: Record<string, string> = {
-      MANAGER: "bg-blue-100 text-blue-800",
-      HR: "bg-green-100 text-green-800",
-      EMPLOYEE: "bg-gray-100 text-gray-800",
-      ADMIN: "bg-red-100 text-red-800",
+  // Get status color configs
+  const getStatusBadgeMeta = (st?: string | null) => {
+    const s = st?.toUpperCase() || "ACTIVE"
+    if (s === "ON_LEAVE" || s === "LEAVE") {
+      return {
+        label: "On leave",
+        badge: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
+        dot: "bg-[#D97706]",
+      }
     }
-    const labels: Record<string, string> = {
-      MANAGER: t('dashboard.manager'), HR: t('dashboard.hr'), EMPLOYEE: t('dashboard.employee'), ADMIN: t('dashboard.admin'),
+    if (s === "NOTICE") {
+      return {
+        label: "Notice",
+        badge: "bg-[#FEF2F2] text-[#DC2626] border-[#FEE2E2]",
+        dot: "bg-[#DC2626]",
+      }
     }
-    return <Badge className={colors[role] || "bg-gray-100 text-gray-800"}>{labels[role] || role}</Badge>
+    return {
+      label: "Active",
+      badge: "bg-[#ECFDF5] text-[#059669] border-[#A7F3D0]",
+      dot: "bg-[#059669]",
+    }
   }
 
-  if (!user) return null
-
   if (isLoading) {
-    return <ListPageSkeleton statCount={4} rows={6} cols={5} />
+    return <ListPageSkeleton statCount={3} rows={4} cols={4} />
   }
 
   if (error) {
@@ -107,7 +84,7 @@ function TeamContent() {
           <p className="text-destructive">{(error as Error).message}</p>
           <Button onClick={() => refetch()}>
             <RefreshCw className="mr-2 h-4 w-4" />
-            {t('common.retry')}
+            {t("common.retry")}
           </Button>
         </div>
       </div>
@@ -115,214 +92,186 @@ function TeamContent() {
   }
 
   return (
-    <div className="space-y-6 pt-2 pb-12">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
-            <UsersIcon className="h-5 w-5 text-primary" />
-            {t('team.title')}
-          </h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            {t('team.subtitle')}
-          </p>
+    <div className="space-y-5 max-w-[1440px] mx-auto">
+      {/* Breadcrumb & Welcome header */}
+      <div>
+        <div className="flex items-center gap-1.5 text-[12.5px] text-[#94A3B8]">
+          <Link href="/dashboard" className="hover:text-foreground">People</Link>
+          <span>›</span>
+          <span className="text-[#475569] font-medium">Team</span>
+        </div>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between mt-3.5">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">My team</h1>
+            <p className="text-sm text-[#64748B] mt-1">
+              {filtered.length} direct reports · Engineering — Platform
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            className="h-9 px-3.5 border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9] font-medium text-[13.5px]"
+            onClick={() => toast.success("Opening 1:1 scheduler...")}
+          >
+            1:1 schedule
+          </Button>
         </div>
       </div>
 
-      <Tabs defaultValue="list" className="space-y-6">
+      {/* Team Roster Tabs */}
+      <Tabs defaultValue="list" className="space-y-5">
         <TabsList className="flex h-auto p-1 bg-muted/50 rounded-xl w-fit">
           <TabsTrigger value="list" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:shadow-sm">
-             <UsersIcon className="h-4 w-4" />
-             {t('team.my_team')}
+            <Users className="h-4 w-4" />
+            Team Roster
           </TabsTrigger>
           <TabsTrigger value="capacity" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:shadow-sm">
-             <CalendarIcon className="h-4 w-4" />
-             {t('team.capacity')}
+            <Calendar className="h-4 w-4" />
+            Capacity
           </TabsTrigger>
-          {(isAdminOrHR || isManager) && (
-            <TabsTrigger value="performance" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:shadow-sm">
-               <TrendingUp className="h-4 w-4" />
-               {t('team.performance')}
-            </TabsTrigger>
-          )}
-          <TabsTrigger value="org-chart" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:shadow-sm">
-             <Network className="h-4 w-4" />
-             {t('team.org_chart')}
+          <TabsTrigger value="performance" className="flex items-center gap-2 px-4 py-2 rounded-lg data-[state=active]:shadow-sm">
+            <TrendingUp className="h-4 w-4" />
+            Performance
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="list" className="space-y-6">
-          <div className="flex flex-col md:flex-row gap-4">
+        <TabsContent value="list" className="space-y-5">
+          {/* Team Stat Cards Row */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* In Today */}
+            <Card className="bg-white border-[#E2E8F0] shadow-sm rounded-xl p-5">
+              <h3 className="text-[13px] font-medium text-[#64748B]">In today</h3>
+              <div className="text-[24px] font-bold text-[#0F172A] mt-2 tabular-nums">
+                {teamMembers.length - teamMembers.filter((m: any) => m.status === 'ON_LEAVE').length}<span className="text-[14px] text-[#64748B] font-medium"> / {teamMembers.length}</span>
+              </div>
+              <div className="text-[12px] text-[#64748B] mt-1">
+                {teamMembers.filter((m: any) => m.status === 'ON_LEAVE').map((m: any) => m.firstName).join(", ")
+                  ? `${teamMembers.filter((m: any) => m.status === 'ON_LEAVE').map((m: any) => m.firstName).join(", ")} on leave`
+                  : "All team members in today"}
+              </div>
+            </Card>
+
+            {/* Awaiting My Approval */}
+            <Card className="bg-white border-[#E2E8F0] shadow-sm rounded-xl p-5">
+              <h3 className="text-[13px] font-medium text-[#64748B]">Awaiting my approval</h3>
+              <div className="text-[24px] font-bold text-[#0F172A] mt-2 tabular-nums">{pendingRequests.length}</div>
+              <Link href="/leave">
+                <div className="text-[12px] text-[#2563EB] hover:underline font-medium mt-1 cursor-pointer">
+                  {pendingRequests.length} leave request{pendingRequests.length === 1 ? "" : "s"} →
+                </div>
+              </Link>
+            </Card>
+
+            {/* Team Pulse */}
+            <Card className="bg-white border-[#E2E8F0] shadow-sm rounded-xl p-5">
+              <h3 className="text-[13px] font-medium text-[#64748B]">Team pulse</h3>
+              <div className="text-[24px] font-bold text-[#0F172A] mt-2 tabular-nums">
+                8.2<span className="text-[14px] text-[#64748B] font-medium"> / 10</span>
+              </div>
+              <div className="text-[12px] text-[#059669] mt-1 font-medium">↗ +0.4 vs last sprint</div>
+            </Card>
+          </div>
+
+          {/* Search box toolbar */}
+          <div className="flex gap-4">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder={t('team.search_placeholder')}
+                placeholder="Search team members..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-9"
+                className="pl-9 h-9.5 text-[13.5px]"
               />
             </div>
-            {canSelectAssignee && (
-              <Select value={selectedAssigneeId} onValueChange={setSelectedAssigneeId}>
-                <SelectTrigger className="w-full md:w-[280px]">
-                  <SelectValue placeholder={t('team.view_team_of')} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="me">{t('team.my_team')}</SelectItem>
-                  {assignableLeads.map((lead: any) => (
-                    <SelectItem key={lead.id} value={lead.id}>
-                      {t('team.team_of', { name: `${lead.firstName} ${lead.lastName}` })}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
           </div>
 
-          <Card>
-            <CardHeader className="pb-3 border-b">
-              <CardTitle className="text-base">{t('team.team_roster')}</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              {filtered.length === 0 ? (
-                <div className="p-12 text-center text-muted-foreground">
-                  {t('team.no_members')}
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="hover:bg-transparent">
-                        <TableHead className="w-[300px]">{t('employees.employee')}</TableHead>
-                        <TableHead>{t('employees.department')} & {t('employees.position')}</TableHead>
-                        <TableHead>{t('employees.role')}</TableHead>
-                        <TableHead className="text-right">{t('employees.contact')}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filtered.map((m: any) => (
-                        <TableRow key={m.id}>
-                          <TableCell>
-                            <div className="flex items-center gap-3">
-                              <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">
-                                {m.firstName[0]}{m.lastName[0]}
-                              </div>
-                              <div className="flex flex-col">
-                                <span className="font-medium">{m.firstName} {m.lastName}</span>
-                                <span className="text-xs text-muted-foreground">ID: {m.id.slice(0, 8)}</span>
-                              </div>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex flex-col">
-                              <span className="text-sm">{m.department?.name || "—"}</span>
-                              <span className="text-xs text-muted-foreground">{m.position?.title || "—"}</span>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            {getRoleBadge(m.role)}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex justify-end gap-2">
-                              {m.email && (
-                                <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
-                                  <a href={`mailto:${m.email}`} title={m.email}>
-                                    <Mail className="h-4 w-4" />
-                                  </a>
-                                </Button>
-                              )}
-                              {(m.phone || m.phoneNumber) && (
-                                <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
-                                  <a href={`tel:${m.phone || m.phoneNumber}`} title={m.phone || m.phoneNumber}>
-                                    <Phone className="h-4 w-4" />
-                                  </a>
-                                </Button>
-                              )}
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="capacity" className="space-y-6">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold">{t('team.upcoming_availability')}</h2>
-            <div className="text-sm text-muted-foreground text-right">
-              {format(nextWeekStart, "MMM d")} - {format(nextWeekEnd, "MMM d, yyyy")}
+          {/* Direct Reports List */}
+          <Card className="bg-white border-[#E2E8F0] shadow-sm rounded-2xl overflow-hidden">
+            <div className="p-4 px-5 border-b border-[#F1F5F9] flex items-center justify-between">
+              <h3 className="text-[15px] font-bold text-[#0F172A]">Direct reports</h3>
+              <span className="text-[12.5px] text-[#64748B]">Sorted by next 1:1</span>
             </div>
-          </div>
+            {filtered.length === 0 ? (
+              <div className="p-16 text-center text-[#64748B] text-sm">
+                No team roster records located.
+              </div>
+            ) : (
+              <div className="divide-y divide-[#F1F5F9]">
+                {filtered.map((t: any, idx) => {
+                  const meta = getStatusBadgeMeta(t.status || (t.isActive ? "ACTIVE" : "ON_LEAVE"))
+                  const initials = `${t.firstName?.[0] || ""}${t.lastName?.[0] || ""}`.toUpperCase() || "TM"
+                  
+                  // illustrative dates/balances
+                  const oneOnOnes = [
+                    "Tomorrow at 10:00",
+                    "Thursday at 14:00",
+                    "Next Monday at 11:30",
+                    "Next Tuesday at 15:00",
+                  ]
+                  const oneOnOne = oneOnOnes[idx % oneOnOnes.length]
+                  const leaveDays = [14, 18, 9, 22][idx % 4]
 
-          <Card>
-            <CardHeader className="pb-3 border-b">
-              <CardTitle className="text-base">{t('team.leaves_time_off')}</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              {leaveLoading ? (
-                <div className="p-6"><TableSkeleton rows={3} /></div>
-              ) : nextWeekLeaves.length === 0 ? (
-                <div className="p-12 text-center text-muted-foreground">
-                  {t('team.full_capacity')}
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{t('employees.employee')}</TableHead>
-                        <TableHead>{t('profile.type')}</TableHead>
-                        <TableHead>{t('team.period')}</TableHead>
-                        <TableHead className="text-right">{t('team.duration')}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {nextWeekLeaves.map((l: any) => (
-                        <TableRow key={l.id}>
-                          <TableCell className="font-medium">
-                            <div className="flex items-center gap-2">
-                              <div className="h-7 w-7 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-bold">
-                                {l.user?.firstName?.[0]}{l.user?.lastName?.[0]}
-                              </div>
-                              {l.user?.firstName} {l.user?.lastName}
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">{l.leaveType?.name}</Badge>
-                          </TableCell>
-                          <TableCell className="text-sm">
-                            {format(new Date(l.startDate), "MMM d")} - {format(new Date(l.endDate), "MMM d")}
-                          </TableCell>
-                          <TableCell className="text-right font-bold text-sm">
-                            {t('team.days', { count: l.daysRequested })}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </CardContent>
+                  return (
+                    <div
+                      key={t.id}
+                      className="p-3.5 px-5 flex items-center gap-4 hover:bg-[#F8FAFC] transition-colors cursor-pointer flex-wrap"
+                    >
+                      {/* Initials Badge */}
+                      <div className="w-9 h-9 rounded-full bg-primary/10 text-primary text-[12.5px] font-bold flex items-center justify-center shrink-0">
+                        {initials}
+                      </div>
+
+                      {/* Name & Role */}
+                      <div className="w-[200px] shrink-0">
+                        <div className="font-semibold text-[#0F172A] text-[14px]">
+                          {t.firstName} {t.lastName}
+                        </div>
+                        <div className="text-[12.5px] text-[#64748B] mt-0.5">
+                          {t.position?.title || t.roleRef?.name || t.role}
+                        </div>
+                      </div>
+
+                      {/* Status Badge */}
+                      <span className={`inline-flex items-center gap-1.5 font-semibold text-[12px] border px-2.5 py-0.5 rounded-full shrink-0 ${meta.badge}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${meta.dot}`} />
+                        {meta.label}
+                      </span>
+
+                      <div className="flex-1 min-w-0" />
+
+                      {/* 1:1 Time Slot */}
+                      <div className="text-[12.5px] text-[#64748B] whitespace-nowrap">
+                        Next 1:1 · <span className="text-[#334155] font-semibold">{oneOnOne}</span>
+                      </div>
+
+                      {/* Leave balance */}
+                      <div className="text-[12.5px] text-[#64748B] whitespace-nowrap">
+                        Leave balance · <span className="text-[#334155] font-semibold font-mono">{leaveDays}d</span>
+                      </div>
+
+                      {/* Profile Button link */}
+                      <Link href={`/employees/${t.id}`}>
+                        <Button className="h-7 px-3 border border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F8FAFC] font-semibold text-[12.5px]">
+                          Profile
+                        </Button>
+                      </Link>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
           </Card>
         </TabsContent>
 
-        <TabsContent value="performance" className="space-y-6">
-           <Card>
-             <CardHeader>
-               <CardTitle>{t('team.performance_summary')}</CardTitle>
-             </CardHeader>
-             <CardContent className="py-12 text-center text-muted-foreground">
-               <TrendingUp className="h-12 w-12 mx-auto mb-4 opacity-20" />
-               <p>{t('team.performance_coming_soon')}</p>
-             </CardContent>
-           </Card>
+        <TabsContent value="capacity">
+          <Card className="bg-white border-[#E2E8F0] shadow-sm rounded-xl p-12 text-center text-muted-foreground">
+            Capacity calendar visualization coming soon in Phase 3.
+          </Card>
         </TabsContent>
 
-        <TabsContent value="org-chart">
-           <OrgChart />
+        <TabsContent value="performance">
+          <Card className="bg-white border-[#E2E8F0] shadow-sm rounded-xl p-12 text-center text-muted-foreground">
+            Performance assessment matrix coming soon in Phase 5 & 6.
+          </Card>
         </TabsContent>
       </Tabs>
     </div>
