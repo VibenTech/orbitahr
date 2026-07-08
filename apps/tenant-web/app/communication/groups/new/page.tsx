@@ -169,7 +169,7 @@ export default function NewGroupPage() {
                     </Avatar>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-foreground truncate">{fullName}</p>
-                      {e.position && <p className="text-xs text-muted-foreground truncate">{e.position}</p>}
+                      {e.position?.title && <p className="text-xs text-muted-foreground truncate">{e.position.title}</p>}
                     </div>
                     <div className={`h-5 w-5 rounded-full border flex items-center justify-center flex-shrink-0 transition-all ${
                       isSelected ? "bg-primary border-primary" : "border-border"
