@@ -416,7 +416,7 @@ export function CreateTaskModal({
               {t("projects.page.cancel")}
             </Button>
             <Button onClick={() => void handleSubmit()} disabled={!title.trim() || isSubmitting}>
-              <Plus className="h-4 w-4 mr-1" /> {t("projects.page.create_project")}
+              <Plus className="h-4 w-4 mr-1" /> {t("projects.components.kanban.create_task", { defaultValue: "Create Task" })}
             </Button>
           </div>
         </div>

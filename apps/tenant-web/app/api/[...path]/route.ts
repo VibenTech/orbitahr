@@ -43,12 +43,14 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     if (token) upstreamHeaders.set('authorization', `Bearer ${token}`);
   }
 
+  // SSE / streaming endpoints are long-lived — never apply a hard timeout to them.
+  const isStream = segments.endsWith('/stream') || segments.includes('/stream/');
   const init: RequestInit = {
     method: req.method,
     headers: upstreamHeaders,
     redirect: 'manual',
     cache: 'no-store',
-    signal: AbortSignal.timeout(15_000),
+    ...(isStream ? {} : { signal: AbortSignal.timeout(15_000) }),
   };
   if (!['GET', 'HEAD'].includes(req.method)) {
     init.body = req.body;
