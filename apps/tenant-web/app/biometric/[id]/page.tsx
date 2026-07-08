@@ -188,7 +188,7 @@ function DeviceActions({ device, onRefresh }: { device: NonNullable<DeviceSettin
 
 function OverviewTab({ device }: { device: NonNullable<DeviceSettings["device"]> }) {
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
       {[
         { label: "Status", value: <StatusBadge status={device.status} /> },
         { label: "Last Seen", value: device.lastSeen ? formatTs(device.lastSeen) : "Never" },
@@ -199,10 +199,10 @@ function OverviewTab({ device }: { device: NonNullable<DeviceSettings["device"]>
         { label: "Model", value: device.model },
         { label: "Location", value: device.location ?? "—" },
       ].map(({ label, value }) => (
-        <Card key={label} className="p-3">
-          <p className="text-xs text-muted-foreground mb-1">{label}</p>
-          <p className="text-sm font-medium">{value}</p>
-        </Card>
+        <div key={label} className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-xs">
+          <p className="text-[12.5px] font-semibold text-[#64748B] mb-1">{label}</p>
+          <div className="text-[14.5px] font-bold text-[#0F172A] mt-1">{value}</div>
+        </div>
       ))}
     </div>
   )
@@ -252,12 +252,12 @@ function ConsoleTab({ deviceId }: { deviceId: string }) {
           Live — auto-refreshing every 10 s
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" onClick={() => setAutoScroll(p => !p)} className="gap-1 text-xs h-7">
-            {autoScroll ? <CheckCircle className="h-3 w-3 text-green-500" /> : <XCircle className="h-3 w-3" />}
+          <Button size="sm" variant="outline" onClick={() => setAutoScroll(p => !p)} className="h-8 px-3 border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9] font-medium text-[12.5px] gap-1.5 shadow-xs">
+            {autoScroll ? <CheckCircle className="h-3.5 w-3.5 text-green-600" /> : <XCircle className="h-3.5 w-3.5 text-[#64748B]" />}
             Auto-scroll
           </Button>
-          <Button size="sm" variant="outline" onClick={load} className="gap-1 text-xs h-7">
-            <RefreshCw className="h-3 w-3" />Refresh
+          <Button size="sm" variant="outline" onClick={load} className="h-8 px-3 border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9] font-medium text-[12.5px] gap-1.5 shadow-xs">
+            <RefreshCw className="h-3.5 w-3.5" />Refresh
           </Button>
         </div>
       </div>
@@ -335,68 +335,64 @@ function SettingsTab({ deviceId }: { deviceId: string }) {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Values to enter on the device */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Monitor className="h-4 w-4" />ZKTeco Device Configuration Values
-          </CardTitle>
-          <CardDescription>Enter these exact values in the device menu (ADMS / Push settings).</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="divide-y">
-            {fields.map(f => (
-              <div key={f.label} className="flex items-center justify-between py-2.5 gap-4">
-                <span className="text-sm text-muted-foreground w-52 shrink-0">{f.label}</span>
-                <span className={`text-sm font-medium flex items-center gap-1 ${f.muted ? "text-muted-foreground italic" : ""} ${f.mono ? "font-mono" : ""}`}>
-                  {f.value}
-                  {f.copy && <CopyButton text={f.value} />}
-                </span>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+      <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-xs">
+        <div className="border-b border-[#F1F5F9] pb-4 mb-4">
+          <h3 className="font-bold text-[14.5px] text-[#0F172A] flex items-center gap-2">
+            <Monitor className="h-4.5 w-4.5 text-[#2563EB]" />
+            ZKTeco Device Configuration Values
+          </h3>
+          <p className="text-[12px] text-[#64748B] mt-0.5">Enter these exact values in the device menu (ADMS / Push settings).</p>
+        </div>
+        <div className="divide-y divide-[#F1F5F9]">
+          {fields.map(f => (
+            <div key={f.label} className="flex items-center justify-between py-3 gap-4">
+              <span className="text-[13px] font-semibold text-[#475569] w-52 shrink-0">{f.label}</span>
+              <span className={`text-[13.5px] font-medium flex items-center gap-1 text-[#0F172A] ${f.muted ? "text-[#64748B] italic" : ""} ${f.mono ? "font-mono bg-[#F8FAFC] border px-1.5 py-0.5 rounded" : ""}`}>
+                {f.value}
+                {f.copy && <CopyButton text={f.value} />}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
 
       {/* Step-by-step guide */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base flex items-center gap-2">
-            <ChevronRight className="h-4 w-4" />Step-by-Step: ZKTeco SenseFace 2A Menu Navigation
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ol className="space-y-2">
-            {setupGuide.menuPath.map((step, i) => (
-              <li key={i} className="flex items-start gap-3">
-                <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-primary/10 text-primary text-xs font-medium shrink-0 mt-0.5">
-                  {i + 1}
-                </span>
-                <span className={`text-sm ${i === 0 ? "font-medium" : step.startsWith("→") ? "text-muted-foreground" : "font-medium text-blue-600 dark:text-blue-400"}`}>
-                  {step}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </CardContent>
-      </Card>
+      <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-xs">
+        <div className="border-b border-[#F1F5F9] pb-4 mb-4">
+          <h3 className="font-bold text-[14.5px] text-[#0F172A] flex items-center gap-2">
+            <ChevronRight className="h-4.5 w-4.5 text-[#2563EB]" />
+            Step-by-Step Menu Navigation
+          </h3>
+          <p className="text-[12px] text-[#64748B] mt-0.5">Follow these navigation steps on the device screen.</p>
+        </div>
+        <ol className="space-y-3">
+          {setupGuide.menuPath.map((step, i) => (
+            <li key={i} className="flex items-start gap-3">
+              <span className="inline-flex items-center justify-center h-5.5 w-5.5 rounded-full bg-[#EFF6FF] text-[#1D4ED8] text-[11px] font-bold shrink-0 mt-0.5">
+                {i + 1}
+              </span>
+              <span className={`text-[13px] ${i === 0 ? "font-semibold text-[#0F172A]" : step.startsWith("→") ? "text-[#64748B]" : "font-semibold text-[#2563EB]"}`}>
+                {step}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
 
-      {/* Notes */}
-      <Card className="border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm flex items-center gap-2 text-amber-700 dark:text-amber-400">
-            <AlertTriangle className="h-4 w-4" />Important Notes
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2">
+      {/* Notes alert banner */}
+      <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-5 flex gap-3.5 items-start">
+        <AlertTriangle className="h-5 w-5 text-[#D97706] shrink-0 mt-0.5" />
+        <div className="space-y-2">
+          <h4 className="font-bold text-[13.5px] text-[#7A3F0C]">Important Setup Notes</h4>
           {setupGuide.notes.map((note, i) => (
-            <p key={i} className="text-sm text-amber-800 dark:text-amber-300 flex gap-2">
-              <span className="shrink-0">•</span>{note}
+            <p key={i} className="text-[13px] leading-relaxed text-[#7A3F0C]">
+              • {note}
             </p>
           ))}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   )
 }
@@ -460,76 +456,79 @@ function CommandsTab({ deviceId }: { deviceId: string }) {
   return (
     <div className="space-y-5">
       {/* Send command */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">Send Command</CardTitle>
-          <CardDescription>Commands are queued and delivered on the device's next poll (every ~60 s).</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
+      <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-xs">
+        <div className="border-b border-[#F1F5F9] pb-4 mb-4">
+          <h3 className="font-bold text-[14.5px] text-[#0F172A]">Send Command</h3>
+          <p className="text-[12px] text-[#64748B] mt-0.5">Commands are queued and delivered on the device's next poll (every ~60 s).</p>
+        </div>
+        <div className="space-y-4">
           <Select value={selectedCmd} onValueChange={setSelectedCmd}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-9.5 text-[13px]"><SelectValue /></SelectTrigger>
             <SelectContent>
               {COMMANDS.map(c => (
                 <SelectItem key={c.value} value={c.value}>
-                  <div>
-                    <div className="font-medium">{c.label}</div>
-                    <div className="text-xs text-muted-foreground">{c.description}</div>
+                  <div className="py-0.5">
+                    <div className="font-semibold text-[13px] text-[#0F172A]">{c.label}</div>
+                    <div className="text-[11.5px] text-[#64748B] mt-0.5">{c.description}</div>
                   </div>
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
           <div className="flex items-center gap-2 flex-wrap">
-            <Button onClick={handleSend} disabled={sending} className="gap-2">
-              <Zap className="h-4 w-4" />{sending ? "Queuing…" : "Send Command"}
+            <Button onClick={handleSend} disabled={sending} className="h-9 px-4 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[13px] border-none shadow-xs">
+              <Zap className="h-4 w-4 mr-1.5" />{sending ? "Queuing…" : "Send Command"}
             </Button>
-            <Button variant="outline" onClick={handleReimport} disabled={reimporting} className="gap-2 text-sm">
-              <Database className="h-4 w-4" />{reimporting ? "Importing…" : "Re-import Enrolled Users"}
+            <Button variant="outline" onClick={handleReimport} disabled={reimporting} className="h-9 px-4 border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9] font-medium text-[13px] shadow-xs">
+              <Database className="h-4 w-4 mr-1.5" />{reimporting ? "Importing…" : "Re-import Enrolled Users"}
             </Button>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {/* Command history */}
-      <Card>
-        <CardHeader className="pb-2 flex-row items-center justify-between">
-          <CardTitle className="text-base">Command History</CardTitle>
-          <Button variant="ghost" size="sm" onClick={load} className="h-7 gap-1 text-xs">
-            <RefreshCw className="h-3 w-3" />Refresh
+      <div className="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden shadow-xs">
+        <div className="p-4 px-5 border-b border-[#F1F5F9] flex items-center justify-between gap-4 flex-wrap">
+          <div>
+            <h3 className="font-bold text-[14.5px] text-[#0F172A]">Command History</h3>
+            <p className="text-[12px] text-[#64748B] mt-0.5">Track executions and diagnostic results</p>
+          </div>
+          <Button variant="outline" size="sm" onClick={load} className="h-8 px-3 border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9] font-medium text-[12.5px] gap-1.5 shadow-xs">
+            <RefreshCw className="h-3.5 w-3.5" />Refresh
           </Button>
-        </CardHeader>
-        <CardContent>
+        </div>
+        <div className="p-5">
           {loading ? (
             <div className="space-y-2">{[1, 2, 3].map(i => <Skeleton key={i} className="h-10 rounded" />)}</div>
           ) : commands.length === 0 ? (
             <p className="text-sm text-muted-foreground py-4 text-center">No commands sent yet.</p>
           ) : (
-            <div className="divide-y">
+            <div className="divide-y divide-[#F1F5F9]">
               {commands.map(cmd => (
-                <div key={cmd.id} className="flex items-start gap-3 py-3">
-                  <div className="mt-0.5">{statusIcon(cmd.status)}</div>
+                <div key={cmd.id} className="flex items-start gap-3 py-3.5 first:pt-0 last:pb-0">
+                  <div className="mt-0.5 shrink-0">{statusIcon(cmd.status)}</div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium font-mono">{cmd.command}</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-sm font-semibold font-mono text-[#0F172A]">{cmd.command}</p>
+                    <p className="text-[12px] text-[#64748B] mt-0.5">
                       Queued {formatTs(cmd.createdAt)}
                       {cmd.sentAt && ` · Sent ${formatTs(cmd.sentAt)}`}
                       {cmd.ackAt && ` · Ack'd ${formatTs(cmd.ackAt)}`}
                     </p>
-                    {cmd.result && <p className="text-xs text-muted-foreground font-mono mt-0.5 truncate">{cmd.result}</p>}
+                    {cmd.result && <p className="text-[11.5px] text-[#64748B] font-mono mt-1 truncate bg-[#F8FAFC] border p-2 rounded">{cmd.result}</p>}
                   </div>
                   <Badge variant={
                     cmd.status === "ACKNOWLEDGED" ? "default" :
                       cmd.status === "FAILED" ? "destructive" :
                         cmd.status === "SENT" ? "secondary" : "outline"
-                  } className="shrink-0 text-xs">
+                  } className="shrink-0 text-xs font-semibold">
                     {cmd.status}
                   </Badge>
                 </div>
               ))}
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   )
 }
@@ -650,84 +649,81 @@ function DataLogTab({ deviceId, deviceTimezone = 5 }: { deviceId: string; device
   const today = new Date().toISOString().split("T")[0]!
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Filters */}
-      <Card>
-        <CardContent className="pt-4 pb-3">
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="space-y-1 flex-1 min-w-[130px]">
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">From</label>
-              <Input type="date" value={dateFrom} max={dateTo || today}
-                onChange={e => setDateFrom(e.target.value)} className="h-8 text-sm" />
-            </div>
-            <div className="space-y-1 flex-1 min-w-[130px]">
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">To</label>
-              <Input type="date" value={dateTo} min={dateFrom} max={today}
-                onChange={e => setDateTo(e.target.value)} className="h-8 text-sm" />
-            </div>
-            <div className="space-y-1 flex-1 min-w-[150px]">
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Punch Type</label>
-              <Select value={punchFilter} onValueChange={setPunchFilter}>
-                <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All types</SelectItem>
-                  {Object.entries(PUNCH_STATE_META).map(([k, v]) => (
-                    <SelectItem key={k} value={k}>{v.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex gap-2">
-              <Button size="sm" variant="outline" className="h-8 gap-1 text-xs"
-                onClick={() => { setDateFrom(""); setDateTo(""); setPunchFilter("all") }}>
-                Clear
-              </Button>
-              <Button size="sm" variant="outline" className="h-8 gap-1 text-xs"
-                onClick={() => load(page)} disabled={loading}>
-                <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />Refresh
-              </Button>
-            </div>
+      <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-xs">
+        <div className="flex flex-wrap items-end gap-3.5">
+          <div className="space-y-1.5 flex-1 min-w-[130px]">
+            <label className="text-[12px] font-semibold text-[#475569]">From</label>
+            <Input type="date" value={dateFrom} max={dateTo || today}
+              onChange={e => setDateFrom(e.target.value)} className="h-9.5 text-[13px] border-[#CBD5E1]" />
           </div>
-        </CardContent>
-      </Card>
+          <div className="space-y-1.5 flex-1 min-w-[130px]">
+            <label className="text-[12px] font-semibold text-[#475569]">To</label>
+            <Input type="date" value={dateTo} min={dateFrom} max={today}
+              onChange={e => setDateTo(e.target.value)} className="h-9.5 text-[13px] border-[#CBD5E1]" />
+          </div>
+          <div className="space-y-1.5 flex-1 min-w-[150px]">
+            <label className="text-[12px] font-semibold text-[#475569]">Punch Type</label>
+            <Select value={punchFilter} onValueChange={setPunchFilter}>
+              <SelectTrigger className="h-9.5 text-[13px]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All types</SelectItem>
+                {Object.entries(PUNCH_STATE_META).map(([k, v]) => (
+                  <SelectItem key={k} value={k}>{v.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" className="h-9.5 px-3.5 border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9] font-medium text-[13px] shadow-xs"
+              onClick={() => { setDateFrom(""); setDateTo(""); setPunchFilter("all") }}>
+              Clear
+            </Button>
+            <Button size="sm" variant="outline" className="h-9.5 px-3.5 border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9] font-medium text-[13px] gap-1.5 shadow-xs"
+              onClick={() => load(page)} disabled={loading}>
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />Refresh
+            </Button>
+          </div>
+        </div>
+      </div>
 
       {/* Summary strip */}
       {!loading && records.length > 0 && (
-        <div className="flex items-center gap-4 px-1 text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">{pagination.total} records</span>
+        <div className="flex items-center gap-4 px-1 text-xs text-muted-foreground flex-wrap">
+          <span className="font-semibold text-[#0F172A]">{pagination.total} records</span>
           {Object.entries(
             records.reduce((acc, r) => { acc[r.punchState] = (acc[r.punchState] ?? 0) + 1; return acc }, {} as Record<string, number>)
           ).map(([k, n]) => (
-            <span key={k} className="flex items-center gap-1">
-              <span className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium border ${PUNCH_STATE_META[k]?.cls ?? "bg-muted text-muted-foreground"}`}>
+            <span key={k} className="flex items-center gap-1.5">
+              <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] font-semibold border ${PUNCH_STATE_META[k]?.cls ?? "bg-muted text-muted-foreground"}`}>
                 {PUNCH_STATE_META[k]?.icon}{PUNCH_STATE_META[k]?.label ?? k}
               </span>
-              <span>{n}</span>
+              <span className="font-bold text-[#0F172A]">{n}</span>
             </span>
           ))}
         </div>
       )}
 
       {/* Table */}
-      <Card>
-        <CardHeader className="pb-2 flex-row items-center justify-between">
+      <div className="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden shadow-xs">
+        <div className="p-4 px-5 border-b border-[#F1F5F9] flex items-center justify-between gap-4 flex-wrap">
           <div>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Database className="h-4 w-4" />Biometric Data Log
-            </CardTitle>
-            <CardDescription className="text-xs mt-0.5">
-              Raw punch records received from this device
-            </CardDescription>
+            <h3 className="font-bold text-[14.5px] text-[#0F172A] flex items-center gap-2">
+              <Database className="h-4.5 w-4.5 text-[#2563EB]" />
+              Biometric Data Log
+            </h3>
+            <p className="text-[12px] text-[#64748B] mt-0.5">Raw punch records received from this device</p>
           </div>
-          <div className="text-xs text-muted-foreground">
+          <div className="text-[12px] text-[#64748B] font-semibold">
             Page {pagination.page} of {pagination.totalPages} · {pagination.total} total
           </div>
-        </CardHeader>
-        <CardContent className="p-0">
+        </div>
+        <div>
           {loading ? (
             <div className="space-y-0">
               {[...Array(5)].map((_, i) => (
-                <div key={i} className="flex items-center gap-3 px-4 py-3 border-b last:border-0">
+                <div key={i} className="flex items-center gap-3 px-5 py-4 border-b last:border-0">
                   <Skeleton className="h-8 w-8 rounded-full shrink-0" />
                   <div className="flex-1 space-y-1.5">
                     <Skeleton className="h-3.5 w-40 rounded" />
@@ -740,138 +736,111 @@ function DataLogTab({ deviceId, deviceTimezone = 5 }: { deviceId: string; device
             </div>
           ) : error ? (
             <div className="py-10 text-center space-y-2">
-              <XCircle className="h-8 w-8 mx-auto text-muted-foreground opacity-40" />
-              <p className="text-sm text-muted-foreground">{error}</p>
-              <Button variant="outline" size="sm" onClick={() => load(page)} className="gap-1 text-xs">
-                <RefreshCw className="h-3 w-3" />Retry
+              <XCircle className="h-8 w-8 mx-auto text-red-500 opacity-60" />
+              <p className="text-[13px] text-[#64748B]">{error}</p>
+              <Button variant="outline" size="sm" onClick={() => load(page)} className="h-8 px-3 border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9] font-medium text-[12.5px] gap-1.5">
+                <RefreshCw className="h-3.5 w-3.5" />Retry
               </Button>
             </div>
           ) : filteredRecords.length === 0 ? (
             <div className="py-12 text-center">
               <Database className="h-10 w-10 mx-auto mb-3 text-muted-foreground opacity-30" />
-              <p className="text-sm font-medium text-muted-foreground">No records found</p>
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-[13px] font-semibold text-[#64748B]">No records found</p>
+              <p className="text-[12px] text-[#94A3B8] mt-1">
                 {dateFrom || dateTo ? "Try adjusting the date range" : "Records will appear as the device pushes attendance data"}
               </p>
             </div>
           ) : (
-            <div className="divide-y">
-              {filteredRecords.map(rec => {
-                const punch = PUNCH_STATE_META[rec.punchState] ?? PUNCH_STATE_META["OTHER"]!
-                const verify = VERIFY_MODE_META[rec.verifyMode] ?? VERIFY_MODE_META["OTHER"]!
-                return (
-                  <div key={rec.id} className="flex items-center gap-3 px-4 py-3 hover:bg-muted/30 transition-colors">
-                    {/* Avatar / icon */}
-                    <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center shrink-0">
-                      {rec.user ? (
-                        <span className="text-xs font-bold text-foreground">
-                          {rec.user.firstName[0]}{rec.user.lastName[0]}
-                        </span>
-                      ) : rec.enrolledUser ? (
-                        <span className="text-xs font-bold text-foreground/60">
-                          {rec.enrolledUser.name.slice(0, 2).toUpperCase()}
-                        </span>
-                      ) : (
-                        <UserIcon className="h-4 w-4 text-muted-foreground" />
-                      )}
-                    </div>
-
-                    {/* Employee info */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-medium truncate">
-                          {rec.user
-                            ? `${rec.user.firstName} ${rec.user.lastName}`
-                            : rec.enrolledUser
-                              ? <span>{rec.enrolledUser.name} <span className="text-xs font-normal text-muted-foreground">(device only)</span></span>
-                              : <span className="text-muted-foreground italic">Unknown — PIN {rec.employeeCode}</span>
-                          }
-                        </span>
-                        {(rec.user || rec.enrolledUser) && (
-                          <span className="text-xs text-muted-foreground font-mono shrink-0">PIN {rec.employeeCode}</span>
-                        )}
-                        {/* Link status */}
-                        {rec.processed && rec.attendanceId ? (
-                          <span className="inline-flex items-center gap-0.5 text-[10px] text-green-600 dark:text-green-400">
-                            <Link2 className="h-2.5 w-2.5" />Linked
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[#F1F5F9] bg-[#F8FAFC] text-[11px] font-bold text-[#475569] uppercase tracking-wider">
+                    <th className="p-4 px-5">User</th>
+                    <th className="p-4">PIN</th>
+                    <th className="p-4">Punch type</th>
+                    <th className="p-4">Verify Mode</th>
+                    <th className="p-4">Linked Status</th>
+                    <th className="p-4 px-5">Timestamp</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredRecords.map(rec => {
+                    const punch = PUNCH_STATE_META[rec.punchState] ?? PUNCH_STATE_META["OTHER"]!
+                    const verify = VERIFY_MODE_META[rec.verifyMode] ?? VERIFY_MODE_META["OTHER"]!
+                    return (
+                      <tr key={rec.id} className="border-b border-[#F1F5F9] hover:bg-[#F8FAFC]">
+                        <td className="p-3.5 px-5">
+                          <div className="flex items-center gap-3">
+                            <div className="h-8.5 w-8.5 rounded-full bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center shrink-0 text-xs font-bold">
+                              {rec.user ? `${rec.user.firstName[0]}${rec.user.lastName[0]}` : rec.enrolledUser ? rec.enrolledUser.name.slice(0, 2).toUpperCase() : "EE"}
+                            </div>
+                            <div>
+                              <div className="font-bold text-[#0F172A] text-[13.5px]">
+                                {rec.user ? `${rec.user.firstName} ${rec.user.lastName}` : rec.enrolledUser ? rec.enrolledUser.name : "Unknown"}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="p-3.5 font-mono text-[13px] text-[#334155]">{rec.employeeCode}</td>
+                        <td className="p-3.5">
+                          <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold ${punch.cls}`}>
+                            {punch.icon}{punch.label}
                           </span>
-                        ) : rec.userId && !rec.attendanceId ? (
-                          <span className="inline-flex items-center gap-0.5 text-[10px] text-yellow-600 dark:text-yellow-400">
-                            <Clock className="h-2.5 w-2.5" />Pending
+                        </td>
+                        <td className="p-3.5">
+                          <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${verify.cls}`}>
+                            {verify.label}
                           </span>
-                        ) : !rec.userId ? (
-                          <span className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground">
-                            <Unlink className="h-2.5 w-2.5" />No match
-                          </span>
-                        ) : null}
-                      </div>
-                      {/* Date + time */}
-                      <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-2">
-                        <span className="font-medium text-foreground/70">
-                          {formatTzDate(rec.timestamp)}
-                        </span>
-                        <span className="font-mono font-semibold text-foreground">
-                          {formatTzTime(rec.timestamp)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Verify mode */}
-                    <span className={`hidden sm:inline-flex items-center rounded px-2 py-0.5 text-[10px] font-medium ${verify.cls}`}>
-                      {verify.label}
-                    </span>
-
-                    {/* Punch state */}
-                    <span className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium ${punch.cls}`}>
-                      {punch.icon}{punch.label}
-                    </span>
-
-                    {/* Linked attendance info */}
-                    {rec.attendance && (
-                      <div className="hidden lg:flex flex-col items-end text-[10px] text-muted-foreground font-mono shrink-0 w-28">
-                        {rec.attendance.checkIn && (
-                          <span className="text-green-600 dark:text-green-400">
-                            In {formatTzTime(rec.attendance.checkIn, false)}
-                          </span>
-                        )}
-                        {rec.attendance.checkOut && (
-                          <span className="text-blue-600 dark:text-blue-400">
-                            Out {formatTzTime(rec.attendance.checkOut, false)}
-                          </span>
-                        )}
-                        <Badge variant="outline" className="text-[9px] h-4 mt-0.5 px-1">
-                          {rec.attendance.status}
-                        </Badge>
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
+                        </td>
+                        <td className="p-3.5">
+                          {rec.processed && rec.attendanceId ? (
+                            <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-green-600">
+                              <Link2 className="h-3.5 w-3.5" />Linked
+                            </span>
+                          ) : rec.userId && !rec.attendanceId ? (
+                            <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-yellow-600">
+                              <Clock className="h-3.5 w-3.5" />Pending
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#64748B]">
+                              <Unlink className="h-3.5 w-3.5" />No match
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-3.5 px-5">
+                          <div className="text-[12.5px] text-[#334155] font-semibold">{formatTzDate(rec.timestamp)}</div>
+                          <div className="text-[11.5px] text-[#64748B] font-mono mt-0.5">{formatTzTime(rec.timestamp)}</div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
 
           {/* Pagination */}
           {pagination.totalPages > 1 && (
-            <div className="flex items-center justify-between px-4 py-3 border-t bg-muted/20">
+            <div className="flex items-center justify-between px-5 py-3 border-t bg-[#F8FAFC]">
               <Button
-                variant="outline" size="sm" className="h-7 gap-1 text-xs"
+                variant="outline" size="sm" className="h-8 px-3 border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9] font-medium text-[12.5px] gap-1 shadow-xs"
                 disabled={page <= 1 || loading}
                 onClick={() => { const p = page - 1; setPage(p); load(p) }}>
-                <ChevronLeft className="h-3 w-3" />Prev
+                <ChevronLeft className="h-3.5 w-3.5" />Prev
               </Button>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-[12px] text-[#64748B] font-semibold">
                 {((page - 1) * 20) + 1}–{Math.min(page * 20, pagination.total)} of {pagination.total}
               </span>
               <Button
-                variant="outline" size="sm" className="h-7 gap-1 text-xs"
+                variant="outline" size="sm" className="h-8 px-3 border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9] font-medium text-[12.5px] gap-1 shadow-xs"
                 disabled={page >= pagination.totalPages || loading}
                 onClick={() => { const p = page + 1; setPage(p); load(p) }}>
-                Next<ChevronRight className="h-3 w-3" />
+                Next<ChevronRight className="h-3.5 w-3.5" />
               </Button>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   )
 }
@@ -885,6 +854,7 @@ export default function BiometricDeviceDetailPage() {
 
   const [settings, setSettings] = useState<DeviceSettings | null>(null)
   const [loading, setLoading] = useState(true)
+  const [activeSubtab, setActiveSubtab] = useState<"overview" | "datalog" | "console" | "settings" | "enrolled" | "commands">("overview")
 
   const load = useCallback(async () => {
     const res = await apiClient.getDeviceSettings(deviceId)
@@ -957,55 +927,78 @@ export default function BiometricDeviceDetailPage() {
         <DeviceActions device={device} onRefresh={load} />
       </div>
 
-      {/* Tabs */}
-      <Tabs defaultValue="overview">
-        <div className="overflow-x-auto pb-1">
-          <TabsList className="w-max min-w-full sm:w-auto">
-            <TabsTrigger value="overview" className="gap-2">
-              <Monitor className="h-4 w-4" />Overview
-            </TabsTrigger>
-            <TabsTrigger value="datalog" className="gap-2">
-              <Database className="h-4 w-4" />Data Log
-            </TabsTrigger>
-            <TabsTrigger value="console" className="gap-2">
-              <Terminal className="h-4 w-4" />Console
-            </TabsTrigger>
-            <TabsTrigger value="settings" className="gap-2">
-              <Settings className="h-4 w-4" />Setup Guide
-            </TabsTrigger>
-            <TabsTrigger value="enrolled" className="gap-2">
-              <UserIcon className="h-4 w-4" />Enrolled Users
-            </TabsTrigger>
-            <TabsTrigger value="commands" className="gap-2">
-              <Zap className="h-4 w-4" />Commands
-            </TabsTrigger>
-          </TabsList>
-        </div>
+      {/* Subtabs Menu */}
+      <div className="border-b border-[#E2E8F0] flex gap-1 overflow-x-auto">
+        <button
+          onClick={() => setActiveSubtab("overview")}
+          className={`h-10 px-4 text-[13.5px] font-semibold border-b-2 transition-all outline-none cursor-pointer flex items-center gap-2 ${
+            activeSubtab === "overview"
+              ? "border-[#2563EB] text-[#2563EB]"
+              : "border-transparent text-[#64748B] hover:text-[#0F172A]"
+          }`}
+        >
+          <Monitor className="h-4 w-4" />Overview
+        </button>
+        <button
+          onClick={() => setActiveSubtab("datalog")}
+          className={`h-10 px-4 text-[13.5px] font-semibold border-b-2 transition-all outline-none cursor-pointer flex items-center gap-2 ${
+            activeSubtab === "datalog"
+              ? "border-[#2563EB] text-[#2563EB]"
+              : "border-transparent text-[#64748B] hover:text-[#0F172A]"
+          }`}
+        >
+          <Database className="h-4 w-4" />Data Log
+        </button>
+        <button
+          onClick={() => setActiveSubtab("console")}
+          className={`h-10 px-4 text-[13.5px] font-semibold border-b-2 transition-all outline-none cursor-pointer flex items-center gap-2 ${
+            activeSubtab === "console"
+              ? "border-[#2563EB] text-[#2563EB]"
+              : "border-transparent text-[#64748B] hover:text-[#0F172A]"
+          }`}
+        >
+          <Terminal className="h-4 w-4" />Console
+        </button>
+        <button
+          onClick={() => setActiveSubtab("settings")}
+          className={`h-10 px-4 text-[13.5px] font-semibold border-b-2 transition-all outline-none cursor-pointer flex items-center gap-2 ${
+            activeSubtab === "settings"
+              ? "border-[#2563EB] text-[#2563EB]"
+              : "border-transparent text-[#64748B] hover:text-[#0F172A]"
+          }`}
+        >
+          <Settings className="h-4 w-4" />Setup Guide
+        </button>
+        <button
+          onClick={() => setActiveSubtab("enrolled")}
+          className={`h-10 px-4 text-[13.5px] font-semibold border-b-2 transition-all outline-none cursor-pointer flex items-center gap-2 ${
+            activeSubtab === "enrolled"
+              ? "border-[#2563EB] text-[#2563EB]"
+              : "border-transparent text-[#64748B] hover:text-[#0F172A]"
+          }`}
+        >
+          <UserIcon className="h-4 w-4" />Enrolled Users
+        </button>
+        <button
+          onClick={() => setActiveSubtab("commands")}
+          className={`h-10 px-4 text-[13.5px] font-semibold border-b-2 transition-all outline-none cursor-pointer flex items-center gap-2 ${
+            activeSubtab === "commands"
+              ? "border-[#2563EB] text-[#2563EB]"
+              : "border-transparent text-[#64748B] hover:text-[#0F172A]"
+          }`}
+        >
+          <Zap className="h-4 w-4" />Commands
+        </button>
+      </div>
 
-        <TabsContent value="overview" className="mt-4">
-          <OverviewTab device={device} />
-        </TabsContent>
-
-        <TabsContent value="datalog" className="mt-4">
-          <DataLogTab deviceId={deviceId} deviceTimezone={device.timezone} />
-        </TabsContent>
-
-        <TabsContent value="console" className="mt-4">
-          <ConsoleTab deviceId={deviceId} />
-        </TabsContent>
-
-        <TabsContent value="settings" className="mt-4">
-          <SettingsTab deviceId={deviceId} />
-        </TabsContent>
-
-        <TabsContent value="enrolled" className="mt-4">
-          <EnrolledUsersTab deviceId={deviceId} />
-        </TabsContent>
-
-        <TabsContent value="commands" className="mt-4">
-          <CommandsTab deviceId={deviceId} />
-        </TabsContent>
-      </Tabs>
+      <div className="mt-4">
+        {activeSubtab === "overview" && <OverviewTab device={device} />}
+        {activeSubtab === "datalog" && <DataLogTab deviceId={deviceId} deviceTimezone={device.timezone} />}
+        {activeSubtab === "console" && <ConsoleTab deviceId={deviceId} />}
+        {activeSubtab === "settings" && <SettingsTab deviceId={deviceId} />}
+        {activeSubtab === "enrolled" && <EnrolledUsersTab deviceId={deviceId} />}
+        {activeSubtab === "commands" && <CommandsTab deviceId={deviceId} />}
+      </div>
     </div>
   )
 }
@@ -1096,26 +1089,27 @@ function EnrolledUsersTab({ deviceId }: { deviceId: string }) {
   const uniqueEmployees = Array.from(new Map(allEmployeesForSelect.map(e => [e.id, e])).values())
 
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardHeader className="pb-3 flex-row items-center justify-between">
+    <div className="space-y-5">
+      <div className="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden shadow-xs">
+        <div className="p-4 px-5 border-b border-[#F1F5F9] flex items-center justify-between gap-4 flex-wrap">
           <div>
-            <CardTitle className="text-base flex items-center gap-2">
-              <UserIcon className="h-4 w-4" />Device Enrolled Users
-            </CardTitle>
-            <CardDescription className="text-xs mt-0.5">
+            <h3 className="font-bold text-[14.5px] text-[#0F172A] flex items-center gap-2">
+              <UserIcon className="h-4.5 w-4.5 text-[#2563EB]" />
+              Device Enrolled Users
+            </h3>
+            <p className="text-[12px] text-[#64748B] mt-0.5">
               Users stored on the device. Link each PIN to an HRMS employee to track attendance.
-            </CardDescription>
+            </p>
           </div>
-          <Button variant="outline" size="sm" onClick={load} disabled={loading} className="gap-1 text-xs h-8">
-            <RefreshCw className={`h-3 w-3 ${loading ? 'animate-spin' : ''}`} />Refresh
+          <Button variant="outline" size="sm" onClick={load} disabled={loading} className="h-8 px-3 border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9] font-medium text-[12.5px] gap-1.5 shadow-xs">
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />Refresh
           </Button>
-        </CardHeader>
-        <CardContent className="p-0">
+        </div>
+        <div className="p-5">
           {loading ? (
-            <div className="divide-y">
+            <div className="divide-y divide-[#F1F5F9]">
               {[...Array(3)].map((_, i) => (
-                <div key={i} className="flex items-center gap-3 px-4 py-4">
+                <div key={i} className="flex items-center gap-3 py-4 first:pt-0 last:pb-0">
                   <Skeleton className="h-9 w-9 rounded-full shrink-0" />
                   <div className="flex-1 space-y-1.5">
                     <Skeleton className="h-3.5 w-32 rounded" />
@@ -1127,109 +1121,111 @@ function EnrolledUsersTab({ deviceId }: { deviceId: string }) {
             </div>
           ) : error ? (
             <div className="py-10 text-center space-y-2">
-              <XCircle className="h-8 w-8 mx-auto text-muted-foreground opacity-40" />
-              <p className="text-sm text-muted-foreground">{error}</p>
-              <Button variant="outline" size="sm" onClick={load} className="gap-1 text-xs">
-                <RefreshCw className="h-3 w-3" />Retry
+              <XCircle className="h-8 w-8 mx-auto text-red-500 opacity-60" />
+              <p className="text-[13px] text-[#64748B]">{error}</p>
+              <Button variant="outline" size="sm" onClick={load} className="h-8 px-3 border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9] font-medium text-[12.5px] gap-1.5">
+                <RefreshCw className="h-3.5 w-3.5" />Retry
               </Button>
             </div>
           ) : users.length === 0 ? (
             <div className="py-12 text-center">
               <UserIcon className="h-10 w-10 mx-auto mb-3 text-muted-foreground opacity-30" />
-              <p className="text-sm font-medium text-muted-foreground">No enrolled users found</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                Edit a user on the device or click <span className="font-medium">Re-import Enrolled Users</span> in the Console tab.
+              <p className="text-[13.5px] font-semibold text-[#64748B]">No enrolled users found</p>
+              <p className="text-[12px] text-[#94A3B8] mt-1">
+                Edit a user on the device or click <span className="font-semibold text-[#2563EB]">Re-import Enrolled Users</span> in the Commands tab.
               </p>
             </div>
           ) : (
-            <div className="divide-y">
+            <div className="divide-y divide-[#F1F5F9]">
               {users.map(u => (
-                <div key={u.id} className="px-4 py-3 flex items-start gap-3 hover:bg-muted/30 transition-colors">
+                <div key={u.id} className="py-3.5 first:pt-0 last:pb-0 flex items-start justify-between gap-3 hover:bg-[#F8FAFC] px-3 -mx-3 rounded-lg transition-colors">
                   {/* Avatar */}
-                  <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center shrink-0 text-xs font-bold text-foreground/70">
-                    {u.linkedUser
-                      ? `${u.linkedUser.firstName[0]}${u.linkedUser.lastName[0]}`
-                      : u.pin}
-                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="h-9 w-9 rounded-full bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center shrink-0 text-xs font-bold">
+                      {u.linkedUser
+                        ? `${u.linkedUser.firstName[0]}${u.linkedUser.lastName[0]}`
+                        : u.pin.slice(0, 2).toUpperCase()}
+                    </div>
 
-                  {/* PIN + device name + linked employee */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded text-muted-foreground">
-                        PIN {u.pin}
-                      </span>
-                      {u.name && u.name !== `PIN ${u.pin}` && (
-                        <span className="text-xs text-muted-foreground italic">{u.name}</span>
+                    {/* PIN + device name + linked employee */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[11.5px] font-mono font-semibold bg-[#F1F5F9] text-[#475569] px-2 py-0.5 rounded border">
+                          PIN {u.pin}
+                        </span>
+                        {u.name && u.name !== `PIN ${u.pin}` && (
+                          <span className="text-[12.5px] text-[#64748B] italic">{u.name}</span>
+                        )}
+                        {u.linkedUser ? (
+                          <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-green-600">
+                            <Link2 className="h-3 w-3" />Linked
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#64748B]">
+                            <Unlink className="h-3 w-3" />Not linked
+                          </span>
+                        )}
+                      </div>
+                      {u.linkedUser && (
+                        <p className="text-[13.5px] font-bold text-[#0F172A] mt-1.5">
+                          {u.linkedUser.firstName} {u.linkedUser.lastName}
+                          <span className="text-[11.5px] text-[#64748B] font-normal ml-2">{u.linkedUser.email}</span>
+                        </p>
                       )}
-                      {u.linkedUser ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-green-600 dark:text-green-400">
-                          <Link2 className="h-3 w-3" />Linked
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                          <Unlink className="h-3 w-3" />Not linked
-                        </span>
+                      {u.linkedUser?.department && (
+                        <p className="text-[12px] text-[#64748B] mt-0.5">{u.linkedUser.department.name}</p>
+                      )}
+
+                      {/* Inline link selector */}
+                      {linkingPin === u.pin && !u.linkedUser && (
+                        <div className="mt-3 flex items-center gap-2 flex-wrap">
+                          <Select
+                            value={selectedEmployee[u.pin] ?? ''}
+                            onValueChange={v => setSelectedEmployee(prev => ({ ...prev, [u.pin]: v }))}
+                          >
+                            <SelectTrigger className="h-8.5 text-[12.5px] w-64">
+                              <SelectValue placeholder="Select employee…" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {uniqueEmployees.filter(e => !e.biometricId || e.biometricId === u.pin).map(e => (
+                                <SelectItem key={e.id} value={e.id}>
+                                  <div className="flex flex-col py-0.5">
+                                    <span className="font-semibold text-[13px] text-[#0F172A]">{e.firstName} {e.lastName}</span>
+                                    <span className="text-[11.5px] text-[#64748B] mt-0.5">{e.email}{e.department ? ` · ${e.department.name}` : ''}</span>
+                                  </div>
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <Button size="sm" className="h-8.5 px-3 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[12.5px] gap-1 shadow-xs border-none"
+                            disabled={!selectedEmployee[u.pin] || saving === u.pin}
+                            onClick={() => handleLink(u.pin)}>
+                            {saving === u.pin ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
+                            {saving === u.pin ? 'Linking…' : 'Confirm Link'}
+                          </Button>
+                          <Button size="sm" variant="ghost" className="h-8.5 px-3 text-[#64748B] hover:text-[#0F172A] font-semibold text-[12.5px]"
+                            onClick={() => setLinkingPin(null)}>
+                            Cancel
+                          </Button>
+                        </div>
                       )}
                     </div>
-                    {u.linkedUser && (
-                      <p className="text-sm font-medium mt-0.5">
-                        {u.linkedUser.firstName} {u.linkedUser.lastName}
-                        <span className="text-xs text-muted-foreground font-normal ml-2">{u.linkedUser.email}</span>
-                      </p>
-                    )}
-                    {u.linkedUser?.department && (
-                      <p className="text-xs text-muted-foreground mt-0.5">{u.linkedUser.department.name}</p>
-                    )}
-
-                    {/* Inline link selector */}
-                    {linkingPin === u.pin && !u.linkedUser && (
-                      <div className="mt-2 flex items-center gap-2 flex-wrap">
-                        <Select
-                          value={selectedEmployee[u.pin] ?? ''}
-                          onValueChange={v => setSelectedEmployee(prev => ({ ...prev, [u.pin]: v }))}
-                        >
-                          <SelectTrigger className="h-8 text-xs w-64">
-                            <SelectValue placeholder="Select employee…" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {uniqueEmployees.filter(e => !e.biometricId || e.biometricId === u.pin).map(e => (
-                              <SelectItem key={e.id} value={e.id}>
-                                <div className="flex flex-col">
-                                  <span className="font-medium">{e.firstName} {e.lastName}</span>
-                                  <span className="text-xs text-muted-foreground">{e.email}{e.department ? ` · ${e.department.name}` : ''}</span>
-                                </div>
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <Button size="sm" className="h-8 text-xs gap-1"
-                          disabled={!selectedEmployee[u.pin] || saving === u.pin}
-                          onClick={() => handleLink(u.pin)}>
-                          {saving === u.pin ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Link2 className="h-3 w-3" />}
-                          {saving === u.pin ? 'Linking…' : 'Confirm Link'}
-                        </Button>
-                        <Button size="sm" variant="ghost" className="h-8 text-xs"
-                          onClick={() => setLinkingPin(null)}>
-                          Cancel
-                        </Button>
-                      </div>
-                    )}
                   </div>
 
                   {/* Action button */}
-                  <div className="shrink-0">
+                  <div className="shrink-0 self-center">
                     {u.linkedUser ? (
-                      <Button size="sm" variant="outline" className="h-8 text-xs gap-1 text-red-600 border-red-200 hover:bg-red-50 dark:border-red-800 dark:hover:bg-red-950"
+                      <Button size="sm" variant="outline" className="h-8.5 px-3 border-red-200 bg-white text-red-600 hover:bg-red-50 font-semibold text-[12.5px] gap-1 shadow-xs"
                         disabled={saving === u.pin}
                         onClick={() => handleUnlink(u.linkedUser!.id, u.pin)}>
-                        {saving === u.pin ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Unlink className="h-3 w-3" />}
+                        {saving === u.pin ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Unlink className="h-3.5 w-3.5" />}
                         Unlink
                       </Button>
                     ) : (
-                      <Button size="sm" variant="outline" className="h-8 text-xs gap-1"
+                      <Button size="sm" variant="outline" className="h-8.5 px-3 border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9] font-semibold text-[12.5px] gap-1 shadow-xs"
                         onClick={() => { setLinkingPin(linkingPin === u.pin ? null : u.pin) }}>
-                        <Link2 className="h-3 w-3" />
-                        {linkingPin === u.pin ? 'Cancel' : 'Link'}
+                        <Link2 className="h-3.5 w-3.5" />
+                        {linkingPin === u.pin ? 'Cancel' : 'Link employee'}
                       </Button>
                     )}
                   </div>
@@ -1237,8 +1233,8 @@ function EnrolledUsersTab({ deviceId }: { deviceId: string }) {
               ))}
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   )
 }

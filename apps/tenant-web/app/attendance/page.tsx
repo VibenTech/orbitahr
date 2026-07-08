@@ -45,6 +45,14 @@ import {
 import { toast } from "sonner"
 import Link from "next/link"
 
+function weekRangeIsoMonday(reference: Date): string {
+  const d = new Date(reference)
+  const day = d.getDay()
+  const diff = day === 0 ? -6 : 1 - day
+  d.setDate(d.getDate() + diff)
+  return d.toISOString().slice(0, 10)
+}
+
 function AttendanceContent() {
   const { t } = useTranslation()
   const [activeTab, setActiveTab] = useState<"overview" | "all" | "analytics" | "approvals" | "reports">("overview")
@@ -103,15 +111,68 @@ function AttendanceContent() {
     })
   }, [records, searchTerm, deptFilter, statusFilter])
 
+  const [weekStart] = useState(() => weekRangeIsoMonday(new Date()))
+
   // Computed live stats
   const stats = useMemo(() => {
-    const present = records.filter((r: any) => r.status === "PRESENT").length
+    const data = statsPayload?.data || statsPayload || {}
+    const total = data.totalEmployees ?? records.length
+    const present = data.presentToday ?? records.filter((r: any) => r.status === "PRESENT").length
+    const late = data.lateToday ?? records.filter((r: any) => r.status === "LATE").length
+    const absent = data.absentToday ?? records.filter((r: any) => r.status === "ABSENT").length
     const remote = records.filter((r: any) => r.isRemote || r.status === "REMOTE").length
-    const late = records.filter((r: any) => r.isLate || r.status === "LATE").length
-    const absent = records.filter((r: any) => r.status === "ABSENT").length
-    const total = present + remote + late + absent
     return { present, remote, late, absent, total }
-  }, [records])
+  }, [records, statsPayload])
+
+  // Weekly dynamic chart points
+  const chartPoints = useMemo(() => {
+    const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    const monday = new Date(weekStart + "T00:00:00")
+    
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(monday)
+      d.setDate(monday.getDate() + i)
+      const dateStr = d.toISOString().slice(0, 10)
+      
+      const dayRecords = records.filter((r: any) => {
+        const rDate = typeof r.date === "string" ? r.date.slice(0, 10) : new Date(r.date).toISOString().slice(0, 10)
+        return rDate === dateStr
+      })
+      
+      const present = dayRecords.filter((r: any) => r.status === "PRESENT" || r.status === "LATE").length
+      const remote = dayRecords.filter((r: any) => r.isRemote || r.status === "REMOTE").length
+      
+      return { label: days[i], present, remote }
+    })
+  }, [records, weekStart])
+
+  const maxVal = useMemo(() => {
+    const vals = chartPoints.map(p => Math.max(p.present, p.remote))
+    return Math.max(10, ...vals)
+  }, [chartPoints])
+
+  const presentPath = useMemo(() => {
+    return chartPoints.map((p, idx) => {
+      const x = 40 + idx * 84
+      const y = 160 - (p.present / maxVal) * 120
+      return `${idx === 0 ? "M" : "L"} ${x} ${y}`
+    }).join(" ")
+  }, [chartPoints, maxVal])
+
+  const remotePath = useMemo(() => {
+    return chartPoints.map((p, idx) => {
+      const x = 40 + idx * 84
+      const y = 160 - (p.remote / maxVal) * 120
+      return `${idx === 0 ? "M" : "L"} ${x} ${y}`
+    }).join(" ")
+  }, [chartPoints, maxVal])
+
+  const fillPath = useMemo(() => {
+    if (chartPoints.length === 0) return ""
+    const startX = 40
+    const endX = 40 + (chartPoints.length - 1) * 84
+    return `${presentPath} L ${endX} 160 L ${startX} 160 Z`
+  }, [presentPath, chartPoints])
 
   // Approvals list (Needs review: late or missing check-out)
   const approvalRecords = useMemo(() => {
@@ -337,12 +398,12 @@ function AttendanceContent() {
                   <line x1="36" y1="40" x2="548" y2="40" stroke="#F1F5F9" strokeWidth="1" />
                   <line x1="36" y1="85" x2="548" y2="85" stroke="#F1F5F9" strokeWidth="1" />
                   <line x1="36" y1="130" x2="548" y2="130" stroke="#F1F5F9" strokeWidth="1" />
-                  <text x="30" y="44" fontSize="10" fill="#94A3B8" textAnchor="end">240</text>
-                  <text x="30" y="89" fontSize="10" fill="#94A3B8" textAnchor="end">160</text>
-                  <text x="30" y="134" fontSize="10" fill="#94A3B8" textAnchor="end">80</text>
-                  <path d="M40 70 C90 66,130 60,180 58 C230 56,270 64,320 60 C370 56,410 50,460 48 C495 47,525 50,545 52 L545 160 L40 160 Z" fill="url(#ga)" />
-                  <path d="M40 70 C90 66,130 60,180 58 C230 56,270 64,320 60 C370 56,410 50,460 48 C495 47,525 50,545 52" fill="none" stroke="#2563EB" strokeWidth="2.2" strokeLinecap="round" />
-                  <path d="M40 140 C90 138,130 134,180 136 C230 138,270 132,320 134 C370 136,410 130,460 132 C495 133,525 131,545 130" fill="none" stroke="#34D399" strokeWidth="2.2" strokeLinecap="round" />
+                  <text x="30" y="44" fontSize="10" fill="#94A3B8" textAnchor="end">{maxVal}</text>
+                  <text x="30" y="89" fontSize="10" fill="#94A3B8" textAnchor="end">{Math.round(maxVal * 2 / 3)}</text>
+                  <text x="30" y="134" fontSize="10" fill="#94A3B8" textAnchor="end">{Math.round(maxVal / 3)}</text>
+                  <path d={fillPath} fill="url(#ga)" />
+                  <path d={presentPath} fill="none" stroke="#2563EB" strokeWidth="2.2" strokeLinecap="round" />
+                  <path d={remotePath} fill="none" stroke="#34D399" strokeWidth="2.2" strokeLinecap="round" />
                   <text x="40" y="180" fontSize="10.5" fill="#94A3B8">Mon</text>
                   <text x="124" y="180" fontSize="10.5" fill="#94A3B8">Tue</text>
                   <text x="208" y="180" fontSize="10.5" fill="#94A3B8">Wed</text>
@@ -522,9 +583,9 @@ function AttendanceContent() {
               <line x1="36" y1="40" x2="548" y2="40" stroke="#F1F5F9" strokeWidth="1" />
               <line x1="36" y1="85" x2="548" y2="85" stroke="#F1F5F9" strokeWidth="1" />
               <line x1="36" y1="130" x2="548" y2="130" stroke="#F1F5F9" strokeWidth="1" />
-              <path d="M40 70 C90 66,130 60,180 58 C230 56,270 64,320 60 C370 56,410 50,460 48 C495 47,525 50,545 52 L545 160 L40 160 Z" fill="url(#ga2)" />
-              <path d="M40 70 C90 66,130 60,180 58 C230 56,270 64,320 60 C370 56,410 50,460 48 C495 47,525 50,545 52" fill="none" stroke="#2563EB" strokeWidth="2.2" strokeLinecap="round" />
-              <path d="M40 140 C90 138,130 134,180 136 C230 138,270 132,320 134 C370 136,410 130,460 132 C495 133,525 131,545 130" fill="none" stroke="#34D399" strokeWidth="2.2" strokeLinecap="round" />
+              <path d={fillPath} fill="url(#ga2)" />
+              <path d={presentPath} fill="none" stroke="#2563EB" strokeWidth="2.2" strokeLinecap="round" />
+              <path d={remotePath} fill="none" stroke="#34D399" strokeWidth="2.2" strokeLinecap="round" />
             </svg>
           </div>
         </div>

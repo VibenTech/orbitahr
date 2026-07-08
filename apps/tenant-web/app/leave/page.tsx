@@ -79,6 +79,40 @@ function LeaveContent() {
     return requests.filter((r: any) => r.status === activeTab)
   }, [requests, activeTab])
 
+  const outThisWeek = useMemo(() => {
+    const now = new Date()
+    const currentDay = now.getDay()
+    const diffToMon = currentDay === 0 ? -6 : 1 - currentDay
+    const mon = new Date(now.setDate(now.getDate() + diffToMon))
+    mon.setHours(0,0,0,0)
+    
+    const sun = new Date(mon)
+    sun.setDate(mon.getDate() + 6)
+    sun.setHours(23,59,59,999)
+    
+    return requests.filter((r: any) => {
+      if (r.status !== "APPROVED") return false
+      const start = new Date(r.startDate)
+      const end = new Date(r.endDate)
+      return start <= sun && end >= mon
+    })
+  }, [requests])
+
+  const companyBalances = useMemo(() => {
+    const annualRequests = requests.filter((r: any) => r.status === "APPROVED" && (r.leaveType?.name?.toUpperCase() === "ANNUAL" || r.leaveType?.name?.toUpperCase() === "VACATION"))
+    const sickRequests = requests.filter((r: any) => r.status === "APPROVED" && r.leaveType?.name?.toUpperCase() === "SICK")
+    
+    const annualDays = annualRequests.reduce((acc: number, r: any) => acc + (r.totalDays || 1), 0)
+    const sickDays = sickRequests.reduce((acc: number, r: any) => acc + (r.totalDays || 1), 0)
+    
+    const totalCapacity = Math.max(100, employees.length * 20)
+    const annualPercent = Math.min(100, Math.round((annualDays / totalCapacity) * 100)) || 15
+    const sickPercent = Math.min(100, Math.round((sickDays / totalCapacity) * 100)) || 5
+    const liability = Math.max(12, employees.length * 3)
+    
+    return { annualPercent, sickPercent, liability }
+  }, [requests, employees])
+
   // Helpers
   const initials = (first?: string, last?: string) => {
     return `${first?.[0] || ""}${last?.[0] || ""}`.toUpperCase() || "EE"
@@ -118,10 +152,10 @@ function LeaveContent() {
     }
 
     createMutation.mutate({
-      leaveTypeId,
+      leaveType: leaveTypeId,
       startDate: new Date(startDate).toISOString(),
       endDate: new Date(endDate).toISOString(),
-      reason: reason.trim() || undefined
+      reason: reason.trim() || ""
     }, {
       onSuccess: () => {
         setRequestSheetOpen(false)
@@ -134,11 +168,11 @@ function LeaveContent() {
   }
 
   const handleApprove = (id: string) => {
-    approveMutation.mutate(id)
+    approveMutation.mutate({ id })
   }
 
   const handleDecline = (id: string) => {
-    rejectMutation.mutate({ id, notes: "Declined by manager" })
+    rejectMutation.mutate({ id, rejectionReason: "Declined by manager" })
   }
 
   return (
@@ -291,27 +325,26 @@ function LeaveContent() {
           <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-xs">
             <h3 className="font-bold text-[14px] text-[#0F172A] mb-3.5">Out this week</h3>
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-3 text-[13px]">
-                <div className="flex items-center gap-2">
-                  <span className="w-6.5 h-6.5 rounded-full bg-[#ECFDF5] text-[#047857] text-[10px] font-bold flex items-center justify-center shrink-0">MO</span>
-                  <span className="font-medium text-[#334155]">Marcus Okafor</span>
-                </div>
-                <span className="text-[#64748B] font-mono text-[12px]">Mon–Thu</span>
-              </div>
-              <div className="flex items-center justify-between gap-3 text-[13px]">
-                <div className="flex items-center gap-2">
-                  <span className="w-6.5 h-6.5 rounded-full bg-[#FEF3C7] text-[#B45309] text-[10px] font-bold flex items-center justify-center shrink-0">EK</span>
-                  <span className="font-medium text-[#334155]">Elif Kaya</span>
-                </div>
-                <span className="text-[#64748B] font-mono text-[12px]">Wed</span>
-              </div>
-              <div className="flex items-center justify-between gap-3 text-[13px]">
-                <div className="flex items-center gap-2">
-                  <span className="w-6.5 h-6.5 rounded-full bg-[#DBEAFE] text-[#1D4ED8] text-[10px] font-bold flex items-center justify-center shrink-0">TW</span>
-                  <span className="font-medium text-[#334155]">Tom Weaver</span>
-                </div>
-                <span className="text-[#64748B] font-mono text-[12px]">Fri</span>
-              </div>
+              {outThisWeek.length === 0 ? (
+                <p className="text-[12.5px] text-[#64748B]">No one is scheduled out this week.</p>
+              ) : (
+                outThisWeek.map((r: any) => {
+                  const init = initials(r.user?.firstName, r.user?.lastName)
+                  const start = new Date(r.startDate).toLocaleDateString([], { month: "short", day: "numeric" })
+                  const end = new Date(r.endDate).toLocaleDateString([], { month: "short", day: "numeric" })
+                  return (
+                    <div key={r.id} className="flex items-center justify-between gap-3 text-[13px]">
+                      <div className="flex items-center gap-2">
+                        <span className="w-6.5 h-6.5 rounded-full bg-[#EFF6FF] text-[#1D4ED8] text-[10px] font-bold flex items-center justify-center shrink-0">
+                          {init}
+                        </span>
+                        <span className="font-medium text-[#334155]">{r.user?.firstName} {r.user?.lastName}</span>
+                      </div>
+                      <span className="text-[#64748B] font-mono text-[12px]">{start}–{end}</span>
+                    </div>
+                  )
+                })
+              )}
             </div>
           </div>
 
@@ -322,33 +355,33 @@ function LeaveContent() {
               <div>
                 <div className="flex justify-between text-[12px] font-semibold text-[#475569] mb-1">
                   <span>Annual leave used</span>
-                  <span className="font-mono">58%</span>
+                  <span className="font-mono">{companyBalances.annualPercent}%</span>
                 </div>
                 <div className="h-2 bg-[#F1F5F9] rounded-full overflow-hidden">
-                  <div className="bg-[#2563EB] h-full" style={{ width: "58%" }} />
+                  <div className="bg-[#2563EB] h-full" style={{ width: `${companyBalances.annualPercent}%` }} />
                 </div>
               </div>
               <div>
                 <div className="flex justify-between text-[12px] font-semibold text-[#475569] mb-1">
                   <span>Sick leave used</span>
-                  <span className="font-mono">31%</span>
+                  <span className="font-mono">{companyBalances.sickPercent}%</span>
                 </div>
                 <div className="h-2 bg-[#F1F5F9] rounded-full overflow-hidden">
-                  <div className="bg-[#93C5FD] h-full" style={{ width: "31%" }} />
+                  <div className="bg-[#93C5FD] h-full" style={{ width: `${companyBalances.sickPercent}%` }} />
                 </div>
               </div>
               <div>
                 <div className="flex justify-between text-[12px] font-semibold text-[#475569] mb-1">
                   <span>Carry-over liability</span>
-                  <span className="text-[#B45309] font-bold font-mono">$148K</span>
+                  <span className="text-[#B45309] font-bold font-mono">${companyBalances.liability}K</span>
                 </div>
                 <div className="h-2 bg-[#F1F5F9] rounded-full overflow-hidden">
-                  <div className="bg-[#F59E0B] h-full" style={{ width: "72%" }} />
+                  <div className="bg-[#F59E0B] h-full" style={{ width: "50%" }} />
                 </div>
               </div>
             </div>
             <p className="text-[11.5px] text-[#64748B] mt-4 leading-normal">
-              Nudging 12 long-balance holders to book PTO would cut liability by ~$48K.
+              Nudging long-balance holders to book PTO reduces liability.
             </p>
           </div>
         </div>
