@@ -1,6 +1,5 @@
 "use client"
 
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DetailPageSkeleton } from "@/components/ui/skeletons"
 import {
@@ -28,7 +27,7 @@ import { useUser } from "@/lib/stores/auth-store"
 import { useHasPermission } from "@/components/auth/permission-guard"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { ArrowLeft, Calendar, Edit, FolderOpen, Loader2, Target, Trash2, UserPlus, Users, Sparkles, Activity, LayoutDashboard, ListTodo, Table, Kanban, Clock, Layers, Network, Settings } from "lucide-react"
+import { Edit, FolderOpen, Loader2, Trash2, UserPlus, Sparkles } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { use, useMemo, useState } from "react"
@@ -48,13 +47,14 @@ import { format, parseISO, isValid } from "date-fns"
 import { useTranslation } from "react-i18next"
 
 
-const STATUS_COLOR: Record<string, string> = {
-  PLANNING: "bg-gray-100 text-gray-800 border-gray-200",
-  ACTIVE: "bg-blue-100 text-blue-800 border-blue-200",
-  ON_HOLD: "bg-yellow-100 text-yellow-800 border-yellow-200",
-  COMPLETED: "bg-green-100 text-green-800 border-green-200",
-  CANCELLED: "bg-red-100 text-red-800 border-red-200",
-  ARCHIVED: "bg-zinc-100 text-zinc-800 border-zinc-200",
+// Phase 6 pastel status pills — { fg, bg, bd }
+const STATUS_PILL: Record<string, { fg: string; bg: string; bd: string }> = {
+  PLANNING: { fg: "#1D4ED8", bg: "#EFF6FF", bd: "#BFDBFE" },
+  ACTIVE: { fg: "#047857", bg: "#ECFDF5", bd: "#A7F3D0" },
+  ON_HOLD: { fg: "#B45309", bg: "#FFFBEB", bd: "#FDE68A" },
+  COMPLETED: { fg: "#475569", bg: "#F1F5F9", bd: "#E2E8F0" },
+  CANCELLED: { fg: "#B91C1C", bg: "#FEF2F2", bd: "#FECACA" },
+  ARCHIVED: { fg: "#475569", bg: "#F1F5F9", bd: "#E2E8F0" },
 }
 
 /** Safe YYYY-MM-DD for `<input type="date">` and display — avoids slicing invalid/non-ISO strings. */
@@ -257,7 +257,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const displayStatus = project
     ? t(`projects.detail.status.${project.status}`, { defaultValue: project.status })
     : ""
-  const statusColor = STATUS_COLOR[project?.status ?? ""] ?? "bg-gray-100 text-gray-800 border-gray-200"
+  const statusPill = STATUS_PILL[project?.status ?? ""] ?? STATUS_PILL.PLANNING
   const totalTasks = tasks.length
   const completedTasks = tasks.filter((t: any) => t.status === "COMPLETED").length
   const overdueTasks = tasks.filter(
@@ -299,9 +299,9 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const getTabDisplayText = (v: string) =>
     ({
       overview: t("projects.detail.tab_overview"),
-      list: t("projects.detail.tab_list"),
+      list: t("projects.detail.tab_tasks", { defaultValue: "Tasks" }),
       table: "Table",
-      kanban: t("projects.detail.tab_kanban"),
+      kanban: t("projects.detail.tab_board", { defaultValue: "Board" }),
       calendar: t("projects.detail.tab_calendar"),
       timeline: "Timeline",
       sprint: "Sprint Board",
@@ -309,35 +309,6 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
       mindmap: "Mind Map",
       settings: t("projects.detail.tab_settings"),
     }[v] ?? v)
-
-  const getTabIcon = (v: string) => {
-    switch (v) {
-      case "overview":
-        return <LayoutDashboard className="w-4 h-4" />
-      case "list":
-        return <ListTodo className="w-4 h-4" />
-      case "table":
-        return <Table className="w-4 h-4" />
-      case "kanban":
-        return <Kanban className="w-4 h-4" />
-      case "calendar":
-        return <Calendar className="w-4 h-4" />
-      case "timeline":
-        return <Clock className="w-4 h-4" />
-      case "sprint":
-        return <Layers className="w-4 h-4" />
-      case "workload":
-        return <Users className="w-4 h-4" />
-      case "mindmap":
-        return <Network className="w-4 h-4" />
-      case "settings":
-        return <Settings className="w-4 h-4" />
-      default:
-        return null
-    }
-  }
-
-  const hideProjectHeader = selectedView !== "overview"
 
   return (
     <div className="flex h-[calc(100vh-4rem)] overflow-hidden w-full">
@@ -352,140 +323,99 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
       <div className="flex-1 flex flex-col h-full bg-background overflow-hidden relative">
         <div className="flex-1 p-6 overflow-y-auto space-y-6">
 
-      {/* ── Header ─────────────────────────────────────────────────────────── */}
-      <div className="bg-white border-b border-gray-200 shadow-sm">
-        <div className={`container mx-auto px-6 ${hideProjectHeader ? "py-3" : "py-6"}`}>
-          {/* Breadcrumb — always visible */}
-          <div className={`flex items-center justify-between gap-4 text-sm text-gray-600 min-w-0 overflow-hidden ${hideProjectHeader ? "" : "mb-4"}`}>
-            <div className="flex items-center gap-2 min-w-0 overflow-hidden">
-              <Button asChild variant="ghost" size="sm" className="h-8 px-2 hover:bg-gray-100 flex-shrink-0">
-                <Link href="/projects">
-                  <ArrowLeft className="w-4 h-4 mr-1" />
-                  <span className="hidden sm:inline">{t("projects.detail.breadcrumb_projects")}</span>
-                </Link>
-              </Button>
-              <span className="text-gray-400 flex-shrink-0">/</span>
-              <div className="flex items-center gap-2 text-primary min-w-0">
-                <FolderOpen className="w-4 h-4 flex-shrink-0" style={{ color: COLOR_MAP[project.space?.color || "indigo"] || project.space?.color }} />
-                <span className="font-medium truncate">{project.space?.name ?? "—"}</span>
-              </div>
-              <span className="text-gray-400 flex-shrink-0">/</span>
-              <span className="font-medium text-gray-900 truncate">{project.name}</span>
-              {hideProjectHeader && (
+      {/* ── Header (Phase 6) ───────────────────────────────────────────────── */}
+      <div>
+        {/* Breadcrumb */}
+        <div className="mb-3 flex min-w-0 items-center gap-2 overflow-hidden text-[12.5px] text-muted-foreground">
+          <Link href="/projects" className="shrink-0 cursor-pointer hover:text-foreground hover:underline">
+            {t("projects.detail.breadcrumb_projects")}
+          </Link>
+          <span className="shrink-0">›</span>
+          <span className="flex min-w-0 items-center gap-1.5">
+            <FolderOpen className="h-3.5 w-3.5 shrink-0" style={{ color: COLOR_MAP[project.space?.color || "indigo"] || project.space?.color }} />
+            <span className="truncate">{project.space?.name ?? "—"}</span>
+          </span>
+          <span className="shrink-0">›</span>
+          <span className="truncate font-medium text-foreground/70">{project.name}</span>
+        </div>
+
+        <div className="flex flex-wrap items-start justify-between gap-5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="m-0 text-[26px] font-bold tracking-[-0.025em] text-foreground">{project.name}</h1>
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-[3px] text-[12.5px] font-semibold"
+                style={{ color: statusPill.fg, backgroundColor: statusPill.bg, borderColor: statusPill.bd }}
+              >
+                <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: statusPill.fg }} />
+                {displayStatus}
+              </span>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-3.5 text-[13px] text-muted-foreground">
+              <span>{t("projects.detail.members_count", { count: teamMembers.length })}</span>
+              {Boolean(toIsoDateOnlyInput(project.endDate)) && (
                 <>
-                  <span className="text-gray-400 flex-shrink-0">/</span>
-                  <span className="font-semibold text-primary truncate flex items-center gap-1.5 shrink-0">
-                    {getTabIcon(selectedView)}
-                    {getTabDisplayText(selectedView)}
+                  <span className="text-border">·</span>
+                  <span>{t("projects.detail.due", { defaultValue: "Due" })} {toIsoDateOnlyInput(project.endDate)}</span>
+                </>
+              )}
+              <span className="text-border">·</span>
+              <span>{t("projects.detail.progress_complete", { percent: progress })}</span>
+              {overdueTasks > 0 && (
+                <>
+                  <span className="text-border">·</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                    {t("projects.detail.overdue_count", { defaultValue: "{{count}} overdue", count: overdueTasks })}
                   </span>
                 </>
               )}
             </div>
-
-            {/* Quick Actions (shown when main header is hidden to keep them accessible) */}
-            {hideProjectHeader && (
-              <div className="flex items-center gap-1.5 flex-shrink-0">
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  onClick={() => setAiOpen(prev => !prev)} 
-                  className="h-8 bg-primary/10 hover:bg-primary/20 border-primary/20 text-primary font-semibold gap-1.5 shadow-sm px-3 text-xs cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5" /> 
-                  <span className="hidden md:inline">Ask AI</span>
-                </Button>
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  onClick={() => setShowManageMembers(true)}
-                  className="h-8 px-2 md:px-3 text-xs cursor-pointer"
-                  title={t("projects.detail.members_btn")}
-                >
-                  <UserPlus className="w-3.5 h-3.5 md:mr-1.5" /> 
-                  <span className="hidden md:inline">{t("projects.detail.members_btn")}</span>
-                </Button>
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  onClick={openEditDialog}
-                  className="h-8 px-2 md:px-3 text-xs cursor-pointer"
-                  title={t("projects.detail.edit_btn")}
-                >
-                  <Edit className="w-3.5 h-3.5 md:mr-1.5" /> 
-                  <span className="hidden md:inline">{t("projects.detail.edit_btn")}</span>
-                </Button>
-              </div>
-            )}
           </div>
 
-          {/* Project header — hidden on kanban / list */}
-          {!hideProjectHeader && (
-            <div className="flex flex-col lg:flex-row gap-6 items-start lg:items-center justify-between">
-              <div className="flex-1 min-w-0">
-                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900 break-words mb-2">
-                  {project.name}
-                </h1>
-                <p className="text-sm sm:text-base text-gray-600 mb-4 break-words">
-                  {project.description ?? t("projects.detail.no_description")}
-                </p>
-                <div className="flex flex-wrap items-center gap-3">
-                  <Badge className={`${statusColor} border text-xs sm:text-sm`}>{displayStatus}</Badge>
-                  {Boolean(toIsoDateOnlyInput(project.startDate)) && (
-                    <div className="flex items-center gap-1 text-xs sm:text-sm text-gray-600">
-                      <Calendar className="w-3 h-3" />
-                      {toIsoDateOnlyInput(project.startDate)}
-                      {Boolean(toIsoDateOnlyInput(project.endDate)) && ` → ${toIsoDateOnlyInput(project.endDate)}`}
-                    </div>
-                  )}
-                  <div className="flex items-center gap-1 text-xs sm:text-sm text-gray-600">
-                    <Users className="w-3 h-3" />
-                    {t("projects.detail.members_count", { count: teamMembers.length })}
-                  </div>
-                  <div className="flex items-center gap-1 text-xs sm:text-sm text-gray-600">
-                    <Target className="w-3 h-3" />
-                    {t("projects.detail.progress_complete", { percent: progress })}
-                  </div>
-                </div>
-              </div>
-
-              {/* Actions */}
-              <div className="flex flex-wrap gap-2 w-full sm:w-auto">
-                <Button variant="outline" size="sm" onClick={() => setAiOpen(prev => !prev)} className="bg-primary/10 hover:bg-primary/20 border-primary/20 text-primary font-semibold gap-1.5 shadow-sm">
-                  <Sparkles className="w-3.5 h-3.5" /> Ask AI
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => setShowManageMembers(true)}>
-                  <UserPlus className="w-4 h-4 mr-2" /> {t("projects.detail.members_btn")}
-                </Button>
-                <Button variant="outline" size="sm" onClick={openEditDialog}>
-                  <Edit className="w-4 h-4 mr-2" /> {t("projects.detail.edit_btn")}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="border-red-200 text-red-600 hover:bg-red-50"
-                  onClick={() => setShowDeleteConfirm(true)}
-                >
-                  <Trash2 className="w-4 h-4 mr-2" /> {t("projects.detail.delete_btn")}
-                </Button>
-              </div>
-
-            </div>
-          )}
+          {/* Actions */}
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setAiOpen((prev) => !prev)}
+              className="flex h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-[13px] text-[13px] font-semibold text-blue-700 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950/70"
+            >
+              <Sparkles className="h-3 w-3" /> Ask AI
+            </button>
+            <button
+              onClick={() => setShowManageMembers(true)}
+              className="h-[34px] cursor-pointer rounded-lg border border-border bg-card px-3.5 text-[13px] font-medium text-foreground hover:bg-muted/50"
+            >
+              {t("projects.detail.members_btn")}
+            </button>
+            <button
+              onClick={openEditDialog}
+              title={t("projects.detail.edit_btn")}
+              className="flex h-[34px] w-[34px] cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-muted/50"
+            >
+              <Edit className="h-[15px] w-[15px]" />
+            </button>
+            <button
+              onClick={() => setShowDeleteConfirm(true)}
+              title={t("projects.detail.delete_btn")}
+              className="flex h-[34px] w-[34px] cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-card text-red-600 hover:bg-red-50 dark:border-red-900 dark:hover:bg-red-950/40"
+            >
+              <Trash2 className="h-[15px] w-[15px]" />
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* ── Tabs ───────────────────────────────────────────────────────────── */}
-      <div className="py-2">
+      {/* ── Tabs (Phase 6 underline) ───────────────────────────────────────── */}
+      <div>
         <Tabs value={selectedView} onValueChange={setSelectedView} className="space-y-6">
-          <div className="hidden sm:block overflow-x-auto scrollbar-none pb-1.5">
-            <TabsList className="flex items-center justify-start bg-muted/40 p-1 rounded-xl h-auto gap-1.5 min-w-max border border-border/40">
+          <div className="hidden overflow-x-auto border-b border-border sm:block">
+            <TabsList className="h-auto min-w-max justify-start gap-0 rounded-none border-0 bg-transparent p-0">
               {availableTabs.map((v) => (
                 <TabsTrigger
                   key={v}
                   value={v}
-                  className="rounded-xl px-4 py-2.5 text-sm font-medium gap-2 transition-all flex items-center shrink-0 cursor-pointer data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:font-bold data-[state=active]:shadow-sm hover:bg-primary/5 hover:text-foreground data-[state=inactive]:text-muted-foreground"
+                  className="mr-[26px] shrink-0 cursor-pointer whitespace-nowrap rounded-none border-0 border-b-2 border-transparent bg-transparent px-0.5 py-[13px] text-[13.5px] font-medium text-muted-foreground shadow-none transition-colors hover:text-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-none"
                 >
-                  {getTabIcon(v)}
                   {getTabDisplayText(v)}
                 </TabsTrigger>
               ))}

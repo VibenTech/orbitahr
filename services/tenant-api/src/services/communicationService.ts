@@ -420,7 +420,53 @@ export class CommunicationService {
     });
 
     const groups = memberships.map((m) => m.group);
-    return { success: true, message: 'Groups retrieved successfully', data: groups };
+
+    // Per-channel unread count + last message so the sidebar can render badges
+    // and previews without N extra requests.
+    const groupIds = groups.map((g) => g.id);
+    const [unreadRows, lastMessages] = await Promise.all([
+      groupIds.length
+        ? db.message.groupBy({
+            by: ['groupId'],
+            where: {
+              groupId: { in: groupIds },
+              senderId: { not: userId },
+              NOT: { readReceipts: { some: { userId } } },
+            } as Db,
+            _count: { _all: true },
+          } as Db)
+        : Promise.resolve([] as any[]),
+      Promise.all(
+        groupIds.map((groupId) =>
+          db.message.findFirst({
+            where: { groupId },
+            orderBy: { createdAt: 'desc' },
+            select: {
+              groupId: true,
+              content: true,
+              createdAt: true,
+              senderId: true,
+              sender: { select: { id: true, firstName: true, lastName: true } },
+            },
+          }),
+        ),
+      ),
+    ]);
+
+    const unreadByGroup = new Map<string, number>(
+      (unreadRows as any[]).map((r) => [r.groupId as string, r._count._all as number]),
+    );
+    const lastByGroup = new Map<string, any>(
+      (lastMessages as any[]).filter(Boolean).map((m) => [m.groupId as string, m]),
+    );
+
+    const data = groups.map((g) => ({
+      ...g,
+      unreadCount: unreadByGroup.get(g.id) ?? 0,
+      lastMessage: lastByGroup.get(g.id) ?? null,
+    }));
+
+    return { success: true, message: 'Groups retrieved successfully', data };
   }
 
   async createGroup(data: CreateGroupData, db: PrismaClient): Promise<ApiResponse<any>> {

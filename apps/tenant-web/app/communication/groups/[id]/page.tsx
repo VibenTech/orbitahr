@@ -6,8 +6,9 @@ import { useUser } from "@/lib/stores/auth-store"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { apiClient } from "@/lib/api"
-import Link from "next/link"
-import { ArrowLeft, Send, Users, MoreHorizontal, CheckCheck, Trash2, Pencil, Settings2 } from "lucide-react"
+import { Users, MoreHorizontal, CheckCheck, Phone, Search, Trash2, Pencil, Settings2, Video } from "lucide-react"
+import { ChatComposer } from "../../components/ChatComposer"
+import { MessageText } from "../../components/MessageText"
 import { ChatMessagesSkeleton } from "@/components/ui/skeletons"
 import { useTranslation } from "react-i18next"
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu"
@@ -46,37 +47,52 @@ function channelIcon(type: string) {
   return "#"
 }
 
-// ── Group message bubble ───────────────────────────────────────────────────────
+// ── Group message bubble (Phase 6) ────────────────────────────────────────────
 
-function GroupBubble({ msg, isOwn, showSender }: { key?: React.Key; msg: any; isOwn: boolean; showSender: boolean }) {
-  const senderName = msg.sender ? `${msg.sender.firstName} ${msg.sender.lastName}`.trim() : "Unknown"
+const AVATAR_PALETTE = [
+  { bg: "#DBEAFE", fg: "#1D4ED8" },
+  { bg: "#ECFDF5", fg: "#047857" },
+  { bg: "#FEF3C7", fg: "#B45309" },
+  { bg: "#F1F5F9", fg: "#475569" },
+  { bg: "#FDF2F8", fg: "#BE185D" },
+]
+
+function avatarColor(seed: string) {
+  let h = 0
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0
+  return AVATAR_PALETTE[h % AVATAR_PALETTE.length]
+}
+
+function GroupBubble({ msg, isOwn, ownName }: { key?: React.Key; msg: any; isOwn: boolean; ownName: string }) {
+  const senderName = isOwn
+    ? ownName
+    : msg.sender
+      ? `${msg.sender.firstName} ${msg.sender.lastName}`.trim() || "Unknown"
+      : "Unknown"
+  const av = avatarColor(msg.senderId ?? senderName)
   return (
-    <div className={`flex gap-3 ${isOwn ? "flex-row-reverse" : "flex-row"}`}>
-      <div className="flex-shrink-0 self-end">
-        {!isOwn && showSender ? (
-          <Avatar className="h-8 w-8">
-            <AvatarFallback className="bg-secondary text-secondary-foreground text-xs">{initials(senderName)}</AvatarFallback>
-          </Avatar>
-        ) : <div className="h-8 w-8" />}
+    <div className={`flex gap-2.5 ${isOwn ? "flex-row-reverse" : "flex-row"}`}>
+      <div
+        className="flex h-7 w-7 flex-none items-center justify-center rounded-full text-[10.5px] font-bold"
+        style={{ backgroundColor: av.bg, color: av.fg }}
+      >
+        {initials(senderName)}
       </div>
-      <div className={`flex flex-col gap-1 max-w-[65%] ${isOwn ? "items-end" : "items-start"}`}>
-        {!isOwn && showSender && (
-          <span className="text-xs font-medium text-muted-foreground px-1">{senderName}</span>
-        )}
-        <div className={`px-4 py-2.5 rounded-2xl text-sm leading-relaxed break-words whitespace-pre-wrap ${
-          isOwn
-            ? "bg-primary text-primary-foreground rounded-tr-sm"
-            : "bg-muted text-foreground rounded-tl-sm border border-border"
-        }`}>
-          {msg.content}
-        </div>
-        <div className={`flex items-center gap-1.5 px-1 ${isOwn ? "flex-row-reverse" : "flex-row"}`}>
-          <span className="text-[10px] text-muted-foreground">{fmtTime(msg.createdAt)}</span>
+      <div className={`flex max-w-[70%] flex-col gap-[5px] ${isOwn ? "items-end" : "items-start"}`}>
+        <div className="text-[11.5px] text-muted-foreground">
+          <strong className="font-semibold text-foreground">{senderName}</strong> · {fmtTime(msg.createdAt)}
           {isOwn && msg.readReceipts?.length > 0 && (
-            <span className="flex items-center gap-0.5 text-[10px] text-primary">
+            <span className="ml-1 inline-flex items-center gap-0.5 text-[10px] text-primary">
               <CheckCheck className="h-3 w-3" />{msg.readReceipts.length}
             </span>
           )}
+        </div>
+        <div
+          className={`whitespace-pre-wrap break-words rounded-xl px-[13px] py-[9px] text-[13.5px] leading-normal ${
+            isOwn ? "bg-primary text-primary-foreground" : "border border-border bg-card text-foreground"
+          }`}
+        >
+          <MessageText text={msg.content} own={isOwn} />
         </div>
       </div>
     </div>
@@ -124,7 +140,6 @@ export default function GroupChatPage() {
 
   const router = useRouter()
   const hasPermission = useHasPermission()
-  const [text, setText] = useState("")
   const [group, setGroup] = useState<any>(null)
   const [messages, setMessages] = useState<any[]>([])
   const [err, setErr] = useState<string | null>(null)
@@ -203,11 +218,11 @@ export default function GroupChatPage() {
 
   useEffect(() => { scrollToBottom() }, [messages, scrollToBottom])
 
-  const onSend = () => {
-    if (!user || !text.trim() || !groupId) return
+  const onSend = (content: string) => {
+    if (!user || !content.trim() || !groupId) return
     const optimistic = {
       id: `opt-${Date.now()}`,
-      content: text.trim(),
+      content: content.trim(),
       senderId: user.id,
       sender: { firstName: "", lastName: "", id: user.id },
       createdAt: new Date().toISOString(),
@@ -215,7 +230,6 @@ export default function GroupChatPage() {
     }
     setMessages((prev) => [...prev, optimistic])
     nearBottomRef.current = true
-    setText("")
     setErr(null)
     apiClient
       .sendCommunicationMessage({ content: optimistic.content, groupId })
@@ -308,30 +322,31 @@ export default function GroupChatPage() {
     <div className="flex flex-1 min-h-0 min-w-0">
       {/* Chat panel */}
       <div className="flex flex-col flex-1 min-h-0 min-w-0">
-        {/* Header */}
-        <header className="flex-shrink-0 h-14 flex items-center justify-between px-5 border-b border-border bg-card">
-          <div className="flex items-center gap-3">
-            <Link href="/communication" className="text-muted-foreground hover:text-foreground transition-colors mr-1">
-              <ArrowLeft className="h-5 w-5" />
-            </Link>
-            <div className="h-9 w-9 rounded-lg bg-muted flex items-center justify-center text-xl">
-              {channelIcon(group?.channelType ?? "CUSTOM")}
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-foreground leading-tight">{channelTitle}</p>
-              <p className="text-xs text-muted-foreground">
-                {channelHint}
-                {group?.department?.name ? ` · ${group.department.name}` : ""}
-                {group?.project?.name ? ` · ${group.project.name}` : ""}
-                {" · "}{group?.members?.length ?? 0} {t("communication.groups.members_suffix")}
-              </p>
-            </div>
-          </div>
+        {/* Header (Phase 6) */}
+        <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-border bg-card px-5">
+          <span className="truncate text-[15px] font-bold text-foreground">
+            <span className="mr-0.5 text-muted-foreground">#</span>
+            {channelTitle}
+          </span>
+          <span className="hidden text-[12.5px] text-muted-foreground sm:inline">
+            {group?.members?.length ?? 0} {t("communication.groups.members_suffix")}
+          </span>
+          <span className="flex-1" />
           <div className="flex items-center gap-1">
+            <span className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" title="Call">
+              <Phone className="h-[15px] w-[15px]" />
+            </span>
+            <span className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" title="Video call">
+              <Video className="h-[15px] w-[15px]" />
+            </span>
+            <span className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" title="Search in conversation">
+              <Search className="h-[15px] w-[15px]" />
+            </span>
             <button
               onClick={() => setShowMembers((v) => !v)}
-              className={`h-8 px-3 rounded-lg flex items-center gap-1.5 text-xs transition-colors ${
-                showMembers ? "bg-muted text-foreground" : "hover:bg-muted text-muted-foreground hover:text-foreground"
+              title={channelHint}
+              className={`flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs transition-colors ${
+                showMembers ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
               }`}
             >
               <Users className="h-4 w-4" />
@@ -366,7 +381,7 @@ export default function GroupChatPage() {
         <div
           ref={scrollRef}
           onScroll={onScroll}
-          className="flex-1 min-h-0 overflow-y-auto px-5 py-4 bg-background"
+          className="min-h-0 flex-1 overflow-y-auto bg-muted/20 px-5 py-4"
         >
           {initialLoading ? (
             <ChatMessagesSkeleton rows={6} />
@@ -389,13 +404,13 @@ export default function GroupChatPage() {
                     <span className="text-[10px] font-medium text-muted-foreground px-2">{date}</span>
                     <div className="flex-1 h-px bg-border" />
                   </div>
-                  <div className="space-y-2">
-                    {dayMsgs.map((m, i) => (
+                  <div className="space-y-4">
+                    {dayMsgs.map((m) => (
                       <GroupBubble
                         key={m.id}
                         msg={m}
                         isOwn={m.senderId === user?.id}
-                        showSender={!dayMsgs[i - 1] || dayMsgs[i - 1].senderId !== m.senderId}
+                        ownName={user ? `${(user as any).firstName ?? ""} ${(user as any).lastName ?? ""}`.trim() || "You" : "You"}
                       />
                     ))}
                   </div>
@@ -409,37 +424,12 @@ export default function GroupChatPage() {
           <div className="flex-shrink-0 px-5 py-2 text-xs text-destructive bg-destructive/10 border-t border-destructive/20">{err}</div>
         )}
 
-        {/* Input */}
-        <div className="flex-shrink-0 px-5 py-4 border-t border-border bg-card">
-          <div className="flex items-end gap-3 bg-muted border border-border rounded-xl px-4 py-3 focus-within:border-ring transition-all">
-            <textarea
-              rows={1}
-              placeholder={cannotPost ? t("communication.groups.only_admins_can_post_placeholder", { defaultValue: "Only admins can send messages to this channel" }) : t("communication.groups.message_placeholder", { name: channelTitle })}
-              value={text}
-              disabled={cannotPost}
-              onChange={(e) => {
-                setText(e.target.value)
-                e.target.style.height = "auto"
-                e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px"
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !cannotPost) { e.preventDefault(); onSend() }
-              }}
-              className="flex-1 bg-transparent resize-none text-sm text-foreground placeholder:text-muted-foreground focus:outline-none leading-relaxed max-h-32 overflow-y-auto disabled:opacity-50"
-              style={{ minHeight: "20px" }}
-            />
-            <button
-              onClick={onSend}
-              disabled={cannotPost || !text.trim()}
-              className="h-8 w-8 flex-shrink-0 rounded-lg bg-primary hover:bg-primary/90 disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center transition-all"
-            >
-              <Send className="h-4 w-4 text-primary-foreground" />
-            </button>
-          </div>
-          <p className="text-[10px] text-muted-foreground mt-2 px-1">
-            {t("communication.groups.enter_send")}
-          </p>
-        </div>
+        {/* Composer (Phase 6, working toolbar) */}
+        <ChatComposer
+          placeholder={cannotPost ? t("communication.groups.only_admins_can_post_placeholder", { defaultValue: "Only admins can send messages to this channel" }) : t("communication.groups.message_placeholder", { name: channelTitle })}
+          disabled={!!cannotPost}
+          onSend={onSend}
+        />
       </div>
 
       {/* Members panel */}
