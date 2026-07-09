@@ -1,312 +1,225 @@
 import type { Request, Response } from 'express';
-import { EmployeeService } from '../services/employeeService';
-import type { CreateEmployeeData, UpdateEmployeeData, EmployeeFilters } from '../services/employeeService';
+import { employeeService, type EmployeeViewer } from '../services/employeeService';
 import { auditService } from '../services/auditService';
-import { successResponse, errorResponse } from '../utils/response';
+import { resolveWidestScope } from '../utils/permissionScope';
 import { getDb } from '../utils/getDb';
-import { UserRole } from '../types';
-import { jsonToCsv } from '../utils/csv';
+import { errorResponse } from '../utils/response';
+import { logApiError } from '../lib/logger';
 import { publicServerErrorMessage } from '../utils/publicError';
-import { hasPermission } from '../utils/hasPermission';
 
-const employeeService = new EmployeeService();
+async function viewerFor(req: Request, action: string): Promise<EmployeeViewer> {
+  const user = req.user!;
+  if (user.isSuperAdmin) return { employeeId: user.employeeId ?? null, scope: 'all' };
+  const scope = await resolveWidestScope(user.userId, 'employee', action, getDb(req));
+  return { employeeId: user.employeeId ?? null, scope: scope ?? 'own' };
+}
+
+function firstString(v: unknown): string | undefined {
+  if (typeof v === 'string' && v.trim()) return v;
+  if (Array.isArray(v) && typeof v[0] === 'string') return v[0];
+  return undefined;
+}
+
+/**
+ * Write guard: own-scope holders may only touch their own record; team-scope
+ * holders their own record + direct reports; only all-scope may touch anyone.
+ * `targetId` is undefined for create/bulk, which therefore require the given
+ * minimum scope outright.
+ */
+async function assertWriteScope(
+  req: Request,
+  action: string,
+  targetId: string | undefined,
+  minScopeForNewRecords: 'team' | 'all',
+): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
+  const user = req.user!;
+  if (user.isSuperAdmin) return { ok: true };
+  const scope = await resolveWidestScope(user.userId, 'employee', action, getDb(req));
+  if (!scope) return { ok: false, status: 403, message: 'Insufficient permissions' };
+  if (scope === 'all') return { ok: true };
+
+  if (!targetId) {
+    // create / bulk — no specific target to compare against
+    if (scope === 'team' && minScopeForNewRecords === 'team') return { ok: true };
+    return { ok: false, status: 403, message: 'Insufficient permissions' };
+  }
+
+  if (targetId === user.employeeId) return { ok: true };
+  if (scope === 'team') {
+    const target = await getDb(req).employee.findUnique({
+      where: { id: targetId },
+      select: { managerId: true },
+    });
+    if (target?.managerId === user.employeeId) return { ok: true };
+  }
+  return { ok: false, status: 403, message: 'Access denied: employee out of scope' };
+}
 
 export class EmployeeController {
-  createEmployee = async (req: Request, res: Response): Promise<void> => {
+  // GET /api/employees
+  async list(req: Request, res: Response): Promise<void> {
     try {
-      const db = getDb(req);
-      const data = req.body as CreateEmployeeData;
-
-      const result = await employeeService.createEmployee(data, db, req.tenant?.slug);
-
-      if (result.success) {
-        auditService.log(db, auditService.fromReq(req), 'CREATE', 'Employee', (result.data as any)?.id, null, req.body).catch((err) => console.warn('[audit] log failed:', err));
-      }
-      res.status(result.success ? 201 : 400).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
-      );
-    } catch (err) {
-      console.error('[EmployeeController] Error in createEmployee:', err);
-      res.status(500).json(errorResponse(err instanceof Error ? err.message : 'Internal server error'));
-    }
-  };
-
-  getEmployees = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const db = getDb(req);
-      if (!req.user) {
-        res.status(401).json(errorResponse('Authentication required'));
-        return;
-      }
-
-      const page = parseInt(req.query['page'] as string) || 1;
-      const limit = parseInt(req.query['limit'] as string) || 10;
-      const filters: EmployeeFilters = {
-        departmentId: req.query['departmentId'] as string | undefined,
-        role: req.query['role'] as string | undefined,
-        isActive: req.query['isActive'] !== undefined ? req.query['isActive'] === 'true' : undefined,
-        search: req.query['search'] as string | undefined,
-        managerId: req.query['managerId'] as string | undefined,
-      };
-
-      const canViewAll = hasPermission(req.user, 'employees:view');
-      const canViewTeam = hasPermission(req.user, 'team:view');
-
-      if (!canViewAll && canViewTeam) {
-        filters.managerId = req.user.userId;
-      } else if (!canViewAll && !canViewTeam) {
-        const me = await db.user.findUnique({
-          where: { id: req.user.userId },
-          select: { departmentId: true },
-        });
-        if (!me?.departmentId) {
-          res.json(
-            successResponse([], 'Employees retrieved successfully', {
-              page,
-              limit,
-              total: 0,
-              totalPages: 0,
-            }),
-          );
-          return;
-        }
-        filters.departmentId = me.departmentId;
-        filters.managerId = undefined;
-      }
-
-      const result = await employeeService.getEmployees(page, limit, filters, db);
-      let rows = result.data;
-      if (!canViewAll && !canViewTeam && Array.isArray(rows)) {
-        const selfId = req.user.userId;
-        rows = rows.map((row: unknown) => {
-          const r = row as Record<string, unknown>;
-          return r['id'] === selfId
-            ? r
-            : { ...r, basicSalary: undefined, salary: undefined, salaryAllowances: [] };
-        });
-      }
-
-      res.json(successResponse(rows, result.message, result.pagination));
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  getEmployeeById = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const db = getDb(req);
-      const result = await employeeService.getEmployeeById(req.params['id'] as string, db);
-      res.status(result.success ? 200 : 404).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
-      );
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  updateEmployee = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const db = getDb(req);
-      const employeeId = req.params['id'] as string;
-      const result = await employeeService.updateEmployee(employeeId, req.body as UpdateEmployeeData, db);
-      res.status(result.success ? 200 : 400).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
-      );
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  updateMyProfile = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const db = getDb(req);
-      const userId = req.user!.userId;
-      
-      const { phone, address, city, country, emergencyContactName, emergencyContactPhone, emergencyContactRelation } = req.body;
-      const data: UpdateEmployeeData = { 
-        phone, address, city, country, 
-        ...(emergencyContactName && { emergencyContactName } as any),
-        ...(emergencyContactPhone && { emergencyContactPhone } as any),
-        ...(emergencyContactRelation && { emergencyContactRelation } as any)
-      };
-
-      const result = await employeeService.updateEmployee(userId, data, db);
-      res.status(result.success ? 200 : 400).json(
-        result.success ? successResponse(result.data, 'Profile updated') : errorResponse(result.message),
-      );
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  exportEmployees = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const db = getDb(req);
-      const result = await employeeService.getEmployees(1, 10000, { isActive: true }, db);
-      if (!result.success) {
-         res.status(400).json(errorResponse(result.message));
-         return;
-      }
-
-      const csv = jsonToCsv(result.data as any[], [
-        { key: 'id', label: 'Employee ID' },
-        { key: 'firstName', label: 'First Name' },
-        { key: 'lastName', label: 'Last Name' },
-        { key: 'email', label: 'Email' },
-        { key: 'role', label: 'Role' },
-        { key: 'department.name', label: 'Department' },
-        { key: 'hireDate', label: 'Hire Date' },
-        { key: 'employmentType', label: 'Employment Type' },
-        { key: 'jobType', label: 'Job Type' },
-        { key: 'phone', label: 'Phone' },
-        { key: 'isActive', label: 'Active' },
-      ]);
-
-      res.header('Content-Type', 'text/csv');
-      res.attachment(`employees_export_${new Date().toISOString().split('T')[0]}.csv`);
-      res.send(csv);
-    } catch (err) {
-      res.status(500).json(errorResponse('Export failed'));
-    }
-  };
-
-  deleteEmployee = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const db = getDb(req);
-      if (!req.user) {
-        res.status(401).json(errorResponse('Authentication required'));
-        return;
-      }
-
-      const employeeId = req.params['id'] as string;
-      const result = await employeeService.deleteEmployee(
-        employeeId,
-        { userId: req.user.userId, role: req.user.role as any, isSuperAdmin: req.user.isSuperAdmin },
-        db,
-      );
-      if (result.success) {
-        auditService.log(db, auditService.fromReq(req), 'DELETE', 'Employee', employeeId).catch((err) => console.warn('[audit] log failed:', err));
-      }
-      res.status(result.success ? 200 : 404).json(
-        result.success ? successResponse(null, result.message) : errorResponse(result.message),
-      );
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  importEmployees = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const db = getDb(req);
-      if (!req.file) {
-        res.status(400).json(errorResponse('No CSV file uploaded'));
-        return;
-      }
-      const csvData = req.file.buffer.toString('utf-8');
-      const result = await employeeService.importEmployees(csvData, db);
-      res.status(result.success ? 200 : 400).json(result);
-    } catch (err) {
-      res.status(500).json(errorResponse(publicServerErrorMessage(err, 'Import failed')));
-    }
-  };
-
-  getDepartments = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const result = await employeeService.getDepartments(getDb(req));
-      res.json(successResponse(result.data, result.message));
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  getManagers = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const result = await employeeService.getManagers(getDb(req));
-      res.json(successResponse(result.data, result.message));
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  getAllowances = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const result = await employeeService.getEmployeeAllowances(req.params['id'] as string, getDb(req));
-      res.status(result.success ? 200 : 404).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
-      );
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  addAllowance = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const result = await employeeService.addAllowance(
-        req.params['id'] as string,
-        req.body as { name: string; amount: number },
+      const viewer = await viewerFor(req, 'view');
+      const rows = await employeeService.list(
+        {
+          search: firstString(req.query.search),
+          status: firstString(req.query.status),
+          departmentId: firstString(req.query.departmentId),
+          department: firstString(req.query.department),
+          employmentType: firstString(req.query.employmentType),
+        },
+        viewer,
         getDb(req),
       );
-      res.status(result.success ? 201 : 400).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
-      );
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
+      res.json({ success: true, data: rows });
+    } catch (error) {
+      logApiError(req, 'employees.list', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load employees')));
     }
-  };
+  }
 
-  updateAllowance = async (req: Request, res: Response): Promise<void> => {
+  // GET /api/employees/:id
+  async getById(req: Request, res: Response): Promise<void> {
     try {
-      const result = await employeeService.updateAllowance(
-        req.params['id'] as string,
-        req.params['allowanceId'] as string,
-        req.body as { name?: string; amount?: number; isActive?: boolean },
-        getDb(req),
-      );
-      res.status(result.success ? 200 : 404).json(
-        result.success ? successResponse(result.data, result.message) : errorResponse(result.message),
-      );
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  deleteAllowance = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const result = await employeeService.deleteAllowance(
-        req.params['id'] as string,
-        req.params['allowanceId'] as string,
-        getDb(req),
-      );
-      res.status(result.success ? 200 : 404).json(
-        result.success ? successResponse(null, result.message) : errorResponse(result.message),
-      );
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  getOrgChart = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const result = await employeeService.getOrgChart(getDb(req));
-      res.status(200).json(successResponse(result.data, result.message));
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
-    }
-  };
-
-  bulkDeactivate = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const { ids } = req.body as { ids: string[] };
-      if (!Array.isArray(ids) || ids.length === 0) {
-        res.status(400).json(errorResponse('ids must be a non-empty array'));
+      const viewer = await viewerFor(req, 'view');
+      const row = await employeeService.getById(req.params.id as string, viewer, getDb(req));
+      if (!row) {
+        res.status(404).json(errorResponse('Employee not found'));
         return;
       }
-      const actorId = req.user!.userId;
-      const filteredIds = ids.filter((id) => id !== actorId);
-      await getDb(req).user.updateMany({ where: { id: { in: filteredIds } }, data: { isActive: false } });
-      res.json(successResponse({ deactivated: filteredIds.length }, `${filteredIds.length} employee(s) deactivated`));
-    } catch (err) {
-      res.status(500).json(errorResponse('Internal server error'));
+      res.json({ success: true, data: row });
+    } catch (error) {
+      logApiError(req, 'employees.get', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load employee')));
     }
-  };
+  }
+
+  // POST /api/employees
+  async create(req: Request, res: Response): Promise<void> {
+    try {
+      const guard = await assertWriteScope(req, 'create', undefined, 'team');
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
+      const body = req.body ?? {};
+      const row = await employeeService.create(
+        {
+          firstName: body.firstName,
+          lastName: body.lastName,
+          email: body.email,
+          jobTitle: body.jobTitle ?? body.role,
+          phone: body.phone,
+          departmentId: body.departmentId,
+          department: body.department,
+          employmentType: body.employmentType,
+          status: body.status,
+          location: body.location ?? (body.city && body.country ? `${body.city}, ${body.country}` : undefined),
+          address: body.address,
+          bio: body.bio,
+          managerId: body.managerId,
+          startDate: body.startDate ?? body.hireDate,
+          birthday: body.birthday ?? body.dateOfBirth,
+          salary: body.salary !== undefined ? Number(body.salary) : undefined,
+          currency: body.currency,
+          avatarUrl: body.avatarUrl,
+        },
+        getDb(req),
+      );
+      auditService
+        .log(getDb(req), auditService.fromReq(req), 'Create', 'Employee', row.id, `Created employee ${row.name}`)
+        .catch(() => null);
+      res.status(201).json({ success: true, message: 'Employee created', data: row });
+    } catch (error) {
+      res.status(400).json(errorResponse(error instanceof Error ? error.message : 'Failed to create employee'));
+    }
+  }
+
+  // PATCH/PUT /api/employees/:id
+  async update(req: Request, res: Response): Promise<void> {
+    try {
+      const id = req.params.id as string;
+      const guard = await assertWriteScope(req, 'edit', id, 'all');
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
+      const row = await employeeService.update(id, req.body ?? {}, getDb(req));
+      auditService
+        .log(getDb(req), auditService.fromReq(req), 'Update', 'Employee', id, `Updated employee ${row.name}`)
+        .catch(() => null);
+      res.json({ success: true, message: 'Employee updated', data: row });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to update employee';
+      res.status(message === 'Employee not found' ? 404 : 400).json(errorResponse(message));
+    }
+  }
+
+  // DELETE /api/employees/:id — soft delete
+  async remove(req: Request, res: Response): Promise<void> {
+    try {
+      const id = req.params.id as string;
+      const guard = await assertWriteScope(req, 'delete', id, 'all');
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
+      await employeeService.softDelete(id, getDb(req));
+      auditService
+        .log(getDb(req), auditService.fromReq(req), 'Delete', 'Employee', id, 'Deleted employee')
+        .catch(() => null);
+      res.json({ success: true, message: 'Employee deleted', data: { id } });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to delete employee';
+      res.status(message === 'Employee not found' ? 404 : 400).json(errorResponse(message));
+    }
+  }
+
+  // POST /api/employees/:id/duplicate
+  async duplicate(req: Request, res: Response): Promise<void> {
+    try {
+      const guard = await assertWriteScope(req, 'create', undefined, 'team');
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
+      const row = await employeeService.duplicate(req.params.id as string, getDb(req));
+      res.status(201).json({ success: true, message: 'Employee duplicated', data: row });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to duplicate employee';
+      res.status(message === 'Employee not found' ? 404 : 400).json(errorResponse(message));
+    }
+  }
+
+  // POST /api/employees/bulk — { ids, action }
+  async bulk(req: Request, res: Response): Promise<void> {
+    try {
+      const guard = await assertWriteScope(req, 'delete', undefined, 'all');
+      if (!guard.ok) {
+        res.status(guard.status).json(errorResponse(guard.message));
+        return;
+      }
+      const ids = req.body?.ids;
+      const action = req.body?.action;
+      if (!Array.isArray(ids) || ids.length === 0 || ids.some((i: unknown) => typeof i !== 'string')) {
+        res.status(400).json(errorResponse('ids must be a non-empty array of strings'));
+        return;
+      }
+      if (!['delete', 'archive', 'restore'].includes(action)) {
+        res.status(400).json(errorResponse('action must be delete, archive or restore'));
+        return;
+      }
+      const count = await employeeService.bulkAction(ids, action, getDb(req));
+      auditService
+        .log(getDb(req), auditService.fromReq(req), action === 'restore' ? 'Restore' : 'Delete', 'Employee', undefined, `Bulk ${action}: ${count} employees`)
+        .catch(() => null);
+      res.json({ success: true, message: `Bulk ${action} complete`, data: { count } });
+    } catch (error) {
+      logApiError(req, 'employees.bulk', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Bulk action failed')));
+    }
+  }
 }
+
+const employeeController = new EmployeeController();
+export default employeeController;

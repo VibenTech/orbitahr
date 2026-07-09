@@ -1,56 +1,140 @@
 "use client";
 
 import * as React from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { DynamicPanelLayout } from "@/features/dashboard/dynamic-dashboard";
-import { usePanelConfig, ROLES, ROLE_MAP } from "@/lib/orbita/panel-config";
+import { DashboardDataProvider } from "@/features/dashboard/dashboard-data";
+import { defaultPanelsForRoleName } from "@/lib/orbita/panel-config";
 import { PANEL_REGISTRY, PANEL_MAP } from "@/lib/orbita/panel-registry";
+import { dashboardApi, rolesApi, type RoleSummary } from "@/lib/api/dashboard";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import {
   GripVertical, ArrowUp, ArrowDown, Eye, EyeOff, RotateCcw,
-  Check, Sparkles, UserCircle, Crown, Users, User, Wallet, Briefcase,
-  type LucideIcon,
+  Check, Sparkles, Shield, Save, Loader2,
 } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-
-const ROLE_ICONS: Record<string, LucideIcon> = {
-  "hr-director": UserCircle,
-  manager: Users,
-  employee: User,
-  finance: Wallet,
-  executive: Crown,
-  recruiter: Briefcase,
-};
 
 const CATEGORY_LABEL: Record<string, string> = {
   header: "Header",
   kpi: "KPI Cards",
   chart: "Charts",
   list: "Lists & Feeds",
-  ai: "AI",
   action: "Actions",
 };
 
 export function PanelConfigurator() {
-  const editingRole = usePanelConfig((s) => s.editingRole);
-  const setEditingRole = usePanelConfig((s) => s.setEditingRole);
-  const configs = usePanelConfig((s) => s.configs);
-  const togglePanel = usePanelConfig((s) => s.togglePanel);
-  const moveUp = usePanelConfig((s) => s.moveUp);
-  const moveDown = usePanelConfig((s) => s.moveDown);
-  const resetRole = usePanelConfig((s) => s.resetRole);
-  const enablePanel = usePanelConfig((s) => s.enablePanel);
-  const disablePanel = usePanelConfig((s) => s.disablePanel);
+  const queryClient = useQueryClient();
 
-  const enabledPanels = configs[editingRole]?.panels ?? ROLE_MAP[editingRole]?.defaultPanels ?? [];
+  // ── Real roles from the tenant DB ─────────────────────────────────
+  const { data: roles, isLoading: rolesLoading } = useQuery({
+    queryKey: ["roles"],
+    queryFn: async () => (await rolesApi.list()).data ?? [],
+    staleTime: 5 * 60_000,
+  });
+
+  const [editingRoleId, setEditingRoleId] = React.useState<string | null>(null);
+  const role: RoleSummary | undefined =
+    roles?.find((r) => r.id === editingRoleId) ?? roles?.[0];
+
+  // ── Saved layout for the selected role ────────────────────────────
+  const { data: savedPanels, isLoading: panelsLoading } = useQuery({
+    queryKey: ["dashboard", "panels", role?.id],
+    enabled: Boolean(role),
+    queryFn: async () => (await dashboardApi.getRolePanels(role!.id)).data?.panels ?? [],
+  });
+
+  // Local edit buffers, one per role — unsaved changes survive switching
+  // between role tabs and are discarded on successful save.
+  const [drafts, setDrafts] = React.useState<Record<string, string[]>>({});
+  const serverPanels = React.useMemo(() => {
+    if (!role) return [];
+    return savedPanels && savedPanels.length > 0
+      ? savedPanels
+      : defaultPanelsForRoleName(role.name);
+  }, [role, savedPanels]);
+
+  const draft = role ? drafts[role.id] : undefined;
+  const enabledPanels = draft ?? serverPanels;
+  const isDirty = draft !== undefined && JSON.stringify(draft) !== JSON.stringify(serverPanels);
   const enabledSet = new Set(enabledPanels);
   const disabledPanels = PANEL_REGISTRY.filter((p) => !enabledSet.has(p.id));
 
-  const role = ROLE_MAP[editingRole];
-  const RIcon = ROLE_ICONS[editingRole] ?? UserCircle;
+  const saveMutation = useMutation({
+    mutationFn: async (panels: string[]) => {
+      if (!role) throw new Error("No role selected");
+      const payload = panels.map((id) => {
+        const def = PANEL_MAP[id];
+        return { id, title: def?.title ?? id, category: def?.category ?? "general" };
+      });
+      const res = await dashboardApi.saveRolePanels(role.id, payload);
+      if (!res.success) throw new Error(res.message || "Failed to save");
+      return res.data?.panels ?? panels;
+    },
+    onSuccess: () => {
+      toast.success(`Saved dashboard layout for ${role?.name}`);
+      queryClient.invalidateQueries({ queryKey: ["dashboard", "panels"] });
+      if (role) {
+        setDrafts((d) => {
+          const { [role.id]: _discarded, ...rest } = d;
+          return rest;
+        });
+      }
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to save layout"),
+  });
+
+  const update = (next: string[]) => {
+    if (role) setDrafts((d) => ({ ...d, [role.id]: next }));
+  };
+
+  const move = (id: string, dir: -1 | 1) => {
+    const cur = [...enabledPanels];
+    const i = cur.indexOf(id);
+    const j = i + dir;
+    if (i === -1 || j < 0 || j >= cur.length) return;
+    [cur[i], cur[j]] = [cur[j]!, cur[i]!];
+    update(cur);
+  };
+
+  const disable = (id: string) => {
+    const def = PANEL_MAP[id];
+    if (def?.locked) {
+      toast.error(`"${def.title}" is required and can't be disabled`);
+      return;
+    }
+    update(enabledPanels.filter((p) => p !== id));
+    toast.success(`Removed "${def?.title}"`);
+  };
+
+  const enable = (id: string) => {
+    if (enabledSet.has(id)) return;
+    update([...enabledPanels, id]);
+    toast.success(`Added "${PANEL_MAP[id]?.title}"`);
+  };
+
+  if (rolesLoading) {
+    return (
+      <Card>
+        <CardContent className="flex items-center gap-2 p-8 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading roles…
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!roles || roles.length === 0 || !role) {
+    return (
+      <Card>
+        <CardContent className="p-8 text-center text-sm text-muted-foreground">
+          No roles found in this workspace.
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -62,19 +146,17 @@ export function PanelConfigurator() {
             Dynamic Panel Configuration
           </CardTitle>
           <CardDescription>
-            Configure which panels appear on the dashboard for each role. Changes apply instantly — no code deploy needed.
+            Configure which dashboard panels each role sees. Layouts are saved per role and apply to everyone with that role.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            {ROLES.map((r) => {
-              const Icon = ROLE_ICONS[r.id] ?? UserCircle;
-              const active = r.id === editingRole;
-              const count = (configs[r.id]?.panels ?? r.defaultPanels).length;
+            {roles.map((r) => {
+              const active = r.id === role.id;
               return (
                 <button
                   key={r.id}
-                  onClick={() => setEditingRole(r.id)}
+                  onClick={() => setEditingRoleId(r.id)}
                   className={cn(
                     "flex items-center gap-2 rounded-xl border px-3 py-2 text-left transition-all",
                     active
@@ -82,12 +164,14 @@ export function PanelConfigurator() {
                       : "border-border bg-card hover:border-primary/30",
                   )}
                 >
-                  <Icon className={cn("h-4 w-4", active ? "text-primary" : "text-muted-foreground")} />
+                  <div className={cn("flex h-6 w-6 items-center justify-center rounded bg-gradient-to-br text-white", r.color)}>
+                    <Shield className="h-3 w-3" />
+                  </div>
                   <div className="min-w-0">
                     <p className={cn("text-[13px] font-medium", active ? "text-primary" : "text-foreground")}>
-                      {r.label}
+                      {r.name}
                     </p>
-                    <p className="text-[11px] text-muted-foreground">{count} panels</p>
+                    <p className="text-[11px] text-muted-foreground">{r.userCount} {r.userCount === 1 ? "member" : "members"}</p>
                   </div>
                 </button>
               );
@@ -97,11 +181,11 @@ export function PanelConfigurator() {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/40 p-3">
             <div className="flex items-center gap-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <RIcon className="h-4.5 w-4.5" />
+                <Shield className="h-4.5 w-4.5" />
               </div>
               <div>
-                <p className="text-sm font-semibold">{role?.label}</p>
-                <p className="text-xs text-muted-foreground">{role?.description}</p>
+                <p className="text-sm font-semibold">{role.name}</p>
+                <p className="text-xs text-muted-foreground">{role.description ?? "Custom role"}</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -112,11 +196,22 @@ export function PanelConfigurator() {
                 size="sm"
                 className="gap-1.5"
                 onClick={() => {
-                  resetRole(editingRole);
-                  toast.success(`Reset ${role?.label} to defaults`);
+                  update(defaultPanelsForRoleName(role.name));
+                  toast.success(`Reset to defaults — press Save to apply`);
                 }}
               >
                 <RotateCcw className="h-3.5 w-3.5" /> Reset
+              </Button>
+              <Button
+                size="sm"
+                className="gap-1.5"
+                disabled={!isDirty || saveMutation.isPending}
+                onClick={() => saveMutation.mutate(enabledPanels)}
+              >
+                {saveMutation.isPending
+                  ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  : <Save className="h-3.5 w-3.5" />}
+                Save layout
               </Button>
             </div>
           </div>
@@ -140,29 +235,24 @@ export function PanelConfigurator() {
         <TabsContent value="enabled">
           <Card>
             <CardHeader>
-              <CardTitle className="text-sm">Enabled Panels — {role?.label}</CardTitle>
-              <CardDescription>Drag to reorder, or use the arrows. Top-to-bottom = dashboard top-to-bottom.</CardDescription>
+              <CardTitle className="text-sm">Enabled Panels — {role.name}</CardTitle>
+              <CardDescription>Use the arrows to reorder. Top-to-bottom = dashboard top-to-bottom.</CardDescription>
             </CardHeader>
             <CardContent className="pt-0">
-              {enabledPanels.length === 0 ? (
+              {panelsLoading ? (
+                <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Loading layout…
+                </div>
+              ) : enabledPanels.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-border p-8 text-center">
-                  <p className="text-sm text-muted-foreground">No panels enabled. Add some from the "Available" tab.</p>
+                  <p className="text-sm text-muted-foreground">No panels enabled. Add some from the &quot;Available&quot; tab.</p>
                 </div>
               ) : (
                 <ReorderableList
-                  roleId={editingRole}
                   panels={enabledPanels}
-                  onMoveUp={(id) => { moveUp(editingRole, id); }}
-                  onMoveDown={(id) => { moveDown(editingRole, id); }}
-                  onDisable={(id) => {
-                    const def = PANEL_MAP[id];
-                    if (def?.locked) {
-                      toast.error(`"${def.title}" is required and can't be disabled`);
-                      return;
-                    }
-                    disablePanel(editingRole, id);
-                    toast.success(`Removed "${def?.title}"`);
-                  }}
+                  onMoveUp={(id) => move(id, -1)}
+                  onMoveDown={(id) => move(id, 1)}
+                  onDisable={disable}
                 />
               )}
             </CardContent>
@@ -174,7 +264,7 @@ export function PanelConfigurator() {
           <Card>
             <CardHeader>
               <CardTitle className="text-sm">Available Panels</CardTitle>
-              <CardDescription>Click "Add" to include a panel on the {role?.label} dashboard.</CardDescription>
+              <CardDescription>Click &quot;Add&quot; to include a panel on the {role.name} dashboard.</CardDescription>
             </CardHeader>
             <CardContent className="pt-0">
               {disabledPanels.length === 0 ? (
@@ -206,10 +296,7 @@ export function PanelConfigurator() {
                           size="sm"
                           variant="subtle"
                           className="shrink-0 gap-1"
-                          onClick={() => {
-                            enablePanel(editingRole, p.id);
-                            toast.success(`Added "${p.title}" to ${role?.label}`);
-                          }}
+                          onClick={() => enable(p.id)}
                         >
                           Add
                         </Button>
@@ -222,18 +309,20 @@ export function PanelConfigurator() {
           </Card>
         </TabsContent>
 
-        {/* Live preview — renders the actual dashboard panels */}
+        {/* Live preview — renders the actual dashboard panels with real data */}
         <TabsContent value="preview">
           <Card>
             <CardHeader>
               <CardTitle className="text-sm flex items-center gap-2">
-                <Eye className="h-4 w-4 text-primary" /> Live Preview — {role?.label}
+                <Eye className="h-4 w-4 text-primary" /> Live Preview — {role.name}
               </CardTitle>
-              <CardDescription>This is exactly what {role?.label} sees on their dashboard.</CardDescription>
+              <CardDescription>This is exactly what {role.name} sees on their dashboard.</CardDescription>
             </CardHeader>
             <CardContent className="pt-0">
               <div className="rounded-xl border border-dashed border-border bg-muted/20 p-4">
-                <DynamicPanelLayout panels={enabledPanels} />
+                <DashboardDataProvider>
+                  <DynamicPanelLayout panels={enabledPanels} />
+                </DashboardDataProvider>
               </div>
             </CardContent>
           </Card>
@@ -248,13 +337,11 @@ export function PanelConfigurator() {
 /* ------------------------------------------------------------------ */
 
 function ReorderableList({
-  roleId,
   panels,
   onMoveUp,
   onMoveDown,
   onDisable,
 }: {
-  roleId: string;
   panels: string[];
   onMoveUp: (id: string) => void;
   onMoveDown: (id: string) => void;

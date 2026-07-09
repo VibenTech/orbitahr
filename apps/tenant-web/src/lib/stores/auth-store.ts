@@ -107,6 +107,14 @@ export const useAuthStore = create<AuthState>()(
           set({ isAuthenticated: authenticated, isInitialized: true });
         };
 
+        // On the login page there is nothing to probe — the route guard
+        // already redirects authenticated visitors away, so hitting
+        // /api/auth/profile here just produces a guaranteed 401.
+        if (typeof window !== "undefined" && window.location.pathname.startsWith("/login")) {
+          finishAnonymous(false);
+          return;
+        }
+
         // No user in memory yet — probe the session cookie. A 401/network error is
         // expected here (e.g. on /login) and must not set initError.
         const probeSessionWithoutUser = async () => {
@@ -119,7 +127,10 @@ export const useAuthStore = create<AuthState>()(
             }
             finishAnonymous(false);
           } catch {
-            finishAnonymous(Boolean(get().user));
+            // On a non-auth error (e.g. 400 from missing tenant slug on first load
+            // right after login), fall back to the persisted isAuthenticated flag
+            // rather than unconditionally marking the session as unauthenticated.
+            finishAnonymous(Boolean(get().user) || get().isAuthenticated);
           }
         };
 
@@ -150,10 +161,13 @@ export const useAuthStore = create<AuthState>()(
           }
         };
 
-        if (!get().user) {
-          await probeSessionWithoutUser();
-        } else {
+        // If the persisted store says the user is authenticated (even though the
+        // user object itself is not persisted), take the token-verify path so that
+        // the profile is fetched with a valid session rather than probing blindly.
+        if (get().user || get().isAuthenticated) {
           await refreshSessionWithUser();
+        } else {
+          await probeSessionWithoutUser();
         }
       },
 

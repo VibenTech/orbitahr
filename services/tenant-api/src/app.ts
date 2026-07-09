@@ -23,6 +23,9 @@ import { usageCounter } from './middleware/usageCounter';
 // Legacy modules (attendance, payroll, projects, …) are parked until they are
 // ported; their route files still exist but are not mounted or type-checked.
 import authRoutes from './routes/auth';
+import dashboardRoutes from './routes/dashboard';
+import employeeRoutes from './routes/employees';
+import rolesRoutes from './routes/roles';
 import tenantContextRoutes from './routes/tenant-context';
 
 // ── Bootstrap shared-middleware with Redis + master DB ──────────────────────
@@ -111,6 +114,9 @@ app.get('/health', async (_req, res) => {
 
 // ── API routes ────────────────────────────────────────────────────────────────
 app.use('/api/auth', authRoutes);
+app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/employees', employeeRoutes);
+app.use('/api/roles', rolesRoutes);
 app.use('/api/tenant', tenantContextRoutes);
 
 // ── 404 ───────────────────────────────────────────────────────────────────────

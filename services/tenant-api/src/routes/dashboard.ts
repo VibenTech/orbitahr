@@ -1,28 +1,18 @@
 import { Router } from 'express';
 import { DashboardController } from '../controllers/dashboardController';
-import { 
-  authenticateToken, 
-  requirePermission,
-} from '../middleware/auth';
-
-
+import { authenticateToken, requirePermission } from '../middleware/auth';
 
 const router = Router();
 const dashboardController = new DashboardController();
 
+// Panel data for the dashboard — any authenticated user with dashboard access.
+router.get('/summary', authenticateToken, requirePermission('dashboard:view'), dashboardController.getSummary);
 
-router.get('/', authenticateToken, dashboardController.getDashboard);
+// Panel layout for the current user's role.
+router.get('/panels', authenticateToken, dashboardController.getMyPanels);
 
-
-router.get('/admin', authenticateToken, requirePermission('settings:view'), dashboardController.getAdminDashboard);
-
-
-router.get('/hr', authenticateToken, requirePermission('employees:create'), dashboardController.getHRDashboard);
-
-
-router.get('/manager', authenticateToken, requirePermission('team:view'), dashboardController.getManagerDashboard);
-
-
-router.get('/employee', authenticateToken, requirePermission('workspace:member'), dashboardController.getEmployeeDashboard);
+// Per-role panel administration (settings → configure panels).
+router.get('/panels/:roleId', authenticateToken, requirePermission('settings:view'), dashboardController.getRolePanels);
+router.put('/panels/:roleId', authenticateToken, requirePermission('settings:edit'), dashboardController.saveRolePanels);
 
 export default router;

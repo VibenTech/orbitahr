@@ -1,76 +1,78 @@
 import type { Request, Response } from 'express';
-import { DashboardService } from '../services/dashboardService';
-import { sendResponse } from '../utils/response';
+import { dashboardService } from '../services/dashboardService';
 import { getDb } from '../utils/getDb';
+import { errorResponse } from '../utils/response';
 import { logApiError } from '../lib/logger';
-import { hasPermission } from '../utils/hasPermission';
-
-const dashboardService = new DashboardService();
+import { publicServerErrorMessage } from '../utils/publicError';
 
 export class DashboardController {
-  getAdminDashboard = async (req: Request, res: Response): Promise<void> => {
+  // GET /api/dashboard/summary
+  async getSummary(req: Request, res: Response): Promise<void> {
     try {
-      const data = await dashboardService.getAdminDashboard(req.user!, getDb(req));
-      sendResponse(res, 200, 'Admin dashboard data retrieved successfully', data);
+      const user = req.user!;
+      // Recent-activity feed exposes audit entries — only for users who can see audit logs.
+      const includeActivity =
+        user.isSuperAdmin === true || user.permissions.includes('audit-logs:view');
+      const data = await dashboardService.getSummary({ includeActivity }, getDb(req));
+      res.json({ success: true, data });
     } catch (error) {
-      logApiError(req, 'dashboard.admin', error);
-      sendResponse(res, 500, 'Internal server error');
+      logApiError(req, 'dashboard.summary', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load dashboard')));
     }
-  };
+  }
 
-  getHRDashboard = async (req: Request, res: Response): Promise<void> => {
+  // GET /api/dashboard/panels — panel config for the current user's role
+  async getMyPanels(req: Request, res: Response): Promise<void> {
     try {
-      const data = await dashboardService.getHRDashboard(req.user!, getDb(req));
-      sendResponse(res, 200, 'HR dashboard data retrieved successfully', data);
+      const roleId = req.user!.roleId;
+      const panels = roleId ? await dashboardService.getPanelConfig(roleId, getDb(req)) : [];
+      res.json({ success: true, data: { roleId, panels } });
     } catch (error) {
-      logApiError(req, 'dashboard.hr', error);
-      sendResponse(res, 500, 'Internal server error');
+      logApiError(req, 'dashboard.panels.me', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load panel config')));
     }
-  };
+  }
 
-  getManagerDashboard = async (req: Request, res: Response): Promise<void> => {
+  // GET /api/dashboard/panels/:roleId — config for a specific role (settings)
+  async getRolePanels(req: Request, res: Response): Promise<void> {
     try {
-      const caller = req.user;
-      if (!caller?.userId) { sendResponse(res, 400, 'Manager ID is required'); return; }
-      const data = await dashboardService.getManagerDashboard(caller, getDb(req));
-      sendResponse(res, 200, 'Manager dashboard data retrieved successfully', data);
+      const roleId = req.params.roleId as string;
+      const panels = await dashboardService.getPanelConfig(roleId, getDb(req));
+      res.json({ success: true, data: { roleId, panels } });
     } catch (error) {
-      logApiError(req, 'dashboard.manager', error);
-      sendResponse(res, 500, 'Internal server error');
+      logApiError(req, 'dashboard.panels.role', error);
+      res.status(500).json(errorResponse(publicServerErrorMessage(error, 'Failed to load panel config')));
     }
-  };
+  }
 
-  getEmployeeDashboard = async (req: Request, res: Response): Promise<void> => {
+  // PUT /api/dashboard/panels/:roleId — replace the panel list for a role
+  async saveRolePanels(req: Request, res: Response): Promise<void> {
     try {
-      const caller = req.user;
-      if (!caller?.userId) { sendResponse(res, 400, 'Employee ID is required'); return; }
-      const data = await dashboardService.getEmployeeDashboard(caller, getDb(req));
-      sendResponse(res, 200, 'Employee dashboard data retrieved successfully', data);
-    } catch (error) {
-      logApiError(req, 'dashboard.employee', error);
-      sendResponse(res, 500, 'Internal server error');
-    }
-  };
-
-  getDashboard = async (req: Request, res: Response): Promise<void> => {
-    try {
-      let data;
-      const caller = req.user!;
-      const db = getDb(req);
-      if (hasPermission(caller, 'settings:view') || caller.isSuperAdmin) {
-        data = await dashboardService.getAdminDashboard(caller, db);
-      } else if (hasPermission(caller, 'employees:view')) {
-        data = await dashboardService.getHRDashboard(caller, db);
-      } else if (hasPermission(caller, 'leave:view_team') || hasPermission(caller, 'attendance:view_team')) {
-        data = await dashboardService.getManagerDashboard(caller, db);
-      } else {
-        data = await dashboardService.getEmployeeDashboard(caller, db);
+      const roleId = req.params.roleId as string;
+      const raw = req.body?.panels;
+      if (!Array.isArray(raw) || raw.length > 50) {
+        res.status(400).json(errorResponse('panels must be an array of at most 50 entries'));
+        return;
       }
-
-      sendResponse(res, 200, 'Dashboard data retrieved successfully', data);
+      const panels = raw.map((p: unknown) => {
+        if (typeof p === 'string') return { id: p };
+        const o = p as { id?: unknown; title?: unknown; category?: unknown };
+        if (typeof o?.id !== 'string' || !o.id.trim()) throw new Error('Each panel needs an id');
+        return {
+          id: o.id.trim(),
+          title: typeof o.title === 'string' ? o.title : undefined,
+          category: typeof o.category === 'string' ? o.category : undefined,
+        };
+      });
+      const saved = await dashboardService.savePanelConfig(roleId, panels, getDb(req));
+      res.json({ success: true, message: 'Panel configuration saved', data: { roleId, panels: saved } });
     } catch (error) {
-      logApiError(req, 'dashboard.unified', error);
-      sendResponse(res, 500, 'Internal server error');
+      const message = error instanceof Error ? error.message : 'Failed to save panel config';
+      const status = message === 'Role not found' ? 404 : 400;
+      res.status(status).json(errorResponse(message));
     }
-  };
+  }
 }
+
+const dashboardController = new DashboardController();
+export default dashboardController;

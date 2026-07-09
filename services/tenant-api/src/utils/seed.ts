@@ -49,6 +49,13 @@ async function upsertRole(organizationId: string, roleDef: SeedRole): Promise<st
       create: { roleId: role.id, module: p.module, action: p.action, scope: p.scope },
     });
   }
+  // Prune permissions that are no longer part of the catalog for this role
+  await prisma.permission.deleteMany({
+    where: {
+      roleId: role.id,
+      NOT: { OR: roleDef.permissions.map((p) => ({ module: p.module, action: p.action })) },
+    },
+  });
   return role.id;
 }
 
@@ -232,6 +239,102 @@ async function main() {
       ],
     });
   }
+
+  // ── Demo dashboard content ──────────────────────────────────────────
+  // Birthdays within the next 30 days (year part is irrelevant for birthdays)
+  const today = new Date();
+  const dobIn = (daysFromNow: number, yearsOld: number) => {
+    const d = new Date(today.getTime() + daysFromNow * 86_400_000);
+    return new Date(d.getFullYear() - yearsOld, d.getMonth(), d.getDate());
+  };
+  await prisma.user.update({ where: { email: 'hr@orbitahr.app' }, data: { dateOfBirth: dobIn(5, 31) } });
+  await prisma.user.update({ where: { email: 'employee@orbitahr.app' }, data: { dateOfBirth: dobIn(12, 27) } });
+
+  // Today's attendance: admin + employee present, hr late, manager on approved leave
+  const dayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const at = (h: number, m: number) => new Date(dayStart.getTime() + (h * 60 + m) * 60_000);
+  const attendanceSpecs: Array<{ email: string; status: string; checkIn: [number, number] }> = [
+    { email: 'admin@orbitahr.app', status: 'present', checkIn: [8, 55] },
+    { email: 'hr@orbitahr.app', status: 'late', checkIn: [9, 40] },
+    { email: 'employee@orbitahr.app', status: 'present', checkIn: [9, 2] },
+  ];
+  for (const spec of attendanceSpecs) {
+    const employeeId = employeeIdsByEmail.get(spec.email);
+    if (!employeeId) continue;
+    await prisma.attendance.upsert({
+      where: { employeeId_date: { employeeId, date: dayStart } },
+      update: { status: spec.status },
+      create: {
+        organizationId: organization.id,
+        employeeId,
+        date: dayStart,
+        status: spec.status,
+        checkIn: at(spec.checkIn[0], spec.checkIn[1]),
+        source: 'web',
+        isLate: spec.status === 'late',
+      },
+    });
+  }
+
+  const managerEmployeeId = employeeIdsByEmail.get('manager@orbitahr.app');
+  const employeeEmployeeId = employeeIdsByEmail.get('employee@orbitahr.app');
+  if (managerEmployeeId && (await prisma.leaveRequest.count({ where: { employeeId: managerEmployeeId } })) === 0) {
+    await prisma.leaveRequest.create({
+      data: {
+        organizationId: organization.id,
+        employeeId: managerEmployeeId,
+        type: 'annual',
+        startDate: dayStart,
+        endDate: new Date(dayStart.getTime() + 86_400_000),
+        days: 2,
+        status: 'approved',
+        approverName: 'Alex Admin',
+        reason: 'Family time',
+      },
+    });
+  }
+  // One pending request so the approvals KPI has something to show
+  if (employeeEmployeeId && (await prisma.leaveRequest.count({ where: { employeeId: employeeEmployeeId, status: 'pending' } })) === 0) {
+    await prisma.leaveRequest.create({
+      data: {
+        organizationId: organization.id,
+        employeeId: employeeEmployeeId,
+        type: 'annual',
+        startDate: new Date(dayStart.getTime() + 7 * 86_400_000),
+        endDate: new Date(dayStart.getTime() + 9 * 86_400_000),
+        days: 3,
+        status: 'pending',
+        reason: 'Short trip',
+      },
+    });
+  }
+
+  // Latest payroll run + a published announcement
+  if ((await prisma.payrollRun.count()) === 0) {
+    await prisma.payrollRun.create({
+      data: {
+        organizationId: organization.id,
+        period: today.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+        status: 'draft',
+        runDate: new Date(today.getFullYear(), today.getMonth(), 28),
+        employeeCount: DEMO_USERS.length,
+      },
+    });
+  }
+  if ((await prisma.announcement.count()) === 0) {
+    await prisma.announcement.create({
+      data: {
+        organizationId: organization.id,
+        title: 'Welcome to the new OrbitaHR',
+        category: 'news',
+        body: 'The new dashboard is live — panels are configurable per role under Settings → Configure panels.',
+        status: 'published',
+        authorName: 'Alex Admin',
+        pinToTop: true,
+      },
+    });
+  }
+  console.log('✅ Demo dashboard data seeded');
 
   console.log('\n🎉 Seeding complete. Demo logins (password for all: "password"):');
   for (const spec of DEMO_USERS) {

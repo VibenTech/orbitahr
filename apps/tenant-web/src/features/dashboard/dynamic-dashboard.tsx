@@ -1,53 +1,50 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ModuleScaffold } from "@/components/shared/module-scaffold";
 import { PageHeader } from "@/components/shared/page-header";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { PANEL_MAP, type PanelDef, type PanelSpan } from "@/lib/orbita/panel-registry";
-import { usePanelConfig, ROLE_MAP, ROLES } from "@/lib/orbita/panel-config";
-import { useUiStore } from "@/lib/stores/ui-store";
+import { PANEL_MAP, type PanelDef } from "@/lib/orbita/panel-registry";
+import { defaultPanelsForRole } from "@/lib/orbita/panel-config";
+import { dashboardApi } from "@/lib/api/dashboard";
+import { DashboardDataProvider } from "@/features/dashboard/dashboard-data";
+import { useUser } from "@/lib/stores/auth-store";
 import { cn } from "@/lib/utils";
-import {
-  SlidersHorizontal, UserCircle, Crown, Users, User, Wallet,
-  Briefcase, ChevronDown, Settings2, RotateCcw, type LucideIcon,
-} from "lucide-react";
-import {
-  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
-  DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu";
-
-const ROLE_ICONS: Record<string, LucideIcon> = {
-  "hr-director": UserCircle,
-  manager: Users,
-  employee: User,
-  finance: Wallet,
-  executive: Crown,
-  recruiter: Briefcase,
-};
-
-const LEVEL_LABEL: Record<string, string> = {
-  exec: "Executive",
-  manager: "Manager",
-  individual: "Individual",
-  admin: "Admin",
-};
+import { LayoutDashboard, SlidersHorizontal } from "lucide-react";
 
 export function DynamicDashboard() {
-  const activeRole = usePanelConfig((s) => s.activeRole);
-  const panels = usePanelConfig((s) => s.getPanels(activeRole));
-  const role = ROLE_MAP[activeRole];
+  const user = useUser();
+
+  // Panel layout for the logged-in user's role — saved in the tenant DB;
+  // falls back to sensible defaults for the role until one is saved.
+  const { data: savedPanels } = useQuery({
+    queryKey: ["dashboard", "panels", user?.roleId ?? "me"],
+    queryFn: async () => {
+      const res = await dashboardApi.getMyPanels();
+      return res.data?.panels ?? [];
+    },
+    staleTime: 5 * 60_000,
+  });
+
+  const panels = React.useMemo(() => {
+    const ids = savedPanels && savedPanels.length > 0 ? savedPanels : defaultPanelsForRole(user?.role);
+    // Greeting is locked — always first, even if a saved config predates it.
+    return ids.includes("greeting") ? ids : ["greeting", ...ids];
+  }, [savedPanels, user?.role]);
+
+  const canConfigure = Boolean(
+    user?.isSuperAdmin || user?.permissions?.includes("settings:edit"),
+  );
 
   return (
     <ModuleScaffold>
       <PageHeader
         title="Dashboard"
-        description={`Personalized for ${role?.label ?? "your role"} · ${panels.length} panels`}
-        icon={<RoleIcon roleId={activeRole} />}
+        description={`Personalized for ${user?.roleName || "your role"} · ${panels.length} panels`}
+        icon={<LayoutDashboard className="h-5 w-5" />}
         actions={
-          <div className="flex items-center gap-2">
-            <RoleSwitcher />
+          canConfigure ? (
             <Button
               variant="outline"
               size="sm"
@@ -56,12 +53,14 @@ export function DynamicDashboard() {
             >
               <SlidersHorizontal className="h-4 w-4" /> Configure panels
             </Button>
-          </div>
+          ) : undefined
         }
         breadcrumbs={[{ label: "Overview" }, { label: "Dashboard" }]}
       />
 
-      <DynamicPanelLayout panels={panels} />
+      <DashboardDataProvider>
+        <DynamicPanelLayout panels={panels} />
+      </DashboardDataProvider>
     </ModuleScaffold>
   );
 }
@@ -137,59 +136,4 @@ export function DynamicPanelLayout({ panels }: { panels: string[] }) {
 
 function PanelWrapper({ def }: { def: PanelDef }) {
   return <div className="animate-fade-in">{def.render()}</div>;
-}
-
-/* ------------------------------------------------------------------ */
-/* Role switcher                                                       */
-/* ------------------------------------------------------------------ */
-
-function RoleSwitcher() {
-  const activeRole = usePanelConfig((s) => s.activeRole);
-  const setActiveRole = usePanelConfig((s) => s.setActiveRole);
-  const role = ROLE_MAP[activeRole];
-  const Icon = ROLE_ICONS[activeRole] ?? UserCircle;
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2 min-w-[180px] justify-between">
-          <span className="flex items-center gap-2">
-            <Icon className="h-4 w-4 text-primary" />
-            <span className="truncate">{role?.label ?? "Select role"}</span>
-          </span>
-          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuLabel className="text-xs text-muted-foreground">
-          Preview dashboard as
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {ROLES.map((r) => {
-          const RIcon = ROLE_ICONS[r.id] ?? UserCircle;
-          return (
-            <DropdownMenuItem
-              key={r.id}
-              onClick={() => setActiveRole(r.id)}
-              className="gap-2.5 py-2"
-            >
-              <RIcon className={cn("h-4 w-4", r.id === activeRole ? "text-primary" : "text-muted-foreground")} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{r.label}</p>
-                <p className="truncate text-[11px] text-muted-foreground">{r.description}</p>
-              </div>
-              {r.id === activeRole && (
-                <span className="h-2 w-2 rounded-full bg-primary" />
-              )}
-            </DropdownMenuItem>
-          );
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-function RoleIcon({ roleId }: { roleId: string }) {
-  const Icon = ROLE_ICONS[roleId] ?? UserCircle;
-  return <Icon className="h-5 w-5" />;
 }

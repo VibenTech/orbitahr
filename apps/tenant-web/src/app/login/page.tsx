@@ -4,32 +4,37 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Eye, EyeOff, Mail, Lock, ArrowRight, ShieldCheck, Building2 } from "lucide-react";
 import { toast } from "sonner";
-import { useRouter } from "next/navigation";
 import { useLogin } from "@/lib/stores/auth-store";
 import { tenantSlugFromHostname } from "@/lib/tenant-slug-from-hostname";
 
 const SLUG_HINT_KEY = "orbitahr_workspace_slug";
 
+// Hostname as an external store: null during SSR, real value on the client.
+const noopSubscribe = () => () => {};
+function useHostname(): string | null {
+  return React.useSyncExternalStore(
+    noopSubscribe,
+    () => window.location.hostname,
+    () => null,
+  );
+}
+
 export default function LoginPage() {
-  const router = useRouter();
   const login = useLogin();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
-  const [slug, setSlug] = React.useState("");
-  // The workspace field is only needed when the hostname carries no tenant
-  // subdomain (local dev / direct IP access) — in production the slug comes
-  // from <slug>.orbitahr.app and the field stays hidden.
-  const [needsSlug, setNeedsSlug] = React.useState(false);
+  const [slug, setSlug] = React.useState(
+    () => (typeof window === "undefined" ? "" : window.localStorage.getItem(SLUG_HINT_KEY) ?? ""),
+  );
   const [showPassword, setShowPassword] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
   const [errors, setErrors] = React.useState<{ email?: string; password?: string; slug?: string }>({});
 
-  React.useEffect(() => {
-    if (tenantSlugFromHostname(window.location.hostname) === null) {
-      setNeedsSlug(true);
-      setSlug(window.localStorage.getItem(SLUG_HINT_KEY) ?? "");
-    }
-  }, []);
+  // The workspace field is only needed when the hostname carries no tenant
+  // subdomain (local dev / direct IP access) — in production the slug comes
+  // from <slug>.orbitahr.app and the field stays hidden.
+  const hostname = useHostname();
+  const needsSlug = hostname !== null && tenantSlugFromHostname(hostname) === null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,10 +56,17 @@ export default function LoginPage() {
       await login(email, password, needsSlug ? cleanSlug : undefined);
       if (needsSlug) window.localStorage.setItem(SLUG_HINT_KEY, cleanSlug);
       toast.success("Welcome back to OrbitaHR!");
-      router.push("/");
+      // Follow the guard's ?next= return path — internal paths only
+      // (reject protocol-relative "//host" open redirects).
+      const next = new URLSearchParams(window.location.search).get("next");
+      const target = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+      // Full navigation (not router.push): the router's prefetch cache may hold
+      // the unauthenticated "/ → /login" redirect, which would bounce us back.
+      window.location.assign(target);
+      // Keep the button in its loading state until the browser navigates.
+      return;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Login failed");
-    } finally {
       setLoading(false);
     }
   };

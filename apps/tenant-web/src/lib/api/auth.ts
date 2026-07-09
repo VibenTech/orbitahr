@@ -8,6 +8,10 @@ export interface User {
   firstName: string;
   lastName: string;
   role: UserRole;
+  /** Role.name from the tenant DB (e.g. "Super Admin"). */
+  roleName?: string;
+  roleId?: string;
+  employeeId?: string | null;
   permissions: string[];
   isSuperAdmin?: boolean;
   avatar?: string;

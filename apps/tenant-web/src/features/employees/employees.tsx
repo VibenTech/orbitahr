@@ -36,11 +36,13 @@ const DEPT_TONE: Record<string, string> = {
   Finance: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
 };
 
-const STATUS_TONE: Record<EmployeeStatus, "success" | "warning" | "destructive" | "info"> = {
+const STATUS_TONE: Record<EmployeeStatus, "success" | "warning" | "destructive" | "info" | "secondary"> = {
   active: "success",
   "on-leave": "warning",
   notice: "destructive",
   onboarding: "info",
+  offboarding: "destructive",
+  terminated: "secondary",
 };
 
 const STATUS_LABEL: Record<EmployeeStatus, string> = {
@@ -48,16 +50,9 @@ const STATUS_LABEL: Record<EmployeeStatus, string> = {
   "on-leave": "On Leave",
   notice: "On Notice",
   onboarding: "Onboarding",
+  offboarding: "Offboarding",
+  terminated: "Terminated",
 };
-
-const DEPT_OPTIONS = [
-  { label: "Engineering", value: "Engineering" },
-  { label: "Sales", value: "Sales" },
-  { label: "Design", value: "Design" },
-  { label: "Operations", value: "Operations" },
-  { label: "People", value: "People" },
-  { label: "Finance", value: "Finance" },
-];
 
 export function EmployeesModule() {
   // ─── TanStack Query data ────────────────────────────────────
@@ -71,6 +66,12 @@ export function EmployeesModule() {
         : employees.filter((e) => deptFilter.includes(e.department)),
     [employees, deptFilter],
   );
+
+  // Department filter options derived from live data
+  const deptOptions = React.useMemo(() => {
+    const names = Array.from(new Set(employees.map((e) => e.department).filter(Boolean))).sort();
+    return names.map((name) => ({ label: name as string, value: name as string }));
+  }, [employees]);
 
   // ─── KPI stats (computed from live data) ────────────────────
   const activeCount = employees.filter((e) => e.status === "active").length;
@@ -139,23 +140,26 @@ export function EmployeesModule() {
     {
       key: "location",
       header: "Location",
-      sortValue: (r) => r.location ?? r.city,
+      sortValue: (r) => r.location ?? "",
       cell: (r) => (
         <span className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
-          <MapPin className="h-3 w-3" /> {r.location ?? `${r.city}, ${r.country}`}
+          <MapPin className="h-3 w-3" /> {r.location ?? "—"}
         </span>
       ),
     },
     {
       key: "manager",
       header: "Manager",
-      sortValue: (r) => r.manager,
-      cell: (r) => (
-        <div className="flex items-center gap-1.5">
-          <Avatar name={r.manager} size="xs" />
-          <span className="text-[13px] text-muted-foreground">{r.manager}</span>
-        </div>
-      ),
+      sortValue: (r) => r.manager ?? "",
+      cell: (r) =>
+        r.manager ? (
+          <div className="flex items-center gap-1.5">
+            <Avatar name={r.manager} size="xs" />
+            <span className="text-[13px] text-muted-foreground">{r.manager}</span>
+          </div>
+        ) : (
+          <span className="text-[13px] text-muted-foreground">—</span>
+        ),
     },
     {
       key: "hireDate",
@@ -200,7 +204,7 @@ export function EmployeesModule() {
   const deptToolbar = (
     <FilterPopover
       label="Department"
-      options={DEPT_OPTIONS}
+      options={deptOptions}
       selected={deptFilter}
       onChange={setDeptFilter}
     />
@@ -222,7 +226,7 @@ export function EmployeesModule() {
     <ModuleScaffold>
       <PageHeader
         title="Employees"
-        description={`${employees.length} employees across 6 departments`}
+        description={`${employees.length} employees across ${deptOptions.length} ${deptOptions.length === 1 ? "department" : "departments"}`}
         icon={<Users className="h-5 w-5" />}
         breadcrumbs={[{ label: "People" }, { label: "Employees" }]}
         actions={
@@ -242,7 +246,7 @@ export function EmployeesModule() {
 
       {/* KPI row — computed from live data */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total Employees" value={employees.length} change={8} changeLabel="vs last month" icon={Users} tone="primary" trend={[210, 218, 224, 231, 238, 243, 248]} />
+        <StatCard label="Total Employees" value={employees.length} icon={Users} tone="primary" />
         <StatCard label="Active" value={activeCount} icon={UserCheck} tone="success" />
         <StatCard label="On Leave" value={onLeaveCount} icon={Plane} tone="warning" />
         <StatCard label="Onboarding" value={onboardingCount} icon={Sparkles} tone="info" />
