@@ -194,7 +194,7 @@ function capTone(v: number) {
 export function WorkforceModule() {
   const { items: scenarios, isLoading } = useWorkforce();
 
-  const plannedHc = scenarios.length > 0 ? scenarios.reduce((s, x) => Math.max(s, x.targetHc), 0) : 0;
+  const plannedHc = scenarios.length > 0 ? scenarios.reduce((s, x) => Math.max(s, x.targetHc ?? 0), 0) : 0;
 
   return (
     <ModuleScaffold>
@@ -708,13 +708,13 @@ function ScenariosTab({ scenarios, isLoading }: { scenarios: WorkforceScenario[]
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {scenarios.map((s) => {
           const t = getScenarioTone(s.type);
-          const proj = deriveProjection(s.targetHc, s.type);
+          const proj = deriveProjection(s.targetHc ?? 0, s.type);
           const allYs = scenarios.flatMap((x) => {
-            const p = deriveProjection(x.targetHc, x.type);
+            const p = deriveProjection(x.targetHc ?? 0, x.type);
             return [p.y1, p.y2, p.y3];
           });
           const max = Math.max(...allYs, 1);
-          const hires = Math.max(0, s.targetHc - 248);
+          const hires = Math.max(0, (s.targetHc ?? 0) - 248);
           return (
             <Card key={s.id} className={cn("ring-1", t.ring)}>
               <CardHeader className="flex-row items-start justify-between">
@@ -745,7 +745,7 @@ function ScenariosTab({ scenarios, isLoading }: { scenarios: WorkforceScenario[]
                   </div>
                   <div>
                     <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Budget</p>
-                    <p className="text-[15px] font-semibold tabular-nums text-foreground">{compactCurrency.format(s.budget)}</p>
+                    <p className="text-[15px] font-semibold tabular-nums text-foreground">{compactCurrency.format(s.budget ?? 0)}</p>
                   </div>
                 </div>
                 <div className="grid grid-cols-1 gap-1 border-t border-border pt-3">

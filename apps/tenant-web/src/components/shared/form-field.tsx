@@ -42,6 +42,8 @@ export type FieldDef = {
   required?: boolean;
   default?: any;
   helper?: string;
+  /** Marks fields containing sensitive data (e.g. compensation) for RBAC-aware rendering */
+  sensitive?: boolean;
   colSpan?: 1 | 2;
   min?: number;
   max?: number;

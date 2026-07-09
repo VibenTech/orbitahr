@@ -178,7 +178,6 @@ export class AuthService {
       userId: user.id,
       email: user.email,
       roleId: user.roleAssignments[0]?.role.id ?? '',
-      permissions: collectPermissions(user),
       tenantSlug,
     });
     const newRawRefresh = await this.createRefreshToken(user.id, db);
@@ -235,7 +234,6 @@ export class AuthService {
       userId: user.id,
       email: user.email,
       roleId: user.roleAssignments[0]?.role.id ?? '',
-      permissions: collectPermissions(user),
       tenantSlug,
     });
     const rawRefreshToken = await this.createRefreshToken(user.id, db, meta);

@@ -137,6 +137,13 @@ function mapValues(values: Record<string, any>, fieldMap?: Record<string, string
   return mapped;
 }
 
+/** Fetch a single entity record by ID — used to prefill edit forms */
+export async function fetchEntityById(entity: string, id: string): Promise<Record<string, any> | null> {
+  const config = ENTITY_SERVICES[entity];
+  if (!config) throw new Error(`Unknown entity: ${entity}`);
+  return config.service.getById(id);
+}
+
 /** Perform a CRUD action on an entity, then invalidate the query cache */
 export async function performCrudAction(
   entity: string,

@@ -14,12 +14,13 @@ export const UserRole = {
 } as const;
 
 // JWT payload — companyId removed; tenant is determined by DB connection.
-// Permissions are NOT trusted from the token; middleware reloads them per request.
+// Permissions are deliberately NOT in the token: middleware reloads them from
+// the DB per request, and embedding them blows the 4 KB browser cookie limit
+// (an admin token with ~200 permission strings is ~4.6 KB → silently dropped).
 export interface JWTPayload {
   userId: string;
   email: string;
   roleId: string;
-  permissions: string[];
   tenantSlug: string;
 }
 

@@ -58,7 +58,7 @@ export function useCrud<T extends BaseEntity>(
     mutationFn: (data: Partial<T>) => service.create(data),
     onMutate: async (data) => {
       await queryClient.cancelQueries({ queryKey: [queryKey] });
-      const tempItem = { ...data, id: `temp-${Date.now()}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), deletedAt: null, archivedAt: null } as T;
+      const tempItem = { ...data, id: `temp-${Date.now()}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), deletedAt: null, archivedAt: null } as unknown as T;
       optimisticUpdate((old) => [tempItem, ...(old ?? [])]);
       return { tempItem };
     },
@@ -199,10 +199,10 @@ export function useCrud<T extends BaseEntity>(
   // Status update (approve/reject/etc.)
   const statusMut = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) =>
-      service.update(id, { status } as Partial<T>),
+      service.update(id, { status } as unknown as Partial<T>),
     onMutate: async ({ id, status }) => {
       await queryClient.cancelQueries({ queryKey: [queryKey] });
-      optimisticUpdate((old) => (old ?? []).map((i) => (i.id === id ? { ...i, status: status as T["status"] } : i)));
+      optimisticUpdate((old) => (old ?? []).map((i) => (i.id === id ? ({ ...i, status } as unknown as T) : i)));
     },
     onError: () => {
       queryClient.invalidateQueries({ queryKey: [queryKey] });

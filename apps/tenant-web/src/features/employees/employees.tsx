@@ -79,7 +79,7 @@ export function EmployeesModule() {
   const onboardingCount = employees.filter((e) => e.status === "onboarding").length;
 
   // ─── Columns (aligned with production schema) ────────────────
-  const columns: Column[] = [
+  const columns: Column<any>[] = [
     {
       key: "name",
       header: "Employee",
@@ -279,7 +279,7 @@ export function EmployeesModule() {
               columns={columns}
               data={filtered}
               getRowId={(r) => r.id}
-              onRowClick={(r) => openEmployeeProfile(r)}
+              onRowClick={(r) => openEmployeeProfile(r as any)}
               searchKeys={["name", "email", "role", "manager", "location", "department"]}
               searchPlaceholder="Search employees by name, role, manager…"
               pageSize={10}

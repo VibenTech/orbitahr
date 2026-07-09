@@ -16,8 +16,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const initialize = useInitialize();
 
   useEffect(() => {
-    useAuthStore.persist.rehydrate();
-    void initialize();
+    // Await rehydration so the persisted `isAuthenticated` flag is in the store
+    // before `initialize()` reads it to decide which session-probe path to take.
+    void Promise.resolve(useAuthStore.persist.rehydrate()).then(() => {
+      void initialize();
+    });
   }, [initialize]);
 
   return <>{children}</>;

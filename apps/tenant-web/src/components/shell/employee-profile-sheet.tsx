@@ -43,25 +43,28 @@ export type EmployeeProfile = {
   email: string;
   department: string;
   role: string;
-  status: "active" | "on-leave" | "notice" | "onboarding";
-  location: string;
-  manager: string;
+  status: string;
+  location?: string | null;
+  manager?: string | null;
   startDate: string;
-  salary: number;
-  birthday?: string;
+  salary?: number | null;
+  birthday?: string | null;
   avatar?: string;
-  phone?: string;
-  bio?: string;
+  avatarUrl?: string | null;
+  phone?: string | null;
+  bio?: string | null;
   linkedin?: string;
   github?: string;
   website?: string;
 };
 
-const STATUS_TONE: Record<string, "success" | "warning" | "destructive" | "info"> = {
+const STATUS_TONE: Record<string, "success" | "warning" | "destructive" | "info" | "secondary"> = {
   active: "success",
   "on-leave": "warning",
   notice: "destructive",
   onboarding: "info",
+  offboarding: "destructive",
+  terminated: "secondary",
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -69,6 +72,8 @@ const STATUS_LABEL: Record<string, string> = {
   "on-leave": "On Leave",
   notice: "On Notice",
   onboarding: "Onboarding",
+  offboarding: "Offboarding",
+  terminated: "Terminated",
 };
 
 // Shared profile store — set a profile then open the sheet
@@ -115,7 +120,7 @@ export function EmployeeProfileSheet() {
             <div className="-mt-10 flex items-end gap-4">
               <Avatar
                 name={profile.name}
-                src={profile.avatar}
+                src={profile.avatar ?? profile.avatarUrl ?? undefined}
                 size="xl"
                 className="ring-4 ring-card shadow-lg"
               />
@@ -165,11 +170,11 @@ export function EmployeeProfileSheet() {
               <TabsContent value="overview" className="mt-0 overflow-y-auto scrollbar-thin p-6">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <InfoRow icon={Mail} label="Email" value={profile.email} />
-                  <InfoRow icon={Phone} label="Phone" value={profile.phone ?? "+1 (415) 555-0142"} />
-                  <InfoRow icon={MapPin} label="Location" value={profile.location} />
+                  <InfoRow icon={Phone} label="Phone" value={profile.phone ?? "—"} />
+                  <InfoRow icon={MapPin} label="Location" value={profile.location ?? "—"} />
                   <InfoRow icon={Building2} label="Department" value={profile.department} />
                   <InfoRow icon={Briefcase} label="Role" value={profile.role} />
-                  <InfoRow icon={UserCircle} label="Reports to" value={profile.manager} />
+                  <InfoRow icon={UserCircle} label="Reports to" value={profile.manager ?? "—"} />
                   <InfoRow icon={Calendar} label="Start date" value={formatDate(profile.startDate)} />
                   <InfoRow icon={Clock} label="Tenure" value={tenure} />
                   {profile.birthday && <InfoRow icon={Cake} label="Birthday" value={profile.birthday} />}
@@ -232,13 +237,17 @@ export function EmployeeProfileSheet() {
                   <Card>
                     <CardHeader><CardTitle className="text-sm">Manager & Team</CardTitle></CardHeader>
                     <CardContent className="space-y-3 pt-0">
-                      <div className="flex items-center gap-3">
-                        <Avatar name={profile.manager} size="sm" />
-                        <div>
-                          <p className="text-sm font-medium">{profile.manager}</p>
-                          <p className="text-xs text-muted-foreground">Manager</p>
+                      {profile.manager ? (
+                        <div className="flex items-center gap-3">
+                          <Avatar name={profile.manager} size="sm" />
+                          <div>
+                            <p className="text-sm font-medium">{profile.manager}</p>
+                            <p className="text-xs text-muted-foreground">Manager</p>
+                          </div>
                         </div>
-                      </div>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">No manager assigned</p>
+                      )}
                     </CardContent>
                   </Card>
                 </div>

@@ -94,7 +94,9 @@ export const useAuthStore = create<AuthState>()(
           set({ isAuthenticated: true, isInitialized: true });
           return true;
         } catch {
-          redirectToLogin();
+          // Don't call redirectToLogin() here — let the caller decide.
+          // Forcibly redirecting on any error (network, 500, etc.) causes
+          // a flicker back to /login right after a successful login.
           set({ user: null, isAuthenticated: false, isInitialized: true });
           return false;
         }
@@ -134,29 +136,33 @@ export const useAuthStore = create<AuthState>()(
           }
         };
 
-        // We already have a user in this tab — validate the cookie and refresh profile.
+        // We already have a user in the persisted store — fetch the profile to
+        // validate the session and hydrate the user object. This avoids an extra
+        // round-trip to /verify-token and prevents any aggressive redirect on
+        // transient errors (network blips, 500s) right after login.
         const refreshSessionWithUser = async () => {
           try {
-            const isValid = await get().verifyToken();
-            if (!isValid) {
-              set({ user: null, isAuthenticated: false, isInitialized: true });
-              return;
-            }
             const profile = await authApi.getProfile();
             if (profile.success && profile.data) {
               set({ user: profile.data, isAuthenticated: true, isInitialized: true });
             } else {
+              // Profile call succeeded (2xx) but returned unexpected shape — stay authenticated.
               set({ isInitialized: true });
             }
-          } catch {
-            set({
-              user: null,
-              isAuthenticated: false,
-              isInitialized: true,
-              initError: "Session could not be loaded. Please refresh the page.",
-            });
-            if (typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
-              redirectToLogin();
+          } catch (err: unknown) {
+            // Only hard-redirect to login if the session is definitely invalid (401).
+            // A transient 400/500/network error should NOT kick the user out.
+            const is401 =
+              err instanceof Error &&
+              (err.message.includes("401") || err.message.toLowerCase().includes("unauthorized") || err.message.toLowerCase().includes("session expired"));
+            if (is401) {
+              set({ user: null, isAuthenticated: false, isInitialized: true, initError: null });
+              if (typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
+                redirectToLogin();
+              }
+            } else {
+              // Transient error — preserve auth state, mark initialized.
+              set({ isInitialized: true });
             }
           }
         };

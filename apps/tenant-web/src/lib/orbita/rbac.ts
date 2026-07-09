@@ -58,7 +58,7 @@ export const ACTIONS: { id: ActionId; label: string; description: string }[] = [
 
 export const ACTION_MAP: Record<ActionId, string> = Object.fromEntries(
   ACTIONS.map((a) => [a.id, a.label]),
-);
+) as Record<ActionId, string>;
 
 /* ------------------------------------------------------------------ */
 /* Module catalog — every module + its fields                          */

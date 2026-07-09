@@ -40,7 +40,7 @@ export function ModalHost() {
     return action.fields ?? [];
   }, [action]);
 
-  // Reset form when action changes
+  // Reset form when action changes, prefilling from the entity record in edit mode
   React.useEffect(() => {
     if (allFields.length > 0) {
       const defaults: Record<string, any> = {};
@@ -56,7 +56,48 @@ export function ModalHost() {
     setErrors({});
     setLoading(false);
     setCurrentStep(0);
-  }, [action]);
+
+    // Edit mode: fetch the record and prefill the form
+    if (action?.crudMode === "update" && action.crudEntity && action.editId) {
+      let cancelled = false;
+      (async () => {
+        try {
+          const { fetchEntityById } = await import("@/services/crud-dispatcher");
+          const record = await fetchEntityById(action.crudEntity!, action.editId!);
+          if (!record || cancelled) return;
+          setValues((prev) => {
+            const next = { ...prev };
+            for (const f of allFields) {
+              // fieldMap maps form field name → entity field name
+              const entityKey = action.fieldMap?.[f.name] ?? f.name;
+              let v = record[entityKey] ?? record[f.name];
+              if (v === undefined || v === null) continue;
+              if (f.type === "select" && f.options) {
+                // Entity values may differ in casing or be stored as labels — resolve to an option value
+                const str = String(v);
+                const match =
+                  f.options.find((o) => o.value === str) ??
+                  f.options.find(
+                    (o) =>
+                      o.value.toLowerCase() === str.toLowerCase() ||
+                      o.label.toLowerCase() === str.toLowerCase(),
+                  );
+                if (!match) continue;
+                v = match.value;
+              }
+              next[f.name] = v;
+            }
+            return next;
+          });
+        } catch {
+          // record fetch failed — leave the form on defaults
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }
+  }, [action, allFields]);
 
   const handleChange = (name: string, v: any) => {
     setValues((s) => ({ ...s, [name]: v }));
@@ -187,7 +228,7 @@ export function ModalHost() {
               >
                 {i < currentStep ? <Check className="h-4 w-4" /> : i + 1}
               </button>
-              {i < action.steps.length - 1 && (
+              {i < totalSteps - 1 && (
                 <div className={cn("h-0.5 flex-1 rounded-full transition-colors", i < currentStep ? "bg-primary" : "bg-border")} />
               )}
             </React.Fragment>
